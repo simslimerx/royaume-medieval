@@ -1,3 +1,4 @@
+import { enBureau } from './bureau';
 import type { EtatJeu } from '../contrat';
 import { type EntreeCatalogue, type SectionCatalogue, allureMaison, chercher, entreesDe, filtrerCatalogue, texteNiveau, texteTaille } from '../../catalogue/index';
 import { encadreCout, mentionPrix } from '../../catalogue/encadres';
@@ -23,6 +24,7 @@ export interface VueCatalogue {
 
 export function creerCatalogue(peintre: Peintre, o: { poser(e: EntreeCatalogue, modele: number): void; ferme(): void; etat(): EtatJeu }): VueCatalogue {
   const contenu = h('div', 'contenu');
+  contenu.tabIndex = -1;
   const { etat } = o;
   /** Le niveau d'une fiche ; tu quand les trente niveaux comptent : ils ne se lisent que dans Royaume. */
   const direNiveau = (e: EntreeCatalogue): string => ((x) => (auxNiveaux(x) ? '' : niveauDe(e)))(etat());
@@ -185,7 +187,8 @@ export function creerCatalogue(peintre: Peintre, o: { poser(e: EntreeCatalogue, 
       element.hidden = false;
       actualiser();
       montrer();
-      entrerDans(element, retour);
+      if (enBureau()) contenu.focus({ preventScroll: true });
+      else entrerDans(element, retour);
     },
     fermer() {
       page.haut = contenu.scrollTop;

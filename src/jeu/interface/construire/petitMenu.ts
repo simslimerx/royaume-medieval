@@ -1,6 +1,7 @@
 import type { Action } from '../actions';
 import { petitMenu } from '../actions';
 import { bouton, h } from '../dom';
+import { ignorerLeClicDuDoigtLeve } from './rebond';
 import { icone } from '../icones';
 import { type Boite, placer } from '../meubler/place';
 import { insecables } from '../mode';
@@ -28,17 +29,7 @@ export function creerPetitMenu(s: Session): PetitMenuVue {
   const element = h('div', 'modif-k');
   element.setAttribute('role', 'dialog');
   element.hidden = true;
-  // Le toucher qui choisit une chose fait paraître le menu sous le doigt : le « clic » que le navigateur envoie ensuite n'est pas pour lui.
-  let commence = false;
-  element.addEventListener('pointerdown', () => { commence = true; }, true);
-  element.addEventListener('click', (e) => {
-    // `detail` à zéro : le clavier.
-    if (e.detail > 0 && !commence) {
-      e.stopPropagation();
-      e.preventDefault();
-    }
-    commence = false;
-  }, true);
+  const parait = ignorerLeClicDuDoigtLeve(element);
   let vu = '';
   let place = '';
 
@@ -93,17 +84,19 @@ export function creerPetitMenu(s: Session): PetitMenuVue {
         const garde = cleTenue(element);
         vu = cle;
         place = '';
-        if (element.hidden) commence = false;
+        if (element.hidden) parait();
         element.hidden = false;
         element.setAttribute('aria-label', m.titre);
         const n = m.actions.length;
         // Une ou deux cases sur une rangée, quatre en carré, trois par rangée jusqu'à six, quatre au-delà.
         element.dataset.rang = String(n < 3 ? n : n === 4 ? 2 : n > 6 ? 4 : 3);
-        const croix = bouton('rond-k', () => s.ouvrirConstruire(), icone('croix'));
-        croix.setAttribute('aria-label', 'Fermer');
+        // Pas de croix, comme sur la carte : on touche à côté, Échap ou le retour du téléphone. Ce bouton n'est que pour le lecteur d'écran.
+        const fermer = bouton('fermer-voix', () => s.ouvrirConstruire());
+        fermer.setAttribute('aria-label', 'Fermer');
+        fermer.tabIndex = -1;
         const i = m.details && bouton('rond-k info-k', m.details, h('i', '', 'i'));
         i?.setAttribute('aria-label', `À quoi sert : ${m.titre}`);
-        element.replaceChildren(h('div', 'tete-m', h('p', '', h('b', '', m.titre), m.sous ? h('span', '', insecables(m.sous)) : null), i || null, croix), h('div', 'cases-m', ...m.actions.map(caseDe)), ...dessinerQuestion(k.question, () => k.repondre()));
+        element.replaceChildren(h('div', 'tete-m', h('p', '', h('b', '', m.titre), m.sous ? h('span', '', insecables(m.sous)) : null), i || null), h('div', 'cases-m', ...m.actions.map(caseDe)), ...dessinerQuestion(k.question, () => k.repondre()), fermer);
         rendreLeClavier(element, garde);
       }
       const z = libre();

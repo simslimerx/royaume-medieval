@@ -20,7 +20,8 @@ import { tacheDeSol } from '../nature/outils';
 import { PALETTE, alpha, assombrir, eclaircir, melanger, varierDe } from '../palette';
 import { terreBattue } from '../textures';
 import { ombreContact, ombreInterne, ombreVolume, placer, versLumiere } from '../volume';
-import { type TypeTas, creerEchafaudage, creerEchelle, creerEtabli, creerMenuiseries, creerTas } from './materiaux';
+import { type TypeTas, creerEchafaudage, creerEchelle, creerEtabli, creerTas } from './materiaux';
+import { type AVenir, type Couche, coucher, ombreReperes, reperesAuSol, seuilDePlanche } from './reperes';
 import { BOIS_NEUF, CORDE, type Ctx, bande, borner, bout, brinsCouches, copeaux, entre, part } from './outils';
 
 /**
@@ -172,6 +173,30 @@ const sauf = (formes: readonly (readonly Vec[])[]) => (o: ObjetScene): ObjetScen
   return { ...o, dessiner: (ctx, env) => dehors(ctx, () => o.dessiner(ctx, env)) };
 };
 
+/** Les façades où l'on dresse l'échafaudage, puis l'échelle : la plus longue sans porte, si possible. */
+function appuis(neufs: readonly MurTrace[], murs: readonly MurTrace[], dehors: readonly (readonly Vec[])[], ouvertures: readonly OuverturePlacee[]): { facade?: MurTrace; facadeEchelle?: MurTrace; aEchafaudage: boolean } {
+  const facades = neufs.filter((m) => m.segment.type === 'exterieur').sort((p, q) => q.longueur - p.longueur);
+  const facade = facades.filter((m) => !ouvertures.some((o) => o.segment === m.segment && o.ouverture.type === 'porte')).find((m) => m.longueur > 2.4) ?? facades[0];
+  const facadeEchelle = facades.find((m) => m !== facade && m.longueur > 1.8) ?? facade;
+  // L'échelle suffit aux maisons de bois ; on n'échafaude que la pierre et les grandes demeures (décision du créateur).
+  const aEchafaudage = dehors.reduce((t, c) => t + Math.abs(aire(c)), 0) > GRANDE_DEMEURE || murs.some((m) => m.segment.type === 'exterieur' && MACONNES.has(m.materiau.texture));
+  return { ...(facade && { facade }), ...(facadeEchelle && { facadeEchelle }), aEchafaudage };
+}
+/** Leur emprise au sol, et celle des murets : on n'y couche pas une porte. */
+function genes(murs: readonly MurTrace[], facade: MurTrace | undefined, facadeEchelle: MurTrace | undefined, aEchafaudage: boolean): Vec[][] {
+  const devantMur = (m: MurTrace, t: number, l: number, h: number): Vec[] => { const p = entre(m.segment.a, m.segment.b, t); const n = m.segment.normale; return rectangle(p.x + n.x * (m.epaisseur / 2 + h / 2), p.y + n.y * (m.epaisseur / 2 + h / 2), l, h, m.angle); };
+  return [...(facadeEchelle ? [devantMur(facadeEchelle, 0.16, 0.55, 1.5)] : []), ...(facade && aEchafaudage ? [devantMur(facade, 0.5, Math.min(facade.longueur * 0.82, 5), 1.1)] : []), ...murs.filter((m) => m.segment.type === 'libre').map((m) => bande(m.segment.a, m.segment.b, m.epaisseur))];
+}
+/** Où attend chaque porte et chaque fenêtre d'une maison neuve (repère de la maison), pour les essais. */
+export function placesDesPieces(plan: PlanMaison, liste: readonly AVenir[]): Map<AVenir, Couche> {
+  const segments = segmentsMur(plan);
+  const ouvertures = placerOuvertures(plan, segments);
+  const murs = tracerMurs(segments, noeudsMur(segments), ouvertures).filter((m) => m.segment.genre !== 'poteaux');
+  const { facade, facadeEchelle, aEchafaudage } = appuis(murs, murs, contoursExterieurs(segments), ouvertures);
+  // Même ordre que le chantier : les portes, puis les fenêtres.
+  return coucher([...liste].sort((a, b) => Number(a.o.ouverture.type === 'fenetre') - Number(b.o.ouverture.type === 'fenetre')), plan.pieces.map((p) => p.contour), genes(murs, facade, facadeEchelle, aEchafaudage));
+}
+
 export function creerMaisonEnChantier(plan: PlanMaison, avancement: number | AvancementMaison, options: OptionsChantier = {}): ObjetScene[] {
   const a = typeof avancement === 'number' ? avancementGlobal(avancement, partPortes(plan)) : avancement;
   const opacite = borner(options.opaciteToit ?? 1);
@@ -224,6 +249,13 @@ export function creerMaisonEnChantier(plan: PlanMaison, avancement: number | Ava
   const surUnVieuxMur = (p: Vec): boolean => vieux.some((s) => surLeTrait(p, s.a, s.b));
   const neufs = murs.filter((m) => !surUnVieuxMur(entre(m.segment.a, m.segment.b, 0.5)));
   const chezLesVieux = (p: Vec): boolean => !!options.debout?.pieces.some((q) => contient(q.contour, p));
+  /** Ce qui reste à ouvrir, hors des murs qui tiennent déjà debout. */
+  const aOuvrir = baies.filter((q) => q.pose < 1 && !surUnVieuxMur(q.o.centre)).map((q): AVenir => ({ o: q.o, m: q.t.m, pose: q.pose, graine: q.t.graine }));
+  const seuils = (ctx: Ctx): void => { for (const q of aOuvrir) seuilDePlanche(ctx, q); };
+  const { facade, facadeEchelle, aEchafaudage } = appuis(neufs, murs, dehors, ouvertures);
+  /** Toutes les ouvertures, posées ou non : une pièce couchée garde sa place d'un bout à l'autre des travaux. */
+  const coucherTout = (): Map<AVenir, Couche> => coucher(baies.map((q) => aOuvrir.find((k) => k.o === q.o) ?? { o: q.o, m: q.t.m, pose: q.pose, graine: q.t.graine }), plan.pieces.map((p) => p.contour), genes(murs, facade, facadeEchelle, aEchafaudage));
+  let couchees: Map<AVenir, Couche> | null = null;
   const tout = boite((dehors.length ? dehors.flat() : segments.flatMap((s) => [s.a, s.b])));
 
   // ───────────── Le sol : terrain dégagé, cordeau, tranchées, solin ─────────────
@@ -278,8 +310,11 @@ export function creerMaisonEnChantier(plan: PlanMaison, avancement: number | Ava
       }
       const fil = 1 - part(0.55, 1, a.fondations);
       if (fil > 0) cordeau(ctx, neufs, fil, g);
+      if (a.murs <= 0) seuils(ctx);
+      if (aOuvrir.length) reperesAuSol(ctx, env, (couchees ??= coucherTout()), aOuvrir, a.murs);
     },
     dessinerOmbre(ctx, env) {
+      ombreReperes(ctx, env, aOuvrir);
       const k = 1 - part(0.55, 1, a.fondations);
       if (k > 0.02) for (const p of piquets(neufs)) ombreVolume(ctx, rectangle(p.x, p.y, 0.05, 0.05), 0.5 * k, env);
     },
@@ -326,6 +361,7 @@ export function creerMaisonEnChantier(plan: PlanMaison, avancement: number | Ava
         const neige = (etatDe(env)?.neige ?? 0) * (1 - couvert);
         if (neige > 0.01) neigeSur(ctx, murs.flatMap((m) => emprisesMur(m, false)), neige * 0.75, env.nuit, { graine: g + 5, taille: 0.7 });
       }
+      seuils(ctx);
     },
     dessinerOmbre(ctx, env) {
       if (a.murs <= 0) return;
@@ -424,19 +460,13 @@ export function creerMaisonEnChantier(plan: PlanMaison, avancement: number | Ava
   // ───────────── Les abords ─────────────
 
   const poser = (liste: ObjetScene[], x: number, y: number, angle: number): void => void objets.push(...liste.map((o) => placer(placer(o, x, y, angle), plan.x, plan.y, plan.angle)));
-  // L'échelle suffit aux maisons de bois ; on n'échafaude que la pierre et les grandes demeures (décision du créateur).
-  const surface = dehors.reduce((s, c) => s + Math.abs(aire(c)), 0);
-  const aEchafaudage = surface > GRANDE_DEMEURE || murs.some((m) => m.segment.type === 'exterieur' && MACONNES.has(m.materiau.texture));
-  const facades = neufs.filter((m) => m.segment.type === 'exterieur').sort((p, q) => q.longueur - p.longueur);
-  if (facades[0] && a.murs > 0.38 && travaux && travaux.faitage < 0.95) {
-    // Devant la plus longue façade sans porte, si possible.
-    const sansPorte = facades.filter((m) => !ouvertures.some((o) => o.segment === m.segment && o.ouverture.type === 'porte'));
-    const f = sansPorte.find((m) => m.longueur > 2.4) ?? facades[0];
+  if (facade && facadeEchelle && a.murs > 0.38 && travaux && travaux.faitage < 0.95) {
+    const f = facade;
     const n = f.segment.normale;
     const c = entre(f.segment.a, f.segment.b, 0.5);
     const d = f.epaisseur / 2 + 0.55;
     if (aEchafaudage) poser(creerEchafaudage(Math.min(f.longueur * 0.82, 5), g + 7, 1.7), c.x + n.x * d, c.y + n.y * d, Math.atan2(n.y, n.x) - Math.PI / 2);
-    const autre = facades.find((m) => m !== f && m.longueur > 1.8) ?? f;
+    const autre = facadeEchelle;
     const e = entre(autre.segment.a, autre.segment.b, 0.16);
     const k = autre.segment.normale;
     poser(creerEchelle(g + 8, 2.3), e.x + k.x * 0.12, e.y + k.y * 0.12, Math.atan2(k.y, k.x));
@@ -450,10 +480,6 @@ export function creerMaisonEnChantier(plan: PlanMaison, avancement: number | Ava
     const p = places[i % places.length]!;
     poser(creerTas(type, g + i * 9, plein), p.x, p.y, p.angle);
   });
-  // Portes et volets attendent, à plat sur des tréteaux, d'être pendus à leurs gonds.
-  const attente = (type: 'porte' | 'fenetre'): number => baies.filter((q) => q.o.ouverture.type === type && q.pose < 0.5).length;
-  const volets = baies.filter((q) => q.o.ouverture.type === 'fenetre' && q.pose < 0.5 && q.o.ouverture.style === 'volet_bois').length;
-  if (a.toit > 0.8 && attente('porte') + attente('fenetre')) poser(creerMenuiseries(attente('porte'), attente('fenetre'), g + 33, { volets }), tout.x1 - 1.5, tout.y1 + 2, -0.05);
   // L'échelle suit la fenêtre que l'on pose.
   const fenetre = baies.find((q) => q.o.ouverture.type === 'fenetre' && q.o.segment.type === 'exterieur' && q.pose < 0.999);
   if (kPortes >= 1 && (travaux?.faitage ?? 1) >= 0.95 && kFenetres < 1 && fenetre) {

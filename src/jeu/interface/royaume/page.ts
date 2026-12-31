@@ -1,3 +1,4 @@
+import { raccourcisDe } from '../clavier';
 import type { Peintre } from '../../../catalogue/peintre';
 import type { IdRessource } from '../../../donnees/ressources';
 import { nombre as enEntier } from '../../../economie';
@@ -146,8 +147,10 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     },
   });
   addEventListener('keydown', (e) => {
-    const sens = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
-    if (!sens || element.hidden || !niveaux || !vue || bulle.ouverte || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (element.hidden || !niveaux || !vue || bulle.ouverte || e.defaultPrevented || e.shiftKey) return;
+    const [r] = raccourcisDe(e, 'regarder', true, 'royaume');
+    if (!r) return;
+    const sens = r.commande === 'royaume.precedente' ? -1 : 1;
     // Un champ garde ses flèches ; une lettre ou une question par-dessus la page aussi.
     if ((e.target as Element | null)?.closest?.('input, select, textarea') || document.querySelector('.voile:not([hidden])')) return;
     e.preventDefault();

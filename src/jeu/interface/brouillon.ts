@@ -42,3 +42,39 @@ export function reporter(de: EtatJeu, vers: EtatJeu, sur: EtatJeu): EtatJeu {
   }
   return suite as unknown as EtatJeu;
 }
+
+const estObjet = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+/** Ce que le geste a changé (`de` → `vers`), refait sur `sur`, champ par champ. Changé des deux côtés, c'est le geste qui vaut. */
+function refaireSur(de: unknown, vers: unknown, sur: unknown): unknown {
+  if (vers === de) return sur;
+  if (sur === de) return vers;
+  if (Array.isArray(de) && Array.isArray(vers) && Array.isArray(sur) && parId(de) && parId(vers) && parId(sur)) {
+    const [avant, apres] = [new Map(de.map((x) => [x.id, x])), new Map(vers.map((x) => [x.id, x]))];
+    // Ce que la vie a ôté ne revient pas ; ce qu'elle a posé reste ; ce que le geste a ôté s'en va.
+    return [...sur.flatMap((x) => (!avant.has(x.id) ? [x] : apres.has(x.id) ? [refaireSur(avant.get(x.id), apres.get(x.id), x)] : [])), ...vers.filter((x) => !avant.has(x.id))];
+  }
+  if (!estObjet(de) || !estObjet(vers) || !estObjet(sur)) return vers;
+  const suite: Record<string, unknown> = { ...sur };
+  for (const k of new Set([...Object.keys(de), ...Object.keys(vers)])) {
+    suite[k] = refaireSur(de[k], vers[k], sur[k]);
+    if (suite[k] === undefined) delete suite[k];
+  }
+  return suite;
+}
+/**
+ * Un geste parti de `base` se valide plus tard : le temps a couru, un arbre est tombé, une récolte est rentrée. Ce qu'il a changé, sur la partie telle
+ * qu'elle est. Null : il a payé ou ordonné sur un état ancien, ou donné un nom qu'une autre chose a pris entre-temps ; c'est à refaire.
+ */
+export function rattraper(base: EtatJeu, voulu: EtatJeu, present: EtatJeu): EtatJeu | null {
+  if (base === present) return voulu;
+  if (voulu.simulation !== base.simulation) return null;
+  const { horloge: _a, compteur: _b, ...de } = base;
+  const { horloge: _c, compteur = 0, ...vers } = voulu;
+  const pris = (l: (e: EtatJeu) => readonly AvecId[]): boolean => { const [avant, la] = [new Set(l(base).map((x) => x.id)), new Set(l(present).map((x) => x.id))]; return l(voulu).some((x) => !avant.has(x.id) && la.has(x.id)); };
+  if ([(e: EtatJeu) => e.maisons, (e: EtatJeu) => e.meubles, (e: EtatJeu) => e.exterieurs, (e: EtatJeu) => e.traces, (e: EtatJeu) => e.enceintes ?? []].some(pris)) return null;
+  const suite = refaireSur(de, vers, present) as EtatJeu;
+  const n = Math.max(compteur, present.compteur ?? 0);
+  // Ce que l'on a découvert le reste.
+  const carte = suite.carte && voulu.carte && present.carte && suite.carte.decouvert !== present.carte.decouvert ? { ...suite.carte, decouvert: unir(present.carte.decouvert, voulu.carte.decouvert) } : suite.carte;
+  return { ...suite, ...(carte && { carte }), ...(n && { compteur: n }) };
+}
