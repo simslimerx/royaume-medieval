@@ -18,7 +18,12 @@ export function creerTiroir(fermer: () => void): Tiroir {
   const place = h('div', 'place');
   // Le petit trait ne se voit que dans la fenêtre d'un atelier (`styles/atelier.css`) ; il commence sous son en-tête, qui ne défile pas.
   const fil = h('i', 'fil-suite');
-  indiquerSuite(place, fil, () => place.querySelector<HTMLElement>('.tete-atelier')?.offsetHeight ?? 0);
+  indiquerSuite(place, fil, () => {
+    const n = place.querySelector<HTMLElement>('.tete-atelier')?.offsetHeight ?? 0;
+    // Nommé, un atelier a un en-tête d'une ligne de plus que la réserve de la feuille de style (62 px) : ce que l'on amène en vue s'arrête dessous.
+    place.style.scrollPaddingTop = n > 62 ? `${n}px` : '';
+    return n;
+  });
   const element = h('section', 'tiroir', tete, place, fil);
   element.hidden = true;
 

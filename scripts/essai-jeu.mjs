@@ -9301,6 +9301,20 @@ async function lieux(vue) {
   await o.attendre(600);
   verifier(/^Le Four Banal\s+Four du village/.test(await page.locator('.tete-atelier').innerText()), `nommé, dans sa fenêtre (${await page.locator('.tete-atelier').innerText()})`);
   await photo('atelier-nomme');
+  // Nommé, l'en-tête a une ligne de plus. Dans une longue liste (ici, une fenêtre raccourcie), ce que l'on amène en vue s'arrête quand même dessous.
+  const cache = await lire(async () => {
+    const [place, tete] = ['.tiroir > .place', '.tete-atelier'].map((x) => document.querySelector(x));
+    place.style.maxHeight = '190px';
+    for (let i = 0; i < 4; i++) await new Promise((r) => requestAnimationFrame(r));
+    const b = [...document.querySelectorAll('.corps-atelier button')].find((x) => x.offsetParent);
+    place.scrollTop = place.scrollHeight;
+    b.scrollIntoView({ block: 'start' });
+    const r = { dessous: Math.round(b.getBoundingClientRect().top - tete.getBoundingClientRect().bottom), tete: tete.offsetHeight, defile: place.scrollTop > 1 && place.scrollTop < place.scrollHeight - place.clientHeight - 1 };
+    place.style.maxHeight = '';
+    place.scrollTop = 0;
+    return r;
+  });
+  verifier(cache.defile && cache.dessous >= -1, `rien ne passe sous l’en-tête d’un atelier nommé (${JSON.stringify(cache)})`);
   await page.keyboard.press('Escape');
   await lire(() => { const { session: s } = window.jeu; s.ouvrirConstruire('maison'); s.hauteur = 'poteaux'; s.placer({ genre: 'mur' }); });
   await o.autour(p(46.5, 7.5), 6);
@@ -11003,7 +11017,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) { await debutant(v); await personnage(v); }
   if (!options.vue || options.vue === 'recolte') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['equipement', equipement], ['productions', productions], ['mafamille', maFamille], ['pendant', pendant], ['barreordi', barreOrdi], ['touches', touchesOrdi], ['vitesse', vitesseTenue], ['champsdujour', champsDuJour], ['fichemoi', ficheMoi], ['defilantes', defilantes], ['doigtleve', doigtLeve], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['longe', longe], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['atelier', atelier], ['atelier', gabarit], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['rebatir', rebatir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo], ['lieux', lieux]]) if (!options.vue || options.vue === nom || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
+  for (const [nom, jouer] of [['equipement', equipement], ['productions', productions], ['mafamille', maFamille], ['pendant', pendant], ['barreordi', barreOrdi], ['touches', touchesOrdi], ['vitesse', vitesseTenue], ['champsdujour', champsDuJour], ['fichemoi', ficheMoi], ['defilantes', defilantes], ['doigtleve', doigtLeve], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['longe', longe], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['atelier', atelier], ['atelier', gabarit], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['rebatir', rebatir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo], ['lieux', lieux]]) if (!options.vue || options.vue === nom || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur', ...(nom === 'lieux' ? ['petit'] : [])]) await jouer(v);
   if (!options.vue || options.vue === 'espace') await espace();
   if (!options.vue || options.vue === 'cartes') await cartesGens();
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();

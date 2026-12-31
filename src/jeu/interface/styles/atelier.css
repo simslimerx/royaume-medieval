@@ -3,7 +3,7 @@
 #jeu[data-tiroir='atelier'] .tiroir > .tete .prise { pointer-events: auto; }
 #jeu[data-tiroir='atelier'] .tiroir > .tete :is(h2, button) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #jeu[data-tiroir='atelier'] .tiroir { position: relative; }
-/* Ce que l'on amène en vue s'arrête sous l'en-tête et au-dessus du fondu. */
+/* Ce que l'on amène en vue s'arrête sous l'en-tête et au-dessus du fondu. Plus haut quand l'atelier est nommé : `tiroirs/tiroir.ts` prend alors sa vraie hauteur. */
 #jeu[data-tiroir='atelier'] .tiroir > .place { --fondu-avant: 0px; border-radius: inherit; scroll-padding: 62px 0 34px; }
 /* Le haut est tenu par l'en-tête : c'est sous lui que la liste s'efface. */
 #jeu[data-tiroir='atelier'] .tiroir > .place.suite-avant { mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fondu-apres, 0px)), transparent); }

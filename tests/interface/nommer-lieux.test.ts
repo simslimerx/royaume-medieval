@@ -518,6 +518,18 @@ describe('un lieu nommé, démoli depuis longtemps, puis « Annuler »', () => {
     expect([j.s.partie.enTrace, j.nom('halle1')]).toEqual([true, undefined]);
     return j;
   };
+  it('deux heures après seulement : Annuler, Refaire, Annuler ; le nom revient, part, revient', () => {
+    const j = jeu(planter(L.e, 'halle1', 'La Grande Halle').e);
+    j.s.appliquer(supprimerMaison(j.etat(), L.halle1.split('/')[1]!));
+    j.s.nommer.repondre(0);
+    j.s.partie.reglerVitesse(5);
+    const h = (): number => (j.etat().horloge.jour ?? 0) * 24 + j.etat().horloge.heure;
+    for (const d = h(); h() - d < 2;) j.s.partie.avancer(0.2);
+    for (const [geste, nom] of [['annuler', 'La Grande Halle'], ['refaire', undefined], ['annuler', 'La Grande Halle']] as const) {
+      j.s[geste]();
+      expect([j.s.partie.enTrace, j.nom('halle1')], geste).toEqual([false, nom]);
+    }
+  });
   it('le nom attend « Bâtir » avec le tracé, et revient avec lui', () => {
     const j = demolir();
     j.s.construire.terminer();
