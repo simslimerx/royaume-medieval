@@ -11,6 +11,7 @@ import { coutCase, coutEn, grilleDe, voieLibre } from '../../src/simulation/gril
 import { MARCHE } from '../../src/simulation/donnees/travaux';
 import { PLACE, TRAIN } from '../../src/simulation/donnees/attelage';
 import { fermer, mettre, ouvrir } from '../../src/simulation/monde';
+import { paysDeChasse } from '../../src/jeu/banc/chasse';
 import { brancher, ok } from './joueur';
 import { verifierComptes } from './verifier';
 
@@ -247,6 +248,21 @@ describe('avec une bête, on prend les chemins', () => {
 });
 
 describe('ni à travers une clôture, ni par-dessus une rivière', () => {
+  it('au coin d’un mur ou d’un bois : elle suit son meneur, elle ne tourne pas sur place', () => {
+    const { e: e0, logis } = paysDeChasse({ jour: 20 });
+    let e = batiTout(ok(M.poserExterieur(e0, { type: 'aire_depot', point: { x: logis.x, y: logis.y + 4 } })).etat);
+    e = avecSim(donner(e, 'fourrures', 3, { x: logis.x + 1, y: logis.y + 2 }), { personnes: e.simulation!.personnes.map((q) => ({ ...q, autonome: true })) });
+    let menes = 0;
+    for (let i = 0; i < 11 * 60; i++) {
+      e = S.avancer(e, 1 / 60);
+      const lui = e.simulation!.personnes[0]!;
+      const b = e.simulation!.attelage!.betes.find((x) => x.id === lui.mene?.bete);
+      if (!b || !lui.chemin.length) continue;
+      menes++;
+      expect(Math.hypot(b.x - lui.x, b.y - lui.y), `minute ${i}`).toBeLessThan(4);
+    }
+    expect(menes).toBeGreaterThan(100);
+  });
   it('des réserves dans un enclos à portail : elle ne passe que par le portail', () => {
     let pas = 0;
     for (const graine of [1, 5, 34]) {

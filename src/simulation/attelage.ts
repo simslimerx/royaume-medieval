@@ -859,6 +859,7 @@ function suivre(m: Monde, depuis: Personne, b: Bete, c: Charrette | undefined, o
   const { attend, par, jusque } = decider(m, depuis, b, c);
   if (attend) return { bete: { x: b.x, y: b.y, angle: b.angle }, ...(c && s.charrette && { charrette: { x: c.x, y: c.y, angle: c.angle } }) };
   // Un meneur supposé un peu plus loin sur cette ligne : elle va jusque-là, pas au-delà.
+  if (par && avec === 'bat') return { bete: versSaPlace(b, par, minutes) };
   if (par) {
     const l = Math.hypot(par.x - b.x, par.y - b.y);
     return suivreMeneur(avec, b.espece, b, c, { x: par.x + ((par.x - b.x) / l) * TRAIN.menee[b.espece], y: par.y + ((par.y - b.y) / l) * TRAIN.menee[b.espece] }, minutes);
@@ -889,7 +890,9 @@ function decision(m: Monde, depuis: Personne, b: Bete, c: Charrette | undefined)
   // Une clôture, un mur ou l'eau entre eux : elle ne coupe pas, elle passe où il est passé.
   if (!toutDroit(m, b, depuis)) {
     const t = chercherChemin(grille(m), b, { x: depuis.x, y: depuis.y, portee: 0.8 }, () => true, 0, { gues: true }, 3000);
-    const par = t.points?.find((q) => Math.hypot(q.x - b.x, q.y - b.y) > 0.15);
+    // Le plus loin qu'elle voit de ce chemin : visant le premier point, sous ses pieds, elle tournerait autour.
+    const loins = (t.points ?? []).filter((q) => Math.hypot(q.x - b.x, q.y - b.y) > 0.15);
+    const par = [...loins].reverse().find((q) => toutDroit(m, b, q)) ?? loins[0];
     return par ? { par, jusque: Infinity } : { attend: true, jusque: 0 };
   }
   const jusque = jusquALArret(m, depuis, b, c);
