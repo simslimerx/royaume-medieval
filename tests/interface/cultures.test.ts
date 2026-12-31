@@ -51,9 +51,9 @@ describe('Que semer ?', () => {
     const t = pays();
     t.s.choisirChamp();
     expect(t.s.construire.liste!.case!.id).toBe('champ');
-    // Les onze cultures, puis le pré à foin.
+    // Les douze cultures, puis le pré à foin.
     const l = lignes(t);
-    expect(l).toHaveLength(12);
+    expect(l).toHaveLength(13);
     expect(l.at(-1)!.cle).toBe('travail/pre');
     expect(l[0]!.cle).toBe('culture/raves');
     expect(l.find((m) => m.culture === 'ble')!.dispo).toMatchObject({ mot: expect.stringMatching(/plusieurs$/i), ton: 'manque' });

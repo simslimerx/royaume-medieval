@@ -184,6 +184,7 @@ export type Demande =
   | { genre: 'conserver'; objetId: string }
   /** Un plat précis, ou le menu du jour si `recette` est absente ; pour soi, ou pour `tous`. */
   | { genre: 'cuisiner'; recette?: IdRecette; tous?: boolean }
+  /** Un arbre fruitier, ou un rang de vigne du jardin (l'identifiant de son tracé). */
   | { genre: 'cueillir'; exterieurId: string }
   /** Un tracé de canal, de fossé ou de remblai ; ou des cases, qui en font un nouveau. */
   | { genre: 'terrasser'; projetId: string }

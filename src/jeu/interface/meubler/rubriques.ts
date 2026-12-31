@@ -1,3 +1,4 @@
+import { estVitree } from '../lectures';
 import { type EntreeCatalogue, entreesDe, listerCatalogue } from '../../../catalogue/index';
 import { JOURS_ANNEE } from '../../../carte/contrat';
 import { MEUBLES } from '../../../donnees/meubles';
@@ -51,7 +52,7 @@ export const RUBRIQUES: readonly Rubrique[] = [
     { id: 'casiers', nom: 'Casier', types: ['casier_bois', 'casier_pierre', 'casier_marbre'] },
     { id: 'rangees', nom: 'Casiers', types: ['rangee_bois', 'rangee_pierre', 'rangee_marbre'] },
     { id: 'peaux', nom: 'Peaux', types: ['perche_peaux', 'armoire_peaux', 'armoire_etoffes', 'armoire_apparat'] },
-    { id: 'armoire', nom: 'Armoire', types: ['etagere', 'armoire', 'buffet', 'vaisselier_etain', 'commode', 'cabinet_tiroirs', 'armoire_marquetee', 'armoire_joyaux'] },
+    { id: 'armoire', nom: 'Armoire', types: ['etagere', 'armoire', 'buffet', 'vaisselier_etain', 'commode', 'cabinet_tiroirs', 'armoire_marquetee', 'armoire_joyaux', 'bibliotheque'] },
     { id: 'provisions', nom: 'Provisions', types: ['jarre', 'sacs_grain', 'huche_pain', 'saloir', 'casier_vin', 'garde_manger', 'coffre_grain', 'cellier', 'sechoir_herbes', 'crochets_cheminee', 'cave_voutee'] },
     { id: 'tresor', nom: 'Trésor', types: ['pot_cache', 'bourse_cuir', 'cassette', 'coffre_serrure', 'coffre_cloute', 'coffre_fort', 'coffre_fort_scelle', 'armoire_forte', 'tresor_royal'] },
     { id: 'mineraux', nom: 'Minéraux', types: ['ratelier_barres', 'ecrin_gemmes'], melange: true },
@@ -65,16 +66,16 @@ export const RUBRIQUES: readonly Rubrique[] = [
   { id: 'travailler', nom: 'Travailler', sortes: [
     { id: 'bureau', nom: 'Bureau', types: ['tablette', 'ecritoire', 'bureau_simple', 'comptoir', 'bureau_casiers', 'secretaire', 'table_ecriture', 'bureau_marbre', 'cabinet_royal'] },
     { id: 'outils', nom: 'Outils', types: ['enclume', 'soufflet_forge', 'ratelier_outils', 'ratelier_foin'], melange: true },
-    { id: 'ateliers', nom: 'Ateliers', types: ['egouttoir', 'moule_chandelles', 'meule_bras', 'rouet', 'metier_tisser', 'cuve_biere', 'metier_tapisserie'], melange: true },
+    { id: 'ateliers', nom: 'Ateliers', types: ['egouttoir', 'moule_chandelles', 'meule_bras', 'rouet', 'metier_tisser', 'table_couture', 'cuve_biere', 'metier_tapisserie', 'pupitre_copiste', 'etabli_orfevre'], melange: true },
   ] },
   { id: 'decorer', nom: 'Décorer', sortes: [
     { id: 'eclairer', nom: 'Éclairer', types: ['bougie', 'torche', 'lanterne', 'chandelier', 'lampe_huile', 'candelabre', 'torchere', 'lustre', 'lustre_diamants'] },
-    { id: 'tapis', nom: 'Tapis', types: ['peau_bete', 'peau_loup', 'peau_ours', 'tapis'], melange: true },
+    { id: 'tapis', nom: 'Tapis', types: ['peau_bete', 'peau_loup', 'peau_ours', 'tapis', 'tapis_noue', 'tapis_haute_laine', 'tapis_apparat'], melange: true },
     { id: 'fleurs', nom: 'Fleurs', types: ['plante_pot', 'vase_fleurs'], melange: true },
     { id: 'murs', nom: 'Au mur', types: ['trophee_chasse', 'bois_cerf', 'hure_sanglier', 'miroir', 'miroir_argent', 'portrait', 'tapisserie'], melange: true },
     { id: 'animaux', nom: 'Animaux', types: ['chat', 'chien', 'cage_oiseau'], melange: true },
     { id: 'musique', nom: 'Musique', types: ['instrument', 'harpe'], melange: true },
-    { id: 'objets', nom: 'Objets', types: ['balai_seau', 'cruche_bols', 'pichets_etain', 'horloge', 'aiguiere_argent', 'armure', 'buste', 'nef_or'], melange: true },
+    { id: 'objets', nom: 'Objets', types: ['balai_seau', 'cruche_bols', 'pichets_etain', 'horloge', 'aiguiere_argent', 'armure', 'buste', 'nef_or', 'coffret_etoiles', 'arbre_oiseaux', 'oeuf_nid', 'couronne_fete'], melange: true },
   ] },
 ];
 
@@ -88,7 +89,7 @@ export const RUBRIQUES_JARDIN: readonly Rubrique[] = [
   ] },
   // Où l'on transforme : ce qui se posait avant dans Village et dans Champs.
   { id: 'ateliers', nom: 'Ateliers', sortes: [
-    mele('fours', 'Fours', 'meule_charbon', 'meule_briques', 'bas_fourneau', 'four_fondeur', 'four_banal', 'four_potier'), mele('moulins', 'Moulin', 'moulin_eau', 'moulin_vent'), seul('cuve_tanneur', 'Tannerie'),
+    mele('fours', 'Fours', 'meule_charbon', 'meule_briques', 'bas_fourneau', 'four_fondeur', 'four_banal', 'four_potier', 'four_verrier', 'pressoir'), mele('moulins', 'Moulin', 'moulin_eau', 'moulin_vent'), seul('cuve_tanneur', 'Tannerie'),
     seul('banc_polisseur', 'Marbrerie'), mele('charrois', 'Charrois', 'charrette', 'tonneaux_caisses'), seul('meule_affuter', 'Meule à affûter'),
   ] },
   { id: 'champs', nom: 'Champs', sortes: [
@@ -189,7 +190,7 @@ export function recetteBatir(source: SourceBatir, id: string): string {
 export function utiliteBatir(source: SourceBatir, id: string): string {
   if (source === 'mur') return 'Mur, muret ou cloison à tracer.';
   if (source === 'sol') return SOLS[id]?.dehors ? 'Sol, chemin, route ou cour à peindre dehors. On y marche plus vite que dans l’herbe.' : 'Sol de la maison.';
-  if (source === 'ouverture') return typeDuStyle(id) === 'fenetre' ? 'Fait entrer la lumière.' : sorteBatir(source, id)?.id === PORTILLON ? 'Pour entrer et sortir, dans un muret.' : 'Pour entrer et sortir.';
+  if (source === 'ouverture') return typeDuStyle(id) === 'fenetre' ? (estVitree(id) ? 'Vitrée : fait entrer la lumière et garde la chaleur. On s’y réveille de meilleure humeur.' : 'Sans vitre : fait entrer la lumière.') : sorteBatir(source, id)?.id === PORTILLON ? 'Pour entrer et sortir, dans un muret.' : 'Pour entrer et sortir.';
   const dure = TOITS_USES[id]?.jours;
   return `Couvre la maison.${dure ? ` Neuf, il tient environ ${String(Math.round((dure / JOURS_ANNEE) * 2) / 2).replace('.', ',')} ans.` : ''}`;
 }

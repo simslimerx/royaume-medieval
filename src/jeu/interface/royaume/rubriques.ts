@@ -7,7 +7,7 @@ import type { NomIconeRoyaume } from './icones';
 export type OngletRoyaume = 'Aujourd’hui' | 'Réserves' | 'Gens' | 'Logements' | 'Commerce';
 export const ONGLETS_ROYAUME: readonly OngletRoyaume[] = ['Aujourd’hui', 'Réserves', 'Gens', 'Logements', 'Commerce'];
 /** Un écran de la page. Ceux d'avant gardent leur nom, quelle que soit la rubrique qui les accueille. */
-export type EcranRoyaume = OngletRoyaume | 'Mon rang' | 'Échelle' | 'Métiers' | 'Outils' | 'Bêtes' | 'Familles' | 'Impôts' | 'Prêts' | 'Estime et réputation' | 'Ma famille' | 'Chronique' | 'Chasse';
+export type EcranRoyaume = OngletRoyaume | 'Mon rang' | 'Échelle' | 'Métiers' | 'Équipement' | 'Bêtes' | 'Familles' | 'Impôts' | 'Prêts' | 'Estime et réputation' | 'Ma famille' | 'Chronique' | 'Chasse';
 
 export interface FicheEcran {
   /** Absent : pas encore dans le jeu. Montré en gris, sans réponse au doigt. */
@@ -36,7 +36,7 @@ export const rubriquesRoyaume = (niveaux: boolean, metiers: boolean, familles = 
   { nom: 'Aujourd’hui', icone: 'soleil', ecrans: [fiche(true, 'Aujourd’hui', 'soleil')] },
   { nom: 'Mon rang', icone: 'royaume', ecrans: [fiche(true, 'Mon rang', 'royaume'), fiche(true, 'Échelle', 'monter'), fiche(familles, 'Estime et réputation', 'estime'), fiche(mienne, 'Chronique', 'plume'), { nom: 'Vassaux', icone: 'ecu' }] },
   { nom: 'Gens', icone: 'gens', ecrans: [fiche(true, 'Gens', 'moi'), ...(metiers ? [fiche(true, 'Métiers', 'marteau')] : []), fiche(familles, 'Familles', 'gens'), fiche(mienne, 'Ma famille', 'sante')] },
-  { nom: 'Domaine', icone: 'coffre', ecrans: [fiche(true, 'Réserves', 'reserve'), fiche(true, 'Outils', 'marteau'), fiche(true, 'Bêtes', 'poule'), ...(chasse ? [fiche(true, 'Chasse', 'arc')] : []), fiche(true, 'Logements', 'maison', !familles ? { bientot: ['Lieux communs'] } : {})] },
+  { nom: 'Domaine', icone: 'coffre', ecrans: [fiche(true, 'Réserves', 'reserve'), fiche(true, 'Équipement', 'marteau'), fiche(true, 'Bêtes', 'poule'), ...(chasse ? [fiche(true, 'Chasse', 'arc')] : []), fiche(true, 'Logements', 'maison', !familles ? { bientot: ['Lieux communs'] } : {})] },
   { nom: 'Argent', icone: 'commerce', ecrans: [fiche(true, 'Commerce', 'commerce'), fiche(familles, 'Impôts', 'coffre'), fiche(familles, 'Prêts', 'bourse'), { nom: 'Marché', icone: 'reserve' }] },
 ]);
 /** « Royaume, Domaine, Chasse » : le chemin d'une page, pour les phrases qui y renvoient. */

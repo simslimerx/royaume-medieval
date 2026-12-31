@@ -77,7 +77,8 @@ const unDuMetier = (nom: string): string => `${nom === 'fileuse' ? 'une' : 'un'}
 const leMetier = (f: Pick<VueFour, 'metier'>): string => unDuMetier(METIERS[f.metier!].nom);
 /** Qui a le métier s'y met sans un ordre ; le joueur peut dire non. */
 function lignesSeul(f: VueFour): LigneFiche[] {
-  if (!f.seul) return [];
+  // Redescendu sous le niveau de tout ce qu'il fait : rien à proposer.
+  if (!f.seul || !f.offres.length) return [];
   // Personne du métier : cela se lit, et ne se commande pas.
   if (f.seul === 'attend') return [{ id: 'seul', nom: `Avec ${leMetier(f)}`, bouton: '', sorte: 'etat', court: `donne ${sortie({ ...f.offres[0]!.sort, quantite: f.offres[0]!.avecLeMetier?.quantite ?? f.offres[0]!.sort.quantite })}`, detail: `À ton service, ${leMetier(f)} s’y mettrait sans un ordre, dès qu’il y a de quoi.` }];
   const qui = majuscule(leMetier(f));
@@ -119,7 +120,7 @@ export function ficheFour(etat: EtatJeu, id: string): Fiche | null {
   if (!q) {
     // Impossibles toutes pour la même raison : elle se dit une fois.
     const raison = f.offres.every((o) => !o.possible && o.raison === f.offres[0]!.raison) ? f.offres[0]?.raison : undefined;
-    return { titre: f.nom, jauges: [], infos: [{ texte: 'Rien dedans. Choisis ce que tu veux y faire.' }, ...(f.attend ? [{ texte: f.attend, ton: 'manque' as const }] : [])], lignes: [...f.offres.map((o) => ligneOffre(etat, f, o)), ...lignesSeul(f), ici], ...(raison ? { note: raison } : f.attend ? { note: f.attend } : pause) };
+    return { titre: f.nom, jauges: [], infos: [{ texte: f.offres.length ? 'Rien dedans. Choisis ce que tu veux y faire.' : 'Rien ne s’y fait encore à ton niveau.' }, ...(f.attend ? [{ texte: f.attend, ton: 'manque' as const }] : []), ...(f.conseil && !raison ? [{ texte: f.conseil }] : [])], lignes: [...f.offres.map((o) => ligneOffre(etat, f, o)), ...lignesSeul(f), ici], ...(raison ? { note: raison } : f.attend ? { note: f.attend } : pause) };
   }
   const { mots } = f;
   const ou = mots ? (q.etape === 'cuire' && q.heures ? `${mots.attente}, encore ${heures(Math.max(1, q.heures))}` : q.etape === 'cuire' ? mots.attente! : q.etape === 'prete' ? 'C’est prêt' : q.matieres.every((m) => m.dedans >= m.voulu - 1e-6) ? 'On y travaille' : 'On y porte ce qu’il faut') : q.etape === 'cuire' && q.heures ? `au feu, encore ${heures(Math.max(1, q.heures))}` : ETAPES[q.etape];

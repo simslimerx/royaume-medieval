@@ -1,6 +1,8 @@
 import type { AnimalSauvage } from '../../../carte/contrat';
 import type { Gibier } from '../../../carte/gibier';
 import type { Peintre } from '../../../catalogue/peintre';
+import { dessinerVignette } from '../../../catalogue/vignette';
+import type { IdFinition } from '../../../donnees/finitions';
 import { ANIMAUX } from '../../../donnees/nature';
 import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
 import { type Personne, dessinerPersonne } from '../../../rendu/personnages';
@@ -13,6 +15,7 @@ import { DEMI_VIGNETTE_CULTURE, vignetteCulture, vignettePeche } from '../../../
 import { envPourHeure } from '../../../rendu/env';
 import type { IdCulture } from '../lectures';
 import { h } from '../dom';
+import { entreeMeuble } from '../meubler/rubriques';
 import { peindreOuNeutre } from '../incidents';
 
 /**
@@ -24,6 +27,16 @@ export function imageRessource(peintre: Peintre, id: IdRessource): HTMLCanvasEle
   c.setAttribute('aria-hidden', 'true');
   const { nom } = RESSOURCES[id];
   peintre.poser(c, (canevas) => peindreOuNeutre(canevas, nom, () => dessinerRessource(canevas.getContext('2d')!, id, canevas.width, { nuit: false })), { nom, cle: `ressource/${id}`, toujours: 'jour' });
+  return c;
+}
+
+/** Un meuble, comme au catalogue, à la taille d'une ressource. */
+export function imageMeuble(peintre: Peintre, type: string, modele: number, finition: IdFinition): HTMLCanvasElement | null {
+  const e = entreeMeuble(type);
+  if (!e) return null;
+  const c = h('canvas', 'image-res');
+  c.setAttribute('aria-hidden', 'true');
+  peintre.poser(c, (canevas) => peindreOuNeutre(canevas, e.nom, () => dessinerVignette(canevas, e, modele, false, undefined, finition)), { nom: e.nom, cle: `vente/${type}/${modele}/${finition}`, toujours: 'jour' });
   return c;
 }
 
@@ -84,6 +97,6 @@ export function portrait(peintre: Peintre, cle: string, nom: string, personne: P
     ctx.setTransform(e, 0, 0, e, canevas.width / 2, canevas.height / 2);
     dessinerPersonne(ctx, personne, { angle: Math.PI / 2, pose: 'attendre', phase: 0.3, objetPorte: null });
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-  }), { nom, cle: `portrait/${cle}` });
+  }), { nom, cle: `portrait/${cle}${personne.porte ? `/${personne.porte.habit ?? ''}/${personne.porte.manteau ?? ''}/${personne.porte.tete ?? ''}` : ''}` });
   return c;
 }

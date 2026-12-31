@@ -17,6 +17,7 @@ import { placer } from '../../src/rendu/volume';
 import type { VueRoche } from '../../src/simulation/montagne';
 import { carteEssai, climatEssai } from '../terrain/cartes';
 import { falaise } from '../terrain/roche-essai';
+import { mesures as mesuresDesHabits, planche as plancheDesHabits } from './habits';
 import { ETAGE_DESSUS, etageEssai } from './etages-essai';
 
 /** Planches de contrôle des dessins du chapitre 4 : `node scripts/apercu-chapitre4.mjs <dossier> [noms]`. */
@@ -356,5 +357,7 @@ function tenuesJeu(): HTMLCanvasElement {
 }
 
 export const PLANCHES: Record<string, () => HTMLCanvasElement | null> = {
+  // L'habit porté (chapitre 6) : trois propositions, rien de branché dans le jeu.
+  habits: plancheDesHabits, mesures_habits: mesuresDesHabits,
   ressources, etages, 'ateliers-jour': () => ateliers(15), 'ateliers-nuit': () => ateliers(23), 'ateliers-hiver': () => ateliers(15, 60, HIVER), jeu, rangements, soif, sentiers, tenues, 'tenues-jeu': tenuesJeu, mesures,
 };

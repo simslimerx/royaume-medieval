@@ -27,6 +27,7 @@ function sansArbres(e: EtatJeu, p: { x: number; y: number }): EtatJeu {
   const l = sauvagesPres(e, { x0: p.x - 17, y0: p.y - 17, x1: p.x + 17, y1: p.y + 17 }).map((s) => ({ id: s.id }));
   return { ...e, carte: { ...e.carte!, sauvages: [...e.carte!.sauvages.filter((x) => !l.some((y) => y.id === x.id)), ...l] }, exterieurs: e.exterieurs.filter((x) => !/chene|bouleau|sapin|hetre|pin|saule|pommier|cerisier|olivier|arbre/.test(x.type)) };
 }
+const auPlusHaut = (e: EtatJeu): EtatJeu => { const x = ok(S.activerNiveaux(e)).etat; return avecSim(x, { richesse: { ...x.simulation!.richesse!, rang: 6, niveau: 30 } }); };
 /** Cet atelier, posé et bâti là où il peut servir : au logis près du feu, ou dehors, l'eau à côté et sans un arbre. */
 function avecAtelier(type: IdAtelier): { e: EtatJeu; id: string } {
   const dedans = ATELIERS[type].dedans || type === 'enclume';
@@ -34,13 +35,17 @@ function avecAtelier(type: IdAtelier): { e: EtatJeu; id: string } {
   const puits = type === 'cuve_tanneur' ? ok(M.poserExterieur(seul, { type: 'puits', point: { x: la.x - 6, y: la.y } })).etat : seul;
   const canaux = Array.from({ length: 7 }, (_, i) => ({ x: Math.floor(la.x + 2.2), y: Math.floor(la.y) - 3 + i, depuis: 0 }));
   const mouille = type === 'moulin_eau' ? avecSim(puits, { terrassement: { canaux, fosses: [], remblais: [], projets: [], deblais: 0 } } as Partial<S.Simulation>) : puits;
-  const e = ok(S.activerFours(nourrir(f, pret(mouille)))).etat;
+  const prete = ok(S.activerFours(nourrir(f, pret(mouille)))).etat;
+  // Chaque bijou s'ouvre à son niveau : au plus haut, l'établi les montre tous.
+  const e = recettes(type).some((r) => (RECETTES_FOUR[r] as RecetteFour).ouvre) ? auPlusHaut(prete) : prete;
   return { e, id: [...e.exterieurs, ...e.meubles].find((x) => x.type === type)!.id };
 }
 const garnir = (e: EtatJeu, type: IdAtelier): EtatJeu =>
   recettes(type).flatMap((id) => { const r: RecetteFour = RECETTES_FOUR[id]; return [...Object.entries(r.materiaux), ...(r.chaleur ? [['charbon_bois', r.chaleur]] : [])] as [IdRessource, number][]; })
     .reduce((x, [r, q], i) => donner(x, r, q * 2, { x: logis.x + 7 + (i % 3), y: logis.y + 3 + i }), e);
 
+/** Écrits ici à la main : un atelier de plus qui se refuserait doit se remarquer. */
+const SEUL_LE_METIER: readonly IdAtelier[] = ['four_fondeur', 'pupitre_copiste', 'etabli_orfevre'];
 describe.each(TYPES)('%s', (type) => {
   const { e: vide, id } = avecAtelier(type);
   const metiers = [...new Set(recettes(type).flatMap((r): readonly IdMetier[] => RECETTES_FOUR[r].metiers))];
@@ -54,10 +59,10 @@ describe.each(TYPES)('%s', (type) => {
         expect(fiche!.lignes.filter((l) => l.id.startsWith('cuire-'))).toHaveLength(recettes(type).length);
         expect(JSON.stringify(fiche)).not.toMatch(/undefined|NaN/);
       }
-      // Et une fois lancé. Le four de fondeur est le seul qui se refuse à qui n'est pas du métier.
+      // Et une fois lancé. Trois ateliers se refusent à qui n'est pas du métier : le four de fondeur, le pupitre du copiste et l'établi d'orfèvre (`metierObligatoire`).
       for (const recette of recettes(type)) {
         const r = S.lancerFournee(e, { objetId: id, recette });
-        expect(r.ok, `${type}, ${recette}, ${qui ?? 'personne'} : ${r.ok ? '' : r.raison}`).toBe(qui === 'forgeron' && type === 'four_fondeur' ? recette === 'acier' : !!qui || type !== 'four_fondeur');
+        expect(r.ok, `${type}, ${recette}, ${qui ?? 'personne'} : ${r.ok ? '' : r.raison}`).toBe(!SEUL_LE_METIER.includes(type) || (!!qui && (qui !== 'forgeron' || recette === 'acier')));
         if (r.ok) expect(ficheMinerale(r.etat, id)!.avance).toBeDefined();
       }
     }

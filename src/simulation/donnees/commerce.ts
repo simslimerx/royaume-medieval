@@ -1,4 +1,5 @@
 import type { Saison } from '../../carte/contrat';
+import { CHEFS_D_OEUVRE, IDS_BIJOUX } from '../../donnees/recettes';
 import type { IdRessource } from '../../donnees/ressources';
 import type { EspeceElevage } from './elevage';
 
@@ -14,8 +15,14 @@ export const MARCHAND = {
   tard: 21,
   heures: [9, 17] as const,
   depart: 4,
-  /** Pièces dans sa bourse à chaque passage : il ne peut pas acheter davantage. */
+  /** Pièces dans sa bourse à chaque passage : il ne peut pas acheter davantage. La même quoi que l'on possède ; pour un bijou mis en vente, voir `peutPayer`. */
   bourse: 120,
+  /**
+   * Un chef-d'œuvre, un décor (`SE_VENDENT`) ou un habit qui vaut plus que ce qu'il a sur lui, il le paie en six passages au plus (`simulation.marchandDoit`) : toute sa bourse ce jour-là, puis, à chaque passage et EN PLUS
+   * de sa bourse, une part du reste sur `passages` (une année en compte six ; moins pour qui est mal vu au loin), jamais moins de `versement` pièces.
+   */
+  passages: 6,
+  versement: 80,
   /** Il achète aux trois quarts de la valeur, et vend un quart plus cher : c'est ainsi qu'il vit. */
   achat: 0.75,
   vente: 1.25,
@@ -27,6 +34,8 @@ export const MARCHAND = {
   part: 0.5,
   /** Il n'achète que ce qui est débloqué jusqu'à ce niveau de richesse. */
   niveau: 3,
+  /** Et ces choses de prix, qu'il revend à la ville : il les prend toujours. Les habits, tous (décision du créateur) : ceux-ci sont au-dessus de son niveau. */
+  prix: ['livres', 'habits_metier', 'habits_noblesse', 'habits_cour', ...IDS_BIJOUX] as readonly IdRessource[],
   /** Combien de sortes de choses il apporte. */
   sortes: 6,
   /** Jours de nourriture sous lesquels on prévient qu'une vente en prend trop. */
@@ -79,6 +88,14 @@ export const ATTENDUES: ReadonlySet<IdRessource> = new Set(COFFRE_ATTENDU.map(([
  */
 export const PRODUITES_ICI: Readonly<Partial<Record<IdRessource, readonly EspeceElevage[]>>> = { plumes: ['oie'], laine: ['mouton'], lait: ['vache', 'chevre'], suif: ['mouton', 'chevre', 'cochon', 'vache'] };
 
+/**
+ * Ce que la page Commerce propose de vendre au marchand, sous les ressources : les chefs-d'œuvre, et le décor qui ne fait que se regarder ou s'écouter. Jamais un lit, un
+ * siège, une table, un feu, un rangement, un atelier ni un trophée de chasse : on ne vide pas une maison par mégarde.
+ */
+export const SE_VENDENT: readonly string[] = [
+  ...CHEFS_D_OEUVRE, 'tapis', 'tapis_noue', 'tapis_haute_laine', 'tapis_apparat', 'tapisserie', 'portrait', 'buste', 'armure', 'horloge', 'miroir', 'miroir_argent', 'aiguiere_argent', 'nef_or', 'instrument', 'harpe', 'cage_oiseau', 'vase_fleurs',
+];
+
 /** Ranger, vendre et acheter des meubles (`activerMobilier`). */
 export const MOBILIER = {
   /** Un meuble rangé prend sa place au sol ; un toit en garde tant de mètres carrés, par mètre carré couvert. */
@@ -88,7 +105,7 @@ export const MOBILIER = {
   /** Ce qui ne se met pas sous un toit : bâti sur place, ou vivant. */
   fixes: ['cuisson'] as readonly string[],
   /** Il n'en vend pas : c'est de l'étable et de ses ateliers, ou un trophée de chasse. L'y mettre changerait ce qu'il apporte dans les pays déjà commencés. */
-  ailleurs: ['ratelier_foin', 'rouet', 'egouttoir', 'moule_chandelles', 'meule_bras', 'cuve_biere', 'metier_tisser', 'grande_paillasse', 'berceau', 'bois_cerf', 'hure_sanglier', 'peau_loup', 'peau_ours', 'tapisserie', 'perche_peaux', 'armoire_peaux', 'armoire_apparat'] as readonly string[],
+  ailleurs: ['ratelier_foin', 'rouet', 'egouttoir', 'moule_chandelles', 'meule_bras', 'cuve_biere', 'metier_tisser', 'table_couture', 'tapis_noue', 'tapis_haute_laine', 'tapis_apparat', 'grande_paillasse', 'berceau', 'bois_cerf', 'hure_sanglier', 'peau_loup', 'peau_ours', 'tapisserie', 'perche_peaux', 'armoire_peaux', 'armoire_apparat', 'pupitre_copiste', 'bibliotheque', 'etabli_orfevre', ...CHEFS_D_OEUVRE] as readonly string[],
   vivants: ['chat', 'chien'] as readonly string[],
   /** Part du prix que donne le marchand pour un meuble d'occasion, quand il est parfait. Mal fait, il perd jusqu'à la moitié de cela. */
   occasion: 0.5,

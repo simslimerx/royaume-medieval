@@ -4,6 +4,7 @@ import { type IdRessource, RESSOURCES } from '../../donnees/ressources';
 import type { EtatJeu } from '../contrat';
 import type { NomIcone } from './icones';
 import { deLa } from './vivres';
+import { lireRang } from './lectures';
 import { aideAuChamp, ATELIERS, type ActionOuvrage, actionDe, type Demande, direOuvrage, type IdRecetteFour, type Ordre, ID_JOUEUR, RECETTES_FOUR, TRAVAUX, veutFabriquer, lireEtages, lireElevage, lireEntrepots, lireFours, lireSciage, annulerOrdres, annulerTache, champs, chantierDe, chantiers, collets, culturesActives, gens, ordonner, ouvrageDuJoueur, recolteActive, tachesMarquees, voyageDuJoueur } from './lectures';
 import { direNature, vent } from './nature';
 
@@ -49,7 +50,7 @@ export interface FileJoueur {
 type Rendu = { ok: true; etat: EtatJeu; avis?: string } | { ok: false; raison: string };
 
 const ICONE_TRAVAIL: Readonly<Record<string, NomIcone>> = {
-  abattre: 'agir', scier: 'couper', becher: 'jardin', semer: 'jardin', desherber: 'jardin', recolter: 'ble', cueillir: 'ble', ranger: 'reserve', approvisionner: 'reserve', apporter_materiaux: 'reserve', apporter_graines: 'jardin', batir: 'construire', poser: 'meubler', debroussailler: 'serpe',
+  abattre: 'agir', scier: 'couper', becher: 'jardin', semer: 'jardin', desherber: 'jardin', recolter: 'ble', vendanger: 'legumes', tailler_vigne: 'couper', cueillir: 'ble', ranger: 'reserve', approvisionner: 'reserve', apporter_materiaux: 'reserve', apporter_graines: 'jardin', batir: 'construire', poser: 'meubler', debroussailler: 'serpe',
   puiser: 'goutte', extraire: 'pioche', creuser: 'pioche', effondrer: 'pioche', fondre: 'eclair', ouvrager: 'marteau', recolter_ruche: 'agir', trier: 'marteau',
   chasser: 'arc', equiper: 'marteau', dresser: 'sabot', garnir_feu: 'soleil', soigner: 'poule', tondre: 'couper', boucherie: 'sabot', fumer_champ: 'pelle', pailler: 'foin', faucher_foin: 'foin', botteler: 'foin', fabriquer_outil: 'construire', afficher: 'plume', lire_avis: 'plume',
 };
@@ -136,7 +137,7 @@ function autreTravail(etat: EtatJeu, o: Ordre): { icone: NomIcone; nom: string; 
       return { icone: 'couper', donne: 'planches', nom: q && q.voulues !== null ? `Planches : ${Math.min(q.faites, q.voulues)} sur ${q.voulues}` : 'Scier des planches' };
     }
     case 'x': return { icone: 'soleil', nom: 'Mettre à sécher ou à fumer' };
-    case 'f': return { icone: 'ble', nom: 'Cueillir les fruits' };
+    case 'f': { const r = lireRang(etat, id); return r ? { icone: r.travail === 'tailler_vigne' ? 'couper' : 'legumes', nom: r.travail === 'tailler_vigne' ? 'Tailler : rang de vigne' : 'Vendanger : rang de vigne' } : { icone: 'ble', nom: 'Cueillir les fruits' }; }
     case 'e': return { icone: 'pelle', nom: 'Creuser la terre' };
     case 'z': return { icone: 'sabot', nom: 'Ramener une bête' };
     default: return { icone: 'agir', nom: 'Un travail' };

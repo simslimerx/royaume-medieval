@@ -1,0 +1,69 @@
+/* La page Équipement (`page-equipement.ts`), et les six places de chacun (`habiller.ts`), qui s'ouvrent aussi dans Mes gens. */
+
+/* La réponse à un geste se pose par-dessus : rien ne descend sous le doigt. */
+.royaume:has(.places-porte) > .reponse-r:not(.voix-r) { position: absolute; z-index: 1; top: 0; left: 0; right: 0; }
+
+.equipement-r .deux-std > div > .rangees-r { margin-top: 8px; }
+.equipement-r .dedans-std { padding-bottom: 3px; }
+.equipement-r .dedans-std > .cases-std { margin-inline: -5px; padding: 2px 0 4px; }
+.equipement-r .outil-std { gap: 5px; padding-inline: 5px 3px; }
+.equipement-r .outil-std b { font-size: 12.5px; letter-spacing: -0.02em; }
+
+/* ── Les six places : toujours là, toujours de la même taille ── */
+.std-r .places-porte { grid-auto-flow: row; padding-bottom: 4px; }
+.places-porte > .case-std { height: 50px; gap: 5px; padding: 2px 3px 2px 5px; }
+.places-porte > .case-std b { font-size: 13px; line-height: 1.12; letter-spacing: -0.02em; }
+.places-porte > .vide-porte { border-style: dashed; background: none; }
+.places-porte > .vide-porte > .icone { opacity: 0.42; }
+.places-porte > .appel-porte em { color: #3f6d2c; font-weight: 700; }
+:root[data-moment='nuit'] .places-porte > .appel-porte em { color: #a9c97e; }
+
+/* ── Ce que l'on peut mettre, sous les six ─────────────── */
+.std-r .places-porte > .detail-porte { padding: 6px 8px; border: 1px solid var(--trait); border-radius: 12px; background: var(--fond); }
+.detail-porte p { margin: 0 0 6px; font-size: 12.5px; color: var(--encre-douce); }
+.detail-porte > div > p:last-child { margin: 0; }
+.std-r .choix-porte { margin-inline: -5px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.choix-porte > .case-std { position: relative; height: 56px; gap: 5px; padding: 2px 3px 2px 5px; }
+.choix-porte > .case-std > canvas { width: 25px; height: 25px; }
+.choix-porte > .case-std b { font-size: 12.5px; line-height: 1.12; letter-spacing: -0.035em; }
+.choix-porte > .case-std[aria-pressed='true'] { border-color: #5f7f35; background: color-mix(in srgb, #6d8f3c 20%, var(--carte)); box-shadow: inset 0 0 0 1px #5f7f35; }
+.coche-porte { position: absolute; top: -6px; left: -6px; display: grid; place-items: center; box-sizing: content-box; width: 16px; height: 16px; border: 2px solid var(--carte); border-radius: 50%; background: #55752f; color: #fff; }
+.coche-porte > .icone { width: 12px; height: 12px; stroke-width: 3; }
+
+/* En gage : on le voit, on ne le met pas. */
+.coche-porte.cadenas-porte { background: var(--accent); }
+.coche-porte.cadenas-porte > .icone { width: 13px; height: 13px; stroke-width: 2.4; }
+:root[data-moment='nuit'] .coche-porte.cadenas-porte { color: #1c1410; }
+.std-r .detail-porte .ligne-r { margin-top: 4px; }
+.std-r .detail-porte .ligne-r p { margin: 0; }
+
+/* ── Comment on te reçoit ──────────────────────────────── */
+.recu-dit > b { font-size: 14px; line-height: 1.3; }
+.recu-std { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; margin-top: 6px; }
+.recu-std > span { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; justify-items: center; align-content: start; font-size: 10.5px; line-height: 1.08; letter-spacing: -0.015em; text-align: center; color: var(--encre-douce); }
+.recu-std i { display: grid; place-items: center; width: 100%; height: 15px; border-radius: 4px; background: #5f7f35; color: #fff; font: 700 10.5px/1 system-ui, sans-serif; letter-spacing: 0; }
+.recu-std i > .icone { width: 11px; height: 11px; stroke-width: 3.4; }
+.recu-std > .cher-recu i { background: #e3b45a; color: #2a1a16; }
+.recu-std > .refus-recu i { background: #a5301f; }
+.recu-std > .toi-recu { color: var(--encre); font-weight: 700; }
+/* On attend mieux : c'est dit, sans plus. On te refuse : en rouge. */
+.std-r .attente-recu { margin: 6px 0 2px; font-size: 12.5px; line-height: 1.3; color: var(--encre-douce); }
+.std-r .refuse-recu { font-size: 13px; font-weight: 600; color: var(--accent); }
+.std-r .vaut-recu { display: flex; justify-content: space-between; gap: 10px; margin: 8px 0 4px; font-size: 12.5px; color: var(--encre-douce); }
+.vaut-recu b { white-space: nowrap; color: var(--encre); }
+
+/* ── Dans la fiche de quelqu'un ────────────────────────── */
+.fiche-porte { margin-inline: -5px; padding-top: 8px; }
+
+/* Les cases étroites : petit téléphone, ou téléphone couché, sur deux colonnes. */
+@media (max-width: 345px), (orientation: landscape) and (min-width: 640px) and (max-width: 899px) {
+  :is(.places-porte, .choix-porte, .equipement-r .cases-std) > .case-std { gap: 4px; padding-inline: 3px 2px; }
+  :is(.places-porte, .choix-porte, .equipement-r .cases-std) > .case-std > :is(canvas, .icone) { width: 23px; height: 23px; }
+  :is(.places-porte, .choix-porte) > .case-std b { font-size: 12px; letter-spacing: -0.03em; }
+  :is(.places-porte, .choix-porte) > .case-std em { font-size: 10.5px; letter-spacing: -0.025em; }
+  .choix-porte > .case-std > canvas { width: 21px; height: 21px; }
+  .choix-porte > .case-std b { font-size: 11.5px; letter-spacing: -0.04em; }
+  .recu-std > span { font-size: 9.5px; letter-spacing: -0.035em; }
+}
+@media (orientation: landscape) and (min-width: 900px) { .recu-std > span { font-size: 12px; } }
+@media (orientation: landscape) and (min-width: 640px) { .places-porte { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

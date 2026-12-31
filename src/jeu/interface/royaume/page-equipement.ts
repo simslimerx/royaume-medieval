@@ -1,9 +1,13 @@
 import type { EtatJeu } from '../../contrat';
 import { icone } from '../icones';
 import { sansForgeron } from '../outillage';
-import { ID_JOUEUR, type IdOutil, type IdQualite, NOM_QUALITE, OUTILS_VRAIS, QUALITES_OUTILS, type VueOutil, type VueOutils, type VuePeche, annulerCommandeOutil, commanderOutil, outils, peche, reparerOutil, taillerOutilDeBois } from '../lectures';
+import { ID_JOUEUR, type IdOutil, type IdPorte, type IdQualite, NOM_QUALITE, OUTILS_VRAIS, QUALITES_OUTILS, type VueOutil, type VueOutils, type VuePeche, type VuePlaces, annulerCommandeOutil, commanderOutil, lirePlaces, lireRichesse, outils, peche, reparerOutil, taillerOutilDeBois } from '../lectures';
 import { h } from '../dom';
+import { insecables } from '../mode';
+import { type DitAttente, bijouxEnGage, estimePortee, lireTenue } from './donnees-habits';
+import { creerHabiller } from './habiller';
 import type { Outils, Rubrique } from './outils';
+import { creerQui } from './qui';
 import { type CaseStandard, type TonJauge, tonDe } from './standard';
 
 /** En dessous, l'outil est « À faire » : c'est aussi le moment où les gens le réparent d'eux-mêmes. */
@@ -19,8 +23,17 @@ function parSorte(l: readonly VueOutil[]): VueOutil[][] {
   return [...m.values()].map((x) => x.sort((a, b) => a.etat - b.etat));
 }
 
-/** La page « Outils » : ce qui manque ou va casser, les autres en petites cases, les commandes du forgeron, la ligne à pêche. (`outils.ts` : ce que la page Royaume prête à toutes ses rubriques.) */
-export function creerPageOutils(o: Outils, image: (ou: string, outil: IdOutil, qualite: IdQualite) => HTMLCanvasElement): Rubrique {
+/** Le groupe de plis des six places du personnage, et ce que « Voir » y amène. */
+const PLACES = 'places/toi';
+const HABITS = 'habits';
+/** Jours d'une saison : l'estime se dit par saison, comme dans Réputation. */
+const SAISON = 12;
+
+/**
+ * La page « Équipement » : ce qui manque ou va casser, les outils en petites cases, les commandes du forgeron, la ligne à pêche ; puis les six places où le personnage porte habits et bijoux, et comment on le reçoit.
+ * Tant qu'il n'y a ni habit ni bijou dans la partie, et que personne ne te refuse, les outils seuls. (`outils.ts` : ce que la page Royaume prête à toutes ses rubriques.)
+ */
+export function creerEquipement(o: Outils, image: (ou: string, outil: IdOutil, qualite: IdQualite) => HTMLCanvasElement): Rubrique {
   const { std } = o;
   let vue: VueOutils | null = null;
   let eau: VuePeche | null = null;
@@ -28,6 +41,14 @@ export function creerPageOutils(o: Outils, image: (ou: string, outil: IdOutil, q
   let repares: ReadonlySet<string> = new Set();
   /** Un forgeron est chez toi : on lui commande du fer. */
   let forge = false;
+
+  /** Ce que porte le personnage ; null : ni habit ni bijou dans la partie, et personne ne le refuse. */
+  let porte: VuePlaces | null = null;
+  let attente: DitAttente | null = null;
+  let rang = 1;
+  let gages: readonly IdPorte[] = [];
+  const habiller = creerHabiller(o);
+  const qui = creerQui(o);
 
   /** `suite` : deux lignes d'un même outil peuvent le proposer, la clé reste unique. */
   const tailler = (f: Famille, suite = ''): HTMLElement | null => (o.peutAgir ? std.bouton({ texte: f.taille.avancement === undefined ? 'Tailler' : 'Il le taille', cle: `outil/${f.outil}${suite}`, dit: f.taille.avancement === undefined ? `Tailler en bois : ${f.nom}${f.taille.raison ? `. ${f.taille.raison}` : ''}` : `${f.nom} : il ${e(f.outil) ? 'la' : 'le'} taille`,
@@ -73,31 +94,65 @@ export function creerPageOutils(o: Outils, image: (ou: string, outil: IdOutil, q
     const l = v.commandes.filter((c) => c.qualite !== 'bois' || !dites.has(c.outil));
     return l.length ? h('div', 'cadre-r suite-r', ...l.map((c) => std.ligne({ dessin: image(`commande/${c.id}`, c.outil, c.qualite), titre: c.nom, ...(c.raison ? { note: c.raison } : { sous: `${Math.round(c.avancement * 100)} % fait` }), jauge: [c.avancement, 'fait'], boutons: [arreter(c)] }))) : null;
   }
-  const laPeche = (p: VuePeche): HTMLElement | null => std.section('Pêche', [std.ligne({
+  const ligneAPeche = (p: VuePeche): HTMLElement => std.ligne({
     dessin: icone('poisson'), titre: 'Ligne à pêche', sous: p.raison ?? (p.ligne === undefined ? { court: 'Se fait seule, avec bois et osier', entier: 'Il la noue avant de partir, avec du bois et de l’osier.' } : `Usée à ${Math.round(p.ligne * 100)} %`),
     boutons: [p.berge ? std.voir('berge', 'la berge', p.berge.pied) : null],
-  })]);
+  });
+
+  /** Qui le reçoit : six cases, du moins riche au plus riche ; en gras, son rang. */
+  function accueil(v: VuePlaces): HTMLElement[] {
+    const dire = { bien: 'bien reçu', cher: 'plus cher', refus: 'refuse de te parler' } as const;
+    const cases = h('div', 'recu-std', ...v.accueil!.map((a) => h('span', `${a.accueil}-recu${a.cran === rang ? ' toi-recu' : ''}`, h('i', '', a.accueil === 'cher' ? `−${Math.round(a.prix * 100)}\u00a0%` : icone(a.accueil === 'bien' ? 'valider' : 'croix')), a.nom === 'Bourgeoisie' ? 'Bourgeois' : a.nom)));
+    cases.setAttribute('role', 'img');
+    cases.setAttribute('aria-label', v.accueil!.map((a) => `${a.nom} : ${dire[a.accueil]}${a.accueil === 'cher' ? `, ${Math.round(a.prix * 100)} %` : ''}`).join('. '));
+    const estime = estimePortee(v) * SAISON;
+    const vaut = (mot: string, valeur: string): HTMLElement => h('span', '', insecables(`${mot} : `), h('b', '', insecables(valeur)));
+    return [h('p', 'recu-dit', h('b', '', v.recu!.replace(/\.$/, ''))), cases, ...(attente ? [h('p', attente.refuse ? 'attente-recu refuse-recu' : 'attente-recu', insecables(attente.phrase))] : []),
+      h('p', 'vaut-recu', vaut('Froid en moins', v.froid ? `${Math.round(v.froid * 100)} %` : '0'), vaut('Estime', !estime ? '0' : estime < 0.05 ? 'un tout petit peu' : `+${estime.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} par saison`))];
+  }
+  /** Tout en petites cases, dans trois cadres ouverts d'avance. */
+  function avecHabits(v: VuePlaces, urgent: HTMLElement[], bien: CaseStandard[]): HTMLElement {
+    const n = v.places.filter((p) => p.porte).length;
+    const cadre = (cle: string, titre: string, droite: string, dedans: () => readonly (HTMLElement | null)[]): HTMLElement => std.rangees([{ cle, titre, droite, dAvance: true, dedans: () => dedans().filter((x) => x !== null) }]);
+    return std.page('outils-r equipement-r', std.aFaire(urgent), std.colonnes([
+      vue || eau ? cadre('outils', 'Outils', !bien.length ? '' : urgent.length ? 'En bon état' : 'Tous en bon état', () => [bien.length ? std.cases('outils', bien) : null, vue && commandes(vue), eau && ligneAPeche(eau)]) : null,
+    ], [
+      cadre(HABITS, 'Habits et bijoux', n ? `${n} sur ${v.places.length}` : 'Rien de mis', () => [habiller(v, { groupe: PLACES, toi: true, mal: !!attente?.refuse, gages })]),
+      v.recu && v.accueil ? cadre('accueil', 'Comment on te reçoit', attente?.refuse ? 'Habit trop simple' : '', () => accueil(v)) : null,
+    ]));
+  }
 
   function lire(etat: EtatJeu): unknown {
     [vue, eau] = [outils(etat), peche(etat)];
     const s = etat.simulation;
     forge = !sansForgeron(etat);
     repares = new Set([s?.outils?.entretien?.id, ...(s?.personnes ?? []).flatMap((p) => [p.activite.cle, ...(p.id === ID_JOUEUR ? p.ordres.map((x) => x.cle) : [])]).map((c) => (c?.startsWith('n:') ? c.slice(2) : undefined))].filter((x) => x !== undefined));
-    return [vue, eau, [...repares], forge];
+    const tenue = lireTenue(etat);
+    porte = tenue.montrer ? lirePlaces(etat, ID_JOUEUR) : null;
+    attente = tenue.attente;
+    gages = bijouxEnGage(etat);
+    rang = lireRichesse(etat)?.rang ?? 1;
+    return [vue, eau, [...repares], forge, porte, attente, rang, gages];
   }
   return {
     lire,
     presse(etat) {
       lire(etat);
-      return vue ? aFaire(vue).length : 0;
+      // On te refuse : ce n'est pas dans « À faire », mais il allume aussi le point rouge.
+      return (vue ? aFaire(vue).length : 0) + (attente?.refuse ? 1 : 0);
     },
     corps() {
-      if (!vue && !eau) return o.vide('Aucun outil à montrer pour le moment.');
+      if (!vue && !eau && !porte) return o.vide('Aucun outil à montrer pour le moment.');
       const urgent = vue ? aFaire(vue) : [];
       const bien = vue ? cases(vue) : [];
-      return std.page('outils-r', std.aFaire(urgent), bien.length ? h('section', '', h('h2', '', urgent.length ? 'En bon état' : 'Tous en bon état'), std.cases('outils', bien)) : null, vue && commandes(vue), eau && laPeche(eau));
+      if (porte) return avecHabits(porte, urgent, bien);
+      return std.page('outils-r', std.aFaire(urgent), bien.length ? h('section', '', h('h2', '', urgent.length ? 'En bon état' : 'Tous en bon état'), std.cases('outils', bien)) : null, vue && commandes(vue), eau && std.section('Pêche', [ligneAPeche(eau)]));
     },
     reculer: () => false,
-    ouvrir() { /* Rien à refermer. */ },
+    ouvrir(sujet) {
+      if (sujet?.ecran !== 'habit') return;
+      std.plis.choisir(PLACES, 'habit');
+      qui.amener(`rangee/${HABITS}`);
+    },
   };
 }

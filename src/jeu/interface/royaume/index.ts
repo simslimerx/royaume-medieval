@@ -3,6 +3,7 @@ import './royaume.css';
 import './standard.css';
 import './gens.css';
 import './argent.css';
+import './equipement.css';
 
 export type { SourceCommerce } from './commerce';
 export type { Commande, SujetGens } from './outils';

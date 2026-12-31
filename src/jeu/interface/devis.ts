@@ -6,7 +6,7 @@ import type { EntreeCatalogue } from '../../catalogue/index';
 import { OUVERTURES } from '../../donnees/ouvertures';
 import { aire } from '../../modele/geometrie';
 import { type PlanTout, maisonDe, mursSous, typeDuStyle } from '../../modele';
-import { type Chantier, type Ouvrage, avantHiver, besoinsActifs, caravane, chantierDe, devisChantier, disponible, estCouverte, faisable, maisonConseillee, ouTrouver } from './lectures';
+import { type Chantier, type Ouvrage, type OuvrageAuMetre, avantHiver, besoinsActifs, caravane, chantierDe, devisChantier, disponible, estCouverte, faisable, maisonConseillee, ouTrouver } from './lectures';
 import type { EtatJeu } from '../contrat';
 import { type Compteur, compterMurs, compterPieces, direReste, fourni, litDuDepart, maisonEnPieces, pieceToutePrete } from './caravane';
 import { type ProblemeSol, planPossible, problemeSol, solPossible } from './plancher';
@@ -230,8 +230,9 @@ export function cartePlan(s: Session, plan: PlanTout): { cout: string; texte: st
 
 // ───────────────────────────── Sur les cartes des tiroirs ─────────────────────────────
 
-const ouvrageDe = (e: EntreeCatalogue): Ouvrage | null => {
-  if (e.taille?.forme === 'trace') return null;
+const ouvrageDe = (e: EntreeCatalogue): Ouvrage | OuvrageAuMetre | null => {
+  // Clôtures et haies sont gratuites ; la vigne, qui donne du raisin, se paie au mètre.
+  if (e.taille?.forme === 'trace') return e.id === 'rang_vigne' ? { genre: 'trace', type: e.id } : null;
   switch (e.source) {
     case 'meuble': return { genre: 'meuble', type: e.id };
     case 'exterieur': case 'mobilier': return { genre: 'exterieur', type: e.id };
@@ -240,8 +241,10 @@ const ouvrageDe = (e: EntreeCatalogue): Ouvrage | null => {
     default: return null;
   }
 };
-const parMetre: Readonly<Record<string, string>> = { mur: ' le mètre', toit: ' le m²', sol: ' le m²' };
-function materiauxDe(o: Ouvrage): Quantites | null {
+const parMetre: Readonly<Record<string, string>> = { mur: ' le mètre', trace: ' le mètre', toit: ' le m²', sol: ' le m²' };
+const estAuMetre = (o: Ouvrage | OuvrageAuMetre): o is OuvrageAuMetre => o.genre === 'trace';
+function materiauxDe(o: Ouvrage | OuvrageAuMetre): Quantites | null {
+  if (estAuMetre(o)) return essayer(() => coutExterieur(o.type, 1).materiaux);
   return essayer(() => (o.genre === 'meuble' ? coutMeuble(o.type).materiaux : o.genre === 'exterieur' ? coutExterieur(o.type).materiaux : recettePoste(o.genre, o.type).materiaux));
 }
 /** Ce que coûte une fiche, en deux ressources au plus : « 12 paille, 3 bois », court pour tenir sous l'image. */
@@ -268,7 +271,7 @@ export function etatCarte(etat: EtatJeu, e: EntreeCatalogue): EtatCarte {
   if (prete) return { texte: `Dans ta caravane : ${direReste(prete.piece, prete.reste)}`, ton: 'bon' };
   const f = faisable(etat, o);
   if (!f.possible) return { texte: f.raison!.split(/ :|, et /)[0]!.replace(' pour cet ouvrage', ''), ton: 'manque', raison: raisonClaire(etat, f.raison!) };
-  const m = parMetre[o.genre] ? null : materiauxDe(o);
+  const m = parMetre[o.genre] && o.genre !== 'trace' ? null : materiauxDe(o);
   const manque = m ? comparer(etat, m).filter((l) => l.manque) : [];
   return manque.length ? { texte: `Il manque ${quantiteEnClair(manque[0]!.ressource, manque[0]!.manque)}`, ton: 'manque' } : { texte: 'Possible', ton: 'bon' };
 }

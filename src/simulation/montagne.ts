@@ -1,6 +1,6 @@
 import { type IdLegende, IDS_LEGENDE } from '../donnees/legendes';
 import { type IdRessource, RESSOURCES } from '../donnees/ressources';
-import { MEUBLES } from '../donnees/meubles';
+import { MEUBLES, estAPlat } from '../donnees/meubles';
 import type { EtatJeu, Masque, MeublePose, SauvageChange } from '../jeu/contrat';
 import { type Case, carteDe, estAMoi, estDecouvert, lieuxDe, tailleMeuble } from '../modele';
 import { numeros } from '../modele/etat';
@@ -352,8 +352,8 @@ export function meublerDemeure(etat: EtatJeu, demande: { type: string; point: Ve
   /** Des points serrés de son emprise, un peu en dedans. */
   const points = [-0.46, -0.23, 0, 0.23, 0.46].flatMap((u) => [-0.46, -0.23, 0, 0.23, 0.46].map((v) => ({ x: m.x + Math.cos(angle) * u * t.l - Math.sin(angle) * v * t.h, y: m.y + Math.sin(angle) * u * t.l + Math.cos(angle) * v * t.h })));
   if (points.some((p) => demeureEn(etat, p) !== d)) return echec('Il ne tient pas ici : la roche est trop près.', forme(m, t.l, t.h));
-  const autres = etat.meubles.filter((f) => f.id !== id && f.type !== 'tapis' && f.maisonId === null && Math.hypot(f.x - m.x, f.y - m.y) < 6);
-  if (type !== 'tapis' && autres.some((f) => { const k = tailleMeuble(f); const c = forme(f, k.l * 0.92, k.h * 0.92); const moi = forme(m, t.l * 0.92, t.h * 0.92); return points.some((p) => contient(c, p)) || c.some((p) => contient(moi, p)); })) return echec('Un autre meuble est déjà là.', forme(m, t.l, t.h));
+  const autres = etat.meubles.filter((f) => f.id !== id && !estAPlat(f.type) && f.maisonId === null && Math.hypot(f.x - m.x, f.y - m.y) < 6);
+  if (!estAPlat(type) && autres.some((f) => { const k = tailleMeuble(f); const c = forme(f, k.l * 0.92, k.h * 0.92); const moi = forme(m, t.l * 0.92, t.h * 0.92); return points.some((p) => contient(c, p)) || c.some((p) => contient(moi, p)); })) return echec('Un autre meuble est déjà là.', forme(m, t.l, t.h));
   const meubles = ancien ? etat.meubles.map((f) => (f === ancien ? m : f)) : [...etat.meubles, m];
   const suivant = { ...etat, meubles, ...(!ancien && { compteur: n.compteur }) } as EtatJeu;
   return { ok: true, etat: { ...suivant, simulation: { ...etat.simulation, montagne: { ...etat.simulation.montagne, meubles: dansLaRoche(suivant) } } }, cible: { genre: 'meuble', meubleId: id } };

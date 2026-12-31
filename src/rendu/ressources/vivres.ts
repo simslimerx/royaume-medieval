@@ -291,6 +291,21 @@ const biere: Dessin = (t) => {
   });
 };
 
+const raisin: Dessin = (t) => {
+  // Une seule grosse grappe, sa feuille et sa vrille.
+  tige(t, ligne(-0.04, -0.44, 0.02, -0.36, 0, -0.24), 0.045, PALETTE.bois);
+  trait(t, ligne(0.02, -0.36, 0.2, -0.44, 0.29, -0.34, 0.2, -0.28, 0.17, -0.35), PALETTE.encre, 0.022);
+  feuille(t, -0.02, -0.27, -0.42, -0.31, 0.26, '#7ba03a');
+  feuille(t, 0.03, -0.27, 0.36, -0.13, 0.19, '#6b9236');
+  const rangs = [[-0.12, 4], [0, 4], [0.115, 3], [0.225, 2], [0.33, 1]] as const;
+  for (const [y, n] of rangs) for (let i = 0; i < n; i++) {
+    const x = (i - (n - 1) / 2) * 0.158;
+    const c = (i + n) % 3 ? '#6a3f8c' : '#7f4f9f';
+    forme(t, rond(x, y, 0.09, 0.092), c, { rond: 0.6, ep: t.fin * 1.8 });
+    point(t, x - 0.028, y - 0.032, 0.02, '#e2c8f2');
+  }
+};
+
 const vin: Dessin = (t) => {
   poser(t, 0.03, -0.09, 0, 0.98, () => tonnelet(t, '#94603a', () => {
     point(t, 0.2, 0.1, 0.05, PALETTE.encre);
@@ -338,5 +353,5 @@ const oeufs: Dessin = (t) => {
 
 export const VIVRES = {
   ble, riz, legumes, fruits, lait, poisson, fourrage, paille, osier, sel,
-  farine, pain, fromage, biere, vin, viande, poisson_fume: poissonFume, legumes_serre: legumesSerre, miel, oeufs,
+  farine, pain, fromage, biere, vin, raisin, viande, poisson_fume: poissonFume, legumes_serre: legumesSerre, miel, oeufs,
 };

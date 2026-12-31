@@ -32,7 +32,7 @@ try {
   await page.route('**/vide.html', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>terrain</title>' }));
   await page.goto(`${base}vide.html`);
   const noms = await page.evaluate(async (u) => Object.keys((globalThis.planches = (await import(u)).PLANCHES)), `${base}tests/dessins/planches.ts`);
-  for (const nom of noms.filter((n) => (choix ? choix.includes(n) : !['mesures'].includes(n)))) {
+  for (const nom of noms.filter((n) => (choix ? choix.includes(n) : !['mesures', 'mesures_habits'].includes(n)))) {
     const url = await page.evaluate(async (n) => (await globalThis.planches[n]())?.toDataURL('image/png') ?? null, nom);
     if (url) writeFileSync(join(sortie, `${nom}.png`), Buffer.from(url.split(',')[1], 'base64'));
     console.log(nom);

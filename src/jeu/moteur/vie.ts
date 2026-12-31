@@ -6,7 +6,7 @@ import { estDeFamille } from '../../simulation/familles-union';
 import { type PlanMaison, placerOuvertures, segmentsMur } from '../../modele/plan';
 import { boiteMaison } from '../../modele/etat';
 import { TOIT } from '../../simulation/donnees/village';
-import { ateliersDesFamilles, planchesDeVente, ETAPES_CHANTIER, etatLaissee, occupants, etapeDeLeurMaison, foyersDesFamilles, tentesDesFamilles, ATELIERS, lireElevage, aReparer, appuisDuChantier, besoinsActifs, champs, chantiers, collets, degats, depotsDuChantier, etatCloture, etatToit, feuDeToit, etapeMaison, feuilles, feux, lireFours, pillages, recolteActive, scenesDeChasse } from '../../simulation';
+import { lireRang, lireRangEnChantier, ateliersDesFamilles, planchesDeVente, ETAPES_CHANTIER, etatLaissee, occupants, etapeDeLeurMaison, foyersDesFamilles, tentesDesFamilles, ATELIERS, lireElevage, aReparer, appuisDuChantier, besoinsActifs, champs, chantiers, collets, degats, depotsDuChantier, etatCloture, etatToit, feuDeToit, etapeMaison, feuilles, feux, lireFours, pillages, recolteActive, scenesDeChasse } from '../../simulation';
 import { type AvancementMaison, COTE_CARREAU, ETATS_COLLET, type FeuilletAffiche, carreauxDuChamp, etatDuChamp, paliersDeTas, quantiteDuPalier } from '../../rendu/chantiers';
 import { carreauxDuPre } from '../../rendu/elevage/pre';
 import { climatDe, poseMonde } from '../../modele';
@@ -46,11 +46,13 @@ const BATIS_A_VUE: ReadonlySet<string> = new Set([...Object.keys(ETATS_ATELIERS)
 /** Part de la cuisson où le métal coule dans la rigole : la fin. */
 const COULEE = 0.88;
 /** Ce que l'on voit d'un atelier, d'après sa vue dans les règles. */
-export function ouvrageDe(f: { type: string; etat: string; fournee?: { etape: string; avancement: number; matieres: readonly { dedans: number; voulu: number }[]; combustible?: { dedans: number; voulu: number }; sort: { ressource: string } } }): Ouvrage {
+export function ouvrageDe(f: { type: string; etat: string; fournee?: { recette?: string; etape: string; avancement: number; matieres: readonly { dedans: number; voulu: number }[]; combustible?: { dedans: number; voulu: number }; sort: { ressource: string } } }): Ouvrage {
   const { fournee: q } = f;
   if (!q) return { atelier: 'vide' };
   const contenu = q.sort.ressource;
   const a = Math.max(0, Math.min(1, q.avancement));
+  // Sous une serre : jeunes pousses dès le semis, plantes fournies à la fin ; chauffée, elle luit la nuit. Vide ou pas encore semée, la terre nue.
+  if (f.type.endsWith('_serre')) return { atelier: q.etape as 'charger' | 'cuire' | 'prete', avance: q.etape === 'cuire' ? cranDe(a, 4) : q.etape === 'prete' ? 1 - Math.floor(a * 8) / 8 : 1, contenu: q.etape === 'cuire' && q.recette?.endsWith('_feu') ? 'feu' : contenu };
   if (q.etape === 'cuire') return { atelier: a >= COULEE && f.type.includes('four') ? 'coulee' : 'cuire', contenu };
   if (q.etape === 'prete') return { atelier: 'prete', avance: 1 - Math.floor(a * 8) / 8, contenu };
   // Tout est apporté : on empile, on couvre. Avant cela, `avancement` dit la part apportée.
@@ -315,6 +317,16 @@ export class Vie {
       }
     }
     const clotures = new Map<string, TraceAbimee>();
+    if (etat.simulation?.treilles) for (const { id, type, trace } of etat.traces) if (type === 'rang_vigne') {
+      const vendange = !!lireRang(etat, id)?.vendange;
+      const plante = lireRangEnChantier(etat, id);
+      if (!vendange && !plante) continue;
+      const [xs, ys] = [trace.map((q) => q.x), trace.map((q) => q.y)];
+      const [x0, y0, x1, y1] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+      const bati = plante?.map(({ a, b, de, fait }) => ({ famille: 'trace', a, b, de, etat: fait ? 'fait' as const : 'a_faire' as const, part: fait ? 1 : 0 }));
+      clotures.set(id, { usure: 0, couche: [], ...(vendange && { vendange: true as const }), ...(bati && { bati }) });
+      places.set(`v:${id}`, { cle: `${vendange}${bati ? JSON.stringify(bati.map((q) => [q.de, q.etat])) : ''}`, zone: carre({ x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, Math.max(x1 - x0, y1 - y0) / 2 + 2) });
+    }
     const couches = new Set<string>();
     if (usee) {
       const tombes = degats(etat);

@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Peintre } from '../../src/catalogue/peintre';
 import { climatPour, generateur } from '../../src/carte';
 import { ALIX, domaine, familles, jusqua, plait, quandIlsAttendent, unFoyer } from '../../src/jeu/banc/domaine';
-import { avecSim } from '../../src/jeu/banc/ferme';
+import { avecSim, donner } from '../../src/jeu/banc/ferme';
 import { auRang, regler, unVillage } from '../../src/jeu/banc/village';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { creerCarteFamille, etatMaison, loyerCourt, terreCourte } from '../../src/jeu/interface/carteFamille';
@@ -53,6 +53,77 @@ const chezEux = (compte: Partial<S.CompteFamille> = {}, f: Partial<S.Famille> = 
 const premiere = (e: EtatJeu) => familles(e)[0]!;
 const pas = (): number => village.simulation!.pas;
 const avecVillage = (e: EtatJeu, plus: Partial<S.EtatVillage>): EtatJeu => { const f = e.simulation!.familles!; return avecSim(e, { familles: { ...f, village: { ...f.village!, ...plus } } }); };
+
+/** Des bijoux dans une réserve à terre, près du personnage. */
+const avecBijoux = (e: EtatJeu, l: Partial<Record<S.IdBijou, number>>): EtatJeu => { const p = e.simulation!.personnes[0]!; return Object.entries(l).reduce((x, [r, q], i) => donner(x, r as S.IdBijou, q!, { x: Math.round(p.x) + 2 + i, y: Math.round(p.y) + 1 }), e); };
+const rangeeDe = (c: ReturnType<typeof ouvrir>): string[] => c.cles().filter((x) => x!.startsWith('bijou/')).map((x) => x!.slice(6));
+
+describe('« Ou un bijou »', () => {
+  it('famille : ceux que l’on a en réserve ; on en touche un, son effet se lit, « Offrir » le donne', () => {
+    const e = avecBijoux(chezEux({ bonheur: 40 }), { bijoux_argent: 2, bijoux_diamant: 1, bijoux: 1 });
+    const c = ouvrir(e, 'famille', premiere(e).id);
+    expect(rangeeDe(c), 'derrière le « i » seulement').toEqual([]);
+    c.toucher('infos');
+    expect(rangeeDe(c)).toEqual(['bijoux_argent', 'bijoux', 'bijoux_diamant']);
+    expect(c.texte()).toMatch(/Ou un bijou Anneau Anneau Diadème$/);
+    c.toucher('bijou/bijoux_argent');
+    expect(c.cle('bijou/bijoux_argent')!.getAttribute('aria-pressed')).toBe('true');
+    expect(c.texte()).toMatch(/Offrir : un anneau d’argent\. Ou un bijou .* Leur bonheur : \+20\.$/);
+    // Le toucher encore le rend : le cadeau ordinaire revient.
+    c.toucher('bijou/bijoux_argent');
+    expect(c.cle('bijou/bijoux_argent')!.getAttribute('aria-pressed')).toBe('false');
+    expect(c.texte()).toMatch(/à leur goût\. Ou un bijou Anneau Anneau Diadème$/);
+    c.toucher('bijou/bijoux_argent');
+    const avant = premiere(c.s.partie.etat).compte!.bonheur;
+    c.toucher('offrir');
+    expect(premiere(c.s.partie.etat).compte!.bonheur - avant).toBe(20);
+    expect(S.lireBijoux(c.s.partie.etat).find((b) => b.ressource === 'bijoux_argent')!.libres).toBe(1);
+    // Le dernier cadeau est frais : plus de rangée.
+    expect([rangeeDe(c), c.texte().includes('Ou un bijou')]).toEqual([[], false]);
+  });
+  it('dès cent pièces, « Oui » d’abord ; « Non » ne donne rien', () => {
+    const e = avecBijoux(chezEux({ bonheur: 40 }), { bijoux_diamant: 1 });
+    const c = ouvrir(e, 'famille', premiere(e).id);
+    c.toucher('infos');
+    c.toucher('bijou/bijoux_diamant');
+    c.toucher('offrir');
+    expect(c.texte()).toMatch(/Offrir un diadème au diamant \? Il vaut 670 pièces Non Oui$/);
+    c.toucher('question/non');
+    expect(S.lireBijoux(c.s.partie.etat)[0]!.libres).toBe(1);
+    c.toucher('offrir');
+    c.suivre();
+    c.toucher('question/oui');
+    expect(S.lireBijoux(c.s.partie.etat)).toEqual([]);
+    expect(premiere(c.s.partie.etat).compte!.bonheur).toBe(80);
+  });
+  it('porté ou en gage, un bijou n’y est pas ; sans bijou, pas de rangée', () => {
+    const e = avecBijoux(chezEux(), { bijoux_argent: 1, bijoux: 1 });
+    const mis = S.mettreSurLui(e, S.ID_JOUEUR, 'bijoux');
+    if (!mis.ok) throw new Error(mis.raison);
+    const c = ouvrir(mis.etat, 'famille', premiere(e).id);
+    c.toucher('infos');
+    expect(rangeeDe(c)).toEqual(['bijoux_argent']);
+    const gage = { ...S.lirePrets(e) && {}, liste: [{ id: 'pret-900', gages: [{ genre: 'bijou', id: 'bijoux_argent/1' }] }], demandes: [] };
+    expect(S.lireBijoux(avecSim(e, { prets: gage as never })).filter((b) => b.libres > 0).map((b) => b.ressource)).toEqual(['bijoux']);
+    const nu = ouvrir(chezEux(), 'famille', premiere(e).id);
+    nu.toucher('infos');
+    expect(nu.texte()).not.toContain('Ou un bijou');
+  });
+  it('rencontre : la case Offrir dit ce que donne le bijou marqué, et c’est ce qui arrive', () => {
+    const c = ouvrir(avecBijoux(plait(foyer, 48), { bijoux_argent: 1, bijoux_diamant: 1 }), 'rencontre', ALIX);
+    const barre = (): number => S.lirePromis(c.s.partie.etat, ALIX)!.barre;
+    c.toucher('bijou/bijoux_argent');
+    expect(c.texte()).toMatch(new RegExp(`Offrir \\+${COUR.bijoux.bijoux_argent} .*Offrir : un anneau d’argent Ou un bijou .*Vous vous plairez plus : \\+${COUR.bijoux.bijoux_argent}\\.$`));
+    c.toucher('bijou/bijoux_diamant');
+    c.toucher('offrir');
+    expect(c.texte()).toMatch(/Offrir un diadème au diamant \? Il vaut 670 pièces Non Oui$/);
+    c.toucher('question/non');
+    c.toucher('bijou/bijoux_argent');
+    c.toucher('offrir');
+    expect(barre()).toBe(48 + COUR.bijoux.bijoux_argent);
+    expect(c.texte()).not.toContain('Ou un bijou');
+  });
+});
 
 describe('une famille', () => {
   it('sans demande : le bonheur, quatre cases, quatre boutons ; la phrase entière reste à la voix', () => {
