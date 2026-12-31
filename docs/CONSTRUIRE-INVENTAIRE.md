@@ -122,6 +122,7 @@ rive à l'autre, le prix qui grandit pendant qu'on trace.
 - La première pose se montre avant d'être commandée par « Bâtir » ; les suivantes se posent d'un toucher, comme avant.
 - En bas, « Effacer le tracé » (ou « Retour » quand rien n'est tracé) ; « Annuler », en haut, ne reprend que le dernier geste.
 - Le retour du téléphone et Échap font comme le bouton de gauche, en bas : le tracé en cours s'efface d'un seul geste, et Refaire le rend. Avant, les murs déjà tracés restaient.
+- Toucher un collet passe en Agir et ouvre son menu, du premier coup (`reperes`, écran `collets`).
 - Toucher l'herbe referme le petit menu ouvert ; sans rien d'ouvert ni en main, ramène en Agir.
 - Pendant qu'on tient une chose, on n'en change plus la matière sur place : Terminer ou Retour rend la liste.
 
@@ -139,7 +140,8 @@ Rien de ce qui est tracé n'est dans la partie : ni chantier, ni livraison, ni p
 
 | Pendant qu'un tracé attend | Ce qui se passe | Essai |
 |---|---|---|
-| « Effacer le tracé », « Retour », Échap, changer d'outil | Le tracé s'en va, la partie est exactement celle d'avant ; Refaire le rend, toujours à bâtir | `brouillon`, `conservation`, écran `chantier` |
+| Retour du téléphone ou Échap, sur un gros tracé (une pièce fermée, trois murs, vingt mètres de clôture, vingt mètres carrés de sol) | « Retirer ce tracé ? », avec « Oui » ; le même geste encore, ou toucher à côté, y renonce | `brouillon`, écrans `ordinateur` et `chantier` |
+| « Effacer le tracé », « Retour », Échap sur un petit tracé, changer d'outil | Le tracé s'en va, la partie est exactement celle d'avant ; Refaire le rend, toujours à bâtir | `brouillon`, `conservation`, écran `chantier` |
 | Acheter ou creuser un terrain, semer, poser, copier, déplacer, enlever, démolir, la caravane, un pont | Le tracé s'en va, puis cela se fait pour de bon, une seule fois | `conservation`, `pont`, écran `terre` |
 | Un ordre ou un achat dans Royaume, une réponse sur un parchemin | Fait pour de bon ; le tracé reste à bâtir | `conservation` |
 | Boire, Rentrer, Creuser, Poser, une annonce, un visiteur | Passe toujours : le tracé s'en va d'abord, et on le dit | `conservation`, écran `soif` |

@@ -338,6 +338,7 @@ export class Session implements EcouteurGestes {
     this.connus = new Set(partie.neuve ? [] : lieuxDecouverts(partie.etat).map((l) => l.id));
     this.promeneur = new Promeneur(this);
     partie.permis = (avant, apres) => this.permis(avant, apres);
+    partie.depasse = () => { this.avis('La place vient d’être prise. Recommence.', 'limite', true); this.vibrer(22); };
     this.guetter();
     partie.ecouter(() => {
       this.guetter();
@@ -387,12 +388,15 @@ export class Session implements EcouteurGestes {
     this.version++;
     return true;
   }
-  /** La question en cours, tant que l'on n'a rien repeint ni changé d'outil. */
+  /** La question au-dessus des boutons : acheter, ou retirer un gros tracé. Tant que l'on n'a rien repeint ni changé d'outil. */
   lireAchat(): QuestionCarte | null {
+    const retrait = this.construire.lireRetrait();
+    if (retrait) return retrait;
     const { achat } = this;
     return achat && this.outil === 'terrain' && achat.zone === this.pinceau.apercu ? { titre: 'Acheter ce terrain ?', texte: direCout(achat.pieces) } : null;
   }
   repondreAchat(oui: boolean): void {
+    if (this.construire.lireRetrait()) return this.construire.repondreRetrait(oui);
     const achat = this.lireAchat() && this.achat;
     this.achat = null;
     this.version++;
@@ -976,7 +980,7 @@ export class Session implements EcouteurGestes {
     }
     this.rebasculer = null;
     this.trace.oublierQuestions();
-    if (!this.visite && this.outil !== 'terrain') return this.toucherBati(p);
+    if (!this.visite && this.outil !== 'terrain') return this.toucherBati(p, ecran);
     if (this.visite) {
       this.nature = null;
       const chose = this.aRecolter(p, ecran);
@@ -1015,7 +1019,7 @@ export class Session implements EcouteurGestes {
     if (agit && !visee && !this.lue && !this.nature && this.promeneur.present) this.dictee.qui ? this.recolte.envoyer(this.dictee.qui, p) : (this.rebasculer = this.promeneur.aller(p));
   }
   /** Dans Construire, rien en main : une chose bâtie s'entoure et ouvre son petit menu ; l'herbe le referme, puis ramène en Agir. */
-  private toucherBati(p: Vec): void {
+  private toucherBati(p: Vec, ecran: Vec): void {
     const { construire } = this;
     construire.question = null;
     // Un petit menu est ouvert : toucher à côté ne fait que le refermer.
@@ -1026,6 +1030,11 @@ export class Session implements EcouteurGestes {
     const c = this.batiEn(p);
     this.nature = this.solChoisi = this.champChoisi = null;
     if (c) return this.choisirBati(c, p);
+    // Un collet se relève en Agir : on y passe, et son menu s'ouvre du même toucher.
+    if (this.recolte.repere(ecran, true)) {
+      this.changerOutil('agir');
+      return void this.ouvrirRepere(ecran, false);
+    }
     this.maisonEntiere = false;
     this.selection.choisir(null);
     const nature = this.natureEn(p);
@@ -1467,8 +1476,12 @@ export class Session implements EcouteurGestes {
     if (this.trace.questions.length) this.trace.repondre(false);
     // Le même effet que le bouton de gauche, en bas : « Effacer le tracé » ou « Retour ». Ce qui est déjà posé en série, lui, est bâti : c'est « Terminer ».
     else if (this.main || this.outil === 'terrain' || construire.retouche) {
-      if (enSerie(this.main) && construire.entame) construire.terminer();
-      else construire.quitter();
+      if (enSerie(this.main) && construire.entame) {
+        // Déjà bâti : on revient aux sections, pas à la liste d'où cela vient.
+        construire.terminer();
+        this.ouvrirConstruire();
+      }
+      else construire.demanderRetrait();
     } else if (this.visite) {
       if (this.tiroir) this.tiroir = null;
       else if (this.nature || this.selection.cible) {

@@ -98,3 +98,72 @@ export function glisserDeCote(el: HTMLElement, o: Glissement): void {
     e.preventDefault();
   }, { capture: true });
 }
+
+/** Assez loin pour changer de page (px). Plus court, la page revient. */
+const PAGE = 40;
+/**
+ * Des pages l'une à côté de l'autre, dont le contenu peut lui-même défiler de côté : le doigt fait d'abord défiler, et la page tourne au bout.
+ * Écrit sur les touchers et non les pointeurs : le navigateur garde ceux-ci dès qu'il défile, ou croit pouvoir défiler.
+ * Rend de quoi abandonner le geste, quand le doigt emporte autre chose.
+ */
+export function tournerLesPages(el: HTMLElement, o: Glissement): () => void {
+  let depart: { x: number; y: number; reste: { gauche: number; droite: number } } | null = null;
+  let emporte = false;
+  let dx = 0;
+  let traces: { x: number; t: number }[] = [];
+  let glisseA = -Infinity;
+  const montre = (): number => (o.voisin(dx < 0 ? 1 : -1) ? dx : butee(dx));
+  const abandonner = (): void => {
+    if (emporte) o.revenir(montre());
+    depart = null;
+    emporte = false;
+  };
+  /** Ce que le contenu sous le doigt peut encore défiler de chaque côté (px). */
+  const resteDe = (cible: Element): { gauche: number; droite: number } => {
+    for (let e: Element | null = cible; e && el.contains(e); e = e.parentElement) if (e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(e).overflowX)) return { gauche: e.scrollLeft, droite: e.scrollWidth - e.clientWidth - e.scrollLeft };
+    return { gauche: 0, droite: 0 };
+  };
+  const passif = { passive: true } as const;
+  el.addEventListener('touchstart', (e) => {
+    if (e.touches.length > 1) return abandonner();
+    const [d] = [e.touches[0]!];
+    const cible = e.target as Element;
+    if (d.clientX < BORD || d.clientX > innerWidth - BORD || !o.permis() || cible.closest('input, select, textarea')) return;
+    depart = { x: d.clientX, y: d.clientY, reste: resteDe(cible) };
+    dx = 0;
+    traces = [{ x: d.clientX, t: e.timeStamp }];
+  }, passif);
+  el.addEventListener('touchmove', (e) => {
+    if (!depart) return;
+    const d = e.touches[0]!;
+    dx = d.clientX - depart.x;
+    traces = [...traces.filter((p) => e.timeStamp - p.t < 90), { x: d.clientX, t: e.timeStamp }];
+    if (!emporte) {
+      const vers = direction(dx, d.clientY - depart.y);
+      if (vers === 'attendre') return;
+      if (vers === 'defile' || (dx < 0 ? depart.reste.droite : depart.reste.gauche) > 1) return void (depart = null);
+      emporte = true;
+    }
+    o.suivre(montre());
+  }, passif);
+  el.addEventListener('touchcancel', abandonner, passif);
+  el.addEventListener('touchend', (e) => {
+    if (!depart || !emporte) return void (depart = null);
+    glisseA = performance.now();
+    const sens = dx < 0 ? 1 : -1;
+    const [a, z] = [traces[0]!, traces.at(-1)!];
+    const vitesse = e.timeStamp - z.t < 90 && z.t > a.t ? (z.x - a.x) / (z.t - a.t) : 0;
+    // Un retour vif du doigt annule, même parti loin.
+    if (Math.abs(dx) < PAGE || !o.voisin(sens) || (Math.abs(vitesse) > 0.3 && Math.sign(vitesse) !== Math.sign(dx))) return abandonner();
+    depart = null;
+    emporte = false;
+    o.tourner(sens, dx);
+  }, passif);
+  // Un doigt qui vient de glisser n'a rien touché.
+  el.addEventListener('click', (e) => {
+    if (performance.now() - glisseA > 350) return;
+    e.stopPropagation();
+    e.preventDefault();
+  }, { capture: true });
+  return abandonner;
+}
