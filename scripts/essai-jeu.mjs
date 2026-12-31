@@ -3594,7 +3594,8 @@ async function chantier(vue) {
   // Les cartes du tiroir : le prix, et si l'on sait faire.
   await t.main.laCase('dormir', 'lit');
   await o.attendre(300);
-  verifier(/Possible|Manque/.test(await carte()), 'possible ou non se lit dans la liste');
+  const etats = await lire(() => [...document.querySelectorAll('.rang-k')].map((r) => [r.querySelector('.point-k').className, r.querySelector('.ligne-k').getAttribute('aria-label')]));
+  verifier(etats.length > 1 && etats.every(([p, dit]) => (/p-tout/.test(p) ? /tu as tout|Dans ta caravane/ : /p-(partie|rien)/).test(/p-tout/.test(p) ? dit : p)), `possible ou non se lit dans la liste, et se dit (${JSON.stringify(etats)})`);
   await photo('meubles');
 
   // Une petite maison de quatre mètres sur trois et demi, à l'écart de la caravane. C'est elle qui sert de repère : `depart` est lu quand le personnage
@@ -6455,7 +6456,7 @@ async function caravane(vue) {
   await photo('montee');
   // Dans Construire, le lit dit d'où il vient.
   await t.main.laCase('dormir', 'lit');
-  verifier(/Lit de planches\s+Caravane\s:\s1/.test(await page.locator('.tiroir').innerText()), `le lit du tiroir (${await page.locator('.tiroir').innerText()})`);
+  verifier(/Lit de planches\s+Dans ta caravane\s:\s1/.test(await page.locator('.tiroir .pied-k').innerText()) && /p-tout/.test(await page.locator('.vise-k .point-k').getAttribute('class')), `le lit du tiroir (${await page.locator('.tiroir').innerText()})`);
   await photo('lits');
   await t.bouton('Agir', '.outils');
   // Le panneau des débuts : le lit s'y prend, par son bouton ou par la case de la caravane ; la mesure de fluidité ne le couvre pas.
