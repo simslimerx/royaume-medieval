@@ -94,15 +94,17 @@ const puits = memoire<readonly ExterieurPose[]>();
 export const puitsBatis = (etat: EtatJeu): readonly ExterieurPose[] => puits([etat.exterieurs, etat.simulation?.faits], () => etat.exterieurs.filter((e) => EAU.puits.includes(e.type) && estFait(etat, e.id)));
 export interface PointDEau extends Vec { portee: number; genre: 'puits' | 'rive' }
 /** Où puiser pour ce champ : le puits ou la rive, au plus proche. Null : rien à `loin` mètres. `permis` : écarte un endroit qu'on n'a pas pu atteindre (`soif.ts`). */
-export function pointDEau(m: Monde, p: Vec, loin: number = EAU.loin, permis: (q: Vec) => boolean = () => true): PointDEau | null {
+export function pointDEau(m: Monde, p: Vec, loin: number = EAU.loin, permis: (q: PointDEau) => boolean = () => true): PointDEau | null {
   let mieux: PointDEau | null = null;
   let d = loin;
   for (const e of puitsBatis(m.etat)) {
-    const k = permis(e) ? Math.hypot(e.x - p.x, e.y - p.y) : Infinity;
-    if (k < d) [mieux, d] = [{ x: e.x, y: e.y, portee: rayonGenant(e) + 0.95, genre: 'puits' }, k];
+    const q: PointDEau = { x: e.x, y: e.y, portee: rayonGenant(e) + 0.95, genre: 'puits' };
+    const k = Math.hypot(e.x - p.x, e.y - p.y);
+    if (k < d && permis(q)) [mieux, d] = [q, k];
   }
   const b = rive(m, p, loin);
-  if (b && permis(b) && Math.hypot(b.x - p.x, b.y - p.y) < d) mieux = { ...b, portee: 0.9, genre: 'rive' };
+  const q: PointDEau | null = b && { ...b, portee: 0.9, genre: 'rive' };
+  if (q && Math.hypot(q.x - p.x, q.y - p.y) < d && permis(q)) mieux = q;
   return mieux;
 }
 /** Y a-t-il lieu d'arroser ce champ maintenant ? */

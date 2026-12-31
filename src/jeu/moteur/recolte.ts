@@ -1,8 +1,9 @@
 import { climatPour } from '../../carte/saisons';
 import { sauvageDe } from '../../modele';
+import { croissanceDe } from '../../modele/croissance';
 import { parIdentifiant } from '../../modele/index-spatial';
 import { SAC } from '../../simulation/donnees/ressources';
-import { ATELIERS, ateliersDesFamilles, croutesDeSel, ETABLE, type IdAtelier, lireCases, lireElevage, lireFours, aRamasserAuPied, culturesActives, fauchee, marquesAuSol, recolteActive, outils, piedDe, stocks, tachesMarquees, arbresLaisses } from '../../simulation';
+import { ATELIERS, ateliersDesFamilles, croutesDeSel, ETABLE, type IdAtelier, lireCases, lireElevage, lireFours, aRamasserAuPied, culturesActives, fauchee, jeunesArbres, marquesAuSol, recolteActive, outils, piedDe, stocks, tachesMarquees, arbresLaisses } from '../../simulation';
 import type { RAMASSAGE } from '../../simulation/donnees/travaux';
 import type { Sauvage } from '../../carte/contrat';
 import type { Vec } from '../../rendu/contrat';
@@ -142,7 +143,7 @@ export class Recolte {
       }
       const ou = sauvage ?? plante;
       if (!ou || cache === undefined) continue;
-      const o: Origine = sauvage ? origineDe(sauvage) : { type: plante!.type, modele: plante!.modele, graine: plante!.graine, angle: plante!.angle, echelle: plante!.echelle ?? 1 };
+      const o: Origine = sauvage ? origineDe(sauvage) : { type: plante!.type, modele: plante!.modele, graine: plante!.graine, angle: plante!.angle, echelle: (plante!.echelle ?? 1) * (croissanceDe(etat, plante!.id)?.couronne ?? 1) };
       const pose = (q: Partial<SujetRecolte> & Pick<SujetRecolte, 'quoi'>): Pose => poseRecolte(`r:${tache.id}`, ou, { ...o, part: 0, fin: 0, vers: abattage?.angle ?? 0, ...q });
       if (abattage) {
         if (!this.tombes.some((q) => q.x === ou.x && q.y === ou.y)) this.tombes.push({ ...o, x: ou.x, y: ou.y });
@@ -250,7 +251,10 @@ export class Recolte {
       places.set(`g:${id}`, { cle: JSON.stringify(g), zone: carre(plan ? versMonde(plan, m) : m, 2) });
     }
     for (const q of designes) places.set(`d:${q.x},${q.y}`, { cle: '', zone: carre(q, 0) });
-    this.etatRamasses = ramasses.map((q) => `${q.id}:${q.n}`).join();
+    // Un arbre planté a grandi, ou laisse tomber une branche de plus.
+    const jeunes = jeunesArbres(etat);
+    for (const q of jeunes) places.set(`j:${q.id}`, { cle: `${q.couronne}|${q.branches}${q.sec ? '|sec' : ''}`, zone: carre(q, 5) });
+    this.etatRamasses = [...ramasses.map((q) => `${q.id}:${q.n}`), ...jeunes.map((q) => `${q.id}:${q.branches}`)].join();
     // Le dessin entoure l'arbre, l'endroit est à son pied.
     for (const q of ramasses) places.set(`x:${q.id}`, { cle: String(q.n), zone: carre(q, 7) });
     const zones: Boite[] = [];

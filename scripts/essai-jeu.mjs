@@ -3436,6 +3436,8 @@ async function pendant(vue) {
   await t.bouton('Agir', '.outils');
   verifier(await o.passer(24 * 20, () => !window.jeu.session.partie.etat.simulation.chantiers.length), 'tout est posé');
   verifier(await lire(() => ['chene', 'panneau', 'pommier'].every((x) => window.jeu.session.partie.etat.exterieurs.some((e) => e.type === x))), 'le chêne, la pancarte et le pommier sont là');
+  // Planté à l'instant, il ne donnerait aucune bûche (`src/donnees/croissance.ts`) : le chêne est là depuis longtemps, adulte.
+  await lire(() => { const { partie } = window.jeu.session; const e = partie.etat; const id = e.exterieurs.find((x) => x.type === 'chene').id; partie.vivre({ ...e, simulation: { ...e.simulation, faits: e.simulation.faits.map(({ plante, ...f }) => (f.id === id || plante === undefined ? f : { ...f, plante })) } }); });
   const lu = () => lire(() => { const { exterieurs, horloge: h, simulation: s } = window.jeu.session.partie.etat; return { types: exterieurs.map((e) => e.type), minute: (h.jour ?? 0) * 1440 + h.heure * 60, pas: s.pas, recolte: s.bilan.recolte.bois ?? 0 }; });
   await lire(() => { const { partie } = window.jeu.session; partie.reglerHeure(7); });
   await autour({ x: d.x + 17, y: d.y + 14 }, 6);

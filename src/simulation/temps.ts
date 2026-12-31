@@ -23,6 +23,8 @@ import { accorderRoche } from './montagne';
 import { couler } from './terrassement';
 import { passerNature } from './nature';
 import { accorderOutils } from './outils';
+import { passerLEau } from './arbres-eau';
+import { suivreLesJeunes } from './designation';
 import { arreterLesDisparus } from './entames';
 import { tenirLecons } from './lecons';
 import { accorderOuvrages, ouvragesEnSuspens } from './ouvrages';
@@ -105,6 +107,8 @@ function unPas(m: Monde): void {
   if (!m.sim.seulement) tenirCuisine(m);
   vieillirPistes(m);
   regarnir(m);
+  passerLEau(m);
+  suivreLesJeunes(m);
   oublierHorsSaison(m);
   if (betesSansBesoins(m.sim)) comblerLesBetes(m);
   soigner(m);
