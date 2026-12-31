@@ -22,7 +22,7 @@ export { EMPRISE_ATTELAGE, EMPRISE_BRANCARDS, PIVOT, PLACE_BETE, PLACE_MENEUR, t
 export { type Charge, type Emplacement, PALIERS, SORTES_MAX, VOYAGES_PLEINS, repartirCharge } from './chargement';
 export { BETE_ARAIRE, EMPRISE_ARAIRE, PLACE_LABOUREUR, type OptionsAraire, VITESSE_LABOUR, creerAraire, creerAraireAuRepos } from './araire';
 export { EMPRISE_BROUETTE, PLACE_POUSSEUR, type OptionsBrouette, cleBrouette, creerBrouette } from './brouette';
-export { LONGE, creerLonge, licolDe, positionAuPiquet } from './longe';
+export { LONGE, creerLonge, dessinerCordeMenee, licolDe, positionAuPiquet } from './longe';
 
 /** L'araire et sa bête, d'un seul tenant. */
 export function creerLabour(graine: number, o: OptionsAraire & Pick<OptionsBete, 'robe'> = {}): ObjetScene[] {

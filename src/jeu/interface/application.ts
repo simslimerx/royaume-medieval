@@ -529,6 +529,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   etiqueterTout(racine, detecteur.mode);
 
   const moteur = creerMoteur(canvas);
+  s.premiereFois = (cle) => !dejaVu(`royaume-conseil-${cle}`);
   s.gibierSous = (p, tolerance) => moteur.gibierSous?.(p, tolerance) ?? null;
   s.gibierVu = (id) => moteur.gibierVu?.(s.partie.etat, id) ?? [];
   const prise = brancher(canvas, gestes, souris.prend);

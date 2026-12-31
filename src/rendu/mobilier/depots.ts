@@ -57,8 +57,10 @@ function cloison(ctx: Ctx, m: Matiere, modele: number, x: number, y: number, L: 
 
 const MATIERES: Readonly<Record<string, Matiere>> = { aire_depot: 'piquets', aire_couverte: 'poteaux', depot_bois: 'massif', depot_pierre: 'pierre', depot_marbre: 'marbre' };
 const COLONNES = 5;
+/** Largeur de chaque pan du toit, de part et d'autre du faîte (m) : large, au choix du créateur. */
+const PAN = 0.72;
 
-/** Deux rangées de cinq cases. Le toit ne couvre que le fond ; au-dessus des cases, seulement ses chevrons : on voit toujours ce qu'il y a dedans. */
+/** Deux rangées de cinq cases. Le toit est au milieu, un pan sur chaque rangée ; au-delà, seulement ses chevrons : on voit toujours ce qu'il y a dedans. */
 export const depot: (type: string) => DessinPose = (type) => (d) => {
   if (d.atelier !== 'ameliorer') return dessiner(type, d);
   const { atelier: _atelier, avance = 0.5, contenu: vers, ...tel } = d;
@@ -75,8 +77,7 @@ function dessiner(type: string, d: DemandePose, dessus = false): ObjetScene[] {
   const fait = chantier ?? 1;
   const couvert = m !== 'piquets';
   const [X, Y] = [l / 2 - 0.14, h / 2 - 0.14];
-  // Sous un toit, le fond lui revient.
-  const haut = couvert ? -Y + 0.42 : -Y;
+  const haut = -Y;
   const [w, prof] = [(2 * X) / COLONNES, (Y - haut) / 2];
   const bois = d.nuance(m === 'massif' ? (modele ? '#7a4f30' : '#93643c') : modele ? '#8a6540' : '#a5794c', 1, 0.1);
   const [ep, fin] = m === 'piquets' ? [0.09, 0.07] : m === 'poteaux' ? [0.1, 0.08] : m === 'massif' ? [0.18, 0.13] : [0.2, 0.14];
@@ -114,7 +115,10 @@ function dessiner(type: string, d: DemandePose, dessus = false): ObjetScene[] {
       carreaux(ctx, sol, { taille: m === 'marbre' ? 0.27 : 0.36, teinte: m === 'marbre' ? '#e6dfd2' : '#b3a68f', ...(m === 'marbre' && { teinte2: modele ? '#8fa79a' : '#b9968a' }), graine });
       ombreInterne(ctx, sol, 0.16, 0.3);
     } else for (const c of cases) remplir(ctx, onduler(rectangle(c.x, c.y, w * 0.8, prof * 0.8), 0.04, graine + c.x, 0.2), alpha('#5e4832', 0.24));
-    monter(ctx, () => garnir(ctx, stock, cases, par, (w - fin) * 0.89, (prof - fin) * 0.89, graine));
+    // Ce que l'on garde se serre vers le bord, hors du toit.
+    const recul = couvert ? PAN : 0;
+    const vus = cases.map((c) => ({ x: c.x, y: c.y + (Math.sign(c.y - haut - prof) * recul) / 2 }));
+    monter(ctx, () => garnir(ctx, stock, vus, par, (w - fin) * 0.89, (prof - fin - recul) * 0.89, graine));
   }, {
     emprise: { x0: -l / 2 - 0.4, y0: -h / 2 - 0.4, x1: l / 2 + 0.4, y1: h / 2 + 0.4 }, graine, neige: { force: 0.8 },
     ombre: (ctx, env) => {
@@ -125,21 +129,33 @@ function dessiner(type: string, d: DemandePose, dessus = false): ObjetScene[] {
   const pose = couvert ? (chantier === null ? 1 : Math.max(0, (chantier - 0.6) * 2.5)) : 0;
   if (pose <= 0.02) return [bas];
   const large = (l + 0.12) * pose;
-  const pan = rectangle(-(l + 0.12 - large) / 2, -h / 2 + 0.24, large, 0.62);
+  const x0 = -(l + 0.12) / 2;
+  // Le pan du fond, puis celui de devant : ils descendent chacun vers sa rangée.
+  const pans = [{ pan: rectangle(x0 + large / 2, -PAN / 2, large, PAN), angle: -Math.PI / 2 }, { pan: rectangle(x0 + large / 2, PAN / 2, large, PAN), angle: Math.PI / 2 }];
+  const tout = rectangle(x0 + large / 2, 0, large, PAN * 2);
+  const charpente = d.nuance(pierre ? '#7b5a3f' : bois, 50, 0.1);
   return [bas, objet('exterieurHaut', (ctx) => {
-    // Les chevrons, à claire-voie au-dessus des cases, puis le toit du fond.
-    for (const [i, p] of poteaux.entries()) if (p.y > 0 && p.x < pan[1]!.x) perche(ctx, v([p.x, -h / 2 + 0.3], [p.x + 0.01, 0], [p.x, Y + 0.05]), m === 'massif' ? 0.1 : 0.07, d.nuance(pierre ? '#7b5a3f' : bois, 40 + i, 0.1));
-    if (pose === 1) perche(ctx, v([-X - 0.1, Y], [0, Y + 0.012], [X + 0.1, Y]), m === 'massif' ? 0.12 : 0.08, d.nuance(pierre ? '#7b5a3f' : bois, 50, 0.1));
-    ombreContact(ctx, pan, 0.1, 0.55);
-    const o = { angle: -Math.PI / 2, graine, usure: d.usure };
-    if (m === 'poteaux' && !modele) chaume(ctx, pan, { ...o, teinte: d.nuance(PALETTE.toitChaume, 8, 0.1) });
-    else if (m === 'poteaux' || m === 'massif') bardeaux(ctx, pan, { ...o, teinte: d.nuance(PALETTE.toitBardeau, 8, 0.12), rang: 0.16, largeur: 0.15 });
-    else if (modele) ardoises(ctx, pan, { ...o, rang: 0.15, largeur: 0.16 });
-    else tuiles(ctx, pan, { ...o, rang: 0.16, largeur: 0.15 });
-    eclairerPan(ctx, pan, -Math.PI / 2, 0.3);
-    contourEncre(ctx, pan, { ep: 0.036, graine });
-    if (m === 'marbre') for (const x of [-0.5, 0, 0.5]) { const f = rectangle(x * l * 0.86, pan[2]!.y, 0.3, 0.16); remplir(ctx, f, '#d9b45a'); biseau(ctx, f, 0.04, 0.6); contourEncre(ctx, f, { ep: 0.022, graine }); }
-  }, { emprise: { x0: -l / 2 - 0.4, y0: -h / 2 - 0.4, x1: l / 2 + 0.4, y1: h / 2 + 0.4 }, graine, neige: { force: 0.9 }, ombre: (ctx, env) => ombreSuspendue(ctx, pan, hauteur, env) })];
+    // Les chevrons, à claire-voie au-dessus des cases, posés sur les deux sablières ; puis le toit, et son faîte.
+    for (let i = 0; i <= COLONNES; i++) { const x = -X + w * i; if (x < x0 + large) perche(ctx, v([x, -Y - 0.05], [x + 0.01, 0], [x, Y + 0.05]), m === 'massif' ? 0.1 : 0.07, d.nuance(charpente, 40 + i, 0.1)); }
+    if (pose === 1) for (const y of [-Y, Y]) perche(ctx, v([-X - 0.1, y], [0, y + 0.012], [X + 0.1, y]), m === 'massif' ? 0.12 : 0.08, charpente);
+    ombreContact(ctx, tout, 0.1, 0.55);
+    for (const { pan, angle } of pans) {
+      const o = { angle, graine: graine + (angle > 0 ? 9 : 0), usure: d.usure };
+      if (m === 'poteaux' && !modele) chaume(ctx, pan, { ...o, teinte: d.nuance(PALETTE.toitChaume, 8, 0.1) });
+      else if (m === 'poteaux' || m === 'massif') bardeaux(ctx, pan, { ...o, teinte: d.nuance(PALETTE.toitBardeau, 8, 0.12), rang: 0.16, largeur: 0.15 });
+      else if (modele) ardoises(ctx, pan, { ...o, rang: 0.15, largeur: 0.16 });
+      else tuiles(ctx, pan, { ...o, rang: 0.16, largeur: 0.15 });
+      eclairerPan(ctx, pan, angle, 0.3);
+    }
+    contourEncre(ctx, tout, { ep: 0.036, graine });
+    // Le faîte : une botte de paille, une planche, des tuiles rondes ; doré sur le marbre.
+    const teinteFaite = m === 'poteaux' && !modele ? eclaircir(PALETTE.toitChaume, 0.14) : m === 'poteaux' || m === 'massif' ? eclaircir(PALETTE.toitBardeau, 0.12) : assombrir(modele ? PALETTE.toitArdoise : PALETTE.toitRouge, 0.1);
+    const faite = rectangle(x0 + large / 2, 0, large + 0.04, 0.13);
+    ombreContact(ctx, faite, 0.05, 0.5);
+    if (m === 'poteaux' && !modele) { remplir(ctx, faite, teinteFaite); for (let x = x0 + 0.3; x < x0 + large - 0.1; x += 0.42) latte(ctx, x, 0, 0.2, 0.05, bois, { angle: Math.PI / 2 + 0.25, graine: graine + x * 10, ep: 0.018 }); contourEncre(ctx, faite, { ep: 0.026, graine }); }
+    else latte(ctx, x0 + large / 2, 0, large + 0.04, 0.13, teinteFaite, { graine: graine + 77, ep: 0.026, relief: 1 });
+    if (m === 'marbre' && pose === 1) for (const x of [-0.5, 0, 0.5]) { const f = rectangle(x * l * 0.94, 0, 0.26, 0.2); remplir(ctx, f, '#d9b45a'); biseau(ctx, f, 0.04, 0.6); contourEncre(ctx, f, { ep: 0.022, graine }); }
+  }, { emprise: { x0: -l / 2 - 0.4, y0: -h / 2 - 0.4, x1: l / 2 + 0.4, y1: h / 2 + 0.4 }, graine, neige: { force: 0.9 }, ombre: (ctx, env) => ombreSuspendue(ctx, tout, hauteur, env) })];
 }
 
 /** Les casiers d'intérieur : des cases d'un mètre, ouvertes au-dessus, que l'on aligne le long d'un mur. */
