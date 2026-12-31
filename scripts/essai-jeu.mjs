@@ -268,6 +268,14 @@ function telephone(page, cdp) {
       await envoyer('touchEnd', []);
       await attendre(360);
     },
+    /** Le doigt reste posé, puis se lève ; à la souris, un clic droit. */
+    async tenir(p) {
+      if (t.souris) { await page.mouse.click(p.x, p.y, { button: 'right' }); return attendre(300); }
+      await envoyer('touchStart', [p]);
+      await attendre(700);
+      await envoyer('touchEnd', []);
+      await attendre(300);
+    },
     /** Agir : la barre roulante de ce qui est là. Au doigt, un appui long ; à la souris, un clic droit. */
     async derouler(p) {
       // Une annonce ou une carte peut passer un instant sur ce point : on attend que le doigt touche la carte. Elle reste ? On appuie quand même, et l'essai dira ce qui couvre.
@@ -5846,6 +5854,12 @@ async function ouvrirAtelier(o, p) {
   await o.page.locator('.atelier').waitFor({ timeout: 5000 }).catch(() => {});
   verifier(await o.page.locator('.atelier').isVisible(), `la fenêtre de l’atelier s’ouvre (${await o.lire(() => window.jeu.session.message?.texte)})`);
 }
+/** La même, au doigt tenu ou au clic droit. */
+async function tenirAtelier(o, { x, y }) {
+  await o.t.tenir(await o.m(x, y));
+  await o.page.locator('.atelier').waitFor({ timeout: 5000 }).catch(() => {});
+  verifier(await o.page.locator('.atelier').isVisible(), 'doigt tenu, la fenêtre de l’atelier s’ouvre');
+}
 /** Un bouton de cette fenêtre, par sa clé : amené sous les yeux, puis touché pour de bon. */
 async function toucherAtelier(o, cle) {
   const b = o.page.locator(`.atelier [data-cle="${cle}"]`);
@@ -8270,9 +8284,16 @@ async function marche(vue) {
   const moulin = d.ateliers.poses.moulin_vent;
   await o.autour(moulin, 6);
   await o.attendre(1500);
-  await t.derouler(await o.m(moulin.x, moulin.y));
-  verifier(/Moulin à vent/.test(await t.crans()) && /Le moulin tourne/.test(await t.crans()), `la fiche du moulin (${await t.crans()})`);
+  // Tenir le doigt (ou le clic droit), puis un simple toucher : la même fenêtre, celle d'un atelier.
+  const fiche = async (quoi) => { const x = (await page.locator('.atelier').innerText()).replace(/\s+/g, ' '); verifier(/Moulin à vent/i.test(x) && /Se fait tout seul \d+ h/.test(x), `${quoi}, la fenêtre du moulin (${x.slice(0, 400)})`); };
+  await tenirAtelier(o, moulin);
+  await fiche('doigt tenu');
   await photo('moulin-a-vent');
+  await lire(() => { const { session: s } = window.jeu; s.tiroir = null; s.version++; });
+  await page.locator('.atelier').waitFor({ state: 'hidden', timeout: 5000 });
+  await o.attendre(600);
+  await ouvrirAtelier(o, moulin);
+  await fiche('simple toucher');
   await o.contexte.close();
   // Leurs maisons au bout d'un, quatre et dix ans.
   for (const [an, texte] of Object.entries(d.ans)) {
