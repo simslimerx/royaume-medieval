@@ -18,13 +18,13 @@ vi.setConfig({ testTimeout: 180_000 });
 const relue = (e: EtatJeu): EtatJeu => ok(M.deserialiser(M.serialiser(e)) as { ok: true; etat: EtatJeu }).etat;
 type P = { x: number; y: number };
 /** Des tas côte à côte, deux réserves, un champ, une maison, un transporteur et son âne. */
-function transport(graine: number): { e: EtatJeu; p: (x: number, y: number) => P } {
+function transport(graine: number, tas = true): { e: EtatJeu; p: (x: number, y: number) => P } {
   const d = domaine({ graine });
   const p = (x: number, y: number): P => ({ x: d.o.x + x, y: d.o.y + y });
   let e = ok(S.activerAttelage(d.e)).etat;
   for (const [type, x, y] of [['bucher', 6, 14], ['tas_pierres', 10, 14]] as const) e = ok(M.poserExterieur(e, { type, point: p(x, y) })).etat;
   e = batiTout(e);
-  for (const [r, q, x, y] of [['bois', 40, 31, 30], ['bois', 40, 32.4, 30], ['bois', 40, 31, 31.4], ['pierre', 40, 27, 31], ['pierre', 40, 28.4, 31]] as const) e = donner(e, r, q, p(x, y));
+  if (tas) for (const [r, q, x, y] of [['bois', 40, 31, 30], ['bois', 40, 32.4, 30], ['bois', 40, 31, 31.4], ['pierre', 40, 27, 31], ['pierre', 40, 28.4, 31]] as const) e = donner(e, r, q, p(x, y));
   return { e: engager(donner(e, 'pain', 200, p(9, 9)), 'transporteur', p(12, 12)), p };
 }
 const tasDe = (e: EtatJeu): readonly S.Stock[] => e.simulation!.stocks.filter((s) => s.genre === 'sol' && !s.charrette && Object.values(s.contenu).some((q) => q! > 0));
@@ -95,12 +95,13 @@ describe('l’âne et les tas', () => {
     expect(Math.hypot(avant.x - la.x, avant.y - la.y)).toBeLessThan(8);
   });
   it('pas de sol libre là où il va : elle s’arrête un peu avant, il finit à pied, et tout rentre', () => {
-    const { e: e0, p } = transport(1);
-    // Un seul gros tas, au milieu d'un petit champ semé.
-    let e = avecSim(e0, { stocks: e0.simulation!.stocks.filter((s) => !/^essai-(bois|pierre)/.test(s.id)) });
-    e = ok(S.creerChamp(e, Array.from({ length: 25 }, (_, i) => ({ x: Math.floor(p(30, 28).x) + (i % 5), y: Math.floor(p(30, 28).y) + Math.floor(i / 5) })), 'legumes')).etat;
+    const { e: e0, p } = transport(1, false);
+    // Un seul gros tas, au milieu d'un petit champ semé ; et de la place pour le ranger.
+    let e = e0;
+    for (const y of [19, 24]) e = batiTout(ok(M.poserExterieur(e, { type: 'bucher', point: p(6, y) })).etat);
+    e = ok(S.creerChamp(e, Array.from({ length: 49 }, (_, i) => ({ x: Math.floor(p(28, 26).x) + (i % 7), y: Math.floor(p(28, 26).y) + Math.floor(i / 7) })), 'legumes')).etat;
     e = avecSim(e, { parcelles: e.simulation!.parcelles.map((c) => ({ ...c, phase: 'semee' as never, croissance: 0.2 })) });
-    e = donner(e, 'bois', 60, p(32.5, 30.5));
+    e = donner(e, 'bois', 60, p(31.5, 29.5));
     const champ = new Set(e.simulation!.parcelles[0]!.cases.map((c) => `${c.x},${c.y}`));
     let [avant, arrets] = [0, 0];
     for (let i = 0; i < 30 * 60; i++) {
@@ -117,7 +118,7 @@ describe('l’âne et les tas', () => {
     }
     expect(arrets).toBeGreaterThan(10);
     expect(avant).toBeGreaterThan(0);
-    expect(e.simulation!.stocks.filter((s) => s.genre === 'reserve' && !s.baluchon).reduce((n, s) => n + (s.contenu.bois ?? 0), 0)).toBe(40); // le bûcher est plein
+    expect(e.simulation!.stocks.filter((s) => s.genre === 'reserve' && !s.baluchon).reduce((n, s) => n + (s.contenu.bois ?? 0), 0)).toBeGreaterThan(80);
     verifierComptes(e);
   });
   it('sur du sol libre, elle ne bouge pas d’un pas quand on la lâche', () => {
