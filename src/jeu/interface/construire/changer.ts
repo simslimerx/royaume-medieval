@@ -207,7 +207,7 @@ function modele(s: Session): Changement | null {
   const types = sorte.melange ? [la.type] : sorte.types;
   return {
     titre: sorte.melange ? (c.genre === 'meuble' ? entreeMeuble(la.type)?.nom : ficheExterieur(la.type)?.nom) ?? sorte.nom : sorte.nom, mot: 'Changer',
-    modeles: () => modelesDeSorte(s.partie.etat, { ...sorte, types }).map((m) => (m.entree!.id === la.type ? { ...m, acquis: false, dispo: { mot: 'Celui-ci', texte: 'Celui-ci', ton: 'bon' } } : m)),
+    modeles: () => modelesDeSorte(s.partie.etat, { ...sorte, types }).map((m) => (m.entree!.id === la.type ? { ...m, acquis: false, dispo: { mot: 'Celui-ci', texte: 'Celui-ci', ton: 'bon', la: true } } : m)),
     courant: () => { const x = lu(); const m = x && modelesDeSorte(s.partie.etat, { ...sorte, types: [x.type] })[0]; return x && m ? { cle: m.cle, look: x.modele } : null; },
     detail(m) {
       const { etat } = s.partie;
@@ -270,7 +270,7 @@ function ameliorerMeuble(s: Session): Changement | null {
       const { entree, a, meuble } = x;
       const infos = [['Ce que l’on y gagne', a.atout], ['En ce moment', a.dispo.texte]] as const;
       return [
-        ...(visible ? [{ cle: 'finition/avant', nom: 'Comme maintenant', entree, dessin: meuble.modele, finition: a.de, looks: [], acquis: true, dispo: { mot: 'Celui-ci', texte: 'Celui-ci', ton: 'bon' as const } }] : []),
+        ...(visible ? [{ cle: 'finition/avant', nom: 'Comme maintenant', entree, dessin: meuble.modele, finition: a.de, looks: [], acquis: true, dispo: { mot: 'Celui-ci', texte: 'Celui-ci', ton: 'bon' as const, la: true as const } }] : []),
         { cle: `finition/${a.vers}`, nom: a.nom, entree, dessin: meuble.modele, ...(visible && { finition: a.vers }), looks: [], ...(!a.permis && { acquis: true }), dispo: a.dispo, infos },
       ];
     },

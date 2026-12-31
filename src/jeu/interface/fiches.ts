@@ -45,6 +45,7 @@ import { direCout, fautDemander } from './demander';
 import { type Materiau, abregerPhrase, direAttente, infosMateriaux, materiauxDe } from './materiaux';
 import { lignesReparation, lignesToit } from './entretien';
 import { ficheConfier, lignesConfier } from './confier';
+import { ficheAQui, ligneAQui, ligneSonLit } from './lits';
 import { ficheCarriere, ficheLecons, ficheMetiers, ficheOutil, ficheTrousse, ligneMetier, lignesLecon, lignesMetiersPanneau } from './outillage';
 import { auFeminin, deLa, direRepas, ficheCruche, ficheCuisinier, fichePlat, ficheSemer, ficheSoif, infosEauCaravane, ligneBoire, ligneRanger, ligneManteau, lignesHabit, ligneSoif, nomCulture, lignesAuPuits, lignesCuisine, lignesEau, lignesFournee, lignesPuitsCaravane, lignesReserveDeau } from './vivres';
 
@@ -54,7 +55,7 @@ import { auFeminin, deLa, direRepas, ficheCruche, ficheCuisinier, fichePlat, fic
  */
 
 /** `dessous` : ce qu'il y a sous le tas, un champ par exemple. */
-export type CibleAgir = CibleRecolte | CibleSol | { tasId: string; dessous?: CibleAgir } | { meubleId: string } | { maisonId: string } | { parcelleId: string } | { personneId: string } | { caravane: true } | { gibierId: string } | { battantId: string } | { semer: string | null } | { cuisine: 'plat' | 'qui' } | { trousse: string } | { soif: string } | { carriere: string } | { confier: string } | { lecons: string } | { metier: string | null; tous?: true } | { outil: IdOutil } | { scier: string | null } | { beteId: string } | { charretteId: string } | { sacId: string } | { roche: Vec } | { enclosId: string; /** Combien garder de cette sorte. */ garder?: EspeceElevage } | { preId: string } | { chose: Extract<Cible, { genre: 'exterieur' | 'trace' | 'maison' }> };
+export type CibleAgir = CibleRecolte | CibleSol | { tasId: string; dessous?: CibleAgir } | { meubleId: string } | { maisonId: string } | { parcelleId: string } | { personneId: string } | { caravane: true } | { gibierId: string } | { battantId: string } | { semer: string | null } | { lit: string } | { cuisine: 'plat' | 'qui' } | { trousse: string } | { soif: string } | { carriere: string } | { confier: string } | { lecons: string } | { metier: string | null; tous?: true } | { outil: IdOutil } | { scier: string | null } | { beteId: string } | { charretteId: string } | { sacId: string } | { roche: Vec } | { enclosId: string; /** Combien garder de cette sorte. */ garder?: EspeceElevage } | { preId: string } | { chose: Extract<Cible, { genre: 'exterieur' | 'trace' | 'maison' }> };
 /** Où le doigt s'est posé, et si le toit de la maison touchée est ouvert. */
 export interface Touche {
   ici?: Vec;
@@ -449,7 +450,7 @@ function ficheReserve(etat: EtatJeu, nom: string, s: VueStock): Fiche {
 }
 /** Un meuble ou un objet bâti : ce qu'il permet. Null s'il ne sert à rien de plus : on va alors à côté. */
 function ficheUsage(etat: EtatJeu, id: string, nom: string, abrite: boolean): Fiche | null {
-  if (abrite) return { titre: nom, lignes: [dormir(etat)] };
+  if (abrite) return { titre: nom, lignes: [...ligneAQui(etat, id), dormir(etat)] };
   const s = stockDeLObjet(etat, id);
   return !s ? null : s.genre === 'foyer' ? ficheFeu(etat, id, nom, s) : ficheReserve(etat, nom, s);
 }
@@ -478,7 +479,7 @@ function ficheJoueur(etat: EtatJeu): Fiche | null {
   const lignes: LigneFiche[] = vit ? [
     besoin(etat, 'faim') ? proposer(etat, { ...MANGER, detail: n >= 1 ? `Tu as à manger pour ${jours(n)}.` : 'Tu n’as presque plus rien.' }, { genre: 'manger' }) : { ...MANGER, sorte: 'refusee', detail: 'Il n’a pas faim.' },
     ...ligneBoire(etat, ID_JOUEUR, 'Boire'),
-    dormir(etat), ...ligneSoif(etat, ID_JOUEUR), ...ligneManteau(etat, ID_JOUEUR), ...lignesHabit(etat, ID_JOUEUR), ...ligneMetier(etat, ID_JOUEUR),
+    dormir(etat), ...ligneSonLit(etat, ID_JOUEUR), ...ligneSoif(etat, ID_JOUEUR), ...ligneManteau(etat, ID_JOUEUR), ...lignesHabit(etat, ID_JOUEUR), ...ligneMetier(etat, ID_JOUEUR),
   ] : [];
   if (trousse(etat, ID_JOUEUR).length) lignes.push({ id: 'trousse', nom: 'Ma trousse', bouton: 'Voir', detail: 'Ses outils, et leur état.', sorte: 'proposee', vers: { trousse: ID_JOUEUR } });
   const voyage = voyageDuJoueur(etat);
@@ -545,7 +546,7 @@ function ficheOuvrier(etat: EtatJeu, g: Gens, infos: InfoFiche[]): Omit<Fiche, '
   if (moi && !g.aPortee && !g.enAttente) lignes.push({ id: 'aller-voir', nom: f ? 'Aller la voir' : 'Aller le voir', bouton: 'Y aller', detail: 'Ton personnage va jusqu’à portée de voix.', sorte: 'proposee', ...(f && { feminin: true as const }), ordre: (e) => ordonner(e, ID_JOUEUR, { genre: 'prevenir', personneId: id }) });
   if (moi && !g.aPortee) lignes.push({ id: 'venir', nom: 'Viens ici', bouton: 'Appeler', detail: `${il} est trop loin pour entendre.`, court: 'Trop loin', sorte: 'refusee' });
   else if (moi) lignes.push(aLui({ id: 'venir', nom: 'Viens ici', bouton: 'Appeler', detail: `${il} te rejoint.` }, { genre: 'aller', vers: { x: Math.floor(moi.x) + 0.5, y: Math.floor(moi.y) + 0.5 } }));
-  lignes.push(...ligneSoif(etat, id), ...ligneManteau(etat, id), ...lignesHabit(etat, id), ...lignesConfier(etat, id), ...ligneMetier(etat, id), ...lignesLecon(etat, id));
+  lignes.push(...ligneSonLit(etat, id), ...ligneSoif(etat, id), ...ligneManteau(etat, id), ...lignesHabit(etat, id), ...lignesConfier(etat, id), ...ligneMetier(etat, id), ...lignesLecon(etat, id));
   if (trousse(etat, id).length) lignes.push({ id: 'trousse', nom: 'Sa trousse', bouton: 'Voir', detail: 'Ses outils, et leur état.', sorte: 'proposee', vers: { trousse: id } });
   if (g.ordres.length) lignes.push({ id: 'arreter', nom: 'Oublier tes ordres', bouton: 'Arrêter', detail: `${il} reprend ses travaux de chaque jour.`, sorte: 'proposee', ordre: (e) => annulerOrdres(e, id) });
   // Le même réglage que « Quand c'est fini », dans ses travaux. Prêté à une famille, il est à elle.
@@ -583,7 +584,7 @@ function ficheBabillard(etat: EtatJeu, id: string): Fiche {
   lignes.push(pages('avis', 'Écrire un avis', 'Écrire', 'Un travail à faire, pour tes gens.', { onglet: 'Gens', sujet: { ecran: 'avis', id } }), ...lignesMetiersPanneau(etat));
   return {
     titre: nomExterieur(etat, id), lignes, details: { onglet: 'Gens' },
-    infos: b.avis.length ? b.avis.slice(0, 4).map((a) => ({ texte: BOUQUETS.find((q) => q.travaux.join() === a.travail.travaux.join())?.nom ?? a.travaux, etat: a.pris.length ? a.pris.join(', ') : ETATS_AVIS[a.etat], ...(a.pris.length && { ton: 'bon' as const }) })) : [{ texte: 'Aucun avis pour le moment.' }],
+    infos: b.avis.length ? b.avis.slice(0, 4).map((a) => ({ texte: (!a.cherche && BOUQUETS.find((q) => q.travaux.join() === a.travail.travaux.join())?.nom) || a.travaux, etat: a.pris.length ? a.pris.join(', ') : ETATS_AVIS[a.etat], ...(a.pris.length && { ton: 'bon' as const }) })) : [{ texte: 'Aucun avis pour le moment.' }],
     ...(tient && b.aClouer && { note: `${tient} tient ce panneau : ${auFeminin(etat, b.intendant!) ? 'elle' : 'il'} ira s’en occuper.` }),
   };
 }
@@ -658,6 +659,7 @@ function composer(etat: EtatJeu, cible: CibleAgir, touche: Touche): Fiche | null
   if ('trousse' in cible) return ficheTrousse(etat, cible.trousse);
   if ('soif' in cible) return ficheSoif(etat, cible.soif);
   if ('carriere' in cible) return ficheCarriere(etat, cible.carriere);
+  if ('lit' in cible) return ficheAQui(etat, cible.lit);
   if ('confier' in cible) return ficheConfier(etat, cible.confier);
   if ('lecons' in cible) return ficheLecons(etat, cible.lecons);
   if ('metier' in cible) return ficheMetiers(etat, cible.metier, cible.tous);
@@ -682,7 +684,7 @@ function composer(etat: EtatJeu, cible: CibleAgir, touche: Touche): Fiche | null
     const x = etat.meubles.find((m) => m.id === cible.meubleId);
     if (!x) return null;
     const c = chantierDe(etat, x.id);
-    if (c && !enAmelioration(etat, x.id)) return ficheChantier(etat, c, nomMeuble(etat, x.id), touche);
+    if (c && !enAmelioration(etat, x.id)) { const f = ficheChantier(etat, c, nomMeuble(etat, x.id), touche); return { ...f, lignes: [...ligneAQui(etat, x.id), ...f.lignes] }; }
     const ratelier = ficheRatelier(etat, x, touche);
     if (ratelier) return ratelier;
     const f = ficheCruche(etat, x.id, nomMeuble(etat, x.id)) ?? ficheUsage(etat, x.id, nomMeuble(etat, x.id), besoinsActifs(etat) && MEUBLES[x.type]?.categorie === 'lit');

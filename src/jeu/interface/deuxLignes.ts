@@ -7,6 +7,7 @@ import type { LigneFiche } from './fiches';
 
 /** Ce que des phrases trop longues veulent dire. Seulement pour une action que l'on peut demander. */
 const COURTS: Readonly<Record<string, string>> = {
+  'a-qui': 'Dire qui y dort',
   quantites: 'Ce que tes gens regarnissent', montrer: 'Puis touche la chose', conduire: 'Puis touche l’endroit', maison: 'Puis touche l’endroit', 'sac-deplacer': 'Puis touche l’endroit', 'bete-attacher': 'Puis touche l’endroit', 'charger-la': 'Puis touche le tas', lit: 'Pose-le où tu veux',
   changer: 'Ce qui poussera ici', abandonner: 'Annuler le fait revenir', donner: 'Triche : tout arrive', rencontre: 'Se promener, offrir', garnir: 'S’allume seul s’il fait froid', chauffer: 'Quand il a froid', dormir: 'Jusqu’à être reposé',
   'tas-ranger': 'Il le porte dans une réserve', ranger: 'Le plus proche d’abord', 'scier-tout': 'Sauf le bois de ton feu', arroser: 'L’eau du puits ou de la rive', becher: 'Avant de semer', avis: 'Un travail pour tes gens', marchand: 'Il y va d’abord',
@@ -76,7 +77,7 @@ export function sousLigne(l: LigneFiche, cle: string): string {
 const TOUTES = 5;
 const PREMIERES = 4;
 /** Pour quelqu'un à ta solde : ce que l'on vient lui dire le plus souvent. Et d'abord ce qui n'attend pas : ce qu'on lui doit, un ordre qu'il n'a pas entendu. */
-const UTILES: ReadonlySet<string> = new Set(['montrer', 'soif', 'travaux', 'salaire']);
+const UTILES: ReadonlySet<string> = new Set(['montrer', 'son-lit', 'travaux', 'salaire']);
 const PRESSE: ReadonlySet<string> = new Set(['prevenir', 'payer', 'garder-depart']);
 /** Défaire, renvoyer : jamais parmi les premières tant qu'il y a mieux. */
 const DEFAIRE = /^(?:supprimer|abandonner|renvoyer|enclos-retirer|pre-enlever|effondrer|effacer|arreter-ameliorer|annuler)$/;

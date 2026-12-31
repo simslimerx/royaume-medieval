@@ -174,11 +174,12 @@ export class RecolteMinerale extends Recolte {
   private annoncer(a: Alerte): Annonce | null {
     const etat = this.pays;
     const base = { cle: a.id, alerte: a.id, texte: a.phrase, ...(a.ou && { ou: a.ou }) };
-    const four = /^four_(pret|seul|froid):(.+)$/.exec(a.id);
+    const four = /^four_(pret|seul|froid|manque):(.+)$/.exec(a.id);
     if (four) {
       const id = four[2]!;
       const vue = lireFours(etat);
-      const objet = vue?.fours.find((f) => f.fournee?.id === id)?.objetId;
+      const objet = vue?.fours.find((f) => f.fournee?.id === id || f.file.some((o) => o.id === id))?.objetId;
+      if (four[1] === 'manque') return objet === undefined ? null : { ...base, bouton: 'Voir', voir: objet };
       if (four[1] !== 'froid') {
         const mots = vue?.fours.find((f) => f.objetId === objet)?.mots;
         const dit = four[1] === 'pret' ? (mots ? 'Il va sortir ce qui est prêt.' : 'Il va sortir la fournée.') : 'Il y va.';

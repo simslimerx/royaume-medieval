@@ -142,10 +142,12 @@ it('un rang de vigne enfermé : personne n’y va, sa fiche et « Agir » disent
   let e = dedans(automne(clos));
   expect(S.lireRang(e, rang.id)!.dit).toContain(dit);
   expect(S.actionsSur(e, { exterieurId: rang.id }).find((a) => a.id === 'cueillir')).toMatchObject({ possible: false, raison: dit });
+  expect(S.ordonner(e, S.ID_JOUEUR, { genre: 'cueillir', exterieurId: rang.id })).toMatchObject({ ok: false, raison: dit });
   const avant = e.simulation!.bilan.recolte.raisin ?? 0;
   e = jouer(e, 2, 'raisin').e;
   expect([avant, e.simulation!.bilan.recolte.raisin ?? 0]).toEqual([0, 0]);
   const libre = dedans(automne(e0));
+  expect(S.ordonner(libre, S.ID_JOUEUR, { genre: 'cueillir', exterieurId: rang.id }).ok).toBe(true);
   expect(S.lireRang(libre, rang.id)!.dit).not.toMatch(/enfermé/);
   expect(jouer(libre, 2, 'raisin').e.simulation!.bilan.recolte.raisin).toBeGreaterThan(0);
 });
@@ -165,4 +167,20 @@ it('enlever un habit quand l’armoire est enfermée : il reste dans les bras, e
     expect(moi.porte.habits_paysan ?? 0).toBe(ferme_ ? 1 : 0);
     expect(r.avis).toBe(ferme_ ? 'Tu enlèves un habit de paysan libre. C’est dans tes bras : l’armoire est enfermée, perce une porte.' : 'Tu enlèves un habit de paysan libre. C’est retourné en réserve.');
   }
+});
+it('un fruitier enfermé : « Cueillir » est refusé d’avance, avec ce qu’il faut ouvrir', () => {
+  const { e: e0, f } = base();
+  const la = { x: f.o.x + f.l + 14, y: f.o.y + 20 };
+  const plante = ok(M.poserExterieur(e0, { type: 'pommier', point: la })).etat;
+  const id = plante.exterieurs.at(-1)!.id;
+  // Un arbre dont on ne sait pas l'âge est adulte.
+  const mur = (e: EtatJeu): EtatJeu => { const x = pret(e); return avecSim(x, { faits: x.simulation!.faits?.map((q) => { const { plante: _p, ...r } = q as typeof q & { plante?: number }; return r; }) } as never); };
+  const mure = (e: EtatJeu): EtatJeu => { for (let i = 0; i < 100 && !S.actionsSur(e, { exterieurId: id }).some((a) => a.id === 'cueillir'); i++) e = S.avancer(e, 24); return e; };
+  const cueillir = (e: EtatJeu) => S.ordonner(e, S.ID_JOUEUR, { genre: 'cueillir', exterieurId: id });
+  const libre = mure(mur(plante));
+  expect(S.actionsSur(libre, { exterieurId: id }).find((a) => a.id === 'cueillir')).toMatchObject({ possible: true });
+  expect(cueillir(libre).ok).toBe(true);
+  const clos = pret(cour(libre, la));
+  const dehors = avecSim(clos, { personnes: clos.simulation!.personnes.map((p) => ({ ...p, x: la.x - 14, y: la.y, chemin: [] })) });
+  expect(cueillir(dehors)).toMatchObject({ ok: false, raison: 'Cet arbre est enfermé : pose un portail dans la clôture.' });
 });

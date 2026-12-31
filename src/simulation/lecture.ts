@@ -604,13 +604,15 @@ export interface VueAvis {
   /** Noms de ceux qui s'en chargent. */
   pris: readonly string[];
   metier?: string;
+  /** On cherche quelqu'un de ce métier : personne ne le « prend ». */
+  cherche?: IdMetier;
 }
 /** Les feuilles d'un panneau, et qui le tient. */
 export function babillard(etat: EtatJeu, babillardId: string): { avis: VueAvis[]; intendant?: string; aClouer: number } {
   const sim = etat.simulation;
   const nom = (id: string): string => sim?.personnes.find((p) => p.id === id)?.nom ?? '';
   const avis = (sim?.avis ?? []).filter((a) => a.babillardId === babillardId).map((a): VueAvis => ({
-    id: a.id, babillardId, etat: a.etat, travaux: majuscule(a.travail.travaux.map((g) => TRAVAUX[g].nom.toLowerCase()).join(', ')), travail: a.travail, permanent: a.permanent, priorite: a.priorite, bras: a.bras, pris: a.pris.map(nom), ...(a.metier && { metier: METIERS[a.metier].nom }),
+    id: a.id, babillardId, etat: a.etat, travaux: a.cherche ? `On cherche ${METIERS[a.cherche].nom === 'fileuse' ? 'une' : 'un'} ${METIERS[a.cherche].nom}` : majuscule(a.travail.travaux.map((g) => TRAVAUX[g].nom.toLowerCase()).join(', ')), ...(a.cherche && { cherche: a.cherche }), travail: a.travail, permanent: a.permanent, priorite: a.priorite, bras: a.bras, pris: a.pris.map(nom), ...(a.metier && { metier: METIERS[a.metier].nom }),
   }));
   const intendant = sim?.intendants?.[babillardId];
   return { avis, ...(intendant !== undefined && { intendant }), aClouer: avis.filter((a) => a.etat !== 'affiche').length };

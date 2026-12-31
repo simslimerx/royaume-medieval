@@ -1,5 +1,6 @@
 import type { Catalogue, EntreeCatalogue } from '../../../catalogue/index';
 import type { EtatJeu } from '../../contrat';
+import { D_ATELIER } from '../../../donnees/meubles';
 import { estOffert, niveauDesChoses, niveauObjet, sure } from '../lectures';
 
 /**
@@ -23,13 +24,15 @@ export function cleOffre({ source, id }: Pick<EntreeCatalogue, 'source' | 'id'>)
   return `${['cloture', 'nature'].find((f) => niveauObjet(`${f}/${id}`) !== null) ?? 'dehors'}/${id}`;
 }
 export const offreCle = (etat: EtatJeu, cle: string): Offre => (auxNiveaux(etat) ? lire(etat, cle) : TOUT);
-export const offre = (etat: EtatJeu, e: Pick<EntreeCatalogue, 'source' | 'id'>): Offre => offreCle(etat, cleOffre(e));
+export const offre = (etat: EtatJeu, e: Pick<EntreeCatalogue, 'source' | 'id'>): Offre => { const o = offreCle(etat, cleOffre(e)); return e.source === 'meuble' && D_ATELIER.has(e.id) && etat.simulation ? { ...o, permis: false } : o; };
 /** Un plan tout fait ; ceux du joueur sont à lui, on ne les filtre pas. */
 export const planOffert = (etat: EtatJeu, id: string): boolean => offreCle(etat, `structure/${id}`).visible;
 
 /** Le niveau du joueur, et celui d'une fiche, sur la même échelle ; null si les niveaux sont éteints. Pour ouvrir une liste au bon endroit, jamais pour l'écrire. */
 const lireNiveau = sure('niveauDesChoses', niveauDesChoses, null);
 export const niveauDuJoueur = (etat: EtatJeu): number | null => (auxNiveaux(etat) ? lireNiveau(etat) : null);
+/** Le niveau d'une chose sans fiche : un plan, une culture ; null si les règles n'en disent rien. */
+export const niveauDeCle = (cle: string): number | null => niveauObjet(cle);
 export const niveauDeFiche = (e: Pick<EntreeCatalogue, 'source' | 'id'>): number => niveauObjet(cleOffre(e)) ?? 1;
 
 /** Le catalogue sans ce que `garde` refuse ; une section d'où rien ne part reste la même, un groupe vide disparaît. */

@@ -227,9 +227,9 @@ async function ouvrir(vue, cpu = 1) {
 const RANGES = {
   'Lit en bois': ['dormir', 'lit'], 'Lit de planches': ['dormir', 'lit'], Paillasse: ['dormir', 'lit'], 'Table en bois': ['manger', 'table'], Chaise: ['manger', 'chaise'], Tabouret: ['manger', 'chaise'], 'Âtre en pierre': ['cuisiner', 'foyer'], Foyer: ['cuisiner', 'foyer'],
   Pommier: ['arbres', 'd-pommier'], Chêne: ['arbres', 'd-chene'], Puits: ['champs', 'd-puits'], Épouvantail: ['champs', 'd-epouvantail'], Lampadaire: ['village', 'd-eclairage'], Babillard: ['village', 'd-babillard'], 'Étal de marché': ['village', 'd-etal'],
-  'Grande serre': ['champs', 'd-serre'], 'Ruche de paille': ['champs', 'd-ruche'], 'Grenier sur pilotis': ['ranger', 'd-reserves'], 'Meule de foin': ['ranger', 'd-reserves'],
-  Bûcher: ['ranger', 'd-reserves'], 'Clôture de piquets': ['clotures', 'd-cloture'], Poulailler: ['champs', 'd-basse-cour'], Mangeoire: ['champs', 'd-basse-cour'], 'Cuve de tanneur': ['ateliers', 'd-cuve_tanneur'], Rouet: ['etablis', 'rouet'], 'Égouttoir à fromage': ['etablis', 'egouttoir'], 'Moule à chandelles': ['etablis', 'moule_chandelles'], Panneau: ['village', 'd-pancartes'], 'Hutte de branches': ['maison', 'd-hutte_branches'],
-  Bougie: ['decorer', 'eclairer'], 'Peau de bête': ['decorer', 'tapis'], 'Trophée de chasse': ['decorer', 'murs'], 'Harpe de cour': ['decorer', 'musique'], Chat: ['decorer', 'animaux'],
+  'Grande serre': ['champs', 'd-serre'], 'Ruche de paille': ['betes', 'd-ruche'], 'Grenier sur pilotis': ['ranger', 'd-reserves'], 'Meule de foin': ['ranger', 'd-reserves'],
+  Bûcher: ['ranger', 'd-reserves'], 'Clôture de piquets': ['clotures', 'd-cloture'], Poulailler: ['betes', 'd-basse-cour'], Mangeoire: ['betes', 'd-basse-cour'], 'Cuve de tanneur': ['ateliers', 'd-cuve_tanneur'], Rouet: ['etablis', 'rouet'], 'Égouttoir à fromage': ['etablis', 'egouttoir'], 'Moule à chandelles': ['etablis', 'moule_chandelles'], Panneau: ['village', 'd-pancartes'], 'Hutte de branches': ['maison', 'd-hutte_branches'],
+  Bougie: ['decorer', 'eclairer'], 'Peau de bête': ['decorer', 'tapis'], 'Trophée de chasse': ['decorer', 'murs'], 'Harpe de cour': ['decorer', 'musique'], Chat: ['betes', 'animaux'],
 };
 /** Les matières et les modèles de la maison, dans la section Maison. */
 for (const [nom, l] of Object.entries({
@@ -595,7 +595,7 @@ async function partie(vue) {
   // ── Meubles
   await t.main.section('dormir');
   await photo('tiroir-meubles');
-  verifier(await t.lire(() => [...document.querySelectorAll('.sections-k button')].map((b) => b.textContent).join()) === 'Récents,Maison,Dormir,Manger,Ranger,Cuisiner,Travailler,Décorer,Établis,Ateliers,Champs,Arbres,Fleurs,Clôtures,Village', 'les sections, dans l’ordre du carnet ; ni Zones ni Terrain dans l’Atelier');
+  verifier(await t.lire(() => [...document.querySelectorAll('.sections-k button')].map((b) => b.textContent).join()) === 'Récents,Maison,Dormir,Manger,Ranger,Cuisiner,Décorer,Établis,Ateliers,Champs,Animaux,Arbres,Fleurs,Clôtures,Village', 'les sections, dans l’ordre du carnet ; ni Zones ni Terrain dans l’Atelier');
   const poser = async (nom, x, y) => {
     await t.main.modele(nom);
     const avant = (await t.etat()).meubles.length;
@@ -3594,7 +3594,8 @@ async function chantier(vue) {
   // Les cartes du tiroir : le prix, et si l'on sait faire.
   await t.main.laCase('dormir', 'lit');
   await o.attendre(300);
-  verifier(/Possible|Manque/.test(await carte()), 'possible ou non se lit dans la liste');
+  const etats = await lire(() => [...document.querySelectorAll('.rang-k')].map((r) => [r.querySelector('.point-k').className, r.querySelector('.ligne-k').getAttribute('aria-label')]));
+  verifier(etats.length > 1 && etats.every(([p, dit]) => (/p-tout/.test(p) ? /tu as tout|Dans ta caravane/ : /p-(partie|rien)/).test(/p-tout/.test(p) ? dit : p)), `possible ou non se lit dans la liste, et se dit (${JSON.stringify(etats)})`);
   await photo('meubles');
 
   // Une petite maison de quatre mètres sur trois et demi, à l'écart de la caravane. C'est elle qui sert de repère : `depart` est lu quand le personnage
@@ -4584,7 +4585,7 @@ async function chercher(vue) {
   await k.clic('.fort-k');
   verifier((await lire(() => window.jeu.session.main?.type)) === 'epouvantail' && !(await page.locator('.tiroir').isVisible()), 'il est en main, le tiroir refermé');
   await k.renoncer();
-  for (const id of ['maison', 'ranger', 'etablis', 'ateliers', 'champs', 'arbres', 'vegetation', 'clotures', 'village', 'terrain', 'zones']) { await k.section(id); await photo(`section-${id}`); }
+  for (const id of ['maison', 'ranger', 'etablis', 'ateliers', 'champs', 'betes', 'arbres', 'vegetation', 'clotures', 'village', 'terrain', 'zones']) { await k.section(id); await photo(`section-${id}`); }
   await k.laCase('clotures', 'd-cloture');
   verifier(/Clôture de piquets[\s\S]*Grille en fer/.test(await o.carte()), 'les clôtures, de la plus simple à la plus riche');
   await photo('versions-cloture');
@@ -4742,6 +4743,91 @@ async function batir(vue) {
   k = t.main;
   const niveau = async (n) => { await lire((x) => { const { session: s } = window.jeu; const e = s.partie.etat; s.partie.vivre({ ...e, simulation: { ...e.simulation, richesse: { ...e.simulation.richesse, niveau: x, rang: Math.ceil(x / 5) } } }); }, n); await o.attendre(200); };
   verifier(await lire(() => !!window.jeu.session.partie.etat.simulation.richesse), 'les niveaux comptent');
+  await o.garnir();
+  // Au bout de chaque ligne : son niveau, et un point. De jour, de nuit, avec peu, puis sans rien.
+  const stock = (contenu) => lire((c) => { const { partie } = window.jeu.session; const e = partie.etat; partie.vivre({ ...e, simulation: { ...e.simulation, stocks: e.simulation.stocks.map((x, i) => ({ ...x, contenu: i ? {} : c })) } }); }, contenu);
+  const signes = () => lire(() => [...document.querySelectorAll('.rang-k')].map((r) => {
+    const [nom, etat, point, i] = ['.ligne-k > b', '.etat-k', '.point-k', '.info-k'].map((x) => r.querySelector(x));
+    const [n, e, p, q] = [nom, etat, point, i].map((x) => x?.getBoundingClientRect());
+    return { nom: nom.textContent, mot: etat.textContent, point: point?.className.replace('point-k p-', ''), dit: r.querySelector('.ligne-k').getAttribute('aria-label'), bien: !!p && n.right <= e.left && e.right <= p.left && p.right <= q.left && e.height < 20 };
+  }));
+  await niveau(8);
+  for (const [nom, contenu, voulus] of [['peu', { osier: 1, planches: 40, bois: 40 }, 'partie,tout,rien,rien'], ['rien', {}, 'rien,rien,rien,rien']]) {
+    await stock(contenu);
+    for (const teinte of ['Clair', 'Sombre']) {
+      await t.bouton('Menu', '.outils');
+      await t.bouton(teinte, '.tiroir');
+      await lire(() => window.jeu.session.ouvrir(null));
+      await k.laCase('ranger', 'coffre');
+      await k.clic('.ligne-k', 'Panier');
+      await o.attendre(700);
+      const l = await signes();
+      verifier(l.map((x) => x.nom).join() === 'Panier,Caisse de bois,Tonneau,Coffre' && l.every((x) => x.bien && /^Niv\.\u00a0\d+$/.test(x.mot)), `le niveau et le point, chacun à sa place (${JSON.stringify(l)})`);
+      verifier(await page.locator('.look-k').first().getAttribute('aria-pressed') === 'true' && await page.locator('.look-k').first().getAttribute('data-cle') === 'look/0', 'la vignette de gauche, le dessin de base, est la choisie');
+      verifier(l.map((x) => x.point).join() === voulus, `${nom} : les points (${JSON.stringify(l)})`);
+      verifier(/Osier/.test(await page.locator('.prix-k > .manque-std').innerText()), 'ce qui manque a son nom, en bas');
+      await photo(`signes-${nom}-${teinte.toLowerCase()}`);
+      if (nom === 'rien') {
+        await k.clic('.ligne-k', 'Coffre');
+        verifier(await lire(() => [...document.querySelectorAll('.prix-k > .case-std')].every((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight)), 'les noms tiennent dans leurs cases');
+        await photo(`signes-coffre-${teinte.toLowerCase()}`);
+      }
+    }
+  }
+  // La liste ouverte suit les réserves toute seule, sans que l'on touche à rien ; et rien ne se relit à chaque image.
+  await k.laCase('ranger', 'coffre');
+  await stock({ osier: 40 });
+  await o.attendre(2200);
+  verifier((await signes())[0].point === 'tout', `le point suit les réserves (${JSON.stringify((await signes())[0])})`);
+  await k.section('ranger');
+  const relues = await lire(async () => {
+    const c = window.jeu.session.construire;
+    let n = 0;
+    c.sections = function () { n++; return Object.getPrototypeOf(this).sections.call(this); };
+    for (let i = 0; i < 60; i++) await new Promise((x) => requestAnimationFrame(x));
+    delete c.sections;
+    return n;
+  });
+  verifier(relues < 30, `les cases ne se relisent pas à chaque image (${relues} fois en 60 images)`);
+  await stock({});
+  // Toutes les listes de toutes les sections : les niveaux, les points et les « i » en colonnes ; la vignette la plus à gauche est la choisie.
+  await niveau(30);
+  await k.ouvrir();
+  // Sur les plus petits téléphones aussi, debout et couchés.
+  for (const taille of o.ordi ? [null] : [null, vue === 'paysage' ? [568, 320] : [320, 568]]) {
+    if (taille) { await page.setViewportSize({ width: taille[0], height: taille[1] }); await o.attendre(600); }
+    const [listes, fautes] = await lire(async () => {
+      const { construire: k } = window.jeu.session;
+      const image = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const [mal, vus] = [[], new Set()];
+      for (const c of k.sections().filter((x) => x.id !== 'recents').flatMap((x) => x.cases)) {
+        k.ouvrirCase(c);
+        await image();
+        const gauche = (sel, bord) => new Set([...document.querySelectorAll(`.liste-k ${sel}`)].map((e) => Math.round(e.getBoundingClientRect()[bord])));
+        if ([gauche('.niv-k', 'left'), gauche('.niv-k', 'right'), gauche('.point-k', 'left'), gauche('.info-k', 'left')].some((x) => x.size > 1)) mal.push(`${c.nom} : colonnes`);
+        if ([...document.querySelectorAll('.liste-k .niv-k')].some((e) => e.scrollWidth > e.clientWidth || e.getBoundingClientRect().height > 20)) mal.push(`${c.nom} : niveau coupé`);
+        const l = [...document.querySelectorAll('.look-k')];
+        for (const e of document.querySelectorAll('.ligne-k > b')) if (e.scrollWidth > e.clientWidth) mal.push(`« ${e.textContent} » : coupé`);
+        if (l.length && l.findIndex((e) => e.getAttribute('aria-pressed') === 'true') !== 0) mal.push(`${c.nom} : vignette`);
+        vus.add(c.id);
+      }
+      k.fermerListe();
+      return [vus.size, mal];
+    });
+    verifier(listes > 60 && !fautes.length, `${listes} listes alignées, ${taille ? taille.join('x') : vue} (${fautes})`);
+  }
+  if (!o.ordi) { await page.setViewportSize(VUES[vue]); await o.attendre(600); }
+  await k.section('betes');
+  await photo('animaux');
+  const betes = await cases();
+  verifier(betes.length === 5 && ['Basse-cour', 'Abreuvoir', 'Ruche', 'Râtelier à foin', 'Familiers'].every((x) => betes.includes(x)), `tout ce qui sert aux bêtes (${betes})`);
+  await k.laCase('betes', 'Basse-cour');
+  await photo('animaux-basse-cour');
+  await k.laCase('betes', 'Familiers');
+  await photo('animaux-familiers');
+  await t.bouton('Menu', '.outils');
+  await t.bouton('Clair', '.tiroir');
+  await lire(() => window.jeu.session.ouvrir(null));
   await o.garnir();
   for (const n of [1, 8]) {
     await niveau(n);
@@ -6052,7 +6138,8 @@ async function tenirAtelier(o, { x, y }) {
 /** Un bouton de cette fenêtre, par sa clé : amené sous les yeux, puis touché pour de bon. */
 async function toucherAtelier(o, cle) {
   const b = o.page.locator(`.atelier [data-cle="${cle}"]`);
-  await b.scrollIntoViewIfNeeded();
+  // Au milieu : l'en-tête reste posé sur le haut de la liste.
+  await b.evaluate((e) => e.scrollIntoView({ block: 'center' }));
   await o.attendre(150);
   const c = await b.boundingBox();
   verifier(c && c.width >= 43.5 && c.height >= 43.5, `« ${cle} » se touche facilement (${JSON.stringify(c)})`);
@@ -6072,7 +6159,7 @@ async function atelier(vue) {
   M.brancherCarte(c.generateur, c.climatPour);
   // Le temps arrêté dès l'ouverture : sinon, sur une machine lente, l'artisan a déjà commencé tout seul.
   const texte = (e) => JSON.stringify({ nom: 'Les ateliers', partie: M.serialiser({ ...e, horloge: { ...e.horloge, vitesse: 0 } }) });
-  const [sans, avec] = [A.paysDAteliers(), A.paysDAteliers({ metiers: ['boulanger', 'fondeur', 'forgeron', 'tisserand', 'tanneur'] })];
+  const [sans, avec] = [A.paysDAteliers({ babillard: true }), A.paysDAteliers({ metiers: ['boulanger', 'fondeur', 'forgeron', 'tisserand', 'tanneur'] })];
   await v.close();
   const debordent = (o, quoi) => o.lire(() => { const f = document.querySelector('.atelier'); const l = [...f.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return b.offsetParent && (r.width < 43.5 || r.height < 43.5 || r.left < 0 || r.right > innerWidth + 0.5); }).map((b) => b.textContent); return [...l, ...[...f.querySelectorAll('p, b, span, small, button')].filter((e) => e.clientWidth && getComputedStyle(e).display !== 'inline' && e.scrollWidth > e.clientWidth + 1).map((e) => `« ${e.textContent} » déborde`)]; }).then((l) => verifier(!l.length, `${quoi} : tout tient et se touche (${l})`));
   for (const [cas, pays] of [['sans', sans], ['avec', avec]]) {
@@ -6132,12 +6219,19 @@ async function atelier(vue) {
     await toucherAtelier(o, 'combien/+');
     await photo(`${cas}-depliee`);
     await toucherAtelier(o, 'commander-n/tissu_laine');
-    const f = await lire((id) => window.jeu.session.partie.etat.simulation.fours.fournees.find((x) => x.objetId === id), pays.ou.metier_tisser.id);
-    verifier(f?.recette === 'tissu_laine' && f.encore === 1, `deux tissus commandés (${JSON.stringify(f)})`);
+    const la = (type) => lire((id) => { const { fournees, file = [] } = window.jeu.session.partie.etat.simulation.fours; return { cours: fournees.find((x) => x.objetId === id), file: file.filter((x) => x.objetId === id) }; }, pays.ou[type].id);
+    // Avec le tisserand, il s'y était parfois déjà mis de lui-même : ce sont alors deux de plus.
+    const f = await la('metier_tisser');
+    verifier(f.cours?.recette === 'tissu_laine' && f.file[0]?.combien >= 1, `deux tissus commandés (${JSON.stringify(f)})`);
+    // Autre chose à la suite : il manque du fil, il attend sans rien bloquer.
+    await commanderAtelier(o, 'Tissu de fil');
     await toucherAtelier(o, 'ouvrage/cours');
     await toucherAtelier(o, 'rangee/suite');
+    verifier(/Tissu de laine, [23] fois.*Ensuite 1.*Tissu de fil Attend : fil de laine/.test(await o.carte()), `la file se lit (${await o.carte()})`);
+    await toucherAtelier(o, `suite/${(await la('metier_tisser')).file.at(-1).id}`);
     await debordent(o, 'un ouvrage en cours');
     await photo(`${cas}-en-cours`);
+    await toucherAtelier(o, 'ouvrage/cours');
     await toucherAtelier(o, 'cours/priorite');
     verifier((await lire((id) => window.jeu.session.partie.etat.simulation.fours.fournees.find((x) => x.objetId === id).priorite, pays.ou.metier_tisser.id)) === 3, 'en priorité');
     // Garder du tissu : le même réglage que dans Réserves.
@@ -6145,16 +6239,78 @@ async function atelier(vue) {
     verifier((await lire(() => window.jeu.session.partie.etat.simulation.entrepots?.reduce((n, e) => n + (e.regles.tissu?.garder ?? 0), 0))) > 0, 'une quantité à garder est réglée');
     await photo(`${cas}-garder`);
     await toucherAtelier(o, 'cours/annuler');
-    verifier(!(await lire((id) => window.jeu.session.partie.etat.simulation.fours.fournees.some((x) => x.objetId === id), pays.ou.metier_tisser.id)), 'on y a renoncé');
+    verifier(!(await la('metier_tisser')).cours && (await la('metier_tisser')).file.length === 1, `on y a renoncé, à ses deux tours (${JSON.stringify(await la('metier_tisser'))})`);
+    if (cas === 'sans') {
+      // Personne ne sait fondre : on commande d'avance.
+      await devant('four_fondeur');
+      await ouvrirAtelier(o, pays.ou.four_fondeur);
+      await commanderAtelier(o, 'Fer');
+      verifier(/En attente 1 ×4 Fer En attente d’un fondeur/.test(await o.carte()), `commandé d’avance (${await o.carte()})`);
+      await photo('sans-d-avance');
+      // Et l'on en fait venir un : l'avis s'écrit d'ici, et se retire d'ici.
+      await toucherAtelier(o, 'avis/clouer');
+      verifier(/L’avis est écrit.*va le clouer.*Retirer/.test(await o.carte()) && (await lire(() => window.jeu.session.partie.etat.simulation.avis?.at(-1)?.cherche)) === 'fondeur', `l’avis qui cherche un fondeur (${await o.carte()})`);
+      await debordent(o, 'l’avis');
+      await photo('sans-avis');
+    }
     if (cas === 'avec') {
+      // Le pain : par le boulanger, ou par toi.
+      await devant('four_banal');
+      await ouvrirAtelier(o, pays.ou.four_banal);
+      await toucherAtelier(o, 'chose/pain');
+      await toucherAtelier(o, 'qui/joueur');
+      await photo('avec-qui');
+      await commanderAtelier(o, 'Pain');
+      // La farine peut être dans les bras de qui la range : il attend alors qu'elle soit posée.
+      verifier(((x) => (x.cours ?? x.file[0])?.pour)(await la('four_banal')) === 'joueur', `c’est toi qui t’y mets (${JSON.stringify(await la('four_banal'))})`);
       // Du bronze : plus de cent pièces de matières.
       await devant('four_fondeur');
       await ouvrirAtelier(o, pays.ou.four_fondeur);
-      await toucherAtelier(o, 'commander/bronze');
-      verifier(/Commander \?/.test(await o.carte()) && !(await lire((id) => window.jeu.session.partie.etat.simulation.fours.fournees.some((x) => x.objetId === id), pays.ou.four_fondeur.id)), 'on demande « Oui »');
+      // Il manque du cuivre, que ce four sait faire : « Les deux ».
+      await o.page.locator('.atelier [data-cle="deux/bronze"]').scrollIntoViewIfNeeded();
+      await debordent(o, 'les faire d’abord');
+      await toucherAtelier(o, 'deux/bronze');
+      verifier(/les faire d’abord/.test(await o.carte()) && /Commander les deux \?/.test(await o.carte()) && !(await la('four_fondeur')).cours, 'on demande « Oui »');
       await photo('avec-oui');
-      await toucherAtelier(o, 'oui/commander/bronze');
-      verifier(await lire((id) => window.jeu.session.partie.etat.simulation.fours.fournees.some((x) => x.objetId === id), pays.ou.four_fondeur.id), 'le bronze est commandé');
+      // Refermée puis rouverte : la question n'a pas attendu.
+      await lire(() => { const { session } = window.jeu; session.tiroir = null; session.version++; });
+      await page.locator('.atelier').waitFor({ state: 'hidden', timeout: 5000 });
+      await o.attendre(300);
+      await ouvrirAtelier(o, pays.ou.four_fondeur);
+      verifier(!(await page.locator('.atelier [data-cle="oui/deux/bronze"]').count()), 'la question ne revient pas quand on rouvre la fenêtre');
+      await toucherAtelier(o, 'deux/bronze');
+      // La question reste ouverte, le temps court six heures (à l'ordinateur, avec Espace) : « Oui » donne l'ordre maintenant, et ne défait rien.
+      const instant = () => lire(() => { const { simulation: x } = window.jeu.session.partie.etat; return { pas: x.pas, laine: x.stocks.reduce((n, q) => n + (q.contenu.laine ?? 0), 0), etain: x.stocks.reduce((n, q) => n + (q.contenu.etain ?? 0), 0), fait: JSON.stringify(x.bilan.fabrique) }; });
+      const depart = await instant();
+      if (o.ordi) await page.keyboard.press('Space');
+      else await lire(() => window.jeu.session.partie.reglerVitesse(1));
+      await lire(() => { const { partie } = window.jeu.session; if (partie.etat.horloge.vitesse > 0) partie.reglerVitesse(3); });
+      await page.waitForFunction((n) => window.jeu.session.partie.etat.simulation.pas >= n, depart.pas + 360, { timeout: 120000 });
+      if (o.ordi) await page.keyboard.press('Space');
+      else await lire(() => window.jeu.session.partie.reglerVitesse(0));
+      await o.attendre(300);
+      verifier(await lire(() => window.jeu.session.partie.etat.horloge.vitesse === 0), 'le temps est arrêté');
+      verifier(await page.locator('.atelier [data-cle="oui/deux/bronze"]').isVisible(), 'la question est toujours là');
+      const juste = await instant();
+      // Trois touchers d'un même élan, au même endroit : un seul ordre, et la ligne ne s'en va pas sous le doigt.
+      const oui = page.locator('.atelier [data-cle="oui/deux/bronze"]');
+      await oui.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+      await o.attendre(200);
+      const b = await oui.boundingBox();
+      const doigt = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+      const hautDe = () => lire(() => document.querySelector('.atelier [data-cle="chose/bronze"]').getBoundingClientRect().top);
+      const la0 = await hautDe();
+      for (let k = 0; k < 3; k++) await (o.ordi ? page.mouse.click(doigt.x, doigt.y) : page.touchscreen.tap(doigt.x, doigt.y));
+      await o.attendre(700);
+      // Tout au bout, la liste ne peut plus descendre : elle s'arrête là, et l'élan du doigt ne compte pas.
+      const auBout = await lire(() => { const l = document.querySelector('.atelier').parentElement; return l.scrollTop + l.clientHeight >= l.scrollHeight - 1; });
+      verifier(auBout || Math.abs((await hautDe()) - la0) < 12, `la liste ne bouge pas sous le doigt (${la0}, ${await hautDe()})`);
+      verifier(((x) => x.cours?.recette === 'cuivre' && x.file.length === 2 && x.file[0].id === x.cours.commande && x.file[1].recette === 'bronze' && x.file[1].combien === 1)(await la('four_fondeur')), `trois touchers, un seul ordre (${JSON.stringify(await la('four_fondeur'))})`);
+      const ensuite = await instant();
+      verifier(JSON.stringify(ensuite) === JSON.stringify(juste) && juste.pas >= depart.pas + 360, `« Oui » ne défait rien (${JSON.stringify([depart, juste, ensuite])})`);
+      const x = await la('four_fondeur');
+      verifier((x.cours ?? x.file[0])?.recette === 'cuivre' && x.file.at(-1)?.recette === 'bronze' && /Après le cuivre/.test(await o.carte()), `le cuivre, puis le bronze (${JSON.stringify(x)})`);
+      await photo('avec-les-deux');
     }
     // La nuit, et le plus petit écran.
     await lire(() => window.jeu.session.partie.reglerHeure(23));
@@ -6171,7 +6327,7 @@ async function atelier(vue) {
     verifier(!(await page.locator('.atelier').isVisible()) && (await lire(() => window.jeu.session.outil)) === 'agir', 'Échap ferme la fenêtre, et rien d’autre');
     await o.contexte.close();
   }
-  console.log(`La fenêtre d’un atelier : au toucher et au doigt tenu, avec et sans artisan, commander, garder, jour et nuit (${vue}).`);
+  console.log(`La fenêtre d’un atelier : au toucher et au doigt tenu, avec et sans artisan, commander à la suite, d’avance, choisir qui, garder, jour et nuit (${vue}).`);
 }
 /** Un seul gabarit : la fenêtre de CHAQUE atelier, au repos puis au travail, avec les mêmes blocs aux mêmes places. Les captures côte à côte viennent d'ici. */
 async function gabarit(vue) {
@@ -6376,7 +6532,7 @@ async function caravane(vue) {
   await photo('montee');
   // Dans Construire, le lit dit d'où il vient.
   await t.main.laCase('dormir', 'lit');
-  verifier(/Lit de planches\s+Caravane\s:\s1/.test(await page.locator('.tiroir').innerText()), `le lit du tiroir (${await page.locator('.tiroir').innerText()})`);
+  verifier(/Lit de planches\s+Dans ta caravane\s:\s1/.test(await page.locator('.tiroir .pied-k').innerText()) && /p-tout/.test(await page.locator('.vise-k .point-k').getAttribute('class')), `le lit du tiroir (${await page.locator('.tiroir').innerText()})`);
   await photo('lits');
   await t.bouton('Agir', '.outils');
   // Le panneau des débuts : le lit s'y prend, par son bouton ou par la case de la caravane ; la mesure de fluidité ne le couvre pas.
@@ -9667,7 +9823,7 @@ async function touchesOrdi(vue) {
     verifier(JSON.parse(await compte())[5] === JSON.parse(avantM)[5], `${nom} : rien n’a été commandé`);
 
     // Construire : les sections, puis ce que l'on prend en main.
-    for (const [k, ids] of [['6', ['maison']], ['7', ['dormir']], ['7', ['manger']], ['8', ['ateliers', 'champs', 'arbres']], ['9', ['zones', 'terrain']]]) {
+    for (const [k, ids] of [['6', ['maison']], ['7', ['dormir']], ['7', ['manger']], ['8', ['ateliers', 'champs', 'betes', 'arbres']], ['9', ['zones', 'terrain']]]) {
       await presser(k);
       const s = await lire(() => window.jeu.session.construire.section);
       verifier(ids.includes(s), `${nom}, touche ${k} : la section ${s}`);

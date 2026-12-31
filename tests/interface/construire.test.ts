@@ -1,3 +1,4 @@
+import { avecSim } from '../../src/jeu/banc/ferme';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
 import type { EtatJeu } from '../../src/jeu/contrat';
@@ -217,7 +218,7 @@ describe('où l’on transforme', () => {
     expect([l[i]!.nom, l[i + 1]!.nom]).toEqual(['Établis', 'Ateliers']);
     // Ce pays d'essai n'a pas encore tous les métiers : la liste entière se lit au rangement.
     expect(cases('etablis')).toEqual(expect.arrayContaining(['Enclume', 'Meule à bras']));
-    expect(RUBRIQUES.find((r) => r.id === 'etablis')!.sortes.flatMap((x) => x.types).sort()).toEqual(['cuve_biere', 'egouttoir', 'enclume', 'etabli_orfevre', 'metier_tapisserie', 'metier_tisser', 'meule_bras', 'moule_chandelles', 'pupitre_copiste', 'rouet', 'table_couture']);
+    expect(RUBRIQUES.find((r) => r.id === 'etablis')!.sortes.flatMap((x) => x.types).sort()).toEqual(['bureau_casiers', 'bureau_marbre', 'bureau_simple', 'cabinet_royal', 'comptoir', 'cuve_biere', 'ecritoire', 'egouttoir', 'enclume', 'etabli_orfevre', 'metier_tapisserie', 'metier_tisser', 'meule_bras', 'moule_chandelles', 'pupitre_copiste', 'rouet', 'secretaire', 'soufflet_forge', 'table_couture', 'table_ecriture', 'tablette']);
     expect(cases('ateliers')).toEqual(expect.arrayContaining(['Fours', 'Sciage', 'Fumoir']));
     expect(RUBRIQUES_JARDIN.find((r) => r.id === 'champs')!.sortes.map((x) => x.nom)).toEqual(expect.arrayContaining(['Serre', 'Vigne']));
     // Des objets du dehors, là où on les cherche.
@@ -226,12 +227,20 @@ describe('où l’on transforme', () => {
     expect(cases('ranger').slice(-2)).toEqual(['Dépôts', 'Réserves']);
     const tous = l.filter((x) => x.id !== 'recents').flatMap((x) => x.cases.map((c) => c.id));
     expect(new Set(tous).size).toBe(tous.length);
-    expect(cases('travailler')).toEqual(['Bureau', 'Outils']);
+    // Plus de « Travailler » : les bureaux et le soufflet aux Établis, le râtelier à outils à Ranger, celui des bêtes à Animaux.
+    expect(l.some((x) => x.nom === 'Travailler')).toBe(false);
+    expect(cases('etablis')).toEqual(expect.arrayContaining(['Bureau', 'Enclume', 'Soufflet de forge']));
+    expect(cases('ranger')).toContain('Râtelier à outils');
+    // Les bêtes : dehors d'abord, puis l'étable et la maison ; plus rien d'elles dans Champs ni Décorer.
+    const riche = sectionsDe(avecSim(base, { richesse: { ...base.simulation!.richesse!, niveau: 12, rang: 3 } }));
+    expect(riche.find((x) => x.id === 'betes')).toMatchObject({ nom: 'Animaux' });
+    expect(riche.find((x) => x.id === 'betes')!.cases.map((c) => c.id)).toEqual(['d-basse-cour', 'd-abreuvoir', 'd-ruche', expect.stringMatching(/^(animaux|ratelier_foin)$/), expect.stringMatching(/^(animaux|ratelier_foin)$/)]);
+    expect(riche.filter((x) => x.id === 'champs' || x.id === 'decorer').flatMap((x) => x.cases.map((c) => c.id)).filter((x) => /ruche|basse-cour|abreuvoir|animaux/.test(x))).toEqual([]);
   });
 });
 
 describe('un objet du dehors, dans une section du dedans', () => {
-  it.each([['maison', 'd-hutte_branches'], ['ranger', 'd-depots'], ['ranger', 'd-reserves']] as const)('%s, %s : l’outil du dehors en main, le temps court, et l’on revient à la section', (section, id) => {
+  it.each([['maison', 'd-hutte_branches'], ['ranger', 'd-depots'], ['ranger', 'd-reserves'], ['betes', 'd-basse-cour'], ['betes', 'd-abreuvoir'], ['betes', 'd-ruche']] as const)('%s, %s : l’outil du dehors en main, le temps court, et l’on revient à la section', (section, id) => {
     const t = pays();
     t.s.partie.reglerVitesse(1);
     t.s.ouvrirConstruire(section);
@@ -244,8 +253,21 @@ describe('un objet du dehors, dans une section du dedans', () => {
     t.s.revenir();
     expect([t.s.tiroir, t.s.construire.section, t.s.construire.liste]).toEqual(['construire', section, null]);
   });
+  it.each([['ratelier_foin', 'ratelier_foin'], ['animaux', 'chat']] as const)('Animaux, %s : un meuble, dans une section du dehors ; l’outil des meubles en main, et l’on revient à Animaux', (id, type) => {
+    const riche = avecSim(base, { richesse: { ...base.simulation!.richesse!, niveau: 12, rang: 3 } });
+    const t = telephone(riche);
+    t.s.ouvrirConstruire('betes');
+    expect(t.s.outil).toBe('jardin');
+    t.s.construire.ouvrirCase(t.s.construire.sections().find((x) => x.id === 'betes')!.cases.find((c) => c.id === id)!);
+    t.choisir(`meuble/${type}`);
+    expect([t.s.outil, t.s.main?.genre]).toEqual(['meubler', 'meuble']);
+    t.s.revenir();
+    expect([t.s.tiroir, t.s.construire.section, t.s.construire.liste?.case?.id]).toEqual(['construire', 'betes', id]);
+  });
   it('« Poser » de Royaume mène à la bonne case', () => {
     const t = pays();
+    menerVers(t.s, 'betes', 'poulailler');
+    expect([t.s.construire.section, t.s.construire.liste?.case?.id]).toEqual(['betes', 'd-basse-cour']);
     menerVers(t.s, 'abris', 'bucher');
     expect([t.s.construire.section, t.s.construire.liste?.case?.id]).toEqual(['ranger', 'd-reserves']);
     menerVers(t.s, 'abris');

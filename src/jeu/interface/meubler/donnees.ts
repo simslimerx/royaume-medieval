@@ -2,7 +2,7 @@ import { raisonClaire } from '../raisons';
 import type { EntreeCatalogue } from '../../../catalogue/index';
 import { nomGarniture } from '../../../catalogue/couts';
 import { FINITIONS, type IdFinition } from '../../../donnees/finitions';
-import { MEUBLES } from '../../../donnees/meubles';
+import { D_ATELIER, MEUBLES, OU_SE_FAIT } from '../../../donnees/meubles';
 import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
 import { coutAmelioration, nombre, quantiteEnClair } from '../../../economie';
 import { SANS_METIER } from '../../../simulation/donnees/chantiers';
@@ -22,6 +22,8 @@ export interface Dispo {
   ton: 'bon' | 'manque';
   /** La phrase entière, quand on ne saurait pas le faire. */
   raison?: string;
+  /** Déjà là, ou déjà à lui : rien à payer, et sa ligne le dit d'un mot. */
+  la?: true;
 }
 export interface Version {
   type: string;
@@ -61,8 +63,10 @@ export function nommerPlutot(etat: EtatJeu, entree: EntreeCatalogue, raison: str
   const autre = s && !s.melange ? versionsDe(s).filter((e) => e.id !== entree.id && offre(etat, e).permis && (e.niveau ?? 0) <= (entree.niveau ?? 0) && etatCarte(etat, e).ton === 'bon').at(-1) : undefined;
   return autre ? raison.replace('un modèle plus simple', `plutôt « ${autre.nom} »`) : raisonClaire(etat, raison);
 }
-const DEJA: Dispo = { mot: 'Déjà à toi', texte: 'Déjà à toi', ton: 'bon' };
+const DEJA: Dispo = { mot: 'Déjà à toi', texte: 'Déjà à toi', ton: 'bon', la: true };
 export function lireVersion(etat: EtatJeu, entree: EntreeCatalogue): Version {
+  // Il se fait à son atelier, et se place ensuite depuis « En réserve » : on n'en commence pas de neuf ici.
+  if (vit(etat) && D_ATELIER.has(entree.id)) return { type: entree.id, entree, dispo: { mot: 'À l’atelier', texte: 'Se fait à l’atelier', ton: 'manque', raison: `Ne se commande pas ici : ${OU_SE_FAIT[entree.id] ?? 'il se fait à son atelier'}.` }, caravane: false, acquis: true };
   if (!offre(etat, entree).permis) return { type: entree.id, entree, dispo: DEJA, caravane: false, acquis: true };
   const lu = vit(etat) ? etatCarte(etat, entree) : LIBRE;
   if ('raison' in lu && lu.raison) lu.raison = nommerPlutot(etat, entree, lu.raison);
