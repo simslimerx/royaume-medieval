@@ -926,6 +926,7 @@ export class MoteurGl implements MoteurJeu {
     if (this.changement) this.montrerEtage(t, true);
     this.compose = null;
     this.entierA = t;
+    if (this.foule) this.foule.anime = false;
     this.cam = camera;
     this.zone = zoneVisible(camera, this.largeur, this.hauteur);
     if (Math.abs(camera.echelle - this.echelleAvant) > 1e-6) {

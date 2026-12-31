@@ -238,7 +238,8 @@ export class Foule {
    * `phase` de l'aura : elle respire en quatre secondes.
    */
   suivre(gens: readonly Passant[], zone: Boite, echelle: number, ratio: number, temps: number, nuit: number, neige: number, soleil: { dx: number; dy: number }, cache: (g: Passant) => boolean, couverture: (g: Passant) => number = () => 0, seul: (g: Passant) => number = () => -1, figures: readonly Figure[] = [], env: Env | null = null): void {
-    this.marche = this.anime = this.travaille = false;
+    // `anime` reste levé jusqu'à ce que le moteur ait vraiment montré le changement : l'image où il se produit est parfois sautée.
+    this.marche = this.travaille = false;
     const tenus = gens.flatMap((g) => (g.passage === undefined ? [] : [g.passage]));
     if (tenus.length !== this.tenus.size || tenus.some((t) => !this.tenus.has(t))) this.tenus = new Set(tenus);
     if (!gens.length && !figures.length) {
