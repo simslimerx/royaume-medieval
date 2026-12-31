@@ -6,10 +6,12 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import { aFaireDuJour } from '../../src/jeu/interface/royaume/jour';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
-import { destination, horsDAtteinte } from '../../src/simulation/atteindre';
-import { chercherChemin } from '../../src/simulation/chemin';
+import { atelierFerme, destination, horsDAtteinte } from '../../src/simulation/atteindre';
+import { caseDeDepart, chercherChemin } from '../../src/simulation/chemin';
 import { coutCase, grilleDe, peutEtreRelie } from '../../src/simulation/grille';
-import { ouvrir } from '../../src/simulation/monde';
+import { rejoindre } from '../../src/simulation/gens';
+import { type Monde, ouvrir } from '../../src/simulation/monde';
+import { chevaletDe } from '../../src/simulation/travaux';
 import { brancher, ok, phrases } from './joueur';
 import { verifierComptes } from './verifier';
 
@@ -218,5 +220,127 @@ describe('jamais une supposition', () => {
       }
       expect(vus).toBeGreaterThan(4);
     }
+  });
+});
+
+/** La vraie marche : part-il vers ce but ? On suit `rejoindre` jusqu'à son premier pas, la bête attachée s'il le faut. */
+function vraieMarche(m: Monde, p: S.Personne, but: Parameters<typeof rejoindre>[2]): string | null {
+  for (let i = 0; i < 40; i++) {
+    m.budget = 1e9;
+    const r = rejoindre(m, p, but);
+    if (r.ou === 'impossible') return r.motif ?? 'murs';
+    if (r.ou === 'la' || r.p.chemin.length) return null;
+    p = r.p;
+  }
+  throw new Error('il hésite sans fin');
+}
+/** Une place au sec, de l'autre côté d'un gué : on n'y va pas quand le gué est fermé. */
+function autreRive(e: EtatJeu, de: P): P {
+  const g = grilleDe(e);
+  const k = (q: P): number => Math.floor(q.y) * g.cote + Math.floor(q.x);
+  let la: P | null = null;
+  for (let y = 4; y < g.cote - 4; y += 2) for (let x = 4; x < g.cote - 4; x += 2) {
+    const q = { x: x + 0.5, y: y + 0.5 };
+    if (la && Math.hypot(q.x - de.x, q.y - de.y) >= Math.hypot(la.x - de.x, la.y - de.y)) continue;
+    if (coutCase(g, x, y) && !peutEtreRelie(g, k(de), k(q), false) && peutEtreRelie(g, k(de), k(q), true) && chercherChemin(g, q, { ...de, portee: 2 }, () => true, 0, { gues: true, loin: true }).points) la = q;
+  }
+  expect(la).not.toBeNull();
+  return la!;
+}
+const hiver = (e: EtatJeu): EtatJeu => avecSim({ ...e, horloge: { ...e.horloge, jour: 40, heure: 8 } }, { pas: 40 * 1440 + 480 });
+
+describe('les mêmes derniers recours que la marche', () => {
+  it('l’hiver, à bout de froid, il passe le gué dans l’eau glacée jusqu’à son feu', () => {
+    const d = domaine({ graine: 114 });
+    let e = batiTout(hiver(d.e));
+    const feu = e.simulation!.stocks.find((s) => s.genre === 'foyer')!;
+    const q = autreRive(e, { x: d.o.x + 9, y: d.o.y + 12 });
+    e = donner(donner(e, 'pain', 60, { x: q.x, y: q.y }), 'bois', 60, { x: feu.x + 2, y: feu.y + 14 });
+    const lui = (froid: number): EtatJeu => avecSim(e, { stocks: e.simulation!.stocks.map((s) => (s.id === feu.id ? { ...s, contenu: {} } : s)), personnes: e.simulation!.personnes.map((p) => (p.id === 'joueur' ? { ...p, ...q, chemin: [], sante: 0.8, besoins: { ...p.besoins, froid } } : p)) });
+    const but = (m: Monde) => destination(m, feu.id)!;
+    const [tiede, gele] = [ouvrir(lui(0.2)), ouvrir(lui(0.97))];
+    expect(horsDAtteinte(tiede, but(tiede), tiede.sim.personnes[0]!)).toBe('gue');
+    expect(horsDAtteinte(gele, but(gele), gele.sim.personnes[0]!)).toBeNull();
+    let x = lui(0.97);
+    let garni = false;
+    for (let i = 0; i < 24 * 60 && !garni; i++) { x = S.avancer(x, 1 / 60); garni = (x.simulation!.stocks.find((s) => s.id === feu.id)?.contenu.bois ?? 0) > 0; }
+    expect(garni).toBe(true);
+    expect(x.simulation!.personnes[0]!.sante).toBeGreaterThan(0.4);
+  });
+  it('décors au hasard : la même réponse que la vraie marche, à bout, avec une bête, ou enfermé', () => {
+    let graine = 7;
+    const de = (n: number): number => { graine = (graine * 48271) % 2147483647; return graine % n; };
+    const vus = { ferme: 0, ouvert: 0, gue: 0, aBout: 0, bete: 0 };
+    for (const pays of [1, 5, 34, 114]) {
+      const d = domaine({ graine: pays });
+      const rive = pays === 114 ? autreRive(d.e, { x: d.o.x + 9, y: d.o.y + 12 }) : null;
+      for (let n = 0; n < 7; n++) {
+        let e = hiver(d.e);
+        for (let i = 0; i < 4; i++) { const r = M.creerTraceObjet(e, { type: ['muret_pierre', 'palissade', 'cloture_bois'][de(3)]!, points: ((a, b, l, h) => [{ x: a, y: b }, { x: a + l, y: b }, { x: a + l, y: b + h }, { x: a, y: b + h }, { x: a, y: b }])(d.o.x + de(30), d.o.y + de(20), 4 + de(28), 4 + de(28)) }); if (r.ok) e = r.etat; }
+        e = batiTout(e);
+        if (n % 3 === 0) e = eauAutour(e, { x: d.o.x + 8 + de(20), y: d.o.y + 8 + de(12) });
+        const m = ouvrir(e);
+        const buts = Array.from({ length: 8 }, () => ({ x: d.o.x + de(36) + 0.5, y: d.o.y + de(30) + 0.5, portee: 1.5 }));
+        for (let i = 0; i < 6; i++) {
+          const ou = rive && i < 3 ? rive : { x: d.o.x + de(36) + 0.5, y: d.o.y + de(30) + 0.5 };
+          const p0 = m.sim.personnes[0]!;
+          const base: S.Personne = { ...p0, ...ou, chemin: [], activite: { ...p0.activite, ordre: 'essai' }, besoins: { ...p0.besoins, faim: 0, froid: i % 2 ? 0.97 : 0.1 } };
+          for (const p of [base, { ...base, mene: { bete: '', avec: 'main' } as unknown as NonNullable<S.Personne['mene']> }]) for (const but of buts) {
+            const [dit, fait] = [horsDAtteinte(m, but, p), vraieMarche(m, p, but)];
+            const quoi = `pays ${pays}, décor ${n}, ${p.x},${p.y} ${p.mene ? 'avec une bête ' : ''}froid ${p.besoins.froid} vers ${but.x},${but.y} : ${dit} / ${fait}`;
+            if (dit) expect(fait, quoi).not.toBeNull();
+            if (fait && !dit && caseDeDepart(grilleDe(e), p) === null) continue;
+            // Lui-même enfermé, ou trop loin : on n'en dit rien d'avance.
+            if (fait && !['enferme', 'loin'].includes(fait)) expect(dit, quoi).not.toBeNull();
+            vus[dit ? 'ferme' : 'ouvert']++;
+            if (dit === 'gue') vus.gue++;
+            if (!dit && rive && i < 3 && p.besoins.froid > 0.9) vus.aBout++;
+            if (p.mene) vus.bete++;
+          }
+        }
+      }
+    }
+    for (const [k, n] of Object.entries(vus)) expect(n, k).toBeGreaterThan(20);
+  });
+});
+
+describe('l’alerte nomme ce qui ferme vraiment, et son remède en est un', () => {
+  const rouet = (e: EtatJeu): string | null => { const m = ouvrir(e); const r = m.etat.meubles.find((x) => x.type === 'rouet')!; return atelierFerme(m, { ...r, ...M.poseMonde(m.etat, r), rayon: 0.6 }); };
+  const clot = (e: EtatJeu, a: P, type = 'palissade'): EtatJeu => batiTout(ok(M.creerTraceObjet(e, { type, points: [[-3, -3], [9, -3], [9, 9], [-3, 9], [-3, -3]].map(([x, y]) => ({ x: a.x + x!, y: a.y + y! })) })).etat);
+  it('une maison qui a sa porte, dans une palissade sans portail', () => {
+    const { e, a } = filature(true);
+    expect(rouet(e)).toBeNull();
+    expect(rouet(clot(e, a))).toBe('Le rouet est enfermé : pose un portail dans la clôture.');
+  });
+  it('une maison qui a sa porte, dans un fossé', () => {
+    const { e: e0, a } = filature(true);
+    const e = avecSim(e0, { personnes: e0.simulation!.personnes.map((p) => ({ ...p, x: a.x - 9, y: a.y + 2, chemin: [] })) });
+    const canaux = [];
+    for (let y = -5; y <= 11; y++) for (let x = -5; x <= 12; x++) if (y < -3 || y > 9 || x < -3 || x > 10) canaux.push({ x: Math.floor(a.x) + x, y: Math.floor(a.y) + y, depuis: 0 });
+    expect(rouet(avecSim(e, { terrassement: { ...e.simulation!.terrassement!, canaux } }))).toBe('Le rouet est de l’autre côté de l’eau ou de la montagne : bâtis un pont.');
+  });
+  it('un bûcher devant la porte', () => {
+    const { e, a } = filature(true);
+    const x = batiTout({ ...e, exterieurs: [...e.exterieurs, { ...e.exterieurs[0]!, id: 'objet-9001', type: 'bucher', x: a.x + 3, y: a.y + 5.9, angle: 0 }] });
+    expect(rouet(x)).toBe('Le rouet est enfermé : dégage la porte, elle est bouchée.');
+  });
+  it('deux enceintes l’une dans l’autre : pas de faux remède', () => {
+    const { e, a } = filature(false);
+    expect(rouet(clot(e, a))).toBe('Personne ne peut atteindre le rouet : ouvre un passage.');
+  });
+});
+
+describe('le chevalet', () => {
+  it('le joueur ne peut pas y aller, l’ouvrier si : il s’en sert', () => {
+    const { e: e0, p } = base();
+    const c = p(18, 24);
+    let e = batiTout(cour(ok(M.poserExterieur(e0, { type: 'chevalet_sciage', point: c })).etat, c, 7, 'palissade'));
+    e = engager(donner(donner(e, 'bois', 60, { x: c.x + 3, y: c.y + 3 }), 'pain', 60, { x: c.x - 3, y: c.y + 3 }), 'menuisier', { x: c.x + 2, y: c.y - 3 });
+    const m = ouvrir(e);
+    const [moi, lui] = [m.sim.personnes[0]!, m.sim.personnes.at(-1)!];
+    expect(horsDAtteinte(m, { x: c.x, y: c.y, portee: 2 }, moi)).not.toBeNull();
+    expect(horsDAtteinte(m, { x: c.x, y: c.y, portee: 2 }, lui)).toBeNull();
+    expect(chevaletDe(m, e.exterieurs.find((x) => x.type === 'chevalet_sciage')!.id)).toBeDefined();
+    expect(chevaletDe(m, e.exterieurs.find((x) => x.type === 'chevalet_sciage')!.id, moi.id)).toBeUndefined();
   });
 });

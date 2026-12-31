@@ -31,7 +31,7 @@ import { finirDevant } from './avis';
 import { ajouterTache, memeObjet, preparer } from './designation';
 import { trouverOu } from './lieux';
 import { GLANAGE } from './donnees/travaux';
-import { destination, stockHorsDAtteinte } from './atteindre';
+import { aBout, dernierRecours, destination, stockHorsDAtteinte } from './atteindre';
 import { avecLui, issue, murOuvert, prison } from './evasion';
 import { apresRepas, atoutsDe, boire, boisDuFeuIci, estPlat, goutDeLaTable, feuDeCuisine, mangerAuPlat, platPour } from './cuisine';
 import { arroser } from './eau';
@@ -821,8 +821,6 @@ function sePlacer(m: Monde, p: Personne, i: number): Personne {
   return p;
 }
 const sansRecherche = ({ cherche: _cherche, enjambe: _enjambe, ...p }: Personne): Personne => p;
-/** La faim ou le froid lui prend sa santé. */
-const aBout = (p: Personne): boolean => Math.max(p.besoins.faim, p.besoins.froid) >= SANTE.bout;
 export function rejoindre(m: Monde, p: Personne, but: But): { ou: 'la' | 'route' | 'impossible'; p: Personne; motif?: Motif } {
   if (p.chemin.length) return { ou: 'route', p: marcher(m, p) };
   const etage = m.sim.montagne?.filons ? changerDEtage(m, p, but) : null;
@@ -842,13 +840,12 @@ export function rejoindre(m: Monde, p: Personne, but: But): { ou: 'la' | 'route'
   const passe = (porte: Porte): boolean => (p.mene ? passeAvec(m, p, train, porte) : portes().peutPasser(etat, p.id, porte, m.heure));
   // Aussi loin que ce soit, mais seulement sur un ordre, ou pour un besoin : chacun sait rentrer manger et se chauffer chez soi.
   const loin = p.activite.ordre !== undefined || vaAuLoin(m, p) || p.activite.cle?.[0] === 'z' || (porteAuFeu(m, p) && !enRoute(m, p));
-  /** Enfermé par une clôture basse sans portail, on ne meurt pas de faim derrière : on l'enjambe. */
   const chercher = function* (): ParTranches<Trajet & { enjambe?: true }> {
     const t = yield* chercherParTranches(g, p, but, passe, p.etage === undefined ? m.climat.neige : 0, { gues: gues && train !== 'roues', ...(train && { train }), ...(loin && { loin }) });
-    // L'hiver a fermé le gué derrière lui : à bout, il passe dans l'eau glacée plutôt que de mourir en vue de son feu.
-    if (!t.points && t.motif === 'gue' && aBout(p) && !p.mene) return yield* chercherParTranches(g, p, but, passe, m.climat.neige, { gues: true, ...(loin && { loin }) });
-    if (t.points || t.motif !== 'enferme' || p.mene) return t;
-    const e = yield* chercherParTranches(g, p, but, passe, m.climat.neige, { gues, enjambe: true, ...(loin && { loin }) });
+    const autre = t.points ? null : dernierRecours(p, t.motif, gues);
+    if (!autre) return t;
+    const e = yield* chercherParTranches(g, p, but, passe, m.climat.neige, { ...autre, ...(loin && { loin }) });
+    if (!autre.enjambe) return e;
     return e.points ? { ...e, points: enjamberDroit(g, p, e.points), enjambe: true } : t;
   };
   // Les longues recherches du joueur se font par morceaux, une part par minute : l'image ne gèle pas.

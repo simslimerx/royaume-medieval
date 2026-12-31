@@ -22,7 +22,7 @@ export const COUT_RECHERCHE = 400;
  */
 const ESPOIR = { pres: 0.85, loin: 1.25, distance: 80 };
 /** Un lieu clos (maison sans porte, enclos) se reconnaît en faisant le tour de ce qui l'entoure, sur tant de cases au plus. */
-const CLOS_MAX = 600;
+export const CLOS_MAX = 600;
 /** Une recherche qui traîne vérifie une fois si le but n'est pas dans un grand enclos, plutôt que de fouiller tout le pays. */
 const GRAND_CLOS = { apres: 1_500, max: 12_000 };
 /** Enjamber un meuble coûte autant que ce détour (m). */
