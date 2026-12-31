@@ -3599,6 +3599,107 @@ async function chantier(vue) {
 // ───────────── Où seront les portes et les fenêtres d'un chantier ─────────────
 
 let ouvreurs = null;
+/** Le joueur et sa bête menée (`src/jeu/banc/longe.ts`). */
+let mene = null;
+async function preparerLonge() {
+  if (mene) return mene;
+  const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  const [M, c, L] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/jeu/banc/longe.ts'].map((x) => v.ssrLoadModule(x)));
+  M.brancherCarte(c.generateur, c.climatPour);
+  mene = Object.fromEntries(['ane', 'cheval'].map((q) => { const { e } = L.betesMenees(q); return [q, { texte: JSON.stringify({ nom: 'Clairval', partie: M.serialiser(e) }), arret: L.arretes(e) }]; }));
+  await v.close();
+  return mene;
+}
+/** La corde de la bête que l'on mène va de la main au licol, d'un seul tenant : en marche, à l'arrêt, dans les virages, de près et de loin, à deux vitesses. */
+async function longe(vue) {
+  const textes = await preparerLonge();
+  for (const [bete, licol] of [['ane', 0.98], ['cheval', 1.3]]) {
+    const o = await paysNeuf(vue, `longe-${bete}`, undefined, textes[bete].texte);
+    const { page, lire, photo } = o;
+    await page.addStyleTag({ content: 'body.sans-barres * { visibility: hidden !important; transition: none !important; } body.sans-barres canvas.scene { visibility: visible !important; }' });
+    // À chaque image : ce qui est montré du meneur, de sa bête et de la corde. Rien de haut autour d'eux quand on regarde : une roue de chariot les cacherait.
+    await lire(() => {
+      const { foule } = window.jeu.moteur;
+      const suivre = foule.suivre;
+      window.corde = { vues: [], temps: [], sans: false };
+      foule.suivre = function (...a) {
+        if (window.corde.sans) a[11] = a[11].filter((f) => !f.id.startsWith('corde/'));
+        const debut = performance.now();
+        suivre.apply(this, a);
+        window.corde.temps.push(performance.now() - debut);
+        const [j, b, c] = [this.vus.find((v) => v.id === 'joueur'), this.vus.find((v) => v.id.startsWith('bete/')), this.vus.find((v) => v.id.startsWith('corde/'))];
+        const g = a[0].find((q) => q.id === 'joueur');
+        const m = window.jeu.session.partie.etat.simulation.personnes[0].mene;
+        window.corde.derniere = { sans: window.corde.sans, menee: m?.avec === 'bat', pose: g?.dessin.pose, dir: g?.dessin.angle ?? 0, j: j && { x: j.x, y: j.y }, b: b && { x: b.x, y: b.y, a: b.angle + b.attitude.angle }, c: c && { x: c.x, y: c.y, a: c.angle + c.attitude.angle, l: Number(c.attitude.nom.split('|')[2]) } };
+        window.corde.vues.push(window.corde.derniere);
+      };
+    });
+    const suivre = (d) => lire((k) => { const { x, y } = window.corde.derniere?.j ?? window.jeu.session.partie.etat.simulation.personnes[0]; window.jeu.session.camera.recadrer({ x0: x - k, y0: y - k, x1: x + k, y1: y + k }, { marge: 0, anime: false }); }, d);
+    const vitesse = (v) => lire((n) => window.jeu.session.partie.reglerVitesse(n), v);
+    const image = async () => {
+      await lire(() => document.body.classList.add('sans-barres'));
+      await o.attendre(200);
+      const b = (await page.screenshot()).toString('base64');
+      await lire(() => document.body.classList.remove('sans-barres'));
+      return b;
+    };
+    await suivre(10);
+    await vitesse(3);
+    await page.waitForFunction(() => window.corde.derniere?.menee && window.corde.derniere.c, null, { timeout: 90000 });
+    let n = 0;
+    for (const [nom, quoi, v, d] of [['marche', 'mener_bete', 1, 3.5], ['marche-vite', 'mener_bete', 3, 6], ['marche-de-loin', 'mener_bete', 1, 12], ['arret', '', 1, 3.5]]) {
+      await vitesse(v);
+      for (let k = 0; k < 6; k++) { await suivre(d + 3); await o.attendre(400); }
+      if (!quoi) {
+        await lire(([simulation, horloge]) => { const { session: s } = window.jeu; s.partie.remplacer({ ...s.partie.etat, simulation, horloge: { ...horloge, vitesse: 0 } }); s.version++; }, [textes[bete].arret.simulation, textes[bete].arret.horloge]);
+        await o.autour(textes[bete].arret.simulation.personnes[0], d);
+      }
+      await page.waitForFunction((p) => { const q = window.corde.derniere; const oui = q.menee && q.j && q.b && q.c && (p ? q.pose === p : q.pose !== 'mener_bete') && !window.jeu.session.partie.etat.exterieurs.some((e) => Math.hypot(e.x - q.c.x, e.y - q.c.y) < 5); if (oui) window.jeu.session.partie.reglerVitesse(0); return oui; }, quoi, { timeout: 60000, polling: 'raf' });
+      await suivre(d);
+      await o.attendre(900);
+      await photo(nom);
+      const avec = await image();
+      const { c, j, b } = await lire(() => window.corde.derniere);
+      await lire(() => { window.corde.sans = true; window.jeu.session.version++; });
+      await page.waitForFunction(() => !window.corde.derniere.c, null, { timeout: 10000 });
+      await o.attendre(600);
+      const sans = await image();
+      await lire(() => { window.corde.sans = false; window.jeu.session.version++; });
+      verifier(c && Math.hypot(b.x + Math.cos(b.a) * licol - (c.x + Math.cos(c.a) * c.l / 2), b.y + Math.sin(b.a) * licol - (c.y + Math.sin(c.a) * c.l / 2)) < 0.45, `${bete}, ${nom} : la corde finit au licol`);
+      verifier(Math.hypot(j.x - (c.x - Math.cos(c.a) * c.l / 2), j.y - (c.y - Math.sin(c.a) * c.l / 2)) < 0.75, `${bete}, ${nom} : elle part de sa main`);
+      // Ce que la corde ajoute à l'écran, tranche par tranche, de la main au licol. Tout au bout, la main la cache.
+      const tranches = await lire(async ([images, q]) => {
+        const [x, y] = await Promise.all(images.map(async (data) => {
+          const m = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+          const t = new OffscreenCanvas(m.width, m.height).getContext('2d');
+          t.drawImage(m, 0, 0);
+          return t.getImageData(0, 0, m.width, m.height);
+        }));
+        const k = x.width / innerWidth;
+        return Array.from({ length: 20 }, (_, i) => {
+          let fort = 0;
+          for (let r = 0; r < 4; r++) for (let w = -45; w <= 45; w++) {
+            const [u, h] = [(((i + r / 4) / 20) - 0.5) * q.l, w / 100];
+            const p = window.jeu.session.camera.versEcran({ x: q.x + Math.cos(q.a) * u - Math.sin(q.a) * h, y: q.y + Math.sin(q.a) * u + Math.cos(q.a) * h });
+            const n = (Math.round(p.y * k) * x.width + Math.round(p.x * k)) * 4;
+            fort = Math.max(fort, Math.abs(x.data[n] - y.data[n]) + Math.abs(x.data[n + 1] - y.data[n + 1]) + Math.abs(x.data[n + 2] - y.data[n + 2]));
+          }
+          return fort;
+        });
+      }, [[avec, sans], c]);
+      if (process.env.ESSAI_MESURES) console.log(bete, vue, nom, c.l, tranches.join(' '));
+      verifier(tranches.slice(3).every((q) => q > 24), `${bete}, ${nom} : la corde se voit sans coupure jusqu’au licol (${tranches.join(' ')})`);
+      n++;
+    }
+    // Pendant qu'ils vont et viennent, aucune image sans corde, ni bête laissée derrière.
+    const vues = await lire(() => { const l = window.corde.vues.filter((q) => q.menee && q.j && q.b && !q.sans); return { n: l.length, sans: l.filter((q) => !q.c).length, loin: Math.max(...l.map((q) => Math.hypot(q.j.x - q.b.x, q.j.y - q.b.y))), temps: window.corde.temps.sort((a, b) => a - b) }; });
+    if (process.env.ESSAI_MESURES) console.log(bete, vue, vues.n, 'images,', vues.sans, 'sans corde, au plus', vues.loin.toFixed(2), 'm ; suivi médian', vues.temps[vues.temps.length >> 1].toFixed(2), 'ms, 95 %', vues.temps[Math.floor(vues.temps.length * 0.95)].toFixed(2));
+    verifier(vues.n > 60 && vues.loin < (bete === 'ane' ? 2.6 : 3.2), `${bete} : la bête suit de près (${vues.loin.toFixed(2)} m, ${vues.n} images)`);
+    verifier(n === 4 && vues.sans <= 8, `${bete} : la corde ne manque sur presque aucune image (${vues.sans} sur ${vues.n})`);
+    await o.contexte.close();
+  }
+  console.log(`La longe : de la main au licol, en marche, à l’arrêt et de loin, pour l’âne et le cheval (${vue}).`);
+}
 /** Trois maisons arrêtées à chaque étape, puis une rallonge (`src/jeu/banc/ouvertures.ts`). */
 async function preparerOuvertures() {
   if (ouvreurs) return ouvreurs;
@@ -9327,7 +9428,7 @@ async function espace() {
   console.log('Espace relance le temps après un clic, et n’appuie que sur ce que l’on a choisi au clavier.');
 }
 
-const SPECIALES = ['espace', 'barreordi', 'touches', 'vitesse', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'pendant', 'sols', 'personnage', 'recolte', 'chantier', 'ouvertures', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
+const SPECIALES = ['espace', 'barreordi', 'touches', 'vitesse', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'pendant', 'sols', 'personnage', 'recolte', 'chantier', 'ouvertures', 'longe', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
 let echec = null;
 try {
   for (const vue of SPECIALES.includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
@@ -9351,7 +9452,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await personnage(v);
   if (!options.vue || options.vue === 'recolte') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['mafamille', maFamille], ['pendant', pendant], ['barreordi', barreOrdi], ['touches', touchesOrdi], ['vitesse', vitesseTenue], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo]]) if (!options.vue || options.vue === nom || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
+  for (const [nom, jouer] of [['mafamille', maFamille], ['pendant', pendant], ['barreordi', barreOrdi], ['touches', touchesOrdi], ['vitesse', vitesseTenue], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['longe', longe], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo]]) if (!options.vue || options.vue === nom || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
   if (!options.vue || options.vue === 'espace') await espace();
   if (!options.vue || options.vue === 'cartes') await cartesGens();
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();
