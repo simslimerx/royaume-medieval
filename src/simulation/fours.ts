@@ -407,8 +407,8 @@ function servirLePlusAncien(m: Monde): void {
   const manqueDe = (o: OuvrageEnFile): [IdRessource, number][] | null => {
     const [e, r] = [objetDe(m, o.objetId), recetteDe(o.recette)];
     if (!e || !r || !estFait(m.etat, e.id) || neSertPas(m, e) || fauteDeMetier(m, r) || sansPlace(m, e, r) || attendSonComposant(m, o) || chaleur() < r.chaleur - PETIT) return null;
-    // Le bois du feu, ce qui se mange et les graines des champs (une serre en demande aussi) ne se mettent jamais de côté.
-    if (entrees(r.materiaux).some(([x]) => x === 'bois' || x === 'graines_plants' || estNourriture(x) || Math.max(0, libre(x)) + quantite(o.acquis ?? {}, x) <= PETIT)) return null;
+    // Le bois du feu, ce qui se mange, les graines des champs (une serre en demande aussi) et le raisin, qui se perd à terre et se garde dans le pressoir, ne se mettent jamais de côté.
+    if (entrees(r.materiaux).some(([x]) => x === 'bois' || x === 'graines_plants' || x === 'raisin' || estNourriture(x) || Math.max(0, libre(x)) + quantite(o.acquis ?? {}, x) <= PETIT)) return null;
     const l = entrees(r.materiaux).map(([x, q]): [IdRessource, number] => [x, q - quantite(o.acquis ?? {}, x)]).filter(([, q]) => q > PETIT);
     return l.length ? l : null;
   };

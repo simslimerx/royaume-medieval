@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { unAtelier } from '../../src/jeu/banc/ateliers';
-import { avecSim, donner } from '../../src/jeu/banc/ferme';
+import { avecSim, batiTout, donner, engager, ferme } from '../../src/jeu/banc/ferme';
 import type { IdRessource } from '../../src/donnees/ressources';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
@@ -45,6 +45,29 @@ describe('le pressoir', () => {
     c = S.avancer(donner(c, 'raisin', 2, { x: p.x + 3, y: p.y + 3 }), 30);
     expect(four(c, id).fournee?.id).toBe(f);
   });
+});
+
+it('deux pressoirs, trois vins commandés à l’un : le raisin qui arrive va dans l’autre, il ne reste pas à terre à se perdre', () => {
+  const f = ferme({ graine: 1 });
+  const la = (dx: number, dy: number) => ({ x: f.o.x + dx, y: f.o.y + f.h + dy });
+  const poser = (e: EtatJeu, type: string, dx: number, dy: number): EtatJeu => { const r = M.poserExterieur(e, { type, point: la(dx, dy) }); if (!r.ok) throw new Error(`${type} : ${r.raison}`); return r.etat; };
+  let e = poser(poser(f.e, 'pressoir', 5, 4), 'pressoir', 11, 4);
+  const [a, b] = e.exterieurs.filter((x) => x.type === 'pressoir').map((x) => x.id) as [string, string];
+  for (const x of [7.8, 6.4]) { const t = M.poserMeuble(e, { type: 'tonneau', point: { x: f.o.x + f.l + x, y: f.o.y + 4.9 }, angle: 0 }); if (!t.ok) throw new Error(t.raison); e = t.etat; }
+  e = ok(S.activerFours(donner(batiTout(e), 'pain', 400, la(2, 8))));
+  e = engager(avecSim(e, { richesse: { ...e.simulation!.richesse!, niveau: 25 } }), 'vigneron', la(8, 6));
+  const jouer = (commande: boolean) => {
+    let x = donner(e, 'raisin', 16, la(6, 6));
+    if (commande) x = ok(S.commanderOuvrage(x, { objetId: a, recette: 'vin', combien: 3 }));
+    x = donner(S.avancer(x, 24 * 4), 'raisin', 16, la(9, 6));
+    for (let k = 0; k < 7; k++) { x = S.avancer(x, 24); expect(x.simulation!.fours!.file?.some((o) => o.acquis) ?? false, `jour ${k}`).toBe(false); }
+    const { bilan } = x.simulation!;
+    return { vin: bilan.fabrique.vin ?? 0, perdu: bilan.perdu.raisin ?? 0, b: four(x, b).etat };
+  };
+  const [sansOrdre, avec] = [jouer(false), jouer(true)];
+  expect(sansOrdre.vin).toBe(16);
+  expect(avec.vin).toBe(16);
+  expect(avec.perdu).toBeLessThanOrEqual(sansOrdre.perdu + 1e-6);
 });
 
 it('les graines des champs ne se mettent jamais de côté pour une serre', () => {
