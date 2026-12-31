@@ -76,6 +76,20 @@ describe('la page « Commerce », le marchand', () => {
     expect(p.etat().simulation!.marchandDoit!.reste).toBeGreaterThan(600);
     expect(p.texte()).toContain('Ton panier est vide');
   });
+  it('un habit plus cher que sa bourse : ce qu’il donne aujourd’hui, et le reste en six passages', () => {
+    const base = avecMarchand(village);
+    const moi = base.simulation!.personnes.find((q) => q.id === S.ID_JOUEUR)!;
+    const p = ouvrir(donner(base, 'habits_cour', 1, { x: moi.x, y: moi.y }), 'Commerce');
+    p.toucher('offre/vendre/habits_cour', 'vendre/habits_cour/plus');
+    const v = S.lireCommerce(p.etat())!;
+    const { recu } = S.compter({ habits_cour: 1 }, {}, v.achetes, v.faveur);
+    expect(recu).toBeGreaterThan(200);
+    expect(p.texte()).toContain('Tu reçois 120 pièces');
+    expect(p.texte()).toContain(`Et ${recu - 120} de plus en six passages`);
+    const avant = p.etat();
+    p.toucher('conclure');
+    expect([pieces(p.etat()) - pieces(avant), p.etat().simulation!.marchandDoit!.reste]).toEqual([120, recu - 120]);
+  });
   it('ce que le marchand doit encore se lit sur la page Commerce, et dans l’avoir', () => {
     const e = avecSim(avecMarchand(village), { marchandDoit: { reste: 640, part: 107 } });
     const p = ouvrir(e, 'Commerce');

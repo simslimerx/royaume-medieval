@@ -7,7 +7,7 @@ import { aire } from '../modele/geometrie';
 import { hacher } from '../rendu/alea';
 import type { Vec } from '../rendu/contrat';
 import { maisonDebout } from './agrandir';
-import { echanger, enPieces } from './commerce';
+import { dejaEnDette, dette, direCredit, echanger, enPieces } from './commerce';
 import { estCouverte, faitDe } from './bati';
 import { finitionDe, nouveauChantier } from './chantiers';
 import type { Contenu, Etal, Fait, MeubleEtal, MeubleRange, Personne } from './contrat';
@@ -203,8 +203,6 @@ function aLetal(m: Monde): { p: Personne; e: Etal } | string {
   if (p?.etal?.etape !== 'tenir') return 'Le marchand n’est pas là.';
   return entend(m, p, ID_JOUEUR) ? { p, e: p.etal } : 'Approche-toi du marchand.';
 }
-/** Ce qu'il doit, en six passages au plus. */
-const dette = (reste: number): { reste: number; part: number } => ({ reste, part: Math.min(reste, Math.max(MARCHAND.versement, Math.ceil(reste / MARCHAND.passages))) });
 /** Vend un meuble, posé ou rangé. Il l'emporte aussitôt, et le remet en vente jusqu'au soir. */
 export const vendreMeuble = (etat: EtatJeu, id: string): ResultatTache =>
   commander(etat, (m) => {
@@ -221,7 +219,7 @@ export const vendreMeuble = (etat: EtatJeu, id: string): ResultatTache =>
     // Trop cher pour sa bourse : ce qui se vend sur la page Commerce se paie en plusieurs fois, s'il ne doit rien déjà.
     const comptant = Math.min(prix, Math.floor(a.e.bourse));
     if (comptant < prix && !SE_VENDENT.includes(r.type)) return { raison: `Il n’a que ${comptant} pièces dans sa bourse.` };
-    if (comptant < prix && m.sim.marchandDoit) return { raison: `Il te doit encore ${enPieces(m.sim.marchandDoit.reste)} : il ne prendra rien d’aussi cher avant de te les avoir rendues.` };
+    if (comptant < prix && m.sim.marchandDoit) return { raison: dejaEnDette(m.sim.marchandDoit.reste) };
     const plein = pose && contenuDe(m, id);
     if (pose) oterDuPlan(m, id);
     else m.sim.ranges = m.sim.ranges!.filter((x) => x !== r);
@@ -229,7 +227,7 @@ export const vendreMeuble = (etat: EtatJeu, id: string): ResultatTache =>
     if (comptant < prix) m.sim.marchandDoit = dette(prix - comptant);
     const { maisonId: _maisonId, depuis: _depuis, avant: _avant, offert: _offert, ...objet } = r;
     remplacer(m.sim.personnes, { ...a.p, etal: { ...a.e, bourse: a.e.bourse - comptant, meubles: [...(a.e.meubles ?? []), { ...objet, id: nouvelId(m, 'occasion'), prix: Math.ceil(prix * MARCHAND.vente) }] } });
-    const credit = comptant < prix ? `Il te donne ${enPieces(comptant)}, et te doit encore ${enPieces(prix - comptant)}. Il t’en rendra ${dette(prix - comptant).part} à chaque passage, en six passages au plus.` : '';
+    const credit = comptant < prix ? direCredit(comptant, prix - comptant) : '';
     return plein || credit ? { avis: [credit, plein ? VIDE : ''].filter(Boolean).join(' ') } : undefined;
   });
 export interface MeubleAVendre {

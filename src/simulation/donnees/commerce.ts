@@ -18,7 +18,7 @@ export const MARCHAND = {
   /** Pièces dans sa bourse à chaque passage : il ne peut pas acheter davantage. La même quoi que l'on possède ; pour un bijou mis en vente, voir `peutPayer`. */
   bourse: 120,
   /**
-   * Un chef-d'œuvre ou un décor (`SE_VENDENT`) qui vaut plus que ce qu'il a sur lui, il le paie en six passages au plus (`simulation.marchandDoit`) : toute sa bourse ce jour-là, puis, à chaque passage et EN PLUS
+   * Un chef-d'œuvre, un décor (`SE_VENDENT`) ou un habit qui vaut plus que ce qu'il a sur lui, il le paie en six passages au plus (`simulation.marchandDoit`) : toute sa bourse ce jour-là, puis, à chaque passage et EN PLUS
    * de sa bourse, une part du reste sur `passages` (une année en compte six ; moins pour qui est mal vu au loin), jamais moins de `versement` pièces.
    */
   passages: 6,
@@ -34,8 +34,8 @@ export const MARCHAND = {
   part: 0.5,
   /** Il n'achète que ce qui est débloqué jusqu'à ce niveau de richesse. */
   niveau: 3,
-  /** Et ces choses de prix, qu'il revend à la ville : il les prend toujours. */
-  prix: ['livres', ...IDS_BIJOUX] as readonly IdRessource[],
+  /** Et ces choses de prix, qu'il revend à la ville : il les prend toujours. Les habits, tous (décision du créateur) : ceux-ci sont au-dessus de son niveau. */
+  prix: ['livres', 'habits_metier', 'habits_noblesse', 'habits_cour', ...IDS_BIJOUX] as readonly IdRessource[],
   /** Combien de sortes de choses il apporte. */
   sortes: 6,
   /** Jours de nourriture sous lesquels on prévient qu'une vente en prend trop. */

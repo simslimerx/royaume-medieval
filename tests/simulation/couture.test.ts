@@ -17,6 +17,7 @@ import { engagerA } from '../../src/jeu/banc/entrepots';
 import { ficheFour } from '../../src/jeu/interface/fours';
 import { brancher, ok, pret, refus } from './joueur';
 import { avecSim, donner, ferme, nourrir } from './ferme';
+import { comparerArgent } from './comptes';
 import { verifierComptes } from './verifier';
 
 /** La table de couture (chapitre 6) : ce qu'on y coud, qui, et quand. Ce que font les habits une fois portés : `roles.test.ts`. */
@@ -90,10 +91,73 @@ describe('la table de couture', () => {
     expect(metiersUtiles(ouvrir(l.e))).toContain('tailleur');
     expect(metiersUtiles(ouvrir(l.sans))).not.toContain('tailleur');
   });
-  it('le marchand achète ceux qu’il a de quoi payer : pas l’habit de métier, ni ceux des nobles', () => {
-    expect(IDS_HABITS.filter((h) => ilAchete(h))).toEqual(['vetements', 'habits_paysan', 'habits_chauds', 'beaux_habits']);
+  it('le marchand les achète tous', () => {
+    expect([...IDS_HABITS, 'manteaux' as const, ...IDS_COIFFES].filter((h) => !ilAchete(h))).toEqual([]);
     for (const h of IDS_HABITS) expect(S.prixAchat(h), h).toBeGreaterThan(20);
     expect(IDS_HABITS.map((h) => S.ouTrouver({ simulation: { fours: {} } }, h)).every((x) => /table de couture/.test(x!))).toBe(true);
+  });
+});
+
+describe('la vente au marchand', () => {
+  const tient = (e: EtatJeu) => e.simulation!.personnes.find((p) => p.etal?.etape === 'tenir');
+  /** Le joueur devant son étal, au passage suivant, avec ces choses en réserve. */
+  function auMarche(c: Contenu): EtatJeu {
+    let e = avec(ok(S.activerVisiteurs(l.e)).etat, c);
+    for (let h = 0; h < 24 * 14 && !tient(e); h++) e = S.avancer(e, 1);
+    const p = tient(e)!;
+    return avecSim(e, { personnes: e.simulation!.personnes.map((q) => (q.id === S.ID_JOUEUR ? { ...q, x: p.x + 1, y: p.y + 1 } : q)) });
+  }
+  const la = (e: EtatJeu, r: IdRessource): number => S.quantiteDe(e, r);
+  const vendu = (e: EtatJeu, r: IdRessource): number => e.simulation!.bilan.vendu[r] ?? 0;
+  it('au comptant quand sa bourse y suffit : gens de métier, puis petite noblesse', () => {
+    const e = auMarche({ habits_metier: 1, habits_noblesse: 1 });
+    for (const [h, prix] of [['habits_metier', 53], ['habits_noblesse', 114]] as const) {
+      const r = ok(S.echanger(e, { [h]: 1 }, {}));
+      comparerArgent(e, r.etat, h);
+      expect([r.etat.simulation!.pieces - e.simulation!.pieces, r.etat.simulation!.marchandDoit, la(r.etat, h), vendu(r.etat, h)]).toEqual([prix, undefined, 0, 1]);
+      // Une seule fois.
+      expect(refus(S.echanger(r.etat, { [h]: 1 }, {}))).toMatch(/plus assez/);
+    }
+  });
+  it('celui de haute noblesse en six passages, jusqu’à la dernière pièce, même la maison passée à une famille', () => {
+    const e = auMarche({ habits_cour: 3, bois: 200 });
+    const prix = Math.floor(S.prixAchat('habits_cour'));
+    expect(prix).toBe(256);
+    const r = ok(S.echanger(e, { habits_cour: 1 }, {}));
+    let x = r.etat;
+    comparerArgent(e, x, 'à crédit');
+    verifierComptes(x);
+    expect([x.simulation!.pieces - e.simulation!.pieces, x.simulation!.marchandDoit, tient(x)!.etal!.bourse, la(x, 'habits_cour'), vendu(x, 'habits_cour')]).toEqual([120, { reste: 136, part: 80 }, 0, 2, 1]);
+    expect(r.avis).toBe('Il te donne 120 pièces, et te doit encore 136 pièces. Il t’en rendra 80 à chaque passage, en six passages au plus.');
+    expect(S.avoirDe(x).familles.pieces).toBe(x.simulation!.pieces + 136);
+    // Une dette à la fois, un habit à la fois, et rien d'autre à crédit ; refusé, rien n'est parti.
+    expect(refus(S.echanger(x, { habits_cour: 1 }, {}))).toMatch(/^Il te doit encore 136 pièces/);
+    const avant = JSON.stringify(e);
+    expect(refus(S.echanger(e, { habits_cour: 2 }, {}))).toBe('Il n’a que 120 pièces dans sa bourse, et ne paie en plusieurs fois qu’un habit à la fois.');
+    expect(refus(S.echanger(e, { bois: 200 }, {}))).toBe('Il n’a que 120 pièces dans sa bourse.');
+    expect(JSON.stringify(e)).toBe(avant);
+    // Avec du bois au comptant : l'habit seul attend.
+    const mele = ok(S.echanger(e, { habits_cour: 1, bois: 20 }, {})).etat;
+    comparerArgent(e, mele, 'habit et bois');
+    expect(mele.simulation!.pieces - e.simulation!.pieces + mele.simulation!.marchandDoit!.reste).toBe(S.compter({ habits_cour: 1, bois: 20 }, {}).recu);
+    // La maison change de mains entre-temps : la dette n'en dépend pas.
+    const famille = { id: 'famille-900', nom: 'Noël', numero: 900, etape: 'installee', membres: [], terre: { facon: 'maison', maisonId: x.maisons[0]!.id, vendue: true } };
+    expect(S.lireCommerce(avecSim(x, { familles: { familles: [famille] } as unknown as NonNullable<NonNullable<EtatJeu['simulation']>['familles']> }))!.doit).toEqual({ reste: 136, part: 80 });
+    let verse = 0;
+    for (let h = 0; h < 48 * 24 && x.simulation!.marchandDoit; h += 6) {
+      const y = S.avancer(x, 6);
+      comparerArgent(x, y, `heure ${h}`);
+      verse += x.simulation!.marchandDoit!.reste - (y.simulation!.marchandDoit?.reste ?? 0);
+      x = y;
+    }
+    expect([verse, x.simulation!.marchandDoit]).toEqual([136, undefined]);
+  });
+  it('un achat du même panier se déduit d’abord de ce qu’il donne', () => {
+    const e = avecSim(auMarche({ habits_cour: 1 }), { pieces: 0 });
+    const offre = S.lireCommerce(e)!.acheter[0]!;
+    const x = ok(S.echanger(e, { habits_cour: 1 }, { [offre.ressource]: 1 })).etat;
+    comparerArgent(e, x, 'vendre et acheter');
+    expect(x.simulation!.pieces + x.simulation!.marchandDoit!.reste).toBe(256 - Math.ceil(offre.prix - 1e-6));
   });
 });
 
