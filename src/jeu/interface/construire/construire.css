@@ -52,6 +52,8 @@
 :is(.etat-k, .infos-k .etat-k).bon { color: #3f6a26; }
 /* Le niveau est écrit en brun ; la couleur, et une forme pour qui la voit mal, sont celles du point. */
 .etat-k:not(.bon) { color: var(--encre-douce); }
+.niv-k { flex: none; display: flex; justify-content: flex-end; white-space: pre; font-variant-numeric: tabular-nums; }
+.niv-k > :last-child { min-width: 2ch; }
 .titre-k .manque { color: var(--accent); }
 :root[data-moment='nuit'] .etat-k.bon { color: #a9c67c; }
 /* A-t-on de quoi ? Les couleurs de `standard.css` (« bien », les pièces) et le rouge de ce qui manque. */

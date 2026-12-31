@@ -4,7 +4,8 @@ import type { IdRessource } from '../../src/donnees/ressources';
 import { avecSim } from '../../src/jeu/banc/ferme';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { creerExemple } from '../../src/jeu/interface/meubler/exemple';
-import { type Modele, type Signe, detailDe, modelesDe, signeDe } from '../../src/jeu/interface/construire/modeles';
+import { type Modele, type Signe, detailDe, modelesDe, signeDe, vignettesDe } from '../../src/jeu/interface/construire/modeles';
+import { devisObjet } from '../../src/jeu/interface/devis';
 import { peupler } from '../../src/jeu/interface/morceaux';
 import { niveauDeCle, niveauDeFiche } from '../../src/jeu/interface/tiroirs/offre';
 import * as M from '../../src/modele';
@@ -63,5 +64,35 @@ describe('au bout de chaque ligne : le niveau, et a-t-on de quoi ?', () => {
   });
   it('en Atelier tout est là : que du vert', () => {
     for (const { m, signe } of lignes(creerExemple('atelier'))) expect([m.cle, signe.point]).toEqual([m.cle, 'tout']);
+  });
+});
+
+describe('les vignettes d’un modèle', () => {
+  it('un meuble commence par son dessin de base, « Varié » en dernier ; dehors, « Varié » d’abord ; ce que l’on change ne varie pas', () => {
+    const l = lignes(avec({}, 30)).map((x) => x.m);
+    const panier = l.find((m) => m.cle === 'meuble/panier')!;
+    expect(vignettesDe(panier)).toEqual([0, 1, 2, null]);
+    expect(vignettesDe(panier, true)).toEqual([0, 1, 2]);
+    for (const m of l.filter((x) => x.looks.length > 1)) expect([m.cle, vignettesDe(m)[0]]).toEqual([m.cle, m.entree!.source === 'meuble' ? 0 : null]);
+  });
+  it.each([0, 2, null])('la vignette %s : le prix lu est le prix pris, et Annuler puis Refaire rendent la même', (look) => {
+    const t = telephone(avec({ osier: 40 }));
+    const { s } = t;
+    const c = s.construire.sections().flatMap((x) => x.cases).find((x) => x.id === 'coffre')!;
+    const panier = modelesDe(s, c.quoi).find((m) => m.cle === 'meuble/panier')!;
+    const lu = detailDe(s, c.quoi, panier).lignes.map((x) => [x.ressource, x.voulu]);
+    s.ouvrirCase(c);
+    t.choisir('meuble/panier', look);
+    const { x, y } = s.partie.etat.simulation!.caravane!;
+    t.batir(x + 4, y + 4);
+    const pose = s.partie.etat.meubles.at(-1)!;
+    expect([pose.type, pose.modele]).toEqual(['panier', look ?? 0]);
+    const pris = (): unknown => devisObjet(s.partie.etat, 'meuble', 'panier', pose.id)!.lignes.map((l) => [l.ressource, l.voulu]);
+    expect(pris()).toEqual(lu);
+    s.annuler();
+    expect(s.partie.etat.meubles.some((m) => m.id === pose.id)).toBe(false);
+    s.refaire();
+    expect(s.partie.etat.meubles.find((m) => m.id === pose.id)).toMatchObject({ modele: look ?? 0 });
+    expect(pris()).toEqual(lu);
   });
 });

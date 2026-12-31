@@ -595,7 +595,7 @@ async function partie(vue) {
   // ── Meubles
   await t.main.section('dormir');
   await photo('tiroir-meubles');
-  verifier(await t.lire(() => [...document.querySelectorAll('.sections-k button')].map((b) => b.textContent).join()) === 'Récents,Maison,Dormir,Manger,Ranger,Cuisiner,Travailler,Décorer,Établis,Ateliers,Champs,Arbres,Fleurs,Clôtures,Village', 'les sections, dans l’ordre du carnet ; ni Zones ni Terrain dans l’Atelier');
+  verifier(await t.lire(() => [...document.querySelectorAll('.sections-k button')].map((b) => b.textContent).join()) === 'Récents,Maison,Dormir,Manger,Ranger,Cuisiner,Décorer,Établis,Ateliers,Champs,Animaux,Arbres,Fleurs,Clôtures,Village', 'les sections, dans l’ordre du carnet ; ni Zones ni Terrain dans l’Atelier');
   const poser = async (nom, x, y) => {
     await t.main.modele(nom);
     const avant = (await t.etat()).meubles.length;
@@ -4584,7 +4584,7 @@ async function chercher(vue) {
   await k.clic('.fort-k');
   verifier((await lire(() => window.jeu.session.main?.type)) === 'epouvantail' && !(await page.locator('.tiroir').isVisible()), 'il est en main, le tiroir refermé');
   await k.renoncer();
-  for (const id of ['maison', 'ranger', 'etablis', 'ateliers', 'champs', 'arbres', 'vegetation', 'clotures', 'village', 'terrain', 'zones']) { await k.section(id); await photo(`section-${id}`); }
+  for (const id of ['maison', 'ranger', 'etablis', 'ateliers', 'champs', 'betes', 'arbres', 'vegetation', 'clotures', 'village', 'terrain', 'zones']) { await k.section(id); await photo(`section-${id}`); }
   await k.laCase('clotures', 'd-cloture');
   verifier(/Clôture de piquets[\s\S]*Grille en fer/.test(await o.carte()), 'les clôtures, de la plus simple à la plus riche');
   await photo('versions-cloture');
@@ -4762,6 +4762,7 @@ async function batir(vue) {
       await o.attendre(700);
       const l = await signes();
       verifier(l.map((x) => x.nom).join() === 'Panier,Caisse de bois,Tonneau,Coffre' && l.every((x) => x.bien && /^Niv\.\u00a0\d+$/.test(x.mot)), `le niveau et le point, chacun à sa place (${JSON.stringify(l)})`);
+      verifier(await page.locator('.look-k').first().getAttribute('aria-pressed') === 'true' && await page.locator('.look-k').first().getAttribute('data-cle') === 'look/0', 'la vignette de gauche, le dessin de base, est la choisie');
       verifier(l.map((x) => x.point).join() === voulus, `${nom} : les points (${JSON.stringify(l)})`);
       verifier(/Osier/.test(await page.locator('.prix-k > .manque-std').innerText()), 'ce qui manque a son nom, en bas');
       await photo(`signes-${nom}-${teinte.toLowerCase()}`);
@@ -4772,6 +4773,29 @@ async function batir(vue) {
       }
     }
   }
+  // Toutes les listes de toutes les sections : les niveaux, les points et les « i » en colonnes ; la vignette la plus à gauche est la choisie.
+  await niveau(30);
+  await k.ouvrir();
+  const [listes, fautes] = await lire(async () => {
+    const { construire: k } = window.jeu.session;
+    const image = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const [mal, vus] = [[], new Set()];
+    for (const c of k.sections().filter((x) => x.id !== 'recents').flatMap((x) => x.cases)) {
+      k.ouvrirCase(c);
+      await image();
+      const gauche = (sel, bord) => new Set([...document.querySelectorAll(`.liste-k ${sel}`)].map((e) => Math.round(e.getBoundingClientRect()[bord])));
+      if ([gauche('.niv-k', 'left'), gauche('.niv-k', 'right'), gauche('.point-k', 'left'), gauche('.info-k', 'left')].some((x) => x.size > 1)) mal.push(`${c.nom} : colonnes`);
+      if ([...document.querySelectorAll('.liste-k .niv-k')].some((e) => e.scrollWidth > e.clientWidth || e.getBoundingClientRect().height > 20)) mal.push(`${c.nom} : niveau coupé`);
+      const l = [...document.querySelectorAll('.look-k')];
+      if (l.length && l.findIndex((e) => e.getAttribute('aria-pressed') === 'true') !== 0) mal.push(`${c.nom} : vignette`);
+      vus.add(c.id);
+    }
+    k.fermerListe();
+    return [vus.size, mal];
+  });
+  verifier(listes > 60 && !fautes.length, `${listes} listes alignées (${fautes})`);
+  await k.section('betes');
+  await photo('animaux');
   await t.bouton('Menu', '.outils');
   await t.bouton('Clair', '.tiroir');
   await lire(() => window.jeu.session.ouvrir(null));

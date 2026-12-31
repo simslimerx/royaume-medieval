@@ -23,7 +23,7 @@ import { type Extraire, carte, vignette } from '../tiroirs/etagere';
 import { dessinerPlan } from '../tiroirs/plans';
 import { lireAFaire } from './aFaire';
 import { dessinTerrain } from './dessins';
-import { type Detail, type Modele, type Signe, compterModeles, detailDe, modelesDe, motDe, signeDe, viseDe } from './modeles';
+import { type Detail, type Modele, type Signe, compterModeles, detailDe, modelesDe, motDe, signeDe, vignettesDe, viseDe } from './modeles';
 import { type Case, type IdSection, type Section, nomSection } from './sections';
 import { cleTenue, rendreLeClavier } from '../tenirClavier';
 import './construire.css';
@@ -35,7 +35,7 @@ import './construire.css';
 
 const ICONES: Readonly<Record<IdSection, () => SVGElement>> = {
   recents: () => icone('heure'), maison: () => icone('maison'), zones: () => icone('zone'), dormir: () => icone('meubler'), manger: () => iconeRoyaume('repas'), ranger: () => icone('reserve'), cuisiner: () => iconeRoyaume('chaleur'),
-  travailler: () => icone('marteau'), etablis: () => icone('etabli'), decorer: () => icone('vase'), ateliers: () => icone('atelier'), champs: () => icone('ble'), arbres: () => icone('jardin'), vegetation: () => icone('fleur'), clotures: () => icone('enclos'),
+  etablis: () => icone('etabli'), decorer: () => icone('vase'), ateliers: () => icone('atelier'), champs: () => icone('ble'), betes: () => icone('sabot'), arbres: () => icone('jardin'), vegetation: () => icone('fleur'), clotures: () => icone('enclos'),
   village: () => icone('lieux'), terrain: () => icone('terrain'),
 };
 /** Relire ce qui presse demande de regarder tout le royaume : pas à chaque image (ms). */
@@ -274,8 +274,7 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
   const modeles = (): Modele[] => (k.liste?.change ? k.liste.change.modeles() : k.liste?.case ? modelesDe(s, k.liste.case.quoi) : []);
   const detail = (m: Modele): Detail => (k.liste!.change ? k.liste!.change.detail(m) : detailDe(s, k.liste!.case!.quoi, m));
   const motBouton = (m: Modele): string => k.liste!.change?.mot ?? motDe(k.liste!.case!.quoi, m);
-  /** Dehors, les choses pareilles varient d'elles-mêmes ; un meuble garde le dessin que l'on voit. */
-  const lookDe = (m: Modele): number | null => (k.liste?.change ? (k.liste.change.courant()?.cle === m.cle ? k.liste.change.courant()!.look : 0) : m.looks.length > 1 && m.entree?.source !== 'meuble' ? null : 0);
+  const lookDe = (m: Modele): number | null => (k.liste?.change ? (k.liste.change.courant()?.cle === m.cle ? k.liste.change.courant()!.look : 0) : vignettesDe(m)[0]!);
   function regarder(m: Modele): void {
     vu = m.cle;
     look = lookDe(m);
@@ -332,6 +331,8 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
     signesLus.set(m.cle, { signe: lu, dispo: m.dispo.texte, etat, t });
     return lu;
   }
+  /** « Niv. » et son nombre, chacun dans sa colonne : « 2 » sous « 12 ». */
+  const etat = (mot: string, bon: boolean): HTMLElement => { const n = /^(Niv\.\u00a0)(\d+)$/.exec(mot); return n ? h('span', 'etat-k niv-k', h('span', '', n[1]!), h('span', '', n[2]!)) : h('span', `etat-k${bon ? ' bon' : ''}`, mot); };
   function dessinerListe(): void {
     // Une ligne pressée au moment où la liste se referme.
     if (!k.liste) return;
@@ -375,7 +376,7 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
         if (x.cle !== vu) regarder(x);
         signature = signature || ' ';
         dessinerListe();
-      }, image(x, c), h('b', '', x.nom), h('span', `etat-k${point ? '' : ' bon'}`, mot), point ? h('i', `point-k p-${point}`) : null);
+      }, image(x, c), h('b', '', x.nom), etat(mot, !point), h('i', point ? `point-k p-${point}` : 'point-k'));
       b.dataset.cle = x.cle;
       b.setAttribute('aria-pressed', String(x.cle === m.cle));
       b.setAttribute('aria-label', `${x.nom} : ${dit}`);
@@ -385,7 +386,7 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
       return h('div', `rang-k${x.cle === m.cle ? ' vise-k' : ''}`, b, i);
     }));
     indiquerSuite(zone);
-    const looks = m.looks.length > 1 ? h('div', 'looks-k', ...[...(k.liste!.change ? [] : [null]), ...m.looks.map((_, i) => i)].map((i) => {
+    const looks = m.looks.length > 1 ? h('div', 'looks-k', ...vignettesDe(m, !!k.liste!.change).map((i) => {
       const b = bouton('look-k', () => { look = i; dessinerListe(); }, ...(i === null ? [h('span', 'varie-k', ...[0, 1, 2, 3].map((j) => vignette(peintre, m.entree!, j % m.looks.length)))] : [vignette(peintre, m.entree!, i)]));
       b.dataset.cle = `look/${i}`;
       b.setAttribute('aria-label', i === null ? 'Varié : un autre à chaque fois' : m.looks[i]!);

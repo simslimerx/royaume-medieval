@@ -224,6 +224,15 @@ export function signeDe(etat: EtatJeu, m: Modele, d: Detail): Signe {
   const liste = manquent.map((l) => quantiteEnClair(l.ressource, l.manque)).join(', ');
   return manquent.some((l) => l.la <= 0) ? dire('rien', `il manque ${liste}`) : dire('partie', `tu en as une partie, il manque encore ${liste}`);
 }
+/**
+ * Les vignettes d'un modèle, de gauche à droite ; null : « Varié », un autre dessin à chaque pose. La plus à gauche est toujours celle que
+ * l'on a en ouvrant : un meuble commence par son dessin de base, et « Varié » vient en dernier ; dehors, arbres et rochers commencent par
+ * « Varié ». `change` : une seule chose, déjà là, ne varie pas. Le prix ne dépend jamais du dessin.
+ */
+export function vignettesDe(m: Modele, change = false): (number | null)[] {
+  const l = m.looks.length ? m.looks.map((_, i) => i) : [0];
+  return m.looks.length < 2 || change ? l : m.entree?.source === 'meuble' ? [...l, null] : [null, ...l];
+}
 /** Ce que fait le bouton rouge. */
 export function motDe(q: Quoi, m?: Modele): 'Placer' | 'Peindre' | 'Tracer' {
   if (q.genre === 'mur' || q.genre === 'pont' || q.genre === 'commun' || m?.entree?.taille?.forme === 'trace') return 'Tracer';

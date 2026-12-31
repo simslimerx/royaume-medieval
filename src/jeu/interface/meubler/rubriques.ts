@@ -26,7 +26,7 @@ export interface Sorte {
 }
 export type SourceBatir = 'sol' | 'mur' | 'toit' | 'ouverture';
 export type IdRubriqueBatir = 'sols' | 'murs' | 'toits' | 'portes' | 'fenetres';
-export type IdRubrique = IdRubriqueJardin | IdRubriqueBatir | 'dormir' | 'manger' | 'ranger' | 'cuisiner' | 'travailler' | 'etablis' | 'decorer';
+export type IdRubrique = IdRubriqueJardin | IdRubriqueBatir | 'dormir' | 'manger' | 'ranger' | 'cuisiner' | 'etablis' | 'betes' | 'decorer';
 export type IdRubriqueJardin = 'abris' | 'ateliers' | 'champs' | 'arbres' | 'vegetation' | 'clotures' | 'village';
 export interface Rubrique {
   id: IdRubrique;
@@ -56,6 +56,7 @@ export const RUBRIQUES: readonly Rubrique[] = [
     { id: 'provisions', nom: 'Provisions', types: ['jarre', 'sacs_grain', 'huche_pain', 'saloir', 'casier_vin', 'garde_manger', 'coffre_grain', 'cellier', 'sechoir_herbes', 'crochets_cheminee', 'cave_voutee'] },
     { id: 'tresor', nom: 'Trésor', types: ['pot_cache', 'bourse_cuir', 'cassette', 'coffre_serrure', 'coffre_cloute', 'coffre_fort', 'coffre_fort_scelle', 'armoire_forte', 'tresor_royal'] },
     { id: 'mineraux', nom: 'Minéraux', types: ['ratelier_barres', 'ecrin_gemmes'], melange: true },
+    { id: 'outils', nom: 'Râtelier à outils', types: ['ratelier_outils'] },
   ] },
   { id: 'cuisiner', nom: 'Cuisiner', sortes: [
     { id: 'foyer', nom: 'Foyer', types: ['foyer', 'atre_pierre', 'cheminee_calcaire', 'cheminee_tournebroche', 'grande_cheminee'] },
@@ -63,16 +64,15 @@ export const RUBRIQUES: readonly Rubrique[] = [
     { id: 'plan', nom: 'Plan de travail', types: ['billot', 'table_cuisine', 'etabli_cuisine', 'comptoir_cuisine', 'plan_carrele', 'evier_gres', 'pierre_eau', 'comptoir_patissier', 'comptoir_marbre', 'office_royal'] },
     { id: 'ustensiles', nom: 'Ustensiles', types: ['garde_feu', 'chaudron_cuivre', 'mortier_bronze', 'coutellerie_acier'], melange: true },
   ] },
-  { id: 'travailler', nom: 'Travailler', sortes: [
-    { id: 'bureau', nom: 'Bureau', types: ['tablette', 'ecritoire', 'bureau_simple', 'comptoir', 'bureau_casiers', 'secretaire', 'table_ecriture', 'bureau_marbre', 'cabinet_royal'] },
-    { id: 'outils', nom: 'Outils', types: ['soufflet_forge', 'ratelier_outils', 'ratelier_foin'], melange: true },
-  ] },
   // Où l'on transforme, dans une pièce ; dehors, c'est « Ateliers ».
   { id: 'etablis', nom: 'Établis', sortes: [
-    { id: 'rouet', nom: 'Rouet', types: ['rouet'] }, { id: 'metier_tisser', nom: 'Métier à tisser', types: ['metier_tisser'] }, { id: 'metier_tapisserie', nom: 'Métier à tapisser', types: ['metier_tapisserie'] }, { id: 'enclume', nom: 'Enclume', types: ['enclume'] },
+    { id: 'bureau', nom: 'Bureau', types: ['tablette', 'ecritoire', 'bureau_simple', 'comptoir', 'bureau_casiers', 'secretaire', 'table_ecriture', 'bureau_marbre', 'cabinet_royal'] },
+    { id: 'rouet', nom: 'Rouet', types: ['rouet'] }, { id: 'metier_tisser', nom: 'Métier à tisser', types: ['metier_tisser'] }, { id: 'metier_tapisserie', nom: 'Métier à tapisser', types: ['metier_tapisserie'] }, { id: 'enclume', nom: 'Enclume', types: ['enclume'] }, { id: 'soufflet_forge', nom: 'Soufflet de forge', types: ['soufflet_forge'] },
     { id: 'meule_bras', nom: 'Meule à bras', types: ['meule_bras'] }, { id: 'egouttoir', nom: 'Égouttoir à fromage', types: ['egouttoir'] }, { id: 'cuve_biere', nom: 'Cuve à bière', types: ['cuve_biere'] }, { id: 'moule_chandelles', nom: 'Moule à chandelles', types: ['moule_chandelles'] },
     { id: 'table_couture', nom: 'Table de couture', types: ['table_couture'] }, { id: 'pupitre_copiste', nom: 'Pupitre de copiste', types: ['pupitre_copiste'] }, { id: 'etabli_orfevre', nom: 'Établi d’orfèvre', types: ['etabli_orfevre'] },
   ] },
+  // Ce qui sert aux bêtes, dans une pièce ; ce qui se pose dans l'enclos est encore dans « Champs ».
+  { id: 'betes', nom: 'Animaux', sortes: [{ id: 'ratelier_foin', nom: 'Râtelier à foin', types: ['ratelier_foin'] }] },
   { id: 'decorer', nom: 'Décorer', sortes: [
     { id: 'eclairer', nom: 'Éclairer', types: ['bougie', 'torche', 'lanterne', 'chandelier', 'lampe_huile', 'candelabre', 'torchere', 'lustre', 'lustre_diamants'] },
     { id: 'tapis', nom: 'Tapis', types: ['peau_bete', 'peau_loup', 'peau_ours', 'tapis', 'tapis_noue', 'tapis_haute_laine', 'tapis_apparat'], melange: true },

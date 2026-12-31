@@ -27,7 +27,7 @@ Le retour du téléphone et Échap quittent l'ouvrage, comme le bouton de gauche
 - Une section : `NOMS` dans `sections.ts`, son icône dans `tiroir.ts`.
 - Un bouton de Royaume qui mène ici : `o.mener(section, phrase, type)` ; `type` ouvre la liste sur ce modèle.
 
-Au bout de chaque ligne d'une liste : « Niv. 3 » (l'échelle des 30 niveaux) et un point (`signeDe`). Plein et vert, coché : tout est là. À moitié, jaune : il en manque une partie. Vide, rouge : une matière manque en entier, ou un métier, une découverte. Le point se compte sur les lignes du bas du tiroir, qui disent, elles, ce qui manque. « Celui-ci », « Déjà à toi » gardent leur mot, sans point.
+Au bout de chaque ligne d'une liste : « Niv. 3 » (l'échelle des 30 niveaux) et un point (`signeDe`). Plein et vert, coché : tout est là. À moitié, jaune : il en manque une partie. Vide, rouge : une matière manque en entier, ou un métier, une découverte. Le point se compte sur les lignes du bas du tiroir, qui disent, elles, ce qui manque. « Celui-ci », « Déjà à toi » gardent leur mot, sans point. Niveau, point et « i » sont trois colonnes, de même largeur partout. La vignette choisie en ouvrant est la plus à gauche (`vignettesDe`).
 
 Une matière qui manque à un ouvrage : le nombre que l'on a en rouge (`--manque`, le même de jour et de nuit), ce qu'il faut pâle : « **12** / 35 ». Partout : petit menu et « Détails » d'un chantier, prix du tiroir et de la ligne au-dessus de la barre, fiche d'un modèle, Réserves. C'est une exception demandée par le créateur, le rouge étant sinon pour ce qui est grave. Jamais la couleur seule : la jauge reste, et la voix dit « il en manque 23 ». Ni les ateliers (« 0 / 16 » pâle), ni Commerce.
 
