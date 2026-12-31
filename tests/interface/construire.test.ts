@@ -207,3 +207,44 @@ describe('un ouvrage', () => {
     expect([t.s.partie.etat.traces.length, t.pas()]).toEqual([base.traces.length, 0]);
   });
 });
+
+describe('l’échelle des retours', () => {
+  type T = ReturnType<typeof pays>;
+  const ou = (t: T): string => (t.s.visite ? 'Agir' : t.s.lireAchat() ? 'question' : t.s.main || t.s.placement ? 'en main' : t.s.tiroir !== 'construire' ? 'petit menu' : t.s.construire.liste ? `liste ${t.s.construire.section}` : `sections ${t.s.construire.section}`);
+  const prendre = (t: T, section: Parameters<T['s']['ouvrirConstruire']>[0], id: string): void => {
+    t.s.ouvrirConstruire(section);
+    t.s.construire.ouvrirCase(t.s.construire.sections().find((x) => x.id === section)!.cases.find((c) => c.id === id)!);
+    t.choisir();
+  };
+  const terminer = (t: T): void => { contexte(t.s).actions.at(-1)!.faire(); };
+  const ETATS: [string, (t: T) => void, string[]][] = [
+    ['les sections', (t) => t.s.ouvrirConstruire('champs'), ['sections champs', 'Agir']],
+    ['une liste', (t) => { t.s.ouvrirConstruire('arbres'); t.s.construire.ouvrirCase(t.s.construire.sections().find((x) => x.id === 'arbres')!.cases[0]!); }, ['liste arbres', 'sections arbres', 'Agir']],
+    ['un objet en main, rien de posé', (t) => prendre(t, 'arbres', 'd-chene'), ['en main', 'liste arbres', 'sections arbres', 'Agir']],
+    ['un objet posé, le suivant en main', (t) => { prendre(t, 'arbres', 'd-chene'); t.batir(o.x, o.y); }, ['en main', 'sections arbres', 'Agir']],
+    ['un objet posé, puis Terminer', (t) => { prendre(t, 'arbres', 'd-chene'); t.batir(o.x, o.y); terminer(t); }, ['liste arbres', 'sections arbres', 'Agir']],
+    ['un petit tracé', (t) => { prendre(t, 'maison', 'k-mur'); t.toucher(o.x, o.y); t.toucher(o.x + 4, o.y); }, ['en main', 'liste maison', 'sections maison', 'Agir']],
+    ['une maison bâtie', (t) => { prendre(t, 'maison', 'k-mur'); for (const [x, y] of [[0, 0], [5, 0], [5, 4], [0, 4], [0, 0]]) t.toucher(o.x + x!, o.y + y!); t.s.trace.repondre(false); terminer(t); }, ['liste maison', 'sections maison', 'Agir']],
+    ['un petit menu', (t) => { prendre(t, 'arbres', 'd-chene'); t.batir(o.x, o.y); t.s.prendre(null); t.s.tiroir = null; t.s.selection.choisir({ genre: 'exterieur', exterieurId: t.s.partie.etat.exterieurs.at(-1)!.id }); }, ['petit menu', 'sections arbres', 'Agir']],
+  ];
+  it.each(ETATS)('%s', (_nom, preparer, echelle) => {
+    const t = pays();
+    preparer(t);
+    const vu = [ou(t)];
+    for (let i = 1; i < echelle.length; i++) { t.s.revenir(); vu.push(ou(t)); }
+    expect(vu).toEqual(echelle);
+  });
+  it('un gros tracé demande d’abord ; ce qui est bâti reste bâti', () => {
+    const t = pays();
+    prendre(t, 'maison', 'k-mur');
+    for (const [x, y] of [[0, 0], [5, 0], [5, 4], [0, 4]]) t.toucher(o.x + x!, o.y + y!);
+    t.s.revenir();
+    expect(ou(t)).toBe('question');
+    const u = pays();
+    prendre(u, 'arbres', 'd-chene');
+    u.batir(o.x, o.y);
+    const n = u.s.partie.etat.exterieurs.length;
+    u.s.revenir();
+    expect(u.s.partie.etat.exterieurs).toHaveLength(n);
+  });
+});

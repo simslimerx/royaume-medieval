@@ -27,11 +27,11 @@ export const tailleDuRepere = (echelle: number): number => Math.max(0.72, Math.m
 
 const gardes = new WeakMap<object, readonly VueCollet[]>();
 const AUCUN: readonly VueCollet[] = [];
-/** Les collets à montrer : en Regarder et en Agir, sur le pays ; jamais par-dessus une mine. La même liste tant qu'ils n'ont pas changé. */
-export function collectionDeReperes(s: Session): readonly VueCollet[] {
+/** Les collets à montrer : en Regarder et en Agir, sur le pays ; jamais par-dessus une mine. La même liste tant qu'ils n'ont pas changé. `partout` : en Construire aussi, où l'on ne fait que les toucher. */
+export function collectionDeReperes(s: Session, partout = false): readonly VueCollet[] {
   const { etat } = s.partie;
   const source = etat.simulation?.peche?.collets;
-  if (!source?.length || !s.visite || !s.surLaCarte || s.etages.n !== 0 || !!s.ecriture) return AUCUN;
+  if (!source?.length || !(s.visite || partout) || !s.surLaCarte || s.etages.n !== 0 || !!s.ecriture) return AUCUN;
   let l = gardes.get(source);
   if (!l) gardes.set(source, (l = collets(etat)));
   return l;
@@ -44,10 +44,10 @@ function ecartAuRepere(s: Session, c: Vec, doigt: Vec): number {
   return Math.hypot(q.x - doigt.x, y - doigt.y);
 }
 /** Le collet dont le repère est sous le doigt, le plus proche d'abord ; null si l'un de ces passants (m) est plus près du doigt que lui. */
-export function repereSous(s: Session, doigt: Vec, passants: readonly Vec[] = []): VueCollet | null {
+export function repereSous(s: Session, doigt: Vec, passants: readonly Vec[] = [], partout = false): VueCollet | null {
   let mieux: VueCollet | null = null;
   let d = DOIGT;
-  for (const c of collectionDeReperes(s)) {
+  for (const c of collectionDeReperes(s, partout)) {
     const e = ecartAuRepere(s, c, doigt);
     if (e <= d) [mieux, d] = [c, e];
   }
