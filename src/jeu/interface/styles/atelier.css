@@ -81,3 +81,9 @@
 #jeu .pied-atelier > .geste-r { flex: 1; width: auto; margin: 0; }
 @media (max-width: 345px) { #jeu .atelier { padding-inline: 8px; } .tete-atelier { margin-inline: -8px; } #jeu .atelier .ligne-r > .geste-r { width: 82px; font-size: 12.5px; letter-spacing: -0.02em; } .mats-atelier { column-gap: 6px; } #jeu .petits-atelier > .geste-r { font-size: 12.5px; } }
 @media (orientation: landscape) { #jeu[data-tiroir='atelier'] .prise { display: none; } #jeu[data-tiroir='atelier'] .tiroir { width: calc(min(360px, 46vw) + env(safe-area-inset-right)); } #jeu[data-tiroir='atelier'] .tiroir > .place { display: block; overflow: hidden auto; } }
+/* À l'ordinateur, le panneau posé à côté de la colonne se ferme par sa croix, comme les autres ; l'en-tête garde l'image, le nom et l'artisan. */
+.bureau.bureau #jeu[data-tiroir='atelier'] .bas > .tiroir { width: auto; }
+.bureau.bureau #jeu[data-tiroir='atelier'] .bas > .tiroir > .tete { height: 46px; background: none; }
+.bureau.bureau #jeu[data-tiroir='atelier'] .bas > .tiroir > .tete > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.bureau.bureau #jeu[data-tiroir='atelier'] .bas > .tiroir > .tete > .fermer { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; clip-path: none; pointer-events: auto; }
+.bureau #jeu .tete-atelier { padding-right: 50px; }

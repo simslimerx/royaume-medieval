@@ -1,4 +1,6 @@
+import { enBureau } from '../bureau';
 import { bouton, h } from '../dom';
+import { entrerDans, revenirA } from '../tenirClavier';
 
 /** La bulle des boutons du bas : les pages d'une rubrique, posées au-dessus de son bouton (à sa gauche quand la barre est sur le côté). Rien ne change tant qu'on n'a pas choisi. */
 
@@ -44,23 +46,28 @@ export function creerBulle(hote: () => HTMLElement): Bulle {
     if (b.getAttribute('aria-haspopup')) b.setAttribute('aria-expanded', 'false');
     voile.hidden = boite.hidden = true;
     boite.replaceChildren();
-    if (rendre) (origine?.() ?? b).focus({ preventScroll: true });
+    if (rendre) revenirA(origine?.() ?? b);
     return true;
   };
   function placer(): void {
     if (!sur) return;
-    const [r, z] = [hote().getBoundingClientRect(), sur.getBoundingClientRect()];
+    const [q, z] = [hote().getBoundingClientRect(), sur.getBoundingClientRect()];
+    // Le panneau de l'ordinateur a un bord : on se place en dedans.
+    const r = { left: q.left + hote().clientLeft, top: q.top + hote().clientTop, width: q.width, height: q.height };
     const [l, haut] = [boite.offsetWidth, boite.offsetHeight];
     const borner = (v: number, max: number): number => Math.max(BORD, Math.min(max - BORD, v));
     const [cx, cy] = [z.left - r.left + z.width / 2, z.top - r.top + z.height / 2];
     // Comme les styles : la barre est sur le côté dès que l'écran est plus large que haut.
-    const cote = r.width > r.height;
+    const cote = !enBureau() && r.width > r.height;
+    // Sur ordinateur, les rubriques sont en haut du panneau : la bulle s'ouvre dessous.
+    const dessous = enBureau();
+    boite.classList.toggle('dessous', dessous);
     const x = cote ? z.left - r.left - l - ECART : borner(cx - l / 2, r.width - l);
-    const y = cote ? borner(cy - haut / 2, r.height - haut) : z.top - r.top - haut - ECART;
+    const y = cote ? borner(cy - haut / 2, r.height - haut) : dessous ? z.bottom - r.top + ECART : z.top - r.top - haut - ECART;
     boite.style.left = `${x}px`;
     boite.style.top = `${y}px`;
     pointe.style.left = `${cote ? l - 8 : cx - x - 7}px`;
-    pointe.style.top = `${cote ? cy - y - 7 : haut - 8}px`;
+    pointe.style.top = `${cote ? cy - y - 7 : dessous ? -8 : haut - 8}px`;
   }
   voile.addEventListener('click', () => fermer(true));
   boite.addEventListener('keydown', (e) => {
@@ -97,7 +104,7 @@ export function creerBulle(hote: () => HTMLElement): Bulle {
       boite.replaceChildren(pointe, ...lignes);
       voile.hidden = boite.hidden = false;
       placer();
-      (lignes.find((_, i) => entrees[i]!.ici) ?? lignes[0])?.focus({ preventScroll: true });
+      entrerDans(boite, lignes.find((_, i) => entrees[i]!.ici) ?? lignes[0]);
     },
   };
 }

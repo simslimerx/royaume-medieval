@@ -1,4 +1,5 @@
 import type { Vec } from '../../rendu/contrat';
+import type { Boite } from '../../rendu/formes';
 import type { IdRessource } from '../../donnees/ressources';
 import { ICONE_EQUIPEMENT } from './chasse';
 import { lesPremieres, sousLigne } from './deuxLignes';
@@ -6,6 +7,7 @@ import { type Fiche, type LigneFiche, PAUSE } from './fiches';
 import type { IdEquipement } from './lectures';
 import type { NomIcone } from './icones';
 import type { Materiau } from './materiaux';
+import { autourDe, poserACote } from './bureau';
 import { nouer } from './mode';
 import type { GesteOutil } from './outils/types';
 import type { Session } from './session';
@@ -88,11 +90,11 @@ const BREFS: Readonly<Record<string, string>> = {
   effacer: 'Effacer', 'roche-carriere': 'Carrière', 'roche-galerie': 'Mine', 'roche-prospecter': 'Sonder', 'roche-salle': 'Demeure',
   cases: 'Les cases', ameliorer: 'Améliorer', 'arreter-ameliorer': 'Arrêter', reparer: 'Réparer', 'etat-toit': 'Le toit', trousse: 'La trousse',
   arroser: 'Arroser', changer: 'Changer', cuisiner: 'Cuisiner', cuisinier: 'Cuisinier', plat: 'Plat du jour', ranger: 'Tout ranger',
-  priorite: 'Priorité', garnir: 'Du bois', chauffer: 'Se chauffer', maison: 'Ma maison', lit: 'Le lit', conditions: 'Salaire', montrer: 'Un travail', travaux: 'Chaque jour', salaire: 'Salaire', renvoyer: 'Renvoyer', prevenir: 'Le prévenir', 'aller-voir': 'Aller le voir', payer: 'Le payer',
+  priorite: 'Priorité', garnir: 'Du bois', chauffer: 'Se chauffer', maison: 'Ma maison', lit: 'Le lit', conditions: 'Salaire', montrer: 'Un travail', travaux: 'Chaque jour', 'travailler-seul': 'De lui-même', salaire: 'Salaire', renvoyer: 'Renvoyer', prevenir: 'Le prévenir', 'aller-voir': 'Aller le voir', payer: 'Le payer',
   engager: 'L’engager', avis: 'Un avis', afficher: 'Clouer', devant: 'D’abord', risque: 'Semer', supprimer: 'Enlever', marchand: 'Aller le voir', commerce: 'Échanger', 'sol-reste': 'Sol mêlé', batir: 'Y travailler',
 };
 /** Les mêmes, pour une femme. */
-const BREFS_ELLE: Readonly<Record<string, string>> = { prevenir: 'La prévenir', 'aller-voir': 'Aller la voir', payer: 'La payer' };
+const BREFS_ELLE: Readonly<Record<string, string>> = { prevenir: 'La prévenir', 'aller-voir': 'Aller la voir', payer: 'La payer', 'travailler-seul': 'D’elle-même' };
 /** « Ramasser des branches » → « Branches » ; « Bêcher ce champ » → « Bêcher ». */
 function abreger(id: string, nom: string): string {
   if (BREFS[id]) return BREFS[id];
@@ -377,10 +379,21 @@ export class Roulette {
     const cote = [ecart, ECART.serre].flatMap((e) => [a.x + e, a.x - e - l]).find((x) => x >= z.x0 + 6 && x + l <= z.x1 - 6);
     const [dessus, dessous] = [a.y - ecart - h, a.y + ecart];
     const y = reste ? this.place.y : cote !== undefined ? a.y - h / 2 : dessus >= bas ? dessus : dessous <= haut ? dessous : a.y - y0 >= z.y1 - a.y ? bas : haut;
+    if (this.s.bureau && !reste) {
+      // Sur ordinateur : à côté de la chose elle-même, jamais dessus ni hors de l'écran.
+      const p = poserACote(autourDe(a, this.chose()), l, h, { ...z, y0 });
+      this.place = { ...p, l, h, tete, suite, vue, gestes };
+      return this.montrerVisee();
+    }
     this.place = { x: reste ? this.place.x : (cote ?? borner(a.x - l / 2, z.x0 + 6, z.x1 - 6 - l)), y: borner(y, bas, haut), l, h, tete, suite, vue, gestes };
     this.montrerVisee();
   }
 
+  /** La chose dont on parle, à l'écran (px). */
+  private chose(): Boite | null {
+    const l = this.s.recolte.contoursDe().flat().map((p) => this.s.camera.versEcran(p));
+    return l.length ? { x0: Math.min(...l.map((p) => p.x)), y0: Math.min(...l.map((p) => p.y)), x1: Math.max(...l.map((p) => p.x)), y1: Math.max(...l.map((p) => p.y)) } : null;
+  }
   private get defilMax(): number {
     return Math.max(0, this.debut(this.hauts.length) - this.place.vue);
   }
@@ -495,6 +508,11 @@ export class Roulette {
     };
   }
 
+  /** Entrée : l'action visée ; si elle vient de poser une question, c'est « Oui ». */
+  valider(): void {
+    const { question: q, visee } = this;
+    this.lancer(q && visee?.id === q.id ? OUI : visee?.id);
+  }
   /** Lance l'action visée, ou celle-ci. */
   lancer(id = this.visee?.id): void {
     const c = this.tous_.find((x) => x.id === id);
