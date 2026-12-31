@@ -5291,6 +5291,7 @@ async function atelier(vue) {
       // Le pain : par le boulanger, ou par toi.
       await devant('four_banal');
       await ouvrirAtelier(o, pays.ou.four_banal);
+      await toucherAtelier(o, 'chose/pain');
       await toucherAtelier(o, 'qui/joueur');
       await photo('avec-qui');
       await commanderAtelier(o, 'Pain');
