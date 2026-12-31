@@ -142,6 +142,7 @@ export const annulerTache = sure('annulerTache', S.annulerTache, REFUS);
 export const allerA = sure('allerA', S.allerA, REFUS);
 export const finirLaHalte = S.finirLaHalte;
 export const prolongerLaHalte = S.prolongerLaHalte;
+export const HALTE_ORDRE = S.HALTE_ORDRE;
 export const quitterLEtal = S.quitterLEtal;
 export const sArreterALEtal = S.sArreterALEtal;
 export const arreterJoueur = sure('arreterJoueur', S.arreterJoueur, REFUS);

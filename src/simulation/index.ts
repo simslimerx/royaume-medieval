@@ -52,7 +52,7 @@ export { type DemandeAvis, attrait, ceQuOnDoit, chercherMetier, engager, nommerI
 export { type OffreMarchand, type VueMarchand, compter, echanger, ilAchete, prixAchat, prixVente, prochainPassage, recette } from './commerce';
 export { MARCHAND } from './donnees/commerce';
 export { BOUQUETS, TRAVAUX_A_CONFIER } from './donnees/embauche';
-export { BABILLARD } from './donnees/vocations';
+export { BABILLARD, HALTE_ORDRE } from './donnees/vocations';
 export { type VueAvis } from './lecture';
 export { type Endroit, commeSauvage, piedDe, trouverOu } from './lieux';
 export type { Feu } from './gens';

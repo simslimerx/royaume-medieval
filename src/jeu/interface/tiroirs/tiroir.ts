@@ -16,8 +16,10 @@ export function creerTiroir(fermer: () => void): Tiroir {
   croix.setAttribute('aria-label', 'Fermer');
   const tete = h('div', 'tete', h('span', 'prise'), titre, croix);
   const place = h('div', 'place');
-  indiquerSuite(place);
-  const element = h('section', 'tiroir', tete, place);
+  // Le petit trait ne se voit que dans la fenêtre d'un atelier (`styles/atelier.css`) ; il commence sous son en-tête, qui ne défile pas.
+  const fil = h('i', 'fil-suite');
+  indiquerSuite(place, fil, () => place.querySelector<HTMLElement>('.tete-atelier')?.offsetHeight ?? 0);
+  const element = h('section', 'tiroir', tete, place, fil);
   element.hidden = true;
 
   let depart: { x: number; y: number } | null = null;

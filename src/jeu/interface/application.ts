@@ -31,11 +31,12 @@ import { apprendre, etiqueterTout, lireDisposition, marquer } from './pastilles'
 import { creerPastille } from './pastille';
 import { depiler, empiler } from './retour';
 import { creerFicheCiel } from './ciel';
-import { echanger, quitterLEtal, lireCommerce, lireLettre, nourritureApres } from './lectures';
+import { echanger, lireCommerce, lireLettre, nourritureApres } from './lectures';
 import { type EcranRoyaume, type PageRoyaume, type SujetGens, type VueLettre, creerBande, creerPageRoyaume, creerVueLettre } from './royaume';
 import { type NomTiroir, Session } from './session';
 import { maisonEnPieces } from './caravane';
 import { creerRouleau } from './rouleau';
+import { PART } from './roulette';
 import { creerSelecteur } from './etages';
 import { ESSAIS } from './ajouts';
 import { creerCarteFile } from './carteFile';
@@ -92,8 +93,8 @@ export interface Dehors {
 const PART_TIROIR = 0.395;
 /** Le menu, lui, se lit en entier : la carte n'a pas à rester visible derrière. */
 const PART_MENU = 0.66;
-/** La fenêtre d'un atelier (px) : sa hauteur debout, ce qu'elle laisse alors de la carte, sa largeur en paysage. */
-const ATELIER = { haut: 470, laisse: 150, large: 360 };
+/** La fenêtre d'un atelier en paysage : sa largeur (px). Debout et sur ordinateur, sa hauteur suit la règle de toutes les fenêtres (`PART`). */
+const LARGE_ATELIER = 360;
 /** Le tiroir de Construire, au téléphone : deux rangées de cases, ou quatre lignes et le prix (px) ; jamais plus de tant de la carte. */
 const HAUT_LISTE = 430;
 const HAUT_CONSTRUIRE = 334;
@@ -223,7 +224,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   const refermer = (): void => {
     pageRoyaume?.fermer();
     // Il attendait devant l'étal pendant que l'on choisissait : il reprend ce qu'il faisait.
-    partie.vivre(quitterLEtal(partie.etat));
+    s.recolte.lacherLEtal();
     s.version++;
   };
   const fermerRoyaume = (): void => {
@@ -671,7 +672,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     racine.style.setProperty('--sous-rangee', `${sous ? Math.ceil(sous) + 6 : 0}px`);
     // Le tiroir ne couvre jamais plus de 40 % de ce qui reste entre les barres ; ses images s'y ajustent.
     const carte = paysage ? l : haut - m.haut - fixe;
-    const fenetre = ateliers() ? (paysage ? ATELIER.large : Math.min(ATELIER.haut, Math.max(carte * PART_TIROIR, carte - ATELIER.laisse))) : 0;
+    const fenetre = ateliers() ? (paysage ? LARGE_ATELIER : Math.min(carte, haut * PART)) : 0;
     racine.style.setProperty('--tiroir-max', `${fenetre ? Math.floor(fenetre) : s.tiroir === 'construire' && !paysage ? Math.floor(Math.min(s.construire.liste ? HAUT_LISTE : HAUT_CONSTRUIRE, (haut - m.haut - fixe) * PART_CONSTRUIRE)) : Math.floor(carte * (s.tiroir === 'menu' && !paysage ? PART_MENU : PART_TIROIR))}px`);
     const variable = Math.max(0, (b ? b.panneau : place(tiroir.element)) - (paysage ? fixe : 0));
     s.camera.masque = { haut: 0, gauche: 0, bas: paysage ? 0 : variable, droite: paysage ? variable : 0 };
@@ -902,6 +903,9 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   const clavier = new Clavier(s, commandes);
   const choix: Readonly<Record<string, () => void>> = { 'choix.precedent': () => s.roulette.tourner(-1), 'choix.suivant': () => s.roulette.tourner(1), 'choix.faire': () => s.roulette.valider(), 'choix.fermer': () => s.roulette.fermer() };
   suivreLeClavier(signal);
+  // Le prix que l'on paie est celui qu'on lisait en appuyant (`construire.appuyer`).
+  addEventListener('pointerdown', (e) => { if (e.isPrimary) s.construire.appuyer(); }, { capture: true, passive: true, signal });
+  addEventListener('keydown', (e) => { if (!e.repeat) s.construire.appuyer(); }, { capture: true, passive: true, signal });
   addEventListener('keydown', (e) => {
     if (e.isComposing) return;
     const cible = e.target as HTMLElement | null;
