@@ -26,8 +26,10 @@ page.reculer() || fermerRoyaume();         // Échap et retour du téléphone
 - `fermerRoyaume` appelle `page.fermer()` et dépile la couche. « Voir » appelle `ferme`, puis `montrer`.
 - Le bouton : `icone('royaume')`, entre Construire et Carte ; commande `royaume`, touche 7.
 - Tant que `besoinsActifs(etat)` est faux (`vue.vit`), ni jauges, ni santé, ni lits à compter.
-- Le temps continue quand la page est ouverte (décision du créateur) : ne pas le mettre en pause. À l'ordinateur, Espace l'arrête et le relance là aussi.
+- Le temps continue quand la page est ouverte (décision du créateur) : ne pas le mettre en pause.
 - **Redessiner une fenêtre, ici ou ailleurs** : jamais `.focus()` à la main sur un bouton refait. `cleTenue(fenetre)` avant, `rendreLeClavier(fenetre, cle)` après, `entrerDans` à l'ouverture, `revenirA` à la fermeture (`../tenirClavier.ts`) : le clavier ne revient à un bouton que si l'on navigue au clavier. Sinon, après un clic, Espace rappuie dessus. Essai d'écran : `--vue=espace`.
+
+- **Sur ordinateur** (`s.bureau`, `../bureau.ts`, `../styles/bureau.css` ; au clavier et à la souris, fenêtre d'au moins 800 sur 500), la page est un panneau à gauche de la colonne des cinq boutons, et la carte reste vivante à côté : les rubriques sont en haut, leur bulle s'ouvre dessous. Une page a donc 780 pixels de large (1060 sur un très grand écran), pas toute la fenêtre. Ce qui ouvre un tiroir ou Construire la referme.
 
 ## Gens et Commerce (branchés dans `../application.ts`)
 

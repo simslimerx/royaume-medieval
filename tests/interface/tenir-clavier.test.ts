@@ -1,8 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleTenue, entrerDans, noterPointeur, noterTouche, rendreLeClavier, revenirA } from '../../src/jeu/interface/tenirClavier';
-import { creerCommandes } from '../../src/jeu/interface/commandes';
-import { Clavier } from '../../src/jeu/interface/ecouteClavier';
-import { telephone } from './outils';
 
 /** Une fenêtre de boutons, juste ce qu'il faut : qui tient le clavier, et qui le reçoit. */
 let page: { activeElement: unknown };
@@ -55,16 +52,5 @@ describe('à qui est le clavier quand une fenêtre se redessine', () => {
     noterTouche('Tab', false);
     entrerDans(el(f), el(b), true);
     expect(page.activeElement).toBe(b);
-  });
-});
-describe('Espace dans la page Royaume', () => {
-  it('arrête et relance le temps, sauf sur un bouton choisi au clavier, et jamais sous une question', () => {
-    const { s, gestes } = telephone();
-    const clavier = new Clavier(s, creerCommandes(s, { catalogue: () => {}, aide: () => {}, royaume: () => {}, diagnostic: () => {}, heure: () => {}, pointeur: () => ({ x: 0, y: 0 }), fermerCouche: () => false, abandonnerGeste: () => gestes.abandonner() }));
-    const espace = { key: ' ', code: 'Space', ctrlKey: false, metaKey: false, shiftKey: false, altKey: false };
-    const frapper = (o: { commande: 'bouton' | null; tempsQuiCourt: boolean }): boolean => { const v = s.partie.etat.horloge.vitesse; clavier.appuyer(espace, { champ: false, couche: true, ...o }); clavier.relacher('Space'); return s.partie.etat.horloge.vitesse !== v; };
-    expect(frapper({ commande: null, tempsQuiCourt: true })).toBe(true);
-    expect(frapper({ commande: 'bouton', tempsQuiCourt: true })).toBe(false);
-    expect(frapper({ commande: null, tempsQuiCourt: false })).toBe(false);
   });
 });

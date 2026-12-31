@@ -1,3 +1,5 @@
+import { enBureau } from './bureau';
+
 /** Joue-t-on au doigt, ou au clavier et à la souris ? On part de l'appareil, puis on suit ce que le joueur utilise vraiment. */
 export type ModeDeJeu = 'doigt' | 'clavier';
 
@@ -81,8 +83,13 @@ export function estChampTexte(e: unknown): boolean {
 /** Le mode du moment, pour les phrases écrites loin de la barre : fiches, alertes, page Royaume. */
 let courant: ModeDeJeu = 'doigt';
 const espaces = (t: string): string => t.replace(/ ([:;!?»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
-/** Tenir le doigt sur une chose, c'est à la souris un clic droit (`souris.ts`). */
-export const auClicDroit = (t: string): string => t
+/** Sur ordinateur, un clic simple ouvre la fenêtre d'une chose (`bureau.ts`). Sur l'herbe, une porte, une maison ou une galerie, il envoie le personnage ou ouvre : là, c'est le clic droit. */
+const SAUF = '(?!(?:l’|les |des |la |une )(?:herbe|porte|maison|galerie))';
+const auClic = (t: string): string => t
+  .replace(new RegExp(`en tenant le doigt sur ${SAUF}`, 'g'), 'en cliquant sur ')
+  .replace(new RegExp(`\\b([Tt])iens( ensuite| de nouveau)? le doigt (dessus(?!, puis choisis Quantités)|sur ${SAUF})`, 'g'), (_, t0: string, quand = '', ou: string) => `${t0 === 'T' ? 'Clique' : 'clique'}${quand} ${ou}`);
+/** Tenir le doigt sur une chose, c'est à la souris un clic droit (`souris.ts`), ou un clic simple quand il suffit. */
+export const auClicDroit = (t: string): string => (enBureau() ? auClic(t) : t)
   .replace(/en tenant le doigt sur/g, 'd’un clic droit sur')
   .replace(/\b([Tt])iens( ensuite| de nouveau)? le doigt\b/g, (_, t0: string, quand = '') => `${t0 === 'T' ? 'Fais' : 'fais'}${quand} un clic droit`)
   .replace(/garde le doigt dessus/g, 'fais un clic droit dessus')

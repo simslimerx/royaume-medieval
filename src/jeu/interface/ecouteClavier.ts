@@ -1,3 +1,4 @@
+import { MODES } from './bureau';
 import type { Appui, Raccourci } from './clavier';
 import { trouverRaccourci } from './clavier';
 import { type Commandes, aUnModele } from './commandes';
@@ -11,8 +12,8 @@ export interface Situation {
   commande: 'bouton' | 'curseur' | null;
   /** Une vue plein écran ou une question couvre la carte. */
   couche: boolean;
-  /** Sous cette vue, le temps continue (la page Royaume) : Espace l'arrête et le relance quand même. */
-  tempsQuiCourt?: boolean;
+  /** Sur ordinateur, cette vue n'est qu'un panneau (Royaume, l'Aide, le catalogue) : les cinq modes répondent encore. */
+  panneau?: boolean;
 }
 
 export class Clavier {
@@ -26,8 +27,8 @@ export class Clavier {
     const r = trouverRaccourci(e, this.s.outil, this.s.surLaCarte);
     if (!r || o.champ) return false;
     const { commande } = r;
-    if (o.couche && !(commande === 'pause' && o.tempsQuiCourt)) {
-      const permis = commande === 'echapper' || commande === 'catalogue' || commande === 'royaume' || commande === 'aide';
+    if (o.couche) {
+      const permis = commande === 'echapper' || commande === 'catalogue' || commande === 'royaume' || commande === 'aide' || (!!o.panneau && MODES.has(commande));
       if (permis && !e.repeat) this.commandes[commande]!();
       return permis;
     }
