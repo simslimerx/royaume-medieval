@@ -60,6 +60,7 @@
 .entree b { display: block; font: 700 19px/1.25 var(--serif); color: var(--titre); }
 .entree em { margin-left: 10px; padding: 2px 8px; border-radius: 9px; background: var(--accent); color: #fff6e0; font: 600 12px system-ui, sans-serif; vertical-align: 2px; }
 .entree .sous { display: block; padding-top: 3px; font-size: 14px; line-height: 1.35; }
+.entree .manque-pays { padding-top: 1px; color: var(--accent); font-weight: 600; }
 .entree.vive { border: 2px solid var(--accent); }
 .entree.discrete { min-height: 60px; padding-block: 8px; background: none; }
 .entree.discrete b { font-size: 16px; }

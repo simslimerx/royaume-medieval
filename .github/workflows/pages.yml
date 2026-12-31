@@ -27,7 +27,7 @@ jobs:
   # En deux tâches, la publication retournait au bout de la file et pouvait attendre une heure.
   mettre-en-ligne:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 80
     permissions:
       contents: read
       pages: write

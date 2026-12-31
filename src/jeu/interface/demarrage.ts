@@ -14,6 +14,7 @@ import { creerSecours, ilYA, sansLesGens, veiller } from './secours';
 import { NOM_VILLAGE, creerVillage } from './essai/village';
 import { Partie, lireInstantane, nomDeCopie, surveillerStockage, unirPlans } from './magasin';
 import { mainsDeLaPage } from './mains';
+import { motDuPays, retenirManques } from './manques';
 import { pageDepassee } from './perimee';
 import { chacunSonTour, disparus, partager } from './partage';
 import { peupler } from './morceaux';
@@ -326,7 +327,7 @@ export async function demarrer(racine: HTMLElement, montree: (app: Application |
     /** Ce qui a pu être lu, au cas où la suite échoue. */
     let brut: EtatJeu | null = null;
     const r = await patienter(racine, 'Ton pays se déplie…', async (avance) => {
-      if (fiche) await chargerCarte(fiche, avance);
+      if (fiche) { await chargerCarte(fiche, avance); retenirManques(fiche); }
       if (!(await mains.prendre(id))) return { ok: false as const, raison: OCCUPEE, prise: true };
       const lu = await surLaListe(() => pays.ouvrir(id));
       if (!lu.ok) {
@@ -435,7 +436,7 @@ export async function demarrer(racine: HTMLElement, montree: (app: Application |
         const refuse = !!erreur && (await rangementInterdit());
         return { atelier: erreur && !refuse ? 'abimee' : valeur && !new Partie(valeur).vide ? valeur : null, ...(premiere && r.avis && !refuse && { avis: r.avis }) };
       });
-      const choix = await montrerAccueil(racine, { pays: paysAccueil, relire: () => surLaListe(async () => {}), gardees, graine: graineNeuve, ...(avis && { avis }) });
+      const choix = await montrerAccueil(racine, { pays: paysAccueil, relire: () => surLaListe(async () => {}), gardees, graine: graineNeuve, manques: { mot: motDuPays, lire: async (f) => { await chargerCarte(f); retenirManques(f); } }, ...(avis && { avis }) });
       await gardees;
       premiere = false;
       if (choix.quoi === 'copie') {
@@ -452,6 +453,7 @@ export async function demarrer(racine: HTMLElement, montree: (app: Application |
         const { taille, graine, nom } = choix;
         const r = await patienter(racine, 'Ton pays se dessine…', async (avance) => {
           await chargerCarte({ graine, taille }, avance);
+          retenirManques({ graine, taille });
           const cree = await surLaListe(() => pays.creer({ taille, graine, nom }));
           if (!cree.ok) return cree;
           await mains.prendre(cree.id);
