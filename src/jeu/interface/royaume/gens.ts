@@ -293,6 +293,15 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
     const dAbord = (): void => o.zoner!(TRAVAUX_A_CONFIER, undefined, (z) => { const r = { ...e }; delete r.neuve; aller(z ? { ...r, neuve: z } : r); });
     const ici = e.neuve && lu ? new Set(travauxIci(lu, e.neuve)) : null;
     const choisir = (i: number): void => o.zoner!(e.liste[i]!.travaux, e.liste[i]!.zone, (z) => aller(z ? { ...e, liste: placer(i, z) } : e));
+    /** Une seule barre qui se déroule de haut en bas : un travail par ligne, qui s'ajoute à la fin de sa liste (demande du créateur). */
+    const deroulante = (cle: string, titre: string, l: readonly { cle: string; nom: string; travaux: readonly GenreTravail[] }[], dAvance = false): HTMLElement => {
+      const liste = std.rangees([{ cle: `choisir/${cle}`, titre, dAvance, dedans: () => [h('div', 'deroule-std', ...l.map((t) => bout(t.cle, 'choix-std', '', () => { if (std.plis.ouvert(`choisir/${cle}`, dAvance)) std.plis.basculer(`choisir/${cle}`, dAvance); ajouter(t.travaux); }, false)).map((b, i) => {
+        const t = l[i]!;
+        b.append(h('span', '', h('b', '', t.nom), t.travaux.length > 1 ? h('span', 'doux', insecables(direTravaux(t.travaux))) : null), iconeRoyaume('engager'));
+        return b;
+      }))] }]);
+      return h('div', 'deroulante-std', liste);
+    };
     const ordres = e.liste.map((c, i) => {
       const nom = direConsigne({ travaux: c.travaux });
       return h('li', 'ligne-r', h('b', 'rang-r', String(i + 1)), h('p', '', h('b', '', nom), h('span', 'doux', c.zone ? 'Dans sa zone' : 'Partout')), coin(`zone/${i}`, () => choisir(i)),
@@ -303,11 +312,13 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
       h('section', '', h('h2', '', 'Dans l’ordre, chaque jour'), ordres.length ? h('ol', 'cadre-r liste-r', ...ordres) : h('div', 'cadre-r', std.ligne({ titre: 'Rien de prévu', sous: { court: 'Seulement les travaux simples', entier: `Sans liste, ${il(x)} aide aux champs et aux chantiers, ramasse et range. Pour couper du bois, scier, cuisiner ou tenir un atelier, ajoute-le ici.` } }))),
       ici
         ? h('section', '', h('h2', '', 'Ajouter dans cette zone'), h('div', 'cadre-r neuve-std', h('p', 'doux', `${direOu(e.neuve, '')}. ${ici.size ? 'Ce qui peut s’y faire :' : 'Rien ne peut s’y faire : peins ailleurs.'}`),
-          h('div', 'puces-r', ...TRAVAUX_A_CONFIER.filter((t) => ici.has(t)).map((t) => bout(`ici/${t}`, 'puce-r', TRAVAUX[t].nom, () => ajouter([t])))),
+          ici.size ? deroulante('ici', 'Choisir un travail', TRAVAUX_A_CONFIER.filter((t) => ici.has(t)).map((t) => ({ cle: `ici/${t}`, nom: TRAVAUX[t].nom, travaux: [t] })), true) : null,
           h('div', 'partout-std', std.bouton({ texte: 'Repeindre', cle: 'neuve/repeindre', dit: 'Repeindre cette zone', clair: true, faire: () => o.zoner!(TRAVAUX_A_CONFIER, e.neuve, (z) => aller(z ? { ...e, neuve: z } : e)) }), std.bouton({ texte: 'Annuler', cle: 'neuve/annuler', dit: 'Laisser cette zone', clair: true, faire: () => { const { neuve: _n, ...r } = e; aller(r); } }))))
         : h('section', '', h('h2', '', 'Ajouter'), o.zoner ? h('div', 'cadre-r', std.ligne({ titre: 'Peindre une zone', sous: { court: 'Puis choisir son travail', entier: 'Peins l’endroit sur la carte : seuls les travaux possibles là se proposent ensuite.' }, boutons: [std.bouton({ texte: 'Peindre', cle: 'zone-dabord', dit: `Peindre une zone pour ${x.nom}`, faire: dAbord })] })) : null,
-          h('p', 'doux partout-dit', 'Ou partout :'), choix(BOUQUETS.filter((b) => !e.liste.some((c) => !c.zone && direTravaux(c.travaux) === direTravaux(b.travaux))).map((b) => bout(`plus/${b.id}`, 'puce-r', b.nom, () => ajouter(b.travaux))),
-          () => TRAVAUX_A_CONFIER.filter((t) => !e.liste.some((c) => !c.zone && c.travaux.length === 1 && c.travaux[0] === t)).map((t) => bout(`seul/${t}`, 'puce-r', TRAVAUX[t].nom, () => ajouter([t]))), false)),
+          deroulante('partout', 'Ou choisir un travail, partout', [
+            ...BOUQUETS.filter((g) => !e.liste.some((c) => !c.zone && direTravaux(c.travaux) === direTravaux(g.travaux))).map((g) => ({ cle: `plus/${g.id}`, nom: g.nom, travaux: g.travaux })),
+            ...TRAVAUX_A_CONFIER.filter((t) => !BOUQUETS.some((g) => g.travaux.length === 1 && g.travaux[0] === t) && !e.liste.some((c) => !c.zone && c.travaux.length === 1 && c.travaux[0] === t)).map((t) => ({ cle: `seul/${t}`, nom: TRAVAUX[t].nom, travaux: [t] })),
+          ])),
       ...((autres) => (autres.length ? [h('div', 'copier-std', std.rangees([{ cle: 'copier-liste', titre: 'Copier une liste', dedans: () => autres.map((y) => std.ligne({ titre: `La liste ${de(y.nom)}`, sous: y.consignes.map((c, i) => (i ? enPhrase(direConsigne(c)) : direConsigne(c))).join(', puis '),
         boutons: [std.bouton({ texte: 'Copier', cle: `copier/${y.id}`, dit: `Copier la liste ${de(y.nom)}, à la suite`, clair: true, faire: () => { std.plis.basculer('copier-liste'); aller({ ...e, liste: [...e.liste, ...y.consignes] }); } })] })) }]))] : []))(vue!.ouvriers.filter((y) => y.id !== x.id && y.consignes.length)),
     ], [

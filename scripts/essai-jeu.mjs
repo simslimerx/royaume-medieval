@@ -5451,6 +5451,7 @@ async function gens(vue) {
   await page.locator(`[data-cle="gens-fiche/${qui.id}"]`).click();
   await photo('sa-fiche');
   await page.locator(`[data-cle="travaux/${qui.id}"]`).click();
+  await page.locator('[data-cle="rangee/choisir/partout"]').click();
   await page.locator('[data-cle="plus/bois"]').click();
   await page.locator('[data-cle="zone/0"]').click();
   await o.attendre(900);

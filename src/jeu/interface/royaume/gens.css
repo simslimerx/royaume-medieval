@@ -159,7 +159,6 @@ button.choisi-std { box-shadow: inset 0 0 0 2px var(--encre); }
 .lieux-r .fiche-std > .ligne-r { padding-inline: 0; }
 
 /* ── La zone d'abord, puis son travail ─────────────────── */
-.partout-dit { margin: 10px 0 6px; font-size: 13px; }
 .std-r:where(.gens-r) .neuve-std { padding: 10px; }
 .neuve-std > .doux { margin: 0 0 6px; font-size: 13.5px; }
 .std-r:where(.gens-r) .neuve-std .partout-std { justify-content: flex-start; gap: 8px; padding: 10px 0 0; }
@@ -168,3 +167,12 @@ button.choisi-std { box-shadow: inset 0 0 0 2px var(--encre); }
 .titre-zones { margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .std-r:where(.gens-r) .laissee-std { padding: 0 0 8px; }
 .copier-std { margin-top: 12px; }
+
+/* ── La barre déroulante des travaux ───────────────────── */
+.deroulante-std { margin-top: 10px; }
+.deroule-std { display: flex; flex-direction: column; margin: 0 -10px; max-height: 340px; overflow-y: auto; overscroll-behavior: contain; }
+.royaume .choix-std { flex: none; height: auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 48px; padding: 9px 12px; border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); text-align: left; }
+.choix-std > span > :is(b, span) { display: block; }
+.choix-std b { font-size: 14.5px; }
+.choix-std .doux { font-size: 12.5px; line-height: 1.25; }
+.choix-std .icone { flex: none; width: 18px; height: 18px; color: var(--accent); }
