@@ -6,3 +6,5 @@ export type { Case } from '../cases';
 export { type VueAmelioration, type VueCases, ameliorerDepot, annulerAmelioration, reglerCase } from '../depots';
 export { lireAmelioration, lireCases, lireCasesDuLieu, lireChoixDeCase } from '../lectures';
 export { ENTREPOTS } from '../donnees/entrepots';
+export { sesTravaux } from '../lectures';
+export type { Couleur, Pastille } from '../sommaire';

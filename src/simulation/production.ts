@@ -7,7 +7,7 @@ import { manqueEnTout, planchesParSciage } from './chantiers';
 import type { Contenu, GenreTravail, Personne } from './contrat';
 import { FROIDEUR_FEU } from './donnees/besoins';
 import { OUVRAGES, SCIAGE } from './donnees/chantiers';
-import { ENTREPOTS } from './donnees/entrepots';
+import { BUCHES_GARDEES, ENTREPOTS } from './donnees/entrepots';
 import { ATELIERS, CHALEUR, IDS_PIERRES, IDS_RECETTES_FOUR, type IdPierre, METIERS_PIERRES, PIERRES, RECETTES_FOUR, type RecetteFour, SEULS } from './donnees/fours';
 import { TAILLE } from './donnees/montagne';
 import { FOURNEES } from './donnees/rangement';
@@ -193,7 +193,7 @@ export function dispoDe(m: Monde, dejaPris = false): (x: IdRessource) => number 
     let n = horsDesFeux(m, x) - quantite(voulus!, x) - promisAuxFournees(x);
     // Une matière première gardée l'est tout de suite, même si elle n'est pas encore rangée : elle ne se refabrique pas.
     for (const { l, e } of entrepotsRegles(m)) { const g = e.regles[x]?.garder; if (g) n -= seFabrique(x) ? Math.min(g, enStock(m, l, x)) : g; }
-    if (x === 'bois' && froideur(m) >= FROIDEUR_FEU && m.sim.stocks.some((s) => s.genre === 'foyer')) n -= OUVRAGES.boisDuFeu;
+    if (x === 'bois') n -= Math.max(BUCHES_GARDEES, froideur(m) >= FROIDEUR_FEU && m.sim.stocks.some((s) => s.genre === 'foyer') ? OUVRAGES.boisDuFeu : 0);
     // Ce qu'un composant a donné attend l'ouvrage pour lequel on l'a fait (`fours.ts`).
     for (const o of m.sim.fours?.file ?? []) if (o.acquis) n -= quantite(o.acquis, x);
     if (m.sim.elevage && (x === 'ble' || x === 'fourrage' || x === 'paille')) {
@@ -203,6 +203,11 @@ export function dispoDe(m: Monde, dejaPris = false): (x: IdRessource) => number 
     return n;
   };
 }
+/** Planches qui manquent : aux chantiers, puis aux quantités à garder. */
+export const planchesQuiManquent = (m: Monde): number => Math.max(0, -dispoDe(m)('planches')) + quantitesManquantes(m).reduce((n, t) => n + (t.r === 'planches' ? t.garder - t.la : 0), 0);
+const assezVu = memoire<{ oui: boolean }>();
+/** Y a-t-il assez de bois ? Les bûches gardées, le feu, les chantiers, les quantités à garder, et de quoi scier les planches qui manquent. Le bûcheron s'arrête là. */
+export const assezDeBois = (m: Monde): boolean => assezVu([cachetDe(m)], () => ({ oui: dispoDe(m)('bois') >= Math.ceil(planchesQuiManquent(m) / planchesParSciage(m.sim) - PETIT) * SCIAGE.bois - PETIT })).oui;
 function calculer(m: Monde): Plan {
   const fournees = m.sim.fours?.fournees ?? [];
   const poses = m.sim.fours ? ateliersPoses(m) : [];
@@ -233,7 +238,7 @@ function calculer(m: Monde): Plan {
     const gardee = seFabrique(x) ? 0 : gardeEnTout(m, x);
     if (gardee && dispo(b, x) + gardee >= q - PETIT) return bloque(resteGarde(x));
     if ((b.retenu.get(x) ?? 0) > PETIT) return bloque(`${majuscule(AVEC_ARTICLE[x])} sert d’abord à autre chose : il n’en reste pas assez pour ${AVEC_ARTICLE[pour]}.`.replace(/^(Les .+?) sert /, '$1 servent '));
-    return bloque(`Pour ${AVEC_ARTICLE[pour]}, il faut ${dire(q)} ${de(x)}, et il n’en reste que ${n} : le reste est gardé${x === 'bois' && froideur(m) >= FROIDEUR_FEU ? ' pour ton feu' : ' ou promis ailleurs'}.`);
+    return bloque(`Pour ${AVEC_ARTICLE[pour]}, il faut ${dire(q)} ${de(x)}, et il n’en reste que ${n} : le reste est gardé${x === 'bois' && froideur(m) >= FROIDEUR_FEU ? ' pour ton feu' : x === 'bois' ? `, ${BUCHES_GARDEES} bûches au moins pour le feu et les chantiers` : ' ou promis ailleurs'}.`);
   };
   /** Un tour de plus que nécessaire laisse un surplus : a-t-il sa place ? */
   const place = (b: Brouillon, r: IdRessource, q: number): boolean => {

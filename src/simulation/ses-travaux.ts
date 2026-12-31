@@ -1,0 +1,70 @@
+import type { EtatJeu } from '../jeu/contrat';
+import type { Alerte } from './alertes';
+import type { Consigne, GenreTravail, Personne } from './contrat';
+import { OUTILS_VRAIS } from './donnees/outils';
+import { TRAVAUX } from './donnees/travaux';
+import { lire } from './lecture';
+import type { Monde } from './monde';
+import { aPrendreIci } from './ordres';
+import { outilDuTravail, raisonOutil } from './outils';
+import { faisable } from './outils-a-soi';
+import { assezDeBois, planchesQuiManquent } from './production';
+import { type Fait, type Pastille, couleurs } from './sommaire';
+import { type Travail, raisonBlocage, repondA, tousLesTravaux, travailDe } from './travaux';
+
+/** SES TRAVAUX, UN PAR UN : ce qu'il en fait, ou ce qu'il attend. La couleur vient de `sommaire.ts` ; ici, les faits. */
+
+const DES_CHAMPS: ReadonlySet<GenreTravail> = new Set(['becher', 'semer', 'apporter_graines', 'desherber', 'recolter', 'faucher_foin', 'botteler', 'vendanger', 'tailler_vigne']);
+/** Quelqu'un d'autre a ce travail dans sa liste. */
+const unAutre = (m: Monde, p: Personne, l: readonly GenreTravail[]): Personne | undefined => m.sim.personnes.find((q) => q.id !== p.id && q.statut !== 'libre' && q.consignes.some((c) => c.travaux.some((g) => l.includes(g))));
+const possible = (phrase = ''): Fait => ({ phrase, possible: true });
+const repos = (phrase: string): Fait => ({ phrase, possible: false, repos: true });
+function faitDe(m: Monde, p: Personne, c: Consigne, tous: readonly Travail[]): Fait {
+  const l = tous.filter((t) => repondA(t, c) && (t.pour === undefined || t.pour === p.id));
+  const bon = l.find((t) => faisable(m, p, t));
+  if (bon) return possible(sansOutil(m, p, bon));
+  if ((['abattre', 'enlever_rocher', 'debroussailler'] as const).some((g) => aPrendreIci(m, p, c, g).length)) return possible();
+  if (l.length) return { phrase: raisonBlocage(m, l[0]!, p.id, false) ?? raisonOutil(m, l[0]!, p.id) ?? '', possible: false, viendra: l.some((t) => t.fait > 0) };
+  if (c.travaux.includes('scier')) {
+    if (planchesQuiManquent(m) < 1) return repos('Il y a assez de planches');
+    const qui = unAutre(m, p, ['abattre']);
+    return qui || p.consignes.some((x) => x.travaux.includes('abattre'))
+      ? { phrase: qui ? `Attend du bois : ${qui.nom} en coupe` : 'Attend du bois : il en coupera', possible: false, viendra: true }
+      : { phrase: 'Plus de bois à scier, et personne n’en coupe', possible: false };
+  }
+  if (c.travaux.includes('abattre')) {
+    if (assezDeBois(m)) return repos('Il y a assez de bois');
+    return { phrase: c.zone ? 'Plus un arbre à couper dans sa zone' : 'Aucun arbre à couper : montre-lui où', possible: false };
+  }
+  if (m.climat.saison === 'hiver' && c.travaux.some((g) => DES_CHAMPS.has(g))) return repos('Les champs dorment jusqu’au printemps');
+  return repos('Rien à y faire pour le moment');
+}
+/** « Se taille d'abord une hache » ; vide s'il a son outil. */
+function sansOutil(m: Monde, p: Personne, t: Travail): string {
+  const g = m.sim.outils && raisonOutil(m, t, p.id) ? outilDuTravail(m, t) : null;
+  return g ? `Se taille d’abord ${OUTILS_VRAIS[g.outil].feminin ? 'une' : 'un'} ${OUTILS_VRAIS[g.outil].nom.toLowerCase()}` : '';
+}
+function pastilles(m: Monde, p: Personne): Pastille[] {
+  if (!p.consignes.length) return [];
+  const tous = tousLesTravaux(m);
+  const t = p.activite.ordre === undefined ? travailDe(m, p.activite.cle) : null;
+  const rang = t ? p.consignes.findIndex((c) => repondA(t, c)) : -1;
+  return couleurs(p.consignes.map((c, i) => (i === rang ? possible(`${TRAVAUX[t!.genre].fait[0]!.toUpperCase()}${TRAVAUX[t!.genre].fait.slice(1)}`) : faitDe(m, p, c, tous))), rang < 0 ? null : rang);
+}
+/** Une couleur et une phrase par travail de sa liste, dans l'ordre. */
+export function sesTravaux(etat: EtatJeu, personneId: string): Pastille[] {
+  const m = lire(etat);
+  const p = m?.sim.personnes.find((x) => x.id === personneId);
+  return m && p ? pastilles(m, p) : [];
+}
+/** Un travail confié que rien ni personne ne débloquera : on le dit, une fois par raison. */
+export function alertesDesListes(m: Monde): Alerte[] {
+  const dites = new Set<string>();
+  return m.sim.personnes.flatMap((p): Alerte[] => {
+    if (p.statut !== 'solde') return [];
+    const mal = pastilles(m, p).find((x) => x.couleur === 'rouge');
+    if (!mal || dites.has(mal.phrase)) return [];
+    dites.add(mal.phrase);
+    return [{ id: `liste:${p.id}`, niveau: 'attention', phrase: `${p.nom} attend. ${mal.phrase.replace(/\.$/, '')}.`, ou: { x: p.x, y: p.y } }];
+  });
+}

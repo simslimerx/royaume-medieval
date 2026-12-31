@@ -4,6 +4,9 @@ import type { GenreTravail } from '../contrat';
 /** Les entrepôts et les transporteurs : tous les chiffres. Aucune logique ici. */
 
 /** Un entrepôt : un bâtiment entier, halle comprise, ou un meuble de rangement seul dehors, où le joueur a dit combien garder. */
+/** Bûches des réserves communes que ce qui se fabrique n'entame jamais (décision du créateur). Le feu, les chantiers et l'outil de secours, eux, peuvent les prendre. */
+export const BUCHES_GARDEES = 10;
+
 export const ENTREPOTS = {
   /** On va chercher jusqu'à tant de mètres du rangement, à vol d'oiseau. */
   loin: 250,

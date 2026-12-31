@@ -71,3 +71,41 @@ describe('les planches d’un chantier', () => {
     expect([...r.qui]).toEqual([COLIN]);
   });
 });
+
+describe('dix bûches restent, et chaque travail dit où il en est', () => {
+  const bois = (e: EtatJeu): number => e.simulation!.stocks.reduce((n, s) => n + (s.contenu.bois ?? 0), 0) + e.simulation!.personnes.reduce((n, q) => n + (q.porte.bois ?? 0), 0);
+  const avec = (n: number, garder = 60): EtatJeu => {
+    let e = sansSouci(vider({ ...D.e, horloge: { ...D.e.horloge, jour: 60, heure: 7, vitesse: 1 } }));
+    e = engagerA(engagerA(donner(e, 'outils', 8, p(10, 13)), 'paysan', p(16, 13), 0), 'cuisinier', p(17, 13), 1);
+    e = avecSim(e, { personnes: e.simulation!.personnes.map((q) => (q.contrat ? { ...q, contrat: { ...q.contrat, abrite: 1e9 } } : q)) });
+    if (n) e = epandre(e, 'bois', n, p(16, 14), 24);
+    return garder ? ok(S.reglerEntrepot(e, HALLE, 'planches', garder)).etat : e;
+  };
+  it('le scieur s’arrête quand il n’en reste que dix', () => {
+    const r = scieurs(confier(avec(20), AUBIN, ['scier']), 60);
+    expect(planches(r.e)).toBeGreaterThan(0);
+    expect(bois(r.e)).toBeGreaterThanOrEqual(10);
+    expect(bois(r.e)).toBeLessThan(12);
+  });
+  it('plus de bois et personne pour en couper : rouge, et une alerte ; quelqu’un en coupe : jaune, sans alerte', () => {
+    const e = confier(avec(0), AUBIN, ['scier']);
+    expect(S.sesTravaux(e, AUBIN)).toEqual([{ couleur: 'rouge', phrase: 'Plus de bois à scier, et personne n’en coupe' }]);
+    expect(S.alertes(e).find((a) => a.id === `liste:${AUBIN}`)?.phrase).toBe('Aubin attend. Plus de bois à scier, et personne n’en coupe.');
+    const f = ok(S.donnerConsignes(e, COLIN, [{ travaux: ['abattre'], zone: { ...p(24, 22), rayon: 60 } }])).etat;
+    expect(S.sesTravaux(f, AUBIN)).toEqual([{ couleur: 'jaune', phrase: 'Attend du bois : Colin en coupe' }]);
+    expect(S.alertes(f).some((a) => a.id === `liste:${AUBIN}`)).toBe(false);
+  });
+  it('en train de scier : vert ; assez de planches, assez de bois : gris', () => {
+    let e = S.avancer(confier(avec(40), AUBIN, ['scier']), 1);
+    expect(S.sesTravaux(e, AUBIN)).toEqual([{ couleur: 'bleu', phrase: 'Se taille d’abord une hache' }]);
+    for (let i = 0; i < 24 && e.simulation!.personnes.find((q) => q.id === AUBIN)!.activite.cle !== 'q:2'; i++) e = S.avancer(e, 1 / 2);
+    expect(S.sesTravaux(e, AUBIN)).toEqual([{ couleur: 'vert', phrase: 'Scie des planches' }]);
+    const f = ok(S.donnerConsignes(avec(40, 0), COLIN, [{ travaux: ['scier'] }, { travaux: ['abattre'], zone: { ...p(24, 22), rayon: 60 } }])).etat;
+    expect(S.sesTravaux(f, COLIN)).toEqual([{ couleur: 'gris', phrase: 'Il y a assez de planches' }, { couleur: 'gris', phrase: 'Il y a assez de bois' }]);
+  });
+  it('assez de bois : le bûcheron ne coupe plus un arbre', () => {
+    let e = ok(S.donnerConsignes(avec(40, 0), COLIN, [{ travaux: ['abattre'], zone: { ...p(24, 22), rayon: 60 } }])).etat;
+    e = S.avancer(e, 24);
+    expect(e.simulation!.taches.filter((t) => t.genre === 'abattre')).toHaveLength(0);
+  });
+});
