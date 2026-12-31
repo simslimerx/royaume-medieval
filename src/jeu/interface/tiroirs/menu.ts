@@ -30,7 +30,7 @@ function sectionTemps(s: Session, reglage: (titre: string, choix: HTMLElement, s
   });
   // Au lâcher du curseur, on enregistre tout de suite.
   curseur.addEventListener('change', () => s.partie.finir());
-  const vitesses = VITESSES.map((v) => bouton('', () => s.partie.reglerVitesse(v), texteVitesse(v)));
+  const vitesses = VITESSES.map((v) => marquer(bouton('', () => s.partie.reglerVitesse(v), texteVitesse(v)), v ? `vitesse.${v}` : 'pause', v ? `Le temps ${texteVitesse(v)}` : 'Pause'));
   const choix = h('div', 'segments', ...vitesses);
   choix.setAttribute('role', 'group');
   choix.setAttribute('aria-label', 'Vitesse du temps');

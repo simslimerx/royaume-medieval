@@ -7,6 +7,7 @@ import { icone } from '../icones';
 import { lireRichesse } from '../lectures';
 import type { Outils } from './outils';
 import { reponsesAuRang } from './rang';
+import { entrerDans } from '../tenirClavier';
 
 /** Pourquoi l'on est là : lu une fois en arrivant, puis relu depuis la page Royaume. */
 export const ARRIVEE = {
@@ -87,7 +88,7 @@ export function creerVueLettre(o: OptionsLettre): VueLettre {
     element.replaceChildren(boite);
     element.hidden = false;
     indiquerSuite(corps);
-    l.principal.focus({ preventScroll: true });
+    entrerDans(boite, l.principal, true);
   };
   const raconter = (mot: string): void => {
     const b = bouton('principal', o.ferme, mot);
