@@ -360,6 +360,8 @@ Le mur entre une pièce et une halle est une façade : portes barrées par l'hab
 
 Une pancarte, une enseigne ou une lanterne murale à moins de 60 cm (`PORTEE_PANCARTE`) d'un mur extérieur est à cette maison ; on l'éloigne, elle ne l'est plus. Rien n'est enregistré : c'est sa place qui le dit, donc les anciennes parties en profitent.
 
+Une pancarte **à texte** (`porteUnNom`) se pose aussi contre une halle sur poteaux ; une enseigne ou une lanterne a toujours besoin d'un vrai mur. À quel lieu elle donne un nom : `src/simulation/noms-lieux.ts`.
+
 - `maisonDePancarte(etat, exterieurId)` : la maison qu'elle suit, ou null. Quand on choisit une pancarte, montre-le : un petit trait vers le mur, ou le contour de la maison éclairci. `pancartesDe(etat, maisonId)` : l'inverse, à éclairer quand on choisit la maison.
 - `deplacerMaison`, `tournerMaison`, `dupliquerMaison` (même texte), `deplacerPan` et `deplacerCoin` les emmènent, dans le même pas d'annulation. Place prise : elle se met juste à côté.
 - `supprimerMaison` : elle reste où elle est, détachée. Une enseigne ou une lanterne murale est alors décrochée, à remettre sur une autre façade.

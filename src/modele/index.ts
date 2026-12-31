@@ -20,7 +20,7 @@ export { poserPlan } from './plans';
 export { centreBati as centreMaison } from './retouches';
 export { changerToit, supprimerMaison } from './maisons';
 export { objetsDecroches } from './raccrocher';
-export { PORTEE_PANCARTE, deplacerCoin, deplacerMaison, deplacerPan, dupliquerMaison, maisonDePancarte, pancartesDe, tournerMaison } from './pancartes';
+export { PORTEE_PANCARTE, bordPancarte, cotesDuBati, deplacerCoin, ecartAuBati, porteUnNom, toutEnHalle, deplacerMaison, deplacerPan, dupliquerMaison, maisonDePancarte, pancartesDe, tournerMaison } from './pancartes';
 export { changerGenreMur, changerMateriauMur, changerMur, changerPiece, changerSol, distanceMur, normaleMur } from './retouches';
 export type { OptionsMur, ResultatMur } from './murs';
 export type { CibleBord, OptionsToucheMur, ToucheMur } from './toucher-murs';

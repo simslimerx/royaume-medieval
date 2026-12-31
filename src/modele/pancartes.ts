@@ -3,7 +3,7 @@ import type { EtatJeu, ExterieurPose } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { batiDe, boiteMaison, numeros } from './etat';
 import { distance, fois, moins, normaliserAngle, plus, projeter, scalaire, tourner, versMonde } from './geometrie';
-import { facade } from './halles';
+import { estHalle, facade } from './halles';
 import { batisAutour, boitePoint, elargir, objetsAutour } from './index-spatial';
 import { type PlanMaison, segmentsMur } from './plan';
 import { calerExterieur, calerPied, estMural, fauteExterieur, rayonPied, tailleObjet } from './regles';
@@ -30,28 +30,38 @@ interface Face {
   n: Vec;
   demi: number;
 }
-/** Murs qui donnent dehors ; ceux d'une enceinte ou d'une maison rouverte, tous. */
-function faces(m: PlanMaison): Face[] {
+/** Un bâtiment tout entier sur des poteaux, du moins sans une seule pièce fermée. */
+export const toutEnHalle = (m: PlanMaison): boolean => m.pieces.length > 0 && m.pieces.every((p) => estHalle(m, p.id));
+/** Murs qui donnent dehors ; ceux d'une enceinte ou d'une maison rouverte, tous. `texte` : pour une pancarte, les côtés d'une halle sur poteaux comptent aussi ; une enseigne ou une lanterne, elles, ont besoin d'un vrai mur. */
+function faces(m: PlanMaison, texte: boolean): Face[] {
   const o = versMonde(m, { x: 0, y: 0 });
+  const poteaux = texte && toutEnHalle(m);
   return segmentsMur(m).flatMap((s): Face[] => {
-    const f = s.genre === 'poteaux' ? null : (facade(m, s) ?? (m.pieces.length ? null : s));
+    const f = s.genre === 'poteaux' ? (poteaux && s.type === 'exterieur' ? s : null) : (facade(m, s) ?? (m.pieces.length ? null : s));
     return f ? [{ murId: f.murId ?? '', a: versMonde(m, f.a), b: versMonde(m, f.b), n: moins(versMonde(m, f.normale), o), demi: (MURS[f.mur] ?? MURS['bois']!).epaisseur / 2 }] : [];
   });
 }
-const bord = (e: ExterieurPose): number => { const t = tailleObjet(e); return estMural(e.type) ? 0 : t ? Math.min(t.l, t.h) / 2 : rayonPied(e); };
+/** Une pancarte, une ardoise, une plaque… : ce sont elles qui portent le nom d'un lieu. Une enseigne accrochée au mur, non. */
+export const porteUnNom = (type: string): boolean => longueurTexte(type) > 0 && !estMural(type);
+/** Du milieu d'une pancarte à son bord (m). */
+export const bordPancarte = (e: ExterieurPose): number => { const t = tailleObjet(e); return estMural(e.type) ? 0 : t ? Math.min(t.l, t.h) / 2 : rayonPied(e); };
 
 /** La maison (ou l'enceinte) et le mur qui portent cet objet, ou null. */
 function attache(etat: EtatJeu, e: ExterieurPose): { maison: PlanMaison; face: Face } | null {
   if (!seSuit(e)) return null;
   let mieux: { maison: PlanMaison; face: Face; d: number } | null = null;
   for (const maison of batisAutour(etat, boitePoint(e), PORTEE_PANCARTE + 2)) {
-    for (const face of faces(maison)) {
-      const d = projeter(e, face.a, face.b).d - face.demi - bord(e);
+    for (const face of faces(maison, porteUnNom(e.type))) {
+      const d = projeter(e, face.a, face.b).d - face.demi - bordPancarte(e);
       if (d <= PORTEE_PANCARTE + 1e-6 && (!mieux || d < mieux.d - 1e-9)) mieux = { maison, face, d };
     }
   }
   return mieux;
 }
+/** Du bord de cette pancarte au mur, ou au côté, le plus proche de ce bâtiment (m). */
+export const ecartAuBati = (m: PlanMaison, e: ExterieurPose): number => faces(m, porteUnNom(e.type)).reduce((d, f) => Math.min(d, projeter(e, f.a, f.b).d - f.demi - bordPancarte(e)), Infinity);
+/** Les côtés du dehors, pour y chercher une place : le milieu, la direction du dehors, la longueur. */
+export const cotesDuBati = (m: PlanMaison): readonly { a: Vec; b: Vec; n: Vec; demi: number }[] => faces(m, true);
 /** Identifiant de la maison que cette pancarte suit, ou null. */
 export function maisonDePancarte(etat: EtatJeu, exterieurId: string): string | null {
   const e = etat.exterieurs.find((x) => x.id === exterieurId);
@@ -135,7 +145,7 @@ function devantSonMur(etat: EtatJeu, maisonId: string): (e: ExterieurPose, r: Re
     const f = attache(etat, e)?.face;
     const m = r.ok ? batiDe(r.etat, maisonId) : undefined;
     if (!f || !m) return e;
-    const liste = faces(m);
+    const liste = faces(m, porteUnNom(e.type));
     const pareilles = liste.filter((x) => scalaire(x.n, f.n) > 0.7);
     const choix = liste.find((x) => x.murId === f.murId) ?? (pareilles.length ? pareilles : liste).sort((x, y) => projeter(e, x.a, x.b).d - projeter(e, y.a, y.b).d)[0];
     if (!choix) return e;

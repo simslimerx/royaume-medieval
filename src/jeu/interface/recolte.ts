@@ -28,6 +28,7 @@ import { SEUIL_GLISSER } from './gestes';
 import { creuseeSous, creusementSous } from './mine';
 import { offreReparer } from './entretien';
 import { offreOutil } from './outillage';
+import { avecLieu, zoneSous } from './lieux';
 import { type CibleAgir, type Fiche, colletSous, ficheDe, fichePour, semerQuandMeme, tropTard } from './fiches';
 import { repereSous } from './reperes';
 import type { EcranRoyaume } from './royaume/rubriques';
@@ -60,7 +61,7 @@ const VIVRES_SURS = 20;
 /** On ne cherche si un champ attend « Semer quand même » que de temps en temps (s) : il faut essayer l'ordre. */
 const TARD = 3;
 /** Ces lignes ouvrent une page, ou mènent quelque part : le voir suffit. */
-const PAGES: ReadonlySet<string> = new Set(['battant', 'barrer', 'abandonner', 'supprimer', 'conditions', 'travaux', 'salaire', 'renvoyer', 'avis', 'commerce', 'marchand', 'quantites']);
+const PAGES: ReadonlySet<string> = new Set(['battant', 'barrer', 'abandonner', 'supprimer', 'conditions', 'travaux', 'salaire', 'renvoyer', 'avis', 'commerce', 'marchand', 'quantites', 'pancarte']);
 
 /** Niveau gagné ou perdu, rang proposé, fête à donner, fortune qui baisse : une page le raconte, l'annonce y mène. */
 /** Une bête se touche à un doigt près (px) : elle est petite, et elle bouge. */
@@ -359,10 +360,12 @@ export class Recolte {
   }
   /** Appui long sur un sol nu : ce qu'on peut y ramasser. */
   sol(p: Vec): CibleAgir | null {
-    return this.active && !pieceSous(this.etat, p) && (actionsSur(this.etat, { point: p }).length || candidatEnclos(this.etat, p)) ? { point: p } : null;
+    return this.active && !pieceSous(this.etat, p) && (actionsSur(this.etat, { point: p }).length || candidatEnclos(this.etat, p) || zoneSous(this.etat, p)) ? { point: p } : null;
   }
   /** `ici` : l'endroit touché. */
   ouvrir(c: CibleAgir, ici?: Vec): void {
+    // Une fenêtre s'ouvre entière : le nom que l'on écrivait dans la précédente est oublié.
+    this.s.nommer.edition = null;
     this.choisir(c, ici);
     this.detailler();
   }
@@ -430,7 +433,8 @@ export class Recolte {
     const lieu = cible && 'tasId' in cible && cible.dessous ? cible.dessous : cible;
     const f = cible && ficheDe(this.etat, cible, { ...(ici && { ici }), ouvert: 'maisonId' in lieu! ? this.s.toits.has(lieu.maisonId) : this.poulaillers(lieu!).some((id) => this.s.toits.has(id)) });
     // On parle à quelqu'un : ce que l'on touche est pour lui, sauf les gens.
-    return f && qui && cible && !('personneId' in cible) ? fichePour(this.etat, f, qui, ici) : f;
+    if (f && qui && cible && !('personneId' in cible)) return fichePour(this.etat, f, qui, ici);
+    return cible ? avecLieu(this.etat, cible, f) : f;
   }
 
   /** Les poulaillers dont parle cette fiche, et l'étable : celui que l'on a touché, sinon tous ceux de l'enclos. */
@@ -467,6 +471,8 @@ export class Recolte {
       return void this.s.roulette.ouvrir({ x: (z.x0 + z.x1) / 2, y: z.y1 - 4 }, false, false);
     }
     if (l.page) return this.s.ouvrirRoyaume(l.page.onglet, l.page.sujet);
+    const { lieu } = this.lire() ?? {};
+    if (l.geste === 'pancarte') return void (lieu && this.s.nommer.planter(lieu.cle));
     if (l.question && l.ordre) {
       const { question: q, ordre } = l;
       return this.demander(q.titre, q.texte, l.bouton, () => { if (this.appliquer(ordre(this.etat)) && q.fait && !this.s.message) this.s.avis(q.fait); });

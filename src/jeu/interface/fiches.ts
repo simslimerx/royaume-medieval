@@ -33,6 +33,7 @@ import { CHEVALET } from '../../simulation/donnees/chantiers';
 import { ABATTAGE } from '../../simulation/donnees/travaux';
 import { UN_SEAU, direArbre } from './arbres';
 import { ficheTas, superposer } from './tas';
+import { type LieuFiche, avecSonNom } from './lieux';
 import { lieuTouche, enAmelioration, lignesAmelioration, lignesCases, lignesQuantites } from './entrepots';
 import { lieuDuStockId } from '../../simulation';
 import { creuxSous } from './creux';
@@ -87,7 +88,9 @@ export interface LigneFiche {
   /** La demande derrière l'ordre : on peut l'adresser à quelqu'un d'autre que son personnage. */
   demande?: Demande;
   /** Un geste de l'interface, sans ordre à personne. `montrer` : lui montrer un travail sur la carte. */
-  geste?: 'toit' | 'montrer' | 'maison' | 'lit' | 'sol' | 'autre' | 'barrer' | 'battant' | 'abandonner' | 'semer' | 'pointer' | 'terre' | 'roche' | 'rencontre';
+  geste?: 'toit' | 'montrer' | 'maison' | 'lit' | 'sol' | 'autre' | 'barrer' | 'battant' | 'abandonner' | 'semer' | 'pointer' | 'terre' | 'roche' | 'rencontre' | 'pancarte';
+  /** Mène ailleurs : une petite flèche au bout. */
+  suite?: true;
   /** La raison d'un refus en quelques mots, sur une ligne : « Il faut un four à pain ». `detail` garde la phrase entière. */
   refus?: string;
   /** Un mot à retenir, en pastille à côté du nom : « Conseillé ». */
@@ -133,6 +136,10 @@ export interface Fiche {
   resume?: string;
   /** Un chantier : ses matériaux, et ce qui le retient, en court. Sous le titre du petit menu ; « Détails » a les mêmes en toutes lettres. */
   materiaux?: { liste: Materiau[]; attente: string };
+  /** Un lieu que l'on nomme, et s'il a sa pancarte (`lieux.ts`). */
+  lieu?: LieuFiche;
+  /** Juste sous le titre du petit menu, avant tout le reste : « Halle », « Les Huet y vivent », où est ce puits. */
+  dessus?: readonly string[];
   /** Sous le titre du petit menu, une chose par ligne : son métier et son âge, ce qu'il fait. */
   dits?: string[];
   /** Une phrase sous le titre du petit menu, sur trois lignes au plus : ce que donnera un champ, les portes et les fenêtres qui restent à poser. */
@@ -376,7 +383,7 @@ function ficheChamp(etat: EtatJeu, c: Champ): Fiche {
   if (c.exterieurId === undefined && (nouveau || c.phase === 'friche' || c.phase === 'bechee')) {
     const autre = c.culture === 'ble' ? 'legumes' : 'ble';
     if (!nouveau) lignes.push({ id: 'culture', nom: `Y mettre ${NOMS_CULTURE[autre][1]}`, bouton: 'Changer', detail: autre === 'ble' ? 'Le blé demande un feu pour se manger.' : 'Les légumes poussent en dix jours.', sorte: 'proposee', ordre: (e) => changerCulture(e, c.id, autre) });
-    lignes.push({ id: 'supprimer', nom: 'Enlever ce champ', bouton: 'Enlever', detail: 'L’herbe reprend sa place.', sorte: 'proposee', question: { titre: 'Enlever ce champ ?', texte: `${PERDU_AVEC[c.phase]}, et cela ne s’annule pas.` }, ordre: (e) => supprimerChamp(e, c.id) });
+    lignes.push({ id: 'supprimer', nom: 'Enlever ce champ', bouton: 'Enlever', detail: 'L’herbe reprend sa place.', sorte: 'proposee', question: { titre: 'Enlever ce champ ?', texte: `${PERDU_AVEC[c.phase]}, et cela ne s’annule pas.${avecSonNom(etat, `champ/${c.id}`)}` }, ordre: (e) => supprimerChamp(e, c.id) });
   }
   const alerte = alertes(etat).find((a) => a.id === `gel:${c.id}` || a.id === `oiseaux:${c.id}` || a.id === `champ:${c.id}`);
   const recolte = (c.phase === 'pousse' && !c.perdu) || c.phase === 'mure' ? c.recolte.filter(([, q]) => q >= 1) : [];

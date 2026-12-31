@@ -157,7 +157,7 @@ export function creerBarres(s: Session, commandes: Commandes, mode: () => ModeDe
     devis.montrer(d);
     // Le pinceau : quoi peindre, puis ce que ça donnerait.
     if (s.outil === 'terrain') bandeau.classList.toggle('refus', !s.pinceau.vide && !s.pinceau.apercu.possible);
-    const texte = s.outil === 'terrain' ? consignePinceau(s) : m && !s.trace.questions.length ? (m.genre === 'sol' ? consigneSol(s.brosse, s.trace.coins) : enSerie(m) && !s.placement && s.construire.entame ? 'Touche une autre place, ou Terminer.' : consigne(m, s.trace.coins)) : !m && !s.tiroir && !s.construire.retouche && d?.duree ? `${d.nom} : ${d.duree}.` : '';
+    const texte = s.nommer.consigne() ?? (s.outil === 'terrain' ? consignePinceau(s) : m && !s.trace.questions.length ? (m.genre === 'sol' ? consigneSol(s.brosse, s.trace.coins) : enSerie(m) && !s.placement && s.construire.entame ? 'Touche une autre place, ou Terminer.' : consigne(m, s.trace.coins)) : !m && !s.tiroir && !s.construire.retouche && d?.duree ? `${d.nom} : ${d.duree}.` : '');
     // En traçant, le temps qu'il faut remplace la consigne, lue au premier coin.
     texteConsigne.textContent = insecables(selonMode(d && m?.genre === 'mur' && d.duree ? `${d.nom} : ${d.duree}.` : texte, mode()) + (d && m?.genre === 'plan' && d.duree ? ` ${d.duree[0]!.toUpperCase()}${d.duree.slice(1)}.` : ''));
     texteConsigne.hidden = !texteConsigne.textContent;

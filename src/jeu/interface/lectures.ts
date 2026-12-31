@@ -313,3 +313,32 @@ export const logerFamille = sure('logerFamille', S.logerFamille, REFUS);
 export const nommerFamille = sure('nommerFamille', S.nommerFamille, REFUS);
 export const appelerFamille = sure('appelerFamille', S.appelerFamille, REFUS);
 export { CHIEN, EQUIPEMENTS_CHASSE, FICHES_GIBIER, type IdEquipement, type OffreDeChasse, type VueChasse, type VueEquipement, type VueGibier } from '../../simulation';
+
+// ───────────── Les lieux que l'on nomme ─────────────
+export const nomDuBatiment = sure('nomDuBatiment', S.nomDuBatiment, 'Maison');
+export const nomDuLieu = sure('nomDuLieu', S.nomDuLieu, 'Ce lieu');
+export const nomSurPlace = sure('nomSurPlace', S.nomSurPlace, 'Ce lieu');
+export const sorteDuLieu = sure('sorteDuLieu', S.sorteDuLieu, 'Ce lieu');
+export const nomDonne = sure('nomDonne', S.nomDonne, undefined);
+export const leLieu = sure('leLieu', S.leLieu, 'ce lieu');
+export const aCeLieu = sure('aCeLieu', S.aCeLieu, '');
+export const lieuxDe = sure('lieuxDe', S.lieuxDe, new Map());
+export const lieuDe = sure('lieuDe', S.lieuDe, undefined);
+export const habitants = sure('habitants', S.habitants, undefined);
+export const pancarteDuLieu = sure('pancarteDuLieu', S.pancarteDuLieu, undefined);
+export const lieuDeLaPancarte = sure('lieuDeLaPancarte', S.lieuDeLaPancarte, undefined);
+export const lieuxPossibles = sure('lieuxPossibles', S.lieuxPossibles, []);
+export const aPorteeDuLieu = sure('aPorteeDuLieu', S.aPorteeDuLieu, true);
+export const essayerNom = sure('essayerNom', S.essayerNom, { nom: '' });
+export const nomsPerdus = sure('nomsPerdus', S.nomsPerdus, []);
+export const nomsReunis = sure('nomsReunis', S.nomsReunis, []);
+export const nommerLieu = sure('nommerLieu', S.nommerLieu, REFUS);
+export const rattacherPancarte = sure('rattacherPancarte', S.rattacherPancarte, REFUS);
+export const cleDeLeurMaison = sure('cleDeLeurMaison', S.cleDeLeurMaison, null);
+export const peutSeNommer = sure('peutSeNommer', S.peutSeNommer, false);
+export const offrirPancartes = sure('offrirPancartes', S.offrirPancartes, REFUS);
+/** Un geste n'échoue jamais pour un numéro : au pire, on garde son résultat tel quel. */
+export const suivreNumeros: typeof S.suivreNumeros = (avant, apres) => sure('suivreNumeros', S.suivreNumeros, apres)(avant, apres);
+/** Ni pour un nom que l'on oublie, ou que « Annuler » rend. */
+export const oublierNoms: typeof S.oublierNoms = (avant, apres) => sure('oublierNoms', S.oublierNoms, apres)(avant, apres);
+export const rendreNoms: typeof S.rendreNoms = (avant, apres, cible) => sure('rendreNoms', S.rendreNoms, apres)(avant, apres, cible);

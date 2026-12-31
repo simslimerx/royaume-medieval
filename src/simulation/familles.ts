@@ -40,6 +40,8 @@ import { PAR_MINUTE, ageDe, etapeDeLeurMaison, gensDesFamilles, longueurDe, surL
 import { aUnePorte, batiDe, coutCase, pointCase } from './grille';
 import { lire } from './lecture';
 import { MINUTES_JOUR, type Monde, grille, mettre, parEtat, retirer } from './monde';
+import { LETTRES } from './donnees/noms-lieux';
+import { cleMaison, nomDonne, pancarteDuLieu, recopier } from './noms-lieux';
 import { type ResultatTache, commander } from './taches';
 import { eauLaPlusProche, estCreusee } from './terre';
 import { trouverEntree } from './visites';
@@ -634,16 +636,28 @@ export const logerFamille = (recu: EtatJeu, id: string, maisonId: string, vendre
     if (!parti) return { raison: PARTIS };
     if (vendre) m.sim.pieces += comptant;
     changer(m, partir({ ...parti, chemins }, [...chemin, entree], 'emmenage', m.sim.pas));
+    // Seules les familles déjà logées quand les pancartes sont arrivées en reçoivent une (`offrirPancartes`).
+    m.sim.lieux = { ...m.sim.lieux, offertes: true };
     return { avis: vendre ? `Les ${f.nom} t’achètent cette maison : ${direVente(prix, comptant)}` : `Les ${f.nom} vont vivre dans cette maison.` };
   });
+/** Le lieu où ils vivent (`noms-lieux.ts`) ; null : ils n'ont pas encore de maison. */
+export const cleDeLeurMaison = (f: Pick<Famille, 'terre' | 'maison'>): string | null => (f.terre?.facon === 'maison' ? (f.terre.maisonId === undefined ? null : cleMaison(f.terre.maisonId)) : f.maison ? cleMaison(f.maison.id) : null);
+/** Leur nom ne se change que si leur maison a sa pancarte (décision 10) ; sans elle, il se lit, et c'est tout. */
+export const peutSeNommer = (etat: EtatJeu, f: Pick<Famille, 'terre' | 'maison'>): boolean => { const cle = cleDeLeurMaison(f); return cle !== null && pancarteDuLieu(etat, cle) !== undefined; };
 /** Un autre nom, si le joueur le veut. */
 export const nommerFamille = (recu: EtatJeu, id: string, nom: string): ResultatTache =>
   commander(recu, (m) => {
     const f = trouver(m, id);
-    const net = nom.replace(/\s+/g, ' ').trim().replace(/^les\s+/i, '').slice(0, 20);
+    const net = nom.replace(/\s+/g, ' ').trim().replace(/^les\s+/i, '').slice(0, LETTRES.famille);
     if (!f) return { raison: PARTIS };
     if (!net) return { raison: 'Il faut un nom.' };
-    changer(m, { ...f, nom: net, ...(f.exterieurs && { exterieurs: f.exterieurs.map((x) => (x.texte === undefined ? x : { ...x, texte: `Les ${net}` })) }) });
+    const cle = cleDeLeurMaison(f);
+    const pancarte = cle === null ? undefined : pancarteDuLieu(m.etat, cle);
+    if (!peutSeNommer(m.etat, f)) return { raison: 'Pose d’abord une pancarte devant leur maison.' };
+    // La chronique parle d'eux sous le nom qu'ils avaient ce jour-là.
+    changer(m, { ...f, nom: net, ...(f.terre && { arrives: f.arrives ?? f.nom }) });
+    // Leur pancarte dit leur nom, sauf si leur maison en a un à elle, ou si l'on y a écrit autre chose.
+    if (pancarte !== undefined && nomDonne(m.etat, cle!) === undefined) recopier(m, pancarte, `Les ${f.nom}`, `Les ${net}`);
     return undefined;
   });
 

@@ -160,7 +160,7 @@ describe('la bulle des boutons du bas', () => {
     p.toucher('Argent');
     expect(lignes(p)[0]!.textContent).toBe('Commerce');
     nomDePage(p)!.click();
-    expect(lignes(p).map((x) => x.textContent)).toEqual(['Réserves', 'Outils', 'Bêtes', 'Chasse', 'Maisons']);
+    expect(lignes(p).map((x) => x.textContent)).toEqual(['Réserves', 'Outils', 'Bêtes', 'Chasse', 'Maisons', 'Lieux']);
     expect(lignes(p).filter((x) => x.getAttribute('aria-current') === 'page').map((x) => x.textContent)).toEqual(['Réserves']);
     expect(bas(p, 'Gens').getAttribute('aria-expanded')).toBe('false');
     p.toucher('Bêtes');

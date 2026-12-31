@@ -1084,6 +1084,22 @@ Tout tient dans `simulation.triche` (`triche-etat.ts`), facultatif. **Absent** :
 - `toutRemplir(etat)` : une fois, lui, ses gens et ses bêtes.
 - **La marque** (`fois`, `avant`) : `direTriche(simulation)` donne « Triche utilisée 3 fois », montré dans Royaume, Mon rang, sans aucun effet. Compte chaque don, chaque « Tout remplir » et chaque effet que l'on allume ; ni l'ouverture du menu, ni l'extinction, ni un simple changement d'allure. Une partie d'avant ce compte, où un effet est réglé : « Triche utilisée », sans nombre (`avant`).
 
+## Les lieux que l'on nomme : pas de pancarte, pas de nom
+
+Une maison, une halle, un atelier seul dehors (`ATELIERS_DEHORS`), un enclos, un champ, une zone commune (`noms-lieux.ts`). La règle porte sur les lieux, jamais sur les gens : une famille garde toujours son nom. Tout tient dans `simulation.lieux`, facultatif ; **absent**, la partie est la même qu'avant.
+
+- **Une seule fonction dit un nom**, à prendre pour toute phrase nouvelle ; la clé : `cleMaison(id)` (halles comprises), `objet/<id>`, `enclos/<id>`, `champ/<id>`, `zone/<id>`.
+  - `nomDuLieu(etat, cle)` : dans une liste, « La Grande Halle » ou « Halle 2 ». `nomSurPlace` : sur le lieu lui-même, sans numéro, « Halle ». `sorteDuLieu` : ce que c'est, avec son numéro. `nomDonne` : le nom écrit par le joueur, ou undefined.
+  - Au milieu d'une phrase : `leLieu` (« la Grande Halle », « la halle 2 »), `aCeLieu` (« Range la pierre » + « à la Grande Halle », l'espace compris), `leBatiment(etat, maisonId)`. Jamais `.toLowerCase()` sur un nom.
+- **Le nom est rangé avec le lien de la pancarte** (`lieux.pancartes[id]`), et ne vaut que tant qu'elle est debout et à portée (`ecartAuLieu`) : l'ôter efface le nom **pour de bon** (`oublierNoms`, à chaque geste validé) : ni une neuve ni la même, ramenée, ne le rend, et la partie enregistrée ne le garde pas. Seul « Annuler » rend les deux, d'après l'historique (`rendreNoms`). `pancarteDuLieu`, `lieuDeLaPancarte`, `lieuxPossibles` (elle est à portée de plusieurs, et l'on n'a pas répondu), `rattacherPancarte`, `nommerLieu`, `essayerNom` (« 2 » si le nom est pris).
+- **Aucune perte silencieuse.** `nomsPerdus(avant, apres)` : la pancarte ôtée ou éloignée, le lieu démoli, couvert par une halle, absorbé par un enclos voisin. `nomsReunis` : deux champs peints l'un contre l'autre. L'interface pose alors sa question (`../jeu/interface/nommer.ts`) ; enlever un champ, un enclos, une zone le dit dans la leur (`avecSonNom`). Un geste nouveau qui passe par `Partie.valider` est couvert ; une commande nouvelle, non.
+- **Un mur ôté n'est pas une maison disparue.** Elle devient une enceinte, sous le même identifiant : son nom dort (`Liens.dort`) tant que sa pancarte reste là, et revient avec le mur.
+- **Sur la carte, rien sans pancarte** (`../jeu/interface/lieux.ts`, `avecLieu`) : le petit menu d'un lieu n'a alors ni titre, ni renseignements, ni « Détails ». Ce que le joueur doit savoir pour ne rien perdre passe donc par une alerte ou par une ligne du menu, jamais par l'en-tête seul.
+- **Les numéros** ne s'écrivent que le jour où un lieu s'en va (`suivreNumeros`) : les autres gardent le leur, et le sien ne resservira pas.
+- **Les anciennes parties** : `offrirPancartes`, à l'ouverture, une seule fois (`lieux.offertes`). Une famille logée chez le joueur, un enclos qui avait un nom reçoivent une pancarte, qui ne rend rien si on l'enlève.
+- **Un atelier nouveau, posé dehors** : l'ajouter à `ATELIERS_DEHORS` (`donnees/noms-lieux.ts`), avec « ce four ». Une sorte de lieu nouvelle : `lieuxDe`, `ecartAuLieu`, puis `contoursDuLieu` et `cibleDuLieu` (`../jeu/interface/lieux.ts`).
+- Une ferme de chaque sorte, pour les essais : `src/jeu/banc/lieux.ts` ; à l'écran : `--vue=lieux`.
+
 ## Un arbre planté grandit
 
 Seulement ceux que le joueur met en terre : `Fait.plante` retient l'instant (minutes du calendrier) où le chantier s'achève. **Absent : adulte**, donc rien ne change pour les arbres du pays, ceux d'avant et ceux de l'Atelier. `VERSION_ETAT` ne bouge pas ; une version qui ne connaît pas le champ le perd et montre l'arbre adulte.

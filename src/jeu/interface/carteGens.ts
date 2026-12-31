@@ -1,5 +1,6 @@
 import { indiquerSuite } from './defilement';
 import type { Peintre } from '../../catalogue/peintre';
+import { ignorerLeClicDuDoigtLeve } from './construire/rebond';
 import { bouton, h } from './dom';
 import { icone } from './icones';
 import { insecables, nouer } from './mode';
@@ -26,6 +27,8 @@ export interface VueCarte {
   portrait: { cle: string; dessiner: () => Element };
   /** « i » : absent, pas de bouton ; sinon, ouvert ou non. */
   details?: boolean;
+  /** Le nom se touche (la plume) : on l'écrit là. Absent : il se lit, et c'est tout. */
+  nommer?: { dit: string; ouvert: boolean; faire: () => void } | undefined;
   corps: () => (HTMLElement | null)[];
 }
 
@@ -98,8 +101,12 @@ export interface CarteGens {
   /** La question dans son cadre : elle se laisse lire avant qu'on y réponde. */
   question(q: QuestionCarte, non: () => void, oui: () => void): HTMLElement;
 }
-export function creerCarteGens(classe: string, peintre: Peintre, o: { fermer: () => void; details?: () => void }): CarteGens {
+export function creerCarteGens(classe: string, peintre: Peintre, o: { fermer: () => void; details?: () => void; /** Entre le nom et le corps : les champs où l'on écrit. */ champs?: HTMLElement }): CarteGens {
   const [image, nom, sous] = [h('span', 'image-gens'), h('b', ''), h('span', '')];
+  const nomPlume = h('span', '');
+  let toucherNom = (): void => {};
+  const plume = nommer(bouton('titre-lieu', () => toucherNom(), nomPlume, icone('plume')), 'nom', 'Changer leur nom');
+  plume.hidden = true;
   const infos = nommer(bouton('infos-gens', () => o.details?.(), iconeRoyaume('savoir')), 'infos', 'En savoir plus');
   // Pas de croix : on touche à côté, Échap, ou le retour du téléphone. La voix, elle, garde un bouton.
   const fermer = nommer(bouton('voix-r fermer-voix', () => o.fermer()), 'fermer', 'Fermer');
@@ -108,9 +115,11 @@ export function creerCarteGens(classe: string, peintre: Peintre, o: { fermer: ()
   // Sur un très petit écran, il reste peu de place à côté : toucher le portrait la ferme aussi. Pas le nom : on l'écrira là.
   const ferme = h('div', 'portrait-tete', image);
   ferme.addEventListener('click', () => o.fermer());
-  const element = h('div', `carte-gens ${classe}`, h('div', 'tete-gens', ferme, h('p', '', nom, sous), infos), corps, fermer);
+  const element = h('div', `carte-gens ${classe}`, h('div', 'tete-gens', ferme, h('p', '', nom, plume, sous), infos), o.champs ?? null, corps, fermer);
   element.hidden = true;
   element.setAttribute('role', 'dialog');
+  // Elle paraît souvent sous le doigt qui l'appelle : le même toucher ne doit pas tomber sur le portrait, qui la refermerait.
+  const parait = ignorerLeClicDuDoigtLeve(element);
   let [vu, vuImage, prochain, heure, appui] = ['', '', 0, 0, false];
   /** La question à l'écran, depuis quand, et si elle vient d'être redessinée. */
   let [posee, depuis, encore] = ['', 0, false];
@@ -127,14 +136,20 @@ export function creerCarteGens(classe: string, peintre: Peintre, o: { fermer: ()
     },
     suivre(maintenant, la, lire) {
       heure = maintenant;
-      if (element.hidden === la) { element.hidden = !la; vuImage = posee = ''; refaire(true); }
+      if (element.hidden === la) { if (la) parait(); element.hidden = !la; vuImage = posee = ''; refaire(true); }
       if (!la || maintenant < prochain || appui) return;
       prochain = maintenant + 500;
       const v = lire();
       if (!v) return o.fermer();
       if (v.cle === vu) return;
       vu = v.cle;
-      nom.textContent = insecables(v.nom);
+      nom.textContent = nomPlume.textContent = insecables(v.nom);
+      [nom.hidden, plume.hidden] = [!!v.nommer, !v.nommer];
+      if (v.nommer) {
+        toucherNom = v.nommer.faire;
+        plume.setAttribute('aria-label', insecables(v.nommer.dit));
+        plume.setAttribute('aria-expanded', String(v.nommer.ouvert));
+      }
       sous.textContent = nouer(v.sous);
       element.setAttribute('aria-label', insecables(v.dit ? `${v.nom}. ${v.dit}` : v.nom));
       infos.hidden = v.details === undefined;

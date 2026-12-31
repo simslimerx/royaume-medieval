@@ -7,7 +7,7 @@ import type { Marque } from '../contrat';
 import type { Action } from './actions';
 import { COMMUN } from './construire/sections';
 import {
-  type ResultatTache, type TriParcelle, type TriZone, type VueFamille, type VueLaissee, creerZoneCommune, donnerVivres, familleEn, gens, installerFamille, laisseeEn, lireCommuns, lireFamilles, lireLaissees, logerFamille, maisonsDesFamilles, maisonsVides, racheterMaison, refusLogement,
+  type ResultatTache, type TriParcelle, type TriZone, type VueFamille, type VueLaissee, cleDeLeurMaison, creerZoneCommune, donnerVivres, familleEn, gens, installerFamille, laisseeEn, lireCommuns, lireFamilles, lireLaissees, logerFamille, maisonsDesFamilles, maisonsVides, peutSeNommer, racheterMaison, refusLogement,
   refuserAide, offrirCadeau, refuserFamille, renvoyerFamille, repondreBras, repondreEmprunt, reparerLeurToit, trierParcelle, trierZone, venteMaison,
 } from './lectures';
 import type { GesteOutil } from './outils/types';
@@ -80,12 +80,25 @@ export class Familles {
     if (!this.la) return null;
     return maisonsDesFamilles(this.etat).find((h) => h.pieces.some((q) => contient(q.contour.map((c) => versMonde(h, c)), p)))?.id ?? null;
   }
+  /** On écrit leur nom et celui de leur maison, dans leur carte (`nomsFamille.ts`). */
+  noms = false;
+  private brute(id: string) { return this.etat.simulation?.familles?.familles.find((f) => f.id === id); }
+  /** Le lieu où ils vivent, comme on le nomme ; null : pas encore de maison. */
+  cleMaison(id: string): string | null { const f = this.brute(id); return f ? cleDeLeurMaison(f) : null; }
+  /** Pas de pancarte sur leur maison, pas de « Nommer ». */
+  nommable(id: string): boolean { const f = this.brute(id); return !!f && peutSeNommer(this.etat, f); }
+  nommer(id: string): void { this.ouvrir(id); this.noms = this.nommable(id); }
+  basculerNoms(): void { this.noms = !this.noms; this.question = null; }
+  /** « Poser une pancarte », devant leur maison ; puis son petit menu s'ouvre sur le champ. */
+  poserPancarte(id: string): void { const cle = this.cleMaison(id); this.fermer(); if (cle !== null) this.s.nommer.planter(cle); }
+
   ouvrir(id: string, details = false): void {
     if (!this.lire(id) && !this.lireLaissee(id)) return;
     this.suivi = null;
     this.question = null;
     this.s.maFamille.fermer();
     this.carte = { id, details };
+    this.noms = false;
     const qui = this.s.ancre && this.passantSous(this.s.ancre);
     this.clique = qui?.famille === id ? qui.id : null;
     this.s.tiroir = null;
@@ -97,6 +110,7 @@ export class Familles {
   fermer(): void {
     if (!this.carte) return;
     this.carte = null;
+    this.noms = false;
     this.question = null;
     this.s.version++;
   }

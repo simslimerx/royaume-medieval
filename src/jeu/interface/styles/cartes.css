@@ -11,6 +11,8 @@
 .image-gens > .icone { width: 22px; height: 22px; }
 .tete-gens p { flex: 1; min-width: 0; padding: 7px 0; }
 .tete-gens p > b { display: block; font: 700 16px/1.15 var(--serif); color: var(--titre); overflow-wrap: anywhere; }
+.tete-gens p > b[hidden] { display: none; }
+.tete-gens .titre-lieu { font-size: 16px; }
 .tete-gens p > span { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.2; }
 /* 44 pixels pour le doigt ; la case sombre du « i » ouvert, plus petite à l'œil. */
 .carte-gens .tete-gens > button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; }

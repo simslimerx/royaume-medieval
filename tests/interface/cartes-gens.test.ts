@@ -34,8 +34,7 @@ type Quoi = 'famille' | 'rencontre';
 function ouvrir(e: EtatJeu, quoi: Quoi, id: string) {
   const { s } = telephone(e);
   s.changerOutil('agir');
-  const nommes: string[] = [];
-  const carte = quoi === 'famille' ? creerCarteFamille(s, peintre, { nommer: (x) => void nommes.push(x) }) : creerCarteRencontre(s, peintre);
+  const carte = quoi === 'famille' ? creerCarteFamille(s, peintre) : creerCarteRencontre(s, peintre);
   (quoi === 'famille' ? s.familles : s.maFamille).ouvrir(id);
   let t = 0;
   const suivre = (): void => carte.suivre((t += 1000));
@@ -43,9 +42,9 @@ function ouvrir(e: EtatJeu, quoi: Quoi, id: string) {
   const racine = carte.element as unknown as FauxElement;
   const cle = (c: string): FauxElement | undefined => racine.tous().find((x) => x.dataset['cle'] === c);
   return {
-    s, nommes, racine, cle, suivre, carte, texte: () => dire(racine),
+    s, racine, cle, suivre, carte, texte: () => dire(racine),
     voix: () => racine.getAttribute('aria-label')!.replace(/[\u00a0\u202f]/g, ' '),
-    cles: () => racine.tous().filter((x) => x.balise === 'button' && !x.hidden && !['infos', 'fermer'].includes(x.dataset['cle']!)).map((x) => x.dataset['cle']),
+    cles: () => racine.tous().filter((x) => x.balise === 'button' && !x.hidden && !!x.dataset['cle'] && !['infos', 'fermer', 'nom'].includes(x.dataset['cle']!)).map((x) => x.dataset['cle']),
     toucher(c: string, attendre = true) { const b = cle(c); if (!b || b.disabled) throw new Error(`rien à toucher : ${c}`); b.click(); if (attendre) suivre(); },
   };
 }
@@ -58,12 +57,10 @@ describe('une famille', () => {
   it('sans demande : le bonheur, quatre cases, quatre boutons ; la phrase entière reste à la voix', () => {
     const e = chezEux();
     const c = ouvrir(e, 'famille', premiere(e).id);
-    expect(c.texte()).toMatch(/^Les \S+ \S+, \d+ âmes? Contents .+ \d+ (Riche|Aisée?|Modeste|Pauvre)\S* \S+ j( \+)? Vivres \d+ m² Louée .+ Donner Suivre Toit Nommer$/);
+    expect(c.texte()).toMatch(/^Les \S+ \S+, \d+ âmes? Contents .+ \d+ (Riche|Aisée?|Modeste|Pauvre)\S* \S+ j( \+)? Vivres \d+ m² Louée .+ Donner Suivre Toit Nommer Leur maison Sans nom$/);
     expect(c.cles()).toEqual(['donner', 'suivre', 'toit', 'nommer']);
     expect(c.texte()).not.toMatch(/Ils vivent chez eux|loyer se porte/);
     expect(c.voix()).toMatch(/Ils vivent chez eux\./);
-    c.toucher('nommer');
-    expect(c.nommes).toEqual([premiere(e).id]);
     c.toucher('toit');
     expect(c.cle('toit')!.getAttribute('aria-label')).toBe('Fermer leur toit');
     expect(c.cle('fermer')!.getAttribute('aria-label')).toBe('Fermer');
@@ -131,7 +128,7 @@ describe('une famille', () => {
   it('ils bâtissent : l’avancement et sa jauge, trois cases, ni Donner ni Toit', () => {
     const e = jusqua(village0(), (x) => familles(x).some((f) => f.etape === 'bati' && !!f.chantier && f.chantier.fait > 20), 24 * 20);
     const c = ouvrir(e, 'famille', premiere(e).id);
-    expect(c.texte()).toMatch(/ \d+ sur 10, \d+ jours? \d+ \S+ \d+ m² Louée .+ Suivre Nommer$/);
+    expect(c.texte()).toMatch(/ \d+ sur 10, \d+ jours? \d+ \S+ \d+ m² Louée .+ Suivre Nommer Leur maison Sans nom$/);
     expect(c.voix()).toMatch(/elle sera finie dans/);
     expect(c.cles()).toEqual(['suivre', 'nommer']);
   });

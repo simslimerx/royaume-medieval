@@ -8,6 +8,8 @@ export type ModeEtiquettes = 'auto' | 'toujours' | 'jamais';
 
 /** Zoom (px CSS par mètre) entre lesquels l'étiquette apparaît : pleine un peu après 28. */
 const APPROCHE = [25, 31] as const;
+/** Le nom d'un lieu se lit de plus loin : il aide à se repérer. */
+const APPROCHE_NOM = [7, 9.5] as const;
 /** Une étiquette prend sa place à partir de `ENTREE`, et ne la rend qu'en dessous de `SORTIE`. */
 const ENTREE = 0.12;
 const SORTIE = 0.02;
@@ -25,6 +27,9 @@ const ECART = 4;
 export const DESSOUS = -1;
 /** Ordre dans lequel on essaie les places. */
 const PLACES = [0, 1, 2, DESSOUS] as const;
+/** Le nom d'un lieu : au-dessus, dessous, d'un côté, de l'autre, puis plus haut ; sinon il se cache. */
+export const [A_DROITE, A_GAUCHE] = [-2, -3];
+const PLACES_NOM = [0, DESSOUS, A_DROITE, A_GAUCHE, 1, 2] as const;
 /** Le pied ne descend pas dans l'arrondi des coins. */
 const COIN = 13;
 
@@ -44,10 +49,12 @@ export interface Etiquette {
   y: number;
   haut: number;
   choisie: boolean;
+  /** Le nom d'un lieu, en Regarder : il se voit de plus loin, et cherche une place tout autour de sa pancarte. */
+  nom?: boolean;
   /** Prend part au rangement. */
   active: boolean;
   placee: boolean;
-  /** 0 : juste au-dessus ; 1, 2 : plus haut ; `DESSOUS` : sous la pancarte, quand le haut de l'écran manque. */
+  /** 0 : juste au-dessus ; 1, 2 : plus haut ; `DESSOUS` : sous la pancarte ; `A_DROITE`, `A_GAUCHE` : au-dessus, tout d'un côté. */
   etage: number;
   /** Où le pied touche le cadre (px CSS), pour rester en face de la pancarte. */
   pied: number;
@@ -69,10 +76,11 @@ const rampe = (v: number, a: number, b: number): number => {
 };
 
 /** Opacité voulue selon le zoom : continue, donc sans clignotement possible autour du seuil. */
-export function opaciteZoom(mode: ModeEtiquettes, choisie: boolean, echelle: number): number {
+export function opaciteZoom(mode: ModeEtiquettes, choisie: boolean, echelle: number, nom = false): number {
   if (mode === 'jamais') return 0;
   if (mode === 'toujours' || choisie) return 1;
-  return rampe(echelle, ...APPROCHE);
+  const [de, a] = nom ? APPROCHE_NOM : APPROCHE;
+  return rampe(echelle, de, a);
 }
 
 /** Coupe un texte en `lignes` lignes au plus, de `max` de large au plus ; ce qui dépasse finit par des points de suspension. */
@@ -130,10 +138,10 @@ const poser = (e: Etiquette, v: VueEtiquettes, etage: number, jeu = 0): boolean 
   const { l, h } = e.mesure;
   const { marges: m } = v;
   e.etage = etage;
-  e.gauche = Math.max(m.gauche, Math.min(v.largeur - m.droite - l, e.px - l / 2));
+  e.gauche = Math.max(m.gauche, Math.min(v.largeur - m.droite - l, etage === A_DROITE ? e.px - COIN : etage === A_GAUCHE ? e.px - l + COIN : e.px - l / 2));
   e.pied = Math.max(e.gauche + COIN, Math.min(e.gauche + l - COIN, e.px));
   const bord = e.haut * v.echelle + ECART + PIED;
-  e.sommet = etage === DESSOUS ? e.py + bord : e.py - bord - h - etage * (INTERLIGNE + 2 * MARGE_Y + PIED + ECART);
+  e.sommet = etage === DESSOUS ? e.py + bord : e.py - bord - h - Math.max(0, etage) * (INTERLIGNE + 2 * MARGE_Y + PIED + ECART);
   return etage === DESSOUS ? e.sommet + h <= v.hauteur - m.bas - jeu : e.sommet >= m.haut + jeu;
 };
 
@@ -155,7 +163,7 @@ export function rangerEtiquettes(liste: Etiquette[], v: VueEtiquettes, mode: Mod
     e.px = v.largeur / 2 + (e.x - v.cx) * v.echelle;
     e.py = v.hauteur / 2 + (e.y - v.cy) * v.echelle;
     e.distance = Math.hypot(e.px - v.largeur / 2, e.py - v.hauteur / 2);
-    e.opacite = opaciteZoom(mode, e.choisie, v.echelle);
+    e.opacite = opaciteZoom(mode, e.choisie, v.echelle, e.nom);
     // Une pancarte cachée par une barre, ou hors de l'écran, n'a pas de bulle. L'objet choisi garde un peu de marge.
     const g = e.choisie ? 24 : e.active ? 4 : -4;
     const { marges: m } = v;
@@ -181,9 +189,10 @@ export function rangerEtiquettes(liste: Etiquette[], v: VueEtiquettes, mode: Mod
     e.placee = false;
     if (e.active) {
       // D'abord là où elle est ; sinon l'étage libre le plus bas. Une nouvelle venue exige un peu plus de place.
-      for (let n = deja ? -1 : 0; n < PLACES.length && !e.placee; n++) {
+      const places = e.nom ? PLACES_NOM : PLACES;
+      for (let n = deja ? -1 : 0; n < places.length && !e.placee; n++) {
         const garde = n < 0;
-        let libre = poser(e, v, garde ? ancien : PLACES[n]!, garde ? 0 : 6);
+        let libre = poser(e, v, garde ? ancien : places[n]!, garde ? 0 : 6);
         for (let k = 0; k < i && libre; k++) if (liste[k]!.placee && seGenent(e, liste[k]!, garde ? 0 : ECART)) libre = false;
         e.placee = libre;
       }

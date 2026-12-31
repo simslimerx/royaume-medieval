@@ -42,9 +42,9 @@ import { ESSAIS } from './ajouts';
 import { creerCarteFile } from './carteFile';
 import { creerCarteFamille } from './carteFamille';
 import { creerCarteRencontre } from './carteRencontre';
+import { creerQuestionLieu } from './questionLieu';
 import { creerQuestionTerrain } from './questionCarte';
 import { estDeFamille } from '../../simulation';
-import { nommerFamille } from './lectures';
 import { barreOutil } from './actions';
 import { menerVers } from './construire/aFaire';
 import { creerPetitMenu } from './construire/petitMenu';
@@ -234,6 +234,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   };
   const ouvrirRoyaume = (onglet?: EcranRoyaume, sujet?: SujetGens): void => {
     if (!s.surLaCarte) return;
+    s.nommer.oublier();
     if (pageRoyaume && !pageRoyaume.element.hidden) return fermerRoyaume();
     bande?.basculer(false);
     s.arreterGeste();
@@ -270,6 +271,17 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       poser(type) {
         fermerRoyaume();
         s.placer({ genre: 'exterieur', type, modele: 0 });
+      },
+      planter(cle) {
+        fermerRoyaume();
+        s.nommer.planter(cle);
+      },
+      regarder(cle, ou) {
+        fermerRoyaume();
+        s.changerOutil('regarder');
+        voir(ou);
+        const b = s.nommer.cadre(cle);
+        if (b) s.camera.approcher(b, ECHELLE_VOIR);
       },
       versMarchand() {
         fermerRoyaume();
@@ -482,11 +494,10 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     s.montrerFile(false);
     voir(ou);
   } });
-  const carteFamille = creerCarteFamille(s, peintre, { nommer(id, nom) {
-    void demander(racine, 'Le nom de cette famille', 'Il se lit sur leur pancarte.', [{ valeur: '', texte: 'Annuler' }, { valeur: 'oui', texte: 'Garder', principal: true }], { saisie: nom, longueur: 20 }).then((v) => { if (v) s.recolte.appliquer(nommerFamille(s.partie.etat, id, v)); });
-  } });
+  const carteFamille = creerCarteFamille(s, peintre);
   const carteRencontre = creerCarteRencontre(s, peintre);
   const questionTerrain = creerQuestionTerrain(s);
+  const questionLieu = creerQuestionLieu(s);
   const ordres = creerOrdres(s);
   barres.annonces.prepend(ordres.element);
   // Fermer le tiroir de Construire, c'est retourner agir ; un réglage, revenir à ce que l'on faisait.
@@ -535,7 +546,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   if (premiersPas) canvas.addEventListener('pointerdown', premiersPas.replier);
 
   const calque = creerCalque(s, mouvementReduit);
-  racine.append(canvas, calque.element, barres.haut, ...(ficheCiel ? [ficheCiel.element] : []), ...(vie ? [vie.rangee] : []), barres.annonces, ...(bande ? [bande.tiroir] : []), invite, petitMenu.element, bas, diagnostic, ecriture.element, carteFile.element, carteFamille.element, questionTerrain.element, carteRencontre.element, rouleau.element);
+  racine.append(canvas, calque.element, barres.haut, ...(ficheCiel ? [ficheCiel.element] : []), ...(vie ? [vie.rangee] : []), barres.annonces, ...(bande ? [bande.tiroir] : []), invite, petitMenu.element, bas, diagnostic, ecriture.element, carteFile.element, carteFamille.element, questionTerrain.element, questionLieu.element, carteRencontre.element, rouleau.element);
   etiqueterTout(racine, detecteur.mode);
 
   const moteur = creerMoteur(canvas);
@@ -842,6 +853,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     carteRencontre.suivre(performance.now());
     aCote();
     questionTerrain.suivre();
+    questionLieu.suivre();
     petitMenu.suivre();
     ligne.suivre();
     if (s.tiroir === 'construire') contenus.get('construire')?.rafraichir();

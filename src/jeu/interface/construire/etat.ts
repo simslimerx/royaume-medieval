@@ -55,7 +55,7 @@ export class Construire {
   infos: string | null = null;
   retouche: Retouche | null = null;
   /** « Demander Oui » dans le petit menu : un geste sans retour attend sa réponse. */
-  question: { titre: string; texte: string; faire(): void } | null = null;
+  question: { titre: string; texte: string; faire(): void; /** Le nom que « Oui » fera perdre, déjà dit dans `texte` (`Nommer.perte`) : on ne le redemande pas. */ perte?: string } | null = null;
   /** La même encore : on y renonce. */
   demander(q: NonNullable<Construire['question']>): void {
     this.question = this.question?.titre === q.titre ? null : q;
@@ -64,8 +64,13 @@ export class Construire {
   repondre(): void {
     const q = this.question;
     this.question = null;
-    q?.faire();
+    if (q) this.s.nommer.accepter(q.perte ?? null, q.faire);
     this.s.version++;
+  }
+  /** On touche une chose, sans rien tenir ni régler : c'est là que son petit menu se montre. */
+  get menuOuvert(): boolean {
+    const { s } = this;
+    return !s.visite && s.outil !== 'terrain' && !s.main && !s.tiroir && !this.retouche && !s.ecriture && !s.geste && !s.trace.questions.length && !!(s.selection.cible || s.nature || s.solChoisi || s.champChoisi);
   }
   /** Entrée, au clavier : le bouton rouge de la liste ouverte. Fourni par le tiroir ; faux s'il n'y a rien à presser. */
   presser: () => boolean = () => false;
@@ -365,6 +370,9 @@ export class Construire {
   }
   /** « Bâtir » : la première est commandée. Ce qui se pose en série reste en main, et chaque toucher en pose une autre ; « Terminer » clôt le tout. */
   poser(batir: () => boolean): void {
+    this.s.nommer.avec(() => this.commander(batir));
+  }
+  private commander(batir: () => boolean): void {
     const { s, depuis, pris } = this;
     const copie = s.main?.genre === 'copie';
     if (!batir()) return;
@@ -376,7 +384,7 @@ export class Construire {
     // La copie est là, choisie : son petit menu suit.
     if (copie) return this.finir();
     // Une pancarte s'écrit tout de suite ; sa liste revient quand le texte est fini.
-    if (s.ecriture) {
+    if (s.ecriture || s.nommer.question) {
       this.finir();
       this.apresTexte = () => this.rendre(depuis, pris);
       return;
@@ -388,6 +396,8 @@ export class Construire {
     const { s, debut, depuis, pris, retouche } = this;
     // « Touche Bâtir pour le remettre » : il n'y a plus rien à bâtir. Un refus, lui, reste à lire.
     if (retouche === 'rebatir' && s.message?.ton === 'info') s.message = null;
+    // La pancarte d'un lieu, prise en Agir : on y revient.
+    if (s.nommer.renoncer()) return;
     if (s.placement) return s.placement.main.genre === 'copie' ? this.rendreCopie(s.placement.main.de) : this.rendre();
     const cible = retouche ? this.retouchee : null;
     s.arreterGeste();
@@ -410,8 +420,11 @@ export class Construire {
   terminer(): void {
     const { s, depuis } = this;
     s.arreterGeste();
+    // Une seule question à la fois : « Retirer ce tracé ? » n'a plus cours.
+    this.retrait = null;
     // On ne prend jamais que le prix que l'on a montré.
     if (this.prixPerime()) return;
+    if (s.nommer.perdraitTrace(() => this.terminer())) return;
     if (this.entame) this.noter(depuis);
     // « Touche Bâtir », « Tracé de 6 m »… : c'est fait.
     if (s.partie.enTrace) s.nouvelleAction();

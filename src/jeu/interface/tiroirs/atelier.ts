@@ -3,10 +3,11 @@ import type { IdRessource } from '../../../donnees/ressources';
 import { nombre, quantiteEnClair } from '../../../economie';
 import { type ChoseVue, type MatiereVue, type OuvrageVue, type QuiVue, type SuiteVue, type VueAtelier, PAR_CHOSE, assezPour, commander, dOuVient, direCommande, direSortie, encorePossible, lireAtelier, lireGarde, oublierSuite, petit, presser as prioriser, reglerGarde, renoncer } from '../atelier';
 import { fautDemander } from '../demander';
+import { creerChampNom } from '../champNom';
 import { bouton, h } from '../dom';
 import { icone } from '../icones';
 import { entreeDehors, entreeMeuble } from '../meubler/rubriques';
-import { allerA, gens, menerFournee, reglerAtelier } from '../lectures';
+import { allerA, gens, lieuDe, menerFournee, nomDonne, pancarteDuLieu, reglerAtelier } from '../lectures';
 import { insecables, nouer } from '../mode';
 import { imageRessource, portrait } from '../royaume/images';
 import { type BoutonStandard, creerStandard } from '../royaume/standard';
@@ -30,7 +31,14 @@ type Idee = keyof typeof IDEES;
 /** `ranger` : ouvre Construire sur les rangements. */
 export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void): Contenu & { suivre(maintenant: number): void } {
   const [tete, corps] = [h('header', 'tete-atelier'), h('div', 'corps-atelier')];
-  const element = h('div', 'atelier std-r hors-r', tete, corps);
+  // Un atelier dehors est un lieu : son nom s'écrit ici, à la place du reste, comme dans les petits menus (`champNom.ts`).
+  let avis = '';
+  const champ = creerChampNom(s, {
+    change: (dit) => { avis = dit; peindre(true); }, garder: (cle, texte) => { if (s.nommer.garder(cle, texte)) peindre(true); }, fermer: () => { s.nommer.edition = null; peindre(true); },
+    // La fenêtre seule monte au-dessus du clavier : la page mesure la barre du bas, qui ne doit pas bouger (`application.ts`, `placeBarre`).
+    carte: () => element.closest?.<HTMLElement>('.tiroir') ?? null,
+  });
+  const element = h('div', 'atelier std-r hors-r', tete, corps, champ.element);
   const std = creerStandard({ peindre: () => peindre(true), voir: () => () => {} });
   const { plis } = std;
   /** Ce que l'on montre, ce qui est à l'écran, combien on en veut, la matière dont on parle. */
@@ -192,9 +200,33 @@ export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void):
       ...v.sections.map(({ titre, choses }) => h('section', '', h('h2', '', titre), cadre(...choses.flatMap(ligne)))),
       v.sections.length ? null : h('section', '', cadre(h('div', 'ligne-r', h('p', '', h('b', '', 'Rien pour le moment'), h('span', 'doux', insecables('Ce qu’on y fait attend un niveau plus haut')))))),
       cadre(interrupteur(v)),
+      poserPancarte(v),
       h('div', 'pied-atelier', std.bouton({ texte: 'Aller', cle: 'aller', dit: 'Aller à côté : il s’y rend, puis reprend ce qu’il faisait', clair: true, faire: () => void faire(allerA(etat(), v.ou), 'Il y va.') }),
         std.bouton({ texte: 'Modifier', cle: 'modifier', dit: 'Modifier : ouvrir Construire', clair: true, faire: () => { s.nouvelleAction(); s.modifier(s.camera.versEcran(v.ou)); } })),
     ];
+  }
+  /** La clé de ce lieu ; null : dans une maison, c'est elle que l'on nomme. */
+  const lieu = (v: VueAtelier): string | null => { const cle = `objet/${v.objetId}`; return lieuDe(etat(), cle) ? cle : null; };
+  const aPancarte = (cle: string): boolean => pancarteDuLieu(etat(), cle) !== undefined || nomDonne(etat(), cle) !== undefined;
+  /** Pas de pancarte, pas de nom : la même ligne que dans la carte d'une famille. */
+  function poserPancarte(v: VueAtelier): HTMLElement | null {
+    const cle = lieu(v);
+    if (cle === null || aPancarte(cle)) return null;
+    const b = bouton('poser-famille cadre-r', () => { s.ouvrir(null); s.nommer.planter(cle); }, icone('pancarte'), h('span', '', h('b', '', 'Poser une pancarte'), h('small', '', 'Pour nommer cet atelier')), h('span', 'suite-cran'));
+    b.dataset.cle = 'pancarte';
+    b.setAttribute('aria-label', 'Poser une pancarte, pour nommer cet atelier');
+    return b;
+  }
+  /** Avec sa pancarte, son titre se touche (la plume) ; nommé, ce que c'est se lit dessous. */
+  function titre(v: VueAtelier): HTMLElement[] {
+    const cle = lieu(v);
+    if (cle === null || !aPancarte(cle)) return [h('h2', '', v.nom)];
+    const nom = nomDonne(etat(), cle);
+    const b = bouton('titre-lieu', () => { s.nommer.basculer(cle); avis = ''; peindre(true); }, h('span', '', insecables(nom ?? v.nom)), icone('plume'));
+    b.dataset.cle = 'nom';
+    b.setAttribute('aria-label', `${nom ?? v.nom}. ${nom === undefined ? 'Lui donner un nom' : 'Changer son nom'}`);
+    b.setAttribute('aria-expanded', String(s.nommer.edition?.cle === cle));
+    return [h('h2', '', b), ...(nom === undefined ? [] : [h('p', '', v.nom)])];
   }
   function interrupteur(v: VueAtelier): HTMLElement {
     const { nom, actif } = v.seul ?? { nom: '', actif: false };
@@ -218,8 +250,12 @@ export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void):
   function peindre(force = false): void {
     const c = s.recolte.atelier;
     vue = c === null ? null : lireAtelier(etat(), c);
-    if (!vue) return;
+    if (c !== id && id && s.nommer.edition?.cle === `objet/${id}`) s.nommer.edition = null;
+    if (!vue) { id = ''; return champ.montrer(null, ''); }
     const v = vue;
+    const cle0 = lieu(v);
+    const ecrit = cle0 !== null && aPancarte(cle0) && s.nommer.edition?.cle === cle0;
+    if (!ecrit) avis = '';
     if (id !== v.objetId) {
       [id, combien, parle, vu, teteVue] = [v.objetId, 1, null, '', ''];
       plis.refermer();
@@ -227,15 +263,18 @@ export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void):
       images.clear();
       element.parentElement?.scrollTo?.({ top: 0 });
     }
-    contenu.titre = v.nom;
-    const t = JSON.stringify([v.nom, v.dit]);
+    corps.hidden = ecrit;
+    champ.montrer(ecrit ? cle0 : null, avis);
+    const nom = cle0 === null ? undefined : nomDonne(etat(), cle0);
+    contenu.titre = nom ?? v.nom;
+    const t = JSON.stringify([v.nom, v.dit, nom, cle0 !== null && aPancarte(cle0), ecrit]);
     if (t !== teteVue) {
       teteVue = t;
       const e = entreeDehors(v.type) ?? entreeMeuble(v.type);
-      tete.replaceChildren(e ? image(`tete/${v.type}`, () => vignette(peintre, e)) : idee('travail', 'nul-atelier'), h('div', '', h('h2', '', v.nom), h('p', 'infos-atelier', info('artisan', v.dit))));
+      tete.replaceChildren(e ? image(`tete/${v.type}`, () => vignette(peintre, e)) : idee('travail', 'nul-atelier'), h('div', '', ...titre(v), h('p', 'infos-atelier', info('artisan', v.dit))));
     }
     const ouverte = v.sections.flatMap((x) => x.choses).find((x) => x.recette === plis.choisi(SEUL));
-    const cle = JSON.stringify([v, ouverte && lireGarde(etat(), v, ouverte)]);
+    const cle = JSON.stringify([v, ouverte && lireGarde(etat(), v, ouverte), cle0 !== null && aPancarte(cle0), ecrit, avis]);
     if (cle === vu && !force) return;
     vu = cle;
     if (ouverte) combien = Math.max(1, Math.min(combien, encorePossible(v, ouverte.recette)));

@@ -33,8 +33,6 @@ export function creerPetitMenu(s: Session): PetitMenuVue {
   let vu = '';
   let place = '';
 
-  /** On touche une chose, sans rien tenir ni régler : c'est là qu'il se montre. */
-  const montrable = (): boolean => !s.visite && s.outil !== 'terrain' && !s.main && !s.tiroir && !k.retouche && !s.ecriture && !s.geste && !s.trace.questions.length && !!(s.selection.cible || s.nature || s.solChoisi || s.champChoisi);
   function ancre(): Boite {
     const { camera } = s;
     const { partie: p, ici } = s.selection;
@@ -63,7 +61,7 @@ export function creerPetitMenu(s: Session): PetitMenuVue {
     const b = marquer(bouton(`case-m${a.danger ? ' oter-k' : ''}`, () => {
       s.arreterGeste();
       // L'état a pu changer depuis que la case est là : on prend l'action du moment.
-      petitMenu(s)?.actions.find((x) => x.id === a.id)?.faire();
+      s.nommer.avec(() => petitMenu(s)?.actions.find((x) => x.id === a.id)?.faire());
       s.version++;
     }, icone(a.icone), h('b', '', a.libelle)), a.commande ?? (a.id === 'ecrire' ? 'valider' : a.id), a.libelle);
     b.dataset.cle = a.id;
@@ -72,14 +70,14 @@ export function creerPetitMenu(s: Session): PetitMenuVue {
   return {
     element,
     suivre() {
-      const m = montrable() ? petitMenu(s) : null;
+      const m = k.menuOuvert ? petitMenu(s) : null;
       if (!m) {
         if (!element.hidden) element.hidden = true;
         vu = place = '';
         k.question = null;
         return;
       }
-      const cle = JSON.stringify([m.titre, m.sous, !!m.details, m.actions.map((a) => [a.id, a.libelle]), k.question?.titre]);
+      const cle = JSON.stringify([m.titre, m.sous, !!m.details, m.actions.map((a) => [a.id, a.libelle]), k.question?.titre, k.question?.texte]);
       if (cle !== vu) {
         const garde = cleTenue(element);
         vu = cle;

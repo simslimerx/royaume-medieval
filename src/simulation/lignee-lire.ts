@@ -345,7 +345,7 @@ export const lireChronique = parEtat((recu: EtatJeu): VueChronique | null => {
   }
   for (const p of s.personnes) if (p.contrat) l.push({ sujet: 'personne', pas: p.contrat.depuis, texte: `${p.nom} entre à ${mene(p.contrat.depuis) === null ? 'ton service' : 'son service'}.`, qui: [p.id] });
   for (const x of s.lignee?.livre ?? []) l.push({ pas: x.pas, sujet: SUJETS[x.quoi], texte: dire(x, mene(x.pas), sexeDans(s, x)), qui: x.qui ?? [] });
-  for (const f of s.familles?.familles ?? []) if (f.terre) v.push({ sujet: 'personne', pas: f.terre.depuis, texte: `Les ${f.nom} s’installent : ${METIERS[f.metier].nom}.` });
+  for (const f of s.familles?.familles ?? []) if (f.terre) v.push({ sujet: 'personne', pas: f.terre.depuis, texte: `Les ${f.arrives ?? f.nom} s’installent : ${METIERS[f.metier].nom}.` });
   for (const x of s.familles?.laissees ?? []) v.push({ sujet: 'maison', pas: x.depuis, texte: `Les ${x.de} s’en vont. Leur maison reste vide.` });
   v.push(...regrouper(s.lignee?.village ?? [], jourDe));
   const ranger = (t: typeof l): LigneChronique[] => t.sort((a, b) => a.pas - b.pas).map((x) => { const j = jourDe(x.pas); return { an: Math.floor(j / JOURS_ANNEE) + 1, jour: (j % JOURS_ANNEE) + 1, texte: x.texte, sujet: x.sujet, qui: x.qui ?? [] }; });

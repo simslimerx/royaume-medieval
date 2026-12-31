@@ -15,6 +15,13 @@
 .tete-atelier { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 9px; margin: 0 -12px; padding: 12px 12px 8px; border-bottom: 1px solid var(--trait); background: var(--fond); }
 #jeu .tete-atelier > :is(canvas, .nul-atelier) { margin: 0; padding: 0; flex: none; width: 34px; height: 34px; border-radius: 9px; }
 .tete-atelier > div { flex: 1; min-width: 0; }
+/* Un atelier dehors, avec sa pancarte : son titre se touche. */
+#jeu .tete-atelier .titre-lieu { font-size: 17px; }
+.corps-atelier[hidden] { display: none; }
+#jeu .atelier > .champ-nom { padding-inline: 0; }
+/* On écrit son nom : l'en-tête et le champ, rien à faire défiler ; la fenêtre les montre toujours en entier. */
+@media (orientation: portrait) { #jeu[data-tiroir='atelier'] .tiroir:has(.champ-nom:not([hidden])) { max-height: none; } }
+#jeu .corps-atelier > .poser-famille { margin-top: 8px; border: 1px solid var(--trait); }
 #jeu .tete-atelier h2 { margin: 0; font-size: 17px; line-height: 1.15; }
 .tete-atelier p { margin-top: 1px; font-size: 12.5px; line-height: 1.25; color: var(--encre-douce); }
 .nul-atelier { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border: 1.5px dashed var(--trait); border-radius: 7px; color: var(--encre-douce); }

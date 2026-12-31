@@ -115,6 +115,7 @@ export * from './facades/sentiers';
 export * from './facades/elevage';
 export * from './facades/chasse';
 export * from './facades/entrepots';
+export * from './facades/noms-lieux';
 export { groupeDe, lireChasse, lireGibier, prisesDuGibier, scenesDeChasse } from './lectures';
 export * from './facades/meteo';
 export * from './facades/roles';

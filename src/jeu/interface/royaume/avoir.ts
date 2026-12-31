@@ -1,9 +1,8 @@
 import { TOITS } from '../../../donnees/materiaux';
 import { estHalle } from '../../../modele';
 import type { EtatJeu } from '../../contrat';
-import { type DetailAvoir, type FamilleAvoir, ELEVAGE, avoirDe, detaillerAvoir, estCouverte, familleDansMaison, lirePrets } from '../lectures';
+import { type DetailAvoir, type FamilleAvoir, ELEVAGE, avoirDe, detaillerAvoir, estCouverte, familleDansMaison, lirePrets, nomDuBatiment } from '../lectures';
 import { RUBRIQUES, rubriqueDe, sorteDehors, sorteDuMeuble } from '../meubler/rubriques';
-import { nomMaison } from './donnees';
 
 /** Ce que vaut chaque chose de l'avoir, une ligne chacune, pour la page « Rang ». Sans DOM : les montants viennent de `simulation/avoir.ts`. */
 export interface LigneAvoir { titre: string; sous?: string; /** En pièces entières ; les lignes font le total de la case. */ valeur: number }
@@ -34,13 +33,12 @@ function maisons(etat: EtatJeu, d: DetailAvoir): VueDetail {
   const gages = new Set([...(etat.simulation?.prets?.liste ?? []), ...(etat.simulation?.prets?.demandes ?? [])].flatMap((p) => p.gages.flatMap((g) => (g.genre === 'maison' ? [g.id] : []))));
   let murs = 0;
   const bati = d.maisons.flatMap((x): LigneAvoir[] => {
-    const i = etat.maisons.findIndex((h) => h.id === x.id);
-    const h = etat.maisons[i]!;
+    const h = etat.maisons.find((m) => m.id === x.id)!;
     if (!h.pieces.length) { murs += x.valeur; return []; }
     const n = h.pieces.filter((p) => !estHalle(h, p.id)).length;
     const famille = familleDansMaison(etat, h.id)?.nom;
     const etatDit = x.vendue ? 'vendue, reste à payer' : !estCouverte(etat, h) ? 'en chantier' : famille ? `les ${famille} y vivent` : gages.has(h.id) ? 'en garantie d’un prêt' : nomDuToit(h.toit);
-    return [{ titre: nomMaison(etat, i), sous: n ? `${compte(n, 'pièce')}, ${etatDit}` : enTete(etatDit), valeur: x.valeur }];
+    return [{ titre: nomDuBatiment(etat, h.id), sous: n ? `${compte(n, 'pièce')}, ${etatDit}` : enTete(etatDit), valeur: x.valeur }];
   });
   bati.push(...d.demeures.map((valeur, i): LigneAvoir => ({ titre: d.demeures.length > 1 ? `Demeure creusée ${i + 1}` : 'Demeure creusée', sous: 'Dans la montagne', valeur })));
   const triees = bati.length > MAISONS_MONTREES ? [...bati].sort((a, b) => b.valeur - a.valeur) : bati;

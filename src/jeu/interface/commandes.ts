@@ -57,8 +57,9 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
   /** Bouton de la barre contextuelle, s'il est là en ce moment. */
   const action = (id: string) => (): boolean => {
     s.arreterGeste();
-    const a = contexte(s).actions.find((x) => x.id === id);
-    a?.faire();
+    const lire = () => contexte(s).actions.find((x) => x.id === id);
+    const a = lire();
+    if (a) s.nommer.avec(() => lire()?.faire());
     s.version++;
     return !!a;
   };

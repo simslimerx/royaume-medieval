@@ -25,6 +25,7 @@ import type { EtatLignee, Vie } from './lignee-etat';
 import type { AEchelle, EtatEtages } from './etages-etat';
 import type { EtatSentiers } from './sentiers-etat';
 import type { Entrepot } from './entrepots-etat';
+import type { EtatLieux } from './noms-lieux-etat';
 import type { EtatMeteo } from './meteo-etat';
 import type { EtatRoles } from './roles-etat';
 
@@ -948,6 +949,8 @@ export interface Simulation {
   roles?: EtatRoles;
   /** Les quantités à garder, bâtiment par bâtiment (`entrepots-etat.ts`). Absent : aucune n'est réglée. */
   entrepots?: readonly Entrepot[] | undefined;
+  /** Les lieux : leurs numéros, une fois que l'un d'eux s'en est allé (`noms-lieux-etat.ts`). Absent : ils se lisent dans l'ordre des listes. */
+  lieux?: EtatLieux;
   /** RÉGLAGE (`activerSentiers`). Présent : les gens tracent des sentiers dans l'herbe. */
   sentiers?: EtatSentiers;
   /** RÉGLAGE (`activerMetiers`). Présent : les métiers du chapitre 4 aident, se comptent et se présentent. */

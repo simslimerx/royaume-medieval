@@ -1,6 +1,8 @@
 import type { Peintre } from '../../catalogue/peintre';
 import { bouton, h } from './dom';
 import { icone } from './icones';
+import { creerChampNom } from './champNom';
+import { nomDonne } from './lectures';
 import { nouer } from './mode';
 import { enCase, lireMateriau } from './materiaux';
 import { type Cran, type Ecrit, RESTE } from './roulette';
@@ -17,9 +19,14 @@ const LEGENDE = SAISONS.map(([s, lettre], i) => [s, lettre, ['printemps', 'été
 export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLElement; suivre(): void } {
   const r = s.roulette;
   const titre = h('b', '');
+  // Un lieu qui a sa pancarte : son titre se touche, et l'on écrit son nom.
+  const [nomTitre, plume] = [h('span', ''), icone('plume')];
+  const boutonTitre = bouton('titre-lieu', () => r.nommer(), nomTitre, plume);
+  boutonTitre.setAttribute('aria-label', 'Lui donner un nom');
+  const champ = creerChampNom(s, { change: (avis) => r.dire(avis), garder: (cle, v) => { if (s.nommer.garder(cle, v)) { r.relire(); boutonTitre.focus({ preventScroll: true }); } }, fermer: () => r.fermer() });
   const dits = h('div', 'dits-crans');
   const [avant, boutons] = [h('div', 'boutons-crans'), h('div', 'boutons-crans')];
-  const tete = h('div', 'tete-roulette', avant, h('div', 'mots-tete', titre, dits), boutons);
+  const tete = h('div', 'tete-roulette', avant, h('div', 'mots-tete', titre, boutonTitre, dits), boutons);
   // Un chantier : ce qui est sur place, ce qui manque, et une autre raison qui le retient.
   const materiaux = h('div', 'cases-crans');
   const attente = h('p', '');
@@ -37,7 +44,7 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
   const quitter = bouton('fermer-voix', () => r.fermer());
   quitter.setAttribute('aria-label', 'Fermer');
   quitter.tabIndex = -1;
-  const element = h('div', 'roulette', tete, suite, fenetre, gestes, fil, quitter);
+  const element = h('div', 'roulette', tete, suite, fenetre, champ.element, gestes, fil, quitter);
   element.setAttribute('role', 'group');
   element.hidden = true;
   const crayon = h('canvas').getContext('2d');
@@ -76,6 +83,10 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
   element.addEventListener('contextmenu', (e) => e.preventDefault());
   const parait = ignorerLeClicDuDoigtLeve(element);
 
+  /** Sur un petit écran, le menu s'ouvre parfois sous le doigt qui le demande : en se levant, ce doigt-là ne choisit rien. */
+  let pose = false;
+  element.addEventListener('pointerdown', () => { pose = true; }, true);
+  element.addEventListener('click', (e) => { if (e.detail && !pose) e.stopPropagation(); }, true);
   const faire = (c: Cran): HTMLElement => {
     const nom = h('b', '');
     const sous = h('span', 'sous-cran');
@@ -84,7 +95,7 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
     const jauge = h('span', 'jauge-recolte', part);
     const image = c.culture ? imageCulture(peintre, c.culture) : c.dessin ? imageDe(peintre, c.dessin) : c.donne ? imageRessource(peintre, c.donne) : icone(c.icone);
     const dedans = c.ou === 'titre' ? [image] : c.ou === 'geste' ? [image, nom] : c.section ? [nom, note] : c.reste ? [nom, note, h('span', 'suite-cran')]
-      : [image, h('span', 'mots-cran', c.saisons || c.pastille ? h('span', 'nom-cran', nom, c.pastille ? h('em', 'pastille-cran', c.pastille) : null, c.saisons ? h('span', 'saisons-cran', ...SAISONS.filter(([s]) => c.saisons!.includes(s)).map(([s, lettre]) => h('i', s, lettre))) : null) : nom, sous, jauge), ...(c.vers ? [h('span', 'suite-cran')] : [])];
+      : [image, h('span', 'mots-cran', c.saisons || c.pastille ? h('span', 'nom-cran', nom, c.pastille ? h('em', 'pastille-cran', c.pastille) : null, c.saisons ? h('span', 'saisons-cran', ...SAISONS.filter(([s]) => c.saisons!.includes(s)).map(([s, lettre]) => h('i', s, lettre))) : null) : nom, sous, jauge), ...(c.vers || c.suite ? [h('span', 'suite-cran')] : [])];
     if (c.question) {
       const b = bouton('oui-cran', () => r.lancer(c.id), 'Oui');
       const boite = h('div', 'cran question-cran', nom, sous, b);
@@ -112,11 +123,20 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
       element.hidden = !r.ouverte;
       if (!r.ouverte) {
         signature = '';
+        pose = false;
         return;
       }
       const { place, crans, index } = r;
-      titre.textContent = nouer(r.titre);
-      for (const x of [element, liste]) x.setAttribute('aria-label', r.titre);
+      titre.textContent = nomTitre.textContent = nouer(r.titre);
+      const { edition, lieu, sansTete } = r;
+      [titre.hidden, boutonTitre.hidden, tete.hidden] = [!!lieu, !lieu, sansTete];
+      boutonTitre.setAttribute('aria-label', `${r.titre}. ${lieu && nomDonne(s.partie.etat, lieu.cle) !== undefined ? 'Changer son nom' : 'Lui donner un nom'}`);
+      boutonTitre.setAttribute('aria-expanded', String(!!edition));
+      // Même sans titre à l'écran, la voix sait quel menu c'est.
+      element.setAttribute('aria-label', sansTete ? `${r.titre}, petit menu` : r.titre);
+      liste.setAttribute('aria-label', r.titre);
+      champ.montrer(edition?.cle ?? null, r.avis);
+      fenetre.hidden = !!edition;
       const lu = JSON.stringify(r.dits);
       if (lu !== tetes) {
         tetes = lu;
@@ -173,7 +193,7 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
         x.dit.setAttribute('aria-label', c.question ? `Oui : ${c.bref} ${nouer(c.sous)}` : dit);
         if (!c.question) x.b.title = dit;
         x.b.dataset.sorte = c.sorte;
-        x.b.classList.toggle('vise', i === index);
+        x.b.classList.toggle('vise', i === index && !edition);
         x.b.classList.toggle('pale', !!c.pale);
         x.jauge.hidden = c.avancement === undefined || !!c.fine;
         x.part.style.width = `${Math.round((c.avancement ?? 0) * 100)}%`;
