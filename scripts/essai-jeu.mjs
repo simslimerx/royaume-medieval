@@ -2514,6 +2514,16 @@ async function mesurer() {
   await contexte.close();
 }
 
+/** Dans la page : du sol nu, sans rien qui réponde au doigt, à `loin` mètres au moins du personnage. */
+const SOL_NU = (loin) => {
+  const { session: s } = window.jeu;
+  const p = s.promeneur.ou();
+  for (let r = loin; r < loin + 6; r += 0.5) for (let a = 0; a < 6.3; a += 0.3) {
+    const q = { x: p.x + r * Math.cos(a), y: p.y + r * Math.sin(a) };
+    if (s.recolte.sol(q) && !s.recolte.sous(q, 30)) return q;
+  }
+  return null;
+};
 /** Une vraie partie neuve : dans les premières heures, chaque toucher du sol envoie le personnage, quoi qu'il fasse alors de lui-même. */
 async function debutant(vue) {
   const ordi = vue === 'ordinateur';
@@ -2534,16 +2544,9 @@ async function debutant(vue) {
   const vus = new Set();
   for (let i = 0; i < 8; i++) {
     // Une touffe de sol nu, à quelques pas de lui, au milieu de l'écran.
-    const nu = await lire(() => {
-      const { session: s } = window.jeu;
-      const p = s.promeneur.ou();
-      for (let r = 3; r < 9; r += 0.5) for (let a = 0; a < 6.3; a += 0.3) {
-        const q = { x: p.x + r * Math.cos(a), y: p.y + r * Math.sin(a) };
-        if (s.recolte.sol(q) && !s.recolte.sous(q, 30)) { s.camera.recadrer({ x0: q.x - 7, y0: q.y - 7, x1: q.x + 7, y1: q.y + 7 }, { marge: 0, anime: false }); return q; }
-      }
-      return null;
-    });
+    const nu = await lire(SOL_NU, 3);
     verifier(nu, 'du sol nu près de lui');
+    await lire((q) => window.jeu.session.camera.recadrer({ x0: q.x - 7, y0: q.y - 7, x1: q.x + 7, y1: q.y + 7 }, { marge: 0, anime: false }), nu);
     await attendre(200);
     const fait = await lire(() => { const { genre, cle } = window.jeu.session.partie.etat.simulation.personnes.find((p) => p.id === 'joueur').activite; return `${genre}/${cle ?? ''}`; });
     vus.add(fait);
@@ -2609,7 +2612,7 @@ async function personnage(vue) {
   // Ce pays a sept champs tracés : il en bêche un, le joueur l'a demandé. Un simple toucher ne l'en détourne pas ; la bulle dit le geste, et le geste l'envoie.
   await page.waitForFunction(() => window.jeu.session.promeneur.occupe, null, { timeout: 15000 });
   await autour(await ou());
-  const pres = await lire(() => { const { session: s } = window.jeu; const p = s.promeneur.ou(); for (let r = 3; r < 9; r += 0.5) for (let a = 0; a < 6.3; a += 0.3) { const q = { x: p.x + r * Math.cos(a), y: p.y + r * Math.sin(a) }; if (s.recolte.sol(q) && !s.recolte.sous(q, 30)) return q; } return null; });
+  const pres = await lire(SOL_NU, 3);
   await t.toucher(await m(pres.x, pres.y));
   verifier(!(await but()) && /(tiens le doigt|fais un clic droit) sur le sol/.test((await bulle()).replace(/\u00a0/g, ' ')), `occupé, un toucher ne le dérange pas, et le geste est dit (${await bulle()})`);
   await photo('occupe');
@@ -2624,7 +2627,7 @@ async function personnage(vue) {
   await autour(debut);
 
   // En Agir, il va où l'on touche ; le repère reste jusqu'à l'arrivée.
-  const cible = { x: Math.round(debut.x) + 3.5, y: Math.round(debut.y) + 5.5 };
+  const cible = await lire(SOL_NU, 4.5);
   await t.toucher(await m(cible.x, cible.y));
   const vers = await but();
   verifier(vers && ecart(vers, cible) < 2.5, `il part vers l’endroit touché (${JSON.stringify([debut, cible, vers])})`);
