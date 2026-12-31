@@ -252,7 +252,7 @@
 /* « Ce que je fais » : sous la pastille du personnage, dans le style du petit menu. */
 .carte-file { position: absolute; z-index: 3; left: calc(6px + env(safe-area-inset-left)); top: calc(94px + env(safe-area-inset-top)); display: flex; flex-direction: column; width: 236px; max-width: calc(100% - 12px); max-height: calc(100% - var(--bas, 68px) - 106px); border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); box-shadow: 0 4px 14px rgb(20 10 8 / 0.42); overflow: hidden; }
 .carte-file[hidden] { display: none; }
-.carte-file > .fermer { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 44px; height: 48px; }
+.carte-file > .fermer { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 44px; height: 44px; padding-bottom: 4px; box-sizing: border-box; }
 .carte-file > .fermer .icone { width: 17px; height: 17px; }
 .tete-bulle { flex: none; border-bottom: 1px solid var(--trait); }
 .moment-bulle { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 48px; padding: 6px 44px 6px 10px; box-sizing: border-box; background: color-mix(in srgb, var(--accent) 12%, transparent); text-align: left; }
@@ -262,6 +262,12 @@
 .mots-bulle { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .mots-bulle > b { display: block; font-size: 14px; font-weight: 600; line-height: 1.25; }
 .moment-bulle .mots-bulle > b { font: 700 15.5px/1.2 var(--serif); color: var(--titre); }
+/* Sur la carte, l'en-tête est serré (choix du créateur) : 40 pixels, un peu plus si l'explication prend deux lignes. Dans Royaume, il garde sa hauteur. */
+.carte-file .moment-bulle { gap: 7px; min-height: 40px; padding: 3px 34px 3px 9px; }
+.carte-file .moment-bulle .mots-bulle > b { font-size: 15px; line-height: 1.15; }
+.carte-file .moment-bulle .mots-bulle > em { line-height: 1.18; letter-spacing: -0.02em; }
+/* Très petit téléphone couché : deux lignes d'explication y tiennent sans défiler. */
+@media (orientation: landscape) and (max-height: 340px) { .carte-file .moment-bulle { padding-block: 0; } .carte-file .moment-bulle .mots-bulle > em { line-height: 1.05; } }
 .mots-bulle > em { display: block; font-size: 12.5px; font-style: normal; line-height: 1.25; color: var(--encre-douce); }
 .mots-bulle > em.manque { color: var(--accent); }
 .part-bulle { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-size: 12.5px; line-height: 16px; font-variant-numeric: tabular-nums; }
