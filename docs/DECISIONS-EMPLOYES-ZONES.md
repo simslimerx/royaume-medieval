@@ -20,6 +20,8 @@ Maquettes (privées, à lui) : « Les travaux des employés » et « Les zones e
 - **Le personnage du joueur est à part** : « Deux choses différentes. »
 - **Anciennes parties** : « Tout le monde tout de suite », avec un message clair à l'ouverture.
 
+- **Replanter**, une tâche de plus : un arbre pour chaque arbre coupé, « à la même endroit ou autour », jamais en ligne : « que ça soit un peu aléatoire ».
+
 ## Les outils
 
 - Chacun garde le sien et ne le prête pas. S'il lui en manque un, il le taille en bois : deux bûches, même parmi les 10 gardées ; s'il n'y en a pas, il part en ramasser. Un outil à la fois.
@@ -28,7 +30,9 @@ Maquettes (privées, à lui) : « Les travaux des employés » et « Les zones e
 
 ## Le transporteur
 
-Il remplit les coffres d'un atelier ; l'artisan prend d'abord dans les siens. Les commandes des gens au forgeron sont reportées (« On va attendre pour cette partie-là »).
+Il remplit les coffres d'un atelier ; l'artisan prend d'abord dans les siens. L'ordre de SA liste dit quel dépôt il remplit en premier (« Ah oui, parfait »). Il ne prend dans un autre dépôt que ce qui dépasse sa quantité à garder (règle d'aujourd'hui). Son idée, à confirmer : un dépôt « de transit », dont tout se répartit dans les autres.
+
+Les commandes des gens au forgeron sont reportées (« On va attendre pour cette partie-là »).
 
 ## À qui sont les choses
 
