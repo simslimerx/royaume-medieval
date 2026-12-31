@@ -14,11 +14,11 @@ import { estHalle, jourDe } from '../../../modele';
 import { meublesDeMaison, parIdentifiant } from '../../../modele/index-spatial';
 import type { Vec } from '../../../rendu/contrat';
 import type { Personne as Apparence } from '../../../rendu/personnages';
-import { type VueFilon, type VuePierre, jaugeDeSoif, lireEtages, lireFours, metierPour, BRUT_SANS_MINEUR, FILONS_MINE, METIERS_PIERRES, PIERRES, RECETTES_FOUR, ATELIERS, type Alerte, type Champ, type AReparer, type Filon, attelage, detenteur, deblais, filons, terrassements, type VueOutils, type VuePeche, type VueToit, aReparer, etatToit, outils, peche, type LieuReserves, type NiveauAlerte, type SePerd, culturesActives, ordonner, comptesDeLits, familleDansMaison, reserves as lieuxDeReserve, seGate, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, besoinsActifs, champs, chantiers, devisChantier, disponible, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, manqueEnTout, pieces, recolteActive, stocks, tachesMarquees } from '../lectures';
+import { type VueFilon, type VuePierre, jaugeDeSoif, lireEtages, lireFours, metierPour, nomDuBatiment, nomDuLieu, lieuDe, BRUT_SANS_MINEUR, FILONS_MINE, METIERS_PIERRES, PIERRES, RECETTES_FOUR, ATELIERS, type Alerte, type Champ, type AReparer, type Filon, attelage, detenteur, deblais, filons, terrassements, type VueOutils, type VuePeche, type VueToit, aReparer, etatToit, outils, peche, type LieuReserves, type NiveauAlerte, type SePerd, culturesActives, ordonner, comptesDeLits, familleDansMaison, reserves as lieuxDeReserve, seGate, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, besoinsActifs, champs, chantiers, devisChantier, disponible, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, manqueEnTout, pieces, recolteActive, stocks, tachesMarquees } from '../lectures';
 import type { EtatJeu } from '../../contrat';
 import { phaseDuChamp } from '../fiches';
 import { cran, lireFatigue } from '../fatigue';
-import { auFeminin, deLa } from '../vivres';
+import { auFeminin } from '../vivres';
 import { climatPour } from '../../../carte';
 import { texteJour } from '../barre';
 
@@ -324,17 +324,11 @@ export function nomDe(etat: EtatJeu, id: string): string {
   const meuble = parIdentifiant(etat.meubles).get(id);
   if (meuble) return MEUBLES[meuble.type]?.nom ?? 'Meuble';
   const type = parIdentifiant(etat.exterieurs).get(id)?.type ?? etat.traces.find((x) => x.id === id)?.type;
-  if (type) return ficheExterieur(type)?.nom ?? 'Ouvrage';
-  const h = etat.maisons.findIndex((x) => x.id === id);
-  return h < 0 ? 'Ouvrage' : nomMaison(etat, h);
+  // Un atelier seul dehors a son nom, ou son numéro.
+  if (type) return lieuDe(etat, `objet/${id}`) ? nomDuLieu(etat, `objet/${id}`) : (ficheExterieur(type)?.nom ?? 'Ouvrage');
+  const h = parIdentifiant(etat.maisons).get(id);
+  return !h ? 'Ouvrage' : h.pieces.length ? nomDuBatiment(etat, id) : 'Murs';
 }
-/** Les maisons n'ont pas de nom : on les compte quand il y en a plusieurs. */
-export function nomMaison(etat: EtatJeu, i: number): string {
-  const h = etat.maisons[i]!;
-  const nom = h.pieces.some((p) => !estHalle(h, p.id)) ? 'Maison' : h.pieces.length ? 'Halle' : 'Murs';
-  return etat.maisons.length > 1 ? `${nom} ${i + 1}` : nom;
-}
-
 function nomRangement(etat: EtatJeu, s: VueStock): string {
   if (s.baluchon) return 'Sac du départ';
   if (s.objetId !== undefined && s.objetId === etat.simulation?.caravane?.objetId) return 'Caravane';
@@ -373,7 +367,7 @@ const estLit = (type: string): boolean => MEUBLES[type]?.categorie === 'lit';
 const pluriel = (n: number, un: string, plusieurs = `${un}s`): string => `${nombre(n)} ${n > 1 ? plusieurs : un}`;
 
 function logementsDe(etat: EtatJeu, enCours: ReadonlyMap<string, VueChantier>): Logement[] {
-  const maisons = etat.maisons.flatMap((h, i): Logement[] => {
+  const maisons = etat.maisons.flatMap((h): Logement[] => {
     if (!h.pieces.some((p) => !estHalle(h, p.id))) return [];
     const lits = meublesDeMaison(etat, h.id).filter((m) => estLit(m.type));
     const prets = estCouverte(etat, h) ? lits.filter((m) => estFait(etat, m.id)).length : 0;
@@ -382,7 +376,7 @@ function logementsDe(etat: EtatJeu, enCours: ReadonlyMap<string, VueChantier>): 
     const detail = c ? `En chantier : ${c.nom.toLowerCase()}` : prets ? pluriel(prets, 'lit') : lits.length ? 'Son lit n’est pas encore fait' : 'Aucun lit';
     const toit = c ? null : etatToit(etat, h.id);
     const reparer = toit && aReparer(etat).find((r) => r.maisonId === h.id);
-    return [{ id: h.id, nom: nomMaison(etat, i), ...(toit && { toit }), ...(reparer && { reparer }), detail, genre: 'maison', ...(famille && { famille }), couchages: famille ? 0 : prets, poses: famille ? 0 : lits.length, ou: { x: h.x, y: h.y }, ...(c && { etape: c.nom, avancement: cran(c.avancement) }) }];
+    return [{ id: h.id, nom: nomDuBatiment(etat, h.id), ...(toit && { toit }), ...(reparer && { reparer }), detail, genre: 'maison', ...(famille && { famille }), couchages: famille ? 0 : prets, poses: famille ? 0 : lits.length, ou: { x: h.x, y: h.y }, ...(c && { etape: c.nom, avancement: cran(c.avancement) }) }];
   });
   const abris = etat.exterieurs.filter((x) => Object.hasOwn(ABRIS, x.type)).map((x): Logement => {
     const c = enCours.get(x.id);
@@ -396,7 +390,7 @@ const etouffe = (c: Champ): boolean => c.phase === 'pousse' && c.herbes >= CHAMP
 /** Il pousse, et rien ne le menace ni ne l'étouffe : il n'y a rien à y faire ni à en savoir, que le jour où il sera mûr. */
 const tranquille = (c: Champ): boolean => c.phase === 'pousse' && !c.perdu && !etouffe(c);
 function ouvrageDuChamp(etat: EtatJeu, c: Champ): Ouvrage {
-  const nom = c.exterieurId === undefined ? `Champ ${culturesActives(etat) ? deLa(c.nom) : c.culture === 'ble' ? 'de blé' : 'de légumes'}` : nomDe(etat, c.exterieurId);
+  const nom = c.exterieurId === undefined ? nomDuLieu(etat, `champ/${c.id}`) : nomDe(etat, c.exterieurId);
   const phase = phaseDuChamp(c).texte;
   const avancement = c.phase === 'pousse' ? c.croissance : c.travail?.avancement;
   return { id: c.id, nom, detail: [etouffe(c) && 'L’herbe l’étouffe : à désherber', phase, moissonDe(etat, c)?.court].filter(Boolean).join('. '), ou: { x: c.x, y: c.y }, ...(avancement !== undefined && { avancement: cran(avancement) }), ...(c.raison && { raison: c.raison }) };
@@ -417,11 +411,11 @@ export function champsDuJour(etat: EtatJeu, dites: readonly Pick<Alerte, 'id'>[]
   };
 }
 /** Un toit au-dessus de rien où dormir. */
-const hallesDe = (etat: EtatJeu): VueRoyaume['halles'] => etat.maisons.flatMap((h, i) => {
+const hallesDe = (etat: EtatJeu): VueRoyaume['halles'] => etat.maisons.flatMap((h) => {
   if (!h.pieces.length || h.pieces.some((p) => !estHalle(h, p.id))) return [];
   const reparer = aReparer(etat).find((r) => r.maisonId === h.id && r.presse);
   const toit = reparer && etatToit(etat, h.id);
-  return toit ? [{ id: h.id, nom: nomMaison(etat, i), toit, reparer }] : [];
+  return toit ? [{ id: h.id, nom: nomDuBatiment(etat, h.id), toit, reparer }] : [];
 });
 const betesDe = (etat: EtatJeu): VueRoyaume['betes'] => [...basseCour(etat), ...attelees(etat)];
 function attelees(etat: EtatJeu): VueRoyaume['betes'] {

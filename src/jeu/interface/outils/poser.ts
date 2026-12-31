@@ -80,6 +80,9 @@ function essai(s: Session, base: EtatJeu, m: Posable, p: Vec): Essai | null {
       // La roue du moulin se tourne toute seule vers l'eau, si elle est à portée.
       const eau = versLEau(base, m.type, p, angle, (point, a) => refuserCreux(base, poserExterieur(base, { type: m.type, modele: m.modele, point, angle: a })).ok);
       const r = poserExterieur(base, { type: m.type, modele: m.modele, point: eau?.point ?? p, angle: eau?.angle ?? angle });
+      // La pancarte d'un lieu, posée depuis son petit menu : trop loin de lui, elle ne se pose pas.
+      const loin = r.ok ? s.nommer.refus(base, m.type, p) : null;
+      if (loin) return { r: { ok: false, raison: loin }, fantomes };
       return { r: m.type === 'moulin_eau' && r.ok ? { ...r, avis: eau ? ROUE.oui : ROUE.non } : r, fantomes };
     }
     case 'ouverture':

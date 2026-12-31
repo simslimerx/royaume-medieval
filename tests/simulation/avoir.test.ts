@@ -1,3 +1,4 @@
+import { CHEFS_D_OEUVRE } from '../../src/donnees/recettes';
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { MURS, SOLS, TOITS } from '../../src/donnees/materiaux';
@@ -163,8 +164,8 @@ describe('la table des trente niveaux', () => {
     expect(oublies).toEqual([]);
     for (const [f, donnees] of [['mur', MURS], ['sol', SOLS], ['toit', TOITS], ['ouverture', OUVERTURES], ['finition', FINITIONS]] as const) expect(de(f).sort(), f).toEqual(Object.keys(donnees).sort());
   });
-  it('les meubles vont du niveau 1 au niveau 25, le reste jusqu’à 30', () => {
-    const n = Object.values(NIVEAUX_OBJETS.meuble).filter((o) => !o.attend).map((o) => o.niveau);
+  it('les meubles vont du niveau 1 au niveau 25, le reste et les chefs-d’œuvre d’orfèvre jusqu’à 30', () => {
+    const n = Object.entries(NIVEAUX_OBJETS.meuble).filter(([id, o]) => !o.attend && !(CHEFS_D_OEUVRE as readonly string[]).includes(id)).map(([, o]) => o.niveau);
     expect(new Set(n)).toEqual(new Set(Array.from({ length: 25 }, (_, i) => i + 1)));
     for (const l of Object.values(NIVEAUX_OBJETS)) for (const o of Object.values(l)) expect(Number.isInteger(o.niveau) && o.niveau >= 1 && o.niveau <= 30).toBe(true);
   });

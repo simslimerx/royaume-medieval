@@ -20,6 +20,7 @@ import { BABILLARD } from './donnees/vocations';
 import { aUnePorte } from './grille';
 import { journalierUtile, prendreLaCuisine, tenirMetiers, voisinsDe } from './metiers';
 import { type Monde, MINUTES_JOUR, nouvelId, remplacer, ajouterA, mettre } from './monde';
+import { toutRendre } from './habits';
 import { poserASol, rationsDe } from './stocks';
 import { reserver } from './designation';
 import { entrees } from './monde';
@@ -181,6 +182,8 @@ export function embaucher(m: Monde, p: Personne, salaire: number): string | null
 export function sEnAller(m: Monde, p: Personne, motif: string): Personne {
   for (const t of m.sim.taches.filter((x) => x.pour === p.id)) remplacer(m.sim.taches, reserver(t, undefined));
   for (const [r, q] of entrees(p.porte)) poserASol(m, r, q, p.x, p.y);
+  // Les habits et les bijoux que tu lui avais donnés sont à toi.
+  toutRendre(m, p.id, p);
   if (m.sim.avis) m.sim.avis = m.sim.avis.map((a) => (a.pris.includes(p.id) ? { ...a, pris: a.pris.filter((x) => x !== p.id) } : a));
   if (m.sim.intendants) m.sim.intendants = Object.fromEntries(Object.entries(m.sim.intendants).filter(([, id]) => id !== p.id));
   const { contrat: _contrat, consignesEnAttente: _attente, refus: _refus, lit: _lit, ...reste } = p;

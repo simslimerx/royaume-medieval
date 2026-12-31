@@ -74,11 +74,8 @@ export function creerBetes(o: Outils): Rubrique {
 
   // ── Les lieux
   interface Lieu { e: VueEnclos; nom: string }
-  /** Un numéro seulement quand il y en a plusieurs de la même sorte. */
-  function lieux(): Lieu[] {
-    const sortes = (elevage?.enclos ?? []).map((e) => ({ e, sorte: e.troupes.length && e.troupes.every((t) => volaille(t.espece)) ? 'Basse-cour' : 'Enclos' }));
-    return sortes.map(({ e, sorte }, i) => ({ e, nom: sortes.filter((x) => x.sorte === sorte).length > 1 ? `${sorte} ${sortes.slice(0, i + 1).filter((x) => x.sorte === sorte).length}` : sorte }));
-  }
+  /** Son nom, ou ce qu'il est, avec le même numéro que partout. */
+  const lieux = (): Lieu[] => (elevage?.enclos ?? []).map((e) => ({ e, nom: e.nom }));
   const nomDuPiquet = (): string => (menees?.betes.length ? 'Au piquet' : menees?.charrettes.length ? 'Charrette' : 'Brouette');
 
   function aFaire(): HTMLElement[] {

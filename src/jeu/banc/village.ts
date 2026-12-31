@@ -3,6 +3,7 @@ import * as M from '../../modele';
 import { constructible, sauvagesPres } from '../../modele/monde';
 import type { Famille } from '../../simulation';
 import * as S from '../../simulation';
+import { HABIT_DU_CRAN } from '../../simulation/donnees/habits';
 import { type P, avecSim, donner } from './ferme';
 import { type Domaine, domaine, familles, jusqua, quandIlsAttendent } from './domaine';
 
@@ -13,8 +14,11 @@ export const village = (e: EtatJeu): S.EtatVillage => e.simulation!.familles!.vi
 /** Change une famille installée, et son compte. */
 export const regler = (e: EtatJeu, compte: Partial<S.CompteFamille>, f: Partial<S.Famille> = {}, id?: string): EtatJeu =>
   avecSim(e, { familles: { ...e.simulation!.familles!, familles: familles(e).map((x) => (x.compte && (id === undefined || x.id === id) ? { ...x, ...f, compte: { ...x.compte, ...compte } } : x)) } });
-/** Paysan libre (rang 2) et plus, au niveau qu'il faut. */
-export const auRang = (e: EtatJeu, rang: number, niveau = rang * 5 - 4): EtatJeu => avecSim(e, { richesse: { ...e.simulation!.richesse!, rang, niveau } });
+/** Paysan libre (rang 2) et plus, au niveau qu'il faut, et dans l'habit de ce rang, comme à l'ouverture d'une partie déjà commencée. */
+export const auRang = (e: EtatJeu, rang: number, niveau = rang * 5 - 4): EtatJeu => {
+  const { richesse, roles } = e.simulation!;
+  return avecSim(e, { richesse: { ...richesse!, rang, niveau }, ...(roles?.tenue && { roles: { ...roles, habits: { ...roles.habits, [S.ID_JOUEUR]: HABIT_DU_CRAN[rang - 1]! } } }) });
+};
 /** Le même village, tant de jours plus tard ou plus tôt, sans rien y jouer : pour tomber dans une bonne année, ou dans une disette. */
 export function decaler(e: EtatJeu, jours: number): EtatJeu {
   const d = jours * 1440;

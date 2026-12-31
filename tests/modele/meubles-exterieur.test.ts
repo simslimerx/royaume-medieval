@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  changerExterieur, changerMeuble, changerTrace, creerTraceObjet, deplacerExterieur, deplacerMeuble, deplacerTrace, dupliquerExterieur, dupliquerMeuble, dupliquerTrace, lisserTrace,
+  type Chaine, avancerChaine, changerExterieur, changerMeuble, changerTrace, creerTraceObjet, deplacerExterieur, deplacerMeuble, deplacerTrace, dupliquerExterieur, dupliquerMeuble, dupliquerTrace, lisserTrace,
   pieceDuMeuble, poserExterieur, poserMeuble, poseMonde, supprimerExterieur, supprimerMeuble, supprimerTrace, tournerExterieur, tournerMaison, tournerMeuble } from '../../src/modele';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { distance } from '../../src/modele/geometrie';
@@ -163,6 +163,35 @@ describe('tracés', () => {
     expect(e.traces).toHaveLength(2);
     expect(ok(supprimerTrace(e, id)).etat.traces).toHaveLength(1);
     refus(changerTrace(e, id, { modele: 5 }));
+  });
+  it('une vigne ne se déplace pas ; elle se copie et s’arrache', () => {
+    const e = ok(creerTraceObjet(base(), { type: 'rang_vigne', points: [p(2, 12), p(8, 12)] })).etat;
+    const { id } = e.traces[0]!;
+    expect(refus(deplacerTrace(e, id, p(1, 1))).raison).toBe('Une vigne ne se déplace pas : arrache-la et replante-la.');
+    ok(dupliquerTrace(e, id));
+    expect(ok(supprimerTrace(e, id)).etat.traces).toEqual([]);
+  });
+  it('deux rangs de vigne ne partagent pas la même terre ; ils se croisent, se suivent et se longent à un mètre', () => {
+    const vigne = (e: EtatJeu, ...points: Vec[]) => creerTraceObjet(e, { type: 'rang_vigne', points });
+    const e = ok(vigne(base(), p(2, 12), p(8, 12))).etat;
+    const non = /Une vigne pousse déjà là/;
+    expect(refus(vigne(e, p(2, 12), p(8, 12))).raison).toMatch(non);
+    expect(refus(vigne(e, p(8, 12), p(2, 12))).raison).toMatch(non);
+    expect(refus(vigne(e, p(5, 12), p(11, 12))).raison).toMatch(non);
+    expect(refus(vigne(e, p(2, 12.3), p(8, 12.3))).raison).toMatch(non);
+    expect(refus(vigne(e, p(9, 14), p(2, 14), p(2, 14.3), p(9, 14.3))).raison).toMatch(non);
+    ok(vigne(e, p(2, 13), p(8, 13)));
+    ok(vigne(e, p(5, 10), p(5, 14)));
+    ok(vigne(e, p(8, 12), p(11, 12)));
+    ok(vigne(ok(supprimerTrace(e, e.traces[0]!.id)).etat, p(2, 12), p(8, 12)));
+    // Au doigt, trait par trait : retracer un morceau ou le milieu ne fait pas un second rang ; prolonger, si.
+    const trait = (de: Vec, a: Vec) => avancerChaine(e, { outil: { genre: 'trace', type: 'rang_vigne' }, points: [de] } as Chaine, a);
+    expect(refus(trait(p(2, 12), p(5, 12))).raison).toMatch(non);
+    expect(refus(trait(p(4, 12), p(6, 12))).raison).toMatch(non);
+    expect(refus(trait(p(8, 12), p(5, 12))).raison).toMatch(non);
+    ok(trait(p(8, 12), p(10, 12)));
+    // Une clôture, elle, peut toujours longer une vigne.
+    ok(cloture(e, p(2, 12.3), p(8, 12.3)));
   });
   it('ne traverse pas une maison, mais peut s’appuyer sur son mur', () => {
     const r = refus(cloture(base(), p(4, 0.5), p(4, 9)));

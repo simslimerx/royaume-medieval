@@ -24,6 +24,7 @@ import { TRAVAUX } from './donnees/travaux';
 import { attendLeBeau, foinAuSoleil, herbeMouillee, partDuFoin, pluieEnVue, rentrerVert } from './meteo';
 import { faitSec } from './eau';
 import type { Depart, EtatElevage, Enclos, Gardes, Pre, QuoiDeNeuf, Surplus, Troupe } from './elevage-etat';
+import { leLieu, nomDuLieu, reunirNoms } from './noms-lieux';
 import { MINUTES_JOUR, type Monde, changer, entrees, froideur, nouvelId, noter, quantite, remplacer, saisonLe } from './monde';
 import { chargesDeFumier } from './lots';
 import { devantLEtal } from './ordres';
@@ -184,6 +185,7 @@ function reunir(m: Monde): void {
     const { fumier: _fumier, tonte: _tonte, ...reste } = a;
     const fumier = Math.min(FUMIER.max, (a.fumier ?? 0) + (b.fumier ?? 0));
     changerEnclos(m, { ...reste, ...unAnPourTous(m, a, b, troupes), ...voulusEnsemble(a, b), pature: a.pature + b.pature, ...(fumier > 0 && { fumier }), attente: entrees(b.attente).reduce((c, [r, q]) => changer(c, r, q), a.attente) });
+    reunirNoms(m, `enclos/${a.id}`, `enclos/${b.id}`, b.surface > a.surface);
     ecrire(m, { enclos: etat(m).enclos.filter((x) => x.id !== b.id) });
     return reunir(m);
   }
@@ -937,7 +939,7 @@ function direDepart(m: Monde, e: Enclos, d: Depart): string {
   const ou = d.quoi === 'vente' ? `avec le marchand, pour ${l.reduce((k, [x, q]) => k + prixDeVente(x) * q, 0)} pièces` : l.every(([espece]) => deLEtable({ espece })) ? 'chez le boucher' : 'pour la cuisine';
   return `${d.jour > Math.floor(m.jour) ? 'Demain' : 'Aujourd’hui'}, ${direPartantes(e, d)} en trop ${n > 1 ? 'partent' : 'part'} ${ou}.`;
 }
-const nomDeLEnclos = (e: Enclos): string => e.nom ?? (e.troupes.length === 1 ? `l’enclos des ${ELEVAGE[e.troupes[0]!.espece].noms}` : 'l’enclos');
+const nomDeLEnclos = (m: Monde, e: Enclos): string => leLieu(m.etat, `enclos/${e.id}`);
 /** « Tes poules », « Tes bêtes ». */
 const tesBetes = (l: readonly Troupe[]): string => (l.length === 1 ? (l[0]!.adultes + petitsDe(l[0]!) > 1 ? `Tes ${ELEVAGE[l[0]!.espece].noms}` : `Ton ${ELEVAGE[l[0]!.espece].nom}`.replace(/^Ton (poule|vache|chèvre)/, 'Ta $1')) : 'Tes bêtes');
 /** Peut-on y entrer ? La clôture ouverte, oui. */
@@ -957,8 +959,8 @@ export function alertesElevage(m: Monde): Alerte[] {
     if (e.nouvelle && m.sim.pas - e.nouvelle.pas < NOUVELLE * 60) alerter(`betes_${e.nouvelle.quoi}`, e.nouvelle.quoi === 'renard' ? 'attention' : 'info', direNouvelle(e));
     if (!tetesDe(e)) continue;
     if (e.depart) alerter(`betes_depart:${e.depart.jour}`, 'attention', direDepart(m, e, e.depart));
-    if (!r.ferme) alerter('enclos_ouvert', 'attention', `La clôture de ${nomDeLEnclos(e)} est ouverte : ${lits(m, e) || etable(m, e) ? 'les bêtes restent près de leur abri' : 'les bêtes restent là, sans s’éloigner'}, et on peut toujours les nourrir. Répare-la : on n’y achète rien, et il n’y naît rien, tant qu’elle est ouverte.`);
-    if (!accessible(r)) alerter('enclos_sans_portail', 'attention', `Plus personne ne peut entrer dans ${nomDeLEnclos(e)} pour soigner les bêtes : pose un portail dans la clôture.`);
+    if (!r.ferme) alerter('enclos_ouvert', 'attention', `La clôture de ${nomDeLEnclos(m, e)} est ouverte : ${lits(m, e) || etable(m, e) ? 'les bêtes restent près de leur abri' : 'les bêtes restent là, sans s’éloigner'}, et on peut toujours les nourrir. Répare-la : on n’y achète rien, et il n’y naît rien, tant qu’elle est ouverte.`);
+    if (!accessible(r)) alerter('enclos_sans_portail', 'attention', `Plus personne ne peut entrer dans ${nomDeLEnclos(m, e)} pour soigner les bêtes : pose un portail dans la clôture.`);
     const traces = tracesDuRenard(m, e);
     if (traces !== null) {
       const oies = e.troupes.some((t) => t.espece === 'oie');
@@ -995,7 +997,7 @@ export function alertesElevage(m: Monde): Alerte[] {
     const jour = m.jour % JOURS_ANNEE;
     if (jour >= AVANT_HIVER && jour < SAISONS_AVANT_HIVER) {
       const manque = hivernage(m, e, r).find((h) => h.la < h.voulu - 0.5);
-      if (manque) alerter('betes_hiver', 'info', `Pour l’hiver, ${nomDeLEnclos(e)} demande ${quantiteEnClair(manque.ressource, Math.ceil(manque.voulu))} à moins de ${ENCLOS.longe} m : il y en a ${Math.floor(manque.la)}.${manque.ressource === 'fourrage' ? ' Fauche un pré.' : ''}`);
+      if (manque) alerter('betes_hiver', 'info', `Pour l’hiver, ${nomDeLEnclos(m, e)} demande ${quantiteEnClair(manque.ressource, Math.ceil(manque.voulu))} à moins de ${ENCLOS.longe} m : il y en a ${Math.floor(manque.la)}.${manque.ressource === 'fourrage' ? ' Fauche un pré.' : ''}`);
     }
     const oeufs = Math.floor(quantite(e.attente, 'oeufs') + PETIT);
     if (accessible(r) && oeufs >= Math.max(SOINS_ELEVAGE.attente.min, adultesDe(e))) alerter('oeufs', 'info', `${oeufs} œufs attendent dans les nids : touche l’enclos pour les ramasser.`);
@@ -1131,7 +1133,7 @@ function vueEnclos(m: Monde, e: Enclos): VueEnclos {
   const laine = aTondre(m, e);
   const maisons = etablesDe(m.etat, e.id, etat(m).enclos);
   return {
-    id: e.id, nom: e.nom ?? (e.troupes.length ? majuscule(nomDeLEnclos(e).replace(/^l’/, '')) : 'Enclos'), x: e.x, y: e.y, surface: e.surface, ferme: r.ferme, acces: accessible(r), pris: Math.ceil(pris(e) - PETIT), places: Object.fromEntries([...VOLAILLES, ...BETAIL].map((x) => [x, placeAuSol(e, x)])),
+    id: e.id, nom: nomDuLieu(m.etat, `enclos/${e.id}`), x: e.x, y: e.y, surface: e.surface, ferme: r.ferme, acces: accessible(r), pris: Math.ceil(pris(e) - PETIT), places: Object.fromEntries([...VOLAILLES, ...BETAIL].map((x) => [x, placeAuSol(e, x)])),
     tetes: tetesDe(e), lits: p.length * POULAILLER.places, dehors: volaillesDehors(m, e), betail: betailDe(e), betailDehors: betailDehors(m, e), etable: { surface: Math.floor(etable(m, e) + PETIT), libre: Math.max(0, Math.floor(auLarge(m, e) + PETIT)), maisons: [...new Set(maisons.map((x) => x.maisonId))] },
     ...(laine && { tonte: { cle: `${CLE}tonte/${e.id}`, nombre: laine.adultes, laine: Math.round(laine.adultes * ELEVAGE[laine.espece].parAn!.quantite * rendement(laine)), part: Math.min(1, (e.tonte ?? 0) / (laine.adultes * ELEVAGE[laine.espece].parAn!.heures!)) } }),
     ...(premiere(e) && { boucherie: { cle: `${CLE}boucherie/${e.id}`, nombre: aAbattre(e) } }), fumier: Math.floor((e.fumier ?? 0) + PETIT), poulaillers: p.map((x) => x.id), mangeoires: [...g.map((x) => x.id), ...maisons.flatMap((x) => x.rateliers)], herbe: Math.min(1, e.pature / Math.max(PETIT, e.surface * PATURE.plein)),

@@ -92,6 +92,16 @@ export const repasDe = sure('repasDe', S.repasDe, null);
 export const secheresse = sure('secheresse', S.secheresse, null);
 export const reserves = sure('reserves', S.reserves, []);
 export const lireSel = sure('lireSel', S.lireSel, null);
+export const recenserVignes = sure('recenserVignes', S.recenserVignes, REFUS);
+export const lireVitres = sure('lireVitres', S.lireVitres, null);
+export { estVitree, SANS_SABLE } from '../../simulation';
+export const direPasIci = sure('direPasIci', S.direPasIci, '');
+export const paysSansSable = sure('paysSansSable', S.paysSansSable, false);
+export const lireRang = sure('lireRang', S.lireRang, null);
+export const metresAPlanter = sure('metresAPlanter', S.metresAPlanter, 0);
+export const metresDeVigne = sure('metresDeVigne', S.metresDeVigne, 0);
+export { CONSEIL_VIGNE, VIGNE } from '../../simulation';
+export const direLeVin = sure('direLeVin', S.direLeVin, null);
 export const reserveDe = sure('reserveDe', S.reserveDe, null);
 export const seGate = sure('seGate', S.seGate, []);
 export const fournee = sure('fournee', S.fournee, null);
@@ -167,6 +177,7 @@ export const reglerTravailAuto = sure('reglerTravailAuto', S.reglerTravailAuto, 
 export const preparerAvis = sure('preparerAvis', S.preparerAvis, REFUS);
 export const retirerAvis = sure('retirerAvis', S.retirerAvis, REFUS);
 export const nommerIntendant = sure('nommerIntendant', S.nommerIntendant, REFUS);
+export const conclureMarche = sure('conclureMarche', S.conclureMarche, REFUS);
 export const echanger = sure('echanger', S.echanger, REFUS);
 export const acheterTerrain = sure('acheterTerrain', S.acheterTerrain, REFUS);
 export const activerPeche = sure('activerPeche', S.activerPeche, REFUS);
@@ -206,6 +217,7 @@ export const nommerCuisinier = sure('nommerCuisinier', S.nommerCuisinier, REFUS)
 // Les niveaux et les rangs, pour la page Royaume.
 export const detaillerAvoir = sure('detaillerAvoir', S.detaillerAvoir, null);
 export const avoirDe = sure('avoirDe', S.avoirDe, { total: 0, familles: { maisons: 0, meubles: 0, terres: 0, betes: 0, reserves: 0, pieces: 0 }, use: { toits: 0, outils: 0, clotures: 0 } });
+export const dispenserDesLivres = sure('dispenserDesLivres', S.dispenserDesLivres, REFUS);
 export const accepterRang = sure('accepterRang', S.accepterRang, REFUS);
 export const refuserRang = sure('refuserRang', S.refuserRang, REFUS);
 export const lancerFete = sure('lancerFete', S.lancerFete, REFUS);
@@ -287,6 +299,7 @@ export const reglerImpots = sure('reglerImpots', S.reglerImpots, REFUS);
 export const faireGrace = sure('faireGrace', S.faireGrace, REFUS);
 export const donnerVivres = sure('donnerVivres', S.donnerVivres, REFUS);
 export const refuserAide = sure('refuserAide', S.refuserAide, REFUS);
+export { type IdBijou, type VueBijou, lireBijoux } from '../../simulation';
 export const offrirCadeau = sure('offrirCadeau', S.offrirCadeau, REFUS);
 /** La roue du moulin se tourne vers l'eau. */
 export const versLEau = sure('versLEau', S.versLEau, null);
@@ -313,3 +326,32 @@ export const logerFamille = sure('logerFamille', S.logerFamille, REFUS);
 export const nommerFamille = sure('nommerFamille', S.nommerFamille, REFUS);
 export const appelerFamille = sure('appelerFamille', S.appelerFamille, REFUS);
 export { CHIEN, EQUIPEMENTS_CHASSE, FICHES_GIBIER, type IdEquipement, type OffreDeChasse, type VueChasse, type VueEquipement, type VueGibier } from '../../simulation';
+
+// ───────────── Les lieux que l'on nomme ─────────────
+export const nomDuBatiment = sure('nomDuBatiment', S.nomDuBatiment, 'Maison');
+export const nomDuLieu = sure('nomDuLieu', S.nomDuLieu, 'Ce lieu');
+export const nomSurPlace = sure('nomSurPlace', S.nomSurPlace, 'Ce lieu');
+export const sorteDuLieu = sure('sorteDuLieu', S.sorteDuLieu, 'Ce lieu');
+export const nomDonne = sure('nomDonne', S.nomDonne, undefined);
+export const leLieu = sure('leLieu', S.leLieu, 'ce lieu');
+export const aCeLieu = sure('aCeLieu', S.aCeLieu, '');
+export const lieuxDe = sure('lieuxDe', S.lieuxDe, new Map());
+export const lieuDe = sure('lieuDe', S.lieuDe, undefined);
+export const habitants = sure('habitants', S.habitants, undefined);
+export const pancarteDuLieu = sure('pancarteDuLieu', S.pancarteDuLieu, undefined);
+export const lieuDeLaPancarte = sure('lieuDeLaPancarte', S.lieuDeLaPancarte, undefined);
+export const lieuxPossibles = sure('lieuxPossibles', S.lieuxPossibles, []);
+export const aPorteeDuLieu = sure('aPorteeDuLieu', S.aPorteeDuLieu, true);
+export const essayerNom = sure('essayerNom', S.essayerNom, { nom: '' });
+export const nomsPerdus = sure('nomsPerdus', S.nomsPerdus, []);
+export const nomsReunis = sure('nomsReunis', S.nomsReunis, []);
+export const nommerLieu = sure('nommerLieu', S.nommerLieu, REFUS);
+export const rattacherPancarte = sure('rattacherPancarte', S.rattacherPancarte, REFUS);
+export const cleDeLeurMaison = sure('cleDeLeurMaison', S.cleDeLeurMaison, null);
+export const peutSeNommer = sure('peutSeNommer', S.peutSeNommer, false);
+export const offrirPancartes = sure('offrirPancartes', S.offrirPancartes, REFUS);
+/** Un geste n'échoue jamais pour un numéro : au pire, on garde son résultat tel quel. */
+export const suivreNumeros: typeof S.suivreNumeros = (avant, apres) => sure('suivreNumeros', S.suivreNumeros, apres)(avant, apres);
+/** Ni pour un nom que l'on oublie, ou que « Annuler » rend. */
+export const oublierNoms: typeof S.oublierNoms = (avant, apres) => sure('oublierNoms', S.oublierNoms, apres)(avant, apres);
+export const rendreNoms: typeof S.rendreNoms = (avant, apres, cible) => sure('rendreNoms', S.rendreNoms, apres)(avant, apres, cible);

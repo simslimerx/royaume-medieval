@@ -313,7 +313,7 @@ describe('la page Ma famille', () => {
     expect(ouvrir(laVeille(), 'Ma famille').texte()).toMatch(/Passer la main Thomas te suivrait\. Tes forces baissent\. Il te reste 1 jour Voir/);
     const p = ouvrir(seul, 'Ma famille');
     expect([p.cle('rangee/a-faire'), p.cle('heritier'), p.cle('souhaiter')]).toEqual([undefined, undefined, undefined]);
-    expect(p.texte()).toMatch(/Ta maison Tes couleurs Tu choisiras .* Choisir Nom de ta maison Pas encore Qui te plaît \? Personne pour le moment$/);
+    expect(p.texte()).toMatch(/Ta maison Tes couleurs Tu choisiras .* Choisir Nom de ta famille Pas encore Qui te plaît \? Personne pour le moment$/);
   });
 });
 

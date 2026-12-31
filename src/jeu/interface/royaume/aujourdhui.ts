@@ -5,12 +5,15 @@ import { direJour, iconeDuTemps } from '../ciel';
 import { h } from '../dom';
 import { icone } from '../icones';
 import { type VueMeteo, lancerFete, lireMeteo, lireRichesse } from '../lectures';
+import { lieuxPleins } from './donnees-lieux';
 import type { Manque, Ouvrage, VueRoyaume } from './donnees';
 import { iconeRoyaume } from './icones';
 import { type LigneDuJour, aFaireDuJour, onTAttend } from './jour';
 import { ARRIVEE } from './lettre';
 import { type RepasDeFete, feter, repasDeFete } from './fete';
+import { type DitAttente, lireTenue } from './donnees-habits';
 import type { Outils, Rubrique } from './outils';
+import { nomDePage } from './rubriques';
 
 /** Au-delà, « On t'attend » replie le reste : « Toi » ne doit pas descendre trop bas. */
 const PREMIERES = 6;
@@ -20,10 +23,13 @@ const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 /** La page « Aujourd'hui » : le temps, ce qui presse, qui t'attend, ce que fait ton personnage, puis les travaux et les lettres. */
 export function creerAujourdhui(o: Outils, page: () => VueRoyaume | null, niveaux: boolean): Rubrique {
   const { std } = o;
+  let etatVu: EtatJeu;
   let meteo: VueMeteo | null = null;
   let richesse: ReturnType<typeof lireRichesse> = null;
   /** Ce que mangerait la fête ; null : rien à fêter. */
   let repas: RepasDeFete | null = null;
+  /** Qui refuse de parler au personnage à cause de son habit ; la page Équipement a de quoi le changer. */
+  let habit: DitAttente | null = null;
   /** Ce qui est déplié dans « Toi ». */
   let vueFile = fileRepliee();
 
@@ -98,13 +104,16 @@ export function creerAujourdhui(o: Outils, page: () => VueRoyaume | null, niveau
   }
   return {
     lire(etat: EtatJeu) {
+      etatVu = etat;
       [meteo, richesse] = [lireMeteo(etat), niveaux ? lireRichesse(etat) : null];
       repas = richesse?.feteDue ? repasDeFete(etat) : null;
-      return [meteo, richesse?.rangPropose, repas];
+      habit = niveaux ? lireTenue(etat).attente : null;
+      return [meteo, richesse?.rangPropose, repas, habit];
     },
     corps() {
       const v = page()!;
-      const presse = aFaireDuJour(v.manques).map((l) => std.ligne({ dessin: dessin(l.alerte, 'alerte'), ...texte(l), mal: true, boutons: [geste(l, false)] }));
+      const presse = aFaireDuJour(v.manques, (quoi) => lieuxPleins(etatVu, quoi)).map((l) => std.ligne({ dessin: dessin(l.alerte, 'alerte'), ...texte(l), mal: true, boutons: [geste(l, false)] }));
+      if (habit?.refuse) presse.push(std.ligne({ dessin: iconeRoyaume('alerte'), titre: habit.titre, sous: habit.sous!, mal: true, boutons: [std.bouton({ texte: 'Voir', cle: 'jour/habit', dit: `Voir, dans ${nomDePage('Équipement')} : ${habit.phrase}`, faire: () => o.aller('Équipement', { ecran: 'habit', id: '' }) })] }));
       // Une récolte mûre est à faire ; si une alerte la dit déjà, une seule ligne en parle.
       const murs = v.champs.murs.filter((c) => !c.alerte);
       const [mur] = murs;

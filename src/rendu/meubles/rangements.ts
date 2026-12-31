@@ -96,10 +96,10 @@ export function coffre(p: Plan) {
   ];
 }
 
-const RELIURES = ['#9c3428', '#2f5d7c', '#4c7040', '#6d4a80', '#a8742c', '#3e3f58', '#7c3b2a', '#2f7a72'] as const;
+export const RELIURES = ['#9c3428', '#2f5d7c', '#4c7040', '#6d4a80', '#a8742c', '#3e3f58', '#7c3b2a', '#2f7a72'] as const;
 
 /** Un livre debout : dos coloré vers la pièce, tranche de pages derrière. */
-function livre(ctx: Ctx, x: number, w: number, d: number, y: number, angle: number, teinte: string, graine: number): void {
+export function livre(ctx: Ctx, x: number, w: number, d: number, y: number, angle: number, teinte: string, graine: number): void {
   ctx.save();
   ctx.translate(x + w / 2, y);
   ctx.rotate(angle);

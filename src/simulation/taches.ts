@@ -47,6 +47,7 @@ import { type DemandeChasse, ordreDeChasse } from './chasse';
 import { refusArroser } from './eau';
 import { refusConserver } from './rangement';
 import { cleEntrepot, refusDeRemplir } from './entrepots';
+import { suivreLieux } from './noms-lieux';
 import { SCIAGE } from './donnees/chantiers';
 import { rangerLeTrace } from './lots';
 import { TOUT_RANGER, cleDeSciage, refusDeScier, raisonBlocage, repondA, sansAttendre, tasARanger, travailDe, tropTard } from './travaux';
@@ -126,7 +127,7 @@ export function commander(etat: EtatJeu, f: (m: Monde) => { raison: string; zone
     const connus = new Set(etat.simulation.personnes.find((p) => p.id === ID_JOUEUR)?.ordres.map((o) => o.id));
     if (moi.ordres.some((o) => !connus.has(o.id))) remplacer(m.sim.personnes, lacherVoyage(etat, m, moi));
   }
-  return { ok: true, etat: fermer(m), ...r };
+  return { ok: true, etat: suivreLieux(etat, fermer(m), true), ...r };
 }
 
 /** Marque une chose à faire. Refusé, avec la phrase à montrer, si elle ne peut pas l'être. */
@@ -187,6 +188,7 @@ export type Demande =
   | { genre: 'conserver'; objetId: string }
   /** Un plat précis, ou le menu du jour si `recette` est absente ; pour soi, ou pour `tous`. */
   | { genre: 'cuisiner'; recette?: IdRecette; tous?: boolean }
+  /** Un arbre fruitier, ou un rang de vigne du jardin (l'identifiant de son tracé). */
   | { genre: 'cueillir'; exterieurId: string }
   /** Un tracé de canal, de fossé ou de remblai ; ou des cases, qui en font un nouveau. */
   | { genre: 'terrasser'; projetId: string }

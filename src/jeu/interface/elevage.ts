@@ -1,3 +1,4 @@
+import { avecSonNom } from './lieux';
 import { RUCHES } from '../../simulation/donnees/elevage';
 import { enTemps, heuresPour } from './temps';
 import type { IdRessource } from '../../donnees/ressources';
@@ -200,7 +201,7 @@ export function ficheEnclos(etat: EtatJeu, id: string, { ici, ouvert }: { ici?: 
       return r.ok ? { ...l, sorte: 'proposee', court: `${Math.floor(ELEVAGE[t.espece].prix / 2)} pièces`, detail: `Le marchand en donne ${Math.floor(ELEVAGE[t.espece].prix / 2)} pièces.`, dit: () => (ELEVAGE[t.espece].feminin ? 'Vendue.' : 'Vendu.'), ordre: (x) => vendreVolaille(x, id, t.espece) } : { ...l, sorte: 'refusee', detail: r.raison };
     }).filter((l) => l.sorte !== 'refusee'),
     ...lignesBoucher(e, id),
-    ...(e.tetes ? [] : [{ id: 'enclos-retirer', nom: 'Ne plus en faire un enclos', bouton: 'Retirer', detail: 'La clôture reste.', sorte: 'proposee' as const, dit: () => 'Ce n’est plus un enclos : la clôture reste.', ordre: (x: EtatJeu) => retirerEnclos(x, id) }]),
+    ...(e.tetes ? [] : [{ id: 'enclos-retirer', nom: 'Ne plus en faire un enclos', bouton: 'Retirer', detail: 'La clôture reste.', sorte: 'proposee' as const, ...(avecSonNom(etat, `enclos/${id}`) && { question: { titre: 'Ne plus en faire un enclos ?', texte: `La clôture reste.${avecSonNom(etat, `enclos/${id}`)}` } }), dit: () => 'Ce n’est plus un enclos : la clôture reste.', ordre: (x: EtatJeu) => retirerEnclos(x, id) }]),
     ...(ici ? [{ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee' as const, ordre: (x: EtatJeu) => allerA(x, ici) }] : []),
   ];
   return {

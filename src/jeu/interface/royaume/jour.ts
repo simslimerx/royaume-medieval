@@ -84,7 +84,7 @@ const SORTES: readonly Sorte[] = [
   { dit: 'famille_part', titre: (n) => `${n} familles vont partir`, sous: (j) => `La première dans ${j}`, vers: 'Familles' },
   { dit: 'famille_aide', titre: (n) => `${n} familles n’ont presque plus rien`, sous: 'Il leur manque du pain', vers: 'Familles' },
   { dit: 'famille_partie', titre: (n) => `${n} familles sont parties`, sous: 'Vois leurs maisons', vers: 'Familles' },
-  { dit: 'outil', titre: (n) => `${n} outils manquent ou vont casser`, sous: 'Taille-les en bois en attendant', vers: 'Outils' },
+  { dit: 'outil', titre: (n) => `${n} outils manquent ou vont casser`, sous: 'Taille-les en bois en attendant', vers: 'Équipement' },
   betes('betes_malades', (n) => `Des bêtes malades dans ${n} enclos`), betes('betes_faim', (n) => `Des bêtes ont faim dans ${n} enclos`), betes('betes_faibles', (n) => `Des bêtes affaiblies dans ${n} enclos`),
   betes('renard', (n) => `Un renard rôde autour de ${n} enclos`, 'Il faut un poulailler, ou un chien'), betes('enclos_ouvert', (n) => `La clôture de ${n} enclos est ouverte`), betes('enclos_sans_portail', (n) => `${n} enclos n’ont plus de portail`),
   betes('laine', (n) => `De la laine à tondre dans ${n} enclos`), betes('lait', (n) => `Du lait à traire dans ${n} enclos`), betes('oeufs', (n) => `Des œufs à ramasser dans ${n} enclos`), betes('betes_froid', (n) => `Des bêtes dorment au froid dans ${n} enclos`), betes('betes_etable', (n) => `Des bêtes sans étable dans ${n} enclos`, 'Avant l’hiver'), betes('betes_hiver', (n) => `${n} enclos n’ont pas de quoi passer l’hiver`),
@@ -109,7 +109,7 @@ function avecSesPareilles(m: Manque, toutes: readonly Manque[]): LigneDuJour[] |
 }
 
 /** « À faire » : ce qui presse. */
-export function aFaireDuJour(manques: readonly Manque[]): LigneDuJour[] {
+export function aFaireDuJour(manques: readonly Manque[], pleins: (quoi: readonly string[]) => readonly string[] = () => []): LigneDuJour[] {
   const lus = manques.map((m) => {
     const place = PLACE.exec(plat(m.phrase));
     // Un meuble et un rangement du dehors ne se prennent pas au même endroit : deux lignes.
@@ -137,8 +137,10 @@ export function aFaireDuJour(manques: readonly Manque[]): LigneDuJour[] {
       faits.add(`${sorte}/${ou}`);
       const pareils = lus.flatMap((x) => (x.place?.[1] === sorte && x.ou === ou ? [x.place!] : []));
       const poser = uniques(pareils.map((x) => x[3]!));
+      const quoi = uniques(pareils.map((x) => x[2]!));
+      const la = pleins(quoi);
       const type = typeConseille(poser[0]!);
-      return [{ alerte: m, titre: `${sorte} : ${enListe(uniques(pareils.map((x) => x[2]!)))}`, sous: `Pose ${enListe(poser)}`, geste: ou, ...(type !== undefined && { type }), bouton: 'Poser' }];
+      return [{ alerte: m, titre: `${sorte} : ${enListe(quoi)}`, sous: la.length ? { court: `Plein : ${enListe(la)}`, entier: `Plein : ${enListe(la)}. Pose ${enListe(poser)}.` } : `Pose ${enListe(poser)}`, geste: ou, ...(type !== undefined && { type }), bouton: 'Poser' }];
     }
     const pareilles = avecSesPareilles(m, manques);
     if (pareilles) return pareilles;
@@ -159,6 +161,7 @@ const REMEDES: Readonly<Record<string, string>> = { 'tes toits vieillissent': 'r
 /** Sorte d'alerte → sa phrase en court. Rien trouvé : la phrase entière. */
 const COURTES: Readonly<Record<string, (t: string) => string | undefined>> = {
   lettre: () => 'Une lettre t’attend',
+  tenue: (t) => /^(Les gens regardent maintenant ton habit\. Le tien est offert) : /.exec(t)?.[1],
   marchand: (t) => /^(Le marchand est là jusqu’à \d+ h) : /.exec(t)?.[1],
   couleurs: () => 'Choisis tes couleurs',
   famille_bras: (t) => { const x = /^Les (.+) ont trop d’ouvrage\. « Nous prêterais-tu (.+) (\d+) jours \? Nous te donnerions (\d+) pièces/.exec(t); return x ? `Les ${x[1]} veulent ${x[2]} ${x[3]} jours, pour ${x[4]} pièces` : undefined; },
@@ -177,5 +180,6 @@ export const onTAttend = (aSavoir: readonly Manque[]): LigneDuJour[] => aSavoir.
   if (pareilles) return pareilles;
   const [sorte] = m.id.split(':');
   const court = COURTES[sorte!]?.(plat(m.phrase));
+  if (sorte === 'tenue') return [{ alerte: m, phrase: court ? { court, entier: m.phrase } : m.phrase, geste: 'alerte', vers: 'Équipement', bouton: 'Voir' }];
   return [{ alerte: m, phrase: court ? { court, entier: m.phrase } : m.phrase, geste: 'alerte', bouton: MOTS[sorte!] ?? 'Voir' }];
 });

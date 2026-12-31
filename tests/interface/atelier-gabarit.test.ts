@@ -6,6 +6,7 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import * as A from '../../src/jeu/interface/atelier';
 import { TRANSFORMATIONS } from '../../src/donnees/recettes';
 import { brancherCarte } from '../../src/modele';
+import * as S from '../../src/simulation';
 import { RECETTES_FOUR } from '../../src/simulation/donnees/fours';
 import { FauxElement, faussePage } from './faux-dom';
 import { ok } from '../simulation/joueur';
@@ -57,7 +58,9 @@ describe.each(TOUS_LES_ATELIERS)('%s', (type) => {
     // Le corps : l'ouvrage en cours, les sections, « sans ordre », Aller et Modifier.
     // Son titre à lui, toujours en premier ; l'établi, dont tout se range par endroit, le montre au-dessus de « Tête ».
     expect(corps.tous().find((y) => y.balise === 'h2')!.textContent).toBe(A.TITRES[type]);
-    expect(enfants(corps).map((y) => y.balise)).toEqual(['div', ...(v.sections[0]!.titre === v.titre ? [] : ['h2']), ...v.sections.map(() => 'section'), 'div', 'div']);
+    expect(enfants(corps).map((y) => y.balise)).toEqual(['div', ...(v.sections[0]!.titre === v.titre ? [] : ['h2']), ...v.sections.map(() => 'section'), 'div', ...(S.lieuDe(x.e, `objet/${x.id}`) ? ['button'] : []), 'div']);
+    // Dehors, c'est un lieu que l'on nomme : une ligne de plus, la même pour tous ceux-là.
+    expect(f.bouton('pancarte')?.textContent).toBe(S.lieuDe(x.e, `objet/${x.id}`) ? 'Poser une pancartePour nommer cet atelier' : undefined);
     expect(classe(enfants(corps).at(-1)!)).toBe('pied-atelier');
     expect(avec(corps, 'seul-atelier')).toHaveLength(1);
     expect(corps.textContent).toMatch(/^Rien en coursChoisis dessous/);

@@ -9,7 +9,7 @@ import { batiDe } from '../../../modele';
 import { longueurTrace } from '../../../modele/trace';
 import { COTE_DALLE, type EtatJeu } from '../../contrat';
 import { type Devis, type LigneDevis, comparer, devisDeMaison, devisDuMoment, devisObjet } from '../devis';
-import { culturesActives, estCouverte, prendraLeVent } from '../lectures';
+import { CONSEIL_VIGNE, VIGNE, culturesActives, estCouverte, metresAPlanter, metresDeVigne, prendraLeVent } from '../lectures';
 import { mesuresSol } from '../outils/brosse';
 import type { Morceau } from '../outils/pinceau';
 import type { Choisie } from '../selection';
@@ -41,6 +41,19 @@ const direPieces = (nom: string, d: Devis | null): { dit?: string } => (d?.piece
 function tour(s: Session, avant: EtatJeu, type: string): number {
   const long = (e: EtatJeu): number => e.traces.filter((t) => t.type === type).reduce((n, t) => n + longueurTrace(t.trace, t.ferme), 0);
   return Math.max(0, long(s.guides.apercu ?? s.partie.etat) - long(avant)) + (s.guides.apercu ? 0 : s.trace.visee?.r.ok ? s.trace.visee.trait.longueur : 0);
+}
+/** De ces mètres de vigne, ce qu'il faut vraiment planter : un rang que l'on vient d'effacer, retracé au même endroit, est encore en terre et ne coûte rien. */
+const aPlanter = (s: Session, avant: EtatJeu, l: number): number => Math.min(l, Math.max(0, metresAPlanter(s.guides.apercu ?? s.partie.etat) - metresAPlanter(avant)) + (s.guides.apercu ? 0 : s.trace.visee?.r.ok ? s.trace.visee.trait.longueur : 0));
+/**
+ * Trop peu de vigne posée, dans tout le pays, pour une cuvée par an ? Le trait que l'on vise ne compte pas : à la souris, il s'allonge en allant vers le
+ * bouton, la phrase partirait, et « Bâtir » changerait de place sous le clic.
+ */
+const vigneCourte = (s: Session): boolean => metresDeVigne(s.guides.apercu ?? s.partie.etat) < VIGNE.metresPourPresser - 0.3;
+/** Avant « Bâtir », sans l'empêcher : ce qu'il en faut pour faire du vin. */
+function avecConseil(s: Session, nom: string, l: number, morceaux: Morceau[], lignes: readonly LigneDevis[]): Ligne {
+  if (!vigneCourte(s)) return { nom, morceaux };
+  const noms = lignes.length ? lignes.map((x) => `${RESSOURCES[x.ressource].nom} : ${nombre(x.voulu)}${x.manque ? `, tu en as ${nombre(x.la)}` : ''}`) : ['rien à payer'];
+  return { nom, morceaux: [...morceaux, { texte: `Pour presser : ${VIGNE.metresPourPresser}\u00a0m au moins` }], dit: `${nom} : ${[metres(l), ...noms].join(', ')}. ${CONSEIL_VIGNE}` };
 }
 /** Mètres carrés de sol peint depuis le début de l'ouvrage. */
 function peint(etat: EtatJeu, avant: EtatJeu): number {
@@ -113,8 +126,11 @@ export function lireLigne(s: Session): Ligne | null {
     const nom = ficheExterieur(main.type)?.nom ?? 'Tracé';
     const l = k.avant ? tour(s, k.avant, main.type) : 0;
     if (l < 0.05) return { nom, morceaux: [{ texte: 'Glisse, ou touche chaque coin' }] };
-    const d = prixAuMetre(etat, { genre: 'trace', type: main.type }, l);
-    return { nom, morceaux: [{ texte: metres(l) }, ...(d.lignes.length ? enMorceaux(d.lignes) : [{ texte: 'Gratuit' }])] };
+    const vigne = main.type === 'rang_vigne' && s.vit;
+    const paye = vigne ? aPlanter(s, k.avant!, l) : l;
+    const d = prixAuMetre(etat, { genre: 'trace', type: main.type }, paye);
+    const prix: Morceau[] = [{ texte: metres(l) }, ...(paye > 0.05 && d.lignes.length ? enMorceaux(d.lignes) : [{ texte: vigne && paye <= 0.05 ? 'Encore en terre : rien à payer' : 'Gratuit' }])];
+    return vigne ? avecConseil(s, nom, l, prix, paye > 0.05 ? d.lignes : []) : { nom, morceaux: prix };
   }
   if (main?.genre === 'materiau') return { nom: 'Toit', morceaux: [{ texte: 'Touche une maison' }] };
   if (!k.retouche) {
@@ -123,6 +139,11 @@ export function lireLigne(s: Session): Ligne | null {
     return d && { nom: d.nom.replace('Cette maison', 'Maison'), morceaux: prixDe(d, true), ...direPieces(d.nom, d) };
   }
   const c = s.selection.cible;
+  if (k.retouche === 'rebatir' && s.partie.rendUneVigne) {
+    // Une vigne perdue se lit comme celle que l'on trace.
+    const [l, lignes] = [metresAPlanter(etat) - metresAPlanter(s.partie.monde), comparer(etat, k.aRebatir)];
+    return avecConseil(s, ficheExterieur('rang_vigne')?.nom ?? 'Vigne', l, [{ texte: metres(l) }, ...enMorceaux(lignes)], lignes);
+  }
   if (k.retouche === 'rebatir') { const l = comparer(etat, k.aRebatir); return { nom: 'À rebâtir', morceaux: l.length ? enMorceaux(l) : [{ texte: 'Du travail, rien à payer' }] }; }
   if (k.retouche === 'deplacer') return { nom: 'Déplacer', morceaux: [{ texte: 'Glisse où tu veux' }] };
   const id = c && 'maisonId' in c ? c.maisonId : null;

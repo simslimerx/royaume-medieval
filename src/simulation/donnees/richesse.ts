@@ -1,3 +1,4 @@
+import { IDS_BIJOUX } from '../../donnees/recettes';
 import type { IdRessource } from '../../donnees/ressources';
 
 /** L'avoir, les trente niveaux et les six rangs (`docs/CONCEPTION-RICHESSE.md`). Aucune logique ici. */
@@ -38,6 +39,12 @@ export const RANGS: readonly FicheRang[] = [
 /** Ce que l'on montre, et ce que l'on permet, au-dessus de son niveau (décision du créateur : tout ce qui se voit peut se poser, si l'on a de quoi le payer). */
 export const AVANCE = { visible: 3, permis: 3 } as const;
 
+/**
+ * Un seigneur sait lire, et veut des livres chez toi avant de proposer ces rangs. Il en manque : sa lettre vient quand même, `attente` jours plus tard. Un rang déjà tenu, une lettre
+ * déjà partie ou un rang déjà refusé une fois ne demandent rien.
+ */
+export const LIVRES_DU_RANG: { readonly rangs: Readonly<Partial<Record<number, number>>>; readonly attente: number } = { rangs: { 5: 6, 6: 12 }, attente: 24 };
+
 export const RYTHME_RICHESSE = {
   /** Jours sous le seuil avant de perdre un niveau : une saison, la même toute l'année. */
   chute: 12,
@@ -74,9 +81,9 @@ export const COMPTE = {
   reserves: 0.2,
 } as const;
 /** Barres, or, argent et pierres fines, puis minerais et pierres bruts : rien ne s'y gâte, ils comptent tout entiers, où qu'ils soient (décision du créateur). Tout ce qui n'est nommé ni ici ni plus bas est un matériau. */
-export const DURABLES: ReadonlySet<IdRessource> = new Set<IdRessource>(['fer', 'cuivre', 'etain', 'plomb', 'bronze', 'acier', 'argent', 'or', 'lapis_lazuli', 'emeraude', 'diamant', 'bijoux', 'mithril', 'runite',
+export const DURABLES: ReadonlySet<IdRessource> = new Set<IdRessource>(['fer', 'cuivre', 'etain', 'plomb', 'bronze', 'acier', 'argent', 'or', 'lapis_lazuli', 'emeraude', 'diamant', ...IDS_BIJOUX, 'mithril', 'runite',
   'minerai_fer', 'minerai_cuivre', 'minerai_etain', 'minerai_plomb', 'minerai_argent', 'minerai_or', 'lapis_brut', 'emeraude_brute', 'diamant_brut', 'minerai_mithril', 'minerai_runite']);
 /** Les vivres qui se gardent. */
 export const SE_GARDENT: ReadonlySet<IdRessource> = new Set<IdRessource>(['ble', 'riz', 'farine', 'fromage', 'miel', 'biere', 'vin', 'poisson_fume']);
 /** Le frais, et ce qui sera bientôt mangé, semé ou brûlé : rien. La viande ou le poisson au sel comptent comme des vivres qui se gardent (`SALE`). */
-export const SANS_VALEUR: ReadonlySet<IdRessource> = new Set<IdRessource>(['pain', 'lait', 'legumes', 'legumes_serre', 'fruits', 'viande', 'poisson', 'paille', 'fourrage', 'graines_plants', 'oeufs']);
+export const SANS_VALEUR: ReadonlySet<IdRessource> = new Set<IdRessource>(['pain', 'lait', 'legumes', 'legumes_serre', 'fruits', 'viande', 'poisson', 'paille', 'fourrage', 'graines_plants', 'oeufs', 'raisin']);

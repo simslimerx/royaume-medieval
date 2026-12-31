@@ -25,8 +25,11 @@ import type { EtatLignee, Vie } from './lignee-etat';
 import type { AEchelle, EtatEtages } from './etages-etat';
 import type { EtatSentiers } from './sentiers-etat';
 import type { Entrepot } from './entrepots-etat';
+import type { EtatLieux } from './noms-lieux-etat';
 import type { EtatMeteo } from './meteo-etat';
 import type { EtatRoles } from './roles-etat';
+import type { EtatTreilles } from './treilles-etat';
+import type { EtatVin } from './vin-etat';
 
 /**
  * CONTRAT DE LA SIMULATION (étape 3) : ce que l'état du jeu retient des gens, des stocks et du travail.
@@ -201,6 +204,8 @@ export interface Etal {
   reduite?: true;
   /** Pièces qui lui restent. */
   bourse: number;
+  /** Ce qu'il a rendu de sa dette en arrivant, à ce passage. */
+  rendu?: number;
   /** Ce qu'il a encore à vendre, et ce qu'il a acheté à ce passage. */
   coffre: Contenu;
   achetes: Contenu;
@@ -472,7 +477,7 @@ export interface Bout {
   offert?: true;
   /** Pas depuis lequel le plan n'en veut plus. */
   enTrop?: number;
-  /** Haie : pas auquel elle a été plantée, tant qu'elle n'a pas fini de pousser. Elle n'arrête encore personne. */
+  /** Haie : pas auquel elle a été plantée, tant qu'elle n'a pas fini de pousser. Elle n'arrête encore personne. Vigne : début de l'année (`vigne.ts`) où ce bout a été planté, tant qu'il ne donne rien. */
   plante?: number;
 }
 /** Tout le sol d'un même matériau réellement posé dehors, en cases de `COTE_DALLE`. */
@@ -681,7 +686,7 @@ export interface ArbreEntame {
 }
 
 /** Le blé et les légumes de toujours ; les autres avec `activerCultures`. Fiches : `donnees/cultures.ts`. */
-export type IdCulture = 'ble' | 'legumes' | 'raves' | 'choux' | 'pois' | 'oignons' | 'seigle' | 'orge' | 'avoine' | 'herbes' | 'lin';
+export type IdCulture = 'ble' | 'legumes' | 'raves' | 'choux' | 'pois' | 'oignons' | 'seigle' | 'orge' | 'avoine' | 'herbes' | 'lin' | 'riz';
 export type PhaseParcelle = 'friche' | 'bechee' | 'pousse' | 'mure';
 /** Un champ redevenu friche : moissonné, tué par le gel, ou laissé mûr trop longtemps. */
 export type OrigineFriche = 'moisson' | 'gel' | 'perdue';
@@ -788,7 +793,9 @@ export type GenreTravail = 'soigner' | GenreTache | 'creuser_terre' | 'remblayer
   // Les transporteurs : regarnir un entrepôt.
   | 'approvisionner'
   // La météo : couvrir un champ de paille avant une gelée.
-  | 'pailler';
+  | 'pailler'
+  // La vigne : la taille de l'hiver, la vendange de l'automne.
+  | 'tailler_vigne' | 'vendanger';
 /** Pourquoi une ressource est entrée ou sortie : rien ne se crée ni ne disparaît autrement. */
 export type Cause = 'depart' | 'recolte' | 'fabrique' | 'rendu' | 'mange' | 'brule' | 'utilise' | 'use' | 'perdu' | 'vendu' | 'achete';
 
@@ -831,6 +838,8 @@ export interface Simulation {
   avis?: readonly Avis[];
   /** Jour du dernier passage du marchand. */
   marche?: number;
+  /** Ce que le marchand doit au joueur, pour un meuble payé en plusieurs fois, et ce qu'il en rend à chaque passage. Absent : rien. Une seule dette à la fois. */
+  marchandDoit?: { readonly reste: number; readonly part: number };
   /** RÉGLAGE (`activerVisiteurs`). Présent : des journaliers cherchent du travail, le marchand passe, on affiche des avis au babillard. Absent : seul le messager du seigneur entre dans le pays. */
   visiteurs?: true;
   /** Journaliers déjà venus, et pas de la dernière arrivée. */
@@ -948,6 +957,12 @@ export interface Simulation {
   roles?: EtatRoles;
   /** Les quantités à garder, bâtiment par bâtiment (`entrepots-etat.ts`). Absent : aucune n'est réglée. */
   entrepots?: readonly Entrepot[] | undefined;
+  /** Les lieux : leurs numéros, une fois que l'un d'eux s'en est allé (`noms-lieux-etat.ts`). Absent : ils se lisent dans l'ordre des listes. */
+  lieux?: EtatLieux;
+  /** Le vin à table (`vin-etat.ts`). ABSENT tant qu'on n'en a ni pressé ni acheté : personne n'en réclame, et la partie est la même qu'avant. */
+  vin?: EtatVin;
+  /** Les ceps en terre, et ce qui en est taillé et vendangé, par mètre de terrain (`treilles-etat.ts`). Absent : pas un rang de vigne. */
+  treilles?: EtatTreilles;
   /** RÉGLAGE (`activerSentiers`). Présent : les gens tracent des sentiers dans l'herbe. */
   sentiers?: EtatSentiers;
   /** RÉGLAGE (`activerMetiers`). Présent : les métiers du chapitre 4 aident, se comptent et se présentent. */

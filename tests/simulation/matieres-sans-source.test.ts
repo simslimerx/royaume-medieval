@@ -30,6 +30,8 @@ import { brancher, depart, ok } from './joueur';
 beforeAll(brancher);
 const ids = (c: object): IdRessource[] => Object.keys(c) as IdRessource[];
 
+/** Elles se font au pays, et restent pourtant sur la charrette : tous les pays n'ont pas de calcaire (décision du créateur) ; et une partie qui attendait son verre du marchand continue de le recevoir (chapitre 6). Les tapis se tissent (chapitre 6), mais restent sur la charrette tant que l'on n'en a pas tissé un soi-même (`quittees`) : le métier à tisser vient tard. */
+const DEUX_SOURCES: Readonly<Partial<Record<IdRessource, string>>> = { marbre_poli: 'polis du marbre brut sur un banc de polisseur, ou attends le marchand', verre: 'fonds du sable dans un four de verrier, ou attends le marchand', tapis: 'tisses-en sur un métier à tisser, ou attends le marchand' };
 /** Ce que le jeu donne vraiment, le marchand des matières attendues mis à part. */
 const SOURCES = new Set<IdRessource>([
   ...ids(GLANAGE), ...Object.values(TOUTES_CULTURES).flatMap((c) => ids(c.recolte)), ...ids(COLLETS.donne), 'poisson', 'planches', 'pierre_taillee',
@@ -38,10 +40,11 @@ const SOURCES = new Set<IdRessource>([
   ...[...COFFRE, ...COFFRE_METAL, ...COFFRE_RARE].map(([r]) => r),
   // Le lin à filer : la moisson du lin, une fois un métier à tisser bâti (`aFiler`, `champs.ts`).
   'lin',
-  // Le marbre poli se fait aussi au banc de polisseur, mais reste sur la charrette : tous les pays n'ont pas de calcaire (décision du créateur).
+  // Chapitre 6 : les rangs de vigne (`treilles.ts`).
+  'raisin',
   // Un filon de marbre, dans un massif de calcaire, sort en blocs (`gisementEn`).
   'marbre',
-  ...Object.values(RECETTES_FOUR).map((r) => r.produit.ressource).filter((r) => r !== 'marbre_poli'), ...ids(PIERRES), ...FILONS_MINE.map((f) => f.ressource), ...Object.values(BELLE_PIERRE.massifs),
+  ...Object.values(RECETTES_FOUR).map((r) => r.produit.ressource).filter((r) => !Object.hasOwn(DEUX_SOURCES, r)), ...ids(PIERRES), ...FILONS_MINE.map((f) => f.ressource), ...Object.values(BELLE_PIERRE.massifs),
 ]);
 
 interface Pose { id: string; materiaux: Contenu; fiche?: NiveauObjet | undefined; metier?: IdMetier }
@@ -96,6 +99,37 @@ describe('tout ce que demande le jeu entier se trouve quelque part', () => {
   });
 });
 
+describe('les productions du chapitre 6, sur un pays où manque un gisement', () => {
+  // Ce que tous les pays ont : une montagne et ses étages (toute mine), de la terre humide, des champs, des bêtes, le marchand. Ce que certains n'ont pas : le calcaire, le marbre, le grès, et une rive.
+  const PARTOUT = new Set<IdRessource>([
+    ...ids(GLANAGE).filter((r) => r !== 'sable' && r !== 'sel'), ...Object.values(TOUTES_CULTURES).flatMap((c) => ids(c.recolte)), ...Object.values(FICHES_GIBIER).flatMap((f) => ids(f.donne)), ...FILONS_MINE.map((f) => f.ressource),
+    ...[...COFFRE, ...COFFRE_METAL, ...COFFRE_RARE, ...COFFRE_ATTENDU].map(([r]) => r), 'planches', 'pierre_taillee', 'lin', 'raisin',
+  ]);
+  /** Se trouve-t-il sans calcaire, sans marbre, sans grès et sans rive ? */
+  const partout = (r: IdRessource, vus: readonly IdRessource[] = []): boolean =>
+    PARTOUT.has(r) || (!vus.includes(r) && [...Object.values(RECETTES_FOUR).filter((x) => x.produit.ressource === r).map((x) => ids(x.materiaux)), ...Object.entries(PIERRES).filter(([x]) => x === r).map(([, x]) => [x.brute])].some((l) => l.every((x) => partout(x, [...vus, r]))));
+  it('bâtir : tout se trouve partout, et rien ne demande de chaux ni de calcaire', () => {
+    const l = [...(['four_verrier', 'pressoir', 'petite_serre', 'grande_serre', 'rang_vigne'] as const).map((x) => [x, R.RECETTES_EXTERIEUR[x]!] as const), ...(['table_couture', 'pupitre_copiste', 'etabli_orfevre', 'metier_tisser', 'metier_tapisserie', 'bibliotheque', 'tapis_noue', 'tapis_haute_laine', 'tapis_apparat'] as const).map((x) => [x, R.RECETTES_MEUBLES[x]!] as const)];
+    expect(l.flatMap(([id, r]) => ids(r.materiaux).filter((x) => !partout(x)).map((x) => `${id} : ${x}`))).toEqual([]);
+    expect([partout('chaux'), partout('calcaire')]).toEqual([false, false]);
+  });
+  it('tout le catalogue : ce qui ne se fait pas sur un pays sans calcaire, sans grès, sans marbre ou sans rive ; rien de plus ne doit s’y ajouter', () => {
+    const manque = (r: IdRessource): string[] => RECETTES.filter((x) => x.materiaux[r]).map((x) => x.id);
+    const introuvables = [...new Set(RECETTES.flatMap((x) => ids(x.materiaux)))].filter((r) => !partout(r));
+    // La chaux : les murs, les sols et les ponts de pierre ou de brique, les fourneaux, les rangements de pierre et de marbre. Les fours du village et du verrier s'en passent.
+    expect(Object.fromEntries(introuvables.map((r) => [r, manque(r).length]))).toEqual({ chaux: 45, sable: 7, gres: 6, calcaire: 4, marbre: 1 });
+    expect(manque('chaux')).not.toEqual(expect.arrayContaining(['dehors/four_banal']));
+    expect(manque('chaux')).not.toEqual(expect.arrayContaining(['dehors/four_verrier']));
+  });
+  it('faire : seul le sable manque, là où il n’y a pas de rive ; le marchand y vend le verre', () => {
+    const NEUFS = new Set(['four_verrier', 'pressoir', 'petite_serre', 'grande_serre', 'table_couture', 'pupitre_copiste', 'etabli_orfevre', 'metier_tisser', 'metier_tapisserie']);
+    const l = Object.entries(RECETTES_FOUR).filter(([, r]) => NEUFS.has(r.atelier));
+    expect(l.length).toBeGreaterThan(25);
+    expect(l.flatMap(([id, r]) => ids(r.materiaux).filter((x) => !partout(x)).map((x) => `${id} : ${x}`)).sort()).toEqual(['bouteilles : sable', 'verre : sable']);
+    expect(PARTOUT.has('verre')).toBe(true);
+  });
+});
+
 describe('le marchand les apporte de temps en temps', () => {
   let passages: number[] = [];
   beforeAll(() => { passages = Array.from({ length: 480 }, (_, j) => j).filter((j) => S.prochainPassage(j).dans === 0); });
@@ -119,7 +153,7 @@ describe('le marchand les apporte de temps en temps', () => {
       expect(S.prixVente(r)).toBeCloseTo(coutRessource(r) * 2, 6);
       expect(S.prixVente(r)).toBeGreaterThan(S.prixAchat(r));
       expect(origineMinerale(r)).toBe('Acheté au marchand ambulant');
-      expect(S.ouTrouver({ simulation: { fours: {} } }, r)).toBe(r === 'marbre_poli' ? 'polis du marbre brut sur un banc de polisseur, ou attends le marchand' : 'le marchand en apporte de temps en temps');
+      expect(S.ouTrouver({ simulation: { fours: {} } }, r)).toBe(DEUX_SOURCES[r] ?? 'le marchand en apporte de temps en temps');
       expect(S.ouTrouver({ simulation: {} }, r)).toBeUndefined();
     }
     expect(S.prixVente('fer')).toBeCloseTo(coutRessource('fer') * 1.25, 6);

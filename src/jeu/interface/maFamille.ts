@@ -1,4 +1,6 @@
 import type { QuestionCarte } from './questionCarte';
+import { bijouADemander, questionBijou } from './rangeeBijoux';
+import { type IdBijou, type VueBijou, lireBijoux } from './lectures';
 import { COUR } from '../../simulation/donnees/lignee';
 import type { Vec } from '../../rendu/contrat';
 import { type ResultatTache, type VuePromis, ID_JOUEUR, demanderEnMariage, gens, lireAncien as lirePasse, lirePromis, offrirA, questionsLignee, sePromener } from './lectures';
@@ -14,8 +16,8 @@ const ATTENTE = COUR.refus === 12 ? 'douze' : String(COUR.refus);
 export class MaFamille {
   /** La personne dont la petite carte est ouverte. */
   carte: string | null = null;
-  /** « Demander en mariage ? » se pose dans la carte. */
-  private question = false;
+  /** « Demander en mariage ? », ou « Offrir ce bijou ? », se pose dans la carte. */
+  private question: 'mariage' | IdBijou | null = null;
   /** Questions pour lesquelles on a déjà ralenti le temps, dans cette partie. */
   private vues: Set<string> | null = null;
   private attente = 0;
@@ -32,7 +34,7 @@ export class MaFamille {
     this.s.fileOuverte = false;
     this.s.roulette.fermer();
     this.carte = id;
-    this.question = false;
+    this.question = null;
     this.s.version++;
   }
   fermer(): void {
@@ -55,15 +57,31 @@ export class MaFamille {
   }
   promener(): void { if (this.faire(sePromener)) this.fermer(); }
   offrir(): void { this.faire(offrirA); }
-  demander(): void { this.question = !this.question; }
+  /** Les bijoux que l'on peut lui offrir maintenant : en réserve, ni portés ni en gage ; aucun tant que le dernier cadeau est frais. */
+  bijoux(): readonly VueBijou[] {
+    const l = this.carte === null ? [] : lireBijoux(this.etat).filter((b) => b.libres > 0);
+    return l.length && offrirA(this.etat, this.carte!, l[0]!.ressource).ok ? l : [];
+  }
+  /** Offrir celui-là ; dès cent pièces, une question d'abord. */
+  offrirBijou(b: VueBijou): void {
+    if (bijouADemander(b)) this.question = b.ressource;
+    else this.faire((e, id) => offrirA(e, id, b.ressource));
+  }
+  demander(): void { this.question = this.question === 'mariage' ? null : 'mariage'; }
   /** « Pas encore ». */
-  renoncer(): void { this.question = false; }
+  renoncer(): void { this.question = null; }
   /** « Oui ». */
   repondre(): void {
-    if (this.lireQuestion() && this.faire(demanderEnMariage)) this.fermer();
-    this.question = false;
+    const { question } = this;
+    if (!this.lireQuestion()) return;
+    this.question = null;
+    if (question === 'mariage') { if (this.faire(demanderEnMariage)) this.fermer(); } else if (question) this.faire((e, id) => offrirA(e, id, question));
   }
   lireQuestion(): QuestionCarte | null {
+    if (this.question && this.question !== 'mariage') {
+      const b = this.bijoux().find((x) => x.ressource === this.question);
+      return b ? questionBijou(b) : null;
+    }
     const v = this.question ? this.lire() : null;
     if (!v?.demander.possible) return null;
     const texte = v.demander.risque ? `Un non : ${ATTENTE} jours d’attente` : 'Vous vous plaisez beaucoup';

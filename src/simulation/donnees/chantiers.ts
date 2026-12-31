@@ -35,7 +35,7 @@ export const PART_CHARPENTE = 0.35;
 export const BOIS_CHARPENTE: readonly IdRessource[] = ['bois', 'planches'];
 /** Heures de jeu pour changer d'avis : ce qu'on enlève n'est démoli qu'après. Annuler dans l'intervalle ne coûte rien. */
 export const DELAI_DEMOLITION = 6;
-/** Se posent aussitôt et sans rien coûter, tant que `activerOuvrages` n'a pas été appelé : clôtures et haies (les tracés). Murs libres, sols peints, ponts et portails n'ont alors pas de chantier non plus. */
+/** Se posent aussitôt et sans rien coûter, tant que `activerOuvrages` n'a pas été appelé : clôtures et haies (les tracés). Murs libres, sols peints, ponts et portails n'ont alors pas de chantier non plus. Un rang de vigne, lui, se plante toujours (`treilles.ts`) : il donne du raisin. */
 export const IMMEDIATS: ReadonlySet<string> = new Set(['trace']);
 /** Une maison se bâtit plus vite que ne le comptent les prix de l'artisan : part des heures de la recette. Seul, une petite maison prend une semaine. */
 export const RYTHME_MAISON = 0.5;
@@ -67,7 +67,7 @@ export interface FicheAbri {
 }
 /** Abris de fortune posés dehors. */
 /** Ce qui a changé de prix en cours de route : l'ancien, pour ce qui était déjà posé, bâti ou non (`Chantier.tarif`, `Fait.tarif`). On ne redemande rien, et l'on ne rend que ce qui fut payé. */
-export const ANCIENS_PRIX: Readonly<Record<string, Readonly<Partial<Record<IdRessource, number>>>>> = { aire_depot: { bois: 10 } };
+export const ANCIENS_PRIX: Readonly<Record<string, Readonly<Partial<Record<IdRessource, number>>>>> = { aire_depot: { bois: 10 }, four_banal: { pierre: 18, briques: 14, chaux: 4 }, four_verrier: { pierre: 10, briques: 20, chaux: 4, fer: 1 } };
 export const ABRIS: Readonly<Record<string, FicheAbri>> = {
   hutte_branches: { sommeil: 0.058, froid: 0.75, dormeurs: 1, recette: { materiaux: { bois: 8 }, jours: 1.5, metier: 'paysan' } },
 };

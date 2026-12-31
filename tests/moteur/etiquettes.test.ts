@@ -37,6 +37,27 @@ describe('seuils', () => {
   });
 });
 
+describe('le nom d’un lieu, en Regarder', () => {
+  const nom = (id: string, x: number, y: number): Etiquette => ({ ...creer(id, x, y, 'La Grande Halle'), nom: true });
+  it('se lit de plus loin qu’un texte libre, mais pas de tout là-haut', () => {
+    expect([opaciteZoom('auto', false, 12, true), opaciteZoom('auto', false, 12), opaciteZoom('auto', false, 6, true)]).toEqual([1, 0, 0]);
+  });
+  it('deux pancartes côte à côte : la seconde passe dessous, puis d’un côté, puis plus haut ; sans place, elle se cache', () => {
+    const l = Array.from({ length: 8 }, (_, i) => nom(`n${i}`, i * 0.2, 0));
+    for (let i = 0; i < 20; i++) rangerEtiquettes(l, vue(14), 'auto', 30);
+    const la = poses(l);
+    expect(la.map((e) => e.etage)).toEqual(expect.arrayContaining([0, DESSOUS]));
+    expect(la.length).toBeGreaterThan(2);
+    expect(la.length).toBeLessThan(8);
+    for (const a of la) for (const b of la) if (a !== b) expect(gene(a, b)).toBe(false);
+  });
+  it('d’un côté, son pied reste en face de la pancarte', () => {
+    const l = [nom('a', 0, 0), nom('b', 5, 0.2), nom('c', 5, -0.2)];
+    for (let i = 0; i < 20; i++) rangerEtiquettes(l, vue(14), 'auto', 30);
+    for (const e of poses(l)) { expect(e.pied).toBeGreaterThanOrEqual(e.gauche); expect(e.pied).toBeLessThanOrEqual(e.gauche + e.mesure.l); expect(Math.abs(e.pied - e.px)).toBeLessThan(1); }
+  });
+});
+
 describe('découpe du texte', () => {
   it('tient sur une ligne, sinon deux, sinon finit par des points de suspension', () => {
     expect(couperTexte('Le moulin', mesurer)).toEqual(['Le moulin']);

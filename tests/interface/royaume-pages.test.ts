@@ -189,7 +189,7 @@ describe('la page Maisons', () => {
     const point = (e: EtatJeu): string | null => {
       const p = ouvrir(e, 'Commerce');
       p.racine.tous().find((x) => x.className === 'bi' && x.textContent === 'Domaine')!.click();
-      return p.racine.tous().filter((x) => x.getAttribute('role') === 'menuitem').at(-1)!.getAttribute('aria-label');
+      return p.racine.tous().filter((x) => x.getAttribute('role') === 'menuitem').at(-2)!.getAttribute('aria-label');
     };
     expect(point(village)).toBe('Maisons. 2 choses à faire');
     // Assez de lits, mais un toit troué : le point reste.
@@ -221,6 +221,7 @@ describe('la page Maisons', () => {
     p.toucher('rangee/a-faire');
     expect(p.contenu().textContent).toContain('1 habitant sans lit');
   });
+  // Seule halle du pays : « Halle », comme dans Réserves. Elle se lisait « Halle 4 » ici, comptée avec les maisons.
   it('le toit d’une halle : une ligne dans « À faire » quand il presse, et rien d’autre', () => {
     const { x: X, y: Y } = pays.logis;
     let e: EtatJeu | null = null;
@@ -241,7 +242,7 @@ describe('la page Maisons', () => {
     const p = ouvrir(toits(0.1), 'Logements');
     expect(p.lignes(TITRE).some((l) => /Halle/.test(l[0]!))).toBe(false);
     p.toucher('rangee/a-faire');
-    const ligne = p.contenu().tous().filter((x) => x.className.startsWith('ligne-r')).map(lire).find((l) => l[1] === 'Halle 4');
+    const ligne = p.contenu().tous().filter((x) => x.className.startsWith('ligne-r')).map(lire).find((l) => l[1] === 'Halle');
     expect([ligne![0], ligne!.at(-1)]).toEqual(['Toit troué', '[Réparer]']);
     const bon = ouvrir(toits(0.6), 'Logements');
     bon.toucher('rangee/a-faire');
@@ -270,7 +271,7 @@ describe('la page Maisons', () => {
     p.toucher('zone/zone-1');
     expect(p.contenu().textContent).toContain('Retirer la zone ?');
     p.toucher('oui/zone/zone-1');
-    expect(p.titres()).toEqual([TITRE, 'Zone commune']);
+    expect(p.titres()).toEqual([TITRE, 'Zone commune 2']);
     const declare = avecSim(village, { cuisine: { ...village.simulation!.cuisine!, communs: [four] } });
     expect(ouvrir(declare, 'Logements').titres()).toEqual([TITRE, 'Hors zone']);
   });
@@ -284,7 +285,7 @@ describe('la page Maisons', () => {
   });
 });
 
-describe('la page Outils', () => {
+describe('la page Équipement, tant qu’il n’y a ni habit ni bijou', () => {
   const HEURES = (q: S.IdQualite): number => S.QUALITES_OUTILS[q].duree;
   const outil = (o: S.IdOutil, qualite: S.IdQualite, reste: number, reparations = 0) => ({ id: `essai-${o}-${qualite}-${reste}-${reparations}`, outil: o, qualite, usure: HEURES(qualite) * (1 - reste), reparations });
   const avec = (...liste: ReturnType<typeof outil>[]): EtatJeu => {
@@ -298,7 +299,7 @@ describe('la page Outils', () => {
   const [hache, pelle, pioche] = [outil('hache', 'fer', 0.8), outil('pelle', 'bois', 0.6), outil('pioche', 'fer', 0.9)];
 
   it('ce qui va casser et ce qui manque d’abord, les autres en cases que l’on ne touche pas ; les collets n’y sont plus', () => {
-    const p = ouvrir(avec(hache, pelle, pioche, outil('marteau', 'bois', 0.1)), 'Outils');
+    const p = ouvrir(avec(hache, pelle, pioche, outil('marteau', 'bois', 0.1)), 'Équipement');
     expect(p.cle('rangee/a-faire')!.textContent).toBe('À faire2');
     expect(p.titres()).toEqual(['En bon état', 'Pêche']);
     expect(cases(p)).toEqual([['Hache', 'fer'], ['Pelle', 'bois'], ['Pioche', 'fer']]);
@@ -309,7 +310,7 @@ describe('la page Outils', () => {
   });
   it('« Réparer » : le personnage y va avant le reste, et le bouton le dit ; puis l’outil est réparé', () => {
     const marteau = outil('marteau', 'bois', 0.1);
-    const p = ouvrir(avec(hache, pelle, pioche, outil('faux', 'bois', 1), marteau), 'Outils');
+    const p = ouvrir(avec(hache, pelle, pioche, outil('faux', 'bois', 1), marteau), 'Équipement');
     urgent(p);
     p.toucher('reparer/marteau/bois');
     expect(p.etat().simulation!.personnes[0]!.ordres[0]).toMatchObject({ cle: `n:${marteau.id}`, presse: true });
@@ -325,14 +326,14 @@ describe('la page Outils', () => {
     expect([raison('rien'), raison(hache.id), raison(e.simulation!.outils!.liste[1]!.id)]).toEqual(['Cet outil n’est plus là.', 'Cet outil n’a pas besoin d’être réparé.', 'Cet outil ne se répare plus : il en faut un autre.']);
   });
   it('ne se répare plus : on en taille un autre ; sans bois, le bouton est gris et dit ce qui manque', () => {
-    const p = ouvrir(avec(hache, outil('pelle', 'bois', 0.1, 2), pioche, outil('marteau', 'bois', 1), outil('faux', 'bois', 1)), 'Outils');
+    const p = ouvrir(avec(hache, outil('pelle', 'bois', 0.1, 2), pioche, outil('marteau', 'bois', 1), outil('faux', 'bois', 1)), 'Équipement');
     expect(urgent(p)[0]!.filter((x) => !x.startsWith('Il manque'))).toEqual(['Pelle de bois', 'Ne se répare plus', '[Tailler]']);
-    const nu = ouvrir(avecSim(p.etat(), { stocks: p.etat().simulation!.stocks.map((s) => ({ ...s, contenu: { outils: s.contenu.outils ?? 0 } })) }), 'Outils');
+    const nu = ouvrir(avecSim(p.etat(), { stocks: p.etat().simulation!.stocks.map((s) => ({ ...s, contenu: { outils: s.contenu.outils ?? 0 } })) }), 'Équipement');
     expect(urgent(nu)[0]!.some((x) => /^Il manque deux bûches$|^Il manque 2 bûches$/.test(x))).toBe(true);
     expect(nu.cle('outil/pelle/bois')!.disabled).toBe(true);
   });
   it('plusieurs pareils : la case montre le meilleur, « À faire » n’en fait qu’une ligne', () => {
-    const p = ouvrir(avec(hache, outil('hache', 'acier', 0.7), outil('hache', 'fer', 0.1), outil('hache', 'fer', 0.05), pelle, pioche, outil('marteau', 'bois', 1), outil('faux', 'bois', 1)), 'Outils');
+    const p = ouvrir(avec(hache, outil('hache', 'acier', 0.7), outil('hache', 'fer', 0.1), outil('hache', 'fer', 0.05), pelle, pioche, outil('marteau', 'bois', 1), outil('faux', 'bois', 1)), 'Équipement');
     expect(cases(p).slice(0, 2)).toEqual([['Hache', 'acier, 4 en tout'], ['Marteau', 'bois']]);
     expect(urgent(p)).toEqual([['2 haches de fer', 'Presque finies', '[Réparer]']]);
     p.toucher('reparer/hache/fer');
@@ -343,9 +344,9 @@ describe('la page Outils', () => {
   it('du fer qui ne se répare plus : « Commander » s’il y a un forgeron, sinon « Tailler » ; une commande pas commencée s’arrête', () => {
     const e = avec(hache, pelle, outil('pioche', 'fer', 0.1, 9), outil('faux', 'bois', 0.1, 9), outil('marteau', 'bois', 1));
     const boutons = (p: ReturnType<typeof ouvrir>): (string | undefined)[][] => urgent(p).map((l) => [l[0], l.at(-1)]);
-    expect(boutons(ouvrir(e, 'Outils')).sort()).toEqual([['Faux de bois', '[Tailler]'], ['Pioche de fer', '[Tailler]']]);
+    expect(boutons(ouvrir(e, 'Équipement')).sort()).toEqual([['Faux de bois', '[Tailler]'], ['Pioche de fer', '[Tailler]']]);
     const [toi] = e.simulation!.personnes;
-    const p = ouvrir(avecSim(e, { personnes: [toi!, { ...toi!, id: 'forgeron', nom: 'Colas', statut: 'solde', ordres: [], consignes: [], metiers: { forgeron: 1 } }] }), 'Outils');
+    const p = ouvrir(avecSim(e, { personnes: [toi!, { ...toi!, id: 'forgeron', nom: 'Colas', statut: 'solde', ordres: [], consignes: [], metiers: { forgeron: 1 } }] }), 'Équipement');
     expect(boutons(p).sort()).toEqual([['Faux de bois', '[Tailler]'], ['Pioche de fer', '[Commander]']]);
     p.toucher('commander/pioche/fer');
     const [c] = p.etat().simulation!.outils!.commandes;
@@ -355,12 +356,12 @@ describe('la page Outils', () => {
     expect(p.etat().simulation!.outils!.commandes).toEqual([]);
     expect(p.cle('commander/pioche/fer')!.textContent).toBe('Commander');
     // L'ouvrage commencé se finit : plus de bouton.
-    const entamee = ouvrir(avecSim(p.etat(), { outils: { ...p.etat().simulation!.outils!, commandes: [{ ...c!, fait: 2 }] } }), 'Outils');
+    const entamee = ouvrir(avecSim(p.etat(), { outils: { ...p.etat().simulation!.outils!, commandes: [{ ...c!, fait: 2 }] } }), 'Équipement');
     expect(entamee.cle(`arreter/${c!.id}`)).toBeUndefined();
   });
   it('tout va bien ; et la commande du forgeron garde sa ligne', () => {
     const e = avec(hache, pelle, pioche, outil('marteau', 'bois', 1), outil('faux', 'bois', 1));
-    const p = ouvrir(avecSim(e, { outils: { ...e.simulation!.outils!, commandes: [{ id: 'commande-1', outil: 'pelle', qualite: 'fer', fait: 2 }] } }), 'Outils');
+    const p = ouvrir(avecSim(e, { outils: { ...e.simulation!.outils!, commandes: [{ id: 'commande-1', outil: 'pelle', qualite: 'fer', fait: 2 }] } }), 'Équipement');
     expect(p.cle('rangee/a-faire')).toBeUndefined();
     expect(p.titres()).toEqual(['Tous en bon état', 'Pêche']);
     expect(p.contenu().tous().filter((x) => x.className === 'cadre-r suite-r').map((x) => x.tous().filter((y) => y.balise === 'b').map((y) => y.textContent))).toEqual([['Pelle de fer']]);
@@ -386,10 +387,10 @@ describe('la page Bêtes', () => {
   it('« À faire » : malades et affamées, avec leur lieu ; puis chaque enclos à part, jamais additionné', () => {
     const p = ouvrir(menee(mettre([troupe('vache', 2, { malade: 0, etat: 0.25 }), troupe('mouton', 5), troupe('cochon', 2, { faim: 0.75 })], [troupe('mouton', 3)], [troupe('poule', 8), troupe('oie', 2)]), { faim: 0.7, nom: 'Basile' }), 'Bêtes');
     expect(p.cle('rangee/a-faire')!.textContent).toBe('À faire3');
-    expect(p.titres()).toEqual(['Enclos 1 : 9 bêtes', 'Enclos 2 : 3 bêtes', 'Basse-cour : 10 bêtes', 'Au piquet']);
+    expect(p.titres()).toEqual(['Enclos 1 : 9 bêtes', 'Enclos des moutons 2 : 3 bêtes', 'Enclos 3 : 10 bêtes', 'Au piquet']);
     expect(urgent(p).map((l) => l.slice(0, 2))).toEqual([['2 vaches malades', 'Enclos 1'], ['2 cochons ont faim', 'Enclos 1'], ['Basile a faim', 'Au piquet']]);
     expect(p.lignes('Enclos 1 : 9 bêtes').filter((l) => l[0] !== 'Foin pour l’hiver').map((l) => [l[0], l[1], l.at(-1)])).toEqual([['9 bêtes auront froid l’hiver', 'Bâtis-leur une étable', '[Bâtir]'], ['2 vaches', 'Malades', '[Soigner]'], ['5 moutons', 'En forme', '[Voir]'], ['2 cochons', 'Ont faim', '[Voir]']]);
-    expect(p.lignes('Basse-cour : 10 bêtes')[0]).toEqual(['10 volailles dorment dehors', 'Il faut un poulailler', '[Bâtir]']);
+    expect(p.lignes('Enclos 3 : 10 bêtes')[0]).toEqual(['10 volailles dorment dehors', 'Il faut un poulailler', '[Bâtir]']);
     // Le foin qui manque, dès l'été et jusqu'à la fin de l'hiver : ce que l'on a, sur ce qu'il faut.
     const enSaison = (jour: number): ReturnType<typeof ouvrir> => ouvrir(auJour(p.etat(), jour, 10), 'Bêtes');
     const foinDit = (j: number): boolean => enSaison(j).lignes('Enclos 1 : 9 bêtes').some((l) => l[0] === 'Foin pour l’hiver');
@@ -402,7 +403,7 @@ describe('la page Bêtes', () => {
   it('« Soigner » donne l’ordre de s’en occuper, et le bouton le dit', () => {
     const p = ouvrir(mettre([troupe('vache', 1, { malade: 0, etat: 0.25 })]), 'Bêtes');
     const { id, cle } = S.lireElevage(p.etat())!.enclos[0]!;
-    expect(p.lignes('Enclos 1 : 1 bête')[0]).toEqual(['1 bête aura froid l’hiver', 'Bâtis-lui une étable', '[Bâtir]']);
+    expect(p.lignes('Enclos des vaches 1 : 1 bête')[0]).toEqual(['1 bête aura froid l’hiver', 'Bâtis-lui une étable', '[Bâtir]']);
     p.toucher(`bete/${id}/vache/malade`);
     expect(p.etat().simulation!.personnes[0]!.ordres.some((x) => x.cle === cle)).toBe(true);
     expect(p.cle(`bete/${id}/vache/malade`)).toMatchObject({ textContent: 'Il y va', disabled: true });
@@ -412,7 +413,7 @@ describe('la page Bêtes', () => {
     const [, , cour] = S.lireElevage(faim)!.enclos;
     const cle = `a-faire/${cour!.id}/poule/faim`;
     const p = ouvrir(faim, 'Bêtes');
-    expect(urgent(p)[0]!.slice(0, 3)).toEqual(['4 poules ont faim', 'Basse-cour', 'Mets du grain contre l’enclos']);
+    expect(urgent(p)[0]!.slice(0, 3)).toEqual(['4 poules ont faim', 'Enclos des poules 3', 'Mets du grain contre l’enclos']);
     expect(p.cle(cle)!.disabled).toBe(true);
     const pose = poserExterieur(faim, { type: 'mangeoire', point: { x: o.x - 20, y: o.y + 22 }, angle: 0 });
     if (!pose.ok) throw new Error(pose.raison);
@@ -428,13 +429,13 @@ describe('la page Bêtes', () => {
     const faim = mettre([], [], [troupe('poule', 4, { faim: 0.9 })]);
     const cle = `a-faire/${S.lireElevage(faim)!.enclos[2]!.id}/poule/faim`;
     const p = ouvrir(faim, 'Bêtes', true);
-    expect(urgent(p)[0]).toEqual(['4 poules ont faim', 'Basse-cour', 'Il faut une mangeoire', '[Poser]']);
+    expect(urgent(p)[0]).toEqual(['4 poules ont faim', 'Enclos des poules 3', 'Il faut une mangeoire', '[Poser]']);
     p.toucher(cle);
     expect(p.poses).toEqual(['mangeoire']);
     const pose = poserExterieur(faim, { type: 'mangeoire', point: { x: o.x - 20, y: o.y + 22 }, angle: 0 });
     if (!pose.ok) throw new Error(pose.raison);
     const q = ouvrir(pose.etat, 'Bêtes', true);
-    expect(urgent(q)[0]).toEqual(['4 poules ont faim', 'Basse-cour', 'La mangeoire se bâtit', '[Nourrir]']);
+    expect(urgent(q)[0]).toEqual(['4 poules ont faim', 'Enclos des poules 3', 'La mangeoire se bâtit', '[Nourrir]']);
     expect(q.cle(cle)!.disabled).toBe(true);
     const finie = ouvrir(batiTout(pose.etat), 'Bêtes', true);
     expect(urgent(finie)[0]!.slice(2)).toEqual(['Il faut du grain', '[Nourrir]']);
@@ -442,8 +443,8 @@ describe('la page Bêtes', () => {
   it('malades en hiver sans étable : on le dit aux deux endroits ; pas en été, ni pour des volailles', () => {
     const e = mettre([troupe('vache', 2, { malade: 0, etat: 0.25 })], [troupe('mouton', 1, { malade: 0, etat: 0.25 })], [troupe('poule', 3, { malade: 0, etat: 0.25 })]);
     const p = ouvrir(auJour(e, jourDe('hiver'), 10), 'Bêtes');
-    expect(p.lignes('Enclos 1 : 2 bêtes').find((l) => l[0] === '2 vaches')).toContain('Il leur faut aussi une étable');
-    expect(p.lignes('Enclos 2 : 1 bête').find((l) => l[0] === '1 mouton')).toContain('Il lui faut aussi une étable');
+    expect(p.lignes('Enclos des vaches 1 : 2 bêtes').find((l) => l[0] === '2 vaches')).toContain('Il leur faut aussi une étable');
+    expect(p.lignes('Enclos des moutons 2 : 1 bête').find((l) => l[0] === '1 mouton')).toContain('Il lui faut aussi une étable');
     expect(urgent(p).map((l) => l.join(' ').includes('faut aussi une étable'))).toEqual([true, true, false]);
     expect(ouvrir(auJour(e, jourDe('ete'), 10), 'Bêtes').contenu().textContent).not.toContain('aussi une étable');
   });
@@ -453,7 +454,7 @@ describe('la page Bêtes', () => {
     const p = ouvrir(regler(regler(e, { troupes: [troupe('mouton', 7), troupe('vache', 2)], gardes: { mouton: 4 }, depart: { jour, quoi: 'vente', betes: { mouton: 3 } } }, 0), { troupes: [troupe('mouton', 5)], gardes: { mouton: 4 }, depart: { jour, quoi: 'marmite', betes: { mouton: 1 } } }, 1), 'Bêtes');
     const { id } = S.lireElevage(p.etat())!.enclos[0]!;
     expect(p.lignes('Enclos 1 : 9 bêtes')[0]).toEqual(['3 moutons partent demain', expect.stringMatching(/^Avec le marchand, pour \d+ pièces$/), '[Garder]']);
-    expect(p.lignes('Enclos 2 : 5 bêtes')[0]!.slice(0, 2)).toEqual(['1 mouton part demain', 'Chez le boucher']);
+    expect(p.lignes('Enclos des moutons 2 : 5 bêtes')[0]!.slice(0, 2)).toEqual(['1 mouton part demain', 'Chez le boucher']);
     p.toucher(`garder/${id}`);
     const [un, deux] = p.etat().simulation!.elevage!.enclos;
     expect([un!.depart, un!.gardes!.mouton, deux!.depart?.betes]).toEqual([undefined, 7, { mouton: 1 }]);
@@ -473,8 +474,8 @@ describe('la page Bêtes', () => {
   it('œufs et laine sous « En forme », petits compris, clôture ouverte, enclos vide, pré à foin', () => {
     const e = regler(mettre([troupe('mouton', 3, { petits: [{ depuis: base.simulation!.pas, nombre: 2 }] })], [], [troupe('poule', 1)]), { attente: { oeufs: 5 } }, 2);
     const p = ouvrir(e, 'Bêtes');
-    expect(p.lignes('Basse-cour : 1 bête').filter((l) => !/hiver/.test(l[0]!)).map((l) => l.slice(0, 2))).toEqual([['1 volaille dort dehors', 'Il faut un poulailler'], ['1 poule', 'En forme, 5 œufs à ramasser']]);
-    expect(p.lignes('Enclos 1 : 5 bêtes').at(-1)![0]).toBe('3 moutons et 2 agneaux');
+    expect(p.lignes('Enclos des poules 3 : 1 bête').filter((l) => !/hiver/.test(l[0]!)).map((l) => l.slice(0, 2))).toEqual([['1 volaille dort dehors', 'Il faut un poulailler'], ['1 poule', 'En forme, 5 œufs à ramasser']]);
+    expect(p.lignes('Enclos des moutons 1 : 5 bêtes').at(-1)![0]).toBe('3 moutons et 2 agneaux');
     expect(p.lignes('Enclos 2')[0]![0]).toBe('Vide');
     const ouverte = ouvrir({ ...e, traces: e.traces.slice(1) }, 'Bêtes');
     expect(ouverte.contenu().textContent).toContain('Clôture ouverte');

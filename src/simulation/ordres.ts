@@ -21,6 +21,7 @@ import { estNourriture, phraseSansPlace, placePour, stockDe } from './stocks';
 import { aDegager, aRemplir, deLaCle } from './entrepots';
 import { estPorteur, livraison, rangerAuRepos, travailDuPorteur } from './ramassage';
 import { type Designation, ajouterTache, preparer } from './designation';
+import { rangAuRepos, rangDuVigneron } from './treilles';
 import { type Travail, champACeder, choisirTravail, champConfieQuiPresse, estInaccessible, estTransport, horsSaison, lePlusUtile, outilDe, raisonBlocage, repondA, reservePour, tousLesTravaux, travailDe, lireSciage, refusDeScier, TOUT_RANGER, tasARanger } from './travaux';
 
 /**
@@ -208,7 +209,7 @@ export function travailAffiche(m: Monde, p: Personne): Travail | null {
   return null;
 }
 /** Hors des ordres directs : ordres permanents, puis babillard, puis tâches désignées. */
-export const prochainTravail = (m: Monde, p: Personne): Travail | null => (estPrete(m, p) ? null : travailPermanent(m, p) ?? travailAffiche(m, p) ?? (joue(m, p) ? null : travailDuPorteur(m, p)) ?? lOrdinaire(m, p) ?? (joue(m, p) ? null : aideAuFourneau(m, p) ?? remplirFauteDeMieux(m, p) ?? champACeder(m, p)));
+export const prochainTravail = (m: Monde, p: Personne): Travail | null => (estPrete(m, p) ? null : travailPermanent(m, p) ?? travailAffiche(m, p) ?? (joue(m, p) ? null : travailDuPorteur(m, p)) ?? rangDuVigneron(m, p) ?? lOrdinaire(m, p) ?? (joue(m, p) ? null : aideAuFourneau(m, p) ?? remplirFauteDeMieux(m, p) ?? champACeder(m, p)));
 /** Rien ne l'appelle ailleurs : il donne la main à qui cuisine, s'il y a une place au plan de travail. */
 function aideAuFourneau(m: Monde, p: Personne): Travail | null {
   const cle = p.autonome ? aiderEnCuisine(m, p) : null;
@@ -224,7 +225,7 @@ const lOrdinaire = (m: Monde, p: Personne): Travail | null => (estPorteur(m, p) 
 /** Un filon dure des semaines, et personne ne l'a demandé pour ce soir : ce qui traîne se range d'abord, sans quoi le personnage du joueur ne rangerait plus jamais rien. */
 const avantUnFilon = (m: Monde, p: Personne, t: Travail | null): Travail | null => (t?.genre === 'extraire' ? rangerAuRepos(m, p) ?? t : t);
 /** Plus rien à faire : ses gens regarnissent les entrepôts, même sans transporteur (décision du créateur). Le personnage du joueur, lui, ne le fait que sur ordre : il range seulement ce qui est par terre (`rangerAuRepos`). */
-const remplirFauteDeMieux = (m: Monde, p: Personne): Travail | null => (m.sim.entrepots && p.statut === 'solde' && p.autonome ? aRemplir(m, p, 'reste') ?? aDegager(m, p) : rangerAuRepos(m, p));
+const remplirFauteDeMieux = (m: Monde, p: Personne): Travail | null => (m.sim.entrepots && p.statut === 'solde' && p.autonome ? aRemplir(m, p, 'reste') ?? aDegager(m, p) : rangerAuRepos(m, p)) ?? rangAuRepos(m, p);
 const SORTES = { abattre: 'arbre', enlever_rocher: 'rocher', debroussailler: 'buisson' } as const;
 /** « Coupe du bois ici chaque jour » : rien n'est désigné dans la zone, on y désigne soi-même le plus proche. */
 function choisirDansLaZone(m: Monde, p: Personne, c: Consigne): Travail | null {

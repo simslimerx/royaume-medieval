@@ -7,8 +7,8 @@ import {
 import { VITESSES } from '../../modele/horloge';
 import { unir } from '../../modele/masque';
 import { DELAI_DEMOLITION } from '../../simulation/donnees/chantiers';
-import { avancerPartie } from './lectures';
-import { type Repaye, aRepayer, memePlan, sansAjouts } from './repayer';
+import { avancerPartie, oublierNoms, rendreNoms, suivreNumeros } from './lectures';
+import { type Repaye, aRepayer, memePlan, queDeLaVigne, sansAjouts } from './repayer';
 import { rattraper, reporter } from './brouillon';
 import { Souffle, minutesEntre } from './souffle';
 
@@ -133,8 +133,13 @@ export class Partie {
     if (net || !this.prix || cle.some((x, i) => x !== this.prix!.cle[i])) this.prix = { cle, du: aRepayer(b.monde, b.rendu, true) ?? {} };
     return this.prix.du;
   }
+  /** Le tracé rendu n'est-il que de la vigne ? Elle a sa propre phrase. */
+  get rendUneVigne(): boolean {
+    const { brouillon: b } = this;
+    return !!b?.rendu && queDeLaVigne(b.monde, this.etat);
+  }
   private clePrix(rendu: EtatJeu, sim: NonNullable<EtatJeu['simulation']>): readonly unknown[] {
-    return [rendu, sim.faits, sim.batis, Math.floor(sim.pas / 60)];
+    return [rendu, sim.faits, sim.batis, sim.treilles?.ceps, Math.floor(sim.pas / 60)];
   }
   private prix: { cle: readonly unknown[]; du: Repaye } | null = null;
   /** « Bâtir » : le tracé entre dans la partie, tel qu'on le voit. */
@@ -145,6 +150,7 @@ export class Partie {
       // Un geste de plus : la partie sans cet ouvrage entre dans la pile, et ce que Refaire rendait y reste.
       this.h = { ...h, passe: [...h.passe, b.monde].slice(-h.limite) };
       this.brouillon = null;
+      this.rendre(b.monde, b.rendu);
       return this.changer();
     }
     // C'est maintenant que l'on commande, même si l'on a commencé à tracer hier : l'heure de ces gestes est celle de « Bâtir » (`annuleAPayer`).
@@ -152,6 +158,7 @@ export class Partie {
     const { simulation } = b.monde;
     if (simulation && this.enTrace) this.h = { ...h, passe: h.passe.map((e, i) => (i >= du ? { ...e, simulation } : e)) };
     this.brouillon = null;
+    this.h = passerLeTemps(this.h, tenirLesNoms(b.monde, this.etat));
     this.changer();
   }
   /** Tout ce qui n'est pas bâti s'en va : la partie est exactement celle que l'on aurait eue sans rien tracer. Refaire rend le tracé, d'un seul pas, toujours à bâtir. Vrai s'il y en avait un. */
@@ -222,7 +229,11 @@ export class Partie {
     const etat = rattraper(depuis, mettreEnMurs(nouveau), avant.present);
     if (!etat) this.depasse();
     if (!etat || !this.permis(avant.present, etat)) return false;
-    if (etat !== avant.present) this.h = pousser(avant, { ...etat, horloge: avant.present.horloge });
+    if (etat !== avant.present) {
+      const suite = { ...etat, horloge: avant.present.horloge };
+      // Un tracé ne change rien aux noms des lieux avant « Bâtir ».
+      this.h = pousser(avant, this.brouillon ? suite : tenirLesNoms(avant.present, suite));
+    }
     if (this.h.passe === avant.passe) {
       this.h = avant;
       return false;
@@ -310,6 +321,7 @@ export class Partie {
     const du = sens === 'annuler' ? this.annuleAPayer : this.refaitAPayer;
     const ici = b?.rendu ?? avant.present;
     const h: Historique = { ...avant, present: b ? this.duMonde(b.monde, b.monde) : avant.present };
+    const cible = (sens === 'annuler' ? h.passe.at(-1) : h.futur[0])!;
     this.brouillon = null;
     if (sens === 'annuler') {
       this.h = { ...annuler(h), futur: [ici, ...h.futur] };
@@ -323,13 +335,16 @@ export class Partie {
     if (du) {
       const tout = this.h.present;
       this.h = passerLeTemps(this.h, sansAjouts(h.present, tout));
+      // Ce qui s'en va emporte son nom ; ce qui se montre en tracé ne reprend le sien qu'à « Bâtir ».
+      this.rendre(h.present, cible);
       this.solder(h.present);
       const monde = this.h.present;
-      this.brouillon = { monde, pas: this.pas - 1, passe: this.h.passe, base: monde, rendu: (sens === 'annuler' ? h.passe.at(-1) : h.futur[0])! };
+      this.brouillon = { monde, pas: this.pas - 1, passe: this.h.passe, base: monde, rendu: cible };
       this.h = passerLeTemps(this.h, this.duMonde(tout, monde));
       // Rien ne s'est défait au passage : le prix est déjà connu. Sinon, un chantier vient de quitter la partie, et le prix se recompte.
       this.prix = memePlan(monde, h.present) ? { cle: this.clePrix(this.brouillon.rendu!, monde.simulation!), du } : null;
     } else {
+      this.rendre(h.present, cible);
       this.solder(h.present);
       // L'outil est toujours en main : l'on peut tracer de nouveau.
       if (b && !b.rendu) this.ouvrirBrouillon();
@@ -361,6 +376,11 @@ export class Partie {
     this.aRefaire = this.aRefaire.slice(1);
     this.h = passerLeTemps(this.h, this.duMonde(reporter(base, h.futur[0]!, b.monde), b.monde));
     this.changer();
+  }
+
+  /** Le nom d'un lieu suit sa pancarte dans l'historique : il part et revient avec elle. */
+  private rendre(de: EtatJeu, cible: EtatJeu | undefined): void {
+    if (cible) this.h = passerLeTemps(this.h, rendreNoms(de, this.etat, cible));
   }
 
   /** Remplace toute la partie (chargement, nouveau terrain) ; l’historique repart de zéro. */
@@ -500,6 +520,8 @@ export class Partie {
   }
 }
 
+/** Ce que l'on enlève ne fait pas changer le numéro des autres lieux, et un lieu qui s'en va emporte son nom. */
+const tenirLesNoms = (avant: EtatJeu, apres: EtatJeu): EtatJeu => oublierNoms(avant, suivreNumeros(avant, apres));
 /** La carte d'`etat`, avec ce que la marche a découvert entre-temps : la brume ne revient jamais. Rien s'il n'y a rien à ajouter. */
 export function garderVu({ carte }: EtatJeu, { carte: vue }: EtatJeu): EtatJeu['carte'] {
   if (!carte || !vue || carte.decouvert === vue.decouvert) return undefined;
