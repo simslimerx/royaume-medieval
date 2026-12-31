@@ -3,6 +3,9 @@ import { type Case, contourCible, contourMaison, contourNature, jourDe, natureSo
 import type { Vec } from '../../rendu/contrat';
 import {
   type Alerte, type IdCulture, creerPre, garderBetes, enclosA, etablesDe, regionEnclos, candidatEnclos, ABRIS, lireSoif, champs, changerCulture, perteSiChange, alternatives, choisirAlternative, ID_JOUEUR, RAISONS_PROMENADE, terrasser, creuser as creuserRoche, actionsRoche, actionsSur, alertes, avisJoueur, besoinsActifs, caravane, chantierDe, creerChamp, designer, designerZone, estCouverte, estFait, gens, joursDeNourriture, lettres, lireCommerce, ordonner, recolteActive, soucheSous, tachesMarquees,
+  prolongerLaHalte,
+  quitterLEtal,
+  sArreterALEtal,
 } from './lectures';
 import { Ecartees } from './ecartees';
 import { lireFile } from './file';
@@ -182,7 +185,8 @@ export class Recolte {
   visiteur: { personneId: string; texte: string; ou: Vec } | null = null;
   private readonly recus = new Set<string>();
   /** Le personnage va voir le marchand : Commerce s'ouvre quand il arrive. */
-  private versMarchand: string | null = null;
+  private arrete = false;
+  private versMarchand: { id: string; ordres: ReadonlySet<string> } | null = null;
   private readonly laisses = new Set<string>();
   private prochainTard = 0;
   /** Cases de champ couvertes au dernier coup d'œil. */
@@ -495,7 +499,7 @@ export class Recolte {
     } else if (l.dit && l.ordre) {
       if (this.appliquer(l.ordre(this.etat)) && !this.s.message) this.s.avis(l.dit(this.etat), 'info', true);
     } else if (l.ordre && this.appliquer(l.ordre(this.etat)) && id === 'marchand' && l.sorte === 'proposee' && c0 && 'personneId' in c0) {
-      this.versMarchand = c0.personneId;
+      this.partirVers(c0.personneId);
       this.s.ouvrir(null);
     }
   }
@@ -528,22 +532,48 @@ export class Recolte {
     this.choisir({ personneId: g.id }, { x: g.x, y: g.y });
     this.s.roulette.ouvrir(this.s.camera.versEcran(g), false, false);
   }
-  /** « Y aller », dans Commerce : comme « Aller le voir » de son petit menu. */
+  /** « Y aller », dans Commerce : comme « Échanger » de son petit menu. */
   allerAuMarchand(): void {
     const g = gens(this.etat).find((x) => x.etal === 'tenir');
     if (!g) return this.s.avis('Le marchand n’est plus là.');
     if (!this.appliquer(ordonner(this.etat, ID_JOUEUR, { genre: 'prevenir', personneId: g.id }))) return;
-    this.versMarchand = g.id;
+    this.partirVers(g.id);
     if (!this.s.message) this.s.avis('Ton personnage va le voir.');
   }
-  /** Arrivé devant l'étal, l'onglet Commerce s'ouvre ; un autre ordre entre-temps, et l'on n'y pense plus. */
+  /** Il part voir le marchand. On retient ses ordres d'alors : un de plus, et le joueur est passé à autre chose. */
+  private partirVers(id: string): void {
+    this.versMarchand = { id, ordres: new Set(this.moi()?.ordres.map((o) => o.id)) };
+  }
+  private moi(): NonNullable<EtatJeu['simulation']>['personnes'][number] | undefined {
+    return this.etat.simulation?.personnes.find((p) => p.id === ID_JOUEUR);
+  }
+  /** Le joueur est passé à autre chose : un autre mode, un menu, une page, un autre ordre. */
+  private ailleurs(ordres: ReadonlySet<string>): boolean {
+    const { s } = this;
+    const p = this.moi();
+    return s.outil !== 'agir' || !!s.tiroir || s.roulette.ouverte || s.pageOuverte() || !!s.ecriture || !!s.dictee.enCours || !p || !!p.voyage || (p.activite.genre === 'se_deplacer' && p.activite.ordre === undefined) || p.ordres.some((o) => !ordres.has(o.id));
+  }
+  /** Devant l'étal, Commerce s'ouvre ; si le joueur a fait autre chose entre-temps, rien ne le surprend. */
   private arriverMarchand(): void {
-    const id = this.versMarchand;
-    if (!id || this.etat.simulation?.personnes.find((p) => p.id === ID_JOUEUR)?.ordres.some((o) => o.personneId === id)) return;
+    const v = this.versMarchand;
+    if (!v) return;
+    if (this.ailleurs(v.ordres)) return void (this.versMarchand = null);
+    if (this.moi()!.ordres.some((o) => o.personneId === v.id)) return;
     this.versMarchand = null;
     const c = lireCommerce(this.etat);
-    const occupe = !this.s.visite || !!this.s.ecriture || !!this.s.dictee.enCours || !!this.s.tiroir;
-    if (c?.la && !c.raison) occupe ? this.s.avis('Ton personnage est arrivé chez le marchand.') : this.s.ouvrirRoyaume('Commerce');
+    if (!c?.la) this.s.avis('Le marchand est reparti avant que ton personnage n’arrive.', 'info', true);
+    else if (!c.raison) this.s.ouvrirRoyaume('Commerce');
+  }
+  /** Commerce ouvert, il reste devant l'étal ; Commerce s'ouvre et il y était déjà : il s'y arrête, une fois. Un besoin peut encore l'appeler. */
+  tenirALEtal(ouvre = false): void {
+    const { partie } = this.s;
+    if (ouvre || !this.s.commerceOuvert()) this.arrete = false;
+    if (this.s.commerceOuvert() && !this.arrete) {
+      partie.vivre(sArreterALEtal(partie.etat));
+      this.arrete = !!this.moi()?.activite.halte;
+    }
+    if (this.s.commerceOuvert()) partie.vivre(prolongerLaHalte(partie.etat));
+    else if (!this.s.pageOuverte() && !this.versMarchand) partie.vivre(quitterLEtal(partie.etat));
   }
   /** Un seul buisson, depuis Construire. */
   marquerBuisson(sauvageId: string): void {
@@ -691,6 +721,7 @@ export class Recolte {
     if ((this.tour = !this.tour)) this.ecouter(alertes(etat));
     this.surveillerChamps();
     this.arriverMarchand();
+    this.tenirALEtal();
     const lettre = besoinsActifs(etat) ? (lettres(etat).find((l) => !l.lue)?.id ?? null) : null;
     if (lettre !== this.lettre) {
       this.lettre = lettre;

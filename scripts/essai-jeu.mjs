@@ -5325,9 +5325,12 @@ async function commerce(vue) {
   await lire(() => { const { partie } = window.jeu.session; const e = partie.etat; const { personnes } = e.simulation; const q = personnes.find((p) => p.etal); partie.vivre({ ...e, simulation: { ...e.simulation, personnes: personnes.map((p) => (p.id === 'joueur' ? { ...p, x: q.x - 22, y: q.y, chemin: [], ordres: [], activite: { genre: 'oisif', etape: 'faire' } } : p)) } }); });
   await taper(o, '.annonce-visiteur');
   await page.waitForSelector('.roulette:visible', { timeout: 8000 });
-  verifier(/Aller le voir.*Détails/.test(await t.crans()), `le marchand (${await t.crans()})`);
+  verifier(/Vendre et acheter.*Détails/.test(await t.crans()), `le marchand (${await t.crans()})`);
   await photo('marchand');
-  await t.cran('Aller le voir');
+  await t.cran('Vendre et acheter');
+  await o.attendre(300);
+  verifier(!(await page.locator('.royaume').isVisible()), 'rien ne s’ouvre avant qu’il arrive');
+  await photo('en-chemin');
   await page.waitForSelector('.royaume:visible', { timeout: 60000 });
   verifier(/Il reste jusqu/.test(await page.locator('.royaume').innerText()), 'Commerce s’ouvre à l’arrivée');
   await o.attendre(700);
@@ -5363,6 +5366,20 @@ async function commerce(vue) {
   await page.waitForSelector('.royaume', { state: 'hidden', timeout: 5000 });
   await page.waitForSelector('.royaume:visible', { timeout: 60000 });
   verifier(!/Approche-toi/.test(await page.locator('.royaume').innerText()), 'il y va, et la page se rouvre');
+  const halte = () => lire(() => { const { activite } = window.jeu.session.partie.etat.simulation.personnes.find((p) => p.id === 'joueur'); return activite.halte ? activite.reste : 0; });
+  verifier((await halte()) > 2, 'il s’arrête devant l’étal tant que la page est ouverte');
+  // Le bouton retour du téléphone, jusqu'à la carte : il n'y reste pas planté.
+  for (let i = 0; i < 4 && (await page.locator('.royaume').isVisible()); i++) { await page.goBack(); await o.attendre(300); }
+  verifier(!(await page.locator('.royaume').isVisible()) && (await halte()) <= 0.06, `fermée par le bouton retour, il reprend (${await halte()})`);
+  // Rouverte aussitôt, elle le retient encore.
+  await lire(() => window.jeu.session.ouvrirRoyaume('Commerce'));
+  await o.attendre(1500);
+  verifier((await halte()) > 2, `fermée puis rouverte, il reste (${await halte()})`);
+  await page.locator('.royaume .retour').click();
+  // Déjà devant l'étal, un ouvrage en tête, sans y avoir été envoyé.
+  await lire(() => { const { partie } = window.jeu.session; const e = partie.etat; const { personnes } = e.simulation; const q = personnes.find((p) => p.etal); const la = q.etal.halte ? { x: q.etal.halte.x + 0.1, y: q.etal.halte.y + 1.9 } : { x: q.x, y: q.y + 1.5 }; partie.vivre({ ...e, simulation: { ...e.simulation, personnes: personnes.map((p) => (p.id === 'joueur' ? { ...p, ...la, chemin: [], ordres: [], activite: { genre: 'vaquer', etape: 'aller', lieu: { x: q.x + 25, y: q.y + 8, portee: 1 }, reste: 1 } } : p)) } }); window.jeu.session.ouvrirRoyaume('Commerce'); });
+  await o.attendre(4000);
+  verifier((await halte()) > 2 && !/Approche-toi/.test(await page.locator('.royaume').innerText()), 'déjà là, il s’arrête aussi et l’on peut traiter');
   await page.locator('.royaume .retour').click();
   await photo('apres');
   verifier(await o.passer(24, () => !window.jeu.session.partie.etat.simulation.personnes.some((p) => p.etal)), 'il repart le soir');
@@ -5422,7 +5439,7 @@ async function elevage(vue) {
   await page.waitForSelector('.annonce-visiteur:visible', { timeout: 15000 });
   await taper(o, '.annonce-visiteur');
   await page.waitForSelector('.roulette:visible', { timeout: 8000 });
-  await t.cran(/Aller le voir/.test(await t.crans()) ? 'Aller le voir' : 'Vendre et acheter');
+  await t.cran('Vendre et acheter');
   await page.waitForSelector('.royaume:visible', { timeout: 60000 });
   await page.locator('[data-cle="sens/betes"]').click();
   await page.locator('[data-cle="volaille/poule/4"]').evaluate((x) => x.scrollIntoView({ block: 'center' })); // La page se redessine chaque seconde : d'un seul coup, sans attendre.
