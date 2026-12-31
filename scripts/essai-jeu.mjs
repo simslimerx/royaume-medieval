@@ -6427,7 +6427,8 @@ async function secours(vue) {
   await o.recharger();
   verifier((await huttes()) === 1, 'il s’ouvre aussi après un rechargement');
   // Les gens seuls sont illisibles : on garde au moins ce qui est bâti.
-  await lire(() => { const { partie } = window.jeu.session; const e = partie.etat; Object.defineProperty(e.simulation, 'pas', { get() { throw new Error('essai : règles en panne'); } }); }).catch(() => {});
+  // La copie saine a pu être prise en pause, pendant que l'on construisait : sans le temps, les règles ne tournent pas et rien ne tombe en panne.
+  await lire(() => { const { partie } = window.jeu.session; partie.reglerVitesse(1); const e = partie.etat; Object.defineProperty(e.simulation, 'pas', { get() { throw new Error('essai : règles en panne'); } }); }).catch(() => {});
   await page.waitForSelector('.incident', { timeout: 30000 });
   // La partie se copie depuis l'écran d'incident, et le texte est entier.
   await page.locator('.incident button', { hasText: 'Copier la partie' }).click();
