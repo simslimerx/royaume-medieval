@@ -5,6 +5,7 @@ import { bouton, h } from '../dom';
 import { type LettreRecue, lireCourrier } from './donnees';
 import { icone } from '../icones';
 import { lireRichesse } from '../lectures';
+import { phrasesDArrivee } from '../manques';
 import type { Outils } from './outils';
 import { reponsesAuRang } from './rang';
 import { entrerDans } from '../tenirClavier';
@@ -24,8 +25,8 @@ export interface VueLettre {
   element: HTMLElement;
   /** Ouvre cette lettre, ou la première qui n'est pas lue ; faux s'il n'y a rien à lire. */
   ouvrir(etat: EtatJeu, id?: string): boolean;
-  /** Le récit de l'arrivée. `bouton` : ce que dit le seul bouton. */
-  raconter(bouton: string): void;
+  /** Le récit de l'arrivée. `bouton` : ce que dit le seul bouton. `manques` : ce que ce pays n'a pas, une phrase chacun. */
+  raconter(bouton: string, manques?: readonly string[]): void;
   fermer(): void;
 }
 
@@ -90,15 +91,15 @@ export function creerVueLettre(o: OptionsLettre): VueLettre {
     indiquerSuite(corps);
     entrerDans(boite, l.principal, true);
   };
-  const raconter = (mot: string): void => {
+  const raconter = (mot: string, manques: readonly string[] = []): void => {
     const b = bouton('principal', o.ferme, mot);
-    montrer({ titre: ARRIVEE.titre, texte: ARRIVEE.texte, sceau: icone('maison'), pied: [b], principal: b });
+    montrer({ titre: ARRIVEE.titre, texte: ARRIVEE.texte, sceau: icone('maison'), pied: [...(manques.length ? [h('div', 'manques-lettre', ...manques.map((x) => h('p', '', x)))] : []), b], principal: b });
   };
   return {
     element, raconter,
     ouvrir(etat, id) {
       if (id === ARRIVEE.id) {
-        raconter('Refermer');
+        raconter('Refermer', phrasesDArrivee(etat));
         return true;
       }
       const courrier = lireCourrier(etat);

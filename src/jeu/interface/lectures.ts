@@ -95,6 +95,8 @@ export const lireSel = sure('lireSel', S.lireSel, null);
 export const recenserVignes = sure('recenserVignes', S.recenserVignes, REFUS);
 export const lireVitres = sure('lireVitres', S.lireVitres, null);
 export { estVitree, SANS_SABLE } from '../../simulation';
+export type { Gisement } from '../../simulation';
+export const manquesDuPays = sure('manquesDuPays', S.manquesDuPays, new Set());
 export const direPasIci = sure('direPasIci', S.direPasIci, '');
 export const paysSansSable = sure('paysSansSable', S.paysSansSable, false);
 export const lireRang = sure('lireRang', S.lireRang, null);

@@ -64,6 +64,7 @@ import { tiroirAtelier } from './tiroirs/atelier';
 import { tiroirRecolte } from './tiroirs/recolte';
 import { creerTiroir } from './tiroirs/tiroir';
 import { suivreLeClavier } from './tenirClavier';
+import { phrasesDArrivee } from './manques';
 
 /** Assemble la page du jeu : la carte, les barres, les tiroirs, et tout ce qui les relie. */
 /** Hors de Construire, Annuler reste proposé tant de temps après un geste (ms). */
@@ -967,7 +968,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   // Un pays tout neuf commence par dire pourquoi l'on est là ; le temps attend qu'on ait lu.
   if (partie.neuve && partie.etat.simulation?.caravane) {
     partie.suspendre();
-    parchemin().raconter('Décharger ma caravane');
+    parchemin().raconter('Décharger ma caravane', phrasesDArrivee(partie.etat));
     empiler(coucheLettre);
     apresRecit = () => {
       partie.reprendre();
