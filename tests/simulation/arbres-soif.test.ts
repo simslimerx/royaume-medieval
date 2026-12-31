@@ -8,6 +8,7 @@ import { ageDe, croissanceAu, croissanceDe, mouiller } from '../../src/modele/cr
 import * as S from '../../src/simulation';
 import type { JeuneEau, Parcelle, Personne } from '../../src/simulation/contrat';
 import { actionsSur } from '../../src/simulation';
+import { EAU } from '../../src/simulation/donnees/eau';
 import { periodesSeches } from '../../src/simulation/eau';
 import { brancher, nouvelle, ok } from './joueur';
 import { verifierComptes } from './verifier';
@@ -223,6 +224,64 @@ describe('l’ordre « Arroser »', () => {
     const r = S.avancer(mouille, 0.1);
     expect(ordres(r)).toHaveLength(0);
     expect(r.simulation!.personnes[0]!.refus).toBeUndefined();
+  });
+});
+
+describe('hors d’atteinte à pied', () => {
+  /** Une palissade sans portail tout autour de ces choses. */
+  function clore(e: EtatJeu, x0: number, y0: number, x1: number, y1: number): EtatJeu {
+    const r = ok(M.creerTraceObjet(e, { type: 'palissade', points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }], ferme: true })).etat;
+    const t = r.traces.at(-1)!;
+    return { ...r, simulation: { ...r.simulation!, faits: [...r.simulation!.faits!, { id: t.id, genre: 'trace', type: t.type, x: x0, y: y0, mesure: 2 * (x1 - x0 + y1 - y0), qualite: 1 }] } };
+  }
+  /** Minutes passées à arroser en un jour, seaux remplis, arbres arrosés. */
+  function jour(e: EtatJeu): { minutes: number; seaux: number; arroses: number } {
+    let [minutes, seaux] = [0, 0];
+    const avant = new Map<string, number>();
+    for (let k = 0; k < 24 * 60; k++) {
+      e = S.avancer(e, 1 / 60);
+      for (const p of e.simulation!.personnes) {
+        const la = p.activite.cle?.startsWith('w:arbre');
+        const reste = la ? (p.activite.reste ?? 0) : 0;
+        if (la) minutes++;
+        if (reste > (avant.get(p.id) ?? 0)) seaux++;
+        avant.set(p.id, reste);
+      }
+    }
+    return { minutes, seaux, arroses: boivent(e) };
+  }
+  const puits = (e: EtatJeu) => e.exterieurs.find((x) => x.id === 'eau')!;
+  /** Comme s'il n'y avait pas de rivière dans ce pays. */
+  const sansRive = <T>(faire: () => T): T => { const { loin } = EAU; EAU.loin = 25; try { return faire(); } finally { EAU.loin = loin; } };
+  const puitsClos = (e: EtatJeu): EtatJeu => { const p = puits(e); return clore(e, p.x - 3, p.y - 3, p.x + 3, p.y + 3); };
+  it('puits enfermé, 40 arbres : sans autre eau, personne n’y perd sa journée ; avec une rive, on y va', { timeout: 60_000 }, () => {
+    for (const gens of [1, 3]) {
+      const e = puitsClos(verger(40, { gens }));
+      const [r, autre] = [sansRive(() => jour(e)), jour(e)];
+      if (process.env['MESURE']) console.log(`MESURE puits clos, ${gens} employés : ${JSON.stringify(r)}, avec une rive ${JSON.stringify(autre)}`);
+      expect(r).toMatchObject({ seaux: 0, arroses: 0 });
+      expect(r.minutes).toBeLessThan(60 * gens);
+      expect(autre.arroses).toBeGreaterThan(0);
+      expect(autre.seaux).toBeLessThanOrEqual(Math.ceil(autre.arroses / S0.arbresParSeau) + S0.personnes);
+    }
+  });
+  it('douze arbres enfermés : pas un seau rempli pour rien', { timeout: 60_000 }, () => {
+    const e = verger(12, { gens: 1 });
+    const a = e.exterieurs.find((x) => x.id === 'a0')!;
+    const r = jour(clore(e, a.x - 3, a.y - 3, a.x + 15, a.y + 11));
+    if (process.env['MESURE']) console.log(`MESURE arbres clos : ${JSON.stringify(r)}`);
+    expect(r).toMatchObject({ seaux: 0, arroses: 0 });
+    expect(r.minutes).toBeLessThan(24 * 12);
+  });
+  it('sur ordre : il renonce, dit pourquoi, et la ligne se grise', () => {
+    const e = verger(2);
+    const a = e.exterieurs.find((x) => x.id === 'a0')!;
+    const demander = (x: EtatJeu) => S.avancer(ok(S.ordonner(x, S.ID_JOUEUR, { genre: 'arroser_arbre', exterieurId: 'a0' })).etat, 0.5);
+    const raison = (x: EtatJeu): string => { const r = S.ordonner(x, S.ID_JOUEUR, { genre: 'arroser_arbre', exterieurId: 'a0' }); return r.ok ? '' : r.raison; };
+    const [eauClose, arbreClos] = [sansRive(() => demander(puitsClos(e))), demander(clore(e, a.x - 3, a.y - 3, a.x + 11, a.y + 5))];
+    for (const x of [eauClose, arbreClos]) { expect(x.simulation!.personnes[0]!.ordres).toHaveLength(0); expect(x.simulation!.personnes[0]!.refus?.phrase).toBeTruthy(); }
+    expect(sansRive(() => raison(eauClose))).toMatch(/L’eau est hors d’atteinte/);
+    expect(raison(arbreClos)).toMatch(/Cet arbre est hors d’atteinte/);
   });
 });
 

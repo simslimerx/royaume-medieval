@@ -224,6 +224,13 @@ describe('dans une vraie partie', () => {
     expect(action(rendu, id, 'cueillir')).toBeUndefined();
     expect(rendu.simulation!.fruitiers).toEqual(e.simulation!.fruitiers);
   });
+  it('pas encore planté, il ne se coupe pas : pas une bûche d’un chantier', () => {
+    const { e, id } = poser(garni(nouvelle(1)), 'chene');
+    for (const x of [e, S.avancer(e, 0.1)]) {
+      expect(S.designer(x, { genre: 'abattre', exterieurId: id })).toMatchObject({ ok: false, raison: 'Cet arbre n’est pas encore planté.' });
+      expect(S.ordonner(x, J, { genre: 'abattre', exterieurId: id }).ok).toBe(false);
+    }
+  });
   it('une pousse désignée s’enregistre et se rouvre, sa tâche avec', () => {
     const { e, id } = age('chene', 0);
     const d = ok(S.designer(e, { genre: 'abattre', exterieurId: id })).etat;

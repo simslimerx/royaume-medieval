@@ -26,6 +26,9 @@ const UN_ARBRE = 'w:arbre/';
 export const cleArbre = (id: string): string => UN_ARBRE + id;
 /** L'arbre d'une telle clé ; undefined : elle parle d'autre chose. */
 export const arbreDeLaCle = (cle: string | undefined): string | undefined => (cle?.startsWith(UN_ARBRE) ? cle.slice(UN_ARBRE.length) : undefined);
+/** Un puits ou une rive que l'on n'a pas pu rejoindre : oublié de même, pour tous les arbres qu'il servirait. */
+const cleEau = (q: Vec): string => `w:eau/${q.x},${q.y}`;
+const oublie = (m: Monde, cle: string): boolean => (m.sim.inaccessibles[cle] ?? 0) > m.sim.pas;
 export const arroseDesArbres = (cle: string | undefined): boolean => cle === ARROSER_LES_ARBRES || arbreDeLaCle(cle) !== undefined;
 
 function ecrire(m: Monde, jeunes: readonly JeuneEau[]): void {
@@ -62,11 +65,11 @@ function oublier(m: Monde): void {
 // ───────────── Qui a soif ─────────────
 
 const points = memoire<Map<string, PointDEau | null>>();
-/** Le puits ou la rive de cet arbre. Retenu une heure : on cherche loin, et il n'a pas bougé. */
+/** Le puits ou la rive de cet arbre, parmi ceux que l'on n'a pas renoncé à rejoindre. Retenu une heure : on cherche loin, et il n'a pas bougé. */
 function eauDe(m: Monde, e: ExterieurPose): PointDEau | null {
-  const connus = points([m.etat.exterieurs, m.etat.simulation?.faits, Math.floor(m.sim.pas / 60)], () => new Map());
+  const connus = points([m.etat.exterieurs, m.etat.simulation?.faits, m.sim.inaccessibles, Math.floor(m.sim.pas / 60)], () => new Map());
   let q = connus.get(e.id);
-  if (q === undefined) connus.set(e.id, (q = pointDEau(m, e)));
+  if (q === undefined) connus.set(e.id, (q = pointDEau(m, e, EAU.loin, (x) => !oublie(m, cleEau(x)))));
   return q;
 }
 const assoiffes = memoire<readonly ExterieurPose[]>();
@@ -83,7 +86,7 @@ export const arbresAssoiffes = (m: Monde): readonly ExterieurPose[] => {
     return secs.flatMap((j) => {
       const e = la.get(j.id);
       const plante = planteLe(m.etat, j.id);
-      const soif = e && plante !== undefined && !coupes.has(j.id) && !entameDe(m.sim, { exterieurId: j.id }) && (inaccessibles[cleArbre(j.id)] ?? 0) <= pas && soifAu(plante / MINUTES_JOUR, j, instant / MINUTES_JOUR).soif;
+      const soif = e && plante !== undefined && !coupes.has(j.id) && !entameDe(m.sim, { exterieurId: j.id }) && !oublie(m, cleArbre(j.id)) && soifAu(plante / MINUTES_JOUR, j, instant / MINUTES_JOUR).soif;
       return soif && eauDe(m, e) ? [e] : [];
     });
   });
@@ -97,7 +100,8 @@ export function refusArroserArbre(m: Monde, id: string): string | null | undefin
   if (!c) return 'Il est adulte : il n’a plus besoin d’eau.';
   if (m.climat.saison === CROISSANCE.repos) return 'L’hiver, il dort : il n’a pas besoin d’eau.';
   if (!c.soif) return 'La terre est encore humide : il n’a pas besoin d’eau.';
-  return eauDe(m, e) ? null : `L’eau est trop loin pour l’arroser : bâtis un puits à moins de ${EAU.loin} m de lui.`;
+  if (eauDe(m, e)) return oublie(m, cleArbre(id)) ? 'Cet arbre est hors d’atteinte : ouvre un passage jusqu’à lui.' : null;
+  return pointDEau(m, e) ? 'L’eau est hors d’atteinte : ouvre un passage jusqu’à elle.' : `L’eau est trop loin pour l’arroser : bâtis un puits à moins de ${EAU.loin} m de lui.`;
 }
 /** Les assoiffés tout près de l'arbre demandé : ce qui reste du seau est pour eux. */
 const voisinsDe = (m: Monde, id: string): readonly ExterieurPose[] => {
@@ -138,7 +142,7 @@ type Rejoindre = (p: Personne, but: Vec & { portee: number }) => { ou: 'la' | 'r
  * `activite.reste` : arbres que son seau peut encore arroser. Vide, il va le remplir avant d'aller plus loin. Null : c'est fini.
  * Sur ordre (`cleArbre`), l'arbre demandé d'abord, puis ses voisins, un seul seau.
  */
-export function arroserLesArbres(m: Monde, p: Personne, force: number, rejoindre: Rejoindre, condamner: (id: string, motif?: Motif) => void): Personne | 'impossible' | null {
+export function arroserLesArbres(m: Monde, p: Personne, force: number, rejoindre: Rejoindre, condamner: (cle: string, motif?: Motif) => void): Personne | 'impossible' | null {
   const { vers, ...sansArbre } = p.activite;
   const demande = arbreDeLaCle(p.activite.cle);
   const voulu = demande !== undefined && refusArroserArbre(m, demande) === null ? parIdentifiant(m.etat.exterieurs).get(demande) : undefined;
@@ -153,14 +157,21 @@ export function arroserLesArbres(m: Monde, p: Personne, force: number, rejoindre
     }
     if (!e) return null;
     p = { ...p, chemin: [] };
+    // Avant de partir au puits : ira-t-on seulement jusqu'à lui ? Jamais un seau rempli pour rien.
+    const essai = (p.activite.reste ?? 0) <= RIEN ? rejoindre(p, { x: e.x, y: e.y, portee: PORTEE }) : null;
+    if (essai?.ou === 'impossible') {
+      condamner(cleArbre(e.id), essai.motif);
+      return e === voulu ? 'impossible' : { ...p, activite: { ...sansArbre, etape: 'aller' } };
+    }
   }
   const a = { ...sansArbre, vers: e.id };
   const seau = a.reste ?? 0;
-  const r = rejoindre({ ...p, activite: a }, seau <= RIEN ? eauDe(m, e)! : { x: e.x, y: e.y, portee: PORTEE });
+  const eau = seau <= RIEN ? eauDe(m, e)! : null;
+  const r = rejoindre({ ...p, activite: a }, eau ?? { x: e.x, y: e.y, portee: PORTEE });
   if (r.ou === 'impossible') {
-    condamner(e.id, r.motif);
-    // L'arbre demandé lui-même : l'appelant oublie l'ordre et dit pourquoi.
-    if (e === voulu) return 'impossible';
+    condamner(eau ? cleEau(eau) : cleArbre(e.id), r.motif);
+    // L'arbre demandé, et plus d'autre eau : l'appelant oublie l'ordre et dit pourquoi.
+    if (e === voulu && !(eau && eauDe(m, e))) return 'impossible';
     return { ...p, chemin: [], activite: { ...sansArbre, etape: 'aller' } };
   }
   if (r.ou === 'route') return { ...r.p, activite: { ...a, etape: 'aller' } };

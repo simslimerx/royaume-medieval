@@ -8,6 +8,7 @@ import { rayonCouronne, rayonSauvage } from '../modele/monde';
 import { rayonPied, rayonTotal } from '../modele/regles';
 import type { Vec } from '../rendu/contrat';
 import type { EndroitRamasse, Priorite, Tache } from './contrat';
+import { estFait } from './bati';
 import { entameDe } from './entames';
 import { PROSPECTION } from './donnees/montagne';
 import { lieuDeSonde } from './montagne';
@@ -109,6 +110,8 @@ export function preparer(etat: EtatJeu, d: Designation): Neuve | { raison: strin
     const e = etat.exterieurs.find((x) => x.id === d.exterieurId);
     if (!e) return { raison: 'Cet arbre n’existe plus.' };
     if (ficheExterieur(e.type)?.categorie !== 'arbre') return { raison: 'Seul un arbre peut être abattu.' };
+    // Un chantier n'a encore ni bois ni racines : le couper donnerait des bûches pour rien.
+    if (!etat.simulation?.seulement && !estFait(etat, e.id)) return { raison: 'Cet arbre n’est pas encore planté.' };
     const c = croissanceDe(etat, e.id);
     return abattage(etat, { exterieurId: e.id }, e, boisPlante(e, c), rayonPied(e) * (c?.couronne ?? 1));
   }
