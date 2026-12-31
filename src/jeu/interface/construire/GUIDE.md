@@ -40,3 +40,9 @@ Les niveaux ne se lisent pas ici : `../tiroirs/offre.ts` cache ce qui est trop h
 - Le retour du téléphone et Échap font comme le bouton de gauche, en bas : « Effacer le tracé », ou « Retour ». Le tracé s'en va d'un geste, Refaire le rend.
 - Un pas retiré garde sa marque : Refaire rouvre un brouillon, avec le même outil en main (`construire.reprendre`).
 - Une nouvelle commande que l'on peut lancer pendant un tracé s'ajoute à la table de `tests/interface/conservation.test.ts`.
+
+## Un geste se valide sur la partie telle qu'elle est
+
+Le temps peut courir pendant que l'on tire un mur ou que l'on écrit sur une pancarte. `Partie.valider(nouveau, base)` reporte ce que le geste a changé depuis `base` sur la partie du moment (`rattraper`, dans `../brouillon.ts`) : un arbre tombé ne revient pas, l'heure ne recule pas. Sans `base`, elle se retrouve par l'heure que porte `nouveau`. Essais : `tests/interface/conservation.test.ts`, écran `pendant`.
+
+Le petit menu n'a pas de croix : toucher à côté, Échap ou le retour du téléphone le referment et rendent le tiroir ; l'herbe encore, et l'on est en Agir.

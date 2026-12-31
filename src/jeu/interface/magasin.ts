@@ -6,7 +6,7 @@ import {
 } from '../../modele';
 import { unir } from '../../modele/masque';
 import { avancerPartie } from './lectures';
-import { reporter } from './brouillon';
+import { rattraper, reporter } from './brouillon';
 import { Souffle, minutesEntre } from './souffle';
 
 /** L'état de la partie, son historique et sa sauvegarde : la seule source de vérité de l'interface. */
@@ -17,7 +17,16 @@ export interface Rangement {
 }
 
 export class Partie {
-  private h: Historique;
+  private histoire!: Historique;
+  /** L'état d'où vient chaque heure encore en usage : un geste ou un bouton préparé plus tôt se rattrape à partir de là (`valider`). */
+  private readonly heures = new WeakMap<Horloge, EtatJeu>();
+  private get h(): Historique {
+    return this.histoire;
+  }
+  private set h(h: Historique) {
+    this.histoire = h;
+    this.heures.set(h.present.horloge, h.present);
+  }
   /**
    * Un tracé que « Bâtir » n'a pas encore commandé : le monde vit sans lui. `pas` et `passe` : où en est l'historique du monde ; ce qui vient après
    * est du tracé. `base` : le monde au premier pas du tracé, d'où il se compte. Les gens, les réserves, les pièces et la terre que l'on possède ne
@@ -122,16 +131,17 @@ export class Partie {
 
   /**
    * Enregistre le résultat d'une action : UN pas d'annulation. Rien si l'état n'a pas changé. Vrai si un pas est né.
-   * `base` : l'état d'où un geste est parti ; ce que la vie du jeu a changé depuis (portes, volets, gens) est gardé.
+   * `base` : l'état d'où un geste est parti ; tout ce que la vie du jeu a changé depuis (gens, réserves, arbres, portes) est gardé.
    * Ce qui paie ou acquiert n'est jamais du tracé : fait sur le monde si rien n'est tracé, refusé sinon.
    */
   valider(nouveau: EtatJeu, base?: EtatJeu): boolean {
     const avant = this.h;
     // Un plan tout fait se pose encore en pièces : tout ce qui est gardé est fait de murs.
-    const etat = mettreEnMurs(nouveau);
-    if (!this.permis(base ?? avant.present, etat)) return false;
-    // L'heure a pu avancer pendant le geste : c'est la nôtre qui compte.
-    if (etat !== avant.present) this.h = pousser(avant, { ...etat, ...(base && base !== avant.present && vecuDepuis(etat, base, avant.present)), horloge: avant.present.horloge });
+    // Le temps a pu courir depuis le début du geste : il s'applique à la partie telle qu'elle est, sans rien défaire de ce qui s'est passé.
+    const depuis = base ?? (nouveau.horloge === avant.present.horloge ? avant.present : this.heures.get(nouveau.horloge) ?? avant.present);
+    const etat = rattraper(depuis, mettreEnMurs(nouveau), avant.present);
+    if (!etat || !this.permis(avant.present, etat)) return false;
+    if (etat !== avant.present) this.h = pousser(avant, { ...etat, horloge: avant.present.horloge });
     if (this.h.passe === avant.passe) {
       this.h = avant;
       return false;
@@ -361,13 +371,6 @@ export class Partie {
   }
 }
 
-const VECU = ['portes', 'volets', 'simulation'] as const;
-/** Ce que la vie du jeu a changé entre `base` et `present`, et que le geste (`etat`) n'a pas touché lui-même. */
-function vecuDepuis(etat: EtatJeu, base: EtatJeu, present: EtatJeu): Partial<EtatJeu> {
-  const vecu: Partial<EtatJeu> = Object.fromEntries(VECU.filter((k) => etat[k] === base[k] && present[k] !== base[k]).map((k) => [k, present[k]]));
-  const carte = garderVu(etat, present);
-  return carte ? { ...vecu, carte } : vecu;
-}
 /** La carte d'`etat`, avec ce que la marche a découvert entre-temps : la brume ne revient jamais. Rien s'il n'y a rien à ajouter. */
 export function garderVu({ carte }: EtatJeu, { carte: vue }: EtatJeu): EtatJeu['carte'] {
   if (!carte || !vue || carte.decouvert === vue.decouvert) return undefined;
