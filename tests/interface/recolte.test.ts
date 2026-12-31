@@ -269,6 +269,39 @@ describe('demander, suivre, arrêter', () => {
     expect([t.s.partie.peutAnnuler, t.s.pinceau.vide]).toEqual([false, true]);
     expect(actionsSur(etat(t), { sauvageId: buisson.id }).find((a) => a.id === 'debroussailler')!.tacheId).toBeDefined();
   });
+  it('occupé, un simple toucher du sol ne le dérange pas ; tenir le doigt, puis « Aller », l’envoie, et il reprend', () => {
+    const t = sur(arbres[0]!);
+    t.s.recolte.faire('couper');
+    heures(t, 1);
+    t.s.ouvrir(null);
+    const p = () => etat(t).simulation!.personnes.find((x) => x.id === ID_JOUEUR)!;
+    const [avant, ordres] = [p().activite, p().ordres.map((o) => o.id)];
+    const nu = Array.from({ length: 200 }, (_, i) => ({ x: p().x + 3 + (i % 14), y: p().y + 3 + Math.floor(i / 14) })).find((q) => t.s.recolte.sol(q) && !t.s.recolte.sous(q, 22))!;
+    autour(t, nu);
+    t.toucher(nu.x, nu.y);
+    expect([p().activite.cle, p().ordres.map((o) => o.id), t.s.promeneur.repere()]).toEqual([avant.cle, ordres, null]);
+    expect(t.s.message?.texte).toBe('Il continue son travail. Pour l’envoyer ici, tiens le doigt sur le sol.');
+    t.s.toucherLong(t.px(nu.x, nu.y));
+    const lignes = t.s.roulette.ouverte ? t.s.recolte.lire()!.lignes.map((l) => l.id) : [];
+    if (lignes.length) { expect(lignes).toContain('ici'); t.s.recolte.faire('ici'); }
+    expect(p().activite.genre).toBe('se_deplacer');
+    expect(p().ordres.map((o) => o.id)).toEqual(ordres);
+    heures(t, 2);
+    expect(p().activite.cle).toBe(avant.cle);
+  });
+  it('là où il n’y a rien à faire, tenir le doigt l’envoie tout droit', () => {
+    const t = sur(arbres[0]!);
+    t.s.recolte.faire('couper');
+    t.s.ouvrir(null);
+    const p = () => etat(t).simulation!.personnes.find((x) => x.id === ID_JOUEUR)!;
+    const nu = { x: p().x + 2, y: p().y + 1 };
+    autour(t, nu);
+    vi.spyOn(t.s.recolte, 'sous').mockReturnValue(null);
+    vi.spyOn(t.s.recolte, 'derouler').mockReturnValue(false);
+    expect(t.s.derouler(t.px(nu.x, nu.y))).toBe(true);
+    expect(p().activite.genre).toBe('se_deplacer');
+    expect(p().ordres).toHaveLength(1);
+  });
   it('relue, la partie garde l’ordre et ce qui est fait', () => {
     const t = sur(arbres[0]!);
     t.s.recolte.faire('couper');

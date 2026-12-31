@@ -2,6 +2,7 @@ import { bouton, h, presser } from './dom';
 import { icone } from './icones';
 import { estCouverte, lireSoif } from './lectures';
 import { type Piece, PIECES_CARAVANE, direReste, resteCaravane } from './caravane';
+import { insecables } from './mode';
 import { type EtapeDebut, debuts } from './recolte';
 import type { Session } from './session';
 
@@ -101,7 +102,7 @@ export function creerDebuts(s: Session, faire: Record<EtapeDebut['id'] | 'tracer
       compte.textContent = `Débuts ${faits}/${etapes.length}`;
       pastille.setAttribute('aria-label', `Tes débuts : ${faits} sur ${etapes.length}. Voir ce qu’il reste à faire.`);
       const puits = etapes.some((e) => e.id === 'puits');
-      mot.textContent = faits || etapes.some((e) => e.enCours) ? `${premier === 'maison' ? 'Une maison' : 'Un abri'}${puits ? ', un puits' : ''}${premier === 'maison' ? ', un lit' : ''}, un feu et un champ : voici où tu en es.`
+      mot.textContent = faits || etapes.some((e) => e.enCours) ? `${premier === 'maison' ? 'Une maison' : 'Un abri'}${puits ? ', un puits' : ''}${premier === 'maison' ? ', un lit' : ''}, un feu et un champ : voici où tu en es. ${insecables('Quand il travaille, tiens le doigt sur le sol pour l’envoyer ailleurs.')}`
         : premier === 'maison' ? 'Tu arrives avec ton baluchon, et une maison en pièces à monter où tu veux.' : `Tu arrives avec ton baluchon. Il te faut un abri, ${puits ? 'un puits, ' : ''}un feu et un champ.`;
       for (const id of ['puits', 'lit'] as const) boutons.find((x) => x.id === id)!.b.hidden = !etapes.some((e) => e.id === id);
       panneau.classList.toggle('cinq', etapes.length === 5);

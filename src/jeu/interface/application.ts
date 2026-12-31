@@ -505,7 +505,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     racine.insertBefore(moi, bas);
     const unefois = (cle: string, texte: string) => (): string | null => (dejaVu(cle) ? null : texte);
     s.promeneur.conseils.regarder = unefois('royaume-conseil-agir', 'Touche Agir pour commander ton personnage.');
-    s.promeneur.conseils.agir = unefois('royaume-conseil-ordres', 'Touche le sol pour l’y envoyer. Tiens le doigt sur un arbre pour choisir quoi faire.');
+    s.promeneur.conseils.agir = unefois('royaume-conseil-ordres', 'Tiens le doigt sur un arbre pour choisir quoi faire. Touche le sol pour l’y envoyer ; s’il travaille, tiens le doigt sur le sol.');
   }
 
   // ── Un meuble à la place d'un autre : que faire de l'ancien ?

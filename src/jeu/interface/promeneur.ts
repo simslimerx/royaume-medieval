@@ -4,7 +4,7 @@ import type { EtatJeu } from '../contrat';
 import type { Session } from './session';
 
 /**
- * Le personnage du joueur, vu de l'interface : on touche le sol en Agir, il s'y rend. Rien ici n'est une action à annuler. Dans
+ * Le personnage du joueur, vu de l'interface : on touche le sol en Agir, il s'y rend s'il n'a rien à faire ; occupé, il faut tenir le doigt. Rien ici n'est une action à annuler. Dans
  * l'Atelier il n'y a personne, et tout ce qui suit reste muet.
  */
 
@@ -18,6 +18,7 @@ const CONSEIL = { regarder: 3, agir: 0.5 };
 /** Ce qu'il découvre en marchant s'enregistre au plus aussi souvent (s). */
 const ENREGISTRER = 4;
 
+const OUVRAGES: ReadonlySet<string> = new Set(['travailler', 'porter', 'conduire', 'veiller']);
 const joueur = (etat: EtatJeu) => etat.simulation?.personnes.find((p) => p.id === ID_JOUEUR);
 
 export class Promeneur {
@@ -63,6 +64,18 @@ export class Promeneur {
     return g ? { x: g.x, y: g.y } : null;
   }
 
+  /** Il a un ouvrage en main, ou des ordres : un simple toucher du sol ne l'en détourne plus. Manger, dormir ou marcher là où on l'envoie n'en est pas un. */
+  get occupe(): boolean {
+    const p = joueur(this.s.partie.etat);
+    // Un état abîmé peut n'avoir ni l'un ni l'autre : l'écran tient debout quand même.
+    return !!p?.ordres?.length || OUVRAGES.has(p?.activite?.genre ?? '');
+  }
+  /** Un simple toucher du sol. Occupé, il continue, et l'on dit le geste qui l'envoie. */
+  toucher(p: Vec): (() => void) | null {
+    if (!this.occupe) return this.aller(p);
+    this.s.avis('Il continue son travail. Pour l’envoyer ici, tiens le doigt sur le sol.', 'info', true);
+    return null;
+  }
   /** L'envoie à cet endroit. Rend de quoi l'oublier : le début d'un double toucher n'était pas un ordre. */
   aller(p: Vec): (() => void) | null {
     const { s } = this;

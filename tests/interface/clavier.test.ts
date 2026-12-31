@@ -87,6 +87,7 @@ describe('mode de jeu', () => {
     expect(dire('En Agir, tiens le doigt dessus, puis « Les cases ».')).toMatch(/^En Agir, clique dessus, puis/);
     expect(dire('pêche à la ligne en tenant le doigt sur la berge')).toBe('pêche à la ligne en cliquant sur la berge');
     expect(dire('pose un collet en tenant le doigt sur des herbes hautes')).toBe('pose un collet d’un clic droit sur des herbes hautes');
+    expect(dire('Pour l’envoyer ici, tiens le doigt sur le sol.')).toBe('Pour l’envoyer ici, fais un clic droit sur le sol.');
     expect(dire('En Agir, tiens le doigt sur l’herbe dedans.')).toBe('En Agir, fais un clic droit sur l’herbe dedans.');
     expect(selonMode('Tiens le doigt sur un arbre.', 'doigt')).toBe('Tiens le doigt sur un arbre.');
     reglerBureau(null);
@@ -94,6 +95,7 @@ describe('mode de jeu', () => {
     expect(dire('Tiens le doigt sur un arbre.')).toBe('Fais un clic droit sur un arbre.');
   });
   it('« tiens le doigt » devient un clic droit, partout où ce conseil est écrit', () => {
+    expect(selonMode('Il continue son travail. Pour l’envoyer ici, tiens le doigt sur le sol.', 'clavier')).toBe('Il continue son travail. Pour l’envoyer ici, fais un clic droit sur le sol.');
     expect(selonMode('Touche le sol pour l’y envoyer. Tiens le doigt sur un arbre pour choisir quoi faire.', 'clavier')).toBe('Clique sur le sol pour l’y envoyer. Fais un clic droit sur un arbre pour choisir quoi faire.');
     expect(selonMode('Tiens de nouveau le doigt sur l’arbre.', 'clavier')).toBe('Fais de nouveau un clic droit sur l’arbre.');
     const lire = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? lire(`${d}/${f.name}`) : /\.ts$/.test(f.name) ? [`${d}/${f.name}`] : []));
