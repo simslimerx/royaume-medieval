@@ -270,6 +270,70 @@ describe('l’âne et les tas', () => {
     expect(M.lieuSous(e1, b)).not.toBe('dedans');
     expect(Math.hypot(b.x - lui.x, b.y - lui.y)).toBeLessThan(12);
   });
+  describe('une cour close de piquets, encombrée', () => {
+    /** Quatre bûchers et des bacs de fleurs, une clôture autour ; un portail, ou une trouée de deux mètres. */
+    const enclos = (graine: number, entree: 'portail' | 'trouee'): { e: EtatJeu; dedans: (q: P) => boolean } => {
+      const d = domaine({ graine });
+      const p = (x: number, y: number): P => ({ x: d.o.x + x, y: d.o.y + y });
+      let e = ok(S.activerAttelage(d.e)).etat;
+      const reserves = [[5, 14], [5, 19], [11, 14], [11, 19]] as const;
+      for (const [x, y] of reserves) e = ok(M.poserExterieur(e, { type: 'bucher', point: p(x, y) })).etat;
+      for (let y = 11.5; y < 22; y += 1.7) for (let x = 1.5; x < 14; x += 1.7) {
+        if (reserves.some(([u, v]) => Math.hypot(u - x, v - y) < 2) || (x > 11.5 && Math.abs(y - 16.5) < 1.2)) continue;
+        const r = M.poserExterieur(e, { type: 'bac_fleurs', point: p(x, y) });
+        if (r.ok) e = r.etat;
+      }
+      const tour = [p(15, 17.5), p(15, 23), p(-0.5, 23), p(-0.5, 10.5), p(15, 10.5), p(15, 15.5)];
+      e = ok(M.creerTraceObjet(e, { type: 'cloture_piquets', points: entree === 'portail' ? [...tour, tour[0]!] : tour })).etat;
+      if (entree === 'portail') e = ok(M.poserPortail(e, { traceId: e.traces.at(-1)!.id, ou: p(15, 16.5) })).etat;
+      e = batiTout(e);
+      for (const [x, y] of [[27, 14], [33, 14], [27, 20], [33, 20]] as const) e = donner(e, 'bois', 40, p(x, y));
+      e = engager(donner(e, 'pain', 400, p(20, 9)), 'transporteur', p(18, 16));
+      const { id } = e.simulation!.attelage!.betes[0]!;
+      e = avecSim(e, { personnes: e.simulation!.personnes.map((q) => (q.vocation === 'transporteur' ? { ...q, confie: { bete: id } } : { ...q, autonome: false })) });
+      return { e, dedans: (q) => q.x > p(0, 0).x && q.x < p(14.5, 0).x && q.y > p(0, 11).y && q.y < p(0, 22.5).y };
+    };
+    /** Deux jours : ses arrêts dedans, ses entrées, et les voyages de son meneur dans la cour, la bête à la main. */
+    const vivre = (graine: number, entree: 'portail' | 'trouee'): { arrets: number; entrees: number; voyages: number; oisive: number; bois: number } => {
+      const { e: e0, dedans } = enclos(graine, entree);
+      let e = e0;
+      const r = { arrets: 0, entrees: 0, voyages: 0, oisive: 0, bois: 0 };
+      let [elle, lui] = [false, false];
+      for (let i = 0; i < 2 * 1440; i++) {
+        e = S.avancer(e, 1 / 60);
+        const b = e.simulation!.attelage!.betes[0]!;
+        const q = e.simulation!.personnes.find((x) => x.id === b.meneur && x.mene?.bete === b.id);
+        if (!q) continue;
+        const [la, ici] = [dedans(b), dedans(q)];
+        if (la && !elle) r.entrees++;
+        if (ici && !lui) r.voyages++;
+        [elle, lui] = [la, ici];
+        if (!la || q.chemin.length) continue;
+        r.arrets++;
+        // À l'arrêt dedans : sur du sol libre, et seulement le temps de décharger.
+        expect(tasDe(e).some((s) => Math.hypot(s.x - b.x, s.y - b.y) < PLACE.sous), `pays ${graine}, minute ${i}`).toBe(false);
+        if (q.activite.genre !== 'porter' && !(q.activite.genre === 'oisif' && q.activite.reste !== undefined)) r.oisive++;
+      }
+      r.bois = e.simulation!.stocks.filter((s) => s.genre === 'reserve' && !s.baluchon).reduce((n, s) => n + (s.contenu.bois ?? 0), 0);
+      verifierComptes(e);
+      return r;
+    };
+    it.each([2, 7])('fermée, avec un portail : elle entre décharger, et repart avec lui (pays %i)', (graine) => {
+      const r = vivre(graine, 'portail');
+      expect(r.voyages).toBeGreaterThan(1);
+      expect(r.arrets).toBeGreaterThan(0);
+      expect(r.oisive).toBe(0);
+      // Une entrée par voyage, pas davantage.
+      expect(r.entrees).toBeLessThanOrEqual(r.voyages);
+      expect(r.bois).toBeGreaterThan(100);
+    });
+    it.each([2, 7])('une trouée de deux mètres : ce n’est plus une cour fermée, elle reste dehors, toujours (pays %i)', (graine) => {
+      const r = vivre(graine, 'trouee');
+      expect(r.voyages).toBeGreaterThan(1);
+      expect(r.entrees).toBe(0);
+      expect(r.bois).toBeGreaterThan(100);
+    });
+  });
   it('attelée à la charrette : elle marche entre les brancards, image par image, sans un saut', () => {
     const d = domaine({ graine: 2 });
     const p = (x: number, y: number): P => ({ x: d.o.x + x, y: d.o.y + y });

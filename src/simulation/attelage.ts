@@ -884,6 +884,38 @@ function degage(m: Monde, p: Vec): boolean {
   if (r) vues.set(depart, true); else for (const k of file) vues.set(k, false);
   return r;
 }
+const casesCloses = memoire<Map<number, boolean>>();
+/**
+ * Une cour FERMÉE : de là, on ne s'éloigne pas à `PLACE.pays` mètres sans passer un portail, une porte, une clôture, un mur ou l'eau. Les choses posées ne comptent pas.
+ * La bête a le droit d'y entrer (décision du créateur) : dehors, son meneur porterait tout à bras.
+ */
+function cloture(m: Monde, p: Vec): boolean {
+  const g = grille(m);
+  const [x0, y0] = [Math.floor(p.x), Math.floor(p.y)];
+  const vues = casesCloses([g.numero], () => new Map());
+  const depart = y0 * g.cote + x0;
+  const connu = vues.get(depart);
+  if (connu !== undefined) return connu;
+  if (!coutCase(g, x0, y0)) return false;
+  const file = new Set([depart]);
+  let close = true;
+  for (const k of file) {
+    const [x, y] = [k % g.cote, Math.floor(k / g.cote)];
+    if (Math.hypot(x - x0, y - y0) >= PLACE.pays || (k !== depart && vues.get(k) === false)) { close = false; break; }
+    const genes = pasDepuis(g, x, y);
+    for (let d = 0; d < 4; d++) {
+      const [u1, v] = [x + PAS[d]![0], y + PAS[d]![1]];
+      if (((genes >> (2 * d)) & 3) < CLOTURE && coutCase(g, u1, v)) file.add(v * g.cote + u1);
+    }
+  }
+  if (close) for (const k of file) vues.set(k, true); else vues.set(depart, false);
+  return close;
+}
+/** Où il va sur ce trajet, avant d'entrer dans une maison : est-ce dans une cour fermée ? */
+function vaDansUnClos(m: Monde, l: readonly Vec[], bout: number): boolean {
+  for (let d = bout; d > 0; d -= 2 * PLACE.pas) { const q = surLaLigne(l, d); if (dehorsIci(m, q)) return cloture(m, q); }
+  return false;
+}
 /** Attend-elle là ? Sur du sol libre, et hors de toute cour encombrée. */
 const attendLa = (m: Monde, p: Vec, id: string): boolean => placeDeBete(m, p, id) && !encombre(m, p);
 /** Le point d'une ligne à `d` mètres de son début. */
@@ -898,7 +930,7 @@ function surLaLigne(l: readonly Vec[], d: number): Vec {
 /**
  * Ce qu'il lui reste à parcourir sur `suite`, avant l'entrée de la cour où il va, aussi loin que ce soit (décision du créateur : toujours hors de la cour) ;
  * Infinity : rien ne l'empêche de suivre jusqu'au bout. On cherche depuis le bout la première place libre d'où l'on gagne le large (`degage`) : une place au milieu
- * d'une cour ne compte pas, un endroit encombré que l'on ne fait que traverser n'arrête pas.
+ * d'une cour ne compte pas, un endroit encombré que l'on ne fait que traverser n'arrête pas. Dans une cour FERMÉE (`cloture`), la première place libre suffit : elle y entre.
  */
 function jusquALArret(m: Monde, suite: readonly Vec[], b: Bete, c: Charrette | undefined): number {
   const l: Vec[] = [b, ...suite];
@@ -907,12 +939,13 @@ function jusquALArret(m: Monde, suite: readonly Vec[], b: Bete, c: Charrette | u
   const recul = TRAIN.pivot + TRAIN.brancards[b.espece];
   const sur = (d: number): Vec => { if (!c || d >= 0) return surLaLigne(l, Math.max(0, d)); const k = 1 + d / recul; return { x: c.x + (b.x - c.x) * k, y: c.y + (b.y - c.y) * k }; };
   const libre = (d: number): boolean => placeDeBete(m, sur(d), b.id) && (!c || !tasSous(m, sur(d - recul), PLACE.caisse));
+  const clos = vaDansUnClos(m, l, longueurChemin(b, suite));
   /** Faute de sol libre : hors de la cour, au moins, dans un champ s'il le faut. */
   let faute = -1;
   for (let d = bout; ; d = d === bout ? Math.floor((bout - 1e-6) / PLACE.pas) * PLACE.pas : d - PLACE.pas) {
     const ici = Math.max(0, d);
     // À un pas du bord : arrivée de travers, elle le toucherait.
-    if (!encombre(m, sur(ici)) && !encombre(m, sur(Math.min(bout, ici + PLACE.pas))) && degage(m, sur(ici))) {
+    if (clos ? libre(ici) : !encombre(m, sur(ici)) && !encombre(m, sur(Math.min(bout, ici + PLACE.pas))) && degage(m, sur(ici))) {
       if (libre(ici)) return ici === bout ? Infinity : ici;
       if (faute < 0) faute = ici;
     }
@@ -926,9 +959,10 @@ function jusquALArret(m: Monde, suite: readonly Vec[], b: Bete, c: Charrette | u
 function aPiedDepuis(m: Monde, de: Vec, l: readonly Vec[]): number {
   const ligne = [de, ...l];
   const total_ = longueurChemin(de, l);
+  const clos = cloture(m, de);
   for (let d = PLACE.longe; d < total_; d += 2 * PLACE.pas) {
     const q = surLaLigne(ligne, d);
-    if (!encombre(m, q) && degage(m, q) && placeDeBete(m, q)) return d > PLACE.detendue ? d - PLACE.longe : 0;
+    if ((clos || (!encombre(m, q) && degage(m, q))) && placeDeBete(m, q)) return d > PLACE.detendue ? d - PLACE.longe : 0;
   }
   return 0;
 }

@@ -108,8 +108,8 @@ export const ARAIRE = { recolte: 1.1 };
 /** La charrette de la caravane. */
 export const CHARIOT = 'charrette-1';
 export const NOMS_BETES: Readonly<Record<EspeceBete, readonly string[]>> = { ane: ['Grisou', 'Basile', 'Martin'], cheval: ['Bayard', 'Tornade', 'Brunette'] };
-/** Où une bête s'arrête et attend (m). `tas` : du milieu d'un tas à elle ; `sous` : elle est vraiment dessus ; `longe` : d'où il la tient ; `detendue` : au-delà, elle est restée un peu avant, et il ne la tient plus ; `cote` : il repasse à côté d'elle ; `large` : à tant de là sans rien d'encombré à traverser, on est hors de toute cour ; `choses` : à partir de tant de tas et d'objets à moins de `cour` mètres, l'endroit est encombré, et elle attend à l'entrée ; `caisse` : du milieu d'un tas à la charrette ; `attente` : jusqu'où elle va attendre, lâchée. */
-export const PLACE = { tas: 1.25, sous: 0.9, porte: 1.4, mur: 0.7, bete: 1.2, longe: 2, cote: 1.3, detendue: 2.6, attente: 8, cour: 2.5, choses: 3, large: 12, caisse: 1.7, pas: 0.35, arrivee: 0.05 } as const;
+/** Où une bête s'arrête et attend (m). `tas` : du milieu d'un tas à elle ; `sous` : elle est vraiment dessus ; `longe` : d'où il la tient ; `detendue` : au-delà, elle est restée un peu avant, et il ne la tient plus ; `pays` : si l'on s'éloigne d'autant sans portail ni porte à passer, la cour n'est pas fermée ; `cote` : il repasse à côté d'elle ; `large` : à tant de là sans rien d'encombré à traverser, on est hors de toute cour ; `choses` : à partir de tant de tas et d'objets à moins de `cour` mètres, l'endroit est encombré, et elle attend à l'entrée ; `caisse` : du milieu d'un tas à la charrette ; `attente` : jusqu'où elle va attendre, lâchée. */
+export const PLACE = { tas: 1.25, sous: 0.9, porte: 1.4, mur: 0.7, bete: 1.2, longe: 2, cote: 1.3, detendue: 2.6, attente: 8, cour: 2.5, choses: 3, large: 12, pays: 30, caisse: 1.7, pas: 0.35, arrivee: 0.05 } as const;
 /**
  * Où se tient la bête d'après celui qui la mène, et la charrette d'après elle (m). Les nombres du dessin (`src/rendu/attelage`) : un essai
  * vérifie qu'ils restent pareils, sans que les règles chargent les dessins.
