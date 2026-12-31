@@ -2514,13 +2514,16 @@ async function mesurer() {
   await contexte.close();
 }
 
-/** Dans la page : du sol nu, sans rien qui réponde au doigt, à `loin` mètres au moins du personnage. */
+/** Dans la page : du sol nu, sans rien qui réponde au doigt, à `loin` mètres au moins du personnage. Ni près d'un mur, d'une porte ou d'un portail : à une largeur de doigt, on les touche encore, et un toit s'ouvre. */
 const SOL_NU = (loin) => {
   const { session: s } = window.jeu;
   const p = s.promeneur.ou();
-  for (let r = loin; r < loin + 6; r += 0.5) for (let a = 0; a < 6.3; a += 0.3) {
+  const maisons = s.partie.etat.maisons.map((h) => s.boiteDe({ genre: 'maison', maisonId: h.id })).filter(Boolean);
+  const libre = (q) => maisons.every((b) => q.x < b.x0 - 2 || q.x > b.x1 + 2 || q.y < b.y0 - 2 || q.y > b.y1 + 2)
+    && [0, 1, 2, 3, 4, 5, 6, 7].every((k) => !s.objetEn({ x: q.x + 1.2 * Math.cos(k * 0.785), y: q.y + 1.2 * Math.sin(k * 0.785) })) && !s.objetEn(q);
+  for (let r = loin; r < loin + 9; r += 0.5) for (let a = 0; a < 6.3; a += 0.3) {
     const q = { x: p.x + r * Math.cos(a), y: p.y + r * Math.sin(a) };
-    if (s.recolte.sol(q) && !s.recolte.sous(q, 30)) return q;
+    if (s.recolte.sol(q) && !s.recolte.sous(q, 30) && libre(q)) return q;
   }
   return null;
 };
