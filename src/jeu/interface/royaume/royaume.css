@@ -68,6 +68,7 @@
 .royaume > .onglets .bi { flex: 1 0 58px; min-width: 58px; height: 54px; padding-inline: 1px; border: 0; font: inherit; color: var(--encre); }
 .royaume > .onglets .bi .icone { width: 26px; height: 26px; }
 .royaume > .onglets .bi span { font-size: 12px; font-weight: 500; letter-spacing: -0.01em; }
+@media (max-width: 345px) { .royaume > .onglets .bi span { font-size: 11px; letter-spacing: -0.03em; } }
 .royaume > .onglets .bi[aria-pressed='true'] { background: var(--actif); color: var(--actif-texte); }
 @media (orientation: landscape) {
   .royaume:not([hidden]) { grid-template: 'tete tete' auto 'reponse onglets' auto 'contenu onglets' minmax(0, 1fr) / minmax(0, 1fr) auto; }
