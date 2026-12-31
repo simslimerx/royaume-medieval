@@ -174,8 +174,9 @@ export function reservePour(m: Monde, r: IdRessource, q: number, p: Vec): Stock 
 function reserveFermee(m: Monde, r: IdRessource, de: Stock): string | null {
   for (const { i } of gardiens(m, r)) {
     const s = m.sim.stocks[i]!;
-    const motif = placePour(m.etat, s, r) >= 0.5 ? horsDAtteinte(m, abordStock(m.etat, s), de) : null;
-    if (motif) return direFerme(nomDuStock(m, s), motif);
+    // Le chemin d'abord : il est déjà connu, la place se calcule.
+    const motif = horsDAtteinte(m, abordStock(m.etat, s), de);
+    if (motif && placePour(m.etat, s, r) >= 0.5) return direFerme(nomDuStock(m, s), motif);
   }
   return null;
 }
@@ -1096,7 +1097,9 @@ export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolea
   notes.sort((a, b) => b.note - a.note || (a.t.cle < b.t.cle ? -1 : 1));
   // Un enfant n'aide que trois heures par jour, et chacun selon son âge.
   if (p.vie && petitAide(m, p) && !heureDAider(m.heure)) return null;
-  const peutFaire = (t: Travail): boolean => (!t.fabrique || veutFabriquer(m.sim, p)) && (t.pour === undefined || t.pour === p.id) && auTravail(m, t.cle, p.id) < t.ensemble && !raisonBlocage(m, t, p.id);
+  // Un tas qui ne se range nulle part : `raisonBlocage` dirait pourquoi, mais seul le joueur a besoin de la phrase. Chacun la recalculait pour chaque tas, 190 000 fois par jour à trente personnes.
+  const nullePart = (t: Travail): boolean => t.genre === 'ranger' && !t.transport && t.cle[0] === 'g';
+  const peutFaire = (t: Travail): boolean => !nullePart(t) && (!t.fabrique || veutFabriquer(m.sim, p)) && (t.pour === undefined || t.pour === p.id) && auTravail(m, t.cle, p.id) < t.ensemble && !raisonBlocage(m, t, p.id);
   const mieux = notes.find(({ t }) => peutFaire(t))?.t ?? null;
   // Une demi-heure pour mettre son lit en place : aucun champ n'en souffre, sauf la moisson de qui n'a plus rien à manger.
   const lit = mieux?.presse && !(faim && nourrit(mieux)) ? notes.find(({ t }) => t.couche && peutFaire(t))?.t : undefined;
