@@ -42,6 +42,7 @@ import { effetDuMeuble, effetIci } from './effets';
 import { CONTRAT } from './donnees/embauche';
 import { tenirEtal } from './commerce';
 import { passer, seLasse } from './embauche';
+import { couchePourLaNuit, finirSonLit, litPourLeJoueur, litsPris, reservesAuxAutres } from './lits';
 import { type PosteDeChantier, avancerPerche, passeurEnHaut, posteAuChantier, posteEnEquipe, poserPerche } from './postes';
 import { appelAuFeu, fuiteDuToit } from './usure';
 import { ATTELAGE } from './donnees/attelage';
@@ -218,10 +219,10 @@ export const litPourDeux = (etat: EtatJeu, id: string): boolean => (MEUBLES[parI
 function lieuDeSommeil(m: Monde, p: Personne): Activite {
   // Les lits sont à la maisonnée : un passant dort dehors.
   if (p.statut === 'libre') return { genre: 'dormir', etape: 'faire' };
-  const pris = new Set(m.sim.personnes.filter((q) => q.id !== p.id && q.statut !== 'libre').flatMap((q) => [q.activite.genre === 'dormir' ? q.activite.meubleId : undefined, q.lit]));
+  const pris = new Set(m.sim.personnes.filter((q) => q.id !== p.id && q.statut !== 'libre').flatMap(litsPris));
   // Un lit large se partage avec son conjoint.
   const moitie = p.parente?.conjoint !== undefined ? m.sim.personnes.find((q) => q.id === p.parente!.conjoint) : undefined;
-  const partage = moitie?.lit !== undefined && litPourDeux(m.etat, moitie.lit) ? moitie.lit : undefined;
+  const partage = [moitie?.litReserve, moitie?.lit].find((id) => id !== undefined && litPourDeux(m.etat, id));
   if (partage !== undefined) pris.delete(partage);
   const proche = <T>(liste: readonly T[], ou: (t: T) => { x: number; y: number }): T | undefined => {
     let mieux: T | undefined;
@@ -235,11 +236,15 @@ function lieuDeSommeil(m: Monde, p: Personne): Activite {
   };
   // Une maison louée à une famille n'offre plus ni lit ni toit.
   const prises = maisonsPrises(m.etat);
-  const lits = m.etat.meubles.filter((f) => !(f.maisonId !== null && prises.has(f.maisonId)) && estFait(m.etat, f.id) && MEUBLES[f.type]!.categorie === 'lit' && logementDe(m.etat, f) !== null && !pris.has(f.id) && !estInaccessible(m, `l:${f.id}`));
+  const libre = m.etat.meubles.filter((f) => !(f.maisonId !== null && prises.has(f.maisonId)) && estFait(m.etat, f.id) && MEUBLES[f.type]!.categorie === 'lit' && logementDe(m.etat, f) !== null && !pris.has(f.id) && !estInaccessible(m, `l:${f.id}`));
   // S'il fait froid, un lit près d'un feu garni plutôt que le plus proche.
   const chaudes = froideur(m) >= FROIDEUR_FEU ? new Set(foyersUtiles(m).filter((x) => quantite(x.contenu, 'bois') > 0).map((x) => conteneursDe(m.etat).get(x.id)?.maisonId)) : new Set();
-  const auChaud = lits.filter((f) => chaudes.has(logementDe(m.etat, f)!));
-  const sien = lits.find((f) => f.id === (partage ?? p.lit)) ?? lits.find((f) => f.id === p.lit) ?? (moitie ? lits.find((f) => litPourDeux(m.etat, f.id)) : undefined);
+  const estChaud = (f: MeublePose): boolean => chaudes.has(logementDe(m.etat, f)!);
+  // Le personnage du joueur n'a pas encore de lit : on lui en laisse un. Celui où l'on dort déjà reste à soi.
+  const auJoueur = litPourLeJoueur(m, p, libre, chaudes.size ? estChaud : undefined);
+  const lits = auJoueur === undefined ? libre : libre.filter((f) => f.id !== auJoueur);
+  const auChaud = lits.filter(estChaud);
+  const sien = lits.find((f) => f.id === p.litReserve) ?? lits.find((f) => f.id === (partage ?? p.lit)) ?? lits.find((f) => f.id === p.lit) ?? (moitie ? lits.find((f) => litPourDeux(m.etat, f.id)) : undefined);
   const lit = sien && (!auChaud.length || auChaud.includes(sien)) ? sien : proche(auChaud.length ? auChaud : lits, (f: MeublePose) => poseMonde(m.etat, f));
   if (lit) {
     const { x, y } = poseMonde(m.etat, lit);
@@ -637,8 +642,10 @@ function decider(m: Monde, p: Personne): Activite | null {
   const feuLointain = froideur(m) >= FROIDEUR_FEU && !p.activite.halte && p.activite.cle === undefined && !enRoute(m, p) ? lieuChaud(m, p) : null;
   // Il vient de renoncer à sa route : ce n'est pas le moment de s'attarder.
   const renonce = p.refus?.phrase === TROP_FROID && m.sim.pas - p.refus.pas < 3 * MINUTES_JOUR;
+  // Une heure au plus et son lit est prêt : il finit avant de se coucher, plutôt que de dormir par terre à côté.
+  const sonLit = tard ? finirSonLit(m, p) : undefined;
   const versSonFeu = feuLointain && (renonce ? !aCote(p, feuLointain.lieu!) : horsDePortee(m, p, feuLointain.lieu!)) && !porteAuFeu(m, p) ? feuLointain : null;
-  const dormirIci = tard && (!versSonFeu || sommeil >= SEUILS.sommeil);
+  const dormirIci = tard && sonLit === undefined && (!versSonFeu || sommeil >= SEUILS.sommeil);
   // Il rentre manger de très loin : il dort et boit en chemin.
   if (genre === 'manger' && rentreManger(m, p)) return dormirIci ? coucher(m, p) : faim >= SEUILS.faim && aDesVivres(p) ? { genre: 'manger', etape: 'aller' } : m.sim.soif ? allerBoire(m, p, true, SOIF.retour) : null;
   // À bout de soif, aller remplir la cruche, c'est aller boire : le froid ne le ramène pas en chemin, il n'y arriverait jamais.
@@ -682,6 +689,7 @@ function decider(m: Monde, p: Personne): Activite | null {
   }
   if (genre === 'souffler') return repos < SEUILS.reposPasse ? OISIF : null;
   if (repos >= s.repos) return { genre: 'souffler', etape: 'faire' };
+  if (sonLit !== undefined) return sonLit;
   // L'eau va manquer et un puits est commandé : le creuser passe avant l'ouvrage, et même avant un ordre ; pas avant le sommeil ni le feu.
   return m.sim.soif && !envoye && !porteAuFeu(m, p) && !vaAuPuits(m, p) ? creuserLePuits(m, p) : null;
 }
@@ -1521,7 +1529,7 @@ export function vivre(m: Monde, i: number): boolean {
     case 'manger': p = manger(m, p); break;
     case 's_abriter': p = seRendre(m, p, `m:${a.vers ?? ''}`); break;
     case 'dormir': p = seRendre(m, p, a.meubleId ? `l:${a.meubleId}` : `m:${a.vers ?? ''}`);
-      if (p.activite.genre === 'dormir' && p.activite.etape === 'faire' && p.activite.meubleId !== undefined && p.lit !== p.activite.meubleId && p.statut !== 'libre') p = { ...p, lit: p.activite.meubleId };
+      if (p.activite.genre === 'dormir' && p.activite.etape === 'faire' && p.activite.meubleId !== undefined && p.lit !== p.activite.meubleId && p.statut !== 'libre' && !couchePourLaNuit(m, p) && !reservesAuxAutres(m, p).includes(p.activite.meubleId)) p = { ...p, lit: p.activite.meubleId };
       break;
     case 'se_chauffer': p = seRendre(m, p, a.de!); break;
     case 'se_deplacer':

@@ -287,6 +287,8 @@ export function creerVie(s: Session, o: { /** Entre les jauges et le message : �
       const image: NomIcone = pointage ? 'lieux' : q?.soif ? 'goutte' : q?.page ? 'royaume' : 'agir';
       if (image !== imageOffre) titreOffre.firstElementChild!.replaceWith(icone(imageOffre = image));
       plusTard.textContent = pointage ? 'Annuler' : (s.recolte.offre?.refus ?? 'Plus tard');
+      // Tout sur une ligne : ce que l'on doit toucher reste en vue, même couché.
+      offre.classList.toggle('pointe', !!pointage);
       if (pointage) texteOffre.textContent = pointage.texte;
       else if (s.recolte.offre) [texteOffre.textContent, accepter.textContent] = [insecables(s.recolte.offre.texte), s.recolte.offre.bouton];
       accepter.disabled = !!s.recolte.offre?.impossible;

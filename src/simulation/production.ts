@@ -144,7 +144,7 @@ const gensDe = (m: Monde): readonly unknown[] => gensLus([m.sim.personnes, versi
   const l: unknown[] = [];
   for (const p of m.sim.personnes) {
     const a = p.activite;
-    l.push(p.id, p.statut, p.autonome, p.vocation, p.lit, p.ordres, Object.keys(p.metiers).join(), a.genre === 'porter' ? a : a.genre === 'dormir' ? a.vers : null, a.genre === 'porter' ? p.porte : null, a.genre === 'porter' ? p.mene : null);
+    l.push(p.id, p.statut, p.autonome, p.vocation, p.lit, p.litReserve, p.ordres, Object.keys(p.metiers).join(), a.genre === 'porter' ? a : a.genre === 'dormir' ? a.vers : null, a.genre === 'porter' ? p.porte : null, a.genre === 'porter' ? p.mene : null);
   }
   return l.length === gensEnCours.length && l.every((x, i) => x === gensEnCours[i]) ? gensEnCours : (gensEnCours = l);
 });
