@@ -17,11 +17,13 @@ import { ACHATS, ALLURES, ATTELAGE, BETES, BROUETTE, CHARIOT, EQUIPEMENTS, NOMS_
 import { ALLURE, CAPACITE_PORTAGE, FROIDEUR_FEU, ROUTE } from './donnees/besoins';
 import { ID_JOUEUR } from './donnees/depart';
 import { MARCHE } from './donnees/travaux';
+import { MARCHE_TERRE } from './donnees/terrassement';
 import { LIBRE_CARAVANE, pasEncoreVide } from './caravane';
 import { type Grille, caseLibre, coutEn, coutSurPlace, CLOTURE, PAS, caseVisible, coutCase, grilleDe, pasDepuis, pointCase, porteProche, voieLibre } from './grille';
 import { DT, type Monde, changer, entrees, coucher, estVide, froideur, grille, remplacer, retirer, nouvelId, memoire, mettre, noter, quantite, total, version, vue, ajouterA } from './monde';
 import { allureFerree, chargesEnPlus, forceDe } from './metiers';
 import { type Porte, portes } from './portes';
+import { eauIci, indexTerre } from './terre';
 import { guesOuverts } from '../carte/gues';
 import { recetteTenue } from './peche';
 import { ENTIERES, abordStock, chargeDe, conteneursDe, deposer, phraseSansPlace, placePour, poidsDe, poserASol, prendre, sansCouper, stockDe, tientDansLeSac } from './stocks';
@@ -422,7 +424,12 @@ export function detacher(m: Monde, p: Personne): Personne {
     // Elle reste où elle est, une clôture ou une porte entre eux compris : on ne la pose pas à ses pieds. Sauf si l'on n'y tient pas debout, ou enfermée dans une maison.
     const bonne = coutEn(g, b) > 0 && (dehorsIci(m, b) || ouAttendre(m, b)) && (mene.avec === 'bat' || mene.avec === 'charrette' || loin < 6) ? b : ((dehorsIci(m, p) ? caseLibre(g, p, 3) : dehorsPres(m, p)) ?? p);
     // Elle attendra à côté du tas ou du chantier, pas dessus : elle y va à son pas.
-    changerBete(m, mene.bete, { meneur: undefined, x: bonne.x, y: bonne.y, va: ouAttendre(m, { ...b, x: bonne.x, y: bonne.y }) });
+    // Au ras de l'eau ou d'un tronc, où l'on ne tient pas debout : elle regagne à pied la case d'à côté, sans y être posée.
+    const pied = !coutEn(g, b) && (mene.avec === 'bat' || mene.avec === 'charrette') ? caseVisible(g, b, 2) : null;
+    if (pied) {
+      const la = pointCase(g, pied.x, pied.y);
+      changerBete(m, mene.bete, { meneur: undefined, va: [la, ...(ouAttendre(m, { ...b, ...la }) ?? [])] });
+    } else changerBete(m, mene.bete, { meneur: undefined, x: bonne.x, y: bonne.y, va: ouAttendre(m, { ...b, x: bonne.x, y: bonne.y }) });
   }
   // La brouette reste devant lui, ou à ses pieds s'il y a un mur.
   const br = brouetteDe(m.sim, mene.brouette);
@@ -897,13 +904,16 @@ export function degage(m: Monde, p: Vec): boolean {
 }
 const casesCloses = memoire<Map<number, boolean>>();
 /**
- * Une cour FERMÉE : un terrain de `PLACE.pays` mètres de côté au plus, dont on ne sort que par un portail ou une porte ; clôtures, murs et eau l'entourent. Les choses posées ne
+ * Une cour FERMÉE : un terrain de `PLACE.pays` mètres de côté au plus, dont on ne sort que par un portail, une porte, un pont ou un gué ; clôtures, murs et eau l'entourent. Les choses posées ne
  * comptent pas. La bête a le droit d'y entrer (décision du créateur) : dehors, son meneur porterait tout à bras.
  */
 export function cloture(m: Monde, p: Vec): boolean {
   const g = grille(m);
   const [x, y] = [Math.floor(p.x), Math.floor(p.y)];
-  return coutCase(g, x, y) > 0 && tientDans(g, y * g.cote + x, PLACE.pays, casesCloses([g.numero], () => new Map()), () => true);
+  // Un pont est un passage, comme un portail ou un gué ; la glace aussi : la réponse est la même été comme hiver. Un canal étroit, lui, s'enjambe : il ne ferme rien.
+  const index = indexTerre(m.etat, g.carte);
+  const surLEau = (u1: number, v: number): boolean => eauIci(index, g.carte, v * g.cote + u1) && Math.abs(coutCase(g, u1, v) - MARCHE_TERRE.enjambe) > 0.01;
+  return coutCase(g, x, y) > 0 && !surLEau(x, y) && tientDans(g, y * g.cote + x, PLACE.pays, casesCloses([g.numero], () => new Map()), (u1, v) => !surLEau(u1, v));
 }
 /** Où il va sur ce trajet, avant d'entrer dans une maison : est-ce dans une cour fermée ? */
 function vaDansUnClos(m: Monde, l: readonly Vec[], bout: number): boolean {
@@ -934,11 +944,14 @@ function jusquALArret(m: Monde, suite: readonly Vec[], b: Bete, c: Charrette | u
   const sur = (d: number): Vec => { if (!c || d >= 0) return surLaLigne(l, Math.max(0, d)); const k = 1 + d / recul; return { x: c.x + (b.x - c.x) * k, y: c.y + (b.y - c.y) * k }; };
   const libre = (d: number): boolean => placeDeBete(m, sur(d), b.id) && (!c || !tasSous(m, sur(d - recul), PLACE.caisse));
   const clos = vaDansUnClos(m, l, longueurChemin(b, suite));
+  /** Elle est dans une cour fermée, et lui va dehors : elle en sort avec lui. */
+  const sort = !clos && cloture(m, b);
   /** Faute de sol libre : hors de la cour, au moins, dans un champ s'il le faut. */
   let faute = -1;
   for (let d = bout; ; d = d === bout ? Math.floor((bout - 1e-6) / PLACE.pas) * PLACE.pas : d - PLACE.pas) {
     const ici = Math.max(0, d);
     // À un pas du bord : arrivée de travers, elle le toucherait.
+    if (sort && cloture(m, sur(ici))) break;
     if (clos ? libre(ici) : !encombre(m, sur(ici)) && !encombre(m, sur(Math.min(bout, ici + PLACE.pas))) && degage(m, sur(ici))) {
       if (libre(ici)) return ici === bout ? Infinity : ici;
       if (faute < 0) faute = ici;
@@ -946,8 +959,10 @@ function jusquALArret(m: Monde, suite: readonly Vec[], b: Bete, c: Charrette | u
     if (ici < 1e-6) break;
   }
   if (faute >= 0) return faute;
+  // Des tas juste devant le portail : elle attend de son côté à lui, sur la première place libre.
+  if (sort) for (let d = bout; d > 0 && !cloture(m, sur(d)); d -= PLACE.pas) if (libre(d)) return d === bout ? Infinity : d;
   // Elle est dans la même cour que lui, d'un bout à l'autre : elle n'y va pas plus loin, sauf pour quitter un tas.
-  return tasSous(m, b, PLACE.sous) ? Infinity : 0;
+  return sort || tasSous(m, b, PLACE.sous) ? Infinity : 0;
 }
 /** Ce qu'il fera à pied à un bout de ce trajet, la bête restée à l'entrée (m) : `de` le bout, puis la ligne qui en part. */
 function aPiedDepuis(m: Monde, de: Vec, l: readonly Vec[]): number {

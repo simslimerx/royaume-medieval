@@ -16,6 +16,7 @@ import { MARCHE } from '../../src/simulation/donnees/travaux';
 import { PLACE, TRAIN } from '../../src/simulation/donnees/attelage';
 import { fermer, mettre, ouvrir } from '../../src/simulation/monde';
 import { paysDeChasse } from '../../src/jeu/banc/chasse';
+import { batirPonts } from '../../src/modele/tabliers';
 import { brancher, ok } from './joueur';
 import { verifierComptes } from './verifier';
 
@@ -294,9 +295,31 @@ describe('l’âne et les tas', () => {
     // Tout l'intérieur est fermé, tout l'extérieur ne l'est pas.
     expect(reponses(aller, cloture)).toEqual([true, true, true, true, true, true, false, false, true]);
   });
+  it('un pré entouré d’eau : fermé, avec un pont comme sans ; comblé d’un côté, non', () => {
+    const d = domaine({ graine: 2 });
+    const o = { x: Math.floor(d.o.x) + 10, y: Math.floor(d.o.y) + 10 };
+    const e0 = ok(S.activerTerrassement(ok(S.activerAttelage(d.e)).etat)).etat;
+    const tour: { x: number; y: number }[] = [];
+    // Des douves de deux mètres : elles ne s'enjambent pas.
+    for (let i = 0; i < 18; i++) for (const [x, y] of [[i, 0], [i, 17], [0, i], [17, i], [i, 1], [i, 16], [1, i], [16, i]] as const) if (!tour.some((c) => c.x === o.x + x && c.y === o.y + y)) tour.push({ x: o.x + x, y: o.y + y });
+    const creuser = (cases: typeof tour): EtatJeu => avecSim(e0, { terrassement: { ...e0.simulation!.terrassement!, canaux: cases.map((c) => ({ ...c, depuis: e0.simulation!.pas - 40_000 })) } });
+    const [milieu, dehors] = [{ x: o.x + 9.5, y: o.y + 9.5 }, { x: o.x + 30.5, y: o.y + 9.5 }];
+    const ferme = (e: EtatJeu): [boolean, boolean] => { const m = ouvrir(e); return [cloture(m, milieu), cloture(m, dehors)]; };
+    const seul = creuser(tour);
+    expect(ferme(seul)).toEqual([true, false]);
+    const pont = batirPonts(seul, [{ a: { x: o.x + 14.5, y: o.y + 9 }, b: { x: o.x + 19.5, y: o.y + 9 } }], 2, 'bois').etat;
+    const fini = batiTout(pont);
+    // On y passe bien : ce n'est pas un pont pour rire.
+    expect(chercherChemin(grilleDe(fini), dehors, { ...milieu, portee: 1 }).points).not.toBeNull();
+    expect(chercherChemin(grilleDe(seul), dehors, { ...milieu, portee: 1 }).points).toBeNull();
+    expect(ferme(fini)).toEqual([true, false]);
+    expect(ferme(creuser(tour.filter((c) => c.x < o.x + 16 || c.y !== o.y + 9)))).toEqual([false, false]);
+    // Un canal d'un mètre s'enjambe : il ne ferme rien.
+    expect(ferme(creuser(tour.filter((c) => c.x === o.x || c.y === o.y || c.x === o.x + 17 || c.y === o.y + 17)))).toEqual([false, false]);
+  });
   describe('une cour close de piquets, encombrée', () => {
     /** Quatre bûchers et des bacs de fleurs, une clôture autour ; un portail, ou une trouée de deux mètres. */
-    const enclos = (graine: number, entree: 'portail' | 'trouee'): { e: EtatJeu; dedans: (q: P) => boolean } => {
+    const enclos = (graine: number, entree: 'portail' | 'trouee', tas: readonly (readonly [number, number])[] = [[27, 14], [33, 14], [27, 20], [33, 20]]): { e: EtatJeu; dedans: (q: P) => boolean } => {
       const d = domaine({ graine });
       const p = (x: number, y: number): P => ({ x: d.o.x + x, y: d.o.y + y });
       let e = ok(S.activerAttelage(d.e)).etat;
@@ -311,7 +334,7 @@ describe('l’âne et les tas', () => {
       e = ok(M.creerTraceObjet(e, { type: 'cloture_piquets', points: entree === 'portail' ? [...tour, tour[0]!] : tour })).etat;
       if (entree === 'portail') e = ok(M.poserPortail(e, { traceId: e.traces.at(-1)!.id, ou: p(15, 16.5) })).etat;
       e = batiTout(e);
-      for (const [x, y] of [[27, 14], [33, 14], [27, 20], [33, 20]] as const) e = donner(e, 'bois', 40, p(x, y));
+      for (const [x, y] of tas) e = donner(e, 'bois', 40, p(x, y));
       e = engager(donner(e, 'pain', 400, p(20, 9)), 'transporteur', p(18, 16));
       const { id } = e.simulation!.attelage!.betes[0]!;
       e = avecSim(e, { personnes: e.simulation!.personnes.map((q) => (q.vocation === 'transporteur' ? { ...q, confie: { bete: id } } : { ...q, autonome: false })) });
@@ -357,6 +380,21 @@ describe('l’âne et les tas', () => {
       for (let i = 0; i < 24; i++) { trait = S.avancer(trait, 1); rouverte = S.avancer(relue(rouverte), 1); }
       expect(trait.simulation!.attelage!.betes[0]).not.toEqual(enclos(2, 'portail').e.simulation!.attelage!.betes[0]);
       expect(relue(rouverte)).toEqual(relue(trait));
+    });
+    it('des tas juste devant le portail : elle attend de son côté à lui, pas dedans', () => {
+      const { e: e0, dedans } = enclos(2, 'portail', [[17.5, 15], [17.5, 18], [19.5, 16.5], [21, 14], [21, 19]]);
+      let e = e0;
+      let [charges, derriere] = [0, 0];
+      for (let i = 0; i < 2 * 1440; i++) {
+        e = S.avancer(e, 1 / 60);
+        const b = e.simulation!.attelage!.betes[0]!;
+        const q = e.simulation!.personnes.find((x) => x.id === b.meneur && x.mene?.bete === b.id);
+        if (!q || q.chemin.length || dedans(q)) continue;
+        charges++;
+        if (dedans(b)) derriere++;
+      }
+      expect(charges).toBeGreaterThan(20);
+      expect(derriere).toBe(0);
     });
     it.each([2, 7])('une trouée de deux mètres : ce n’est plus une cour fermée, elle reste dehors, toujours (pays %i)', (graine) => {
       const r = vivre(graine, 'trouee');
@@ -521,6 +559,29 @@ describe('ni à travers une clôture, ni par-dessus une rivière', () => {
       }
     }
     expect(pas).toBeGreaterThan(200);
+  });
+  it('lâchée les pieds au ras de l’eau : elle regagne la terre à son pas, on ne l’y pose pas', () => {
+    const base = ok(S.activerAttelage(domaine({ graine: 5 }).e)).etat;
+    const g = grilleDe(base);
+    let vues = 0;
+    for (let y = 12; y < g.cote - 12 && vues < 12; y += 7) for (let x = 12; x < g.cote - 12 && vues < 12; x++) {
+      if (!coutCase(g, x - 1, y) || coutCase(g, x, y) || g.carte.eaux[y * g.cote + x] === 0) continue;
+      const la = { x: x + 0.15, y: y + 0.5 };
+      const a = base.simulation!.attelage!;
+      const m = ouvrir(avecSim(base, { attelage: { ...a, betes: a.betes.map((b) => ({ ...b, ...la, meneur: 'joueur' })) }, personnes: base.simulation!.personnes.map((q) => (q.id === 'joueur' ? { ...q, x: la.x - 5, y: la.y, chemin: [], mene: { bete: a.betes[0]!.id, avec: 'bat' } } : q)) }));
+      mettre(m.sim.personnes, 0, detacher(m, m.sim.personnes[0]!));
+      vues++;
+      let b = m.sim.attelage!.betes[0]!;
+      expect(b, `rive ${x},${y}`).toMatchObject(la);
+      for (let i = 0; i < 40 && b.va; i++) {
+        const avant = b;
+        rangerLesBetes(m);
+        b = m.sim.attelage!.betes[0]!;
+        expect(Math.hypot(b.x - avant.x, b.y - avant.y)).toBeLessThanOrEqual(TRAIN.pas + 1e-9);
+      }
+      expect(coutEn(g, b), `rive ${x},${y}`).toBeGreaterThan(0);
+    }
+    expect(vues).toBeGreaterThan(4);
   });
   it('lâchée sur un champ au bord d’une rivière : elle reste sur sa rive, à pied sec', () => {
     let vues = 0;
