@@ -14,7 +14,7 @@ Maquettes (privées, à lui) : « Les travaux des employés » et « Les zones e
 - **Par employé, oui ou non** : « Collecter tout seul » (oui au départ, proposé) et « Produire tout seul » (non au départ).
 - **Couleurs** : vert, en ce moment ; bleu, attend son tour ; jaune, bloqué pour un temps ; rouge, impossible ; gris, assez ou l'hiver. Sans icône. La phrase est toujours écrite à côté.
 - **Page Gens** : un sommaire par employé, réduit à l'ouverture, qui s'agrandit. Travaux en menu déroulant (version A).
-- **Choisir un travail** : une seule barre qui se déroule de haut en bas, un travail par ligne ; elle réunit « Ou partout » et « Un travail précis » (plus de bulles).
+- **Choisir un travail** : une seule barre qui se déroule de haut en bas, un travail par ligne ; elle réunit « Ou partout » et « Un travail précis » (plus de bulles). Le nom sur une ligne, puis « une ligne seulement » de description, ou rien si le nom suffit. Approuvé.
 - **Alerte** seulement si personne ne peut régler le problème ; le mot est au-dessus de la personne.
 - **Absent** : ses tâches l'attendent, alerte après une journée. **Parti** : sa liste reste et se donne à un autre. **Copier une liste** : la copie est à part. **L'hiver** : les champs en pause, sans alerte.
 - **Carte des zones** : une couleur par employé, hachures aux chevauchements.
@@ -71,7 +71,7 @@ Elle réunit : le sommaire par employé et ses couleurs ; Travaux (zone peinte, 
 
 ## OÙ EN EST LA CONSTRUCTION (branche `claude/essai-employes-zones`)
 
-- Étape 1 (débloquer) : construite. `production.ts` (`produit`, `chargeDe`), `outils-a-soi.ts`, `ses-travaux.ts`, `collecte.ts`.
+- Étape 1 (débloquer) : construite, APPROUVÉE par lui le 31 décembre (sur images ; l'accord pour mettre en ligne reste à demander, en un seul bloc). `production.ts` (`produit`, `chargeDe`), `outils-a-soi.ts`, `ses-travaux.ts`, `collecte.ts`.
 - Étape 2 (page Gens) : construite. Couleurs, Outils, copier une liste, `listes-laissees.ts`.
 - Étape 3 (zones de travail) : construite. `zone-peinte.ts`, `zone-de-travail.ts`, `dictee.ts` (peindre, carte des zones).
 - Étapes 4 à 6 : à brancher. Les règles pures existent (`zones.ts`, `zones-formes.ts`, `rachat.ts`, `replanter.ts`).

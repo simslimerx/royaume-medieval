@@ -30,6 +30,13 @@ const SOUCIS: Readonly<Record<Souci, readonly [court: string, dit: string]>> = {
   sans_toit: ['Dort dehors', 'dort dehors'], impaye: ['Pas payé', 'n’est pas payé'], faim: ['A faim', 'a faim'], froid: ['A trop froid', 'a trop froid'], epuise: ['À bout de forces', 'est à bout de forces'],
 };
 type Ecran = { genre: 'liste' } | { genre: 'travaux'; id: string; liste: Consigne[]; autonome: boolean; /** Une zone peinte, à qui il reste à dire son travail. */ neuve?: ZoneDeTravail } | { genre: 'avis'; id: string; travaux: readonly GenreTravail[] | null; permanent: boolean; priorite: 1 | 2 | 3; bras: number; zone?: Consigne['zone'] };
+/** Sous un travail de la barre déroulante : une ligne, jamais deux (demande du créateur). Absent : son nom suffit. Par bouquet, puis par travail. */
+export const PRECISION: Readonly<Record<string, string>> = {
+  bois: 'Abat des arbres et range les bûches', champs: 'Bêche, sème, désherbe et récolte', ateliers: 'Fours, tissage, fumoir, pierres', chantiers: 'Apporte les matériaux et construit', pierre: 'Casse des rochers, range les pierres', feux: 'Met du bois au feu et range',
+  planches: 'Deux bûches donnent des planches', cuisine: 'Prépare les repas de tout le monde',
+  apporter_graines: 'Les porte au champ avant de semer', cueillir: 'Les fruits de tes arbres', apporter_materiaux: 'Sans construire', ranger: 'Ce qui traîne par terre', glaner: 'Branches, pierres et paille par terre', debroussailler: 'Enlève les buissons',
+  conserver: 'Le poisson et les herbes', ouvrager: 'Tissage, cuir, chandelles', fondre: 'Pain, métaux, briques, charbon', trier: 'Pour les bijoux', forger_outil: 'Les outils que tu commandes',
+};
 /** Les petits panneaux qui s'ouvrent dans une fiche, l'un refermant l'autre. */
 const GESTE = 'gens-geste';
 const FICHE = 'gens-fiche';
@@ -297,7 +304,7 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
     const deroulante = (cle: string, titre: string, l: readonly { cle: string; nom: string; travaux: readonly GenreTravail[] }[], dAvance = false): HTMLElement => {
       const liste = std.rangees([{ cle: `choisir/${cle}`, titre, dAvance, dedans: () => [h('div', 'deroule-std', ...l.map((t) => bout(t.cle, 'choix-std', '', () => { if (std.plis.ouvert(`choisir/${cle}`, dAvance)) std.plis.basculer(`choisir/${cle}`, dAvance); ajouter(t.travaux); }, false)).map((b, i) => {
         const t = l[i]!;
-        b.append(h('span', '', h('b', '', t.nom), t.travaux.length > 1 ? h('span', 'doux', insecables(direTravaux(t.travaux))) : null), iconeRoyaume('engager'));
+        b.append(h('span', '', h('b', '', t.nom), PRECISION[t.cle.slice(t.cle.indexOf('/') + 1)] ? h('span', 'doux', PRECISION[t.cle.slice(t.cle.indexOf('/') + 1)]!) : null), iconeRoyaume('engager'));
         return b;
       }))] }]);
       return h('div', 'deroulante-std', liste);
