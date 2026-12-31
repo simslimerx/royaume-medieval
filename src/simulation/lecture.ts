@@ -350,12 +350,12 @@ export function ouvrageDuJoueur(etat: EtatJeu): OuvrageDuJoueur | null {
   if (!t) return p.activite.genre === 'porter' ? { phrase: phraseDe(m, p, null, false, false), genre: 'ranger', ou: { x: p.x, y: p.y }, suite } : null;
   return { phrase: majuscule(faitDuTravail(m, t)), genre: t.genre, ...(t.heures > 0 && { avancement: Math.min(1, t.fait / t.heures) }), ...(t.cle[0] === 't' && { tacheId: t.cle.slice(2) }), ou: { x: t.x, y: t.y }, suite };
 }
-/** Celui que le personnage du joueur aide de lui-même au champ, parce qu'il y est seul ; null : personne. */
-export function aideAuChamp(etat: EtatJeu): { nom: string; femme: boolean } | null {
+/** Celui que le personnage du joueur aide de lui-même au champ, parce qu'il y est seul ; `unique` : le joueur n'a que lui. Null : personne. */
+export function aideAuChamp(etat: EtatJeu): { nom: string; femme: boolean; unique: boolean } | null {
   const m = lire(etat);
   const p = m?.sim.personnes.find((q) => q.id === ID_JOUEUR);
   const q = m && p && seulAuChamp(m, p);
-  return q ? { nom: q.nom, femme: estFemme(q) } : null;
+  return q ? { nom: q.nom, femme: estFemme(q), unique: m.sim.personnes.filter((x) => x.statut === 'solde').length === 1 } : null;
 }
 /** Les gens ont-ils faim, sommeil et froid dans cette partie ? Faux tant que seuls les premiers morceaux du chapitre 3 tournent : ne pas montrer de jauges. */
 export const besoinsActifs = (etat: EtatJeu): boolean => !!etat.simulation && !etat.simulation.seulement;

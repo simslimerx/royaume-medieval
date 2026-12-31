@@ -186,7 +186,7 @@ export function lireFile(etat: EtatJeu): FileJoueur | null {
   const maintenant: FileJoueur['maintenant'] = prochain ? { nom: prochain.nom, icone: prochain.icone, ...(prochain.donne && { donne: prochain.donne }), ...(prochain.part !== undefined && { part: prochain.part }), ou: { x: Math.round(g.x), y: Math.round(g.y) }, suivi: prochain } : {
     nom: g.phrase, icone: besoin?.[1] ?? suivi?.icone ?? (g.travail ? ICONE_TRAVAIL[g.travail] : undefined) ?? 'moi', ...(suivi?.donne && { donne: suivi.donne }),
     ...(!besoin && ouvrage?.avancement !== undefined && { part: Math.round(ouvrage.avancement * 100) / 100 }), ou: { x: Math.round(g.x), y: Math.round(g.y) }, ...(suivi && { suivi }),
-    ...(voyage ? { avant: direVoyage(g, voyage) } : besoin && file.length ? { avant: `${besoin[0]}, puis il reprend tes ordres.` } : devant ? { avant: 'Cela presse : il le fait d’abord, puis il suit tes ordres.' } : aide ? { avant: `${aide.nom} est ${aide.femme ? 'seule' : 'seul'} pour ce champ : il l’aide.` } : {}),
+    ...(voyage ? { avant: direVoyage(g, voyage) } : besoin && file.length ? { avant: `${besoin[0]}, puis il reprend tes ordres.` } : devant ? { avant: 'Cela presse : il le fait d’abord, puis il suit tes ordres.' } : aide ? { avant: aide.unique ? `${aide.nom} est ${aide.femme ? 'ta seule ouvrière' : 'ton seul ouvrier'} : il l’aide aux champs.` : `${aide.nom} est ${aide.femme ? 'seule' : 'seul'} pour ce champ : il l’aide.` } : {}),
   };
   const pris = new Set([...file.map((l) => l.cle), ...enCours]);
   const marques = tachesMarquees(etat);

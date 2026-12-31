@@ -221,8 +221,12 @@ describe('être chargé d’un champ n’est pas y être', { timeout: 240_000 },
   });
   it('le personnage aide celui qui est seul à un grand champ, et le jeu dit pourquoi', () => {
     const vus = new Set<string>();
-    suivre(mur(village(20, 20, 1)), 6, (x) => { const a = S.aideAuChamp(x); if (a) vus.add(a.nom); });
-    expect([...vus]).toEqual(['Aubin']);
+    suivre(mur(village(20, 20, 1)), 6, (x) => { const a = S.aideAuChamp(x); if (a) vus.add(`${a.nom} ${a.unique}`); });
+    expect([...vus]).toEqual(['Aubin true']);
+    // Ils sont deux, mais l'autre est au repos : l'écran ne dit plus « ton seul ouvrier ».
+    vus.clear();
+    suivre(changer(mur(village(20, 20, 2)), 'ouvrier-2', { consignes: [], autonome: false }), 6, (x) => { const a = S.aideAuChamp(x); if (a) vus.add(`${a.nom} ${a.unique}`); });
+    expect([...vus]).toEqual(['Aubin false']);
     suivre(mur(village(20, 20, 3)), 6, (x) => void expect(auChamp(x).filter((id) => id !== J).length ? S.aideAuChamp(x) : null).toBeNull());
   });
   it('au repas de l’ouvrier, le personnage n’est pas chassé d’un champ mûr', () => {
