@@ -23,6 +23,7 @@ import { estPorteur, livraison, rangerAuRepos, travailDuPorteur } from './ramass
 import { type Designation, ajouterTache, preparer } from './designation';
 import { rangAuRepos, rangDuVigneron } from './treilles';
 import { attendSonOutil } from './outils-attente';
+import { faisable, outilDeSesOrdres, outiller } from './outils-a-soi';
 import { type Travail, champACeder, choisirTravail, champConfieQuiPresse, estInaccessible, estTransport, horsSaison, lePlusUtile, outilDe, raisonBlocage, repondA, reservePour, tousLesTravaux, travailDe, lireSciage, refusDeScier, TOUT_RANGER, tasARanger } from './travaux';
 
 /**
@@ -212,7 +213,7 @@ export function travailAffiche(m: Monde, p: Personne): Travail | null {
   return null;
 }
 /** Hors des ordres directs : ordres permanents, puis babillard, puis tâches désignées. */
-export const prochainTravail = (m: Monde, p: Personne): Travail | null => (estPrete(m, p) ? null : travailPermanent(m, p) ?? travailAffiche(m, p) ?? (joue(m, p) ? null : travailDuPorteur(m, p)) ?? rangDuVigneron(m, p) ?? lOrdinaire(m, p) ?? (joue(m, p) ? null : aideAuFourneau(m, p) ?? remplirFauteDeMieux(m, p) ?? champACeder(m, p)));
+export const prochainTravail = (m: Monde, p: Personne): Travail | null => (estPrete(m, p) ? null : outilDeSesOrdres(m, p) ?? travailPermanent(m, p) ?? travailAffiche(m, p) ?? (joue(m, p) ? null : travailDuPorteur(m, p)) ?? rangDuVigneron(m, p) ?? lOrdinaire(m, p) ?? (joue(m, p) ? null : aideAuFourneau(m, p) ?? remplirFauteDeMieux(m, p) ?? champACeder(m, p)));
 /** Rien ne l'appelle ailleurs : il donne la main à qui cuisine, s'il y a une place au plan de travail. */
 function aideAuFourneau(m: Monde, p: Personne): Travail | null {
   const cle = p.autonome ? aiderEnCuisine(m, p) : null;
@@ -246,7 +247,7 @@ function choisirDansLaZone(m: Monde, p: Personne, c: Consigne): Travail | null {
     // D'abord vérifier que c'est faisable, sans quoi on désignerait toute la forêt.
     const cle = `t:${ajouterTache(m, n, 2)}`;
     const t = travailDe(m, cle)!;
-    if (!estInaccessible(m, cle) && !raisonBlocage(m, t, p.id)) return t;
+    if (!estInaccessible(m, cle) && faisable(m, p, t)) return outiller(m, p, t);
     raccourcir(m.sim.taches, m.sim.taches.length - 1);
   }
   return null;

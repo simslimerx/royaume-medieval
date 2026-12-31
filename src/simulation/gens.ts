@@ -67,7 +67,7 @@ import { DT, MINUTES_JOUR, type Monde, RIEN, changer, entrees, heureDeRepos, est
 import { abordStock, chargeDe, conteneursDe, deposer, estNourriture, placePour, poidsDe, poserASol, prendre, rationsDe, rationsUnite, sansCouper, stockDe, tasVoisin, tientDansLeSac } from './stocks';
 import { outilLegende, userLegende } from './legendes';
 import { ardeurDApprenti, attendSonEleve } from './lecons';
-import { vitesseOutil, outilPour, sansSonOutil, userVraiOutil } from './outils';
+import { vitesseOutil, outilDuTravail, outilPour, prendrePourSoi, sansSonOutil, userVraiOutil } from './outils';
 import { attendSonOutil } from './outils-attente';
 import { type Travail, avantLeFilon, buchesAPrendre, cleLongue, condamne, estInaccessible, estTransport, estUnFeu, raisonBlocage, champAArroser, tousLesTravaux, foyersUtiles, habilete, metierDe, outilDe, ouvrer, reservePour, travailDe, userOutil, cedeAuChamp, champDAbord, choisirTravail, laisseLeChamp, cleDeSciage, lireSciage } from './travaux';
 
@@ -1120,7 +1120,8 @@ function travailler(m: Monde, p: Personne): Personne {
   // Le temps de se placer là-haut, l'ouvrage n'avance pas ; à l'échelle, si : il monte ses pièces.
   if (la?.place?.haut && la.role !== 'passeur' && echellePrise(m, r.p, la)) return { ...r.p, activite: { ...a, etape: 'aller' } };
   if (la?.place?.haut && la.role !== 'passeur' && !enPlace(r.p.perche) && !(r.p.perche?.vers && r.p.perche.t < 1)) return { ...enHauteur(m, r.p, la, true), activite: { ...a, etape: 'faire' } };
-  const vrai = m.sim.outils ? outilPour(m, p, t) : null;
+  const sorti = m.sim.outils ? outilPour(m, p, t) : null;
+  const vrai = sorti && outilDuTravail(m, t)?.requis ? prendrePourSoi(m, p, sorti) : sorti;
   const compte = !m.sim.outils && TRAVAUX[t.genre].outil;
   const sorte = compte ? outilDe(m, p) : null;
   if ((compte && !sorte) || (m.sim.outils && sansSonOutil(m, t, vrai))) return { ...p, activite: OISIF, chemin: [] };

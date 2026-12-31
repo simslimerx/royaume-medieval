@@ -46,7 +46,7 @@ import { DEBUT_HIVER, provisions } from './provisions';
 import { URGENCE_MONTAGE } from './donnees/caravane';
 import { TAILLE } from './donnees/montagne';
 import { blocageLegende, forgerLegende, travailLegende } from './legendes';
-import { blocageCommande, entretenirOutil, forgerOutil, entretienPresse, outilDuTravail, outilsLibres, raisonOutil, travailCommande, travailEntretien, travauxOutils } from './outils';
+import { blocageCommande, entretenirOutil, forgerOutil, entretienPresse, outilDuTravail, raisonOutil, travailCommande, travailEntretien, travauxOutils } from './outils';
 import { type IdOutil, OUTIL_DU_GESTE } from './donnees/outils';
 import { apprendre, travailLecon } from './lecons';
 import { prelever, recetteTenue } from './peche';
@@ -63,6 +63,7 @@ import { blocageChasse, chasseSurOrdre, ouvrerChasse, travailChasse, travauxChas
 import { feuAEteindre } from './usure';
 import { attendLeBeau, blocageMeteo, ouvrerMeteo, travailMeteo, travauxMeteo } from './meteo';
 import { entrepotQuiManque, horsDeLaGarde, lieuDuStockId, placeReglee, travailEntrepot } from './entrepots';
+import { faisable as peutSienne, outiller } from './outils-a-soi';
 import { fabriquePourGarder, fumageVoulu, produit, sciageVoulu, tailleVoulue, veutFabriquer } from './production';
 import { maisonsPrises } from './familles-union';
 import { heureDAider, interditParLAge, petitAide } from './ages';
@@ -811,8 +812,8 @@ function plutot(m: Monde, id: string, metier: IdMetier): string {
   const autre = nom ? NOMS_SIMPLES[nom] : c?.genre === 'meuble' && c.type ? faisable(m.etat, { genre: 'meuble', type: c.type }).alternative?.nom : undefined;
   return autre ? `seul, choisis plutôt ${autre}` : avoirLeMetier(m.etat, metier);
 }
-/** Pourquoi un travail n'avance pas : une phrase pour le joueur, ou null s'il peut se faire. `sauf` : la personne qui demande. */
-export function raisonBlocage(m: Monde, t: Travail, sauf?: string): string | null {
+/** Pourquoi un travail n'avance pas : une phrase pour le joueur, ou null s'il peut se faire. `sauf` : la personne qui demande. `outil` : faux, sans regarder s'il lui en manque un. */
+export function raisonBlocage(m: Monde, t: Travail, sauf?: string, outil = true): string | null {
   // Selon l'âge de celui qui le ferait, une fois que les âges comptent.
   const qui = m.sim.lignee && sauf !== undefined ? m.sim.personnes.find((p) => p.id === sauf) : undefined;
   const age = qui?.vie ? interditParLAge(m, qui, t) : null;
@@ -827,7 +828,7 @@ export function raisonBlocage(m: Monde, t: Travail, sauf?: string): string | nul
   if (estInaccessible(m, t.cle)) return PHRASES_MOTIF[m.sim.motifs?.[t.cle] ?? 'murs'];
   if (deNature(t)) return blocageNature(m, m.sim.taches.find((x) => `t:${x.id}` === t.cle));
   if (m.sim.outils) {
-    const raison = t.cle[0] === 'j' ? blocageCommande(m, t.cle, sauf) : raisonOutil(m, t, sauf);
+    const raison = t.cle[0] === 'j' ? blocageCommande(m, t.cle, sauf) : outil ? raisonOutil(m, t, sauf) : null;
     if (raison) return raison;
     if (t.cle[0] === 'j' || t.cle[0] === 'n' || t.cle[0] === 'i') return null;
   } else if (TRAVAUX[t.genre].outil) {
@@ -996,8 +997,6 @@ interface SesGens {
   /** Ceux qui s'y sont mis pour de bon (`yEst`). */
   presents(t: Travail): number;
   attendus: ReadonlyMap<string, readonly Personne[]>;
-  /** Les outils que l'un d'eux va prendre ou reprendre pour un champ. Ailleurs, une hache gardée restait sans emploi. */
-  outils(): readonly { outil: IdOutil; cle: string; presse: boolean }[];
 }
 function sesGens(m: Monde): SesGens {
   const attendus = promis(m);
@@ -1007,18 +1006,7 @@ function sesGens(m: Monde): SesGens {
     if (q.activite.cle !== undefined) la.set(q.activite.cle, (la.get(q.activite.cle) ?? 0) + 1);
     else if (q.poste) { const t = travailDe(m, q.poste.cle.slice(0, q.poste.cle.lastIndexOf('/'))); if (t && enPause(q, t)) pause.set(q.poste!.cle, (pause.get(q.poste.cle) ?? 0) + 1); }
   }
-  let outils: { outil: IdOutil; cle: string; presse: boolean }[] | undefined;
-  return {
-    presents: (t) => (la.get(t.cle) ?? 0) + (pause.size ? pause.get(`${t.cle}/${t.genre}`) ?? 0 : 0), attendus,
-    outils: () => {
-      if (outils) return outils;
-      outils = [];
-      const garder = (cle: string, n: number): void => { if (cle[0] !== 'p') return; const t = travailDe(m, cle); const g = t && outilDuTravail(m, t); if (g?.requis) for (let i = 0; i < n; i++) outils!.push({ outil: g.outil, cle, presse: t!.presse === true }); };
-      for (const [cle, n] of pause) garder(cle.slice(0, cle.lastIndexOf('/')), n);
-      for (const [cle, l] of attendus) garder(cle, l.length);
-      return outils;
-    },
-  };
+  return { presents: (t) => (la.get(t.cle) ?? 0) + (pause.size ? pause.get(`${t.cle}/${t.genre}`) ?? 0 : 0), attendus };
 }
 /** Ce qui ne souffre pas qu'on attende quelqu'un de plus loin que cela (m). */
 const PRES_POUR_URGENCE = 40;
@@ -1029,13 +1017,6 @@ function auxAutres(p: Personne, t: Travail, { presents, attendus }: SesGens): bo
   const presse = t.presse || t.montage || t.couche || t.foyer || t.genre === 'garnir_feu';
   const n = la + (attendus.get(t.cle) ?? []).filter((q) => !presse || loin(q) < loin(p) + PRES_POUR_URGENCE).length;
   return n > 0 && (t.cle[0] === 'p' ? assezDeBras(t, n) : n >= t.ensemble);
-}
-/** Le dernier outil libre, qu'un des siens reprendra après son repas, ou s'apprête à prendre, pour un autre champ : le personnage du joueur ne le lui enlève pas. Sauf pour ce qui presse davantage. */
-function outilAttendu(m: Monde, p: Personne, t: Travail, { outils }: SesGens): boolean {
-  const g = m.sim.outils ? outilDuTravail(m, t) : null;
-  if (!g?.requis) return false;
-  const n = outils().reduce((k, o) => k + (o.outil === g.outil && o.cle !== t.cle && (!t.presse || o.presse) ? 1 : 0), 0);
-  return n > 0 && outilsLibres(m, g.outil, p.id) <= n;
 }
 /** Le champ qui n'attend plus : mûr, étouffé par l'herbe, à préparer quand les vivres manquent ou quand sa saison va passer. */
 function saisonPresse(m: Monde, t: Travail, semis: ReadonlySet<string>): boolean {
@@ -1086,10 +1067,10 @@ export function choisirTravail(m: Monde, p: Personne, permis?: (t: Travail) => b
   if (!envie) return null;
   // Il prend ce qui reste, une fois ses gens servis. Sans rien d'autre, il donne la main au champ où il y a encore une place.
   const eux = sesGens(m);
-  const pourLui = (t: Travail): boolean => !auxAutres(p, t, eux) && !outilAttendu(m, p, t, eux);
+  const pourLui = (t: Travail): boolean => !auxAutres(p, t, eux);
   if (pourLui(envie)) return envie;
   return lePlusUtile(m, p, (t) => voulu(t) && pourLui(t))
-    ?? lePlusUtile(m, p, (t) => t.cle[0] === 'p' && voulu(t) && eux.presents(t) + (eux.attendus.get(t.cle)?.length ?? 0) < t.ensemble && !outilAttendu(m, p, t, eux));
+    ?? lePlusUtile(m, p, (t) => t.cle[0] === 'p' && voulu(t) && eux.presents(t) + (eux.attendus.get(t.cle)?.length ?? 0) < t.ensemble);
 }
 /** Le personnage du joueur travaille de lui-même à ce champ, et ses gens y arrivent : leur laisse-t-il la place ? Oui s'il est de trop, ou s'ils sont deux et qu'il a autre chose à faire. */
 export function laisseLeChamp(m: Monde, p: Personne, t: Travail): boolean {
@@ -1139,7 +1120,7 @@ export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolea
   if (p.vie && petitAide(m, p) && !heureDAider(m.heure)) return null;
   // Un tas qui ne se range nulle part : `raisonBlocage` dirait pourquoi, mais seul le joueur a besoin de la phrase. Chacun la recalculait pour chaque tas, 190 000 fois par jour à trente personnes.
   const nullePart = (t: Travail): boolean => t.genre === 'ranger' && !t.transport && t.cle[0] === 'g';
-  const peutFaire = (t: Travail): boolean => !nullePart(t) && prendDeLuiMeme(m, p, t) && (t.pour === undefined || t.pour === p.id) && auTravail(m, t.cle, p.id) < t.ensemble && !raisonBlocage(m, t, p.id);
+  const peutFaire = (t: Travail): boolean => !nullePart(t) && prendDeLuiMeme(m, p, t) && (t.pour === undefined || t.pour === p.id) && auTravail(m, t.cle, p.id) < t.ensemble && peutSienne(m, p, t);
   const mieux = notes.find(({ t }) => peutFaire(t))?.t ?? null;
   // Une demi-heure pour mettre son lit en place : aucun champ n'en souffre, sauf la moisson de qui n'a plus rien à manger.
   const lit = mieux?.presse && !(faim && nourrit(mieux)) ? notes.find(({ t }) => t.couche && peutFaire(t))?.t : undefined;
@@ -1147,7 +1128,7 @@ export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolea
   const commande = mieux?.genre === 'extraire' ? notes.find(({ t }) => avantLeFilon(m, p, t, mieux) && peutFaire(t))?.t : undefined;
   // Un champ assoiffé peut perdre de sa récolte, un arbre seulement du temps : le champ d'abord, si loin qu'il soit.
   const champ = mieux?.cle === ARROSER_LES_ARBRES ? notes.find(({ t }) => champAArroser(t) && peutFaire(t))?.t : undefined;
-  return lit ?? commande ?? champ ?? mieux;
+  return outiller(m, p, lit ?? commande ?? champ ?? mieux);
 }
 /**
  * Transformer une ressource ne se fait que si on le lui a confié, ou s'il produit tout seul : ce qui garnit un entrepôt, et les planches d'un

@@ -50,7 +50,8 @@ describe('« Réparer » : jamais d’outil créé ni perdu', () => {
     const { e: e0, arbre } = pays([{ outil: 'hache', usure: DUREE - 0.3 }, ...autres('hache')]);
     let e = ok(S.reparerOutil(e0, 'o-0')).etat;
     e = suivre(e, (x) => (x.simulation!.outils!.entretien?.fait ?? 0) > 0);
-    // Colin s'en sert au même moment.
+    // Colin, à qui elle est, s'en sert au même moment.
+    e = ok(S.donnerOutil(e, 'o-0', COLIN)).etat;
     e = ok(S.ordonner(e, COLIN, { genre: 'abattre', sauvageId: arbre })).etat;
     e = avecSim(e, { personnes: e.simulation!.personnes.map((p) => (p.id === COLIN ? { ...p, ordres: p.ordres.map((o) => ({ ...o, transmis: true })) } : p)), outils: { ...e.simulation!.outils!, liste: liste(e).map((o) => (o.id === 'o-0' ? { ...o, usure: DUREE - 1e-4 } : o)) } });
     e = suivre(e, (x) => (x.simulation!.bilan.use.outils ?? 0) > 0);

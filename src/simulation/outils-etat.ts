@@ -11,6 +11,8 @@ export interface OutilReel {
   readonly usure: number;
   /** Réparations déjà reçues. */
   readonly reparations: number;
+  /** À qui il est (`outils-a-soi.ts`) : il ne le prête pas. Absent : à qui en a besoin. */
+  readonly a?: string;
 }
 export interface CommandeOutil {
   readonly id: string;
@@ -18,8 +20,12 @@ export interface CommandeOutil {
   readonly qualite: IdQualite;
   /** Heures faites. Au-dessus de zéro, la matière est prise. */
   readonly fait: number;
+  /** Il se le taille pour lui-même, en bois, parce que le sien lui manque. Absent : une commande du joueur. */
+  readonly pour?: string;
 }
 export interface EtatOutils {
+  /** La meilleure qualité que chacun prend de lui-même dans ce qui n'est à personne, par identifiant. Absent : le bois. */
+  readonly permis?: Readonly<Record<string, IdQualite>>;
   readonly liste: readonly OutilReel[];
   /** Dans l'ordre où on les fait. */
   readonly commandes: readonly CommandeOutil[];
@@ -55,9 +61,11 @@ export function relireOutils(v: unknown): EtatOutils | undefined {
     return estObjet(x) && outil && qualite ? { outil, qualite, pas: nombre(x['pas']) } : null;
   };
   const [premier, casse] = [date(p), date(brise)];
+  const permis = Object.fromEntries(Object.entries(estObjet(v['permis']) ? v['permis'] : {}).flatMap(([id, q]) => { const x = cle(QUALITES, q); return id && x ? [[id, x] as const] : []; }));
   return {
-    liste: lire(v['liste'], (b, q) => ({ ...q, usure: nombre(b['usure']), reparations: Math.floor(nombre(b['reparations'])) })),
-    commandes: lire(v['commandes'], (b, q) => ({ ...q, fait: nombre(b['fait']) })),
+    liste: lire(v['liste'], (b, q) => ({ ...q, usure: nombre(b['usure']), reparations: Math.floor(nombre(b['reparations'])), ...(typeof b['a'] === 'string' && b['a'] && { a: b['a'] }) })),
+    commandes: lire(v['commandes'], (b, q) => ({ ...q, fait: nombre(b['fait']), ...(typeof b['pour'] === 'string' && b['pour'] && { pour: b['pour'] }) })),
+    ...(Object.keys(permis).length && { permis }),
     ...(v['metal'] === true && { metal: true as const }), ...(premier && { premier }), ...(casse && { casse }),
     ...(estObjet(e) && typeof e['id'] === 'string' && { entretien: { id: e['id'], fait: nombre(e['fait']) } }),
   };
