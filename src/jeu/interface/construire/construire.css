@@ -50,8 +50,23 @@
 .ligne-k > b { flex: 1 1 auto; min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.15; }
 .etat-k { flex: 0 1 auto; max-width: 52%; font-size: 12px; font-weight: 600; line-height: 1.12; text-align: right; }
 :is(.etat-k, .infos-k .etat-k).bon { color: #3f6a26; }
-.etat-k.manque, .titre-k .manque { color: var(--accent); }
+/* Le niveau est écrit en brun ; la couleur, et une forme pour qui la voit mal, sont celles du point. */
+.etat-k:not(.bon) { color: var(--encre-douce); }
+.niv-k { flex: none; display: flex; justify-content: flex-end; white-space: pre; font-variant-numeric: tabular-nums; }
+.niv-k > :last-child { min-width: 2ch; }
+.titre-k .manque { color: var(--accent); }
 :root[data-moment='nuit'] .etat-k.bon { color: #a9c67c; }
+/* A-t-on de quoi ? Les couleurs de `standard.css` (« bien », les pièces) et le rouge de ce qui manque. */
+.liste-k { --point-tout: #3f6d2c; --point-partie: #d9ae3e; --bord-partie: #7d5a33; --point-rien: var(--manque); }
+:root[data-moment='nuit'] .liste-k { --point-tout: #a9c97e; --bord-partie: #d9ae3e; }
+.point-k { position: relative; flex: none; width: 14px; height: 14px; border-radius: 50%; }
+/* Plein, avec une coche. */
+.p-tout { background: var(--point-tout); }
+.p-tout::after { content: ''; position: absolute; left: 5px; top: 2.5px; width: 3px; height: 6px; border: solid var(--carte); border-width: 0 1.8px 1.8px 0; transform: rotate(45deg); }
+/* À moitié plein. */
+.p-partie { border: 2px solid var(--bord-partie); background: linear-gradient(to top, var(--point-partie) 55%, transparent 55%); }
+/* Vide. */
+.p-rien { border: 3px solid var(--point-rien); }
 .info-k { flex: none; display: grid; place-items: center; width: 44px; touch-action: pan-y; }
 .info-k > i { display: grid; place-items: center; width: 20px; height: 20px; border: 1.5px solid currentColor; border-radius: 50%; font: italic 700 12px/1 var(--serif); color: var(--encre-douce); }
 .infos-k { padding: 8px 12px 10px; }

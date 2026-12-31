@@ -8,7 +8,7 @@ import type { Travail } from '../outils/pinceau';
 
 /** Le tiroir de Construire : dix-sept sections, et dans chacune une case par sorte de chose. Sans DOM. */
 
-export type IdSection = 'recents' | 'maison' | 'zones' | 'terrain' | Extract<IdRubrique, 'dormir' | 'manger' | 'ranger' | 'cuisiner' | 'travailler' | 'etablis' | 'decorer' | 'ateliers' | 'champs' | 'arbres' | 'vegetation' | 'clotures' | 'village'>;
+export type IdSection = 'recents' | 'maison' | 'zones' | 'terrain' | Extract<IdRubrique, 'dormir' | 'manger' | 'ranger' | 'cuisiner' | 'etablis' | 'betes' | 'decorer' | 'ateliers' | 'champs' | 'arbres' | 'vegetation' | 'clotures' | 'village'>;
 
 /** Ce qu'ouvre une case. */
 export type Quoi =
@@ -36,14 +36,14 @@ export interface Section {
 }
 
 const NOMS: readonly (readonly [IdSection, string])[] = [
-  ['recents', 'Récents'], ['maison', 'Maison'], ['zones', 'Zones'], ['dormir', 'Dormir'], ['manger', 'Manger'], ['ranger', 'Ranger'], ['cuisiner', 'Cuisiner'], ['travailler', 'Travailler'], ['decorer', 'Décorer'],
+  ['recents', 'Récents'], ['maison', 'Maison'], ['zones', 'Zones'], ['dormir', 'Dormir'], ['manger', 'Manger'], ['ranger', 'Ranger'], ['cuisiner', 'Cuisiner'], ['decorer', 'Décorer'],
   // Dedans puis dehors, côte à côte : où l'on transforme.
-  ['etablis', 'Établis'], ['ateliers', 'Ateliers'], ['champs', 'Champs'], ['arbres', 'Arbres'], ['vegetation', 'Fleurs'], ['clotures', 'Clôtures'], ['village', 'Village'], ['terrain', 'Terrain'],
+  ['etablis', 'Établis'], ['ateliers', 'Ateliers'], ['champs', 'Champs'], ['betes', 'Animaux'], ['arbres', 'Arbres'], ['vegetation', 'Fleurs'], ['clotures', 'Clôtures'], ['village', 'Village'], ['terrain', 'Terrain'],
 ];
 export const SECTIONS: readonly IdSection[] = NOMS.map(([id]) => id);
 export const nomSection = (id: IdSection): string => NOMS.find(([x]) => x === id)![1];
 /** L'outil du jeu derrière chaque section : le temps s'arrête dans « Maison », et les toits s'ouvrent pour la maison et les meubles. */
-const DEDANS: ReadonlySet<IdSection> = new Set(['dormir', 'manger', 'ranger', 'cuisiner', 'travailler', 'etablis', 'decorer']);
+const DEDANS: ReadonlySet<IdSection> = new Set(['dormir', 'manger', 'ranger', 'cuisiner', 'etablis', 'betes', 'decorer']);
 export const outilDe = (id: IdSection): Extract<NomOutil, 'batir' | 'meubler' | 'jardin'> => (id === 'maison' ? 'batir' : DEDANS.has(id) ? 'meubler' : 'jardin');
 
 const deBatir = (id: string, nom: string, batir: SourceBatir, sortes: readonly Sorte[]): Sorte => ({ id: `k-${id}`, nom, batir, types: sortes.flatMap((s) => s.types) });

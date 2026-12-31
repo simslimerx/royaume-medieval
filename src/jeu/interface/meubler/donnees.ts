@@ -22,6 +22,8 @@ export interface Dispo {
   ton: 'bon' | 'manque';
   /** La phrase entière, quand on ne saurait pas le faire. */
   raison?: string;
+  /** Déjà là, ou déjà à lui : rien à payer, et sa ligne le dit d'un mot. */
+  la?: true;
 }
 export interface Version {
   type: string;
@@ -61,7 +63,7 @@ export function nommerPlutot(etat: EtatJeu, entree: EntreeCatalogue, raison: str
   const autre = s && !s.melange ? versionsDe(s).filter((e) => e.id !== entree.id && offre(etat, e).permis && (e.niveau ?? 0) <= (entree.niveau ?? 0) && etatCarte(etat, e).ton === 'bon').at(-1) : undefined;
   return autre ? raison.replace('un modèle plus simple', `plutôt « ${autre.nom} »`) : raisonClaire(etat, raison);
 }
-const DEJA: Dispo = { mot: 'Déjà à toi', texte: 'Déjà à toi', ton: 'bon' };
+const DEJA: Dispo = { mot: 'Déjà à toi', texte: 'Déjà à toi', ton: 'bon', la: true };
 export function lireVersion(etat: EtatJeu, entree: EntreeCatalogue): Version {
   if (!offre(etat, entree).permis) return { type: entree.id, entree, dispo: DEJA, caravane: false, acquis: true };
   const lu = vit(etat) ? etatCarte(etat, entree) : LIBRE;
