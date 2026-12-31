@@ -370,7 +370,7 @@ const memesListes = <T>(a: readonly T[], b: readonly T[]): boolean => a === b ||
 
 /** Les deux mêmes images de quelqu'un, au même endroit, sous la même lumière. */
 const memeAllure = (a: Foule['vus'][number], b: Foule['vus'][number]): boolean =>
-  a.attitude === b.attitude && a.x === b.x && a.y === b.y && a.angle === b.angle && a.k === b.k && a.ombre === b.ombre && a.direct === b.direct && a.derriere === b.derriere && a.couvert === b.couvert && a.point === b.point && a.chute === b.chute && a.couche === b.couche && a.interieur === b.interieur &&
+  a.attitude === b.attitude && a.x === b.x && a.y === b.y && a.angle === b.angle && a.k === b.k && a.ombre === b.ombre && a.direct === b.direct && a.derriere === b.derriere && a.couvert === b.couvert && a.point === b.point && a.chute === b.chute && a.couche === b.couche && a.interieur === b.interieur && a.figure?.demi === b.figure?.demi &&
   a.aura?.k === b.aura?.k && a.aura?.x === b.aura?.x && a.aura?.y === b.aura?.y && a.zone.x0 === b.zone.x0 && a.zone.y0 === b.zone.y0 && a.zone.x1 === b.zone.x1 && a.zone.y1 === b.zone.y1;
 /** Ce qu'un bloc montre au-dessus des gens (feuillages, toits, oiseaux), et à côté ses ombres : deux carrés d'un bloc, l'un contre l'autre. */
 interface Devant {
