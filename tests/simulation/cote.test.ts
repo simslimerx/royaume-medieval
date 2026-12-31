@@ -78,6 +78,24 @@ it('on ne décide pas sur une matière que l’on n’a pas le droit de prendre 
   for (const r of ['planches', 'pierre', 'pierre_taillee', 'charbon', 'charbon_bois', 'outils', 'graines_plants', ...Object.values(PIERRES).map((p) => p.brute)]) expect(demandes.has(r), r).toBe(false);
 });
 
+/** LE SECOND FILET : chaque fonction qui additionne elle-même le contenu des stocks, sans passer par les comptes ci-dessus, et pourquoi elle ne décide pas sur ce qui est mis de côté. */
+const SOMME: Readonly<Record<string, string>> = {
+  'stocks.ts gater': 'ce qui se gâte', 'stocks.ts enTout': 'le compte lui-même', 'stocks.ts horsDesFeux': 'le compte lui-même', 'montagne.ts enTout': 'la pierre taillée, qu’aucun atelier ne demande', 'familles-marche.ts enReserve': 'affichage ; la vente passe par `aVendre`',
+  'commerce.ts aVendre': 'retire ce qui est mis de côté', 'production.ts dispoDe': 'le foin et le blé des bêtes',
+  'chantiers.ts disponible': 'devis et phrases ; on porte à un chantier par `laissePour`', 'chantiers.ts obstacleDe': 'en a-t-on déjà vu : si une matière existe ici, pas combien', 'etages.ts apercuEffondrement': 'affichage',
+  'commerce.ts nourritureApres': 'ce qui se mange', 'cuisine.ts rassembler': 'ce qui se mange', 'embauche.ts attraitDe': 'ce qui se mange', 'richesse.ts rationsEnReserve': 'ce qui se mange', 'travaux.ts rationsDesStocks': 'ce qui se mange', 'rangement.ts chercherLot': 'les herbes',
+  'attelage.ts alertesBetes': 'le foin', 'attelage.ts refusAchat': 'le foin', 'lecture.ts boisDeChauffage': 'le bois', 'outils.ts recollerOutils': 'les outils',
+};
+it('personne n’additionne les stocks à la main sans être connu', () => {
+  const dossier = join(__dirname, '../../src/simulation');
+  const ligne = /\b(stocks|stocksAvec\([^)]*\))[^;]*\.reduce\(|\bstocks\b[^;]*=> \w+\.contenu\)/;
+  const boucle = /for \(const [^\n]* of [^\n]*(\bstocks\b|stocksAvec\()/;
+  const vus = readdirSync(dossier, { recursive: true }).map(String).filter((f) => f.endsWith('.ts')).flatMap((f) =>
+    readFileSync(join(dossier, f), 'utf8').split(/^(?=(?:export )?(?:function|const) \w+)/m).slice(1).flatMap((corps) =>
+      corps.split('\n').some((l) => ligne.test(l)) || (boucle.test(corps) && /[+-]= [^;\n]*(quantite\(|contenu)|= changer\(\w+, \w+, -?\w+\)/.test(corps)) ? [`${f} ${/^(?:export )?(?:function|const) (\w+)/.exec(corps)![1]}`] : []));
+  expect([...new Set(vus)].sort()).toEqual(Object.keys(SOMME).sort());
+});
+
 const acier = (e: EtatJeu, acquis: Partial<Record<IdRessource, number>>, objetId = 'ailleurs'): EtatJeu => {
   const file: OuvrageEnFile[] = [{ id: 'ouvrage-900', objetId, recette: 'acier', combien: 1, acquis, depuis: e.simulation!.pas }];
   return { ...e, simulation: { ...e.simulation!, fours: { fournees: [], ...e.simulation!.fours, file } } };
