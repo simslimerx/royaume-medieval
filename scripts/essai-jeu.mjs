@@ -3039,7 +3039,13 @@ async function recolte(vue) {
   await appuyer(file.locator(`[data-cle="file/${avantFile[2]}"]`));
   await attendre(700);
   await photo('file-ouverte');
-  verifier((await file.locator('.outil-bulle').evaluateAll((l) => l.length === 4 && Math.min(...l.map((x) => Math.min(x.offsetWidth, x.offsetHeight))))) >= 38, 'quatre boutons, assez grands');
+  // Mesurés d'un seul coup : la fiche se redessine à chaque pour cent d'ouvrage.
+  verifier((await lire(() => { const l = [...document.querySelectorAll('.carte-file .outil-bulle')]; return l.length === 4 && Math.min(...l.map((x) => Math.min(x.offsetWidth, x.offsetHeight))); })) >= 38, 'quatre boutons, assez grands');
+  // Défilée tout en bas, la liste y reste quand l'ouvrage avance.
+  const bas = await lire(() => { const c = document.querySelector('.carte-file .corps-file'); c.scrollTop = 9999; return c.scrollTop; });
+  await attendre(2500);
+  verifier(await lire((x) => Math.abs(document.querySelector('.carte-file .corps-file').scrollTop - x) < 2, bas), `la liste reste où on l’a mise (${bas})`);
+  await lire(() => { document.querySelector('.carte-file .corps-file').scrollTop = 0; });
   // « Plus tôt », deux fois au même endroit : la ligne reste ouverte et ses boutons sous le doigt.
   const tot = file.locator('.monter-bulle');
   await appuyer(tot);

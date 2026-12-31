@@ -94,7 +94,8 @@ export function creerCarteFile(s: Session, peintre: Peintre, o: { voir(ou: Vec):
       const apres = boutons();
       corps.scrollTop = haut + (avant !== undefined && apres !== undefined ? apres - avant : 0);
       rendreLeClavier(element, tenu);
-      corps.querySelector('.outils-bulle')?.scrollIntoView({ block: 'nearest' });
+      // À l'ouverture seulement : ensuite, celui qui fait défiler la liste reste où il est.
+      if (avant === undefined) corps.querySelector('.outils-bulle')?.scrollIntoView({ block: 'nearest' });
     },
   };
 }
