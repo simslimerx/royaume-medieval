@@ -1,3 +1,4 @@
+import { avecSim } from '../../src/jeu/banc/ferme';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
 import type { EtatJeu } from '../../src/jeu/contrat';
@@ -5,7 +6,7 @@ import { contexte } from '../../src/jeu/interface/actions';
 import { menerVers } from '../../src/jeu/interface/construire/aFaire';
 import { lireLigne } from '../../src/jeu/interface/construire/ligne';
 import { modelesDe } from '../../src/jeu/interface/construire/modeles';
-import { RECENTS_MAX, SECTIONS, ajouterRecent, sectionsDe } from '../../src/jeu/interface/construire/sections';
+import { RECENTS_MAX, SECTIONS, ajouterRecent, outilDe, sectionsDe } from '../../src/jeu/interface/construire/sections';
 import { RUBRIQUES, RUBRIQUES_JARDIN } from '../../src/jeu/interface/meubler/rubriques';
 import { allumer } from '../../src/jeu/interface/morceaux';
 import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
@@ -217,7 +218,7 @@ describe('où l’on transforme', () => {
     expect([l[i]!.nom, l[i + 1]!.nom]).toEqual(['Établis', 'Ateliers']);
     // Ce pays d'essai n'a pas encore tous les métiers : la liste entière se lit au rangement.
     expect(cases('etablis')).toEqual(expect.arrayContaining(['Enclume', 'Meule à bras']));
-    expect(RUBRIQUES.find((r) => r.id === 'etablis')!.sortes.flatMap((x) => x.types).sort()).toEqual(['cuve_biere', 'egouttoir', 'enclume', 'etabli_orfevre', 'metier_tapisserie', 'metier_tisser', 'meule_bras', 'moule_chandelles', 'pupitre_copiste', 'rouet', 'table_couture']);
+    expect(RUBRIQUES.find((r) => r.id === 'etablis')!.sortes.flatMap((x) => x.types).sort()).toEqual(['bureau_casiers', 'bureau_marbre', 'bureau_simple', 'cabinet_royal', 'comptoir', 'cuve_biere', 'ecritoire', 'egouttoir', 'enclume', 'etabli_orfevre', 'metier_tapisserie', 'metier_tisser', 'meule_bras', 'moule_chandelles', 'pupitre_copiste', 'rouet', 'secretaire', 'soufflet_forge', 'table_couture', 'table_ecriture', 'tablette']);
     expect(cases('ateliers')).toEqual(expect.arrayContaining(['Fours', 'Sciage', 'Fumoir']));
     expect(RUBRIQUES_JARDIN.find((r) => r.id === 'champs')!.sortes.map((x) => x.nom)).toEqual(expect.arrayContaining(['Serre', 'Vigne']));
     // Des objets du dehors, là où on les cherche.
@@ -226,7 +227,15 @@ describe('où l’on transforme', () => {
     expect(cases('ranger').slice(-2)).toEqual(['Dépôts', 'Réserves']);
     const tous = l.filter((x) => x.id !== 'recents').flatMap((x) => x.cases.map((c) => c.id));
     expect(new Set(tous).size).toBe(tous.length);
-    expect(cases('travailler')).toEqual(['Bureau', 'Outils']);
+    // Plus de « Travailler » : les bureaux et le soufflet aux Établis, le râtelier à outils à Ranger, celui des bêtes à Animaux.
+    expect(l.some((x) => x.nom === 'Travailler')).toBe(false);
+    expect(cases('etablis')).toEqual(expect.arrayContaining(['Bureau', 'Enclume', 'Soufflet de forge']));
+    expect(cases('ranger')).toContain('Râtelier à outils');
+    // Au niveau de ce pays, le râtelier à foin n'est pas encore offert : la section, vide, ne se montre pas ; cinq niveaux plus loin, si.
+    expect(l.some((x) => x.id === 'betes')).toBe(false);
+    const plusHaut = sectionsDe(avecSim(base, { richesse: { ...base.simulation!.richesse!, niveau: 8, rang: 2 } }));
+    expect(plusHaut.find((x) => x.id === 'betes')).toMatchObject({ nom: 'Animaux', cases: [{ nom: 'Râtelier à foin' }] });
+    expect(outilDe('betes')).toBe('meubler');
   });
 });
 
