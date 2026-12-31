@@ -349,7 +349,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   for (const c of vit ? chantiersArretes(m, (cle) => { const t = travailDe(m, cle); return t && raisonBlocage(m, t); }) : []) dit(`arret:${c.id}`, 'attention', c.phrase, { ou: { x: c.x, y: c.y } });
   const { tasDegage } = m.sim;
   if (tasDegage && m.sim.pas - tasDegage.pas < MINUTES_JOUR / 2) dit('tas_degage', 'info', 'Un tas s’était trouvé pris sous un mur : le voilà remis à côté, à portée de main.', { ou: { x: tasDegage.x, y: tasDegage.y } });
-  if (!aDuTravail(m) && !m.sim.personnes.some((p) => p.activite.halte || p.activite.genre === 'se_deplacer')) dit('oisif', 'info', 'Il n’y a rien à faire : tiens le doigt sur un arbre à couper, trace un champ à semer, ou fauche des herbes hautes.');
+  if (m.sim.travailSeul !== false && !aDuTravail(m) && !m.sim.personnes.some((p) => p.activite.halte || p.activite.genre === 'se_deplacer')) dit('oisif', 'info', 'Il n’y a rien à faire : tiens le doigt sur un arbre à couper, trace un champ à semer, ou fauche des herbes hautes.');
 
   const rang = { grave: 0, attention: 1, info: 2 };
   if (m.sim.prets) res.push(...alertesPrets(m));

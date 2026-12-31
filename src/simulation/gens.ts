@@ -65,7 +65,7 @@ import { abordStock, chargeDe, conteneursDe, deposer, estNourriture, placePour, 
 import { outilLegende, userLegende } from './legendes';
 import { ardeurDApprenti, attendSonEleve } from './lecons';
 import { vitesseOutil, outilPour, sansSonOutil, userVraiOutil } from './outils';
-import { type Travail, avantLeFilon, buchesAPrendre, cleLongue, condamne, estInaccessible, estTransport, estUnFeu, raisonBlocage, foyersUtiles, habilete, metierDe, outilDe, ouvrer, reservePour, travailDe, userOutil, champDAbord, choisirTravail, cleDeSciage, lireSciage } from './travaux';
+import { type Travail, avantLeFilon, buchesAPrendre, cleLongue, condamne, estInaccessible, estTransport, estUnFeu, raisonBlocage, foyersUtiles, habilete, metierDe, outilDe, ouvrer, reservePour, travailDe, userOutil, cedeAuChamp, champDAbord, choisirTravail, laisseLeChamp, cleDeSciage, lireSciage } from './travaux';
 
 import { changerDEtage, etageDuChantier, etageVise } from './etages';
 import { abordDuFour, livrerAuFour, partDuLait, placeAuFour, sansLait, seLanceSeule } from './fours';
@@ -1039,6 +1039,8 @@ function travailler(m: Monde, p: Personne): Personne {
     const mieux = prochainTravail(m, p);
     if (mieux && avantLeFilon(m, p, mieux, t)) return { ...couper(m, p), activite: OISIF };
   }
+  // Ses gens arrivent à ce champ : il le leur laisse, sans attendre d'avoir fini.
+  if (a.ordre === undefined && laisseLeChamp(m, p, t)) return { ...couper(m, p), activite: OISIF };
   if (t.cle[0] === 'v' || t.cle[0] === 'l') return devantLePanneau(m, p, t);
   // Au feu : il jette ses seaux jusqu'à ce qu'il soit éteint (`usure.ts` compte les minutes).
   if (t.cle[0] === 'r') {
@@ -1327,6 +1329,8 @@ function poserMeuble(m: Monde, p: Personne): Personne {
   ouvrerChantier(m, c.id, b.heures, c.heures > 0 ? c.soin / c.heures : 1);
   return { ...p, activite: OISIF };
 }
+/** Il a fini de dormir, ou presque. */
+const seLeve = (m: Monde, q: Personne): boolean => q.alite === undefined && q.activite.genre === 'dormir' && q.activite.etape === 'faire' && q.ordres.length === 0 && q.besoins.sommeil < (heureDeRepos(m) ? 0.03 : SEUILS.reveil + 0.01);
 /** Sans occupation : se décharger, puis prendre le travail le plus utile. */
 function chercher(m: Monde, p: Personne): Personne {
   const a = p.activite;
@@ -1353,6 +1357,8 @@ function chercher(m: Monde, p: Personne): Personne {
   // Sa charrette confiée est restée chargée (la nuit, un repas) : il la rentre d'abord.
   const reste = repos ? null : chargeARentrer(m, p);
   if (reste) return { ...p, activite: reste };
+  // Ses gens se lèvent dans la minute qui vient : le personnage du joueur les laisse choisir d'abord.
+  if (!repos && p.statut === 'joueur' && m.sim.personnes.some((q) => q.statut === 'solde' && seLeve(m, q))) return { ...p, activite: { ...OISIF, reste: 2 * DT } };
   const t = repos ? null : prochainTravail(m, p);
   // Une brouette n'a pas de piquet : elle attend là, devant le rangement.
   if (!t && p.mene?.avec === 'brouette') p = detacher(m, p);
@@ -1372,7 +1378,7 @@ function suivreOrdre(m: Monde, p: Personne): Personne {
   const o = ordreActif(p);
   if (!o) return p;
   // Une récolte mûre, une semaille à temps : la file attend un peu. Pas ce qu'on lui a dit de faire tout de suite.
-  if (o.genre === 'travailler' && !o.presse && !['p', 's', 'x'].includes(o.cle![0]!) && p.autonome) {
+  if (cedeAuChamp(p)) {
     const t = champDAbord(m, p);
     if (t) return p.activite.cle === t.cle && p.activite.ordre === undefined ? p : { ...couper(m, p), activite: debuter(t) };
   }
