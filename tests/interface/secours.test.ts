@@ -103,3 +103,14 @@ describe('un pays reste toujours ouvrable', () => {
     expect(garder).toHaveBeenCalledTimes(3);
   });
 });
+
+it('la copie de secours ne garde ni la pause de Construire, ni un tracé pas encore bâti', () => {
+  const t = telephone();
+  t.s.partie.reglerVitesse(1);
+  t.s.changerOutil('batir');
+  expect(t.s.partie.etat.horloge.vitesse).toBe(0);
+  t.murs([[4, 4], [8, 4]]);
+  expect(t.s.partie.enTrace).toBe(true);
+  expect(t.s.partie.aRanger.horloge.vitesse).toBe(1);
+  expect(t.s.partie.aRanger.enceintes ?? []).toHaveLength(0);
+});

@@ -355,8 +355,8 @@ export class Partie {
     this.sauver();
     for (const f of this.abonnes) f();
   }
-  /** Ce qui s'enregistre : ni la pause de la construction, ni un tracé qui n'est pas bâti ne survivent à la page. */
-  private get aRanger(): EtatJeu {
+  /** Ce qui s'enregistre, copie de secours comprise : ni la pause de la construction, ni un tracé qui n'est pas bâti ne survivent à la page. */
+  get aRanger(): EtatJeu {
     const { suspension: p } = this;
     const etat = this.monde;
     return p && !p.relancee ? { ...etat, horloge: { ...etat.horloge, vitesse: p.avant } } : etat;
