@@ -112,13 +112,14 @@ lettre.ouvrir(s.partie.etat, id?);         // sans `id` : la première non lue ;
 
 - `lireAtelier(etat, id)` rend tout ce qu'elle montre, sans élément de page ; `lireGarde` lit « Toujours en garder ». Le dessin n'emploie que `creerStandard`.
 - Toucher et tenir ouvrent la même (`RecolteMinerale.derouler`, `nommer`) : `s.tiroir` vaut `recolte`, `s.recolte.atelier` dit lequel, `data-tiroir` vaut `atelier` sur `#jeu`. Le chevalet et le foyer gardent leur petit menu.
-- Une recette fermée par le niveau (`ouvre`, `offreCle(...).permis`) n'a pas de ligne. Sa section se range dans `SECTIONS`, sinon sous « À faire » (`A_FAIRE`).
+- Une recette fermée par le niveau (`ouvre`, `offreCle(...).permis`) n'a pas de ligne. Sa section se range dans `SECTIONS`, sinon sous le titre de l'atelier (`TITRES`).
 - **UN SEUL GABARIT pour tous les ateliers** (demande du créateur) : le dessin ne regarde jamais de quel atelier il s'agit. Ce qui ne s'applique pas garde sa place, éteint, et dit pourquoi. De haut en bas :
   1. **L'en-tête** : l'image de l'atelier, son nom, l'artisan sur une ligne (« Aubin, fondeur », « Toi, à défaut d'un boulanger », « Personne »).
   2. **Un message**, s'il y en a un, toujours ici : mal placé, sans artisan, ce qu'on attend.
   3. **L'ouvrage en cours** : image, nom et « ×4 », son état, la jauge, le temps qui reste, qui. « Rien en cours » a la même place. Le toucher ouvre M'en occuper, Priorité, Y renoncer : toujours les trois, dans cet ordre.
-  4. **« À faire »**, puis les sections. Chaque ligne : image, nom et « ×4 », les matières (image et nombre, vert ; « 1 / 2 » pâle s'il en manque), la durée, qui, **Commander**. Dépliée : les cases, qui et le détail du temps, le compteur et Commander, « Toujours en garder ».
+  4. **Le titre de l'atelier** (`TITRES` : « À fondre », « À tisser », toujours « À » et un verbe), puis les sections. Chaque ligne : image, nom et « ×4 », les matières (image et nombre, vert ; « 1 / 2 » pâle s'il en manque), la durée, qui, **Commander**. Dépliée : les cases, qui et le détail du temps, le compteur et Commander, « Toujours en garder ».
   5. **« Travaille sans ordre »**, puis **Aller** et **Modifier**.
 - **Une icône par idée** (`IDEES`, `tiroirs/atelier.ts`) : durée, artisan, travail, attente, manque, garder. **Une durée** : `dureeTotale`, tout compris (« 15 h », « 2 jours et demi ») ; le détail dit « 3 h de travail, puis 12 h d'attente ». **Cinq états** : On apporte les matières ; Tout est là, à son tour ; Au travail ; Se fait tout seul ; Fini, il reste à le sortir.
-- Un atelier de plus : rien à dessiner. `tests/interface/atelier-gabarit.test.ts` lit la liste dans les règles et ouvre chacun ; `TOUS_LES_ATELIERS` et `unAtelier` (`src/jeu/banc/ateliers.ts`) les bâtissent.
+- **Un seul mot pour demander un ouvrage : « Commander »** (choix du créateur), dans la fenêtre, l'aide et les annonces.
+- Un atelier de plus : rien à dessiner, mais son titre dans `TITRES` (sans lui, le projet ne se construit pas). `tests/interface/atelier-gabarit.test.ts` lit la liste dans les règles et ouvre chacun ; `TOUS_LES_ATELIERS` et `unAtelier` (`src/jeu/banc/ateliers.ts`) les bâtissent.
 - Essais : `tests/interface/atelier.test.ts`, vue `atelier` de `scripts/essai-jeu.mjs`, pays préparé dans `src/jeu/banc/ateliers.ts`.

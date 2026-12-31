@@ -1,9 +1,10 @@
 import type { IdMetier } from '../../donnees/metiers';
 import { METIERS } from '../../donnees/metiers';
+import { TRANSFORMATIONS } from '../../donnees/recettes';
 import { type IdRessource, RESSOURCES } from '../../donnees/ressources';
 import { coutRessource, nombre, quantiteEnClair } from '../../economie';
 import type { EtatJeu } from '../contrat';
-import { type LigneFour, type OffreFour, type VueFour, BABILLARD, ID_JOUEUR, RECETTES_FOUR, FILE_FOUR, annulerFournee, attrait, commanderAvecDabord, commanderOuvrage, estFait, finirAvecCelleCi, inventaire, lireDabord, lireEntrepot, lireEntrepots, lireFours, menerFournee, metierPour, ouTrouver, oublierOuvrage, reglerEntrepot, reglerFournee, rendementDe, veutFabriquer } from './lectures';
+import { type IdAtelier, type LigneFour, type OffreFour, type VueFour, BABILLARD, ID_JOUEUR, RECETTES_FOUR, FILE_FOUR, annulerFournee, attrait, commanderAvecDabord, commanderOuvrage, estFait, finirAvecCelleCi, inventaire, lireDabord, lireEntrepot, lireEntrepots, lireFours, menerFournee, metierPour, ouTrouver, oublierOuvrage, reglerEntrepot, reglerFournee, rendementDe, veutFabriquer } from './lectures';
 import { seFabrique } from '../../simulation/production';
 import { heuresPour } from './temps';
 import { offreCle } from './tiroirs/offre';
@@ -138,6 +139,8 @@ export interface VueAtelier {
   note: string | null;
   ouvrage: OuvrageVue | null;
   suite: readonly SuiteVue[];
+  /** « À fondre » : le titre de l'atelier, au-dessus de ses lignes. Celles que `SECTIONS` range ont leur sous-titre. */
+  titre: string;
   sections: readonly { titre: string; choses: readonly ChoseVue[] }[];
   /** Son interrupteur « travaille sans ordre » ; null : il n'en a pas, ou personne pour cela. */
   seul: { nom: string; actif: boolean } | null;
@@ -145,16 +148,26 @@ export interface VueAtelier {
   pasSeul: string;
 }
 
-/** Le titre de ce que `SECTIONS` ne range pas : le même pour tous les ateliers. */
-export const A_FAIRE = 'À faire';
+/** Le titre de chaque atelier, au-dessus de ses lignes (choix du créateur) : toujours « À » et un verbe. Un atelier sans le sien ne se construit pas. */
+export const TITRES: Readonly<Record<IdAtelier, string> & Record<string, string>> = {
+  meule_charbon: 'À cuire', meule_briques: 'À cuire', bas_fourneau: 'À fondre', four_fondeur: 'À fondre', cuve_tanneur: 'À tanner', rouet: 'À filer', egouttoir: 'À égoutter', moule_chandelles: 'À couler', meule_bras: 'À moudre', moulin_eau: 'À moudre', moulin_vent: 'À moudre',
+  four_banal: 'À cuire', cuve_biere: 'À brasser', metier_tisser: 'À tisser', four_potier: 'À cuire', enclume: 'À forger', metier_tapisserie: 'À tapisser', banc_polisseur: 'À polir',
+  // Ceux du chapitre 6, prêts pour leur arrivée.
+  table_couture: 'À coudre', pupitre_copiste: 'À copier', etabli_orfevre: 'À ciseler', four_verrier: 'À souffler', pressoir: 'À presser', petite_serre: 'À cultiver', grande_serre: 'À cultiver',
+};
 /** L'ordre des sections, et ce qu'elles rangent. Une recette que ce jeu n'a pas encore ne gêne pas. */
 const SECTIONS: readonly (readonly [string, readonly string[]])[] = [
   ['Alliages', ['bronze', 'acier']], ['Tapis', ['tapis', 'tapis_laine']],
   ['Contre le froid', ['habits_chauds', 'manteaux', 'capuchons']], ['Coiffes', ['chapeaux', 'chaperons']],
-  ['Tête', ['bijoux_diademe_lapis', 'bijoux_couronne', 'bijoux_diamant']], ['Cou', ['bijoux_collier_argent', 'bijoux_collier_lapis', 'bijoux_emeraude']],
-  ['Poignet', ['bijoux_bracelet_cuivre', 'bijoux_bracelet_argent', 'bijoux_bracelet_or', 'bijoux_bracelet_emeraude']], ['Doigt', ['bijoux_anneau_cuivre', 'bijoux_argent', 'bijoux_anneau_or', 'bijoux']],
+  ['Tête', []], ['Cou', []], ['Poignet', []], ['Doigt', []],
   ['Chefs-d’œuvre', ['coffret_etoiles', 'arbre_oiseaux', 'oeuf_nid', 'couronne_fete']],
 ];
+/** Un bijou se range selon l'endroit où il se porte : sa forme est dans les données, jamais devinée d'après son nom. */
+const OU_SE_PORTE: Readonly<Record<string, string>> = { diademe: 'Tête', couronne: 'Tête', collier: 'Cou', bracelet: 'Poignet', anneau: 'Doigt' };
+export function sectionDe(recette: string, ressource: IdRessource): string {
+  const forme = (TRANSFORMATIONS as Readonly<Partial<Record<IdRessource, { forme?: string }>>>)[ressource]?.forme;
+  return (forme !== undefined && OU_SE_PORTE[forme]) || (SECTIONS.find(([, x]) => x.includes(recette))?.[0] ?? '');
+}
 type Recette = (typeof RECETTES_FOUR)[keyof typeof RECETTES_FOUR] & { metiers: readonly IdMetier[]; metierObligatoire?: true; surOrdre?: true; meuble?: string; ouvre?: string };
 const recetteDe = (id: string): Recette | undefined => (Object.hasOwn(RECETTES_FOUR, id) ? (RECETTES_FOUR[id as keyof typeof RECETTES_FOUR] as Recette) : undefined);
 /** Au-dessus du niveau : la ligne n'existe pas. */
@@ -253,24 +266,25 @@ export function lireAtelier(etat: EtatJeu, id: string): VueAtelier | null {
   const f = atelierVu(etat, id);
   if (!f) return null;
   const l = f.offres.flatMap((o) => { const r = recetteDe(o.recette); return r && !auDessus(etat, r) ? [{ o, r }] : []; });
-  const recettes = f.offres.flatMap((o) => recetteDe(o.recette) ?? []);
+  // Tout ce que l'atelier saura faire un jour : le métier se dit même quand rien n'est encore à notre niveau.
+  const recettes = (Object.values(RECETTES_FOUR) as Recette[]).filter((r) => r.atelier === f.type);
   const metiers = [...new Set(recettes.flatMap((r) => r.metiers))];
   const metier = metiers[0]!;
   const oblige = recettes.every((r) => r.metierObligatoire);
   const qui = quiFera(etat, metiers, oblige);
   const choses = l.map(({ o, r }) => choseDe(etat, f, o, r));
   const rangees = new Map<string, ChoseVue[]>();
-  for (const c of choses) { const titre = SECTIONS.find(([, x]) => x.includes(c.recette))?.[0] ?? ''; rangees.set(titre, [...(rangees.get(titre) ?? []), c]); }
+  for (const c of choses) { const titre = sectionDe(c.recette, c.sort.ressource); rangees.set(titre, [...(rangees.get(titre) ?? []), c]); }
   const ouvrier = etat.simulation!.personnes.find((p) => p.statut === 'solde' && metiers.includes(p.vocation) && p.metiers[p.vocation] !== undefined);
   const { fournee: q } = f;
   return {
-    objetId: f.objetId, type: f.type, nom: f.nom, ou: { x: f.x, y: f.y }, qui,
+    objetId: f.objetId, type: f.type, titre: TITRES[f.type]!, nom: f.nom, ou: { x: f.x, y: f.y }, qui,
     dit: !qui ? 'Personne' : qui.toi ? (qui.sait ? `Toi, ${qui.titre}` : `Toi, à défaut d’${un(metier)}`) : `${qui.nom}, ${qui.titre}`,
     sans: qui?.sait ? null : sansLui(etat, f, metier, oblige),
     probleme: f.mal ?? null, note: f.attend ?? null,
     ouvrage: q && recetteDe(q.recette) ? ouvrageDe(etat, f, q) : null,
     suite: f.file.map((o): SuiteVue => ({ id: o.id, recette: o.recette, nom: o.nom, sort: o.sort, fois: o.combien, etat: o.phrase, attend: o.attend !== 'tour', ...(o.afin && { afin: o.afin }), ...(o.pour !== undefined && { par: o.pour === ID_JOUEUR ? 'toi' : etat.simulation!.personnes.find((p) => p.id === o.pour)!.nom }) })),
-    sections: ['', ...SECTIONS.map(([titre]) => titre)].flatMap((titre) => { const x = rangees.get(titre); return x ? [{ titre: titre || A_FAIRE, choses: x }] : []; }),
+    sections: ['', ...SECTIONS.map(([titre]) => titre)].flatMap((titre) => { const x = rangees.get(titre); return x ? [{ titre: titre || TITRES[f.type]!, choses: x }] : []; }),
     seul: f.seul && ouvrier ? { nom: ouvrier.nom, actif: f.seul !== 'non' } : null, pasSeul: f.seul ? `Il faut ${un(metier)} à ta solde` : 'Ici, toujours sur ton ordre',
   };
 }

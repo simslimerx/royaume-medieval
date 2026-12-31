@@ -15,6 +15,7 @@
 .nul-atelier { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border: 1.5px dashed var(--trait); border-radius: 7px; color: var(--encre-douce); }
 .nul-atelier > .icone { width: 20px; height: 20px; }
 .corps-atelier > .cadre-r { margin-top: 8px; }
+#jeu .titre-atelier + section > h2 { font-size: 14px; }
 .atelier .ligne-r > p { flex: 1; min-width: 0; }
 .atelier .ligne-r > p > :is(b, span) { display: block; }
 .atelier .manque-r { color: var(--accent); }

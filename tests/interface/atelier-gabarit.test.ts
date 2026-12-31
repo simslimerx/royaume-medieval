@@ -4,7 +4,9 @@ import { climatPour, generateur } from '../../src/carte';
 import { TOUS_LES_ATELIERS, unAtelier } from '../../src/jeu/banc/ateliers';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as A from '../../src/jeu/interface/atelier';
+import { TRANSFORMATIONS } from '../../src/donnees/recettes';
 import { brancherCarte } from '../../src/modele';
+import { RECETTES_FOUR } from '../../src/simulation/donnees/fours';
 import { FauxElement, faussePage } from './faux-dom';
 import { ok } from '../simulation/joueur';
 import { telephone } from './outils';
@@ -53,8 +55,9 @@ describe.each(TOUS_LES_ATELIERS)('%s', (type) => {
     expect([classe(enfants(tete)[0]!), idees(tete)]).toEqual(['vignette', ['artisan']]);
     expect(tete.textContent).toBe(`${v.nom}Aubin, ${v.qui!.titre}`);
     // Le corps : l'ouvrage en cours, les sections, « sans ordre », Aller et Modifier.
-    expect(v.sections[0]!.titre).toBe('À faire');
-    expect(enfants(corps).map((y) => y.balise)).toEqual(['div', ...v.sections.map(() => 'section'), 'div', 'div']);
+    // Son titre à lui, toujours en premier ; l'établi, dont tout se range par endroit, le montre au-dessus de « Tête ».
+    expect(corps.tous().find((y) => y.balise === 'h2')!.textContent).toBe(A.TITRES[type]);
+    expect(enfants(corps).map((y) => y.balise)).toEqual(['div', ...(v.sections[0]!.titre === v.titre ? [] : ['h2']), ...v.sections.map(() => 'section'), 'div', 'div']);
     expect(classe(enfants(corps).at(-1)!)).toBe('pied-atelier');
     expect(avec(corps, 'seul-atelier')).toHaveLength(1);
     expect(corps.textContent).toMatch(/^Rien en coursChoisis dessous/);
@@ -90,9 +93,12 @@ describe.each(TOUS_LES_ATELIERS)('%s', (type) => {
     const seul = unAtelier(type, { artisan: false, garni: false });
     const s = await fenetre(seul.e, seul);
     const m = avec(s.corps, 'message-atelier');
-    expect(m).toHaveLength(1);
-    expect(idees(m[0]!)).toEqual(['artisan']);
-    expect(enfants(enfants(s.corps)[1]!)[0]!.tous()).toContain(m[0]);
+    // (Un jardinier de fortune n'a besoin de personne : pas de message alors.)
+    expect(m).toHaveLength(A.lireAtelier(seul.e, seul.id)!.sans ? 1 : 0);
+    if (m[0]) {
+      expect(idees(m[0])).toEqual(['artisan']);
+      expect(enfants(enfants(s.corps)[1]!)[0]!.tous()).toContain(m[0]);
+    }
   });
 });
 it('tous identiques, d’un atelier à l’autre', () => {
@@ -115,4 +121,47 @@ it('l’état d’un ouvrage se dit avec les mêmes mots partout, du premier voy
   expect([...mots].filter((m) => !['On apporte les matières', 'Au travail', 'Tout est là, à son tour', 'Se fait tout seul', 'Fini, il reste à le sortir'].includes(m))).toEqual([]);
   expect(mots.size).toBeGreaterThanOrEqual(4);
   expect([...durees].filter((d) => !/^(n h|(un jour|n jours)( et demi)?)$/.test(d))).toEqual([]);
+});
+
+it('l’établi d’orfèvre range chaque bijou là où il se porte : aucun ne reste sous le titre commun', () => {
+  // Les formes, telles que les données les écrivent ; et tout ce que l'établi sait faire, dès qu'il est là.
+  const table = TRANSFORMATIONS as unknown as Record<string, { forme?: string }>;
+  const avant = table['bijoux'];
+  try {
+    for (const [forme, ou] of [['anneau', 'Doigt'], ['bracelet', 'Poignet'], ['collier', 'Cou'], ['diademe', 'Tête'], ['couronne', 'Tête']] as const) {
+      table['bijoux'] = { ...avant, forme };
+      expect(A.sectionDe('bijou_essai', 'bijoux')).toBe(ou);
+    }
+  } finally { table['bijoux'] = avant!; }
+  const etabli = Object.entries(RECETTES_FOUR as unknown as Record<string, { atelier: string; produit: { ressource: 'bijoux' } }>).filter(([, r]) => r.atelier === 'etabli_orfevre');
+  expect(etabli.filter(([id, r]) => A.sectionDe(id, r.produit.ressource) === '').map(([id]) => id)).toEqual([]);
+});
+
+it('un atelier dont rien n’est encore à notre niveau s’ouvre quand même, et le dit à la place des lignes', async () => {
+  const table = RECETTES_FOUR as unknown as Record<string, { ouvre?: string }>;
+  const avant = table['clous']!;
+  const S = await import('../../src/simulation');
+  table['clous'] = { ...avant, ouvre: S.ouvertesAuNiveau(25).find((x) => !x.conseil)!.id };
+  try {
+    for (const artisan of [true, false]) {
+      const x = unAtelier('enclume', { artisan });
+      const e = { ...x.e, simulation: { ...x.e.simulation!, richesse: { ...x.e.simulation!.richesse!, niveau: 1 } } };
+      const f = await fenetre(e, x);
+      expect(f.corps.textContent).toMatch(/Enclume.*Rien en cours.*À forger.*Rien pour le moment.*Travaille sans ordre/s);
+    }
+  } finally { table['clous'] = avant; }
+});
+
+it('chaque atelier a son titre, et tous la même forme : « À » et un verbe', () => {
+  for (const type of TOUS_LES_ATELIERS) expect(Object.hasOwn(A.TITRES, type), type).toBe(true);
+  for (const [type, titre] of Object.entries(A.TITRES)) expect(titre, type).toMatch(/^À \p{Ll}+(er|re|ir)$/u);
+});
+it('« Commander » est le seul mot pour demander un ouvrage : ni la fenêtre, ni l’aide, ni une annonce ne disent « Lancer »', async () => {
+  const { readFileSync } = await import('node:fs');
+  // Les textes lus par le joueur, dans ce qui parle des ateliers : on enlève les commentaires, on garde ce qui est entre guillemets et contient une espace ou une majuscule.
+  for (const f of ['atelier.ts', 'tiroirs/atelier.ts', 'fours.ts', 'minerai.ts', 'aide.ts']) {
+    const code = readFileSync(new URL(`../../src/jeu/interface/${f}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    const dits = [...code.matchAll(/(['`])((?:(?!\1)[^\\\n])*)\1/g)].map((m) => m[2]!).filter((t) => /^[A-ZÀÉ]| /.test(t));
+    expect(dits.filter((t) => /\blancer\b|\blancée?s?\b|\ble lance\b|\ben route\b.*atelier/i.test(t)), f).toEqual([]);
+  }
 });

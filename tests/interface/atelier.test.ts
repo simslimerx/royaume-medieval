@@ -34,7 +34,7 @@ describe('ce qu’elle dit', () => {
     const v = lire(seul.e, 'four_fondeur');
     expect(v).toMatchObject({ dit: 'Personne', qui: null, sans: { titre: 'Pas de fondeur chez toi' }, probleme: null });
     expect(chose(v, 'fer')).toMatchObject({ qui: null, mains: [], par: 'un fondeur', matieres: [{ ressource: 'minerai_fer', faut: 12, a: 30 }, { ressource: 'charbon_bois', faut: 3, a: 20 }] });
-    expect(v.sections.map((s) => s.titre)).toEqual(['À faire', 'Alliages']);
+    expect(v.sections.map((s) => s.titre)).toEqual(['À fondre', 'Alliages']);
   });
   it('avec l’artisan : son nom, son métier, l’interrupteur ; l’enclume, elle, attend toujours un ordre', () => {
     expect(lire(garni.e, 'metier_tisser')).toMatchObject({ dit: 'Aubin, tisserand', sans: null, seul: { nom: 'Aubin', actif: true } });
@@ -56,7 +56,9 @@ describe('ce qu’elle dit', () => {
     try {
       const bas = { ...e, simulation: { ...e.simulation!, richesse: { ...e.simulation!.richesse!, niveau: 2 } } } as EtatJeu;
       const v = A.lireAtelier(bas, id('metier_tisser'))!;
-      expect(v.sections.flatMap((s) => s.choses.map((c) => c.recette))).toEqual(['tissu_fil', 'tissu_lin']);
+      const la = v.sections.flatMap((s) => s.choses.map((c) => c.recette));
+      expect(la).toEqual(expect.arrayContaining(['tissu_fil', 'tissu_lin']));
+      expect(la).not.toContain('tissu_laine');
       expect(v.ouvrage?.nom).toBe('Tissu de laine');
     } finally { table['tissu_laine'] = avant; }
   });
@@ -163,7 +165,7 @@ describe('à l’écran', () => {
     c.rafraichir();
     const corps = c.corps as unknown as FauxElement;
     const bouton = (cle: string): FauxElement => corps.tous().find((x) => x.balise === 'button' && x.dataset['cle'] === cle)!;
-    expect(corps.textContent).toMatch(/Four de fondeur.*Aubin, fondeur.*Rien en cours.*À faire.*Fer.*Alliages.*Bronze/s);
+    expect(corps.textContent).toMatch(/Four de fondeur.*Aubin, fondeur.*Rien en cours.*À fondre.*Fer.*Alliages.*Bronze/s);
     // Bronze : il manque du cuivre, que ce four sait faire ; les deux valent plus de cent pièces.
     const four = () => S.lireFours(t.s.partie.etat)!.fours.find((f) => f.objetId === id('four_fondeur'))!;
     expect(corps.textContent).toMatch(/Il faut 5\u00a0barres de cuivre\u00a0: les faire d’abord/);

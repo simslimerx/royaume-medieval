@@ -62,6 +62,8 @@ export function unAtelier(type: IdAtelier, { artisan = true, garni = true } = {}
   if (!fours.ok) throw new Error(fours.raison);
   e = fours.etat;
   const recettes = IDS_RECETTES_FOUR.map((x): RecetteFour => RECETTES_FOUR[x]).filter((r) => r.atelier === type);
+  // Ce qui s'ouvre à un niveau : on l'a.
+  if (recettes.some((r) => 'ouvre' in r)) e = avecSim(e, { richesse: { ...e.simulation!.richesse!, niveau: 30 } });
   if (garni) recettes.flatMap((r) => [...Object.entries(r.materiaux), ...(r.chaleur ? [['charbon_bois', r.chaleur]] : [])] as [IdRessource, number][]).forEach(([r, q], i) => { e = donner(e, r, q * 2, { x: logis.x + 7 + (i % 3), y: logis.y + 3 + i }); });
   if (artisan) e = engager(e, recettes[0]!.metiers[0]!, { x: logis.x + 8, y: logis.y + 9 });
   const x = [...e.exterieurs, ...e.meubles].find((q) => q.type === type)!;

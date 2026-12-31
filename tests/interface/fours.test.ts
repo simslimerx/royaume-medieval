@@ -59,7 +59,7 @@ describe('la fenêtre d’un four', () => {
     expect(t.s.tiroir).toBe('recolte');
     expect(t.s.recolte.lire()!.titre).toBe('Meule à charbon');
     const v = () => lireAtelier(t.s.partie.etat, id)!;
-    expect(v().sections).toMatchObject([{ titre: 'À faire', choses: [{ recette: 'charbon_bois', nom: 'Charbon de bois', temps: expect.stringMatching(/^(2|3) jours( et demi)?$/), detail: expect.stringMatching(/, puis 2 jours d’attente$/), matieres: [{ ressource: 'bois', faut: 12 }] }] }]);
+    expect(v().sections).toMatchObject([{ titre: 'À cuire', choses: [{ recette: 'charbon_bois', nom: 'Charbon de bois', temps: expect.stringMatching(/^(2|3) jours( et demi)?$/), detail: expect.stringMatching(/, puis 2 jours d’attente$/), matieres: [{ ressource: 'bois', faut: 12 }] }] }]);
     expect(t.s.recolte.appliquer(commander(t.s.partie.etat, id, 'charbon_bois', 2))).toBe(true);
     expect(v()).toMatchObject({ ouvrage: { nom: 'Charbon de bois', etat: 'On apporte les matières', annulable: true, fois: 2 }, suite: [] });
     t.s.recolte.appliquer(presser(t.s.partie.etat, v().ouvrage!));
@@ -112,7 +112,7 @@ describe('la fenêtre d’un four', () => {
     if (!f) return;
     const u = devant(b.e, a.id);
     for (let i = 0; i < 6; i++) u.s.recolte.suivre(0.6);
-    expect(u.s.recolte.offre).toMatchObject({ bouton: 'Faire du charbon' });
+    expect(u.s.recolte.offre).toMatchObject({ bouton: 'Commander du charbon' });
     u.s.recolte.repondreOffre(true);
     expect(S.lireFours(u.s.partie.etat)!.fours.find((x) => x.type === 'meule_charbon')!.etat).toBe('charger');
   });

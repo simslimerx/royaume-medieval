@@ -230,7 +230,10 @@ export function tiroirAtelier(s: Session, peintre: Peintre, { ranger, babillard 
       v.sans ? message('artisan', v.sans.titre, v.sans.sous, appeler(v, v.sans)) : null,
       v.note ? message('attente', v.note, '') : null,
       std.rangees(reste ? [{ cle: 'suite', titre: v.ouvrage ? 'Ensuite' : 'En attente', droite: String(reste), dAvance: !v.ouvrage, dedans: () => v.suite.flatMap((x, i) => suivant(x, i)) }] : [], '', v.ouvrage ? ouvrage(v.ouvrage) : [libre()]),
+      // Un atelier dont tout se range par endroit, comme l'établi : son titre d'abord, à la même place que les autres.
+      v.sections[0]?.titre === v.titre ? null : h('h2', 'titre-atelier', v.titre),
       ...v.sections.map(({ titre, choses }) => h('section', '', h('h2', '', titre), cadre(...choses.flatMap(ligne)))),
+      v.sections.length ? null : h('section', '', cadre(h('div', 'ligne-r', h('p', '', h('b', '', 'Rien pour le moment'), h('span', 'doux', insecables('Ce qu’on y fait attend un niveau plus haut')))))),
       cadre(interrupteur(v)),
       h('div', 'pied-atelier', std.bouton({ texte: 'Aller', cle: 'aller', dit: 'Aller à côté : il s’y rend, puis reprend ce qu’il faisait', clair: true, faire: () => void faire(allerA(etat(), v.ou), 'Il y va.') }),
         std.bouton({ texte: 'Modifier', cle: 'modifier', dit: 'Modifier : ouvrir Construire', clair: true, faire: () => { s.nouvelleAction(); s.modifier(s.camera.versEcran(v.ou)); } })),
