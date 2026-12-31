@@ -4,6 +4,7 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import { avecSim, donner } from '../../src/jeu/banc/ferme';
 import { domaine, engagerA, sansSouci, vider } from '../../src/jeu/banc/entrepots';
 import * as S from '../../src/simulation';
+import { trouverBerge } from '../../src/simulation/peche';
 import { brancher, ok } from './joueur';
 import { verifierComptes } from './verifier';
 
@@ -28,9 +29,14 @@ function genres(e: EtatJeu, heures: number): { e: EtatJeu; vus: ReadonlySet<stri
   verifierComptes(e);
   return { e, vus };
 }
-it('un pêcheur va pêcher ; un paysan à qui on le confie, non', () => {
-  const r = genres(lieu('pecheur', ['pecher']), 48);
+it('un paysan pêche dans la zone qu’on lui a peinte, et nulle part ailleurs', () => {
+  const e = lieu('paysan', ['ranger']);
+  const { pied } = trouverBerge(e)!;
+  const zone = S.zonePeinte(Array.from({ length: 49 }, (_, i) => ({ x: Math.floor(pied.x) - 3 + (i % 7), y: Math.floor(pied.y) - 3 + Math.floor(i / 7) })))!;
+  const r = genres(ok(S.donnerConsignes(e, 'ouvrier-0', [{ travaux: ['pecher'], zone }])).etat, 48);
   expect([...r.vus]).toContain('pecher');
+  expect(S.travauxIci(e, zone)).toContain('pecher');
+  // Sans zone, il n'y va pas.
   expect([...genres(lieu('paysan', ['pecher']), 24).vus]).not.toContain('pecher');
 });
 it('un chasseur tend ses collets, sans dépasser le nombre permis', () => {

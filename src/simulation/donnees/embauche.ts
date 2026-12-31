@@ -47,8 +47,10 @@ export const TRAVAUX_A_CONFIER: readonly GenreTravail[] = ['abattre', 'enlever_r
   'creuser', 'extraire', 'prospecter', 'tailler', 'creuser_terre', 'remblayer'];
 /** Chaque jour, ces travaux sont l'affaire de quelqu'un du métier (décision du créateur). Un seul suffit parmi ceux-là. Sur un ordre, à un endroit montré, chacun peut encore s'y essayer. */
 export const METIER_VOULU: Readonly<Partial<Record<GenreTravail, readonly IdMetier[]>>> = {
-  chasser: ['chasseur'], poser_collet: ['chasseur'], relever_collet: ['chasseur'], pecher: ['pecheur'], forger_outil: ['forgeron'], tailler: ['tailleur_pierre'], trier: ['orfevre'],
+  chasser: ['chasseur'], poser_collet: ['chasseur'], relever_collet: ['chasseur'], forger_outil: ['forgeron'], tailler: ['tailleur_pierre'], trier: ['orfevre'],
 };
+/** Chaque jour, ces travaux se font dans une zone peinte, jamais « partout » (décision du créateur, pour la pêche). */
+export const ZONE_VOULUE: ReadonlySet<GenreTravail> = new Set(['pecher']);
 /** Des bouquets tout prêts, pour l'écran. */
 export const BOUQUETS: readonly { id: string; nom: string; travaux: readonly GenreTravail[] }[] = [
   { id: 'bois', nom: 'Couper du bois', travaux: ['abattre', 'ranger'] },

@@ -44,7 +44,8 @@ function faitDe(m: Monde, p: Personne, c: Consigne, tous: readonly Travail[]): F
     return { phrase: c.zone ? 'Plus un arbre à couper dans sa zone' : 'Aucun arbre à couper : montre-lui où', possible: false };
   }
   if (c.travaux.includes('chasser')) return repos(m.climat.saison === 'printemps' ? 'Au printemps, on laisse les bêtes' : 'Souffle entre deux parties de chasse');
-  if (c.travaux.includes('pecher')) { const refus = refusDePecher(m); if (refus) return repos(refus.replace(/\.$/, '')); }
+  if (c.travaux.includes('pecher') && !c.zone) return { phrase: 'Peins-lui où pêcher, au bord de l’eau', possible: false };
+  if (c.travaux.includes('pecher')) { const refus = refusDePecher(m); if (refus) return repos(refus.replace(/\.$/, '')); if (!m.sim.taches.some((t) => t.genre === 'pecher' && t.pour === p.id)) return repos('Attend que ça morde de nouveau'); }
   if (c.travaux.includes('poser_collet')) return repos('Les collets sont tendus, on attend le matin');
   if (m.climat.saison === 'hiver' && c.travaux.some((g) => DES_CHAMPS.has(g))) return repos('Les champs dorment jusqu’au printemps');
   return repos('Rien à y faire pour le moment');

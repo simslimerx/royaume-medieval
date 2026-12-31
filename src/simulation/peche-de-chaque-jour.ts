@@ -4,7 +4,7 @@ import { COLLETS } from './donnees/peche';
 import { type Designation, ajouterTache, preparer } from './designation';
 import { trouverOu } from './lieux';
 import { type Monde, raccourcir } from './monde';
-import { bergeSous, refusDePecher, trouverBerge } from './peche';
+import { bergeSous, refusDePecher } from './peche';
 import { bonnePlace } from './pieges';
 import { type Travail, estInaccessible, raisonBlocage, travailDe } from './travaux';
 import { saitLeMetier } from './zone-de-travail';
@@ -53,8 +53,9 @@ export function pecherOuPieger(m: Monde, p: Personne, c: Consigne): Travail | nu
     const t = ou || reprend ? prendre({ genre: 'poser_collet', point: ou ?? p }) : null;
     if (t) return t;
   }
-  if (c.travaux.includes('pecher') && !refusDePecher(m)) {
-    const ou = ouAller(m, p, c, (q) => { const b = bergeSous(m.etat, q); return !!b && !(b.creusee && !b.creusee.poisson); }, () => trouverBerge(m.etat)?.pied ?? null);
+  // Seulement dans sa zone : on lui a dit où.
+  if (c.travaux.includes('pecher') && c.zone && !refusDePecher(m)) {
+    const ou = ouAller(m, p, c, (q) => { const b = bergeSous(m.etat, q); return !!b && !(b.creusee && !b.creusee.poisson); }, () => null);
     if (ou || reprend) return prendre({ genre: 'pecher', point: ou ?? p });
   }
   return null;

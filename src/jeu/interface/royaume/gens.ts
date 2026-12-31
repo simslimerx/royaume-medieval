@@ -1,6 +1,6 @@
 import { de } from '../../../economie/elision';
 import { nomDePage } from './rubriques';
-import { donnerListeLaissee, type ZoneDeTravail, NOM_QUALITE, OUTILS_VRAIS, donnerOutil, reglerQualite, nombreDeCases, sesOutils as lireSesOutils, travauxAConfier, travauxIci, travauxSansMetier, BABILLARD, BOUQUETS, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, type VuePlaces, TRAVAUX_A_CONFIER, allerA, donnerConsignes, engager, lirePlaces, nommerIntendant, ordonner, payer, preparerAvis, rappelerBras, reglerAutonomie, reglerCollecte, reglerFabrication, reglerSalaire, renvoyer, retirerAvis } from '../lectures';
+import { ZONE_VOULUE, donnerListeLaissee, type ZoneDeTravail, NOM_QUALITE, OUTILS_VRAIS, donnerOutil, reglerQualite, nombreDeCases, sesOutils as lireSesOutils, travauxAConfier, travauxIci, travauxSansMetier, BABILLARD, BOUQUETS, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, type VuePlaces, TRAVAUX_A_CONFIER, allerA, donnerConsignes, engager, lirePlaces, nommerIntendant, ordonner, payer, preparerAvis, rappelerBras, reglerAutonomie, reglerCollecte, reglerFabrication, reglerSalaire, renvoyer, retirerAvis } from '../lectures';
 import { METIERS } from '../../../donnees/metiers';
 import type { EtatJeu } from '../../contrat';
 import { bouton, h, presser } from '../dom';
@@ -33,7 +33,7 @@ type Ecran = { genre: 'liste' } | { genre: 'travaux'; id: string; liste: Consign
 /** Sous un travail de la barre déroulante : une ligne, jamais deux (demande du créateur). Absent : son nom suffit. Par bouquet, puis par travail. */
 export const PRECISION: Readonly<Record<string, string>> = {
   bois: 'Abat des arbres et range les bûches', champs: 'Bêche, sème, désherbe et récolte', ateliers: 'Fours, tissage, fumoir, pierres', chantiers: 'Apporte les matériaux et construit', pierre: 'Casse des rochers, range les pierres', feux: 'Met du bois au feu et range',
-  collets: 'Pose des collets et relève les prises', pecher: 'À la ligne, du bord de l’eau', poser_collet: 'Dans les herbes, au bord des bois', chasser: 'Le petit gibier, hors du printemps',
+  collets: 'Pose des collets et relève les prises', pecher: 'Peins d’abord où, au bord de l’eau', poser_collet: 'Dans les herbes, au bord des bois', chasser: 'Le petit gibier, hors du printemps',
   soins: 'Arrose, protège du gel, met le fumier', betes: 'Nourrit, soigne et tond', foin: 'Fauche les prés et fait les bottes', vigne: 'Taille en hiver, vendange en automne', mine: 'Creuse, sonde et exploite les filons', terre: 'Fossés, canaux et remblais', entretien: 'Les toits, les clôtures et les outils',
   arroser: 'Les champs et les jeunes arbres', pailler: 'Protège du gel', fumer_champ: 'Le fumier nourrit la terre', puiser: 'Remplit les cruches et les outres', prospecter: 'Cherche les filons', extraire: 'Sort le minerai', tailler: 'Des blocs pour bâtir',
   planches: 'Deux bûches donnent des planches', cuisine: 'Prépare les repas de tout le monde',
@@ -306,7 +306,7 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
     const choisir = (i: number): void => o.zoner!(e.liste[i]!.travaux, e.liste[i]!.zone, (z) => aller(z ? { ...e, liste: placer(i, z) } : e));
     /** Une seule barre qui se déroule de haut en bas : un travail par ligne, qui s'ajoute à la fin de sa liste (demande du créateur). */
     const deroulante = (cle: string, titre: string, l: readonly { cle: string; nom: string; travaux: readonly GenreTravail[] }[], dAvance = false): HTMLElement => {
-      const liste = std.rangees([{ cle: `choisir/${cle}`, titre, dAvance, dedans: () => [h('div', 'deroule-std', ...l.map((t) => bout(t.cle, 'choix-std', '', () => { if (std.plis.ouvert(`choisir/${cle}`, dAvance)) std.plis.basculer(`choisir/${cle}`, dAvance); ajouter(t.travaux); }, false)).map((b, i) => {
+      const liste = std.rangees([{ cle: `choisir/${cle}`, titre, dAvance, dedans: () => [h('div', 'deroule-std', ...l.map((t) => bout(t.cle, 'choix-std', '', () => { if (std.plis.ouvert(`choisir/${cle}`, dAvance)) std.plis.basculer(`choisir/${cle}`, dAvance); if (!e.neuve && o.zoner && t.travaux.some((g) => ZONE_VOULUE.has(g))) o.zoner(t.travaux, undefined, (z) => aller(z ? { ...e, liste: [...e.liste, { travaux: t.travaux, zone: z }] } : e)); else ajouter(t.travaux); }, false)).map((b, i) => {
         const t = l[i]!;
         b.append(h('span', '', h('b', '', t.nom), PRECISION[t.cle.slice(t.cle.indexOf('/') + 1)] ? h('span', 'doux', PRECISION[t.cle.slice(t.cle.indexOf('/') + 1)]!) : null), iconeRoyaume('engager'));
         return b;

@@ -8,7 +8,7 @@ Maquettes (privées, à lui) : « Les travaux des employés » et « Les zones e
 
 - **Sans liste, seulement les travaux simples** : aider aux champs, « aller chercher les roches, les branches mortes à terre, ramasser du foin aussi ». « Transformer des ressources, couper des arbres, ça, je ne veux pas. » Remplace la décision du 29 décembre (les ouvriers fabriquent tout seuls). Proposé : aussi ranger, garnir le feu, puiser, aider aux chantiers, se tailler un outil de bois.
 - **La liste numérotée d'aujourd'hui reste** (Gens, fiche, Travaux). On y ajoute scier, cuisiner, forger, les ateliers et fours, remplir les coffres.
-- **Tout ce que son personnage sait faire, un ouvrier peut le faire** (« Mon but »). Pêche, collets et chasse se confient chaque jour, mais à quelqu'un du métier (« avec la spécialité du métier ») ; ce qu'il ne peut pas faire est dans une section à part, « Il lui faut un métier », avec le métier voulu. Reste à part ce qui se décide (parler, commercer, se marier, envoyer une bête au boucher).
+- **Tout ce que son personnage sait faire, un ouvrier peut le faire** (« Mon but »). La pêche de chaque jour est à tout le monde, mais dans une zone peinte au bord de l'eau, jamais « partout ». Les collets et la chasse se confient à quelqu'un du métier (« avec la spécialité du métier ») ; ce qu'il ne peut pas faire est dans une section à part, « Il lui faut un métier », avec le métier voulu. Reste à part ce qui se décide (parler, commercer, se marier, envoyer une bête au boucher).
 - **La zone d'abord, la tâche ensuite** : on peint, et seules les tâches possibles à cet endroit paraissent. Remplace le cercle « Coin ». « Partout » reste possible.
 - **Une zone de travail = un employé et une seule tâche.** Il peut en avoir plusieurs. Un autre peut peindre le même endroit ; il a alors la sienne. Les autres employés ne la voient pas, sauf sur la carte des zones.
 - **Le bois** : quelqu'un coupe jusqu'à ce qu'il y en ait assez ; il sert d'abord au feu, aux chantiers et aux 10 bûches gardées des réserves communes ; le reste se scie. Personne pour scier : un avertissement, personne ne le fait à sa place. Bloqué, on passe à la tâche suivante.
@@ -72,7 +72,7 @@ Elle réunit : le sommaire par employé et ses couleurs ; Travaux (zone peinte, 
 
 ## OÙ EN EST LA CONSTRUCTION (branche `claude/essai-employes-zones`)
 
-- Étape 1 (débloquer) : construite. Il a demandé si elle était finie ; son approbation est à lui redemander clairement. `production.ts` (`produit`, `chargeDe`), `outils-a-soi.ts`, `ses-travaux.ts`, `collecte.ts`.
+- Étape 1 (débloquer) : construite, APPROUVÉE par lui le 31 décembre (« approuvé par moi »). L'accord pour mettre en ligne reste à demander, en un seul bloc. `production.ts` (`produit`, `chargeDe`), `outils-a-soi.ts`, `ses-travaux.ts`, `collecte.ts`.
 - Étape 2 (page Gens) : construite. Couleurs, Outils, copier une liste, `listes-laissees.ts`.
 - Étape 3 (zones de travail) : construite. `zone-peinte.ts`, `zone-de-travail.ts`, `dictee.ts` (peindre, carte des zones).
 - Étapes 4 à 6 : à brancher. Les règles pures existent (`zones.ts`, `zones-formes.ts`, `rachat.ts`, `replanter.ts`).

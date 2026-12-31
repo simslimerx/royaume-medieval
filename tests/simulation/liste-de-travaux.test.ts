@@ -144,7 +144,10 @@ it('tout ce qu’on propose de confier existe vraiment dans ce pays', () => {
   expect(la.includes('tailler_vigne')).toBe(e.traces.some((t) => t.type === 'rang_vigne'));
   const colin = S.travauxAConfier(e, COLIN);
   expect(colin).not.toContain('chasser');
-  expect(S.travauxSansMetier(e, COLIN)).toEqual(expect.arrayContaining([{ travail: 'chasser', metier: 'chasseur' }, { travail: 'poser_collet', metier: 'chasseur' }, { travail: 'pecher', metier: 'pecheur' }]));
+  expect(S.travauxSansMetier(e, COLIN)).toEqual(expect.arrayContaining([{ travail: 'chasser', metier: 'chasseur' }, { travail: 'poser_collet', metier: 'chasseur' }]));
+  // Pêcher est à tout le monde, dans une zone peinte.
+  expect(colin).toContain('pecher');
+  expect(S.sesTravaux(confier(e, COLIN, ['pecher']), COLIN)[0]).toMatchObject({ couleur: 'rouge', phrase: 'Peins-lui où pêcher, au bord de l’eau' });
   const chasseur = avecSim(e, { personnes: e.simulation!.personnes.map((q) => (q.id === COLIN ? { ...q, metiers: { ...q.metiers, chasseur: 1 } } : q)) });
   expect(S.travauxAConfier(chasseur, COLIN)).toEqual(expect.arrayContaining(['chasser', 'poser_collet']));
   expect(S.sesTravaux(confier(e, COLIN, ['chasser']), COLIN)[0]).toMatchObject({ couleur: 'rouge', phrase: 'Il faut être chasseur' });
