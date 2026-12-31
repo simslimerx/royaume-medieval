@@ -694,6 +694,8 @@ const debordent = new Set<string>();
 type SujetDeFamille = Extract<Sujet, { genre: 'exterieur' | 'trace' | 'meuble' }>;
 const cleFamille = (s: SujetDeFamille): string => `${s.genre[0]}|${s.type}|${s.modele}`;
 
+/** Demi-côté de la place d'un arbre qui grandit : celle de l'adulte rapetissée de `k`, à tous les angles, et de quoi loger son tuteur. */
+export const placeDuJeune = (adulte: readonly [number, number, number, number], k: number): number => k * Math.hypot(Math.max(-adulte[0], adulte[2]), Math.max(-adulte[1], adulte[3])) * 0.86 + 0.46;
 /**
  * Place des parties d'un objet du joueur, lue dans la table de `places.ts`. L'essai qui la mesure coûte autant que le vrai
  * dessin : le faire pour chaque objet doublait ou triplait l'attente devant une vue neuve. `null` : à mesurer soi-même.
@@ -706,10 +708,9 @@ function placesDeFamille(s: Sujet): readonly Boite[] | null {
   if (!f) return null;
   return f.places.map(([x0, y0, x1, y1]) => {
     if (s.genre === 'trace') return agrandir(boite(s.trace), Math.max(-x0, -y0, x1 - LONG_MESURE, y1));
-    // Un jeune arbre : la place du grand, rapetissée ; son tuteur et sa terre dépassent un peu.
     const jeune = s.genre === 'exterieur' ? s.jeune : undefined;
     const k = s.genre === 'exterieur' ? s.echelle * (jeune?.couronne ?? 1) : 1;
-    if (jeune) return agrandir(boite([[x0 * k, y0 * k], [x1 * k, y1 * k]].map(([x, y]) => ({ x: x!, y: y! }))), 0.35 + 0.42 * k * Math.max(x1 - x0, y1 - y0) / 2);
+    if (jeune) { const r = placeDuJeune([x0, y0, x1, y1], k); return { x0: -r, y0: -r, x1: r, y1: r }; }
     return boite([[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(([x, y]) => tourner({ x: x! * k, y: y! * k }, s.angle)));
   });
 }

@@ -1082,3 +1082,15 @@ Tout tient dans `simulation.triche` (`triche-etat.ts`), facultatif. **Absent** :
 - **Sans besoins** : faim, soif, sommeil, froid et fatigue restent à zéro, la santé pleine ; il ne s'arrête plus, n'entame pas les vivres et n'en emporte pas. Les bêtes : ni foin, ni grain, ni maladie. Les alertes de faim, de froid et de soif se taisent quand plus personne n'a de besoins. L'humeur (`moral`) suit son cours.
 - `toutRemplir(etat)` : une fois, lui, ses gens et ses bêtes.
 - **La marque** (`fois`, `avant`) : `direTriche(simulation)` donne « Triche utilisée 3 fois », montré dans Royaume, Mon rang, sans aucun effet. Compte chaque don, chaque « Tout remplir » et chaque effet que l'on allume ; ni l'ouverture du menu, ni l'extinction, ni un simple changement d'allure. Une partie d'avant ce compte, où un effet est réglé : « Triche utilisée », sans nombre (`avant`).
+
+## Un arbre planté grandit
+
+Seulement ceux que le joueur met en terre : `Fait.plante` retient l'instant (minutes du calendrier) où le chantier s'achève. **Absent : adulte**, donc rien ne change pour les arbres du pays, ceux d'avant et ceux de l'Atelier. `VERSION_ETAT` ne bouge pas ; une version qui ne connaît pas le champ le perd et montre l'arbre adulte.
+
+- `src/donnees/croissance.ts` : la table des six tailles (couronne, bois, souche, fruits, tuteur, vent) et `CROISSANCE` (4 ans, repos l'hiver, branches par année). `src/modele/croissance.ts` : le calcul, pur. `croissanceDe(etat, id)` est null pour un adulte : tout le code de toujours passe alors tel quel.
+- L'hiver ne compte pas. Quatre ans contiennent quatre hivers : 152 jours de croissance, une taille tous les 30,4 (environ 38 jours de calendrier).
+- Bois : `boisPlante`, la part de la taille. Une pousse n'en donne pas, et laisse de la terre nue plutôt qu'une souche. La part monte plus vite que l'âge : attendre rapporte toujours plus que couper et replanter (essai `arbres-grandissent`).
+- Désigné mais intact, l'arbre continue de grandir et sa tâche suit (`suivreLesJeunes`, toutes les heures). Tombé, il ne grandit plus (`ArbreEntame.tombe`).
+- Branches : `resteARamasser` en connaît le compte ; elles ne se ramassent qu'à l'arbre lui-même. Fruits, fleurs pour les ruches, vent des moulins : la même table.
+- **Son pied garde dès le premier jour la place de l'adulte** (`rayonPied`, 40 cm au plus) : on ne bâtit donc jamais là où il finira, et la grille de marche ne dépend pas de l'heure. La couronne passe au-dessus des toits, comme toujours.
+- Arraché à la main, il garde son âge six heures (`enTrop`) : « Annuler » rend le même arbre. Déplacé, il le garde aussi ; copié, c'est une pousse.

@@ -121,6 +121,6 @@ export function vueRuche(m: Monde, id: string): VueRuche | null {
   const donne = sait ? f.main : f.sans;
   return {
     id, x: e.x, y: e.y, etat, donne, ...(!sait && { avecLeMetier: f.main }), heures: f.heures, ...(t && { cle: t.cle }), part: t ? t.fait / t.heures : 0,
-    phrase: { pleine: `Elle est pleine : ${dire(donne)}.`, faite: 'Récoltée cette année : elle se remplit jusqu’à la fin de l’été prochain.', nue: `Pas de fleurs à moins de ${RUCHER.fleurs} m : plantes-en, ou un pommier.`, neuve: 'Les abeilles s’y installent.', attend: `Les abeilles travaillent : ${dire(donne)} à la fin de l’été.` }[etat],
+    phrase: { pleine: `Elle est pleine : ${dire(donne)}.`, faite: 'Récoltée cette année : elle se remplit jusqu’à la fin de l’été prochain.', nue: `Pas de fleurs à moins de ${RUCHER.fleurs} m : plantes-en. Un pommier n’en porte qu’après deux ans et demi.`, neuve: 'Les abeilles s’y installent.', attend: `Les abeilles travaillent : ${dire(donne)} à la fin de l’été.` }[etat],
   };
 }

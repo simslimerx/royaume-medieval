@@ -133,7 +133,7 @@ function menu(v: Version): string {
   const l = lire(v);
   const crans = [
     ...(l.fruits && s.saison === (FRUITIERS[s.type]!.saison) ? [['cueillir', DOIGT, 'Cueillir les fruits', `${l.fruits} panier${l.fruits > 1 ? 's' : ''}`]] : []),
-    ['couper', DOIGT, 'Couper', `${buches(l.bois)}, ${heures(l.bois)}`],
+    ['couper', l.bois ? `<img src="${imageBois}" alt="">` : DOIGT, 'Couper', `${buches(l.bois)}, ${heures(l.bois)}`],
     ...(l.branches ? [['branches', `<img src="${imageBois}" alt="">`, 'Branches', `${buches(l.branches)}, ${2 * l.branches} h`]] : []),
   ];
   return `<div class="roulette" role="group" aria-label="${nom()}"><div class="tete"><b>${nom()}</b>${l.dits.map((d) => `<span>${FIXE(d)}</span>`).join('')}</div>${crans.map(([id, dessin, titre, sous]) => `<button type="button" class="cran${s.vise === `${v}/${id}` ? ' vise' : ''}" data-cran="${id}">${dessin}<span><b>${titre}</b><span>${FIXE(sous!)}</span></span></button>`).join('')}</div>`;
