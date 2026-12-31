@@ -53,7 +53,7 @@ const vigneCourte = (s: Session): boolean => metresDeVigne(s.guides.apercu ?? s.
 function avecConseil(s: Session, nom: string, l: number, morceaux: Morceau[], lignes: readonly LigneDevis[]): Ligne {
   if (!vigneCourte(s)) return { nom, morceaux };
   const noms = lignes.length ? lignes.map((x) => `${RESSOURCES[x.ressource].nom} : ${nombre(x.voulu)}${x.manque ? `, tu en as ${nombre(x.la)}` : ''}`) : ['rien à payer'];
-  return { nom, morceaux: [...morceaux, { texte: `Pour presser : ${VIGNE.metresPourPresser}\u00a0m au moins` }], dit: `${nom} : ${[metres(l), ...noms].join(', ')}. ${CONSEIL_VIGNE}` };
+  return { nom, morceaux: [...morceaux, { texte: `Pour presser : ${VIGNE.metresPourPresser}\u00a0m au moins, ${VIGNE.metresSeul}\u00a0m si tu vendanges seul` }], dit: `${nom} : ${[metres(l), ...noms].join(', ')}. ${CONSEIL_VIGNE}` };
 }
 /** Mètres carrés de sol peint depuis le début de l'ouvrage. */
 function peint(etat: EtatJeu, avant: EtatJeu): number {
