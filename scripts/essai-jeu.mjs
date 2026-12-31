@@ -4834,6 +4834,20 @@ async function rebatir(vue) {
   await o.passer(0.5);
   verifier((await o.huttes()) === 2 && (await ouvrages()) === 1, 'Bâtir la commande');
   await photo('rebatie');
+  // La page fermée en pleine construction : le jeu se rouvre à la vitesse d'avant, et non en pause ; un tracé en cours n'y change rien.
+  const vitesse = () => lire(() => window.jeu.session.partie.etat.horloge.vitesse);
+  for (const trace of [false, true]) {
+    await t.bouton('Agir', '.outils');
+    await lire(() => window.jeu.session.partie.reglerVitesse(2));
+    await t.main.section('maison');
+    if (trace) {
+      await lire((p) => { const { session: s } = window.jeu; s.prendreMur(); s.tiroir = null; s.toucher(s.camera.versEcran(p), { double: false }); s.toucher(s.camera.versEcran({ x: p.x + 3, y: p.y }), { double: false }); }, { x: hutte.x - 1, y: hutte.y + 5 });
+      verifier((await etat()).trace, 'un mur est tracé');
+    }
+    verifier((await vitesse()) === 0, 'en Construire, le temps est arrêté');
+    await o.recharger();
+    verifier((await vitesse()) === 2, `rouvert, le temps court comme avant${trace ? ', un tracé étant en cours' : ''} (${await vitesse()})`);
+  }
   console.log(`Ce qui est démoli revient en tracé (${vue}).`);
 }
 
@@ -6491,7 +6505,7 @@ async function secours(vue) {
   await o.recharger();
   verifier((await huttes()) === 1, 'il s’ouvre aussi après un rechargement');
   // Les gens seuls sont illisibles : on garde au moins ce qui est bâti.
-  // La copie saine a pu être prise en pause, pendant que l'on construisait : sans le temps, les règles ne tournent pas et rien ne tombe en panne.
+  // Le temps doit courir : sans lui, les règles ne tournent pas et rien ne tombe en panne.
   await lire(() => { const { partie } = window.jeu.session; partie.reglerVitesse(1); const e = partie.etat; Object.defineProperty(e.simulation, 'pas', { get() { throw new Error('essai : règles en panne'); } }); }).catch(() => {});
   await page.waitForSelector('.incident', { timeout: 30000 });
   // La partie se copie depuis l'écran d'incident, et le texte est entier.

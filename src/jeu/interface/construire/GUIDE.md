@@ -42,6 +42,7 @@ Les niveaux ne se lisent pas ici : `../tiroirs/offre.ts` cache ce qui est trop h
 - Le retour du téléphone et Échap font comme le bouton de gauche, en bas : « Effacer le tracé », ou « Retour », avec une question d'abord si le tracé est gros. Refaire le rend.
 - Un pas retiré garde sa marque : Refaire rouvre un brouillon, avec le même outil en main (`construire.reprendre`).
 - Annuler et Refaire ne commandent ni ne paient jamais rien d'eux-mêmes. Tant que l'ouvrage tient encore (six heures), ils le rendent bâti. Une fois démoli, ils le rendent en tracé (`Partie.annuleAPayer`, `Partie.refaitAPayer`, `construire.rebatir`), avec son prix, et « Bâtir » le commande. Ce qui serait à refaire se demande à la simulation : `aRepayer` (`../repayer.ts`) fait vivre une minute à une copie et compte ses chantiers. Aucune règle n'y est recopiée. Essais : `tests/interface/repayer.test.ts`, écran `rebatir`.
+- Pendant ce tracé rendu par Annuler, Refaire défait l'Annuler de trop (`brouillon.rendu`) : l'historique d'avant revient, et ce qu'il rendait n'est pas perdu. Annuler encore fait comme « Effacer le tracé ».
 - Un meuble vendu ou emporté quitte aussi les états gardés pour Annuler et Refaire (`oublierPartis`).
 - Une nouvelle commande que l'on peut lancer pendant un tracé s'ajoute à la table de `tests/interface/conservation.test.ts`.
 
