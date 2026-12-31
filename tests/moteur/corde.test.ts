@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
 import { betesMenees } from '../../src/jeu/banc/longe';
 import type { EtatJeu } from '../../src/jeu/contrat';
-import { CORDE_MAX, figuresAttelage, mainDe } from '../../src/jeu/moteur/attelages';
+import { figuresAttelage, mainDe } from '../../src/jeu/moteur/attelages';
 import { ETAPES } from '../../src/jeu/moteur/etapes';
 import type { Figure, Passant } from '../../src/jeu/moteur/foule';
 import * as M from '../../src/modele';
@@ -25,7 +25,7 @@ describe('la corde d’une bête que l’on mène', () => {
   for (const [espece, vitesse] of [['ane', 1], ['ane', 3], ['cheval', 1]] as const) it(`${espece}, vitesse ${vitesse} : à chaque instant, d’un seul tenant de la main au licol`, () => {
     let e: EtatJeu = betesMenees(espece).e;
     const [vus, cles] = [{ marche: 0, arret: 0, tourne: 0 }, new Set<string>()];
-    let [pire, avant, lachee] = [0, NaN, 0];
+    let [pire, avant] = [0, NaN];
     for (let k = 0; k < 3000; k++) {
       e = S.avancer(e, vitesse / 720);
       const gens = S.gens(e) as unknown as Passant[];
@@ -35,14 +35,10 @@ describe('la corde d’une bête que l’on mène', () => {
       const j = gens.find((g) => g.id === b.meneur);
       if (!j) { expect(l).toEqual([]); continue; }
       if (j.perche) continue;
-      // Son licol est au bout de sa tête, qui tourne un peu : jamais loin de l'axe de son corps.
-      const licol = { x: b.x + Math.cos(b.angle) * REPERES[espece].licol, y: b.y + Math.sin(b.angle) * REPERES[espece].licol };
-      // Restée à l'entrée d'une cour, elle l'attend : personne ne tient sa corde.
-      const loin = ecart(licol, mainDe(j));
-      if (!l.length && loin > CORDE_MAX - 0.36) { lachee++; continue; }
-      expect(loin).toBeLessThan(CORDE_MAX + 0.36);
       expect(l.length, `une corde à ${e.horloge.heure.toFixed(2)} h`).toBe(1);
       const [a, z] = bouts(l[0]!);
+      // Son licol est au bout de sa tête, qui tourne un peu : jamais loin de l'axe de son corps.
+      const licol = { x: b.x + Math.cos(b.angle) * REPERES[espece].licol, y: b.y + Math.sin(b.angle) * REPERES[espece].licol };
       pire = Math.max(pire, ecart(a, mainDe(j)));
       expect(ecart(z, licol)).toBeLessThan(0.36);
       expect(ecart(a, j)).toBeLessThan(0.75);
@@ -53,7 +49,6 @@ describe('la corde d’une bête que l’on mène', () => {
     }
     expect(pire).toBeLessThan(0.03);
     for (const n of Object.values(vus)) expect(n, JSON.stringify(vus)).toBeGreaterThan(20);
-    expect(lachee).toBeLessThan(1500);
     // Une image par longueur, à cinq centimètres près.
     expect(cles.size).toBeLessThan(45);
   });

@@ -5,9 +5,7 @@ import { lieuSous } from '../modele';
 import { etatDebout } from './agrandir';
 import type { Personne, PisteGens, TrajetFoule } from './contrat';
 import { PISTES } from './donnees/besoins';
-import { voieLibre } from './grille';
 import { MINUTES_JOUR, type Monde } from './monde';
-import { type BatiDessine, batiDessine, sous } from './sentiers';
 
 /**
  * Ce que les gens laissent derrière eux : les pas dans la neige et les trajets répétés, qui y font des sentiers. Rien ne se marque sans neige (décision du créateur).
@@ -120,57 +118,8 @@ export interface SentierDessin {
   age: number;
 }
 const vieux = (etat: EtatJeu, pas: number): number => Math.min(1, (etat.simulation!.pas - pas) / (PISTES.duree * 60));
-/** Un point tous les tant de mètres pour voir ce qu'un trait traverse. */
-const FIN = 0.5;
-interface Morceau { chemin: readonly Vec[]; /** Pour chacun de ses points, où il est sur la trace entière : 2,5, à mi-chemin du troisième au quatrième. */ ou: readonly number[] }
-const coupes = new WeakMap<readonly Vec[], { bati: BatiDessine; l: readonly Morceau[] | null }>();
-/** Ce qui se voit d'une trace : rien sous une maison bâtie depuis, ni en travers d'un mur ou d'une clôture, hors portes et portails. Null : rien ne la couvre. */
-function visible(chemin: readonly Vec[], bati: BatiDessine): readonly Morceau[] | null {
-  const connu = coupes.get(chemin);
-  if (connu?.bati === bati) return connu.l;
-  const { toits, g } = bati;
-  const l: { chemin: Vec[]; ou: number[] }[] = [];
-  let m: { chemin: Vec[]; ou: number[] } | null = null;
-  let entier = true;
-  let avant: Vec | null = null;
-  chemin.forEach((b, i) => {
-    const a = chemin[Math.max(0, i - 1)]!;
-    const n = i ? Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / FIN)) : 1;
-    for (let k = 1; k <= n; k++) {
-      const p = k === n ? b : { x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n };
-      const ici = i ? i - 1 + k / n : 0;
-      const libre = !sous(toits, p);
-      const passe = libre && (!avant || !m || voieLibre(g, avant, p, true));
-      if (!passe) {
-        entier = false;
-        // Le trait s'arrête au dernier point que l'on voyait.
-        if (m && avant && m.chemin[m.chemin.length - 1] !== avant) { m.chemin.push(avant); m.ou.push(ici - (i ? 1 / n : 0)); }
-        m = null;
-      }
-      if (libre && !m) l.push((m = { chemin: [p], ou: [ici] }));
-      else if (libre && k === n) { m!.chemin.push(p); m!.ou.push(ici); }
-      avant = p;
-    }
-  });
-  const r = entier ? null : l.filter((x) => x.chemin.length > 1);
-  coupes.set(chemin, { bati, l: r });
-  return r;
-}
-const longueur = (l: readonly Vec[], jusqua: number): number => { let d = 0; for (let i = 1; i <= Math.floor(jusqua); i++) d += Math.hypot(l[i]!.x - l[i - 1]!.x, l[i]!.y - l[i - 1]!.y); return d; };
 /** Pas récents dans la neige et sentiers. Sans neige, il n'y a ni l'un ni l'autre. */
-export function traces(etat: EtatJeu): { pistes: PisteDessin[]; sentiers: SentierDessin[] } {
-  const sim = etat.simulation;
-  const foules = (sim?.trajets ?? []).filter((t: TrajetFoule) => t.passages >= 2);
-  if (!sim?.pistes?.length && !foules.length) return { pistes: [], sentiers: [] };
-  const bati = batiDessine(etat);
-  return {
-    pistes: (sim!.pistes ?? []).flatMap((q): PisteDessin[] => {
-      const entiere: PisteDessin = { graine: q.graine, qui: 'personne', chemin: q.points, age: q.points.map((p) => vieux(etat, p.pas)), allure: 'marche', taille: 1, depart: q.depart };
-      return visible(q.points, bati)?.map(({ chemin, ou }) => ({ ...entiere, chemin, age: ou.map((k) => entiere.age[Math.round(k)]!), depart: q.depart + longueur(q.points, ou[0]!) + (ou[0]! % 1) * Math.hypot((q.points[Math.ceil(ou[0]!)]!.x - q.points[Math.floor(ou[0]!)]!.x), (q.points[Math.ceil(ou[0]!)]!.y - q.points[Math.floor(ou[0]!)]!.y)) })) ?? [entiere];
-    }),
-    sentiers: foules.flatMap((t): SentierDessin[] => {
-      const entier: SentierDessin = { graine: graineTexte(t.id), chemin: t.chemin, nombre: t.passages, age: vieux(etat, t.pas) };
-      return visible(t.chemin, bati)?.map(({ chemin }, i) => ({ ...entier, graine: entier.graine + i, chemin })) ?? [entier];
-    }),
-  };
-}
+export const traces = (etat: EtatJeu): { pistes: PisteDessin[]; sentiers: SentierDessin[] } => ({
+  pistes: (etat.simulation?.pistes ?? []).map((q) => ({ graine: q.graine, qui: 'personne', chemin: q.points, age: q.points.map((p) => vieux(etat, p.pas)), allure: 'marche', taille: 1, depart: q.depart })),
+  sentiers: (etat.simulation?.trajets ?? []).filter((t: TrajetFoule) => t.passages >= 2).map((t) => ({ graine: graineTexte(t.id), chemin: t.chemin, nombre: t.passages, age: vieux(etat, t.pas) })),
+});

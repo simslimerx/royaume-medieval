@@ -268,8 +268,6 @@ export interface Bete {
   choisi?: true;
   /** Celui qui la mène, ou qui vient la chercher. */
   meneur?: string | undefined;
-  /** Lâchée sur un tas, un champ, un chantier : elle marche jusqu'au sol libre d'à côté, par là. */
-  va?: readonly { x: number; y: number }[] | undefined;
   /** On a demandé qu'elle rentre à son piquet. */
   demande?: true | undefined;
   /** Malade : heures de soins déjà reçues (un abri, à manger). Elle ne travaille plus avant d'être guérie, ou le printemps. */

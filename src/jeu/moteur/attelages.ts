@@ -54,8 +54,8 @@ function longe(id: string, espece: EspeceBete, ou: Parameters<typeof licolDe>[1]
   };
 }
 
-/** Au-delà, il ne la tient plus (m) : elle l'attend à l'entrée d'une cour, et lui porte à pied. Menée, sa corde ne passe jamais 1,8 m. */
-export const CORDE_MAX = 2;
+/** Au-delà, ce n'est plus la même corde (m) : on n'en dessine pas. */
+const CORDE_MAX = 5;
 /**
  * La corde d'une bête que l'on mène, au bât, à la longe ou devant la charrette : d'un seul tenant, de la main de qui la tient à l'anneau du
  * licol, là où ils sont vraiment à cet instant. Elle tourne et s'allonge avec eux ; son image ne change que tous les cinq centimètres.

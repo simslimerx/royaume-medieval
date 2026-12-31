@@ -82,7 +82,6 @@ describe.each(parties)('une partie du format 4, %s', (_nom, texte) => {
   });
 });
 
-// Deux empreintes refaites le 31 décembre : à pied aussi, on prend le chemin s'il existe. Cette préférence éteinte, elles redonnent les anciennes.
 describe('éteint, c’est la version 3.042 au détail près', () => {
   it.each(Object.keys(v042.apres48h!))('%s : 48 heures plus tard, le même pays', { timeout: 120_000 }, (nom) => {
     // Depuis, il range de lui-même ce qui traîne : la case décochée, il vit comme avant.

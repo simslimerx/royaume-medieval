@@ -3934,10 +3934,10 @@ async function longe(vue) {
       verifier(sorties.length >= 4 && sorties.every((q) => q > 24), `${bete}, ${nom} : la corde se voit sans coupure jusqu’au licol (${tranches.join(' ')})`);
       n++;
     }
-    // Pendant qu'ils vont et viennent, aucune image sans corde tant qu'elle est près de lui, ni corde tendue vers une bête restée à l'entrée d'une cour, où elle l'attend.
-    const vues = await lire(() => { const l = window.corde.vues.filter((q) => q.menee && q.j && q.b && !q.sans); const d = (q) => Math.hypot(q.j.x - q.b.x, q.j.y - q.b.y); return { n: l.filter((q) => q.c).length, sans: l.filter((q) => !q.c && d(q) < 2.3).length, loin: Math.max(...l.filter((q) => q.c).map(d)), temps: window.corde.temps.sort((a, b) => a - b) }; });
+    // Pendant qu'ils vont et viennent, aucune image sans corde, ni bête laissée derrière.
+    const vues = await lire(() => { const l = window.corde.vues.filter((q) => q.menee && q.j && q.b && !q.sans); return { n: l.length, sans: l.filter((q) => !q.c).length, loin: Math.max(...l.map((q) => Math.hypot(q.j.x - q.b.x, q.j.y - q.b.y))), temps: window.corde.temps.sort((a, b) => a - b) }; });
     if (process.env.ESSAI_MESURES) console.log(bete, vue, vues.n, 'images,', vues.sans, 'sans corde, au plus', vues.loin.toFixed(2), 'm ; suivi médian', vues.temps[vues.temps.length >> 1].toFixed(2), 'ms, 95 %', vues.temps[Math.floor(vues.temps.length * 0.95)].toFixed(2));
-    verifier(vues.n > 60 && vues.loin < (bete === 'ane' ? 2.6 : 3.2), `${bete} : à la corde, la bête suit de près (${vues.loin.toFixed(2)} m, ${vues.n} images)`);
+    verifier(vues.n > 60 && vues.loin < (bete === 'ane' ? 2.6 : 3.2), `${bete} : la bête suit de près (${vues.loin.toFixed(2)} m, ${vues.n} images)`);
     verifier(n === 4 && vues.sans <= 8, `${bete} : la corde ne manque sur presque aucune image (${vues.sans} sur ${vues.n})`);
     await o.contexte.close();
   }
