@@ -29,3 +29,5 @@ export const { lire: lireToits, ecrire: ecrireToits } = retenir('royaume-toits')
 export const { lire: lireTrace, ecrire: ecrireTrace } = retenir('royaume-trace');
 /** Les dernières cases de Construire dont on s'est servi. */
 export const { lire: lireRecents, ecrire: ecrireRecents } = retenir('royaume-recents');
+/** Ce que chaque pays n'a pas (`manques.ts`) : « lu », puis les gisements absents. */
+export const { lire: lireManques, ecrire: ecrireManques } = retenir('royaume-manques');

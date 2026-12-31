@@ -54,6 +54,8 @@ export interface OptionsAccueil {
   /** Arrive un peu plus tard : l'écran n'attend pas la lecture. */
   gardees: Promise<Gardees>;
   graine(): number;
+  /** Ce que ce pays n'a pas : « Sans calcaire ». Null : pas encore lu ; `lire` le lit alors, hors de la page. */
+  manques?: { mot(f: FichePays): string | null; lire(f: FichePays): Promise<void> };
   /** Phrase à montrer tout de suite, venue de la partie qu'on vient de quitter. */
   avis?: string;
 }
@@ -81,6 +83,17 @@ export function montrerAccueil(racine: HTMLElement, o: OptionsAccueil): Promise<
       await o.relire();
       // Rien n'a bougé : on ne refait pas les boutons, l'un d'eux est peut-être sous le doigt.
       if (element.isConnected && retour.hidden && JSON.stringify(o.pays.lister()) !== avant) accueil();
+    };
+    /** Les pays dont on ne sait pas encore ce qui leur manque, un à la fois, du plus récent au plus ancien ; la place du mot est déjà là : rien ne bouge sous le doigt. */
+    const lireManques = async (): Promise<void> => {
+      for (const f of o.pays.lister()) {
+        if (!o.manques || !element.isConnected) return;
+        if (o.manques.mot(f) !== null) continue;
+        await o.manques.lire(f).catch(() => {});
+        const la = contenu.querySelector<HTMLElement>(`[data-manque="${CSS.escape(f.id)}"]`);
+        const mot = o.manques.mot(f);
+        if (la && mot) la.textContent = mot;
+      }
     };
     const coupure = new AbortController();
     addEventListener('focus', () => void auRetour(), { signal: coupure.signal });
@@ -159,7 +172,10 @@ export function montrerAccueil(racine: HTMLElement, o: OptionsAccueil): Promise<
       const cartes = liste.map((f, i) => {
         const options = bouton('options', () => void gerer(f), icone('plus'));
         options.setAttribute('aria-label', `Renommer, copier ou supprimer ${f.nom}`);
-        return h('div', 'pays-garde', entree(i ? '' : 'vive', i ? 'mini' : 'lecture', f.nom, `${NOMS[f.taille]} · ${direPays(f)}`, () => choisir({ quoi: 'pays', id: f.id }), i ? undefined : 'Reprendre'), options);
+        const carte = h('div', 'pays-garde', entree(i ? '' : 'vive', i ? 'mini' : 'lecture', f.nom, `${NOMS[f.taille]} · ${direPays(f)}`, () => choisir({ quoi: 'pays', id: f.id }), i ? undefined : 'Reprendre'), options);
+        const mot = o.manques?.mot(f);
+        if (mot !== '' && o.manques) { const m = h('span', 'sous manque-pays', mot ?? '\u00a0'); m.dataset.manque = f.id; carte.firstElementChild!.lastElementChild!.append(m); }
+        return carte;
       });
       contenu.replaceChildren(h('div', 'entrees',
         ...cartes,
@@ -176,6 +192,7 @@ export function montrerAccueil(racine: HTMLElement, o: OptionsAccueil): Promise<
       element.dataset.lu = 'oui';
       if (g.avis && avis.hidden) dire(g.avis);
       if (retour.hidden) accueil();
+      setTimeout(() => void lireManques(), 600);
     });
   });
 }
