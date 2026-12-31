@@ -148,6 +148,7 @@ export const supprimerChamp = sure('supprimerChamp', S.supprimerChamp, REFUS);
 export const designer = sure('designer', S.designer, REFUS);
 export const designerZone = sure('designerZone', S.designerZone, REFUS);
 export const ameliorer = sure('ameliorer', S.ameliorer, REFUS);
+export const { aPlacer, ressortirMeuble } = S;
 export const rangerMeuble = sure('rangerMeuble', S.rangerMeuble, REFUS);
 export const prioriser = sure('prioriser', S.prioriser, REFUS);
 export const choisirAlternative = sure('choisirAlternative', S.choisirAlternative, REFUS);

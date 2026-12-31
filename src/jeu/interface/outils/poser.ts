@@ -1,6 +1,6 @@
 import { demeureSous } from '../mine';
 import { refuserCreux } from '../creux';
-import { meublerDemeure, versLEau } from '../lectures';
+import { meublerDemeure, ressortirMeuble, versLEau } from '../lectures';
 import { ficheExterieur } from '../../../donnees/exterieur';
 import { MEUBLES } from '../../../donnees/meubles';
 import {
@@ -30,6 +30,13 @@ const rayonMur = (s: Session): number => Math.min(1.2, Math.max(0.35, s.camera.m
 /** L'objet reste en main, avec un autre modèle si le joueur n'en a pas choisi un. Une pancarte, elle, attend son texte. */
 function apresPose(s: Session, m: Main, base: EtatJeu): void {
   const c = s.selection.cible;
+  // Il sort de la réserve : il n'y en a qu'un, on ne continue pas avec un neuf.
+  if (m.genre === 'meuble' && m.reserve !== undefined) {
+    s.main = null;
+    if (s.vit) s.avis('On va le chercher et le mettre à sa place.');
+    s.version++;
+    return;
+  }
   // Le lit de la caravane : il n'y en a qu'un, on ne continue pas avec un lit à fabriquer.
   if (s.vit && m.genre === 'meuble' && pieceToutePrete(base, 'meuble', m.type)) {
     s.main = null;
@@ -67,7 +74,7 @@ function essai(s: Session, base: EtatJeu, m: Posable, p: Vec): Essai | null {
     case 'meuble': {
       const a = aimanterMeuble(base, m, p, m.angle ?? 0, { aimant: s.aimant, distance: 0.4 });
       const t = tailleMeuble(m);
-      return { r: meubler(base, { type: m.type, modele: m.modele, point: a.point, angle: a.angle }), aimants: a.aimants, fantomes: [cadreMeuble(p, t.l, t.h, a.angle)] };
+      return { r: m.reserve !== undefined ? sortir(base, m.reserve, m.type, a) : meubler(base, { type: m.type, modele: m.modele, point: a.point, angle: a.angle }), aimants: a.aimants, fantomes: [cadreMeuble(p, t.l, t.h, a.angle)] };
     }
     case 'exterieur': {
       const f = ficheExterieur(m.type);
@@ -130,9 +137,12 @@ function essaiCopie(s: Session, base: EtatJeu, m: Extract<Main, { genre: 'copie'
 }
 
 /** Une demeure creusée dans la roche se meuble comme une maison, mais ce sont ses propres règles qui le disent. */
-function meubler(base: EtatJeu, x: Parameters<typeof poserMeuble>[1]): ReturnType<typeof poserMeuble> {
+function meubler(base: EtatJeu, x: Omit<Parameters<typeof poserMeuble>[1], 'range'>): ReturnType<typeof poserMeuble> {
   return demeureSous(base, x.point) ? meublerDemeure(base, x) : poserMeuble(base, x);
 }
+
+/** Un meuble déjà fait quitte la réserve : ni devis, ni ouvrage. */
+const sortir = (base: EtatJeu, reserve: string, type: string, { point, angle }: { point: Vec; angle: number }): ReturnType<typeof poserMeuble> => (demeureSous(base, point) ? meublerDemeure(base, { type, point, angle, reserve }) : ressortirMeuble(base, reserve, point, angle));
 
 export function poseur(s: Session, m: Posable): Suivi {
   const base = s.partie.etat;

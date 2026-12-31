@@ -434,6 +434,8 @@ export interface Fait {
   tarif?: 2;
   /** Le joueur l'a enlevé à ce pas ; il a quelques heures pour changer d'avis (`DELAI_DEMOLITION`). */
   enTrop?: number;
+  /** Un meuble qui sort de la réserve, tel qu'il y était : enlevé ou annulé, il y retourne au lieu d'être démoli. */
+  sorti?: Pick<MeubleRange, 'modele' | 'graine' | 'teinte' | 'l' | 'h'>;
 }
 /** Ce qui est bâti d'une maison, en quantités : « murs/mur/bois » → mètres. Le reste du plan est à faire. */
 export interface BatiMaison {
@@ -563,6 +565,8 @@ export interface MeubleRange {
   /** Pas auquel on l'a rangé, et sa place d'avant : « annuler » dans la foulée l'y remet sans travail. */
   depuis: number;
   avant?: { x: number; y: number; angle: number };
+  /** Il a déjà été sorti, puis il est revenu (`Fait.sorti`). */
+  revenu?: true;
 }
 /** Un meuble sur la charrette du marchand. */
 export interface MeubleEtal {

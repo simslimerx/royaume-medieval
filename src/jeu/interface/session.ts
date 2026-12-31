@@ -94,6 +94,13 @@ function ote(avant: EtatJeu, apres: EtatJeu): boolean {
   return parti(avant.maisons, apres.maisons).some((id) => estCouverte(avant, avant.maisons.find((m) => m.id === id)!)) || [...parti(avant.meubles, apres.meubles), ...parti(avant.exterieurs, apres.exterieurs)].some((id) => estFait(avant, id));
 }
 
+/** Tout ce que l'on vient d'enlever sort de la réserve, et y retourne. */
+function ranges(avant: EtatJeu, apres: EtatJeu): boolean {
+  if (avant.meubles === apres.meubles || avant.maisons !== apres.maisons || avant.exterieurs !== apres.exterieurs) return false;
+  const partis = avant.meubles.filter((x) => !apres.meubles.some((y) => y.id === x.id));
+  return partis.length > 0 && partis.every((x) => avant.simulation?.faits?.some((f) => f.id === x.id && f.sorti) || avant.simulation?.ranges?.some((q) => q.id === x.id));
+}
+
 /** Le doigt à moins de 40 px du bord de la zone libre fait défiler la carte. */
 const BORD = 40;
 const DUREE_REBOND = 0.3;
@@ -818,6 +825,7 @@ export class Session implements EcouteurGestes {
     if (choisir) this.selection.choisir(r.cible ?? (r.maisonId && batiDe(r.etat, r.maisonId) ? { genre: 'maison', maisonId: r.maisonId } : null));
     this.selection.revalider(this.partie.etat);
     if (r.avis) this.avis(r.avis, r.bloque ? 'limite' : 'info');
+    else if (this.vit && ranges(avant, r.etat)) this.avis('Il retourne en réserve : tu peux le replacer quand tu veux.');
     else if (this.vit && ote(avant, r.etat)) this.avis('Démoli dans six heures de jeu : d’ici là, Annuler ne coûte rien. Ensuite, la moitié des matériaux te revient.');
     this.trace.demander(r);
     this.rebondir();

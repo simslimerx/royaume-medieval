@@ -252,10 +252,11 @@ export function lireSimulation(v: unknown): Simulation | null {
       apporte: contenu(b['apporte']), priorite: priorite(b['priorite']), x: b.x, y: b.y, soin: positif(b['soin']), heures: positif(b['heures']), ...(vers && { vers }), ...(b['transforme'] === true && { transforme: true as const }), ...(b['tarif'] === 2 && { tarif: 2 as const }), ...(fini(b['absent']) && { absent: positif(b['absent']) }),
     }];
   }));
+  const tailleDuRange = (s: Brut): NonNullable<Fait['sorti']> => ({ modele: positif(s['modele']), graine: positif(s['graine']), ...(texte(s['teinte']) && { teinte: texte(s['teinte'])! }), ...(fini(s['l']) && { l: positif(s['l']) }), ...(fini(s['h']) && { h: positif(s['h']) }) });
   const faits = uniques(liste(v['faits']).flatMap((b): Fait[] => {
     const [id, type, f] = [texte(b['id']), texte(b['type']), finition(b['finition'])];
     if (!id || !type || !point(b)) return [];
-    return [{ id, genre: parmi(b['genre'], ['meuble', 'exterieur', 'trace'] as const, 'meuble'), type, x: b.x, y: b.y, ...(fini(b['mesure']) && { mesure: positif(b['mesure']) }), qualite: part(b['qualite'], 1), ...(f && { finition: f }), ...(b['tarif'] === 2 && { tarif: 2 as const }), ...(b['offert'] === true && { offert: true as const }), ...(fini(b['enTrop']) && { enTrop: positif(b['enTrop']) }) }];
+    return [{ id, genre: parmi(b['genre'], ['meuble', 'exterieur', 'trace'] as const, 'meuble'), type, x: b.x, y: b.y, ...(fini(b['mesure']) && { mesure: positif(b['mesure']) }), qualite: part(b['qualite'], 1), ...(f && { finition: f }), ...(b['tarif'] === 2 && { tarif: 2 as const }), ...(b['offert'] === true && { offert: true as const }), ...(fini(b['enTrop']) && { enTrop: positif(b['enTrop']) }), ...(estObjet(b['sorti']) && { sorti: tailleDuRange(b['sorti']) }) }];
   }));
   /** La maison qui tient debout pendant qu'on l'agrandit. Illisible : on l'oublie, et la maison se montre entière. */
   const debout = (x: unknown): PlanMaison | null => {
@@ -339,7 +340,7 @@ export function lireSimulation(v: unknown): Simulation | null {
   const caravane = estObjet(v['caravane']) ? chariot(v['caravane']) : null;
   const ranges = lire<MeubleRange>(v['ranges'], (b) => {
     const [o, avant] = [objet(b), b['avant']];
-    return o && { ...o, ...(b['offert'] === true && { offert: true as const }), maisonId: texte(b['maisonId']) ?? '', depuis: positif(b['depuis']), ...(point(avant) && { avant: { x: avant.x, y: avant.y, angle: fini((avant as unknown as Brut)['angle']) ? ((avant as unknown as Brut)['angle'] as number) : 0 } }) };
+    return o && { ...o, ...(b['offert'] === true && { offert: true as const }), maisonId: texte(b['maisonId']) ?? '', depuis: positif(b['depuis']), ...(point(avant) && { avant: { x: avant.x, y: avant.y, angle: fini((avant as unknown as Brut)['angle']) ? ((avant as unknown as Brut)['angle'] as number) : 0 } }), ...(b['revenu'] === true && { revenu: true as const }) };
   });
   // Les meubles de l'étal, lus ici car leurs identifiants comptent avec les autres.
   personnes.forEach((p, i) => {

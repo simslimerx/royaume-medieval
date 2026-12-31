@@ -16,7 +16,7 @@ import { rayonGenant, segmentsTrace } from '../modele/regles';
 import type { Vec } from '../rendu/contrat';
 import { deboutEnsemble, etatDebout, maisonDebout } from './agrandir';
 import { enPlace, trousEnPlace, estRefermee, piecesOtees, restesAPart, sallesEnPlace, sansSalles } from './pieces-otees';
-import { batiMaisonDe, estCouverte, estFait, faitDe } from './bati';
+import { batiMaisonDe, estCouverte, estFait, faitDe, sortiDe } from './bati';
 import type { BatiMaison, Chantier, Contenu, EtapeMaison, Fait, IdEtape, Personne, Pieces } from './contrat';
 import { MAITRE } from './donnees/legendes';
 import { ABRIS, ANCIENS_PRIX, BOIS_CHARPENTE, CHEVILLES, DELAI_DEMOLITION, ETAPES_CHANTIER, HEURES_POSE, IMMEDIATS, MAISON_CARAVANE, OU_TROUVER, PART_CHARPENTE, PART_FONDATIONS, MODELES_SIMPLES, NOMS_SIMPLES, type PhaseMaison, PREMIERE_MAISON, SCIAGE, RECETTES_OBJETS, RYTHME_MAISON, SANS_METIER, HEURES_BATIES_PAR_JOUR } from './donnees/chantiers';
@@ -33,7 +33,7 @@ import { ailleurs, surUnMeubleOuUnMur } from './tas';
 import { clePortail, clesPont, ouvrageDe } from './troncons';
 import { accorderCaravane, couvert, litDeCaravane, monter, pieceDe, prendrait, reprendreLit, reste as resteDeCaravane } from './caravane';
 import { LIT_CARAVANE, MONTAGE } from './donnees/caravane';
-import { accorderRanges, faitDuRange } from './mobilier';
+import { accorderRanges, faitDuRange, remettreEnReserve } from './mobilier';
 import { besoinAuMetre, estAuMetre, inscrireTraces, ouvrerAuMetre, placeAuMetre, totalAuMetre } from './ouvrages';
 
 /**
@@ -828,6 +828,11 @@ function accorderObjets(m: Monde, demolir: boolean): void {
   }
   for (const f of m.sim.faits!) {
     if (vus.has(f.id)) continue;
+    if (f.sorti) {
+      if (remettreEnReserve(m, f)) change = true;
+      else faits.push(f);
+      continue;
+    }
     if (!demolir) {
       faits.push(f);
       continue;
@@ -925,7 +930,7 @@ function acheverEtape(m: Monde, c: Chantier, b: Besoin): void {
   } else {
     const range = m.sim.ranges?.find((r) => r.id === c.id);
     const f: Fait = { ...enregistrer(m.etat, x, qualite), ...(c.tarif && { tarif: c.tarif }) };
-    m.sim.faits = [...m.sim.faits!, range ? faitDuRange(range, f) : m.sim.caravane?.lits.includes(c.id) ? { ...f, qualite: 1, offert: true as const } : f];
+    m.sim.faits = [...m.sim.faits!, range ? { ...faitDuRange(range, f), sorti: sortiDe(range) } : m.sim.caravane?.lits.includes(c.id) ? { ...f, qualite: 1, offert: true as const } : f];
     if (range) m.sim.ranges = m.sim.ranges!.filter((r) => r !== range);
   }
   retirer(m.sim.chantiers, c.id);

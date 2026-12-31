@@ -42,7 +42,7 @@ export { activerOuvrages, activerVisiteurs, visiteursActifs } from './taches';
 export { type ActionRoche, type Filon, type TriRoche, type VueRoche, activerMontagne, annulerCreusement, casesGalerie, creuser, meublerDemeure, reglerTaille, trierRoche } from './montagne';
 export { type OffreLegende, type VueLegendes, activerLegendes, annulerCommandeLegende, batirFourLegende, commanderLegende } from './legendes';
 export { TRAVAUX_ROCHE } from './donnees/embauche';
-export { type MeubleEnReserve, acheterMeuble, activerMobilier, niveauDuMarchand, peutRanger, rangerMeuble, ressortirMeuble, richesseDe, vendreMeuble } from './mobilier';
+export { type MeubleEnReserve, aPlacer, acheterMeuble, activerMobilier, niveauDuMarchand, peutRanger, rangerMeuble, ressortirMeuble, richesseDe, vendreMeuble } from './mobilier';
 export { type OuvrageAuMetre, devisAuMetre } from './chantiers';
 export { type Troncon } from './ouvrages';
 export { accepte, capaciteDe, reserveConseillee } from './stocks';
