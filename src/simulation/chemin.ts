@@ -30,8 +30,8 @@ export const CLOS_MAX = 600;
 const GRAND_CLOS = { apres: 1_500, max: 12_000 };
 /** Enjamber un meuble coûte autant que ce détour (m). */
 const ENJAMBER = 5;
-/** Qui mène une bête compte plus cher un mètre d'herbe, et bien plus un mètre de champ, qu'un mètre de chemin. Le trajet change, pas l'allure. */
-export const PREFERE = { herbe: 1.35, champ: 2.2 };
+/** Un mètre d'herbe compte double, un mètre de champ quatre fois, à côté d'un mètre de chemin. Le trajet change, pas l'allure. */
+const PREFERE = { herbe: 2, champ: 4 };
 /** Longueur d'un trait droit, au plus (m). */
 const LIGNE_MAX = 40;
 /** Un trait droit peut coûter un rien de plus que les cases : il est plus naturel. */
@@ -84,7 +84,7 @@ export interface Facons {
   degel?: boolean;
   /** Une charrette, ou un cavalier : ni bois, ni glace. Les chemins qui traversent un bois passent. */
   train?: 'roues' | 'selle';
-  /** Avec une bête : par les chemins et les sentiers s'il y en a, et autour des champs, au prix d'un détour raisonnable (`PREFERE`). */
+  /** Par les chemins et les sentiers s'il y en a, et autour des champs, au prix d'un détour raisonnable (`PREFERE`). */
   chemins?: boolean;
   /** Le joueur l'y envoie : un long trajet se trouve en entier (`traverser`). Les gens, eux, ne partent pas au bout du pays pour une bûche. */
   loin?: boolean;

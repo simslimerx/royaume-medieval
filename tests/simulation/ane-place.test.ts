@@ -6,6 +6,7 @@ import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { detacher, placeDeBete, rangerLesBetes } from '../../src/simulation/attelage';
 import { chercherChemin } from '../../src/simulation/chemin';
+import { rejoindre } from '../../src/simulation/gens';
 import { avecPortails } from '../../src/modele/portails';
 import { coutCase, coutEn, grilleDe, voieLibre } from '../../src/simulation/grille';
 import { MARCHE } from '../../src/simulation/donnees/travaux';
@@ -211,7 +212,7 @@ describe('l’âne et les tas', () => {
   });
 });
 
-describe('avec une bête, on prend les chemins', () => {
+describe('on prend les chemins', () => {
   const o = domaine({ graine: 1 });
   const [a, b] = [{ x: o.o.x + 3.5, y: o.o.y + 32.5 }, { x: o.o.x + 33.5, y: o.o.y + 32.5 }];
   /** Un chemin de terre battue, parallèle au trajet, à `k` mètres de côté. */
@@ -234,13 +235,34 @@ describe('avec une bête, on prend les chemins', () => {
     expect(t.metres).toBeLessThan(36);
     expect(trajet(route(14), true).part).toBe(0);
   });
+  it('à pied aussi ; qui a faim coupe au plus court', () => {
+    const e0 = route(6);
+    // Un pas après l'autre : quelle part du trajet il fait sur la terre battue.
+    const part = (genre: 'se_deplacer' | 'manger'): number => {
+      const m = ouvrir(e0);
+      m.budget = 1e6;
+      let lui = { ...m.sim.personnes[0]!, ...a, chemin: [], mene: undefined, activite: { genre, etape: 'aller' } } as unknown as S.Personne;
+      let [n, sur] = [0, 0];
+      for (let i = 0; i < 200; i++) {
+        const r = rejoindre(m, lui, { ...b, portee: 0.8 });
+        lui = r.p;
+        if (r.ou !== 'route') break;
+        n++;
+        if (coutCase(grilleDe(e0), Math.floor(lui.x), Math.floor(lui.y)) < 0.99) sur++;
+      }
+      expect(Math.hypot(lui.x - b.x, lui.y - b.y)).toBeLessThan(1);
+      return sur / n;
+    };
+    expect(part('se_deplacer')).toBeGreaterThan(0.4);
+    expect(part('manger')).toBe(0);
+  });
   it('elle fait le tour d’un champ semé', () => {
     const e0 = ok(S.creerChamp(o.e, Array.from({ length: 80 }, (_, i) => ({ x: o.o.x + 14 + (i % 8), y: o.o.y + 26 + Math.floor(i / 8) })), 'legumes')).etat;
     const e = avecSim(e0, { parcelles: e0.simulation!.parcelles.map((c) => ({ ...c, phase: 'semee' as never, croissance: 0.2 })) });
     expect(trajet(e, false).champ).toBeGreaterThan(2);
     expect(trajet(e, true).champ).toBeLessThan(1);
   });
-  it('sans bête, le même trajet qu’avant, au même point', () => {
+  it('sans la préférence, le même trajet qu’avant, au même point', () => {
     const e = route(6);
     const g = grilleDe(e);
     expect(chercherChemin(g, a, { ...b, portee: 0.8 }, () => true, 0, { chemins: false }).points).toEqual(chercherChemin(g, a, { ...b, portee: 0.8 }).points);
