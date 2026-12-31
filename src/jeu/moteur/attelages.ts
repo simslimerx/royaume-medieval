@@ -67,7 +67,7 @@ function corde(id: string, main: Vec, licol: Vec, graine: number, saison: string
   return {
     // Le même demi-côté que la bête, au moins : de loin, elles s'effacent ensemble.
     id: `corde/${id}`, x: (main.x + licol.x) / 2, y: (main.y + licol.y) / 2, angle: Math.atan2(licol.y - main.y, licol.x - main.x), demi: Math.max(1.08, l / 2 + 0.1), hauts: HAUTS.corde,
-    cle: `corde|${graine}|${l.toFixed(2)}|${saison}`, peindre: (ctx) => { ctx.translate(-l / 2, 0); dessinerCordeMenee(ctx, l, graine); },
+    long: l, cle: `corde|${graine}|${l.toFixed(2)}|${saison}`, peindre: (ctx) => { ctx.translate(-l / 2, 0); dessinerCordeMenee(ctx, l, graine); },
   };
 }
 /** Où est la main droite de cette personne, telle qu'on la dessine. */

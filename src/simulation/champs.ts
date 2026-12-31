@@ -10,7 +10,7 @@ import { climatBranche, gene, rayonSauvage, sauvagesPres } from '../modele/monde
 import { maisonsAutour, objetsAutour } from '../modele/index-spatial';
 import { rayonGenant } from '../modele/regles';
 import { faitNuit } from '../modele/portes';
-import { estDebout, estFait } from './bati';
+import { estDebout, estFait, faitDe } from './bati';
 import { estCreusee } from './terre';
 import type { Vec } from '../rendu/contrat';
 import type { GenreTravail, IdCulture, OrigineFriche, Parcelle } from './contrat';
@@ -376,7 +376,8 @@ export function accorderPlantations(m: Monde): void {
       ajouterA(m.sim.fruitiers, { id: e.id, depuis: m.sim.pas, cueilli: 0, fait: 0 });
     }
   }
-  const reste = m.sim.fruitiers.filter((f) => objets.has(f.id));
+  // Arraché depuis peu, un fruitier garde sa mémoire tant qu'« Annuler » peut le rendre : sinon, on le cueillerait deux fois la même année.
+  const reste = m.sim.fruitiers.filter((f) => objets.has(f.id) || faitDe(m.etat, f.id)?.enTrop !== undefined);
   if (reste.length !== m.sim.fruitiers.length) [change, m.sim.fruitiers] = [true, reste];
   if (!change) vus = { faits: simulation!.faits, batis: simulation!.batis, dallages: m.etat.dallages, ponts: m.etat.ponts, maisons, exterieurs, parcelles: simulation!.parcelles, fruitiers: simulation!.fruitiers, canaux: simulation!.terrassement?.canaux, fosses: simulation!.terrassement?.fosses };
 }
