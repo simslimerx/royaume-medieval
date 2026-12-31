@@ -291,8 +291,14 @@ describe('la sauvegarde', () => {
   });
 });
 
-it('un an de chasse, à trois et tout son temps : jamais plus d’un tiers des repas', { timeout: 600_000 }, () => {
-  let e = equiper(paysDeChasse({ jour: 12, pain: 1800, gens: 2, noble: true }).e, 'fronde', 'filet', 'arc_long', 'epieu_acier', 'cor');
+/**
+ * Décision du créateur : jamais plus de 40 % des repas. Un quartier vaut 2,2 rations ; à trois, on mange 144 rations par an.
+ * D'un jour de départ à l'autre, la même année en donne de 37 à 70 : on mesure la moyenne de huit départs, et chacun à part contre l'emballement.
+ */
+const REPAS_D_UN_AN = 144;
+const DEPARTS = [12, 13, 14, 15, 16, 17, 18, 19];
+const unAnDeChasse = (jour: number): number => {
+  let e = equiper(paysDeChasse({ jour, pain: 1800, gens: 2, noble: true }).e, 'fronde', 'filet', 'arc_long', 'epieu_acier', 'cor');
   const avant = e.simulation!.bilan.recolte.viande ?? 0;
   for (let h = 0; h < 48 * 24; h++) {
     // L'équipement ne s'use pas : on mesure ce que donne le pays, pas l'atelier.
@@ -311,11 +317,22 @@ it('un an de chasse, à trois et tout son temps : jamais plus d’un tiers des r
   }
   const viande = (e.simulation!.bilan.recolte.viande ?? 0) - avant;
   if (process.env['MESURE']) writeFileSync(process.env['MESURE'], JSON.stringify({ viande, peaux: (e.simulation!.bilan.recolte.peaux ?? 0), fourrures: e.simulation!.bilan.recolte.fourrures, prises: chasseDe(e).prises, essais: chasseDe(e).essais }));
-  // Un quartier vaut 2,2 rations ; à trois, on en mange 144 par an.
   expect(viande).toBeGreaterThan(4);
-  expect(viande * 2.2).toBeLessThan(144 / 3);
   expect(e.simulation!.personnes.every((p) => p.sante > 0.8)).toBe(true);
   verifierComptes(e);
+  return viande * 2.2;
+};
+describe('un an de chasse, à trois et tout son temps', () => {
+  const rations: number[] = [];
+  it.each(DEPARTS)('départ au jour %i : jamais plus de 60 % des repas', { timeout: 600_000 }, (jour) => {
+    rations.push(unAnDeChasse(jour));
+    expect(rations.at(-1)).toBeLessThan(REPAS_D_UN_AN * 0.6);
+  });
+  it('en moyenne, jamais plus de 40 % des repas', () => {
+    expect(rations).toHaveLength(DEPARTS.length);
+    const moyenne = rations.reduce((a, b) => a + b, 0) / rations.length;
+    expect(moyenne, rations.map((r) => r.toFixed(1)).join(' ')).toBeLessThan(REPAS_D_UN_AN * 0.4);
+  });
 });
 
 it('chaque table est entière : une chance pour chaque arme, un nom pour chaque chose', () => {
