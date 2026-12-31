@@ -4,7 +4,7 @@ import { avecSim, batiTout, batirPiece, donner, engager } from '../../src/jeu/ba
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
-import { detacher, encombre, placeDeBete, rangerLesBetes } from '../../src/simulation/attelage';
+import { cloture, degage, detacher, encombre, placeDeBete, rangerLesBetes } from '../../src/simulation/attelage';
 import { chercherChemin } from '../../src/simulation/chemin';
 import { marcher } from '../../src/simulation/familles';
 import { rejoindre } from '../../src/simulation/gens';
@@ -270,6 +270,30 @@ describe('l’âne et les tas', () => {
     expect(M.lieuSous(e1, b)).not.toBe('dedans');
     expect(Math.hypot(b.x - lui.x, b.y - lui.y)).toBeLessThan(12);
   });
+  it('fermée ou non, dégagée ou non : la réponse ne dépend que du terrain, jamais de l’ordre des questions', () => {
+    const d = domaine({ graine: 2 });
+    const p = (x: number, y: number): P => ({ x: d.o.x + x, y: d.o.y + y });
+    // Vingt-huit mètres de côté : du bord à l'autre bout, plus de trente ; du milieu, moins.
+    const tour = [p(4, 4), p(32, 4), p(32, 32), p(4, 32), p(4, 4)];
+    const e0 = ok(S.activerAttelage(d.e)).etat;
+    let e = batiTout({ ...e0, traces: [...e0.traces, avecPortails({ id: 'trace-9010', type: 'palissade', modele: 0, graine: 3, ferme: true, trace: tour }, [{ id: 'portail-9010', ou: 14, largeur: 2, modele: 0 }])] });
+    for (let i = 0; i < 40; i++) e = donner(e, 'bois', 3, p(8 + (i % 8) * 1.4, 10 + Math.floor(i / 8) * 1.4));
+    const points = [p(18, 18), p(5.5, 5.5), p(30.5, 30.5), p(5.5, 30.5), p(13, 13), p(26, 9), p(1, 18), p(36, 18), p(22, 24)];
+    // Une grille neuve, sans mémoire, à chaque ordre.
+    const reponses = (ordre: readonly number[], quoi: typeof cloture): boolean[] => {
+      const m = ouvrir(donner({ ...e }, 'pierre', 1, p(38, 38)));
+      const r = points.map(() => false);
+      for (const i of ordre) r[i] = quoi(m, points[i]!);
+      return r;
+    };
+    const aller = points.map((_, i) => i);
+    for (const quoi of [cloture, degage]) {
+      const seules = aller.map((i) => reponses([i], quoi)[i]);
+      for (const ordre of [aller, [...aller].reverse(), [4, 0, 8, 1, 5, 2, 7, 3, 6]]) expect(reponses(ordre, quoi), ordre.join()).toEqual(seules);
+    }
+    // Tout l'intérieur est fermé, tout l'extérieur ne l'est pas.
+    expect(reponses(aller, cloture)).toEqual([true, true, true, true, true, true, false, false, true]);
+  });
   describe('une cour close de piquets, encombrée', () => {
     /** Quatre bûchers et des bacs de fleurs, une clôture autour ; un portail, ou une trouée de deux mètres. */
     const enclos = (graine: number, entree: 'portail' | 'trouee'): { e: EtatJeu; dedans: (q: P) => boolean } => {
@@ -326,6 +350,13 @@ describe('l’âne et les tas', () => {
       // Une entrée par voyage, pas davantage.
       expect(r.entrees).toBeLessThanOrEqual(r.voyages);
       expect(r.bois).toBeGreaterThan(100);
+    });
+    it('une partie rouverte se joue comme la partie d’un trait', () => {
+      let trait = enclos(2, 'portail').e;
+      let rouverte = trait;
+      for (let i = 0; i < 24; i++) { trait = S.avancer(trait, 1); rouverte = S.avancer(relue(rouverte), 1); }
+      expect(trait.simulation!.attelage!.betes[0]).not.toEqual(enclos(2, 'portail').e.simulation!.attelage!.betes[0]);
+      expect(relue(rouverte)).toEqual(relue(trait));
     });
     it.each([2, 7])('une trouée de deux mètres : ce n’est plus une cour fermée, elle reste dehors, toujours (pays %i)', (graine) => {
       const r = vivre(graine, 'trouee');

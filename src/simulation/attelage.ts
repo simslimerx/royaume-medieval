@@ -853,63 +853,57 @@ export function encombre(m: Monde, p: Vec): boolean {
   if (n < PLACE.choses) for (const e of objetsAutour(m.etat, { x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r })) if (ficheExterieur(e.type)?.categorie !== 'arbre' && Math.hypot(e.x - p.x, e.y - p.y) < r + rayonGenant(e) && estFait(m.etat, e.id)) n++;
   return n >= PLACE.choses;
 }
-const casesEncombrees = memoire<Map<number, boolean>>();
-const casesDegagees = memoire<Map<number, boolean>>();
-const decor = (m: Monde): readonly unknown[] => [...memeListe(m, 'stocks'), m.etat.exterieurs, m.sim.faits, grille(m).numero];
 /**
- * De là, gagne-t-on le large (`PLACE.large` mètres) sans traverser rien d'encombré, ni clôture, ni porte ? Sinon c'est l'intérieur d'une cour, si vide qu'en soit le milieu.
- * Des réserves bien espacées ne font pas une cour : on passe entre elles.
+ * Le morceau de terrain d'un seul tenant autour de cette case, sans passer ni clôture, ni porte, ni portail, tient-il dans un carré de `cote` mètres ? La réponse ne dépend que du
+ * terrain : c'est la même pour toutes ses cases, quel que soit l'ordre où on les demande. `vues` peut donc la garder pour toutes celles qu'on a parcourues.
  */
-function degage(m: Monde, p: Vec): boolean {
-  const g = grille(m);
-  const [x0, y0] = [Math.floor(p.x), Math.floor(p.y)];
-  const vues = casesDegagees(decor(m), () => new Map());
-  const depart = y0 * g.cote + x0;
+function tientDans(g: Grille, depart: number, cote: number, vues: Map<number, boolean>, libre: (x: number, y: number) => boolean): boolean {
   const connu = vues.get(depart);
   if (connu !== undefined) return connu;
-  const pleines = casesEncombrees(decor(m), () => new Map());
-  const pleine = (x: number, y: number): boolean => { const k = y * g.cote + x; let r = pleines.get(k); if (r === undefined) pleines.set(k, (r = encombre(m, pointCase(g, x, y)))); return r; };
   const file = new Set([depart]);
-  let r = false;
+  let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+  let petit = true;
   for (const k of file) {
     const [x, y] = [k % g.cote, Math.floor(k / g.cote)];
-    if (Math.hypot(x - x0, y - y0) >= PLACE.large || (k !== depart && vues.get(k))) { r = true; break; }
+    [x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)];
+    if (x1 - x0 >= cote || y1 - y0 >= cote) { petit = false; break; }
     const genes = pasDepuis(g, x, y);
     for (let d = 0; d < 4; d++) {
       const [u1, v] = [x + PAS[d]![0], y + PAS[d]![1]];
-      if (((genes >> (2 * d)) & 3) < CLOTURE && coutCase(g, u1, v) && !file.has(v * g.cote + u1) && !pleine(u1, v)) file.add(v * g.cote + u1);
+      if (((genes >> (2 * d)) & 3) < CLOTURE && coutCase(g, u1, v) && libre(u1, v)) file.add(v * g.cote + u1);
     }
   }
-  // Tout ce que l'on a parcouru sans sortir est de la même cour.
-  if (r) vues.set(depart, true); else for (const k of file) vues.set(k, false);
-  return r;
+  for (const k of file) vues.set(k, petit);
+  return petit;
+}
+const casesEncombrees = memoire<Map<number, boolean>>();
+const casesEnserrees = memoire<Map<number, boolean>>();
+const decor = (m: Monde): readonly unknown[] => [...memeListe(m, 'stocks'), m.etat.exterieurs, m.sim.faits, m.etat.simulation?.faits, grille(m).numero];
+/**
+ * De là, gagne-t-on le large sans traverser rien d'encombré, ni clôture, ni porte ? Sinon (`PLACE.large`) c'est l'intérieur d'une cour, si vide qu'en soit le milieu.
+ * Des réserves bien espacées ne font pas une cour : on passe entre elles.
+ */
+export function degage(m: Monde, p: Vec): boolean {
+  const g = grille(m);
+  const de = decor(m);
+  const [vues, pleines] = [casesEnserrees(de, () => new Map()), casesEncombrees(de, () => new Map())];
+  const libre = (x: number, y: number): boolean => { const k = y * g.cote + x; let r = pleines.get(k); if (r === undefined) pleines.set(k, (r = encombre(m, pointCase(g, x, y)))); return !r; };
+  const [x, y] = [Math.floor(p.x), Math.floor(p.y)];
+  const large = (u1: number, v: number): boolean => !tientDans(g, v * g.cote + u1, PLACE.large, vues, libre);
+  if (libre(x, y)) return large(x, y);
+  // Au bord : le milieu de sa case est encombré, elle non. Ce sont ses voisines qui répondent.
+  const genes = pasDepuis(g, x, y);
+  return PAS.slice(0, 4).some(([dx, dy], d) => ((genes >> (2 * d)) & 3) < CLOTURE && coutCase(g, x + dx, y + dy) > 0 && libre(x + dx, y + dy) && large(x + dx, y + dy));
 }
 const casesCloses = memoire<Map<number, boolean>>();
 /**
- * Une cour FERMÉE : de là, on ne s'éloigne pas à `PLACE.pays` mètres sans passer un portail, une porte, une clôture, un mur ou l'eau. Les choses posées ne comptent pas.
- * La bête a le droit d'y entrer (décision du créateur) : dehors, son meneur porterait tout à bras.
+ * Une cour FERMÉE : un terrain de `PLACE.pays` mètres de côté au plus, dont on ne sort que par un portail ou une porte ; clôtures, murs et eau l'entourent. Les choses posées ne
+ * comptent pas. La bête a le droit d'y entrer (décision du créateur) : dehors, son meneur porterait tout à bras.
  */
-function cloture(m: Monde, p: Vec): boolean {
+export function cloture(m: Monde, p: Vec): boolean {
   const g = grille(m);
-  const [x0, y0] = [Math.floor(p.x), Math.floor(p.y)];
-  const vues = casesCloses([g.numero], () => new Map());
-  const depart = y0 * g.cote + x0;
-  const connu = vues.get(depart);
-  if (connu !== undefined) return connu;
-  if (!coutCase(g, x0, y0)) return false;
-  const file = new Set([depart]);
-  let close = true;
-  for (const k of file) {
-    const [x, y] = [k % g.cote, Math.floor(k / g.cote)];
-    if (Math.hypot(x - x0, y - y0) >= PLACE.pays || (k !== depart && vues.get(k) === false)) { close = false; break; }
-    const genes = pasDepuis(g, x, y);
-    for (let d = 0; d < 4; d++) {
-      const [u1, v] = [x + PAS[d]![0], y + PAS[d]![1]];
-      if (((genes >> (2 * d)) & 3) < CLOTURE && coutCase(g, u1, v)) file.add(v * g.cote + u1);
-    }
-  }
-  if (close) for (const k of file) vues.set(k, true); else vues.set(depart, false);
-  return close;
+  const [x, y] = [Math.floor(p.x), Math.floor(p.y)];
+  return coutCase(g, x, y) > 0 && tientDans(g, y * g.cote + x, PLACE.pays, casesCloses([g.numero], () => new Map()), () => true);
 }
 /** Où il va sur ce trajet, avant d'entrer dans une maison : est-ce dans une cour fermée ? */
 function vaDansUnClos(m: Monde, l: readonly Vec[], bout: number): boolean {
@@ -994,7 +988,7 @@ interface Decision { attend?: true; par?: Vec; jusque: number }
 const decisions = new WeakMap<Personne, { de: readonly unknown[]; d: Decision }>();
 /** Une fois par minute : le dessin, qui le demande à chaque image, relit la réponse. */
 function decider(m: Monde, depuis: Personne, b: Bete, c: Charrette | undefined): Decision {
-  const de = [b, c, ...memeListe(m, 'stocks'), ...memeListe(m, 'parcelles'), m.sim.attelage!.betes, grille(m).numero];
+  const de = [b, c, ...decor(m), ...memeListe(m, 'parcelles'), m.sim.attelage!.betes];
   const vu = decisions.get(depuis);
   if (vu && vu.de.every((x, i) => x === de[i])) return vu.d;
   const d = decision(m, depuis, b, c);
