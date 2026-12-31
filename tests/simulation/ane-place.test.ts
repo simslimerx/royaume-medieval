@@ -172,6 +172,33 @@ describe('l’âne et les tas', () => {
     for (const s of tasDe(e)) for (const x of [c, e.simulation!.attelage!.betes[0]!]) expect(Math.hypot(s.x - x.x, s.y - x.y)).toBeGreaterThan(1.2);
     expect(Math.hypot(c.x - p(24.5, 0).x, c.y - p(0, 28.6).y)).toBeLessThan(9);
   });
+  it('un tas posé sur elle pendant qu’elle attend : elle part dès la minute suivante', () => {
+    const { e: e0, p } = transport(1, false);
+    const la = p(20, 28);
+    const a = e0.simulation!.attelage!;
+    const e = avecSim(e0, { attelage: { ...a, betes: a.betes.map((b) => ({ ...b, ...la, piquet: la })) }, personnes: e0.simulation!.personnes.map((q) => ({ ...q, autonome: false })) });
+    const calme = S.avancer(e, 1 / 60).simulation!.attelage!.betes[0]!;
+    expect(calme).toMatchObject(la);
+    expect(calme.va).toBeUndefined();
+    let x = S.avancer(donner(e, 'bois', 20, la), 1 / 60);
+    expect(x.simulation!.attelage!.betes[0]!.va).toBeDefined();
+    for (let i = 0; i < 15; i++) x = S.avancer(x, 1 / 60);
+    expect(placeDeBete(ouvrir(x), x.simulation!.attelage!.betes[0]!, a.betes[0]!.id)).toBe(true);
+  });
+  it('lâchée loin de lui pendant qu’il est dans une maison : on ne la pose pas dedans', () => {
+    const { e: e0, p } = transport(1, false);
+    const e1 = batiTout(batirPiece(e0, { x: Math.floor(p(18, 26).x), y: Math.floor(p(18, 26).y) }, { x: Math.floor(p(23, 31).x), y: Math.floor(p(23, 31).y) }));
+    const lui = { x: Math.floor(p(20, 28).x) + 0.5, y: Math.floor(p(20, 28).y) + 0.5 };
+    expect(M.lieuSous(e1, lui)).toBe('dedans');
+    const a = e1.simulation!.attelage!;
+    // À l'araire, trop loin de lui pour rester où elle est.
+    const e = avecSim(e1, { attelage: { ...a, betes: a.betes.map((b) => ({ ...b, ...p(5, 28), meneur: 'joueur' })) }, personnes: e1.simulation!.personnes.map((q) => (q.id === 'joueur' ? { ...q, ...lui, chemin: [], mene: { bete: a.betes[0]!.id, avec: 'araire' } } : q)) });
+    const m = ouvrir(e);
+    detacher(m, m.sim.personnes.find((q) => q.id === 'joueur')!);
+    const b = m.sim.attelage!.betes[0]!;
+    expect(M.lieuSous(e1, b)).not.toBe('dedans');
+    expect(Math.hypot(b.x - lui.x, b.y - lui.y)).toBeLessThan(12);
+  });
   it('sur du sol libre, elle ne bouge pas d’un pas quand on la lâche', () => {
     const { e: e0, p } = transport(1);
     const la = p(20, 28);
