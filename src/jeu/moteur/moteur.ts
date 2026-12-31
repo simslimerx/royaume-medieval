@@ -1051,7 +1051,7 @@ export class MoteurGl implements MoteurJeu {
     const v = this.avant;
     const pareil =
       !!v && memeEtat(v.etat, etat) && memesBattants(v.etat, etat) && v.cx === c.cx && v.cy === c.cy && v.e === c.echelle &&
-      v.affichage.grille === a.grille && modeEtiquettes(v.affichage) === modeEtiquettes(a) && memesMarges(margesDe(v.affichage), margesDe(a)) && v.affichage.pasGrille === a.pasGrille && memesListes(v.affichage.toitsOuverts, a.toitsOuverts) && v.affichage.etage?.n === a.etage?.n && v.affichage.etage?.lieu === a.etage?.lieu && v.affichage.zonePeinte === a.zonePeinte && memesMarques(v.affichage.marques, a.marques);
+      v.affichage.grille === a.grille && modeEtiquettes(v.affichage) === modeEtiquettes(a) && memesMarges(margesDe(v.affichage), margesDe(a)) && v.affichage.pasGrille === a.pasGrille && memesListes(v.affichage.toitsOuverts, a.toitsOuverts) && v.affichage.etage?.n === a.etage?.n && v.affichage.etage?.lieu === a.etage?.lieu && v.affichage.zonePeinte === a.zonePeinte && v.affichage.zonesDeTous === a.zonesDeTous && memesMarques(v.affichage.marques, a.marques);
     if (this.heureDesVolets(etat, t)) this.aRefaire = true;
     this.avant = { etat, cx: c.cx, cy: c.cy, e: c.echelle, affichage: { ...a } };
     if (!pareil || this.retaille || this.fondu) this.activite = t;
@@ -5255,6 +5255,7 @@ coller(f, ORIGINE, 1, 0, { x0: (e.pied - 0.8) * k, y0: (e.sommet + e.mesure.h + 
       }
       const chez = this.fanion !== null && (!monde || monde.loin < 0.5) ? etat.maisons.find((m) => m.id === this.fanion) : undefined;
       if (chez) peindreFanion(g, versPx(faiteDe(chez, () => this.toitMonde(chez))), hauteurFanion(this.cam.echelle) * k, versRvb(env.ambiance), couleursDuFanion(etat));
+      for (const z of affichage.zonesDeTous ?? []) peindreZone(g, z, this.zone, versPx, k);
       if (affichage.zonePeinte) peindreZone(g, affichage.zonePeinte, this.zone, versPx, k);
     }
     // Les poignées passent toujours devant les traits.

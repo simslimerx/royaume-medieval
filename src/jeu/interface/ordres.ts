@@ -16,7 +16,8 @@ export function creerOrdres(s: Session): { element: HTMLElement; rafraichir(): v
     if (qui && s.recolte.appliquer(ordonner(s.partie.etat, ID_JOUEUR, { genre: 'prevenir', personneId: qui }))) s.avis('Ton personnage va le lui dire.');
   }, 'Aller le lui dire');
   const finir = bouton('', () => s.dictee.quitter(), 'C’est tout');
-  const element = h('div', 'dictee', texte, peindre, effacer, vider, choisir, prevenir, finir);
+  const legende = h('div', 'legende-zones');
+  const element = h('div', 'dictee', texte, legende, peindre, effacer, vider, choisir, prevenir, finir);
   return {
     element,
     rafraichir() {
@@ -30,7 +31,9 @@ export function creerOrdres(s: Session): { element: HTMLElement; rafraichir(): v
       vider.disabled = effacer.disabled = !s.dictee.cases?.acceptees.length;
       choisir.disabled = e.genre === 'zone' && !e.zone;
       prevenir.hidden = !s.dictee.attend;
-      finir.textContent = e.genre === 'zone' ? 'Annuler' : 'C’est tout';
+      legende.hidden = e.genre !== 'carte';
+      legende.replaceChildren(...s.dictee.legende.map((g) => { const p = h('i', ''); p.style.background = g.couleur; return h('span', '', p, g.nom); }));
+      finir.textContent = e.genre === 'zone' ? 'Annuler' : e.genre === 'carte' ? 'Fermer' : 'C’est tout';
     },
   };
 }

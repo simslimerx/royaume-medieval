@@ -269,6 +269,10 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
           rendre(z);
         });
       },
+      zones() {
+        fermerRoyaume();
+        s.dictee.voirLesZones(() => ouvrirRoyaume('Gens'));
+      },
       poser(type) {
         fermerRoyaume();
         s.placer({ genre: 'exterieur', type, modele: 0 });

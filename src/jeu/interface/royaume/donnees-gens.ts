@@ -4,7 +4,7 @@ import type { Vec } from '../../../rendu/contrat';
 import type { Personne as Apparence } from '../../../rendu/personnages';
 import { PLAINTES } from '../../../simulation/donnees/embauche';
 import { auFeminin } from '../vivres';
-import { type Pastille, collecteSeul, sesTravaux, veutFabriquer, BABILLARD, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, type VueAvis, attrait, babillard, ceQuOnDoit, engager, estFait, gens, lireAuVillage, lireMal, nomDuLieu, pieces } from '../lectures';
+import { type ListeLaissee, type Pastille, collecteSeul, sesTravaux, veutFabriquer, BABILLARD, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, type VueAvis, attrait, babillard, ceQuOnDoit, engager, estFait, gens, lireAuVillage, lireMal, nomDuLieu, pieces } from '../lectures';
 import type { EtatJeu } from '../../contrat';
 import { nomDe, royaumeVivant } from './donnees';
 import { lieuDeTravail } from './donnees-lieux';
@@ -79,6 +79,8 @@ export interface VueGens {
   accueil?: { phrase: string; places: number };
   candidats: Candidat[];
   ouvriers: Ouvrier[];
+  /** Les listes de ceux qui sont partis. */
+  laissees: readonly ListeLaissee[];
   parJour: number;
   pieces: number;
   panneaux: Panneau[];
@@ -120,7 +122,7 @@ export function lireGens(etat: EtatJeu): VueGens | null {
   const panneaux = etat.exterieurs.filter((e) => e.type === BABILLARD.type);
   const moi = tous.find((g) => g.id === ID_JOUEUR);
   return {
-    ouvert: !!accueil, ...(accueil && { accueil: { phrase: accueil.phrase, places: accueil.places } }), candidats, ouvriers, parJour: ouvriers.reduce((s, x) => s + x.salaire, 0), pieces: Math.floor(pieces(etat)),
+    ouvert: !!accueil, ...(accueil && { accueil: { phrase: accueil.phrase, places: accueil.places } }), candidats, ouvriers, laissees: sim.listesLaissees ?? [], parJour: ouvriers.reduce((s, x) => s + x.salaire, 0), pieces: Math.floor(pieces(etat)),
     panneaux: panneaux.map((e, i): Panneau => ({ id: e.id, nom: panneaux.length > 1 ? `Babillard ${i + 1}` : 'Babillard', bati: estFait(etat, e.id), ...babillard(etat, e.id), ou: { x: e.x, y: e.y } })),
     maux: Object.fromEntries(tous.flatMap((g) => { const mal = g.statut === 'libre' ? null : lireMal(etat, g.id); return mal ? [[g.id, mal] as const] : []; })),
     ...(moi && { joueur: { x: moi.x, y: moi.y } }),

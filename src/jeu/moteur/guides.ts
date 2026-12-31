@@ -80,7 +80,7 @@ export function remplirForme(f: Plume, poly: readonly Vec[], c: Rvba): void {
 
 /** Cases peintes au doigt : dorées si elles rejoindront le terrain, bleutées si on les rend, rouges et hachurées si c'est refusé. */
 export function peindreZone(f: Plume, z: ZonePeinte, vue: Boite, versPx: (p: Vec) => Vec, k: number): void {
-  const pris = z.sens === 'ajout' ? OR : teinte('#9fc4d8', 1);
+  const pris = z.couleur ? teinte(z.couleur, 1) : z.sens === 'ajout' ? OR : teinte('#9fc4d8', 1);
   for (const [cases, c, refus] of [[z.acceptees, pris, false], [z.refusees, ROUGE, true]] as const) {
     if (!cases.length) continue;
     const { plages, contour } = zoneDe(cases);
@@ -88,7 +88,7 @@ export function peindreZone(f: Plume, z: ZonePeinte, vue: Boite, versPx: (p: Vec
       if (q.y > vue.y1 || q.y + 1 < vue.y0 || q.x0 > vue.x1 || q.x1 < vue.x0) continue;
       const a = versPx({ x: q.x0, y: q.y });
       const b = versPx({ x: q.x1, y: q.y + 1 });
-      for (const [forme, force] of refus ? ([[PLEIN, 0.24], [HACHURE, 0.7]] as const) : ([[PLEIN, 0.38]] as const)) {
+      for (const [forme, force] of refus ? ([[PLEIN, 0.24], [HACHURE, 0.7]] as const) : z.hachures ? ([[HACHURE, 0.75]] as const) : ([[PLEIN, 0.38]] as const)) {
         const p = (x: number, y: number): void => f.ajouter(x, y, 0, 0, forme, 0, 0, c[0], c[1], c[2], force);
         p(a.x, a.y); p(b.x, a.y); p(b.x, b.y);
         p(a.x, a.y); p(b.x, b.y); p(a.x, b.y);

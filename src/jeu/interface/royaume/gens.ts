@@ -1,6 +1,6 @@
 import { de } from '../../../economie/elision';
 import { nomDePage } from './rubriques';
-import { type ZoneDeTravail, NOM_QUALITE, OUTILS_VRAIS, donnerOutil, reglerQualite, nombreDeCases, sesOutils as lireSesOutils, travauxIci, BABILLARD, BOUQUETS, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, type VuePlaces, TRAVAUX_A_CONFIER, allerA, donnerConsignes, engager, lirePlaces, nommerIntendant, ordonner, payer, preparerAvis, rappelerBras, reglerAutonomie, reglerCollecte, reglerFabrication, reglerSalaire, renvoyer, retirerAvis } from '../lectures';
+import { donnerListeLaissee, type ZoneDeTravail, NOM_QUALITE, OUTILS_VRAIS, donnerOutil, reglerQualite, nombreDeCases, sesOutils as lireSesOutils, travauxIci, BABILLARD, BOUQUETS, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, type VuePlaces, TRAVAUX_A_CONFIER, allerA, donnerConsignes, engager, lirePlaces, nommerIntendant, ordonner, payer, preparerAvis, rappelerBras, reglerAutonomie, reglerCollecte, reglerFabrication, reglerSalaire, renvoyer, retirerAvis } from '../lectures';
 import { METIERS } from '../../../donnees/metiers';
 import type { EtatJeu } from '../../contrat';
 import { bouton, h, presser } from '../dom';
@@ -107,6 +107,9 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
       ...(v.parJour > v.pieces ? [std.ligne({ dessin: icone('commerce'), titre: 'Plus assez pour les salaires', sous: `${pluriel(v.parJour, 'pièce')} par jour, tu en as ${nombre(v.pieces)}`, mal: true })] : []),
       ...(!un ? [] : [std.ligne({ dessin: portrait('a-faire', un.id), titre: dehors.length > 1 ? `${dehors.length} ouvriers dorment dehors` : `${un.nom} dort dehors`, mal: true,
         sous: { court: dehors.length > 1 ? `Ils partiront dans ${pluriel(jours, 'jour')}` : partira(un), entier: dehors.length > 1 ? `Ils partiront dans ${pluriel(jours, 'jour')} au plus tôt. ${dehors.map((x) => x.nom).join(', ')}.` : un.plainte! }, boutons: [loger('a-faire/loger', 'Poser un lit ou une hutte')] })]),
+      // Parti : sa liste reste, et se donne à un autre.
+      ...v.laissees.flatMap((l) => [std.ligne({ titre: `${l.nom} n’est plus là : à qui sa liste ?`, sous: l.consignes.map((c, i) => (i ? enPhrase(direConsigne(c)) : direConsigne(c))).join(', puis '), mal: true }),
+        ...(o.peutAgir ? [h('div', 'puces-r laissee-std', ...v.ouvriers.map((x) => bout(`laissee/${l.id}/${x.id}`, 'puce-r', x.nom, () => void o.agir((s) => donnerListeLaissee(s, l.id, x.id), `${x.nom} reprend la liste ${de(l.nom)}, après la sienne.`))), bout(`laissee/${l.id}/oublier`, 'puce-r', 'Oublier', () => void o.agir((s) => donnerListeLaissee(s, l.id), 'Liste oubliée.')))] : [])]),
       ...v.ouvriers.filter((x) => x.souci && x.souci.raison !== 'sans_toit').flatMap((x) => {
         const paie = x.souci!.raison === 'impaye' && !x.proche && o.peutAgir ? lePayer(x, 'a-faire/payer') : null;
         return [std.ligne({ dessin: portrait('a-faire', x.id), titre: `${x.nom} ${SOUCIS[x.souci!.raison][1]}${x.femme && x.souci!.raison === 'impaye' ? 'e' : ''}`, mal: true,
@@ -217,7 +220,16 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
     const { accueil } = v;
     const engager = accueil && !v.candidats.length ? (accueil.places > 0 ? h('div', 'ligne-r', h('p', 'doux', insecables(accueil.phrase))) : std.ligne({ dessin: iconeRoyaume('engager'), titre: 'Engager quelqu’un', sous: { court: 'Il faut un lit de plus', entier: accueil.phrase }, boutons: [loger('poser-lit', 'Poser un lit de plus', true)] })) : null;
     const titre = v.parJour ? `Au travail : ${pluriel(v.parJour, 'pièce')} par jour` : 'Au travail';
-    if (!foule) return std.section(titre, [...lignes, ...(engager ? [engager] : [])]);
+    /** « Carte des zones », à droite du titre, dès qu'un employé a la sienne. */
+    const tete = (s: HTMLElement | null): HTMLElement | null => {
+      const h2 = s?.querySelector('h2');
+      if (!s || !h2 || !o.zones || !v.ouvriers.some((x) => x.consignes.some((c) => c.zone))) return s;
+      const ligneTitre = h('div', 'titre-zones');
+      h2.replaceWith(ligneTitre);
+      ligneTitre.append(h2, etroit(std.bouton({ texte: 'Carte des zones', cle: 'carte-zones', dit: 'Voir sur la carte les zones de tes employés', clair: true, faire: o.zones })));
+      return s;
+    };
+    if (!foule) return tete(std.section(titre, [...lignes, ...(engager ? [engager] : [])]));
     const la = new Set(devant);
     const metiers = new Map<string, Habitant[]>();
     for (const p of tous) if (!la.has(p)) { const nom = metierCommun(p.metier); metiers.set(nom, [...(metiers.get(nom) ?? []), p]); }
@@ -225,7 +237,7 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
     const cadre = std.rangees([...metiers].sort(([a], [b]) => a.localeCompare(b, 'fr')).map(([nom, l]) => ({ cle: `metier/${nom}`, titre: nom, droite: nombre(l.length), dAvance: l.some((p) => p.id === ouverte), dedans: () => l.flatMap(ligne) })));
     cadre.prepend(...lignes);
     if (engager) cadre.append(engager);
-    return h('section', '', h('h2', '', titre), cadre);
+    return tete(h('section', '', h('h2', '', titre), cadre));
   }
 
   // ── Le reste : le babillard, les passants
@@ -296,6 +308,8 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
         : h('section', '', h('h2', '', 'Ajouter'), o.zoner ? h('div', 'cadre-r', std.ligne({ titre: 'Peindre une zone', sous: { court: 'Puis choisir son travail', entier: 'Peins l’endroit sur la carte : seuls les travaux possibles là se proposent ensuite.' }, boutons: [std.bouton({ texte: 'Peindre', cle: 'zone-dabord', dit: `Peindre une zone pour ${x.nom}`, faire: dAbord })] })) : null,
           h('p', 'doux partout-dit', 'Ou partout :'), choix(BOUQUETS.filter((b) => !e.liste.some((c) => !c.zone && direTravaux(c.travaux) === direTravaux(b.travaux))).map((b) => bout(`plus/${b.id}`, 'puce-r', b.nom, () => ajouter(b.travaux))),
           () => TRAVAUX_A_CONFIER.filter((t) => !e.liste.some((c) => !c.zone && c.travaux.length === 1 && c.travaux[0] === t)).map((t) => bout(`seul/${t}`, 'puce-r', TRAVAUX[t].nom, () => ajouter([t]))), false)),
+      ...((autres) => (autres.length ? [h('div', 'copier-std', std.rangees([{ cle: 'copier-liste', titre: 'Copier une liste', dedans: () => autres.map((y) => std.ligne({ titre: `La liste ${de(y.nom)}`, sous: y.consignes.map((c, i) => (i ? enPhrase(direConsigne(c)) : direConsigne(c))).join(', puis '),
+        boutons: [std.bouton({ texte: 'Copier', cle: `copier/${y.id}`, dit: `Copier la liste ${de(y.nom)}, à la suite`, clair: true, faire: () => { std.plis.basculer('copier-liste'); aller({ ...e, liste: [...e.liste, ...y.consignes] }); } })] })) }]))] : []))(vue!.ouvriers.filter((y) => y.id !== x.id && y.consignes.length)),
     ], [
       std.section('Quand c’est fini', [segments('autonome', 'Quand rien de cela n’est à faire', [[true, x.femme ? 'Elle aide ailleurs' : 'Il aide ailleurs'], [false, x.femme ? 'Elle se repose' : 'Il se repose']], e.autonome, (a) => { e.autonome = a; }),
         caseDeLui(`collecter/${x.id}`, 'Collecter tout seul : branches, pierres, paille', x.collecte, (oui) => void o.agir((s) => reglerCollecte(s, x.id, oui), oui ? `${x.nom} ramassera dehors ce qui manque.` : `${x.nom} ne ramassera plus dehors.`)),

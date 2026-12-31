@@ -56,6 +56,8 @@ export interface Outils {
   readonly peutAgir: boolean;
   /** Absent : on ne peut pas choisir un coin sur la carte. */
   zoner?: Zoner;
+  /** Voir sur la carte les zones de tous ses employés. */
+  zones?(): void;
   /** Referme la page : la suite se passe sur la carte. */
   quitter(): void;
   /** Prend cet objet en main pour le poser sur la carte : la page se ferme. Absent : on ne pose rien d'ici. */

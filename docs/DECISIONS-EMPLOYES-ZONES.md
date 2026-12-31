@@ -66,3 +66,12 @@ Elle réunit : le sommaire par employé et ses couleurs ; Travaux (zone peinte, 
 - Un besoin manquant ralentit, ne tue jamais : essai « personne ne dépérit » sur 60 jours, zone mal peinte comprise.
 - Les stocks se comptent et se prennent par une seule porte, `cote.ts` : la propriété y passe, sans en ouvrir d'autre.
 - Mesurer le coût avant de lever la limite de 400 cases d'une zone commune.
+
+## OÙ EN EST LA CONSTRUCTION (branche `claude/essai-employes-zones`)
+
+- Étape 1 (débloquer) : construite. `production.ts` (`produit`, `chargeDe`), `outils-a-soi.ts`, `ses-travaux.ts`, `collecte.ts`.
+- Étape 2 (page Gens) : construite. Couleurs, Outils, copier une liste, `listes-laissees.ts`.
+- Étape 3 (zones de travail) : construite. `zone-peinte.ts`, `zone-de-travail.ts`, `dictee.ts` (peindre, carte des zones).
+- Étapes 4 à 6 : à brancher. Les règles pures existent (`zones.ts`, `zones-formes.ts`, `rachat.ts`, `replanter.ts`).
+- Proposé, pas encore confirmé par lui : ses employés laissent toujours au joueur un outil de chaque sorte.
+- À la toute fin, une seule fois : refaire les empreintes (`*-identite.test.ts`, `socle-chapitre-4`, `chapitre-4-allume`), après avoir prouvé que seules les règles voulues les changent.

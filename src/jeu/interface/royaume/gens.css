@@ -163,3 +163,8 @@ button.choisi-std { box-shadow: inset 0 0 0 2px var(--encre); }
 .std-r:where(.gens-r) .neuve-std { padding: 10px; }
 .neuve-std > .doux { margin: 0 0 6px; font-size: 13.5px; }
 .std-r:where(.gens-r) .neuve-std .partout-std { justify-content: flex-start; gap: 8px; padding: 10px 0 0; }
+
+/* ── La carte des zones, et la liste d'un parti ────────── */
+.titre-zones { margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.std-r:where(.gens-r) .laissee-std { padding: 0 0 8px; }
+.copier-std { margin-top: 12px; }

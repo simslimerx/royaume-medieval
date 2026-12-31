@@ -34,6 +34,8 @@ export const PLAINTES = {
 export const FEUILLE = { clouer: 0.1, lire: 0.1 };
 /** Rond d'un ordre permanent, tracé au doigt (m). */
 export const ZONE = { min: 5, max: 60 };
+/** Listes gardées de ceux qui sont partis, au plus. */
+export const LISTES_LAISSEES = 5;
 /** Zone peinte pour un travail : cases au plus (m²). */
 export const ZONE_PEINTE = { max: 6000 };
 /** Avis au plus sur un panneau. */

@@ -142,6 +142,8 @@ export interface Ordre {
   attend?: number;
 }
 
+/** Ce qu'un employé parti avait à faire chaque jour. */
+export interface ListeLaissee { id: string; nom: string; consignes: readonly Consigne[]; /** Pas de son départ. */ depuis: number }
 /**
  * Où un travail se fait : un rond, ou, peinte au doigt, les cases de `cases` (`zone-peinte.ts`) ; le rond est alors celui qui les contient toutes.
  * Une rangée par ligne : [y, début, fin, début, fin…], fins exclues, du haut vers le bas.
@@ -925,6 +927,8 @@ export interface Simulation {
   rangeSeul?: false;
   /** Le personnage du joueur ne prend plus de lui-même le travail qui attend : champs, chantiers, coupes (`reglerTravailAuto`). Absent : il le prend. */
   travailSeul?: false;
+  /** Les listes de travaux de ceux qui sont partis, à donner à un autre (`listes-laissees.ts`). Absent : aucune. */
+  listesLaissees?: readonly ListeLaissee[];
   /** Ceux de ses gens qui ne vont pas, d'eux-mêmes, ramasser dehors le bois mort, les pierres et la paille qui manquent (`collecte.ts`). Absent : tous y vont. */
   collecte?: { readonly non: readonly string[] };
   /** Qui fabrique ce qui manque aux entrepôts sans qu'on le lui ait confié (`reglerFabrication`) : le personnage du joueur s'il l'a coché, et ceux de ses gens que nomme `oui`. Absent : personne. Un travail de la liste de quelqu'un n'en dépend pas (`chargeDe`). */

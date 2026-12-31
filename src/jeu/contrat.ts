@@ -279,6 +279,9 @@ export interface ZonePeinte {
   /** Cases de 1 m, par leur coin haut-gauche. */
   acceptees: readonly { x: number; y: number }[];
   refusees: readonly { x: number; y: number }[];
+  /** Une couleur à elle (`#rrggbb`), et ses hachures, pour qu'on voie deux zones qui se chevauchent. */
+  couleur?: string;
+  hachures?: boolean;
 }
 
 /** Tout ce qui s'affiche sans faire partie de l'état sauvegardé. */
@@ -310,6 +313,8 @@ export interface Affichage {
   ciel?: 'completes' | 'legeres' | 'coupees';
   /** Partie sur la carte : cases en cours de peinture au doigt, à ajouter au terrain ou à rendre (voir `devisTerrain`). */
   zonePeinte?: ZonePeinte;
+  /** La carte des zones : celles de tous ses employés, une couleur chacun. La même liste tant qu'elle n'a pas changé. */
+  zonesDeTous?: readonly ZonePeinte[];
 }
 
 /** Le moteur de rendu du jeu. Créé une fois par canvas. */

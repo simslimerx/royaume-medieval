@@ -1,3 +1,4 @@
+import { laisserSaListe } from './listes-laissees';
 import { metierCherche, trouve } from './avis';
 import { JOURS_ANNEE } from '../carte/contrat';
 import type { EtatJeu } from '../jeu/contrat';
@@ -183,6 +184,7 @@ export function embaucher(m: Monde, p: Personne, salaire: number): string | null
 }
 /** Quitte la solde du joueur : rend ce qu'il porte et ce qu'on lui avait confié, et prend la route. */
 export function sEnAller(m: Monde, p: Personne, motif: string): Personne {
+  laisserSaListe(m, p);
   for (const t of m.sim.taches.filter((x) => x.pour === p.id)) remplacer(m.sim.taches, reserver(t, undefined));
   for (const [r, q] of entrees(p.porte)) poserASol(m, r, q, p.x, p.y);
   // Les habits et les bijoux que tu lui avais donnés sont à toi.

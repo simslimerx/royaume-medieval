@@ -313,6 +313,10 @@
 .dictee { pointer-events: auto; display: flex; flex-wrap: wrap; gap: 6px 10px; padding: 8px 8px 8px 14px; border: 1px solid var(--trait); border-radius: 14px; background: var(--carte); font-size: 14px; line-height: 1.25; width: min(380px, calc(100vw - 24px)); }
 .dictee[hidden] { display: none; }
 .dictee > span { flex: 1 0 100%; }
+.legende-zones { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 4px 12px; font-weight: 600; }
+.legende-zones[hidden] { display: none; }
+.legende-zones span { display: inline-flex; align-items: center; gap: 6px; }
+.legende-zones i { width: 16px; height: 16px; border: 1.5px solid var(--encre); border-radius: 4px; }
 .dictee > button { flex: 1; min-height: 44px; padding: 0 14px; border-radius: 10px; font-weight: 600; }
 .dictee > button:not(.principal) { border: 1px solid var(--trait); }
 .dictee > button[hidden] { display: none; }
