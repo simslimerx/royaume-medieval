@@ -1,0 +1,53 @@
+# Les employés s'organisent, et chacun ses affaires
+
+Décisions du créateur, 31 décembre. Tout va au CHAPITRE 6 et part en ligne d'un seul bloc (« J'aime mieux tout envoyer d'un seul bloc pour le chapitre 6 »). Les phrases entre « » sont les siennes, dictées. « Proposé » : dit devant lui, pas confirmé mot à mot.
+
+Maquettes (privées, à lui) : « Les travaux des employés » et « Les zones et les affaires de chacun ». Rien n'est branché dans le jeu pour l'instant.
+
+## Le travail des employés
+
+- **Sans liste, seulement les travaux simples** : aider aux champs, « aller chercher les roches, les branches mortes à terre, ramasser du foin aussi ». « Transformer des ressources, couper des arbres, ça, je ne veux pas. » Remplace la décision du 29 décembre (les ouvriers fabriquent tout seuls). Proposé : aussi ranger, garnir le feu, puiser, aider aux chantiers, se tailler un outil de bois.
+- **La liste numérotée d'aujourd'hui reste** (Gens, fiche, Travaux). On y ajoute scier, cuisiner, forger, les ateliers et fours, remplir les coffres.
+- **La zone d'abord, la tâche ensuite** : on peint, et seules les tâches possibles à cet endroit paraissent. Remplace le cercle « Coin ». « Partout » reste possible.
+- **Une zone de travail = un employé et une seule tâche.** Il peut en avoir plusieurs. Un autre peut peindre le même endroit ; il a alors la sienne. Les autres employés ne la voient pas, sauf sur la carte des zones.
+- **Le bois** : quelqu'un coupe jusqu'à ce qu'il y en ait assez ; il sert d'abord au feu, aux chantiers et aux 10 bûches gardées des réserves communes ; le reste se scie. Personne pour scier : un avertissement, personne ne le fait à sa place. Bloqué, on passe à la tâche suivante.
+- **Par employé, oui ou non** : « Collecter tout seul » (oui au départ, proposé) et « Produire tout seul » (non au départ).
+- **Couleurs** : vert, en ce moment ; bleu, attend son tour ; jaune, bloqué pour un temps ; rouge, impossible ; gris, assez ou l'hiver. Sans icône. La phrase est toujours écrite à côté.
+- **Page Gens** : un sommaire par employé, réduit à l'ouverture, qui s'agrandit. Travaux en menu déroulant (version A).
+- **Alerte** seulement si personne ne peut régler le problème ; le mot est au-dessus de la personne.
+- **Absent** : ses tâches l'attendent, alerte après une journée. **Parti** : sa liste reste et se donne à un autre. **Copier une liste** : la copie est à part. **L'hiver** : les champs en pause, sans alerte.
+- **Carte des zones** : une couleur par employé, hachures aux chevauchements.
+- **Le personnage du joueur est à part** : « Deux choses différentes. »
+- **Anciennes parties** : « Tout le monde tout de suite », avec un message clair à l'ouverture.
+
+## Les outils
+
+- Chacun garde le sien et ne le prête pas. S'il lui en manque un, il le taille en bois : deux bûches, même parmi les 10 gardées ; s'il n'y en a pas, il part en ramasser. Un outil à la fois.
+- « Je la donne moi-même ou je peux définir quel rang chaque employé peut avoir » : la qualité permise se règle par employé, bois seulement au départ ; le joueur peut aussi donner un outil précis.
+- L'alerte « il faut mieux que du bois » attend qu'un travail exige vraiment du fer.
+
+## Le transporteur
+
+Il remplit les coffres d'un atelier ; l'artisan prend d'abord dans les siens. Les commandes des gens au forgeron sont reportées (« On va attendre pour cette partie-là »).
+
+## À qui sont les choses
+
+Règles pures : `src/simulation/zones.ts`. Tiroir Construire, Zones, version A : choisir la sorte, peindre, puis associer la personne ou le prix. Toutes les zones se peignent au doigt.
+
+- **Hors de toute zone** : au joueur seul. **Exception** : bois mort, foin et petites pierres par terre sont à tout le monde, partout.
+- **Commune** : ateliers, outils et coffres pour ses employés. Une famille ne s'y sert qu'en dernier recours, quand elle n'a plus rien.
+- **Personnelle** : à une personne, sans loyer. Le joueur peut tout y faire.
+- **Louée** : le joueur y va et change les murs, mais ne touche ni aux affaires ni aux meubles du locataire. Remplace la décision du 26 décembre (propriétaire = tout modifier).
+- **Vendue** : le joueur s'y promène, sans entrer dans le bâtiment ni rien y faire, sauf la racheter : le jeu conseille un prix, il offre, la famille accepte ou refuse.
+- **Hiérarchie** : vendue, louée, personnelle, commune. On ne peint pas sur une terre prise. On peut toujours traverser dehors ; les murs se contournent.
+- **À louer, à vendre** : une famille se présente, il accepte ou refuse. Tant que personne ne l'a prise, la terre est à lui (proposé). Les familles adaptent leur maison à la forme peinte.
+- **Nouvelle partie** : tout le terrain est commun ; la première maison en sort et devient à lui ; le terrain ajouté ensuite est à définir.
+- **Ancienne partie** : tout le terrain actuel devient commun, sa maison comprise.
+- **Fiche d'une famille** : « Repas pris au commun » et « Valeur de tout ce qui est pris ».
+
+## Garde-fous
+
+- Un besoin manquant ralentit, ne tue jamais : essai « personne ne dépérit » sur 60 jours, zone mal peinte comprise.
+- Les stocks se comptent et se prennent par une seule porte, `cote.ts` : la propriété y passe, sans en ouvrir d'autre.
+- Mesurer le coût avant de lever la limite de 400 cases d'une zone commune.
+- À lui demander : terre louée où la famille a bâti elle-même sa maison, qui change les murs ?
