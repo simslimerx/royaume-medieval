@@ -217,6 +217,12 @@ describe('le refus est net', () => {
       expect(refusDeTenue(ouvrir(vetir(x, habit)), voisin)).toBeNull();
       expect(refusDeTenue(ouvrir(donner(x, habit, 1, { x: x.simulation!.personnes[0]!.x, y: x.simulation!.personnes[0]!.y })), voisin)).toMatch(/ : tu en as un en réserve\.$/);
     }
+    // Un habit au-dessus convient aussi : le meilleur est nommé ; un cran trop bas ne compte pas.
+    const jeune = auCran(auRang(e, 2, 7), 1);
+    const dit = (...l: IdHabit[]): string => { const { x, y } = jeune.simulation!.personnes[0]!; return refusDeTenue(ouvrir(l.reduce((a, h) => donner(a, h, 1, { x, y }), jeune)), { id: 'x', nom: 'Le voisin', attend: 4, rang: 4 })!.split('. ')[1]!; };
+    expect(dit('beaux_habits')).toBe('Mets au moins un habit de gens de métier : tu as un habit de bourgeois en réserve.');
+    expect(dit('habits_metier', 'habits_cour', 'beaux_habits')).toBe('Mets au moins un habit de gens de métier : tu as un habit de haute noblesse en réserve.');
+    expect(dit('habits_paysan', 'habits_chauds')).toBe('Mets au moins un habit de gens de métier : tu pourras en coudre un au niveau 8.');
     const de = (a: number, b: number): number[] => Array.from({ length: b - a + 1 }, (_, i) => a + i);
     expect(trous).toEqual({ 4: [7], 5: de(7, 12), 6: de(7, 17) });
   });
@@ -366,6 +372,14 @@ describe('ce qui se lit', () => {
         expect(l.remede!.endsWith(`au niveau ${des}.`), `niveau ${niveau}`).toBe(niveau < des);
       }
     }
+    // Le seigneur attend l'habit de ton rang : deux crans plus bas il refuse, là où tes égaux font seulement payer plus cher.
+    const chezLui = (rang: number, niveau: number, cran: number) => { const x = auCran(auRang(e, rang, niveau), cran); const w = S.lirePlaces(x, S.ID_JOUEUR)!; expect(w.seigneur!.accueil === 'refus').toBe(!!refusDeTenue(ouvrir(x), leSeigneur(ouvrir(x)))); return [w.seigneur!.cran, w.seigneur!.accueil, w.accueil![rang - 1]!.accueil, w.seigneur!.remede]; };
+    expect(chezLui(3, 11, 3)).toEqual([3, 'bien', 'bien', undefined]);
+    expect(chezLui(3, 11, 2)).toEqual([3, 'cher', 'cher', undefined]);
+    expect(chezLui(3, 11, 1)).toEqual([3, 'refus', 'cher', 'Mets au moins un habit de paysan libre, à coudre à la table de couture.']);
+    expect(chezLui(6, 26, 0)).toEqual([6, 'cher', 'cher', undefined]);
+    // Il ne demande jamais un habit que l'on ne sait pas encore coudre.
+    for (let niveau = 1; niveau <= 30; niveau++) expect(chezLui(Math.ceil(niveau / 5), niveau, 0)[3] ?? '').not.toMatch(/au niveau/);
     const v = S.lirePlaces(auCran(e, 4), S.ID_JOUEUR)!;
     expect([v.recu, v.accueil!.map((x) => x.nom), v.accueil!.map((x) => x.prix)]).toEqual(['Reçu partout, jusque chez les bourgeois.', S.RANGS.map((r) => r.nom), [0, 0, 0, 0, 0.05, 0.1]]);
     const elle = S.lirePlaces(maries(unFoyer()), ALIX)!;

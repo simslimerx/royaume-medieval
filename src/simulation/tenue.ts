@@ -2,7 +2,7 @@ import { RESSOURCES, type IdRessource } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
 import type { Alerte } from './alertes';
 import { ID_JOUEUR } from './donnees/depart';
-import { CHEZ_LE_CRAN, HABITS, HABIT_DU_CRAN, IDS_PORTABLES, type IdHabit, type IdPorte, JAMAIS_REFUSE, PLACES, PORTABLES, type Place, TENUE } from './donnees/habits';
+import { CHEZ_LE_CRAN, HABITS, HABIT_DU_CRAN, IDS_HABITS, IDS_PORTABLES, type IdHabit, type IdPorte, JAMAIS_REFUSE, PLACES, PORTABLES, type Place, TENUE } from './donnees/habits';
 import { villageDe } from './familles-compte';
 import type { Famille } from './familles-etat';
 import { degreDe, valeurMaison } from './familles-maisons';
@@ -63,12 +63,13 @@ export const malusDe = (m: Sim, r: Regard | null): number => TENUE.prix[Math.min
 const EN_PEU_DE_MOTS = (cran: number): string => HABITS[HABIT_DU_CRAN[cran - 1]!].un;
 /** Personne ne refuse avant le niveau `TENUE.des`, où l'on pose une table de couture. Ensuite chacun demande l'habit de son rang, même celui que l'on ne sait pas encore coudre (décision du créateur) : le refus peut durer, et dit jusqu'à quand. */
 const peutCoudre = (m: Sim): boolean => !!m.sim.fours && (!m.sim.richesse || m.sim.richesse.niveau >= TENUE.des);
-/** Le moins que l'on puisse mettre pour être reçu, et comment l'avoir : déjà en réserve, à coudre, ou à partir de quel niveau. Le marchand n'en vend aucun. */
+/** Le moins que l'on puisse mettre pour être reçu, et comment l'avoir : déjà en réserve (le meilleur qui convient, même au-dessus), à coudre, ou à partir de quel niveau. Le marchand n'en vend aucun. */
 function direRemede(m: Sim, r: Regard): string {
   const habit = HABIT_DU_CRAN[r.attend - TENUE.refus]!;
   const niveau = NIVEAUX_OBJETS.habit[habit]!.niveau - AVANCE.permis;
   const tard = !!m.sim.richesse && m.sim.richesse.niveau < niveau;
-  return `Mets au moins ${HABITS[habit].un}${enReserve(m, habit, ID_JOUEUR) > 0 ? ' : tu en as un en réserve' : tard ? ` : tu pourras en coudre un au niveau ${niveau}` : ', à coudre à la table de couture'}.`;
+  const la = IDS_HABITS.filter((h) => HABITS[h].cran >= HABITS[habit].cran && enReserve(m, h, ID_JOUEUR) > 0).sort((a, b) => HABITS[b].cran - HABITS[a].cran)[0];
+  return `Mets au moins ${HABITS[habit].un}${la ? ` : tu ${la === habit ? 'en as un' : `as ${HABITS[la].un}`} en réserve` : tard ? ` : tu pourras en coudre un au niveau ${niveau}` : ', à coudre à la table de couture'}.`;
 }
 /** Pourquoi il ne te reçoit pas, et quoi mettre ; null : il te reçoit. */
 export function refusDeTenue(m: Sim, r: Regard | null): string | null {
@@ -133,9 +134,16 @@ export interface VuePlaces {
   /** « Reçu partout, jusque chez les bourgeois. » Le personnage seul, et si la règle existe dans ce pays. */
   recu?: string;
   accueil?: readonly VueAccueil[];
+  /** Le seigneur, à part : il attend l'habit de TON rang, et refuse deux crans plus bas, là où tes égaux te reçoivent encore. */
+  seigneur?: VueAccueil;
 }
 /** Un bijou ne compte pour l'estime que sur le personnage du joueur. */
 const enObjet = (o: IdPorte, id: string): ObjetPorte => { const { un, froid, estime: e } = PORTABLES[o]; const estime = estBijou(o) && id !== ID_JOUEUR ? 0 : e; return { objet: o, nom: un.charAt(0).toUpperCase() + un.slice(1), froid, estime }; };
+function enAccueil(m: Sim, r: Regard): VueAccueil {
+  const prix = malusDe(m, r);
+  const refus = !!refusDeTenue(m, r);
+  return { cran: r.attend, nom: r.nom, accueil: refus ? 'refus' : prix ? 'cher' : 'bien', prix, ...(refus && { remede: direRemede(m, r) }) };
+}
 /** Tout ce qu'il faut à l'écran pour habiller quelqu'un de chez toi. Null : ce n'est pas l'un des tiens. */
 export function vuePlaces(m: Sim, id: string): VuePlaces | null {
   if (!m.sim.roles || !m.sim.personnes.some((p) => p.id === id && p.statut !== 'libre')) return null;
@@ -147,12 +155,7 @@ export function vuePlaces(m: Sim, id: string): VuePlaces | null {
   const recu = id === ID_JOUEUR ? direOu(m, cranDe(m, id)) : null;
   return {
     id, places, froid: 1 - mis.reduce((n, x) => n * (1 - x.froid), 1), estime: mis.reduce((n, x) => n + x.estime, 0),
-    ...(recu && { recu, accueil: RANGS.map(({ rang: cran, nom }): VueAccueil => {
-      const r: Regard = { id: '', nom: '', attend: cran, rang: cran };
-      const prix = malusDe(m, r);
-      const refus = !!refusDeTenue(m, r);
-      return { cran, nom, accueil: refus ? 'refus' : prix ? 'cher' : 'bien', prix, ...(refus && { remede: direRemede(m, r) }) };
-    }) }),
+    ...(recu && { recu, accueil: RANGS.map(({ rang, nom }) => enAccueil(m, { id: '', nom, attend: rang, rang })), seigneur: enAccueil(m, leSeigneur(m)) }),
   };
 }
 
