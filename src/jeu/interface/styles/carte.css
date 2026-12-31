@@ -156,9 +156,9 @@
 .cases-crans .long, .cases-crans .long small { font-size: 10.5px; letter-spacing: -0.02em; }
 .cases-crans em { font-size: 11px; font-style: normal; line-height: 1; color: var(--encre-douce); }
 .cases-crans .jauge-recolte { width: 82%; height: 4px; margin: 1px 0 0; }
-.cases-crans > .manque { border-color: var(--accent); }
-.cases-crans > .manque :is(b, small) { color: var(--accent); }
-.cases-crans > .manque .jauge-recolte i { background: var(--accent); }
+.cases-crans > .manque { border-color: var(--manque); }
+.cases-crans > .manque b { color: var(--manque); }
+.cases-crans > .manque .jauge-recolte i { background: var(--manque); }
 .cases-crans.serre { grid-auto-rows: 34px; }
 .cases-crans.serre > span { flex-direction: row; }
 .cases-crans.serre canvas { width: 18px; height: 18px; }
@@ -222,13 +222,12 @@
 .tete-crans > p > span { font-size: 11px; line-height: 13px; color: var(--encre-douce); }
 .tete-crans > p > span.plie { white-space: normal; }
 .tete-crans > p > span:empty { display: none; }
-/* Les matériaux d'un chantier : vert sur place, orange à apporter, rouge introuvable. */
+/* Les matériaux d'un chantier : vert sur place, orange à apporter, rouge s'il en manque. */
 .info-fiche.info-fiche > b.bon { color: #3f6a26; }
 .info-fiche.info-fiche > b.attente { color: #96560a; }
-.info-fiche.info-fiche > b.manque { color: #b3261e; }
+.info-fiche.info-fiche > b.manque { color: var(--manque); }
 :root[data-moment='nuit'] .info-fiche.info-fiche > b.bon { color: #a9c67c; }
 :root[data-moment='nuit'] .info-fiche.info-fiche > b.attente { color: #e5aa55; }
-:root[data-moment='nuit'] .info-fiche.info-fiche > b.manque { color: #f0897a; }
 .cran { position: relative; display: flex; align-items: center; box-sizing: border-box; }
 /* Ce que l'on apporte dans sa caravane. */
 .charge { grid-column: 1 / -1; padding: 8px 10px; border: 1px solid var(--trait); border-radius: 12px; background: var(--carte); pointer-events: auto; }
@@ -252,7 +251,7 @@
 /* « Ce que je fais » : sous la pastille du personnage, dans le style du petit menu. */
 .carte-file { position: absolute; z-index: 3; left: calc(6px + env(safe-area-inset-left)); top: calc(94px + env(safe-area-inset-top)); display: flex; flex-direction: column; width: 236px; max-width: calc(100% - 12px); max-height: calc(100% - var(--bas, 68px) - 106px); border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); box-shadow: 0 4px 14px rgb(20 10 8 / 0.42); overflow: hidden; }
 .carte-file[hidden] { display: none; }
-.carte-file > .fermer { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 44px; height: 48px; }
+.carte-file > .fermer { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: 44px; height: 44px; padding-bottom: 4px; box-sizing: border-box; }
 .carte-file > .fermer .icone { width: 17px; height: 17px; }
 .tete-bulle { flex: none; border-bottom: 1px solid var(--trait); }
 .moment-bulle { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 48px; padding: 6px 44px 6px 10px; box-sizing: border-box; background: color-mix(in srgb, var(--accent) 12%, transparent); text-align: left; }
@@ -262,6 +261,12 @@
 .mots-bulle { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .mots-bulle > b { display: block; font-size: 14px; font-weight: 600; line-height: 1.25; }
 .moment-bulle .mots-bulle > b { font: 700 15.5px/1.2 var(--serif); color: var(--titre); }
+/* Sur la carte, l'en-tête est serré (choix du créateur) : 40 pixels, un peu plus si l'explication prend deux lignes. Dans Royaume, il garde sa hauteur. */
+.carte-file .moment-bulle { gap: 7px; min-height: 40px; padding: 3px 34px 3px 9px; }
+.carte-file .moment-bulle .mots-bulle > b { font-size: 15px; line-height: 1.15; }
+.carte-file .moment-bulle .mots-bulle > em { line-height: 1.18; letter-spacing: -0.02em; }
+/* Très petit téléphone couché : deux lignes d'explication y tiennent sans défiler. */
+@media (orientation: landscape) and (max-height: 340px) { .carte-file .moment-bulle { padding-block: 0; } .carte-file .moment-bulle .mots-bulle > em { line-height: 1.05; } }
 .mots-bulle > em { display: block; font-size: 12.5px; font-style: normal; line-height: 1.25; color: var(--encre-douce); }
 .mots-bulle > em.manque { color: var(--accent); }
 .part-bulle { display: flex; align-items: center; gap: 8px; margin-top: 2px; font-size: 12.5px; line-height: 16px; font-variant-numeric: tabular-nums; }

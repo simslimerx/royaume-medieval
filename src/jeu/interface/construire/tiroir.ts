@@ -34,7 +34,7 @@ import './construire.css';
 
 const ICONES: Readonly<Record<IdSection, () => SVGElement>> = {
   recents: () => icone('heure'), maison: () => icone('maison'), zones: () => icone('zone'), dormir: () => icone('meubler'), manger: () => iconeRoyaume('repas'), ranger: () => icone('reserve'), cuisiner: () => iconeRoyaume('chaleur'),
-  travailler: () => icone('marteau'), etablis: () => icone('etabli'), decorer: () => icone('vase'), abris: () => icone('abri'), ateliers: () => icone('atelier'), champs: () => icone('ble'), arbres: () => icone('jardin'), vegetation: () => icone('fleur'), clotures: () => icone('enclos'),
+  travailler: () => icone('marteau'), etablis: () => icone('etabli'), decorer: () => icone('vase'), ateliers: () => icone('atelier'), champs: () => icone('ble'), arbres: () => icone('jardin'), vegetation: () => icone('fleur'), clotures: () => icone('enclos'),
   village: () => icone('lieux'), terrain: () => icone('terrain'),
 };
 /** Relire ce qui presse demande de regarder tout le royaume : pas à chaque image (ms). */

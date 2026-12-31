@@ -70,7 +70,7 @@ return std.page('maisons-r', std.aFaire(lignes), std.colonnes([std.section('Mais
 - `aFaire(lignes)` : fermée en arrivant ; `aFaire(lignes, true)` : ouverte (« Aujourd'hui » seulement). La page donne aussi `presse(etat)`, le nombre de ces lignes : c'est le point rouge de la bulle.
 - `rangees([{ cle, titre, droite, dAvance, dedans }])` : une ou plusieurs rangées repliables dans un cadre. `dedans` n'est appelé qu'ouverte.
 - `cases('groupe', [{ cle, dit, dessin, gros, petit, … }])` : petites cases, trois par rangée, six sur grand écran. `faire` : le toucher agit ; `detail` : il ouvre dessous, une seule à la fois ; ni l'un ni l'autre : elle ne se touche pas.
-- Ce qui manque se dit d'une seule façon : « 9 / 21 » et une barre rouge. Dans une case : `quantite: { a: 9, faut: 21 }` à la place de `gros` (à quatre chiffres, le texte rapetisse tout seul ; la case ne s'élargit jamais), `dit: direQuantite('Planches', q)`, et `detail` qui commence par `std.manque(q, 'Pour tes chantiers', [voir])`. Au bout d'une ligne : `std.quantite('Clous', q)` dans `boutons`. Rien ne manque : le même appel montre le nombre seul. `faut` est ce qu'il faut en tout, pas ce qui manque. Les phrases de « À faire » restent des phrases.
+- Ce qui manque se dit d'une seule façon : « 9 / 21 » et une barre rouge. Dans une case : `quantite: { a: 9, faut: 21 }` à la place de `gros` (à quatre chiffres, le texte rapetisse tout seul ; la case ne s'élargit jamais), `dit: direQuantite('Planches', q)`, et `detail` qui commence par `std.manque(q, 'Pour tes chantiers', [voir])`. Au bout d'une ligne : `std.quantite('Clous', q)` dans `boutons`. Rien ne manque : le même appel montre le nombre seul. `faut` est ce qu'il faut en tout, pas ce qui manque. Les phrases de « À faire » restent des phrases. Pour un ouvrage, `classe: 'ouvrage-std'` : c'est ce que l'on a qui est rouge (`../construire/GUIDE.md`).
 - Une ligne sans titre : `phrase` (« Une lettre t’attend »), courte à l'écran et entière pour la voix si on lui donne `{ court, entier }`. Une rangée prend un `dessin` ; `rangees(l, classe, avant)` garde des lignes toujours visibles au-dessus (« Et 9 autres »).
 - `o.aller('Réserves', sujet?)` passe à une autre page de Royaume ; `o.famille?.(id, ou)` ferme la page et ouvre la petite carte d'une famille.
 - `aujourdhui.ts` lit les phrases de la simulation avec `jour.ts` : une alerte dont la phrase change doit y être revue, sinon elle se montre entière, avec « Voir ».
@@ -112,3 +112,19 @@ lettre.ouvrir(s.partie.etat, id?);         // sans `id` : la première non lue ;
 ## Essayer
 
 `npm run dev`, puis `/src/jeu/interface/royaume/essai.html` (options en tête d'`essai.ts`). Captures et contrôles : `node src/jeu/interface/royaume/capture.mjs <dossier>`. `exemple.ts` fabrique les états d'essai ; le jeu ne doit pas l'importer.
+
+## La fenêtre d'un atelier (`../atelier.ts`, `../tiroirs/atelier.ts`, `../styles/atelier.css`)
+
+- `lireAtelier(etat, id)` rend tout ce qu'elle montre, sans élément de page ; `lireGarde` lit « Toujours en garder ». Le dessin n'emploie que `creerStandard`.
+- Toucher et tenir ouvrent la même (`RecolteMinerale.derouler`, `nommer`) : `s.tiroir` vaut `recolte`, `s.recolte.atelier` dit lequel, `data-tiroir` vaut `atelier` sur `#jeu`. Le chevalet et le foyer gardent leur petit menu.
+- Une recette fermée par le niveau (`ouvre`, `offreCle(...).permis`) n'a pas de ligne. Sa section se range dans `SECTIONS`, sinon sous le titre de l'atelier (`TITRES`).
+- **UN SEUL GABARIT pour tous les ateliers** (demande du créateur) : le dessin ne regarde jamais de quel atelier il s'agit. Ce qui ne s'applique pas garde sa place, éteint, et dit pourquoi. De haut en bas :
+  1. **L'en-tête** : l'image de l'atelier, son nom, l'artisan sur une ligne (« Aubin, fondeur », « Toi, à défaut d'un boulanger », « Personne »).
+  2. **Un message**, s'il y en a un, toujours ici : mal placé, sans artisan, ce qu'on attend.
+  3. **L'ouvrage en cours** : image et « ×4 » dessous, nom, son état, la jauge, le temps qui reste, qui. « Rien en cours » a la même place. Le toucher ouvre M'en occuper, Priorité, Y renoncer : toujours les trois, dans cet ordre.
+  4. **Le titre de l'atelier** (`TITRES` : « À fondre », « À tisser », toujours « À » et un verbe), puis les sections. Chaque ligne : image et « ×4 » dessous, nom, les matières (image et « ×12 », vert ; « 1 / 2 » pâle s'il en manque), la durée, qui, **Commander**. Dépliée : les cases, qui et le détail du temps, le compteur et Commander, « Toujours en garder ».
+  5. **« Travaille sans ordre »**, puis **Aller** et **Modifier**.
+- **Une icône par idée** (`IDEES`, `tiroirs/atelier.ts`) : durée, artisan, travail, attente, manque, garder. **Une durée** : `dureeTotale`, tout compris (« 15 h », « 2 jours et demi ») ; le détail dit « 3 h de travail, puis 12 h d'attente ». **Cinq états** : On apporte les matières ; Tout est là, à son tour ; Au travail ; Se fait tout seul ; Fini, il reste à le sortir.
+- **Un seul mot pour demander un ouvrage : « Commander »** (choix du créateur), dans la fenêtre, l'aide et les annonces.
+- Un atelier de plus : rien à dessiner, mais son titre dans `TITRES` (sans lui, le projet ne se construit pas). `tests/interface/atelier-gabarit.test.ts` lit la liste dans les règles et ouvre chacun ; `TOUS_LES_ATELIERS` et `unAtelier` (`src/jeu/banc/ateliers.ts`) les bâtissent.
+- Essais : `tests/interface/atelier.test.ts`, vue `atelier` de `scripts/essai-jeu.mjs`, pays préparé dans `src/jeu/banc/ateliers.ts`.

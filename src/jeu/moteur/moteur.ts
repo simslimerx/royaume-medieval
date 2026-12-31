@@ -3335,7 +3335,7 @@ export class MoteurGl implements MoteurJeu {
     if ((train !== null) !== this.betes) [this.betes, this.aRefaire] = [train !== null, true];
     const caravane = etat.simulation.caravane;
     this.graineChariot = (caravane && etat.exterieurs.find((e) => e.id === caravane.objetId)?.graine) ?? this.graineChariot;
-    const figures = [...(train ? figuresAttelage(train, this.graineChariot, tempsS, monde.dominante, this.cachesPres(etat, train.betes)) : []), ...this.vie.appuis, ...fils, ...charrettesDesFamilles(etat).flatMap((c) => figuresCharretteFamille(c, tempsS, monde.dominante))].filter((q) => estDecouvert(etat, q.x, q.y) && (!this.fouille.allumee || !this.fouille.cache(q, vu)));
+    const figures = [...(train ? figuresAttelage(train, this.graineChariot, tempsS, monde.dominante, this.cachesPres(etat, train.betes), this.passants) : []), ...this.vie.appuis, ...fils, ...charrettesDesFamilles(etat).flatMap((c) => figuresCharretteFamille(c, tempsS, monde.dominante))].filter((q) => estDecouvert(etat, q.x, q.y) && (!this.fouille.allumee || !this.fouille.cache(q, vu)));
     this.foule ??= new Foule(this.outils);
     const avant = this.foule.tenus;
     const zone = zoneVisible(camera, this.largeur, this.hauteur);

@@ -31,6 +31,7 @@ import { finirDevant } from './avis';
 import { ajouterTache, memeObjet, preparer } from './designation';
 import { trouverOu } from './lieux';
 import { GLANAGE } from './donnees/travaux';
+import { aBout, dernierRecours, destination, stockHorsDAtteinte } from './atteindre';
 import { avecLui, issue, murOuvert, prison } from './evasion';
 import { apresRepas, atoutsDe, boire, boisDuFeuIci, estPlat, goutDeLaTable, feuDeCuisine, mangerAuPlat, platPour } from './cuisine';
 import { arroseDesArbres, arroserLesArbres } from './arbres-eau';
@@ -45,7 +46,7 @@ import { appelAuFeu, fuiteDuToit } from './usure';
 import { ATTELAGE } from './donnees/attelage';
 import { chargeARentrer, aSaMonture, aSonCheval, chevalPret, cheminMonte, conduire, detacher, enSelle, gardeLaBete, gesteDeSelle, lenteur, monterOuMener, quitterCheval, oublierMonture, passeAvec, portage, pourLabourer, pourPorter, prendSorte, prendreBete, ramener, rendementAraire, suiteDuVoyage, suivreEnSelle, trainDe, trainer } from './attelage';
 import { attendLettre, remiseEnCours, visiter } from './visites';
-import { HALTE_ORDRE, SEUILS_ORDRE } from './donnees/vocations';
+import { HALTE_ORDRE, HALTE_TOUCHER, SEUILS_ORDRE } from './donnees/vocations';
 import { MARCHE, TRAVAUX } from './donnees/travaux';
 import { placeDuTas, porteUnSac } from './tas';
 import { placeOuverte, horsDeLaGarde } from './entrepots';
@@ -53,7 +54,7 @@ import { aLAller, arrivee, auPassage, charger, chargesDeTournee, enTournee, estP
 import { comble, elanDe, foulee, sansBesoins } from './triche-etat';
 import { type Grille, aUnePorte, caseLibre, coince, coutEn, coutSurPlace, ecartAuMur, gainDuSentier, grilleDe, placeLibre, porteFranchie, porteProche, surGlaceFondue, voieLibre } from './grille';
 import { LENTEUR_ENJAMBER, depasse, enjamberDroit } from './enjamber';
-import { debuter, etapeOrdre, ordreActif, prochainTravail, transmettre } from './ordres';
+import { auPresDe, debuter, etapeOrdre, ordreActif, prochainTravail, transmettre } from './ordres';
 import { COTE_CELLULE_BROUILLARD } from '../carte/contrat';
 import { guesOuverts } from '../carte/gues';
 import { ajouterPlages, contientPlage } from '../modele/masque';
@@ -371,7 +372,7 @@ function rallumer(m: Monde, p: Personne): Activite | null {
   const charge = quantite(p.porte, 'bois') > RIEN;
   if (p.statut === 'libre' || (!charge && !mainsLibres(p))) return null;
   for (const s of m.sim.stocks) {
-    const t = s.genre === 'foyer' && !estInaccessible(m, s.id) ? travailDe(m, `b:${s.id}`) : null;
+    const t = s.genre === 'foyer' && !estInaccessible(m, s.id) && !stockHorsDAtteinte(m, s, p) ? travailDe(m, `b:${s.id}`) : null;
     if (t && charge) return { genre: 'porter', etape: 'livrer', cle: t.cle, vers: s.id, ressource: 'bois' };
     if (t?.transport) return debuter(t);
   }
@@ -522,7 +523,7 @@ function secourir(m: Monde, p: Personne): Activite | null {
     if (!mainsLibres(p)) continue;
     for (const s of foyersDesAlites(m)) {
       const cle = `b:${s.id}`;
-      const t = estInaccessible(m, s.id) || m.sim.personnes.some((x) => x.id !== p.id && x.activite.cle === cle) ? null : travailDe(m, cle);
+      const t = estInaccessible(m, s.id) || stockHorsDAtteinte(m, s, p) || m.sim.personnes.some((x) => x.id !== p.id && x.activite.cle === cle) ? null : travailDe(m, cle);
       if (t?.transport) return debuter(t);
     }
     if (q.besoins.faim >= A_BOUT.comble && !pris('manger')) {
@@ -821,8 +822,6 @@ function sePlacer(m: Monde, p: Personne, i: number): Personne {
   return p;
 }
 const sansRecherche = ({ cherche: _cherche, enjambe: _enjambe, ...p }: Personne): Personne => p;
-/** La faim ou le froid lui prend sa santé. */
-const aBout = (p: Personne): boolean => Math.max(p.besoins.faim, p.besoins.froid) >= SANTE.bout;
 export function rejoindre(m: Monde, p: Personne, but: But): { ou: 'la' | 'route' | 'impossible'; p: Personne; motif?: Motif } {
   if (p.chemin.length) return { ou: 'route', p: marcher(m, p) };
   const etage = m.sim.montagne?.filons ? changerDEtage(m, p, but) : null;
@@ -842,13 +841,12 @@ export function rejoindre(m: Monde, p: Personne, but: But): { ou: 'la' | 'route'
   const passe = (porte: Porte): boolean => (p.mene ? passeAvec(m, p, train, porte) : portes().peutPasser(etat, p.id, porte, m.heure));
   // Aussi loin que ce soit, mais seulement sur un ordre, ou pour un besoin : chacun sait rentrer manger et se chauffer chez soi.
   const loin = p.activite.ordre !== undefined || vaAuLoin(m, p) || p.activite.cle?.[0] === 'z' || (porteAuFeu(m, p) && !enRoute(m, p));
-  /** Enfermé par une clôture basse sans portail, on ne meurt pas de faim derrière : on l'enjambe. */
   const chercher = function* (): ParTranches<Trajet & { enjambe?: true }> {
     const t = yield* chercherParTranches(g, p, but, passe, p.etage === undefined ? m.climat.neige : 0, { gues: gues && train !== 'roues', ...(train && { train }), ...(loin && { loin }) });
-    // L'hiver a fermé le gué derrière lui : à bout, il passe dans l'eau glacée plutôt que de mourir en vue de son feu.
-    if (!t.points && t.motif === 'gue' && aBout(p) && !p.mene) return yield* chercherParTranches(g, p, but, passe, m.climat.neige, { gues: true, ...(loin && { loin }) });
-    if (t.points || t.motif !== 'enferme' || p.mene) return t;
-    const e = yield* chercherParTranches(g, p, but, passe, m.climat.neige, { gues, enjambe: true, ...(loin && { loin }) });
+    const autre = t.points ? null : dernierRecours(p, t.motif, gues);
+    if (!autre) return t;
+    const e = yield* chercherParTranches(g, p, but, passe, m.climat.neige, { ...autre, ...(loin && { loin }) });
+    if (!autre.enjambe) return e;
     return e.points ? { ...e, points: enjamberDroit(g, p, e.points), enjambe: true } : t;
   };
   // Les longues recherches du joueur se font par morceaux, une part par minute : l'image ne gèle pas.
@@ -1236,7 +1234,7 @@ function porter(m: Monde, p: Personne): Personne {
   // Sa charrette porte encore autre chose, pour une autre réserve.
   if (p.mene && a.attele === undefined && s) return { ...p, activite: { ...a, attele: suiteDuVoyage(m, p, abordStock(m.etat, s)) } };
   const quai = p.mene && a.attele && a.attele !== 'non' ? a.attele.quai : undefined;
-  const r = rejoindre(m, p, quai ? { x: quai.x, y: quai.y, portee: quai.portee } : s ? abordStock(m.etat, s) : k ? { x: k.x, y: k.y, portee: 2, ...(m.sim.montagne?.filons && etageDuChantier(m, k)) } : f ?? { x: c!.x, y: c!.y, portee: Math.max(1.5, Math.sqrt(c!.surface) / 2 + 1) });
+  const r = rejoindre(m, p, quai ? { x: quai.x, y: quai.y, portee: quai.portee } : destination(m, a.vers)!);
   if (r.ou === 'impossible') return renoncer(m, p, s ? s.id : a.cle!, r.motif);
   if (r.ou === 'route') return r.p;
   let { porte } = p;
@@ -1415,6 +1413,10 @@ function couper(m: Monde, p: Personne): Personne {
 const sansOrdre = (p: Personne, id: string | undefined): Personne => ({ ...p, ordres: p.ordres.filter((o) => o.id !== id) });
 /** Arrivé où on l'envoyait : il y reste un moment, sauf si un autre ordre l'attend. */
 const arriver = (p: Personne): Personne => ({ ...sansOrdre(p, p.activite.ordre), activite: { ...OISIF, reste: HALTE_ORDRE } });
+/** Il s'arrête là où on l'a envoyé. À la dernière minute, il reprend la file ; pendant une promenade à deux, il finit sa halte. */
+const enHalte = (p: Personne): boolean => p.activite.halte === true && ((p.activite.reste ?? 0) > DT + 1e-9 || ordreActif(p)?.genre === 'aller');
+/** L'autre est parti : plus de raison de rester là. */
+const seRemettre = (m: Monde, p: Personne): Personne => (p.id === ID_JOUEUR && p.activite.halte && (p.activite.reste ?? 0) > HALTE_TOUCHER + 1e-9 && !auPresDe(m, p) ? { ...p, activite: { ...p.activite, reste: HALTE_TOUCHER } } : p);
 function vaquer(m: Monde, p: Personne): Personne {
   const a = p.activite;
   // Toutes les cinq minutes, on regarde s'il y a mieux à faire.
@@ -1473,7 +1475,7 @@ export function vivre(m: Monde, i: number): boolean {
   if (voulu) p = { ...couper(m, p), ...retenir(m, p), ...garderCheval(m, p), activite: voulu };
   // Le joueur l'a envoyé quelque part : ses ordres attendent.
   else if (alite !== undefined) { /* il garde le lit, ou se traîne : ses ordres attendent */ }
-  else if (promene(p) || p.activite.halte) p = p.entame !== undefined && !p.chemin.length && !promene(p) ? sansEntame(p) : p;
+  else if (promene(p) || enHalte((p = seRemettre(m, p)))) p = p.entame !== undefined && !p.chemin.length && !promene(p) ? sansEntame(p) : p;
   else if (garnitPourLaNuit(m, p) || garnitPourUnAlite(m, p)) { /* il continue */ }
   else if (p.voyage && !VITALES.has(p.activite.genre) && p.activite.cle?.[0] !== 'r') p = repartir(m, p);
   else if ((!VITALES.has(p.activite.genre) && !(porteAuFeu(m, p) && p.besoins.froid >= SEUILS_ORDRE.froid) && !vaPuiser(m, p) && !(m.sim.soif && vaAuPuits(m, p))) || p.activite.ordre !== undefined) p = suivreOrdre(m, p);

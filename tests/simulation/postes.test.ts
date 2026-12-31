@@ -105,16 +105,20 @@ describe('seul, il monte sur le toit', () => {
     e = ok(S.allerA(e, { x: o.x - 8, y: o.y + 2 })).etat;
     const vues: (string | undefined)[] = [];
     let avant = S.gens(e)[0]!;
-    for (let i = 0; i < 60; i++) {
+    let pres = Infinity;
+    // Jusqu'à ce qu'il arrive : ensuite, il reprend son chantier.
+    for (let i = 0; i < 60 && !e.simulation!.personnes[0]!.activite.halte; i++) {
       e = S.avancer(e, 1 / 60);
       const g = S.gens(e)[0]!;
       expect(Math.hypot(g.x - avant.x, g.y - avant.y)).toBeLessThan(1.2);
+      pres = Math.hypot(g.x - o.x + 8, g.y - o.y - 2);
       if (vues.at(-1) !== g.perche) vues.push(g.perche);
       avant = g;
     }
     expect(vues.at(-1)).toBeUndefined();
     expect(vues).toContain('echelle');
-    expect(Math.hypot(avant.x - o.x + 8, avant.y - o.y - 2)).toBeLessThan(4);
+    expect(e.simulation!.personnes[0]!.activite.halte).toBe(true);
+    expect(pres).toBeLessThan(4);
   });
   it('l’échelle est là où le dessin la met', () => {
     const { e, id } = chantier(1);

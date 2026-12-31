@@ -4,7 +4,7 @@ Un seul tiroir : « À faire » et la loupe, la rangée des sections, deux rang�
 
 | Fichier | Rôle |
 | --- | --- |
-| `sections.ts` | Les 18 sections, leurs cases, l'outil derrière chacune (`outilDe`). Sans DOM. |
+| `sections.ts` | Les 17 sections, leurs cases, l'outil derrière chacune (`outilDe`). Sans DOM. |
 | `modeles.ts` | Les lignes d'une case (`modelesDe`) et le prix de celle que l'on regarde (`detailDe`). Sans DOM. |
 | `changer.ts` | La même liste, pour une chose déjà bâtie : murs, sol, toit, modèle, percer un mur, améliorer. |
 | `etat.ts` | `s.construire` : section, liste, « i », ouvrage en cours, récents. |
@@ -26,6 +26,8 @@ Le retour du téléphone et Échap quittent l'ouvrage, comme le bouton de gauche
 - Un meuble, un objet du dehors, une matière : le ranger dans `../meubler/rubriques.ts` (un test le réclame). Sa case et sa ligne viennent toutes seules.
 - Une section : `NOMS` dans `sections.ts`, son icône dans `tiroir.ts`.
 - Un bouton de Royaume qui mène ici : `o.mener(section, phrase, type)` ; `type` ouvre la liste sur ce modèle.
+
+Une matière qui manque à un ouvrage : le nombre que l'on a en rouge (`--manque`, le même de jour et de nuit), ce qu'il faut pâle : « **12** / 35 ». Partout : petit menu et « Détails » d'un chantier, prix du tiroir et de la ligne au-dessus de la barre, fiche d'un modèle, Réserves. C'est une exception demandée par le créateur, le rouge étant sinon pour ce qui est grave. Jamais la couleur seule : la jauge reste, et la voix dit « il en manque 23 ». Ni les ateliers (« 0 / 16 » pâle), ni Commerce.
 
 Les niveaux ne se lisent pas ici : `../tiroirs/offre.ts` cache ce qui est trop haut. Les prix viennent toujours de `../devis.ts`.
 
@@ -66,3 +68,19 @@ Le retour du téléphone et Échap font la même chose. Essai : « l'échelle de
 | Un gros tracé | « Retirer ce tracé ? » ; un retour encore y renonce |
 | « Ajouter une porte ici ? » | Non, et rien d'autre |
 | Un petit menu | Les sections |
+
+## Ce qui répond à un toucher, rien en main
+
+| Ce que l'on touche | Ce qui se passe |
+|---|---|
+| Un objet posé, un meuble, un mur, un chantier, un arbre planté | Son petit menu |
+| Un arbre, un rocher, un buisson sauvage sur sa terre | Son petit menu : « Couper », « Casser » |
+| Un chemin, un sol, un champ, même si quelqu'un est debout dessus | Son petit menu |
+| Un collet | On passe en Agir, et son menu s'ouvre |
+| Une personne, une bête, un enclos qui a des bêtes | Rien ; une bulle le dit la première fois |
+| Un arbre ou un rocher hors de sa terre, un tas à terre, une souche, une charrette | Rien ; une bulle le dit la première fois |
+| L'herbe nue, l'eau | Referme le petit menu ouvert ; sinon, ramène en Agir |
+
+Un objet en main ou un tracé en cours se pose à travers tout le monde. Une porte ou une fenêtre touchée loin d'un mur reste en main.
+
+Les sections rangent les choses là où on les cherche, et non selon leur outil : la hutte est dans Maison, les dépôts et les réserves à la suite de Ranger. L'outil suit l'objet que l'on prend (`Session.placer`) : le temps, arrêté dans Maison, repart quand on tient la hutte.
