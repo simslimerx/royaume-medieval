@@ -286,3 +286,10 @@
   .chronique-std .deux-std > div + div > .rangees-r { border-top: 0; border-radius: 0 0 12px 12px; }
   .chronique-std .deux-std > div + div > .rangees-r > .rangee-r:first-child { border-radius: 0; box-shadow: 0 -1px color-mix(in srgb, var(--trait) 60%, transparent); }
 }
+
+/* ── Les fenêtres qui défilent (la règle est dans `GUIDE.md`) ── */
+/* Le petit trait au bord : où l'on est, et combien il reste. Il ne se touche pas. */
+.fil-suite { position: absolute; z-index: 1; right: 2px; width: 3px; border-radius: 2px; background: var(--trait); pointer-events: none; }
+.fil-suite[hidden] { display: none; }
+/* Un total qui reste au pied de la page ne s'efface pas avec elle. */
+.contenu.suite-apres:has(.total-r) { --fondu-apres: 0px; }

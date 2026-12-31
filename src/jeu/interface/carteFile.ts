@@ -1,3 +1,4 @@
+import { indiquerSuite } from './defilement';
 import type { Peintre } from '../../catalogue/peintre';
 import type { Vec } from '../../rendu/contrat';
 import type { EtatJeu } from '../contrat';
@@ -30,7 +31,9 @@ export function creerCarteFile(s: Session, peintre: Peintre, o: { voir(ou: Vec):
   const fermer = bouton('fermer', () => s.montrerFile(false), icone('croix'));
   fermer.setAttribute('aria-label', 'Fermer');
   const arreter = bouton('tout-bulle', () => void agir(toutArreter, lireFile(s.partie.etat)?.ordres ? 'Il oublie tous ses ordres.' : 'Il n’y va plus.'), 'Tout arrêter');
-  const element = h('div', 'carte-file', tete, fermer, corps, arreter);
+  const fil = h('i', 'fil-suite');
+  indiquerSuite(corps, fil);
+  const element = h('div', 'carte-file', tete, fermer, corps, arreter, fil);
   element.hidden = true;
   element.setAttribute('role', 'dialog');
   element.setAttribute('aria-label', 'Ce que je fais');

@@ -128,3 +128,14 @@ lettre.ouvrir(s.partie.etat, id?);         // sans `id` : la première non lue ;
 - **Un seul mot pour demander un ouvrage : « Commander »** (choix du créateur), dans la fenêtre, l'aide et les annonces.
 - Un atelier de plus : rien à dessiner, mais son titre dans `TITRES` (sans lui, le projet ne se construit pas). `tests/interface/atelier-gabarit.test.ts` lit la liste dans les règles et ouvre chacun ; `TOUS_LES_ATELIERS` et `unAtelier` (`src/jeu/banc/ateliers.ts`) les bâtissent.
 - Essais : `tests/interface/atelier.test.ts`, vue `atelier` de `scripts/essai-jeu.mjs`, pays préparé dans `src/jeu/banc/ateliers.ts`.
+
+## Les fenêtres qui défilent (choix du créateur)
+
+Une seule règle, pour le petit menu (`../roulette.ts`), « Moi » (`../carteFile.ts`), les tiroirs, les cartes des gens et les pages :
+
+- elle ne recouvre jamais la barre du haut ni celle des modes ; debout, elle prend au plus 49 % de la hauteur de l'écran (`PART`). Couché, un demi-écran ne montrerait que deux lignes : elle prend ce que laissent les barres. Une page entière (Royaume, l'Aide, le Catalogue) garde l'écran ;
+- son titre reste en place, et la légende avec lui ; seule la liste défile, et la carte derrière ne bouge pas ;
+- un fondu en haut et en bas tant qu'il reste quelque chose (`indiquerSuite`, `../defilement.ts`), et un petit trait au bord (`poserLeFil`, `.fil-suite`) ;
+- une rangée a deux lignes au plus : le nom, puis une ligne. Un refus se dit en quelques mots (`refus`), sa phrase entière se lit en le touchant ;
+- la chose choisie se voit à l'ouverture ;
+- une liste où l'on choisit (`choix` dans la fiche : cultures, plat du jour) montre tout, les plus difficiles sous un trait. Un menu d'actions garde ses quatre plus utiles, puis « Le reste ».

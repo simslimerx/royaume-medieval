@@ -1,3 +1,4 @@
+import { indiquerSuite } from './defilement';
 import { enBureau } from './bureau';
 import { bouton, h } from './dom';
 import { RACCOURCIS, SOURIS, type Touche, nomTouche } from './clavier';
@@ -249,6 +250,7 @@ export function creerAide(fermer: () => void, perdue: () => boolean, carte = fal
   const contenu = h('div', 'contenu', h('div', 'sujets-aide std-r hors-r', h('div', 'champ-recherche', icone('loupe'), champ, effacer), combien, cadre, garde));
   const element = h('div', 'plein aide', h('header', '', retour, h('h1', '', 'Aide')), contenu);
   element.hidden = true;
+  indiquerSuite(contenu);
   contenu.tabIndex = -1;
   return {
     element,

@@ -1,5 +1,14 @@
-/** Montre par un fondu, du côté où il reste des choses à voir, qu'une barre défile. */
-export function indiquerSuite(el: HTMLElement): void {
+/** Le petit trait au bord d'une fenêtre qui défile : où l'on est dans la liste, et combien il en reste. Il ne se touche pas. */
+export function poserLeFil(fil: HTMLElement, { haut, vue, total, defil }: { haut: number; vue: number; total: number; defil: number }): void {
+  const reste = total - vue;
+  fil.hidden = reste < 2;
+  if (fil.hidden) return;
+  const long = Math.max(24, (vue * vue) / total);
+  Object.assign(fil.style, { top: `${haut + 3 + ((vue - 6 - long) * Math.max(0, Math.min(1, defil / reste)))}px`, height: `${long}px` });
+}
+
+/** Montre par un fondu, du côté où il reste des choses à voir, qu'une barre défile. `fil` : et par un petit trait, dans la fenêtre qui la contient. */
+export function indiquerSuite(el: HTMLElement, fil?: HTMLElement): void {
   tirerALaSouris(el);
   let prevu = false;
   const mesurer = (): void => {
@@ -10,6 +19,7 @@ export function indiquerSuite(el: HTMLElement): void {
     el.dataset.sens = enLigne ? 'x' : 'y';
     el.classList.toggle('suite-avant', total > 1 && place > 4);
     el.classList.toggle('suite-apres', total > 1 && place < total - 4);
+    if (fil) poserLeFil(fil, { haut: el.offsetTop, vue: el.clientHeight, total: el.scrollHeight, defil: el.scrollTop });
   };
   const planifier = (): void => {
     if (prevu) return;
@@ -17,6 +27,8 @@ export function indiquerSuite(el: HTMLElement): void {
     requestAnimationFrame(mesurer);
   };
   el.addEventListener('scroll', planifier, { passive: true });
+  // Un pli ouvert plus bas dans la page l'allonge sans la remplacer.
+  el.addEventListener('click', planifier);
   new ResizeObserver(planifier).observe(el);
   new MutationObserver(planifier).observe(el, { childList: true });
 }
