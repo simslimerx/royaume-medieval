@@ -43,7 +43,8 @@ describe('catalogue', () => {
     const economie = ['finitions.ts', 'metiers.ts', 'recettes.ts', 'ressources.ts'];
     // Rien à montrer de plus : niveaux (l'échelle, qui a son onglet) et plans tout faits (ils assemblent des éléments déjà au catalogue).
     // L'échelle des matériaux se lit dans docs/COUTS.md ; le mithril et la runite doivent rester invisibles (legendes.test.ts).
-    const sansFiche = ['niveaux.ts', 'plans.ts', 'richesse.ts', 'legendes.ts', 'cases.ts'];
+    // La croissance règle la taille et l'eau d'arbres déjà au catalogue : elle n'ajoute aucun élément.
+    const sansFiche = ['niveaux.ts', 'plans.ts', 'richesse.ts', 'legendes.ts', 'cases.ts', 'croissance.ts'];
     expect(readdirSync('src/donnees').sort()).toEqual([...elements, ...economie, ...sansFiche].sort());
   });
 
