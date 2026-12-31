@@ -133,7 +133,7 @@ export const LARGEUR = 236;
 /** Une liste où l'on choisit : un peu plus large, chaque chose tient sur deux lignes. */
 const LARGEUR_CHOIX = 264;
 /** Une fenêtre qui défile ne prend pas plus que cette part de l'écran (`royaume/GUIDE.md`). Un téléphone couché fait exception : la moitié d'un écran si bas ne montrerait que deux lignes ; elle prend alors ce que laissent les barres. */
-const PART = 0.49;
+export const PART = 0.49;
 /** « P printemps, É été, A automne », sous le titre (px). */
 const HAUT_LEGENDE = 27;
 /** Ce que le nom d'une action laisse à l'image, aux marges et au bord ; ce que prennent le chevron, les saisons, une grande image ; ce que laisse le titre, avec un bouton à sa droite ou sans. */
