@@ -190,7 +190,7 @@ function butsDuTravail(m: Monde, t: Travail): readonly But[] {
   const la: But = { x: t.x, y: t.y, portee: t.portee, ...(t.etage !== undefined && { etage: t.etage }) };
   // Un champ : la prochaine case à faire, ou le milieu ; une clôture qui le coupe en deux n'arrête que l'autre moitié.
   if (t.cle.startsWith('p:')) { const c = destination(m, t.cle.slice(2)); return c ? [la, c] : [la]; }
-  return t.chevalet || (t.cle.startsWith('d:four/') && t.genre !== 'trier') || t.genre === 'poser' || t.genre === 'arroser' ? [la] : RIEN;
+  return t.chevalet || (t.cle.startsWith('d:four/') && t.genre !== 'trier') || t.genre === 'poser' || t.genre === 'arroser' || t.cle.startsWith('f:') ? [la] : RIEN;
 }
 const RIEN: readonly But[] = [];
 /** Pourquoi personne n'ira y travailler, en une phrase ; null : on y va. `sauf` : la personne qui demande ; sans elle, il faut que tous en soient coupés. */
@@ -235,6 +235,7 @@ function nomDuLieu(m: Monde, t: Travail): Nom {
   const vers = t.transport?.vers;
   const s = stockDe(m, vers);
   if (s) return nomDuStock(m, s);
+  if (t.cle.startsWith('f:')) return { nom: m.etat.traces.some((x) => `f:${x.id}` === t.cle) ? 'ce rang de vigne' : 'cet arbre' };
   const atelier = t.cle.startsWith('d:four/') ? atelierDe(m, t.cle.slice('d:four/'.length)) : undefined;
   if (atelier) return nomDuType(atelier);
   return t.genre === 'arroser' || t.cle.startsWith('p:') || m.sim.parcelles.some((x) => x.id === vers) ? { nom: 'ce champ' } : { nom: 'ce chantier' };

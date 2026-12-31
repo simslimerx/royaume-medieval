@@ -53,6 +53,8 @@ export function comparer(etat: EtatJeu, materiaux: Quantites): LigneDevis[] {
     return { ressource, voulu, la: ai, manque: Math.max(0, voulu - ai) };
   }).sort((a, b) => b.voulu - a.voulu);
 }
+/** Une demi-mesure se dit telle qu'elle sera prise. */
+export const auDixieme = (l: LigneDevis[], m: Quantites): LigneDevis[] => l.map((x) => ({ ...x, voulu: Math.max(0.1, Math.round(m[x.ressource]! * 10) / 10) }));
 export const dureeSeul = (jours: number): string => {
   const n = Math.ceil(jours - MINI);
   return n > 1 ? `environ ${nombre(n)} jours de travail` : 'moins d’un jour';
@@ -189,7 +191,7 @@ export function devisDuMoment(s: Session): Devis | null {
     const prete = pieceToutePrete(etat, main.type, style);
     if (prete) return { nom: OUVERTURES[style]?.nom ?? '', lignes: [], duree: `déjà prête, dans ta caravane (${direReste(prete.piece, prete.reste)})`, sources: [] };
     const r = essayer(() => recettePoste(main.type, style));
-    return r && dresser(etat, OUVERTURES[style]?.nom ?? '', comparer(etat, r.materiaux), null, ((x) => x && raisonClaire(etat, x))(faisable(etat, { genre: main.type, type: style }).raison));
+    return r && dresser(etat, OUVERTURES[style]?.nom ?? '', auDixieme(comparer(etat, r.materiaux), r.materiaux), null, ((x) => x && raisonClaire(etat, x))(faisable(etat, { genre: main.type, type: style }).raison));
   }
   if (main?.genre === 'mur') {
     const neuve = apercu?.maisons.find((m) => !etat.maisons.includes(m));

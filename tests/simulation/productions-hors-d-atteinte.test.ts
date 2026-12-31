@@ -28,16 +28,20 @@ function jouer(e: EtatJeu, jours: number, r: IdRessource): { e: EtatJeu; mis: nu
   verifierComptes(e);
   return { e, mis: (e.simulation!.fours?.fournees ?? []).reduce((n, x) => n + (x.apporte[r] ?? 0), 0) + (e.simulation!.bilan.utilise[r] ?? 0) };
 }
-function pressoir(ferme_: boolean): { e: EtatJeu; id: string } {
+/** `second` : un autre pressoir, à portée, posé avant ou après celui-ci. */
+function pressoir(ferme_: boolean, second?: 'avant' | 'apres'): { e: EtatJeu; id: string } {
   const { e: e0, f, c } = base();
   const la = { x: f.o.x + f.l + 14, y: f.o.y + 20 };
   let e = ok(M.creerTraceObjet(e0, { type: 'rang_vigne', points: [{ x: f.o.x + 1, y: f.o.y + 6 }, { x: f.o.x + 18, y: f.o.y + 6 }] })).etat;
+  const autre = (x: EtatJeu): EtatJeu => ok(M.poserExterieur(x, { type: 'pressoir', point: { x: la.x, y: la.y - 12 } })).etat;
+  if (second === 'avant') e = autre(e);
   e = ok(M.poserExterieur(e, { type: 'pressoir', point: la })).etat;
   const id = e.exterieurs.at(-1)!.id;
+  if (second === 'apres') e = autre(e);
   if (ferme_) e = cour(e, la);
   e = pret(ok(M.poserMeuble(e, { type: 'tonneau', point: { x: f.o.x + f.l + 7.8, y: f.o.y + 4.9 }, angle: 0 })).etat);
   const taille = e.traces.filter((t) => t.type === 'rang_vigne').map((t) => ({ a: t.trace[0]!, b: t.trace[1]! }));
-  e = donner(auJour(avecSim(e, { treilles: { an: 1, taille, vendange: [] } }), JOURS_ANNEE + 23), 'pain', 60, c);
+  e = donner(auJour(avecSim(e, { treilles: { an: 1, taille, vendange: [] } }), JOURS_ANNEE + 24), 'pain', 60, c);
   return { e: engager(e, 'vigneron', { x: c.x + 1, y: c.y }), id };
 }
 function verrerie(ferme_: boolean): { e: EtatJeu; id: string } {
@@ -74,4 +78,88 @@ it.each([
   const b = jouer(libre.e, 4, r);
   expect(b.mis).toBeGreaterThan(0);
   expect(phrases(b.e).filter((x) => /enfermé/.test(x))).toEqual([]);
+});
+
+it('deux pressoirs, dont un enfermé : la cuvée se fait dans l’autre, sans rien retenir pour le premier', () => {
+  for (const premier of [true, false]) {
+    const { e: e0, id: clos } = pressoir(true, premier ? 'apres' : 'avant');
+    const autre = e0.exterieurs.find((x) => x.type === 'pressoir' && x.id !== clos)!.id;
+    let e = e0;
+    for (let i = 0; i < 6 * 24; i++) {
+      e = S.avancer(e, 1);
+      expect(e.simulation!.fours?.fournees.some((f) => f.objetId === clos) ?? false).toBe(false);
+    }
+    verifierComptes(e);
+    expect((e.simulation!.fours!.fournees.find((f) => f.objetId === autre)?.apporte.raisin ?? 0) + (e.simulation!.bilan.utilise.raisin ?? 0)).toBeGreaterThan(8);
+  }
+});
+it('le pressoir enfermé d’abord seul, puis un second à portée : le premier ne lui prend pas ses paniers', () => {
+  const { e: e0, id: clos } = pressoir(true);
+  let e = jouer(e0, 3, 'raisin').e;
+  expect(e.simulation!.fours!.fournees.map((f) => f.objetId)).toEqual([clos]);
+  const o = e.exterieurs.find((x) => x.id === clos)!;
+  e = pret(ok(M.poserExterieur(e, { type: 'pressoir', point: { x: o.x, y: o.y - 12 } })).etat);
+  const autre = e.exterieurs.at(-1)!.id;
+  e = jouer(e, 4, 'raisin').e;
+  expect(e.simulation!.fours!.fournees.find((f) => f.objetId === clos)!.apporte.raisin ?? 0).toBe(0);
+  expect((e.simulation!.fours!.fournees.find((f) => f.objetId === autre)?.apporte.raisin ?? 0) + (e.simulation!.bilan.utilise.raisin ?? 0)).toBeGreaterThan(8);
+});
+it('le raisin attend dans un pressoir que l’on enferme ensuite : ce n’est plus une attente, l’alerte dit quoi ouvrir', () => {
+  const { e: e0, id } = pressoir(false);
+  let e = jouer(e0, 3, 'raisin').e;
+  const f = e.simulation!.fours!.fournees.find((x) => x.objetId === id)!;
+  e = avecSim(e, { fours: { ...e.simulation!.fours!, fournees: [{ ...f, etape: 'charger', apporte: { raisin: 5 }, fait: 0 }] } });
+  expect(phrases(e).filter((x) => /pressoir/.test(x))).toEqual([]);
+  const o = e.exterieurs.find((x) => x.id === id)!;
+  e = pret(cour(e, o));
+  e = avecSim(e, { personnes: e.simulation!.personnes.map((p) => (Math.hypot(p.x - o.x, p.y - o.y) < 6 ? { ...p, x: o.x - 12, y: o.y, chemin: [] } : p)) });
+  expect(phrases(e)).toContain('Le pressoir est enfermé : pose un portail dans la clôture.');
+});
+it('deux fours de verrier, dont un enfermé : le verre se fait dans l’autre', () => {
+  const { e: e0, id: clos } = verrerie(true);
+  // Rien de demandé : le verrier choisit lui-même.
+  let e = avecSim(e0, { fours: { ...e0.simulation!.fours!, fournees: [] } });
+  const o = e.exterieurs.find((x) => x.id === clos)!;
+  e = pret(ok(M.poserExterieur(e, { type: 'four_verrier', point: { x: o.x - 11, y: o.y } })).etat);
+  const autre = e.exterieurs.at(-1)!.id;
+  for (let i = 0; i < 4 * 24; i++) {
+    e = S.avancer(e, 1);
+    expect(e.simulation!.fours!.fournees.some((f) => f.objetId === clos)).toBe(false);
+  }
+  expect((e.simulation!.fours!.fournees.find((f) => f.objetId === autre)?.apporte.sable ?? 0) + (e.simulation!.bilan.utilise.sable ?? 0)).toBeGreaterThan(0);
+  verifierComptes(e);
+});
+it('un rang de vigne enfermé : personne n’y va, sa fiche et « Agir » disent quoi ouvrir ; le muret ôté, on y vendange', () => {
+  const { e: e0 } = pressoir(false);
+  const rang = e0.traces.find((t) => t.type === 'rang_vigne')!;
+  const c = { x: (rang.trace[0]!.x + rang.trace[1]!.x) / 2, y: rang.trace[0]!.y };
+  const clos = pret(cour(e0, c, 11));
+  const dit = 'Ce rang de vigne est enfermé : pose un portail dans la clôture.';
+  const dedans = (e: EtatJeu): EtatJeu => avecSim(e, { personnes: e.simulation!.personnes.map((p) => ({ ...p, x: c.x + 24, y: c.y + 14, chemin: [] })) });
+  const automne = (e: EtatJeu): EtatJeu => { for (let i = 0; i < 120 && S.lireRang(e, rang.id)!.travail !== 'vendanger'; i++) e = S.avancer(e, 1); return e; };
+  let e = dedans(automne(clos));
+  expect(S.lireRang(e, rang.id)!.dit).toContain(dit);
+  expect(S.actionsSur(e, { exterieurId: rang.id }).find((a) => a.id === 'cueillir')).toMatchObject({ possible: false, raison: dit });
+  const avant = e.simulation!.bilan.recolte.raisin ?? 0;
+  e = jouer(e, 2, 'raisin').e;
+  expect([avant, e.simulation!.bilan.recolte.raisin ?? 0]).toEqual([0, 0]);
+  const libre = dedans(automne(e0));
+  expect(S.lireRang(libre, rang.id)!.dit).not.toMatch(/enfermé/);
+  expect(jouer(libre, 2, 'raisin').e.simulation!.bilan.recolte.raisin).toBeGreaterThan(0);
+});
+it('enlever un habit quand l’armoire est enfermée : il reste dans les bras, et revient dans l’armoire une fois la porte percée', () => {
+  for (const ferme_ of [true, false]) {
+    const { e: e0, f, c } = base();
+    const a = { x: f.o.x + f.l + 11, y: f.o.y + 16 };
+    let e = batirPiece(e0, a, { x: a.x + 6, y: a.y + 5 });
+    if (!ferme_) e = ok(M.poserOuvertureAuPoint(e, 'porte', { x: a.x + 3, y: a.y + 5 }, 1)).etat;
+    e = pret(ok(M.poserMeuble(e, { type: 'armoire', point: { x: a.x + 2, y: a.y + 1 }, angle: 0 })).etat);
+    // Rien d'autre où ranger un habit que cette armoire-là.
+    e = donner({ ...e, meubles: e.meubles.filter((m) => m.type === 'armoire') }, 'habits_paysan', 1, c);
+    e = ok(S.mettreSurLui(e, S.ID_JOUEUR, 'habits_paysan')).etat;
+    const r = ok(S.enlever(e, S.ID_JOUEUR, 'habit'));
+    verifierComptes(r.etat);
+    const moi = r.etat.simulation!.personnes.find((p) => p.id === S.ID_JOUEUR)!;
+    expect(moi.porte.habits_paysan ?? 0).toBe(ferme_ ? 1 : 0);
+  }
 });

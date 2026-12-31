@@ -7,7 +7,7 @@ import { PLANS, type PlanTout, typeDuStyle } from '../../../modele';
 import type { EtatJeu } from '../../contrat';
 import { pieceToutePrete } from '../caravane';
 import { TRAVAUX } from '../chercher';
-import { type LigneDevis, cartePlan, comparer, devisDePlan, devisObjet, essayer, planComplet, premiereMaison } from '../devis';
+import { auDixieme, type LigneDevis, cartePlan, comparer, devisDePlan, devisObjet, essayer, planComplet, premiereMaison } from '../devis';
 import { type IdCulture, SANS_SABLE, devisAuMetre, estVitree, paysSansSable } from '../lectures';
 import { type Dispo, LIBRE, lireVersion, ouverture, versionsOffertes, vit } from '../meubler/donnees';
 import { recetteBatir, type Sorte, utiliteBatir } from '../meubler/rubriques';
@@ -48,11 +48,9 @@ export interface Detail {
   note?: string;
 }
 
-/** Un nombre exact, à un dixième près : au mètre, « 0,3 clou » compte. */
-const dixieme = (q: number): number => Math.round(q * 10) / 10;
 type Quantites = Readonly<Partial<Record<IdRessource, number>>>;
 /** Des matériaux, face à ce que l'on a. Au mètre, la part exacte ; pour toute la chose, des morceaux entiers. */
-export const enLignes = (etat: EtatJeu, m: Quantites, exact = false): LigneDevis[] => comparer(etat, m).map((l) => (exact ? { ...l, voulu: Math.max(0.1, dixieme(m[l.ressource]!)) } : l));
+export const enLignes = (etat: EtatJeu, m: Quantites, exact = false): LigneDevis[] => (exact ? auDixieme(comparer(etat, m), m) : comparer(etat, m));
 /** « 3 heures », « 2 jours environ » ; `jours` : pour une personne seule. */
 export function enTemps(jours: number): string {
   if (!(jours > 0)) return '';

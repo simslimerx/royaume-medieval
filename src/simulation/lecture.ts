@@ -1,5 +1,6 @@
 import type { PlanMaison } from '../modele/plan';
 import { etatDebout, maisonDebout } from './agrandir';
+import { lieuFerme } from './atteindre';
 import { attendSaVendange, attendSonLait } from './fours';
 import type { IdRessource } from '../donnees/ressources';
 import { MOBILIER } from '../donnees/mobilier';
@@ -647,7 +648,8 @@ export const bloques = (m: Monde): { travail: Travail; raison: string }[] => {
       const manque = entrees(materiauxAttendus(m.etat, c)).filter(([r, q]) => quantite(c.apporte, r) < q - 1e-6);
       if (manque.every(([r]) => enRoute(r))) return [];
     }
-    if (attendSonLait(m, travail.cle) || (!travail.transport && attendSaVendange(m, travail.cle))) return [];
+    // Enfermé, il n'attend pas seulement : l'alerte dit ce qui le ferme.
+    if ((attendSonLait(m, travail.cle) || (!travail.transport && attendSaVendange(m, travail.cle))) && !lieuFerme(m, travail)) return [];
     const raison = raisonBlocage(m, travail);
     return raison ? [{ travail, raison }] : [];
   });

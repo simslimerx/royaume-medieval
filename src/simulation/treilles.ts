@@ -6,6 +6,7 @@ import type { Vec } from '../rendu/contrat';
 import { estFait } from './bati';
 import type { Personne } from './contrat';
 import { DELAI_DEMOLITION } from './donnees/chantiers';
+import { lieuFerme } from './atteindre';
 import { TRAVAUX } from './donnees/travaux';
 import { CONSEIL_VIGNE, VIGNE } from './donnees/vigne';
 import type { Monde } from './monde';
@@ -302,10 +303,11 @@ export function vueRang(m: Monde, id: string): VueRang | null {
   const dans = `dans ${attente} jours, à l’automne`;
   const taille = d.metres > 0 && metresDe(resteDe(d, f.taille)) <= MIETTE;
   const court = d.metres + d.jeunes > 0 ? vigneTropCourte(m.etat) : null;
+  const ferme = t && lieuFerme(m, t);
   return {
     travail, avancement: t && t.heures > 0 ? t.fait / t.heures : 0, paniers: n, vendange,
     dit: d.metres + d.jeunes <= 0 ? 'Trop serré contre un autre rang : il décore, et ne donne pas de raisin.' : d.metres <= 0 ? `Tout jeune : premier raisin ${dans}.` : (vendange ? 'Vendangé : il se repose jusqu’à l’hiver.' : travail === 'vendanger' ? `Raisin mûr : ${raisin}, à prendre avant l’hiver.`
-      : travail === 'tailler_vigne' ? 'À tailler avant le printemps, pour avoir tout son raisin.' : `Donnera ${raisin} à l’automne${taille ? '' : ' : il n’a pas été bien taillé'}.`) + (d.jeunes > 0.5 ? ` Les mètres ajoutés donneront ${dans}.` : '') + (court ? ` ${court}` : ''),
+      : travail === 'tailler_vigne' ? 'À tailler avant le printemps, pour avoir tout son raisin.' : `Donnera ${raisin} à l’automne${taille ? '' : ' : il n’a pas été bien taillé'}.`) + (d.jeunes > 0.5 ? ` Les mètres ajoutés donneront ${dans}.` : '') + (court ? ` ${court}` : '') + (ferme ? ` ${ferme}` : ''),
   };
 }
 /** Ce qui est planté et ce qui ne l'est pas encore, le long du rang, pour le dessin. Null : tout l'est. */

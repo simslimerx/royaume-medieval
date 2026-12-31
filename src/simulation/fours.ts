@@ -40,6 +40,7 @@ import { entrer } from './garde-manger';
 import { aDesRangs, onVendange, vigneTropCourte } from './treilles';
 import { SANS_SABLE, pasIci, paysSansSable } from './pays';
 import { ouvrirVin } from './vin';
+import { atelierFerme } from './atteindre';
 
 /**
  * Meules et fours à minerai : charbon de bois, briques, tuiles, chaux, barres de métal ; et les pierres brutes que l'on dégrossit à terre.
@@ -268,30 +269,40 @@ function reserve(m: Monde, r: RecetteFour, cle: string, f: Fournee): Pick<Travai
   return qui ? { pour: qui.id } : {};
 }
 /** Ce qu'il reste à brûler une fois servis les chantiers (`voulus`), ce que le joueur garde et les fournées déjà lancées. */
-const chaleurLibre = (m: Monde, voulus: Contenu): number =>
+const chaleurLibre = (m: Monde, voulus: Contenu, clos: (objetId: string) => boolean): number =>
   COMBUSTIBLES.reduce((s, x) => s + Math.max(0, enReserve(m, x) - quantite(voulus, x) - gardeEnTout(m, x)) * CHALEUR[x], 0)
-  - etat(m).fournees.reduce((s, f) => { const q = f.etape === 'charger' ? recetteDe(f.recette) : undefined; return s + (q ? resteAChauffer(q, f) : 0); }, 0);
+  - etat(m).fournees.reduce((s, f) => { const q = f.etape === 'charger' && !clos(f.objetId) ? recetteDe(f.recette) : undefined; return s + (q ? resteAChauffer(q, f) : 0); }, 0);
 /** Un atelier libre, quelqu'un du métier, et de quoi faire un tour entier : il s'y met. Il laisse toujours ce que les chantiers attendent, et de quoi faire encore un meuble (`SEULS`). */
 function allerSeuls(m: Monde, retenu: Contenu): void {
   const [des, a] = SEULS.heures;
   if (m.heure < des || m.heure > a) return;
-  const libres = ateliersPoses(m).filter((e) => ATELIERS[e.type as IdAtelier].seul && !etat(m).arretes?.includes(e.id) && !etat(m).fournees.some((f) => f.objetId === e.id) && estFait(m.etat, e.id));
+  const poses = ateliersPoses(m);
+  const libres = poses.filter((e) => ATELIERS[e.type as IdAtelier].seul && !etat(m).arretes?.includes(e.id) && !etat(m).fournees.some((f) => f.objetId === e.id) && estFait(m.etat, e.id));
   if (!libres.length) return;
   let voulus: Contenu | undefined;
+  // Un atelier que personne ne rejoint (`atteindre.ts`) ne retient rien pour lui, et n'en prive pas un autre où l'on va.
+  const fermes = new Map<string, boolean>();
+  const clos = (id: string): boolean => {
+    let r = fermes.get(id);
+    if (r === undefined) { const e = poses.find((x) => x.id === id); fermes.set(id, (r = !!e && atelierFerme(m, e) !== null)); }
+    return r;
+  };
   for (const e of libres) for (const id of IDS_RECETTES_FOUR) {
     const r: RecetteFour = RECETTES_FOUR[id];
     if (r.atelier !== e.type || r.surOrdre || r.jamaisSeule || !(tenuPar(m, r) || (id === 'vin' && onVendange(m))) || refusDeLancer(m, e, r) || assezPartout(m, r.produit.ressource)) continue;
     // Ce que les quantités à garder demanderont encore n'est pas à lui non plus.
     voulus ??= entrees(retenu).reduce((c, [x, q]) => changer(c, x, q), Object.fromEntries(manqueEnTout(vue(m)).map((x) => [x.ressource, x.voulu])) as Contenu);
     // Ce qu'un autre atelier attend déjà n'est plus libre non plus.
-    const promis = (x: IdRessource): number => etat(m).fournees.reduce((s, f) => { const q = recetteDe(f.recette); return s + (q && f.etape === 'charger' ? Math.max(0, quantite(q.materiaux, x) - quantite(f.apporte, x)) : 0); }, 0);
+    const promis = (x: IdRessource): number => etat(m).fournees.reduce((s, f) => { const q = recetteDe(f.recette); return s + (q && f.etape === 'charger' && !clos(f.objetId) ? Math.max(0, quantite(q.materiaux, x) - quantite(f.apporte, x)) : 0); }, 0);
     // Le fromager commence avec le premier seau : dans l'égouttoir, le lait attend les autres sans se perdre.
     const peu = id === 'fromage' && fromagerLa(m) && enReserve(m, 'lait') - promis('lait') - quantite(voulus!, 'lait') - gardeEnTout(m, 'lait') >= SEULS.lait;
     // Au pressoir aussi, dès le premier panier : à terre, le raisin d'un petit rang se perdrait avant de faire une cuvée. Sans vigneron, c'est celui qui vendange qui commence.
     const grappes = id === 'vin' && enReserve(m, 'raisin') - promis('raisin') - quantite(voulus!, 'raisin') - gardeEnTout(m, 'raisin') >= SEULS.raisin;
     if (!peu && !grappes && entrees(r.materiaux).some(([x, q]) => enReserve(m, x) - q - promis(x) < Math.max(quantite(SEULS.garde, x), quantite(r.garde ?? {}, x), quantite(voulus!, x) + gardeEnTout(m, x)) - PETIT)) continue;
     // Le charbon aussi doit être là en entier, sans toucher à ce qu'attendent les autres feux, les chantiers et ce que le joueur garde.
-    if (r.chaleur && chaleurLibre(m, voulus!) < r.chaleur - PETIT) continue;
+    if (r.chaleur && chaleurLibre(m, voulus!, clos) < r.chaleur - PETIT) continue;
+    // Le seul de sa sorte commence quand même : c'est ainsi que l'alerte dit ce qui le ferme.
+    if (clos(e.id) && poses.some((x) => x.id !== e.id && x.type === e.type && estFait(m.etat, x.id) && !clos(x.id))) break;
     ecrire(m, { fournees: [...etat(m).fournees, { id: nouvelId(m, 'fournee'), objetId: e.id, recette: id, etape: 'charger', priorite: 2, apporte: {}, fait: 0, ...(entrees(r.materiaux).some(([x]) => gardeEnTout(m, x)) && { seule: true as const }) }] });
     break;
   }

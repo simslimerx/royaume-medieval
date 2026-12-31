@@ -76,6 +76,9 @@ describe('dans le tiroir de Construire', () => {
     // La fenêtre en saillie prend une demi-mesure de teinture : le prix dit une demi-mesure.
     const [f] = trouver(t, 'ouverture/fenetre_saillie');
     expect(detailDe(t.s, f!.q, f!.m).lignes.find((l) => l.ressource === 'teinture')!.voulu).toBe(0.5);
+    // Et la ligne du prix aussi, pendant qu'on la pose.
+    t.s.prendre({ genre: 'ouverture', type: 'fenetre', style: 'fenetre_saillie' });
+    expect(lireLigne(t.s)!.morceaux.find((x) => x.ressource === 'teinture')!.texte.replace(/\u00a0/g, ' ')).toMatch(/0,5$/);
     const [v] = trouver(t, 'exterieur/rang_vigne');
     expect(detailDe(t.s, v!.q, v!.m)).toMatchObject({ temps: 'Prix pour un mètre' });
   });
