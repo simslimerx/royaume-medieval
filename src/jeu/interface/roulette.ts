@@ -90,11 +90,11 @@ const BREFS: Readonly<Record<string, string>> = {
   effacer: 'Effacer', 'roche-carriere': 'Carrière', 'roche-galerie': 'Mine', 'roche-prospecter': 'Sonder', 'roche-salle': 'Demeure',
   cases: 'Les cases', ameliorer: 'Améliorer', 'arreter-ameliorer': 'Arrêter', reparer: 'Réparer', 'etat-toit': 'Le toit', trousse: 'La trousse',
   arroser: 'Arroser', changer: 'Changer', cuisiner: 'Cuisiner', cuisinier: 'Cuisinier', plat: 'Plat du jour', ranger: 'Tout ranger',
-  priorite: 'Priorité', garnir: 'Du bois', chauffer: 'Se chauffer', maison: 'Ma maison', lit: 'Le lit', conditions: 'Salaire', montrer: 'Un travail', travaux: 'Chaque jour', salaire: 'Salaire', renvoyer: 'Renvoyer', prevenir: 'Le prévenir', 'aller-voir': 'Aller le voir', payer: 'Le payer',
+  priorite: 'Priorité', garnir: 'Du bois', chauffer: 'Se chauffer', maison: 'Ma maison', lit: 'Le lit', conditions: 'Salaire', montrer: 'Un travail', travaux: 'Chaque jour', 'travailler-seul': 'De lui-même', salaire: 'Salaire', renvoyer: 'Renvoyer', prevenir: 'Le prévenir', 'aller-voir': 'Aller le voir', payer: 'Le payer',
   engager: 'L’engager', avis: 'Un avis', afficher: 'Clouer', devant: 'D’abord', risque: 'Semer', supprimer: 'Enlever', marchand: 'Aller le voir', commerce: 'Échanger', 'sol-reste': 'Sol mêlé', batir: 'Y travailler',
 };
 /** Les mêmes, pour une femme. */
-const BREFS_ELLE: Readonly<Record<string, string>> = { prevenir: 'La prévenir', 'aller-voir': 'Aller la voir', payer: 'La payer' };
+const BREFS_ELLE: Readonly<Record<string, string>> = { prevenir: 'La prévenir', 'aller-voir': 'Aller la voir', payer: 'La payer', 'travailler-seul': 'D’elle-même' };
 /** « Ramasser des branches » → « Branches » ; « Bêcher ce champ » → « Bêcher ». */
 function abreger(id: string, nom: string): string {
   if (BREFS[id]) return BREFS[id];

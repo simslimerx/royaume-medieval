@@ -57,7 +57,9 @@ describe('engager et commander, en Agir', () => {
   });
 
   it('trop loin, il n’entend pas : on peut aller le lui dire', () => {
-    const t = devant(deplacer(village, 'aubin', 45), 'aubin');
+    // Sans ordre qui l'attende : sinon le menu propose d'aller le lui dire, et non d'aller le voir.
+    const libre: EtatJeu = { ...village, simulation: { ...village.simulation!, personnes: village.simulation!.personnes.map((p) => (p.id === 'aubin' ? { ...p, ordres: [] } : p)) } };
+    const t = devant(deplacer(libre, 'aubin', 45), 'aubin');
     expect(lignes(t).find((l) => l.id === 'venir')).toMatchObject({ sorte: 'refusee', court: 'Trop loin' });
     const avant = personne(etat(t), 'aubin').ordres;
     t.s.recolte.faire('venir');

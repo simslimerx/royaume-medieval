@@ -165,7 +165,33 @@ describe('son dessin, le même sur la carte et dans « Aujourd’hui »', () => 
     p.toucher('oter');
     expect(cles(p.etat())).toEqual([a, b]);
   });
-  it('deux interrupteurs ; en lecture seule, ils ne répondent pas et l’on ne peut que voir', () => {
+  it('« Prendre le travail qui attend » : éteint, plus rien n’est annoncé « de lui-même », et il attend tes ordres', () => {
+    const p = montrer(base);
+    expect(p.cle('pli-seul')!.textContent).toBe('De lui-mêmeRange, Travaille');
+    p.toucher('pli-seul');
+    expect(p.cle('travailler-seul')!.getAttribute('aria-checked')).toBe('true');
+    p.toucher('travailler-seul');
+    expect(p.cle('travailler-seul')!.getAttribute('aria-checked')).toBe('false');
+    expect(p.cle('pli-seul')!.textContent).toBe('De lui-mêmeRange');
+    const g = gens(p.etat()).find((x) => x.id === ID_JOUEUR)!;
+    const cases = Array.from({ length: 36 }, (_, i) => ({ x: Math.floor(g.x) + 3 + (i % 6), y: Math.floor(g.y) + 3 + Math.floor(i / 6) }));
+    const f = lireFile(faire(creerChamp(p.etat(), cases, 'legumes')))!;
+    expect([f.apres, f.maintenant.nom]).toEqual([[], 'Attend tes ordres']);
+    p.toucher('travailler-seul');
+    expect(p.etat().simulation!.travailSeul).toBeUndefined();
+  });
+  it('le même réglage se lit et se change dans le petit menu d’un ouvrier', () => {
+    const moi = base.simulation!.personnes.find((p) => p.id === ID_JOUEUR)!;
+    const e: EtatJeu = { ...base, simulation: { ...base.simulation!, personnes: [...base.simulation!.personnes, { ...moi, id: 'aide', nom: 'Aubin', statut: 'solde', ordres: [], contrat: { salaire: 0, payeJusqua: 1e9, depuis: 0, abrite: 0 } }] } };
+    const ligne = (x: EtatJeu) => ficheDe(x, { personneId: 'aide' })!.lignes.find((l) => l.id === 'travailler-seul')!;
+    expect(ligne(e)).toMatchObject({ nom: 'Prendre le travail qui attend', court: 'Oui' });
+    const eteint = faire(ligne(e).ordre!(e));
+    expect(eteint.simulation!.personnes.find((p) => p.id === 'aide')!.autonome).toBe(false);
+    expect(eteint.simulation!.travailSeul).toBeUndefined();
+    expect(ligne(eteint)).toMatchObject({ court: 'Non' });
+    expect(faire(ligne(eteint).ordre!(eteint)).simulation!.personnes.find((p) => p.id === 'aide')!.autonome).toBe(true);
+  });
+  it('trois interrupteurs ; en lecture seule, ils ne répondent pas et l’on ne peut que voir', () => {
     const p = montrer(trois);
     p.toucher('pli-seul');
     expect(p.cle('fabriquer-seul')!.getAttribute('aria-checked')).toBe('false');
