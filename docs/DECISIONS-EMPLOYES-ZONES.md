@@ -73,7 +73,7 @@ Elle réunit : le sommaire par employé et ses couleurs ; Travaux (zone peinte, 
 ## OÙ EN EST LA CONSTRUCTION (branche `claude/essai-employes-zones`)
 
 - Étape 1 (débloquer) : construite, APPROUVÉE par lui le 31 décembre (« approuvé par moi »). L'accord pour mettre en ligne reste à demander, en un seul bloc. `production.ts` (`produit`, `chargeDe`), `outils-a-soi.ts`, `ses-travaux.ts`, `collecte.ts`.
-- Étape 2 (page Gens) : construite. Couleurs, Outils, copier une liste, `listes-laissees.ts`.
+- Étape 2 (page Gens) : construite, APPROUVÉE par lui le 31 décembre. Couleurs, Outils, copier une liste, `listes-laissees.ts`.
 - Étape 3 (zones de travail) : construite. `zone-peinte.ts`, `zone-de-travail.ts`, `dictee.ts` (peindre, carte des zones).
 - Étapes 4 à 6 : à brancher. Les règles pures existent (`zones.ts`, `zones-formes.ts`, `rachat.ts`, `replanter.ts`).
 - À la toute fin, une seule fois : refaire les empreintes (`*-identite.test.ts`, `socle-chapitre-4`, `chapitre-4-allume`), après avoir prouvé que seules les règles voulues les changent.

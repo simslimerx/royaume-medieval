@@ -1,3 +1,4 @@
+import { toutCommun } from './commun';
 import type { EtatJeu } from '../contrat';
 import * as M from '../../modele';
 import * as S from '../../simulation';
@@ -16,7 +17,7 @@ export function sousLeCiel(): SousLeCiel {
   let e = engager(engager(regler(f.e, { troupes: [troupe('vache', 2), troupe('mouton', 4)] }), 'eleveur', f.milieu), 'paysan', { x: f.o.x + f.l + 9, y: f.o.y + 9 });
   const [x, y] = [f.o.x, f.o.y + f.h + 3];
   const cases = rect(x - 3, y - 3, 34, 14).filter((c) => !M.estAMoi(e, c.x, c.y));
-  if (cases.length) { const r = M.agrandirTerrain(e, cases); if (r.ok) e = r.etat; }
+  if (cases.length) { const r = M.agrandirTerrain(e, cases); if (r.ok) e = toutCommun(r.etat); }
   for (const { bx, by } of M.blocsVisibles(e, { x0: x - 3, y0: y - 3, x1: x + 30, y1: y + 10 })) for (const s of M.sauvagesDuBloc(e, bx, by)) if (s.x > x - 1 && s.x < x + 22 && s.y > y - 1 && s.y < y + 9) { const r = M.enleverSauvage(e, s.id); if (r.ok) e = r.etat; }
   const ok = (r: S.ResultatTache): EtatJeu => { if (!r.ok) throw new Error(r.raison); return r.etat; };
   e = ok(S.creerChamp(e, rect(x, y, 9, 7), 'pois'));

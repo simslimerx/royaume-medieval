@@ -1,3 +1,4 @@
+import { alertesDesTerres } from './terres';
 import { alertesDesAbsents } from './listes-laissees';
 import { alertesDesListes } from './ses-travaux';
 import { sansBesoins } from './triche-etat';
@@ -355,7 +356,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
     dit(`travail:${t.cle}`, t.genre === 'garnir_feu' ? 'grave' : t.genre === 'semer' || t.genre === 'glaner' ? 'info' : 'attention', raison, { ou: { x: t.x, y: t.y }, ...(t.cle[0] === 'b' && { court: feuEnCourt(m, t) }) });
   }
   for (const c of vit ? chantiersArretes(m, (cle) => { const t = travailDe(m, cle); return t && raisonBlocage(m, t); }) : []) dit(`arret:${c.id}`, 'attention', c.phrase, { ou: { x: c.x, y: c.y } });
-  if (vit) res.push(...alertesDesListes(m, dites), ...alertesDesAbsents(m));
+  if (vit) res.push(...alertesDesListes(m, dites), ...alertesDesAbsents(m), ...alertesDesTerres(m));
   const { tasDegage } = m.sim;
   if (tasDegage && m.sim.pas - tasDegage.pas < MINUTES_JOUR / 2) dit('tas_degage', 'info', 'Un tas s’était trouvé pris sous un mur : le voilà remis à côté, à portée de main.', { ou: { x: tasDegage.x, y: tasDegage.y } });
   if (m.sim.travailSeul !== false && !aDuTravail(m) && !m.sim.personnes.some((p) => p.activite.halte || p.activite.genre === 'se_deplacer')) dit('oisif', 'info', 'Il n’y a rien à faire : tiens le doigt sur un arbre à couper, trace un champ à semer, ou fauche des herbes hautes.');

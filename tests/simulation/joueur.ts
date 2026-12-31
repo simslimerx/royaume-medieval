@@ -1,3 +1,4 @@
+import { toutCommun } from '../../src/jeu/banc/commun';
 import { BALUCHON } from '../../src/simulation/donnees/depart';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { climatPour, generateur } from '../../src/carte';
@@ -66,7 +67,7 @@ export function proches(e: EtatJeu, sorte: 'arbre' | 'rocher' | 'buisson', n: nu
 export function rallier(e: EtatJeu, p: { x: number; y: number }): EtatJeu {
   const c = M.carteDe(e)!;
   const r = M.agrandirTerrain(e, M.casesDuPinceau(e, [{ x: c.depart.x + 20, y: c.depart.y + 20 }, p], 2));
-  return r.ok ? r.etat : e;
+  return r.ok ? toutCommun(r.etat) : e;
 }
 
 export interface Annee {

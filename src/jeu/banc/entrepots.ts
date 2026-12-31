@@ -1,3 +1,4 @@
+import { toutCommun } from './commun';
 import type { IdMetier } from '../../donnees/metiers';
 import type { IdRessource } from '../../donnees/ressources';
 import type { EtatJeu } from '../contrat';
@@ -42,9 +43,7 @@ export function domaine(): Domaine {
   const grenier = poser('grenier_pilotis', 22, 7);
   e = ok(M.poserMeuble(e, { type: 'caisse', point: p(12, 9.3) })).etat;
   const caisse = e.meubles.at(-1)!.id;
-  // Tout ce terrain est commun, comme dans une ancienne partie que l'on ouvre.
-  const { terres: _terres, ...sim } = e.simulation!;
-  e = ok(S.activerTerres({ ...e, simulation: { ...sim, pas: Math.max(1, sim.pas) } as never })).etat;
+  e = toutCommun(e);
   base = { e: batiTout(e), o, halle, grenier, buchers, caisse };
   return base;
 }

@@ -1,3 +1,4 @@
+import type { Alerte } from './alertes';
 import type { EtatJeu, Masque } from '../jeu/contrat';
 import { contoursMonde } from '../modele';
 import { contientCase, memeLigne } from '../modele/masque';
@@ -101,6 +102,14 @@ export function tenirTerres(m: Monde): void {
   if (!h) return;
   ecrire(m, laisserLaMaison(zonesDuMonde(m)!, nouvelId(m, 'terre'), casesDe(m, h.id), ID_JOUEUR));
   m.sim.terres = { ...m.sim.terres!, maison: true };
+}
+
+/** Une réserve ou un atelier sur une terre dont on n'a rien dit : ses employés n'y touchent pas, et le joueur ne peut pas le deviner. */
+export function alertesDesTerres(m: Monde): Alerte[] {
+  const zones = zonesDuMonde(m);
+  if (!zones || !m.sim.personnes.some((p) => p.contrat && p.statut === 'solde')) return [];
+  const s = m.sim.stocks.find((x) => x.genre === 'reserve' && x.objetId !== undefined && contientCase(m.etat.carte!.possede, Math.floor(x.x), Math.floor(x.y)) && !zoneDe(zones, x));
+  return s ? [{ id: 'terre_sans_zone', niveau: 'info', phrase: 'Une de tes réserves n’est dans aucune zone : tes employés n’y touchent pas. Pour la partager, peins-la en zone commune : Construire, Zones.', ou: { x: s.x, y: s.y } }] : [];
 }
 
 // ───────────── Peindre ─────────────

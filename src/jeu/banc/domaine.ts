@@ -1,3 +1,4 @@
+import { toutCommun } from './commun';
 import type { EtatJeu } from '../contrat';
 import { peupler } from '../interface/morceaux';
 import * as M from '../../modele';
@@ -23,7 +24,7 @@ export function domaine({ taille = 'petite' as 'petite' | 'moyenne' | 'grande', 
   const o = { x: Math.floor(d.x) + 2, y: Math.floor(d.y) + 3 };
   const cases: M.Case[] = [];
   for (let y = o.y; y <= o.y + 36; y++) for (let x = o.x; x <= o.x + 36; x++) if (!M.estAMoi(e, x, y)) cases.push({ x, y });
-  if (cases.length) { const r = M.agrandirTerrain(e, cases); if (r.ok) e = r.etat; }
+  if (cases.length) { const r = M.agrandirTerrain(e, cases); if (r.ok) e = toutCommun(r.etat); }
   const zone = { x0: o.x - 2, y0: o.y - 2, x1: o.x + 38, y1: o.y + 38 };
   for (const { bx, by } of M.blocsVisibles(e, zone)) for (const s of M.sauvagesDuBloc(e, bx, by)) if (s.x > zone.x0 && s.x < zone.x1 && s.y > zone.y0 && s.y < zone.y1) { const r = M.enleverSauvage(e, s.id); if (r.ok) e = r.etat; }
   const logis = (a: P, l: number, h: number, lits: number): string => {

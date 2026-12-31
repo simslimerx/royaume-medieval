@@ -1,3 +1,4 @@
+import { toutCommun } from './commun';
 import type { EtatJeu } from '../contrat';
 import { peupler } from '../interface/morceaux';
 import * as M from '../../modele';
@@ -83,7 +84,7 @@ export function ferme({ l = 20, h = 20, etable = 7, meule = true, taille = 'peti
   const o = { x: Math.floor(d.x) + 8, y: Math.floor(d.y) + 12 };
   const cases: M.Case[] = [];
   for (let y = o.y - 8; y <= o.y + h + 12; y++) for (let x = o.x - 8; x <= o.x + l + 18; x++) if (!M.estAMoi(e, x, y)) cases.push({ x, y });
-  if (cases.length) e = { ...ok(M.agrandirTerrain(e, cases)).etat };
+  if (cases.length) e = { ...toutCommun(ok(M.agrandirTerrain(e, cases)).etat) };
   // Le bois d'abord : rien ne gêne plus ni la clôture, ni les murs.
   const zone = { x0: o.x - 6, y0: o.y - 8, x1: o.x + l + 14, y1: o.y + h + 6 };
   for (const { bx, by } of M.blocsVisibles(e, zone)) for (const s of M.sauvagesDuBloc(e, bx, by)) if (s.x > zone.x0 && s.x < zone.x1 && s.y > zone.y0 && s.y < zone.y1) { const r = M.enleverSauvage(e, s.id); if (r.ok) e = r.etat; }
@@ -114,7 +115,7 @@ export function ferme({ l = 20, h = 20, etable = 7, meule = true, taille = 'peti
 export function autreEnclos(e: EtatJeu, o: P, l: number, h: number): EtatJeu {
   const cases: M.Case[] = [];
   for (let y = o.y - 2; y <= o.y + h + 2; y++) for (let x = o.x - 2; x <= o.x + l + 2; x++) if (!M.estAMoi(e, x, y)) cases.push({ x, y });
-  if (cases.length) e = ok(M.agrandirTerrain(e, cases)).etat;
+  if (cases.length) e = toutCommun(ok(M.agrandirTerrain(e, cases)).etat);
   e = ok(M.creerTraceObjet(e, { type: 'cloture_piquets', points: [o, { x: o.x + l, y: o.y }, { x: o.x + l, y: o.y + h }, { x: o.x, y: o.y + h }, o] })).etat;
   e = pret(ok(M.poserPortail(e, { traceId: e.traces.at(-1)!.id, ou: { x: o.x + l / 2, y: o.y + h } })).etat);
   return ok(S.creerEnclos(e, { x: o.x + l / 2, y: o.y + h / 2 })).etat;
