@@ -5165,9 +5165,12 @@ async function commerce(vue) {
   await lire(() => { const { partie } = window.jeu.session; const e = partie.etat; const { personnes } = e.simulation; const q = personnes.find((p) => p.etal); partie.vivre({ ...e, simulation: { ...e.simulation, personnes: personnes.map((p) => (p.id === 'joueur' ? { ...p, x: q.x - 22, y: q.y, chemin: [], ordres: [], activite: { genre: 'oisif', etape: 'faire' } } : p)) } }); });
   await taper(o, '.annonce-visiteur');
   await page.waitForSelector('.roulette:visible', { timeout: 8000 });
-  verifier(/Aller le voir.*Détails/.test(await t.crans()), `le marchand (${await t.crans()})`);
+  verifier(/Vendre et acheter.*Détails/.test(await t.crans()), `le marchand (${await t.crans()})`);
   await photo('marchand');
-  await t.cran('Aller le voir');
+  await t.cran('Vendre et acheter');
+  await o.attendre(300);
+  verifier(!(await page.locator('.royaume').isVisible()), 'rien ne s’ouvre avant qu’il arrive');
+  await photo('en-chemin');
   await page.waitForSelector('.royaume:visible', { timeout: 60000 });
   verifier(/Il reste jusqu/.test(await page.locator('.royaume').innerText()), 'Commerce s’ouvre à l’arrivée');
   await o.attendre(700);
@@ -5262,7 +5265,7 @@ async function elevage(vue) {
   await page.waitForSelector('.annonce-visiteur:visible', { timeout: 15000 });
   await taper(o, '.annonce-visiteur');
   await page.waitForSelector('.roulette:visible', { timeout: 8000 });
-  await t.cran(/Aller le voir/.test(await t.crans()) ? 'Aller le voir' : 'Vendre et acheter');
+  await t.cran('Vendre et acheter');
   await page.waitForSelector('.royaume:visible', { timeout: 60000 });
   await page.locator('[data-cle="sens/betes"]').click();
   await page.locator('[data-cle="volaille/poule/4"]').evaluate((x) => x.scrollIntoView({ block: 'center' })); // La page se redessine chaque seconde : d'un seul coup, sans attendre.

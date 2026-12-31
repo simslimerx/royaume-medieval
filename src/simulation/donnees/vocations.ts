@@ -39,6 +39,8 @@ export const SEUILS_ORDRE = { faim: 0.6, sommeil: 0.8, froid: 0.8, repos: 0.92, 
 export const HALTE_ORDRE = 1;
 /** Le personnage du joueur, envoyé du doigt : une seconde réelle à ×1 (trois minutes de jeu), puis il reprend ses ordres, ou ce qu'il fait de lui-même. */
 export const HALTE_TOUCHER = 3 / 60;
+/** Devant l'étal du marchand : à tant de mètres de la place du client, sans mur entre les deux. Il y reste au plus tant d'heures : le temps de choisir, la page Commerce ouverte. */
+export const ETAL = { portee: 1.2, halte: 3 };
 /** Envoyé auprès de quelqu'un à qui parler, il y reste `HALTE_ORDRE`, tant que l'autre est là (m) : `visiteur`, qui passe (marchand, messager, journalier) ; `tien`, quelqu'un à ta solde ; `babillard`. */
 export const PARLER = { visiteur: 5, tien: 2.5, babillard: 3 };
 /** Heures pendant lesquelles on explique au joueur pourquoi un ordre n'a pas pu être suivi. */
