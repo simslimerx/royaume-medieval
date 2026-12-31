@@ -105,6 +105,12 @@ function dejaVu(cle: string): boolean {
   }
   return false;
 }
+/** La vitesse à reprendre après la pause, pour cette partie : un réglage de cet appareil, pas la partie elle-même. */
+function garderLaVitesse(partie: Partie, cle: string): void {
+  const ou = `royaume-vitesse-avant-pause/${cle}`;
+  try { partie.retenirVitesse(Number(localStorage.getItem(ou))); } catch { /* sans stockage, elle reprendra à ×1 */ }
+  partie.pauseRetenue = (v) => { try { localStorage.setItem(ou, String(v)); } catch { /* idem */ } };
+}
 const PAYSAGE = '(orientation: landscape)';
 /** Le thème bascule un peu avant la nuit noire, pour ne jamais éblouir ; deux seuils évitent les va-et-vient. */
 const NUIT_ON = 0.55;
@@ -380,6 +386,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       return true;
     },
     abandonnerGeste: () => gestes.abandonner(),
+    vitesseChangee: () => { if (!s.message && !dejaVu('royaume-conseil-pause')) s.avis('Tiens ce bouton pour mettre le temps en pause.'); },
     repondre(oui) {
       if (s.lireAchat()) return s.repondreAchat(oui), true;
       const q = questionVue();
@@ -456,6 +463,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   } }) : null;
   if (vie) barres.annonces.prepend(vie.messages);
   s.recolte.ecartees = ecarteesDe(dehors.cle);
+  garderLaVitesse(partie, dehors.cle);
   const rouleau = creerRouleau(s, peintre);
   const carteFile = creerCarteFile(s, peintre, { voir(ou) {
     s.montrerFile(false);

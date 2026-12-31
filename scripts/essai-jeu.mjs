@@ -51,7 +51,7 @@ async function entrer(page, quoi = 'Atelier') {
 const pauseEnHaut = (lire) => lire(() => {
   const b = document.querySelector('.haut .heure + .bi');
   const c = b.getBoundingClientRect();
-  return b.getAttribute('aria-label') === 'Pause' && [0.2, 0.5, 0.8].every((k) => b.contains(document.elementFromPoint(c.x + c.width * k, c.y + c.height / 2)));
+  return /^En pause/.test(b.getAttribute('aria-label')) && [0.2, 0.5, 0.8].every((k) => b.contains(document.elementFromPoint(c.x + c.width * k, c.y + c.height / 2)));
 });
 
 /** Le petit menu n'a pas de croix : toucher à côté, Échap, le retour du téléphone et le lecteur d'écran le ferment, sans changer de mode. */
@@ -8765,6 +8765,75 @@ async function touchesOrdi(vue) {
   console.log('Touches : modes, temps, carte, Royaume, questions, petits menus et Construire, sur clavier français et canadien.');
 }
 
+/** Le bouton de la vitesse : toucher change, tenir met en pause, toucher reprend comme avant ; au doigt et à la souris. */
+async function vitesseTenue(vue) {
+  if (vue === 'paysage') return;
+  const ordi = vue === 'ordinateur';
+  const o = await paysNeuf(vue, 'vitesse');
+  const { page, lire, attendre, photo, contexte } = o;
+  if (!ordi) { await page.setViewportSize({ width: 360, height: 780 }); await attendre(500); }
+  const cdp = await contexte.newCDPSession(page);
+  await lire(() => { window.menus = 0; addEventListener('contextmenu', (e) => { if (!e.defaultPrevented) window.menus++; }); window.jeu.session.recolte.attente = 1e9; });
+  const v = () => lire(() => window.jeu.session.partie.etat.horloge.vitesse);
+  const regler = (x) => lire((y) => window.jeu.session.partie.reglerVitesse(y), x);
+  const dit = () => page.locator('.haut .vitesse').getAttribute('aria-label');
+  const place = async () => { const b = await page.locator('.haut .vitesse').boundingBox(); return { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2), b }; };
+  /** Un doigt (ou le bouton gauche) posé `ms`, glissé ou non avant d'être levé. */
+  const appuyer = async (ms, vers = null) => {
+    const p = await place();
+    if (ordi) { await page.mouse.move(p.x, p.y); await page.mouse.down(); } else await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: p.x, y: p.y }] });
+    await page.waitForTimeout(vers ? 120 : ms);
+    if (vers) {
+      for (let k = 1; k <= 4; k++) { const q = { x: p.x + (vers.x * k) / 4, y: p.y + (vers.y * k) / 4 }; if (ordi) await page.mouse.move(q.x, q.y); else await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [q] }); }
+      await page.waitForTimeout(ms);
+    }
+    const pendant = await v();
+    if (ordi) await page.mouse.up(); else await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await attendre(420);
+    return pendant;
+  };
+  await regler(1);
+  for (const x of [2, 3, 5, 10, 1]) { await appuyer(60); verifier((await v()) === x, `${vue} : un toucher passe à ×${x} (${await v()})`); }
+  for (const x of [1, 2, 5, 10]) {
+    await regler(x); await attendre(120);
+    verifier((await dit()) === `Vitesse ×${x}. Tenir pour mettre en pause`, `${vue} : ce que dit la voix (${await dit()})`);
+    const pendant = await appuyer(800);
+    verifier(pendant === 0 && (await v()) === 0, `${vue}, ×${x} : tenir met en pause, et lever ne change rien (${pendant}, ${await v()})`);
+    verifier((await page.locator('.haut .vitesse').innerText()).trim() === 'Pause' && (await dit()) === `En pause. Toucher pour reprendre à ×${x}`, `${vue}, ×${x} : le bouton dit la pause (${await dit()})`);
+    await appuyer(800);
+    verifier((await v()) === 0, `${vue}, ×${x} : tenir encore reste en pause`);
+    await appuyer(60);
+    verifier((await v()) === x, `${vue} : toucher reprend à ×${x} (${await v()})`);
+  }
+  await photo('vitesse');
+  // Sorti du bouton avant ou après : rien.
+  await regler(3);
+  for (const vers of [{ x: 0, y: 160 }, { x: -140, y: 90 }]) { await appuyer(700, vers); verifier((await v()) === 3, `${vue} : le doigt sorti du bouton ne fait rien (${await v()})`); }
+  await appuyer(60);
+  verifier((await v()) === 5, `${vue} : le toucher d’après compte (${await v()})`);
+  // Une seule mémoire : Royaume ouvert et refermé, Espace, puis la page rechargée.
+  await appuyer(800);
+  await lire(() => window.jeu.session.quitterPage());
+  await o.t.bouton('Royaume', '.outils'); await attendre(400);
+  if (ordi) { await page.keyboard.press('Space'); await attendre(250); verifier((await v()) === 5, `Espace reprend à la même vitesse (${await v()})`); await page.keyboard.press('Space'); await attendre(250); await appuyer(60); verifier((await v()) === 5, `le bouton reprend ce qu’Espace a arrêté (${await v()})`); await appuyer(800); }
+  await page.locator('.royaume .retour').first().click(); await attendre(400);
+  await appuyer(60);
+  verifier((await v()) === 5, `${vue} : Royaume n’oublie pas la vitesse (${await v()})`);
+  await appuyer(800);
+  await lire(() => window.jeu.session.quitterPage());
+  await attendre(900);
+  await page.reload();
+  await entrer(page, 'Clairval');
+  await page.waitForFunction(() => window.jeu?.moteur, null, { timeout: 90000 });
+  await attendre(1200);
+  verifier((await v()) === 0, `${vue} : rechargée en pause (${await v()})`);
+  await appuyer(60);
+  verifier((await v()) === 5, `${vue} : après un rechargement, le temps reprend à ×5 (${await v()})`);
+  verifier(!(await lire(() => window.menus ?? 0)) && !(await lire(() => String(getSelection()))), `${vue} : ni menu du navigateur, ni texte choisi`);
+  await contexte.close();
+  console.log(`Le bouton de la vitesse : toucher, tenir, reprendre (${vue}).`);
+}
+
 /** Les deux petites cartes, famille et rencontre, dans tous leurs cas : rien ne déborde ni ne se coupe, 44 pixels sous le doigt, à quatre tailles, de jour et de nuit. */
 async function cartesGens() {
   const [ville, foyers, dette, arrivee] = [await preparerVillage(), await preparerFoyers(), await preparerPrets(), await preparerDomaine()];
@@ -9258,7 +9327,7 @@ async function espace() {
   console.log('Espace relance le temps après un clic, et n’appuie que sur ce que l’on a choisi au clavier.');
 }
 
-const SPECIALES = ['espace', 'barreordi', 'touches', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'pendant', 'sols', 'personnage', 'recolte', 'chantier', 'ouvertures', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
+const SPECIALES = ['espace', 'barreordi', 'touches', 'vitesse', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'pendant', 'sols', 'personnage', 'recolte', 'chantier', 'ouvertures', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
 let echec = null;
 try {
   for (const vue of SPECIALES.includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
@@ -9282,7 +9351,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await personnage(v);
   if (!options.vue || options.vue === 'recolte') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['mafamille', maFamille], ['pendant', pendant], ['barreordi', barreOrdi], ['touches', touchesOrdi], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo]]) if (!options.vue || options.vue === nom || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
+  for (const [nom, jouer] of [['mafamille', maFamille], ['pendant', pendant], ['barreordi', barreOrdi], ['touches', touchesOrdi], ['vitesse', vitesseTenue], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo]]) if (!options.vue || options.vue === nom || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
   if (!options.vue || options.vue === 'espace') await espace();
   if (!options.vue || options.vue === 'cartes') await cartesGens();
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();
