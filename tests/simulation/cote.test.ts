@@ -1,0 +1,195 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { climatPour, generateur } from '../../src/carte';
+import type { IdRessource } from '../../src/donnees/ressources';
+import { type PaysAteliers, paysDAteliers } from '../../src/jeu/banc/ateliers';
+import type { EtatJeu } from '../../src/jeu/contrat';
+import * as M from '../../src/modele';
+import * as S from '../../src/simulation';
+import { laissePour, libreDe, misDeCote, prendreLibre } from '../../src/simulation/cote';
+import { ANCIEN, GARDE_AU_PLUS } from '../../src/simulation/fours';
+import type { OuvrageEnFile } from '../../src/simulation/fours-etat';
+import { fermer, ouvrir } from '../../src/simulation/monde';
+import { prelever, recetteTenue } from '../../src/simulation/peche';
+import { donner } from './ferme';
+import { avecAccueil, jours, ok } from './joueur';
+import { verifierComptes } from './verifier';
+
+/** CE QUI EST MIS DE CÔTÉ POUR UN OUVRAGE N'EST À PERSONNE D'AUTRE (`cote.ts`) ; et un ouvrage d'atelier ne bloque jamais les suivants. */
+vi.setConfig({ testTimeout: 180_000, hookTimeout: 120_000 });
+beforeAll(() => M.brancherCarte(generateur, climatPour));
+
+/**
+ * CHAQUE FICHIER QUI PREND DANS UNE RÉSERVE, ET POURQUOI IL NE TOUCHE PAS À CE QUI EST MIS DE CÔTÉ. Un nouveau venu fait échouer l'essai : qu'il passe par `prendreLibre`, ou qu'on dise
+ * ici pourquoi il n'y est pas tenu. Ce qui se mange, le bois et le foin ne se mettent jamais de côté (`servirLePlusAncien`, `fours.ts`).
+ */
+const PREND: Readonly<Record<string, string>> = {
+  'cote.ts': 'la porte',
+  'gens.ts': 'porte vers un chantier ou un four en demandant `laissePour` ; sinon mange, chauffe ou range',
+  'attelage.ts': 'déplace d’une réserve à l’autre ; foin des bêtes', 'ramassage.ts': 'déplace d’une réserve à l’autre', 'depots.ts': 'pose à terre ce que rend un dépôt',
+  'cuisine.ts': 'ce qui se mange, et le bois du feu', 'elevage.ts': 'ce que mangent les bêtes', 'rangement.ts': 'ce qui se conserve, et le bois du fumoir', 'richesse.ts': 'ce que l’on mange à la fête', 'soif.ts': 'ce que l’on boit',
+  'roles.ts': 'le sel', 'montagne.ts': 'la pierre à tailler, qu’aucun atelier ne demande', 'travaux.ts': 'le bois et les outils', 'outils.ts': 'les outils cassés',
+  'prets.ts': 'une saisie : elle prend tout, et ce qui n’est plus là se raye (`rayerLesDisparus`)',
+};
+describe('une seule porte', () => {
+  const dossier = join(__dirname, '../../src/simulation');
+  const lus = readdirSync(dossier, { recursive: true }).map(String).filter((f) => f.endsWith('.ts')).map((f) => [f, readFileSync(join(dossier, f), 'utf8')] as const);
+  it('tous ceux qui prennent dans une réserve sont connus', () => {
+    expect(lus.filter(([, t]) => /import \{[^}]*\bprendre\b[^}]*\} from '\.\/stocks'/.test(t)).map(([f]) => f).sort()).toEqual(Object.keys(PREND).sort());
+  });
+  it('personne n’écrit lui-même qu’un stock a baissé', () => {
+    expect(lus.filter(([f, t]) => f !== 'stocks.ts' && /remplacer\(m\.sim\.stocks, \{[^}]*changer\([^)]*, -/.test(t)).map(([f]) => f)).toEqual([]);
+  });
+});
+
+const acier = (e: EtatJeu, acquis: Partial<Record<IdRessource, number>>, objetId = 'ailleurs'): EtatJeu => {
+  const file: OuvrageEnFile[] = [{ id: 'ouvrage-900', objetId, recette: 'acier', combien: 1, acquis, depuis: e.simulation!.pas }];
+  return { ...e, simulation: { ...e.simulation!, fours: { fournees: [], ...e.simulation!.fours, file } } };
+};
+const enTout = (e: EtatJeu, r: IdRessource): number => e.simulation!.stocks.reduce((n, s) => n + (s.contenu[r] ?? 0), 0);
+const raison = (r: S.ResultatTache): string => { if (r.ok) throw new Error('accepté'); return r.raison; };
+const COTE = /^Le fer que tu as est mis de côté pour un ouvrage d’atelier : acier\./;
+
+describe('huit barres, dont quatre mises de côté', () => {
+  let p: PaysAteliers;
+  let e: EtatJeu;
+  beforeAll(() => {
+    p = paysDAteliers({ metiers: ['charron', 'forgeron', 'fondeur', 'transporteur'], matieres: { fer: 4, charbon_bois: 40, planches: 60, bois: 80 } });
+    e = acier(p.e, { fer: 4 }, p.ou['four_fondeur']!.id);
+  });
+  it('ce qui est libre se prend, et jamais davantage', () => {
+    const m = ouvrir(donner(e, 'fer', 4, p.o));
+    expect([misDeCote(m, 'fer'), libreDe(m, 'fer'), laissePour(m, 'fer', 'c'), laissePour(m, 'bois', 'c')]).toEqual([4, 4, 4, Infinity]);
+    expect(prendreLibre(m, 'fer', 6)).toBe(4);
+    expect(prendreLibre(m, 'fer', 1)).toBe(0);
+    expect(recetteTenue(m, [{ fer: 1 }])).toBeUndefined();
+    expect(prelever(m, { fer: 1 })).toBe(false);
+    expect(enTout(fermer(m), 'fer')).toBe(4);
+  });
+  it('la charrette : refusée avec sa raison ; et déjà en chantier, elle attend', () => {
+    expect(raison(S.fabriquerEquipement(e, 'charrette'))).toMatch(COTE);
+    let x: EtatJeu = { ...e, simulation: { ...e.simulation!, attelage: { ...e.simulation!.attelage!, ouvrage: { quoi: 'charrette', fait: 53.9 } } } };
+    x = S.avancer(x, 24);
+    expect(enTout(x, 'fer')).toBe(4);
+    expect(x.simulation!.attelage!.charrettes.length).toBe(e.simulation!.attelage!.charrettes.length);
+  });
+  it('un outil, un chantier, une dépense : personne n’y touche ; oublié, tout se fait', () => {
+    expect(S.depenser(e, { fer: 1 }).ok).toBe(false);
+    let x = ok(S.commanderOutil(e, { outil: 'hache', qualite: 'fer' })).etat;
+    const dites = S.alertes(x).map((a) => a.phrase).join('\n');
+    // Lui, il attend deux barres de plus : ce n'est pas un autre qui les lui prend.
+    expect(dites).toMatch(/Il manque 2 barres de fer pour cette fournée/);
+    x = ok(M.poserMeuble(x, { type: 'enclume', point: { x: p.o.x + 4.4, y: p.o.y + 5.4 }, angle: 0 }) as S.ResultatTache).etat;
+    const y = S.avancer(x, 48);
+    expect(enTout(y, 'fer')).toBe(4);
+    const z = S.avancer(ok(S.oublierOuvrage(y, 'ouvrage-900')).etat, 72);
+    expect(enTout(z, 'fer')).toBeLessThan(4);
+    verifierComptes(z);
+  });
+  it('des barres saisies ou perdues ne restent pas inscrites', () => {
+    const x: EtatJeu = { ...e, simulation: { ...e.simulation!, stocks: e.simulation!.stocks.map((s) => (s.contenu.fer ? { ...s, contenu: { ...s.contenu, fer: 1 } } : s)) } };
+    expect(misDeCote({ sim: S.avancer(x, 1.1).simulation! as never }, 'fer')).toBe(1);
+  });
+});
+
+it('au marchand : ce qui est mis de côté ne se propose pas, et ne se vend pas', () => {
+  let e = jours(avecAccueil().e, 2);
+  const marchand = () => e.simulation!.personnes.find((q) => q.etal);
+  for (let h = 0; h < 40 && marchand()?.etal?.etape !== 'tenir'; h++) e = S.avancer(e, 1);
+  const g = marchand()!;
+  e = { ...e, simulation: { ...e.simulation!, personnes: e.simulation!.personnes.map((q) => (q.id === S.ID_JOUEUR ? { ...q, x: g.x + 1, y: g.y } : q)) } };
+  e = donner(e, 'fer', 8, { x: g.x + 3, y: g.y + 3 });
+  const propose = (x: EtatJeu): number => S.lireCommerce(x)!.vendre.find((l) => l.ressource === 'fer')?.quantite ?? 0;
+  expect(propose(e)).toBe(8);
+  const garde = acier({ ...e, exterieurs: [...e.exterieurs, { ...e.exterieurs[0]!, id: 'ailleurs', type: 'four_fondeur', x: g.x + 30, y: g.y + 30 }] }, { fer: 6 });
+  expect(propose(garde)).toBe(2);
+  expect(raison(S.echanger(garde, { fer: 3 }, {}))).toMatch(COTE);
+  expect(enTout(ok(S.echanger(garde, { fer: 2 }, {})).etat, 'fer')).toBe(6);
+});
+
+describe('un ouvrage qui ne peut plus se faire laisse passer les suivants', () => {
+  const four = (p: PaysAteliers): string => p.ou['four_fondeur']!.id;
+  const sans = (e: EtatJeu, r: IdRessource): EtatJeu => {
+    const n = enTout(e, r) + e.simulation!.personnes.reduce((k, q) => k + (q.porte[r] ?? 0), 0);
+    const oter = <T extends Partial<Record<IdRessource, number>>>(c: T): T => { const { [r]: _r, ...reste } = c; return reste as T; };
+    return { ...e, simulation: { ...e.simulation!, stocks: e.simulation!.stocks.map((s) => ({ ...s, contenu: oter(s.contenu) })), personnes: e.simulation!.personnes.map((q) => ({ ...q, porte: oter(q.porte) })), bilan: { ...e.simulation!.bilan, vendu: { ...e.simulation!.bilan.vendu, [r]: (e.simulation!.bilan.vendu[r] ?? 0) + n } } } };
+  };
+  it('bronze commencé, puis plus d’étain : les deux « Fer » passent, le bronze reprend sa place et le dit', () => {
+    const p = paysDAteliers({ metiers: ['fondeur', 'transporteur'], matieres: { cuivre: 8, etain: 2, minerai_fer: 24, charbon_bois: 60 } });
+    let e = ok(S.commanderOuvrage(p.e, { objetId: four(p), recette: 'bronze' })).etat;
+    e = ok(S.commanderOuvrage(e, { objetId: four(p), recette: 'fer', combien: 2 })).etat;
+    expect(e.simulation!.fours!.fournees[0]!.recette).toBe('bronze');
+    e = S.avancer(sans(e, 'etain'), 6);
+    const v = S.lireFours(e)!.fours.find((f) => f.objetId === four(p))!;
+    expect(v.fournee?.recette).toBe('fer');
+    expect(v.file[0]).toMatchObject({ recette: 'bronze', combien: 1, attend: 'matiere', manque: 'etain', phrase: 'Attend : étain' });
+    e = S.avancer(e, 24 * 7);
+    expect(e.simulation!.bilan.fabrique.fer).toBe(8);
+    expect(enTout(e, 'cuivre')).toBe(8);
+    verifierComptes(e);
+    // L'étain revient : il se fait.
+    e = S.avancer(donner(e, 'etain', 2, p.o), 24 * 4);
+    expect(e.simulation!.bilan.fabrique.bronze).toBeGreaterThan(0);
+    verifierComptes(e);
+  });
+  it('seul dans la file, il garde l’atelier et ce qu’on y a porté', () => {
+    const p = paysDAteliers({ metiers: ['fondeur', 'transporteur'], matieres: { cuivre: 8, etain: 2, charbon_bois: 60 } });
+    let e = ok(S.commanderOuvrage(p.e, { objetId: four(p), recette: 'bronze' })).etat;
+    const { id } = e.simulation!.fours!.fournees[0]!;
+    e = S.avancer(sans(e, 'etain'), 48);
+    expect(e.simulation!.fours!.fournees[0]!.id).toBe(id);
+  });
+});
+
+it('« Toi », quand le personnage n’agit que sur ordre : c’en est un ; et les autres ne le font pas à sa place', () => {
+  const p = paysDAteliers({ metiers: ['boulanger'], matieres: { farine: 40, bois: 120, charbon_bois: 40 } });
+  const objetId = p.ou['four_banal']!.id;
+  let e = ok(S.reglerTravailAuto(p.e, false)).etat;
+  e = ok(S.commanderOuvrage(e, { objetId, recette: 'pain', pour: S.ID_JOUEUR })).etat;
+  let vu = false;
+  const avant = e.simulation!.bilan.fabrique.pain ?? 0;
+  for (let q = 0; q < 24 * 4 * 6 && (e.simulation!.bilan.fabrique.pain ?? 0) === avant; q++) {
+    e = S.avancer(e, 1 / 6);
+    vu ||= e.simulation!.personnes.find((x) => x.id === S.ID_JOUEUR)!.activite.cle?.startsWith('d:four/') === true;
+  }
+  expect(vu).toBe(true);
+  expect(e.simulation!.bilan.fabrique.pain ?? 0).toBeGreaterThan(avant);
+});
+
+describe('le plus ancien finit par être servi', () => {
+  it('la même chose commandée deux fois : ce qui est prêt sert la première commande', () => {
+    const p = paysDAteliers({ metiers: ['fondeur', 'transporteur'], matieres: { fer: 2, minerai_fer: 24, charbon_bois: 90 } });
+    const objetId = p.ou['four_fondeur']!.id;
+    let e = ok(S.commanderOuvrage(p.e, { objetId, recette: 'acier' })).etat;
+    const premier = e.simulation!.fours!.file![0]!.id;
+    e = S.avancer(e, 24);
+    e = ok(S.commanderAvecDabord(e, { objetId, recette: 'acier' })).etat;
+    for (let h = 0; h < 24 * 12 && !e.simulation!.fours!.fournees.some((f) => f.recette === 'acier'); h++) e = S.avancer(e, 1);
+    expect(e.simulation!.fours!.fournees.some((f) => f.recette === 'acier')).toBe(true);
+    expect(e.simulation!.fours!.file?.some((o) => o.id === premier) ?? false).toBe(false);
+  });
+  it('six barres voulues, des clous qui prennent chaque barre : passé trois jours, elles se gardent pour lui, puis il se fait', () => {
+    const p = paysDAteliers({ metiers: ['fondeur', 'forgeron', 'transporteur'], matieres: { fer: 2, charbon_bois: 120, bois: 80 } });
+    const objetId = p.ou['four_fondeur']!.id;
+    let e = ok(S.commanderOuvrage(p.e, { objetId, recette: 'acier' })).etat;
+    let jour = Infinity;
+    // Chaque jour deux barres arrivent, et l'on recommande des clous.
+    for (let j = 0; j < 24; j++) {
+      const c = S.commanderOuvrage(e, { objetId: p.ou['enclume']!.id, recette: 'clous' });
+      if (c.ok) e = c.etat;
+      e = S.avancer(donner(e, 'fer', 2, p.o), 24);
+      if (jour === Infinity && e.simulation!.fours!.fournees.some((f) => f.recette === 'acier')) jour = j;
+    }
+    expect(jour).toBeLessThan(ANCIEN * 3);
+    expect(e.simulation!.bilan.fabrique.acier ?? 0).toBeGreaterThan(0);
+    expect(e.simulation!.bilan.fabrique.clous ?? 0).toBeGreaterThan(0);
+    verifierComptes(e);
+  });
+  it('l’artisan est parti : ce qui était mis de côté se rend de soi-même', () => {
+    const p = paysDAteliers({ metiers: ['transporteur'], matieres: { fer: 4, charbon_bois: 40 } });
+    const e = acier(p.e, { fer: 4 }, p.ou['four_fondeur']!.id);
+    expect(misDeCote({ sim: S.avancer(e, 24 * GARDE_AU_PLUS - 2).simulation! as never }, 'fer')).toBe(4);
+    expect(misDeCote({ sim: S.avancer(e, 24 * GARDE_AU_PLUS + 2).simulation! as never }, 'fer')).toBe(0);
+  });
+});

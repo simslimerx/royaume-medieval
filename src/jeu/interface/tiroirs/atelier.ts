@@ -23,13 +23,16 @@ import { vignette } from './etagere';
  */
 type Rendu = Parameters<Session['recolte']['appliquer']>[0];
 const RELIRE = 500;
+/** Après une commande, les touchers du même élan, au même endroit, ne comptent pas (ms, px). Ailleurs, le doigt l'a voulu. */
+const ELAN = 450;
+const PRES = 28;
 const SEUL = 'chose';
 /** Une icône par idée, la même dans tous les ateliers. */
 export const IDEES = { duree: 'heure', artisan: 'moi', travail: 'marteau', attente: 'pause', manque: 'alerte', garder: 'reserve' } as const;
 type Idee = keyof typeof IDEES;
 
 /** `ranger` : ouvre Construire sur les rangements ; `babillard` : un babillard en main. */
-export function tiroirAtelier(s: Session, peintre: Peintre, { ranger, babillard }: { ranger: () => void; babillard: () => void }): Contenu & { suivre(maintenant: number): void } {
+export function tiroirAtelier(s: Session, peintre: Peintre, { ranger, babillard }: { ranger: () => void; babillard: () => void }): Contenu & { suivre(maintenant: number): void; fermee(): void } {
   const [tete, corps] = [h('header', 'tete-atelier'), h('div', 'corps-atelier')];
   const element = h('div', 'atelier std-r hors-r', tete, corps);
   const std = creerStandard({ peindre: () => peindre(true), voir: () => () => {} });
@@ -44,6 +47,26 @@ export function tiroirAtelier(s: Session, peintre: Peintre, { ranger, babillard 
   let choisi: string | null = null;
   element.addEventListener('pointerdown', () => { appui = true; });
   for (const fin of ['pointerup', 'pointercancel', 'pointerleave'] as const) element.addEventListener(fin, () => { appui = false; });
+  // Commander redessine la liste. Le second toucher d'un même élan tombe alors sur une autre ligne : personne ne l'a voulu, il ne compte pas (comme dans Construire, `rebond.ts`).
+  let calme = -Infinity;
+  let doigt = { x: 0, y: 0 };
+  element.addEventListener('click', (e) => {
+    // `detail` à zéro : le clavier, ou un lecteur d'écran.
+    if (!(e.detail > 0)) return;
+    if (performance.now() >= calme || Math.hypot(e.clientX - doigt.x, e.clientY - doigt.y) > PRES) return void (doigt = { x: e.clientX, y: e.clientY });
+    calme = performance.now() + ELAN;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+  }, { capture: true });
+  /** Ce qui change au-dessus de cette ligne ne la fait pas bouger sous le doigt. */
+  const sansBouger = (recette: string, f: () => void): void => {
+    const haut = (): number | undefined => corps.querySelector<HTMLElement>(`[data-cle="chose/${recette}"]`)?.getBoundingClientRect().top;
+    const avant = haut();
+    f();
+    const apres = haut();
+    if (element.parentElement && avant !== undefined && apres !== undefined) element.parentElement.scrollTop += apres - avant;
+    calme = performance.now() + ELAN;
+  };
   // On touche autre chose : une question restée ouverte s'en va.
   element.addEventListener('click', (e) => { const b = (e.target as Element | null)?.closest?.<HTMLElement>('button'); if (!b?.dataset.cle?.startsWith('oui/')) std.oublierQuestion(b?.dataset.cle); }, { capture: true });
 
@@ -82,12 +105,13 @@ export function tiroirAtelier(s: Session, peintre: Peintre, { ranger, babillard 
   /** Le premier proposé est celui du jeu : ne rien en dire laisse l'ouvrage à qui sera là. */
   const pourQui = (c: ChoseVue): string | undefined => (choisi !== null && choisi !== c.mains[0]?.id && c.mains.some((q) => q.id === choisi) ? choisi : undefined);
   const lancerLesDeux = (c: ChoseVue, n: number, d: DabordVu, pour?: string): void => {
-    if (!faire(commanderLesDeux(etat(), vue!.objetId, c.recette, n, pour), `C’est noté : d’abord ${petit(d.nom)}, puis ${petit(c.nom)}.`)) return;
-    combien = 1;
-    plis.refermer();
-    plis.basculer('suite');
-    element.parentElement?.scrollTo?.({ top: 0 });
-    peindre(true);
+    sansBouger(c.recette, () => {
+      if (!faire(commanderLesDeux(etat(), vue!.objetId, c.recette, n, pour), `C’est noté : d’abord ${petit(d.nom)}, puis ${petit(c.nom)}.`)) return;
+      combien = 1;
+      plis.refermer();
+      plis.basculer('suite');
+      peindre(true);
+    });
   };
   /** « Les deux », et la question dessous dès cent pièces pour l'ensemble. */
   const lesDeux = (c: ChoseVue, n: number, d: DabordVu, cle: string, ouvert: boolean, pour?: string): { bouton: HTMLButtonElement; question: HTMLElement[] } => {
@@ -99,7 +123,7 @@ export function tiroirAtelier(s: Session, peintre: Peintre, { ranger, babillard 
     const pour = pourQui(c);
     const r = commander(etat(), avant.objetId, c.recette, n, pour);
     const apres = r.ok && lireAtelier(r.etat, avant.objetId);
-    if (faire(r, apres ? direCommande(avant, apres, c, n, pour) : undefined)) { combien = 1; element.parentElement?.scrollTo?.({ top: 0 }); peindre(true); }
+    sansBouger(c.recette, () => { if (faire(r, apres ? direCommande(avant, apres, c, n, pour) : undefined)) { combien = 1; peindre(true); } });
   };
   /** Commander, et la question dessous dès cent pièces de matières. */
   const demande = (c: ChoseVue, n: number, cle: string, ouvert: boolean): { bouton: HTMLButtonElement; question: HTMLElement[] } => {
@@ -297,6 +321,8 @@ export function tiroirAtelier(s: Session, peintre: Peintre, { ranger, babillard 
       prochain = maintenant + RELIRE;
       peindre();
     },
+    /** On l'a fermée : la question qui y restait n'attend pas la prochaine fois. */
+    fermee: () => void std.oublierQuestion(),
   };
   return contenu;
 }

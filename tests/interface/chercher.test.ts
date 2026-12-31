@@ -31,8 +31,8 @@ describe('la loupe des tiroirs', () => {
     expect(noms(chercher(meubles, 'rouet'))[0]).toBe('Rouet');
     for (const mot of ['egouttoir', 'fromages', 'lait']) expect(noms(chercher(meubles, mot)), mot).toContain('Égouttoir à fromage');
     for (const mot of ['chandelles', 'suif', 'bougies']) expect(noms(chercher(meubles, mot)), mot).toContain('Moule à chandelles');
-    // La laine sert au rouet et aux mèches : une seule réponse pour la carte « Ateliers », qui ouvre les trois.
-    for (const mot of ['laine', 'pelotes']) expect(chercher(meubles, mot).some((x) => x.sorte?.id === 'ateliers'), mot).toBe(true);
+    // La laine sert au rouet : c'est sa case, dans Établis.
+    for (const mot of ['laine', 'pelotes']) expect(chercher(meubles, mot).some((x) => x.sorte?.id === 'rouet'), mot).toBe(true);
     for (const mot of ['tanneur', 'cuir', 'peaux']) expect(noms(chercher(jardin, mot)), mot).toEqual(expect.arrayContaining([expect.stringMatching(/Tannerie|Cuve de tanneur/)]));
     expect(noms(chercher(jardin, 'miel')).some((n) => /[Rr]uche/.test(n))).toBe(true);
   });

@@ -50,7 +50,7 @@ export function menerVers(s: Session, ou: Exclude<Destination, 'agir'>, type?: s
   const e = ou === 'batir' ? { source: 'mur' as const, id: s.materiaux.mur ?? 'bois' } : id === undefined ? null : Object.hasOwn(MEUBLES, id) ? meuble(id) : dehors(id);
   const c = e && caseDuModele(etat, e);
   if (c) s.ouvrirCase(c, `${e!.source}/${e!.id}`);
-  else s.ouvrirConstruire(ou === 'batir' ? 'maison' : ou);
+  else s.ouvrirConstruire(ou === 'batir' ? 'maison' : ou === 'abris' ? 'ranger' : ou);
 }
 /** « Voir », dans la page Réserves : la liste du meuble s'il n'y en a que d'une sorte, sinon la section du premier, où les pastilles se voient. */
 function versLaReserve(s: Session): void {

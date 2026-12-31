@@ -50,7 +50,8 @@ import { blocageNature, deNature, ouvrerNature, travailNature } from './nature';
 import { acheverSonde, heuresDeTaille, tailleEnCours, taillerPierre } from './montagne';
 import { logementDe } from './roche';
 import { blocageEtage, etageDuChantier, ouvrerEtage, travailEtage, travauxEtages } from './etages';
-import { GARDE_POUR_UN_AUTRE, blocageFour, laissePour, ouTrouver, ouvrerFour, travailFour, travauxFours } from './fours';
+import { laissePour } from './cote';
+import { blocageFour, confieA, direMisDeCote, ouTrouver, ouvrerFour, travailFour, travauxFours } from './fours';
 import { blocageSoif, ouvrerSoif, travailSoif, travauxSoif } from './soif';
 import { blocageElevage, dElevageSurOrdre, ouvrerElevage, placeGardee, travailElevage, travauxElevage } from './elevage';
 import { blocageChasse, chasseSurOrdre, ouvrerChasse, travailChasse, travauxChasse } from './chasse';
@@ -813,7 +814,7 @@ export function raisonBlocage(m: Monde, t: Travail, sauf?: string): string | nul
         const obstacle = obstacleDe(m.etat, besoinDe(m.etat, c)!);
         if (!obstacle) return c.priorite < 3 && feuDAbord(m) ? `Le bois qui reste est gardé pour ton feu : abats un arbre${ou}.` : `Il manque ${quantiteEnClair(r, Math.max(1, n ?? 1))} pour ce chantier : il les scie lui-même, ${planchesParSciage(m.sim)} dans deux bûches. Abats un arbre${ou}.`;
       }
-      if (horsDesFeux(m, r) > RIEN && laissePour(m, r, c.id) <= RIEN) return GARDE_POUR_UN_AUTRE;
+      if (horsDesFeux(m, r) > RIEN && laissePour(m, r, c.id) <= RIEN) return direMisDeCote(m, r);
       return `Il manque ${n ? quantiteEnClair(r, n) : AVEC_ARTICLE[r]} pour ce chantier : ${ouTrouver(m.etat, r) ?? 'personne ne sait encore en faire ici'}.`;
     }
     if (t.genre === 'garnir_feu') return horsDesFeux(m, 'bois') > 0.01 ? 'Le bois qui reste pour le feu est hors d’atteinte : ouvre un passage jusqu’à lui, ou fais abattre un arbre.' : 'Plus de bois pour le feu : fais abattre un arbre.';
@@ -1023,7 +1024,7 @@ export const sansAttendre = (p: Personne, t: Travail): boolean =>
 /** La tâche désignée la plus utile pour cette personne : importance, métier, urgence, distance. Null s'il n'y a rien de faisable. */
 export function choisirTravail(m: Monde, p: Personne, permis?: (t: Travail) => boolean): Travail | null {
   if (p.statut === 'libre' || !p.autonome) return null;
-  const voulu = (t: Travail): boolean => (!permis || permis(t)) && !(m.sim.meteo && attendLeBeau(m, t)) && (p.statut !== 'joueur' || (!surOrdre(m, t) && (m.sim.travailSeul !== false || sansAttendre(p, t)) && (t.genre !== 'ranger' || rangeEnPassant(m, p, t))));
+  const voulu = (t: Travail): boolean => (!permis || permis(t)) && !(m.sim.meteo && attendLeBeau(m, t)) && (p.statut !== 'joueur' || (!surOrdre(m, t) && (m.sim.travailSeul !== false || sansAttendre(p, t) || confieA(m, t.cle) === p.id) && (t.genre !== 'ranger' || rangeEnPassant(m, p, t))));
   if (p.statut !== 'joueur' || !m.sim.personnes.some((q) => q.statut === 'solde')) return lePlusUtile(m, p, voulu);
   // Rien pour lui, même sans compter les autres : inutile de les faire choisir.
   const envie = lePlusUtile(m, p, voulu);

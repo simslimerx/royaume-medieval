@@ -29,7 +29,7 @@ import { type VueArgent, alertesMarche, lireArgent, tenirMarche } from './famill
 import { lire } from './lecture';
 import { MINUTES_JOUR, type Monde, noter, parEtat, quantite } from './monde';
 import { NOURRITURE } from './donnees/ressources';
-import { prendre } from './stocks';
+import { libreDe, prendreLibre } from './cote';
 import { vieillirToit } from './usure';
 import { type ResultatTache, commander } from './taches';
 
@@ -220,7 +220,7 @@ function puiserVivres(m: Pick<Monde, 'sim'>, valeur: number): { r: IdRessource; 
   let reste = valeur;
   for (const r of Object.keys(NOURRITURE) as IdRessource[]) {
     const prix = coutRessource(r);
-    const la = Math.floor(m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, r)), 0) + 1e-6);
+    const la = Math.floor(libreDe(m, r) + 1e-6);
     const q = Math.min(la, Math.ceil(reste / prix - 1e-6));
     if (q <= 0) continue;
     l.push({ r, q });
@@ -232,13 +232,7 @@ function puiserVivres(m: Pick<Monde, 'sim'>, valeur: number): { r: IdRessource; 
 const vautEnTout = (l: readonly { r: IdRessource; q: number }[]): number => l.reduce((s, x) => s + coutRessource(x.r) * x.q, 0);
 function sortir(m: Monde, r: IdRessource, q: number): void {
   noter(m, 'vendu', r, q);
-  let reste = q;
-  for (const s of m.sim.stocks.filter((x) => x.genre !== 'foyer' && quantite(x.contenu, r) > 0)) {
-    const n = Math.min(reste, quantite(s.contenu, r));
-    if (n > 0) prendre(m, m.sim.stocks.find((x) => x.id === s.id)!, r, n);
-    reste -= n;
-    if (reste <= 1e-9) return;
-  }
+  prendreLibre(m, r, q);
 }
 /** Un cadeau ne compte dans l'estime qu'une fois tous les douze jours par famille. */
 export function remercier(m: Monde, f: Famille & { compte: CompteFamille }, quoi: 'don' | 'toit'): void {
@@ -325,7 +319,7 @@ export const reparerLeurToit = (recu: EtatJeu, id: string): ResultatTache =>
     if (!f) return { raison: PARTIS };
     if (f.compte.toit < TOIT.fuit) return { raison: 'Leur toit est en bon état.' };
     const l = Object.entries(TOIT.reparer) as [IdRessource, number][];
-    const manque = l.filter(([r, q]) => m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, r)), 0) < q);
+    const manque = l.filter(([r, q]) => libreDe(m, r) < q);
     if (manque.length) return { raison: `Il te faut ${l.map(([r, q]) => enClair(r, q)).join(' et ')}.` };
     for (const [r, q] of l) sortir(m, r, q);
     remercier(m, f, 'toit');
@@ -533,19 +527,14 @@ export const reparerCommun = (recu: EtatJeu, id: string): ResultatTache =>
     if (!x) return { raison: 'Ce lieu ne sert plus à tous.' };
     if (x.etat > 0.95) return { raison: 'Il est en bon état.' };
     const l = Object.entries(REMISE_COMMUN) as [IdRessource, number][];
-    if (l.some(([r, q]) => m.sim.stocks.reduce((s, k) => s + (k.genre === 'foyer' ? 0 : quantite(k.contenu, r)), 0) < q)) return { raison: `Il te faut ${l.map(([r, q]) => enClair(r, q)).join(' et ')}.` };
+    if (l.some(([r, q]) => libreDe(m, r) < q)) return { raison: `Il te faut ${l.map(([r, q]) => enClair(r, q)).join(' et ')}.` };
     for (const [r, q] of l) { sortirPour(m, r, q); }
     ecrireVillage(m, { communs: { ...villageDe(m.sim.familles).communs, [id]: 1 } });
     return { avis: `${majuscule(NOMS_COMMUNS[x.quoi])} est remis en état.` };
   });
 /** Employé sur place, et non donné. */
 function sortirPour(m: Monde, r: IdRessource, q: number): void {
-  let reste = q;
-  for (const s of m.sim.stocks.filter((x) => x.genre !== 'foyer' && quantite(x.contenu, r) > 0)) {
-    const n = Math.min(reste, quantite(s.contenu, r));
-    if (n > 0) { prendre(m, s, r, n); reste -= n; }
-  }
-  noter(m, 'utilise', r, q - Math.max(0, reste));
+  noter(m, 'utilise', r, prendreLibre(m, r, q));
 }
 const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 export const NOMS_COMMUNS: Readonly<Record<LieuCommun['quoi'], string>> = { four: 'le four', moulin: 'le moulin', puits: 'le puits', fumoir: 'le fumoir' };

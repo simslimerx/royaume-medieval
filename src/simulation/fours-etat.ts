@@ -35,6 +35,8 @@ export interface Fournee {
   readonly afin?: string;
   /** Mis de côté pour elle : ce que son composant a donné. Personne d'autre n'y prend tant qu'elle n'est pas pleine. */
   readonly acquis?: Contenu;
+  /** Pas où l'on a mis cela de côté pour la dernière fois : au-delà de `GARDE_AU_PLUS`, on le rend à tous. */
+  readonly depuis?: number;
 }
 /** Un ouvrage commandé, qui attend son tour. Rien n'y est encore apporté : l'oublier ne rend rien, et il ne retient aucune matière. */
 export interface OuvrageEnFile {
@@ -46,8 +48,14 @@ export interface OuvrageEnFile {
   readonly pour?: string;
   /** Un composant : l'ouvrage qui l'attend. Celui-ci ne commence qu'après, et ce qui en sort est mis de côté pour lui. */
   readonly afin?: string;
-  /** Mis de côté pour lui : ce que son composant a donné. */
+  /** Mis de côté pour lui : ce qu'on avait déjà de cette matière, puis ce que son composant a donné. */
   readonly acquis?: Contenu;
+  /** Pas où l'on a mis cela de côté pour la dernière fois. */
+  readonly depuis?: number;
+  /** Pas de la commande : passé `ANCIEN` jours, c'est au plus ancien d'être servi. */
+  readonly voulu?: number;
+  /** Mis de côté parce qu'il attend depuis trop longtemps, et non parce qu'on lui prépare un composant. */
+  readonly ancien?: true;
 }
 export interface EtatFours {
   readonly fournees: readonly Fournee[];
@@ -74,7 +82,7 @@ export function relireFours(v: unknown): EtatFours | undefined {
   const file = (Array.isArray(v['file']) ? v['file'] : []).flatMap((b): OuvrageEnFile[] => {
     if (!estObjet(b) || !texte(b['id']) || vues.has(b['id']) || !texte(b['objetId']) || !texte(b['recette']) || positif(b['combien']) < 1) return [];
     vues.add(b['id']);
-    return [{ id: b['id'], objetId: b['objetId'], recette: b['recette'], combien: Math.floor(positif(b['combien'])), ...(texte(b['pour']) && { pour: b['pour'] }), ...(texte(b['afin']) && { afin: b['afin'] }), ...((c) => Object.keys(c).length > 0 && { acquis: c })(contenu(b['acquis'])) }];
+    return [{ id: b['id'], objetId: b['objetId'], recette: b['recette'], combien: Math.floor(positif(b['combien'])), ...(texte(b['pour']) && { pour: b['pour'] }), ...(texte(b['afin']) && { afin: b['afin'] }), ...(estNombre(b['voulu']) && { voulu: b['voulu'] }), ...((c) => Object.keys(c).length > 0 && { acquis: c, ...(estNombre(b['depuis']) && { depuis: b['depuis'] }), ...(b['ancien'] === true && { ancien: true as const }) })(contenu(b['acquis'])) }];
   });
   const arretees = Array.isArray(arretes) ? [...new Set(arretes.filter(texte))] : [];
   return {
@@ -84,7 +92,7 @@ export function relireFours(v: unknown): EtatFours | undefined {
       const { etape, priorite } = b;
       return [{
         id: b['id'], objetId: b['objetId'], recette: b['recette'], etape: etape === 'cuire' || etape === 'prete' ? etape : 'charger', priorite: priorite === 1 || priorite === 3 ? priorite : 2, apporte: contenu(b['apporte']), fait: positif(b['fait']),
-        ...(estNombre(b['allume']) && { allume: b['allume'] }), ...(estNombre(b['main']) && { main: b['main'] }), ...(positif(b['encore']) > 0 && { encore: Math.floor(positif(b['encore'])) }), ...(b['auto'] === true && { auto: true as const }), ...(b['seule'] === true && { seule: true as const }), ...(texte(b['pour']) && { pour: b['pour'] }), ...(texte(b['commande']) && { commande: b['commande'] }), ...((c) => Object.keys(c).length > 0 && { acquis: c })(contenu(b['acquis'])), ...(texte(b['afin']) && { afin: b['afin'] }),
+        ...(estNombre(b['allume']) && { allume: b['allume'] }), ...(estNombre(b['main']) && { main: b['main'] }), ...(positif(b['encore']) > 0 && { encore: Math.floor(positif(b['encore'])) }), ...(b['auto'] === true && { auto: true as const }), ...(b['seule'] === true && { seule: true as const }), ...(texte(b['pour']) && { pour: b['pour'] }), ...(texte(b['commande']) && { commande: b['commande'] }), ...((c) => Object.keys(c).length > 0 && { acquis: c, ...(estNombre(b['depuis']) && { depuis: b['depuis'] }) })(contenu(b['acquis'])), ...(texte(b['afin']) && { afin: b['afin'] }),
       }];
     }),
     ...(arretees.length && { arretes: arretees }), ...(file.length && { file }),
