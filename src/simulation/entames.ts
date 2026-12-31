@@ -1,3 +1,4 @@
+import { ficheExterieur } from '../donnees/exterieur';
 import type { EtatJeu } from '../jeu/contrat';
 import { parIdentifiant } from '../modele/index-spatial';
 import type { ArbreEntame, Simulation, Tache } from './contrat';
@@ -63,10 +64,12 @@ export function arreterLesDisparus(m: Monde): void {
 /** À l'ouverture d'une partie, plus rien ne s'annule : on oublie les arbres plantés qui ne sont plus là. Un arbre sauvage garde un identifiant « s:… ». */
 export function oublierLesDisparus(etat: EtatJeu): EtatJeu {
   const { simulation } = etat;
-  if (!simulation?.entames) return etat;
+  if (!simulation) return etat;
   const la = parIdentifiant(etat.exterieurs);
-  const entames = simulation.entames.filter((x) => x.id.startsWith('s:') || la.has(x.id));
-  if (entames.length === simulation.entames.length) return etat;
+  // Les seuls faits gardés sans leur objet qui ne s'effacent pas d'eux-mêmes : ceux des arbres arrachés (`accorderObjets`).
+  const faits = simulation.faits?.filter((f) => f.enTrop === undefined || la.has(f.id) || ficheExterieur(f.type)?.categorie !== 'arbre');
+  const entames = simulation.entames?.filter((x) => x.id.startsWith('s:') || la.has(x.id));
+  if (entames?.length === simulation.entames?.length && faits?.length === simulation.faits?.length) return etat;
   const { entames: _avant, ...reste } = simulation;
-  return { ...etat, simulation: entames.length ? { ...reste, entames } : reste };
+  return { ...etat, simulation: { ...reste, ...(faits && { faits }), ...(entames?.length && { entames }) } };
 }

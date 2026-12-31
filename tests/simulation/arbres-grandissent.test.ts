@@ -208,8 +208,35 @@ describe('dans une vraie partie', () => {
     const encore = M.refaire(M.annuler(h)).present;
     const parti = S.avancer(encore, 9);
     expect(parti.exterieurs.some((x) => x.id === id)).toBe(false);
-    expect(faitDe(parti, id)).toBeUndefined();
+    // On se souvient de lui tant qu'« Annuler » peut le rendre ; rouvrir la partie l'oublie.
+    expect(faitDe(parti, id)!.enTrop).toBeDefined();
+    expect(faitDe(relu(parti), id)).toBeUndefined();
     expect(recolte(parti)).toBe(recolte(e));
+  });
+  it.each([0, 0.2, 0.5, 0.8].flatMap((part) => [3, 48].map((h) => [part, h] as const)))('entamé à %s, arraché, rendu après %s h : « Annuler » rend l’arbre que l’on avait, et pas une bûche de plus', { timeout: 60_000 }, (part, heures) => {
+    const { e: jeune, id } = age('chene', 100);
+    // Un arbre d'avant ce changement, sans date : adulte.
+    const vieux: EtatJeu = { ...jeune, simulation: { ...jeune.simulation!, faits: jeune.simulation!.faits!.map(({ plante: _p, ...f }) => f) } };
+    for (const [e0, total] of [[vieux, 27], [jeune, 8]] as const) {
+      expect(action(e0, id, 'couper')!.donne).toEqual([['bois', total]]);
+      const avance = (x: EtatJeu): number => action(x, id, 'couper')!.avancement ?? 0;
+      const demande = ok(S.ordonner(e0, J, { genre: 'abattre', exterieurId: id })).etat;
+      const entame = part ? jusqua(demande, (x) => avance(x) >= part) : e0;
+      const avant = ageDe(entame, id);
+      let h = M.pousser(M.creerHistorique(entame), ok(M.supprimerExterieur(entame, id)).etat);
+      h = M.passerLeTemps(h, S.avancer(h.present, heures));
+      expect(recolte(h.present)).toBe(recolte(entame));
+      const rendu = M.annuler(h).present;
+      for (const x of [rendu, S.avancer(rendu, 2)]) {
+        // Le même : son âge, sa taille à l'écran, et ce qu'il lui reste de bois.
+        expect(x.simulation!.chantiers).toEqual([]);
+        expect(ageDe(x, id)?.taille).toBe(avant?.taille);
+        expect(jeuneDe(x, x.exterieurs.find((y) => y.id === id)!)?.taille).toBe(avant?.taille);
+      }
+      const fin = jusqua(ok(S.ordonner(rendu, J, { genre: 'abattre', exterieurId: id })).etat, (x) => !x.exterieurs.some((y) => y.id === id));
+      expect(recolte(fin) - recolte(e0)).toBe(total);
+      verifierComptes(fin);
+    }
   });
   it('cueilli, arraché puis « Annuler » : on ne le cueille pas deux fois la même année', { timeout: 60_000 }, () => {
     const jour = 192 + 28;

@@ -1,9 +1,13 @@
 /** Ce que `src/simulation/index.ts` montre d'un arbre planté. */
+import { ficheExterieur } from '../../donnees/exterieur';
 import type { EtatJeu } from '../../jeu/contrat';
 import { ageDe, arbresDates, croissanceDe } from '../../modele/croissance';
 import { parIdentifiant } from '../../modele/index-spatial';
 import { boisPlante } from '../designation';
+import type { Vec } from '../../rendu/contrat';
+import { ATELIERS, type IdAtelier } from '../donnees/fours';
 import { FRUITIERS } from '../donnees/travaux';
+import { arbrePres } from '../fours';
 import { cleArbre, refusArroserArbre } from '../arbres-eau';
 import { entameDe } from '../entames';
 import { lire } from '../lecture';
@@ -40,4 +44,9 @@ export const ordreDArroser = sure('ordreDArroser', () => (etat: EtatJeu, id: str
   const refus = m ? refusArroserArbre(m, id) : undefined;
   return refus === undefined ? null : { cle: cleArbre(id), soif: refus === null };
 }, (): null => null);
+/** Un arbre planté là prendra un jour le vent d'un moulin qui tourne aujourd'hui : à dire avant de le planter. */
+export const prendraLeVent = sure('prendraLeVent', () => (etat: EtatJeu, type: string, p: Vec): boolean => {
+  const m = ficheExterieur(type)?.categorie === 'arbre' ? lire(etat) : null;
+  return !!m && etat.exterieurs.some((x) => { const d = ATELIERS[x.type as IdAtelier]?.vent; return !!d && Math.hypot(x.x - p.x, x.y - p.y) < d && !arbrePres(m, x, d); });
+}, () => false);
 export interface JeuneVu { id: string; x: number; y: number; couronne: number; branches: number; sec: boolean }

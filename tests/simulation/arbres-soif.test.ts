@@ -356,17 +356,17 @@ describe('la pluie et la mémoire', () => {
     const { jeunes: _jeunes, ...sim } = verger(1).simulation!;
     const ne = S.avancer({ ...verger(1), simulation: sim }, 2);
     expect(eau(ne)!.mouille).toBeGreaterThan((JOUR + S0.jours) * 1440);
-    expect(S.avancer(verger(1, { age: 400 }), 2).simulation).not.toHaveProperty('jeunes');
+    expect(S.avancer(verger(1, { age: 400 }), 24).simulation).not.toHaveProperty('jeunes');
     // Ceux d'avant, sans date : jamais de soif.
     const v = verger(1);
     const vieux = S.avancer({ ...v, simulation: { ...sim, faits: sim.faits!.map(({ plante: _p, ...f }) => f) } }, 24);
     expect(vieux.simulation).not.toHaveProperty('jeunes');
     expect(ageDe(vieux, 'a0')).toBeNull();
-    // Arraché : il quitte la mémoire avec son ouvrage, et « Annuler » le rend avec son retard.
+    // Arraché : son retard attend « Annuler », jusqu'à ce que l'on rouvre la partie.
     const avec = verger(2, { eau: { retard: 5000 } });
-    const ote = S.avancer(ok(M.supprimerExterieur(avec, 'a0')).etat, 2);
-    expect(eau(ote)?.retard).toBe(5000);
-    expect(eau(S.avancer(ote, 12))).toBeUndefined();
+    const ote = S.avancer(ok(M.supprimerExterieur(avec, 'a0')).etat, 14);
+    expect(eau(ote)!.retard).toBeGreaterThanOrEqual(5000);
+    expect(eau(S.avancer(ok(M.deserialiser(M.serialiser(ote))).etat, 24))).toBeUndefined();
   }, 60_000);
   it('le retard compte partout : bois, taille et dessin', () => {
     const [sain, tard] = [verger(1, { age: 48, eau: { mouille: 1e7 } }), verger(1, { age: 48, eau: { mouille: 1e7, retard: 11 * 1440 } })];

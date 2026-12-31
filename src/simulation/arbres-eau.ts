@@ -1,7 +1,7 @@
 import { CROISSANCE } from '../donnees/croissance';
 import { ficheExterieur } from '../donnees/exterieur';
 import type { ExterieurPose } from '../jeu/contrat';
-import { arbresDates, croissanceDe, instantDe, mouiller, planteLe, soifAu } from '../modele/croissance';
+import { arbresDates, croissanceAu, croissanceDe, instantDe, mouiller, planteLe } from '../modele/croissance';
 import { parIdentifiant } from '../modele/index-spatial';
 import type { Vec } from '../rendu/contrat';
 import type { Motif } from './chemin';
@@ -10,7 +10,7 @@ import { EAU } from './donnees/eau';
 import { type PointDEau, pointDEau } from './eau';
 import { entameDe } from './entames';
 import { effetsDuTemps } from './meteo';
-import { DT, MINUTES_JOUR, type Monde, RIEN, memoire, publier, version } from './monde';
+import { DT, MINUTES_JOUR, type Monde, RIEN, grille, memoire, publier } from './monde';
 import type { Travail } from './travaux';
 
 /**
@@ -27,8 +27,11 @@ export const cleArbre = (id: string): string => UN_ARBRE + id;
 /** L'arbre d'une telle clé ; undefined : elle parle d'autre chose. */
 export const arbreDeLaCle = (cle: string | undefined): string | undefined => (cle?.startsWith(UN_ARBRE) ? cle.slice(UN_ARBRE.length) : undefined);
 /** Un puits ou une rive que l'on n'a pas pu rejoindre : oublié de même, pour tous les arbres qu'il servirait. */
-const cleEau = (q: Vec): string => `w:eau/${q.x},${q.y}`;
-const oublie = (m: Monde, cle: string): boolean => (m.sim.inaccessibles[cle] ?? 0) > m.sim.pas;
+const UNE_EAU = 'w:eau/';
+const cleEau = (q: Vec): string => `${UNE_EAU}${q.x},${q.y}`;
+/** Tout ce qui se retient ici vaut une heure de l'horloge, et se juge à son début : la réponse ne dépend pas du moment où on la demande. */
+const debutDHeure = (m: Monde): number => { const x = instantDe(m.etat); return x - (x % 60); };
+const oublie = (m: Monde, cle: string): boolean => (m.sim.inaccessibles[cle] ?? 0) > m.sim.pas - (instantDe(m.etat) % 60);
 export const arroseDesArbres = (cle: string | undefined): boolean => cle === ARROSER_LES_ARBRES || arbreDeLaCle(cle) !== undefined;
 
 function ecrire(m: Monde, jeunes: readonly JeuneEau[]): void {
@@ -44,13 +47,16 @@ export function passerLEau(m: Monde): void {
   const eau = !actif || temps.pluie || temps.neige;
   const connus = new Map((m.sim.jeunes ?? []).map((j) => [j.id, j]));
   const instant = instantDe(m.etat);
-  const la = parIdentifiant(m.etat.exterieurs);
   const jeunes: JeuneEau[] = [];
+  // Sans eau à donner, il n'y a qu'à accueillir les nouveaux ; et une fois par jour, à oublier les adultes.
+  const compter = eau || instant % MINUTES_JOUR < 60;
   for (const id of arbresDates(m.etat)) {
+    const connu = connus.get(id);
+    if (connu && !compter) { jeunes.push(connu); continue; }
     if (!croissanceDe(m.etat, id)) continue;
-    const j = connus.get(id) ?? { id, mouille: instant + CROISSANCE.soif.jours * MINUTES_JOUR, retard: 0 };
-    // Tombé, ou arraché et pas encore oublié : il attend tel quel.
-    jeunes.push(eau && la.has(id) && !entameDe(m.sim, { exterieurId: id }) ? mouiller(planteLe(m.etat, id)!, j, instant) : j);
+    const j = connu ?? { id, mouille: instant + CROISSANCE.soif.jours * MINUTES_JOUR, retard: 0 };
+    // Tombé, il attend tel quel. Arraché, la pluie compte aussi : « Annuler » le rend comme s'il n'avait pas bougé.
+    jeunes.push(eau && !entameDe(m.sim, { exterieurId: id }) ? mouiller(planteLe(m.etat, id)!, j, instant) : j);
   }
   if (!jeunes.length) { if (m.sim.jeunes) oublier(m); return; }
   if (jeunes.length !== connus.size || jeunes.some((j) => connus.get(j.id) !== j)) ecrire(m, jeunes);
@@ -64,10 +70,12 @@ function oublier(m: Monde): void {
 
 // ───────────── Qui a soif ─────────────
 
+const eauxVues = memoire<string>();
+const eauxOubliees = (m: Monde): string => eauxVues([m.sim.inaccessibles, debutDHeure(m)], () => Object.keys(m.sim.inaccessibles).filter((k) => k.startsWith(UNE_EAU) && oublie(m, k)).join());
 const points = memoire<Map<string, PointDEau | null>>();
-/** Le puits ou la rive de cet arbre, parmi ceux que l'on n'a pas renoncé à rejoindre. Retenu une heure : on cherche loin, et il n'a pas bougé. */
+/** Le puits ou la rive de cet arbre, parmi ceux que l'on n'a pas renoncé à rejoindre. Retenu tant que ni le sol ni ces renoncements ne changent : on cherche loin. */
 function eauDe(m: Monde, e: ExterieurPose): PointDEau | null {
-  const connus = points([m.etat.exterieurs, m.etat.simulation?.faits, m.sim.inaccessibles, Math.floor(m.sim.pas / 60)], () => new Map());
+  const connus = points([m.etat.exterieurs, m.etat.simulation?.faits, grille(m), eauxOubliees(m)], () => new Map());
   let q = connus.get(e.id);
   if (q === undefined) connus.set(e.id, (q = pointDEau(m, e, EAU.loin, (x) => !oublie(m, cleEau(x)))));
   return q;
@@ -75,18 +83,20 @@ function eauDe(m: Monde, e: ExterieurPose): PointDEau | null {
 const assoiffes = memoire<readonly ExterieurPose[]>();
 /** Les arbres à arroser maintenant : ils ont soif, l'eau est à portée, et l'on ne va pas les couper. */
 export const arbresAssoiffes = (m: Monde): readonly ExterieurPose[] => {
-  const { jeunes, taches, inaccessibles, entames, pas } = m.sim;
+  // La liste publiée, et non celle du plan de travail : elle garde le même objet d'une minute à l'autre tant que rien n'y change.
+  const jeunes = m.sim.jeunes && m.etat.simulation?.jeunes;
   if (!jeunes || !m.sim.cuisine || !m.sim.meteo) return [];
-  return assoiffes([jeunes, taches, version(taches), inaccessibles, entames, pas, m.etat.exterieurs], () => {
-    const instant = instantDe(m.etat);
+  const instant = debutDHeure(m);
+  const coupes = m.sim.taches.flatMap((t) => (t.genre === 'abattre' && t.exterieurId !== undefined ? [t.exterieurId] : [])).concat((m.sim.entames ?? []).map((x) => x.id));
+  return assoiffes([jeunes, coupes.join(), m.sim.inaccessibles, instant, m.etat.exterieurs, m.etat.simulation?.faits], () => {
     const secs = jeunes.filter((j) => j.mouille <= instant);
     if (!secs.length) return [];
     const la = parIdentifiant(m.etat.exterieurs);
-    const coupes = new Set(taches.flatMap((t) => (t.genre === 'abattre' && t.exterieurId !== undefined ? [t.exterieurId] : [])));
+    const promis = new Set(coupes);
     return secs.flatMap((j) => {
       const e = la.get(j.id);
       const plante = planteLe(m.etat, j.id);
-      const soif = e && plante !== undefined && !coupes.has(j.id) && !entameDe(m.sim, { exterieurId: j.id }) && !oublie(m, cleArbre(j.id)) && soifAu(plante / MINUTES_JOUR, j, instant / MINUTES_JOUR).soif;
+      const soif = e && plante !== undefined && !promis.has(j.id) && !oublie(m, cleArbre(j.id)) && croissanceAu(plante / MINUTES_JOUR, instant / MINUTES_JOUR, j).soif;
       return soif && eauDe(m, e) ? [e] : [];
     });
   });

@@ -9,7 +9,8 @@ import { ficheDe } from '../../src/jeu/interface/fiches';
 import { allumer } from '../../src/jeu/interface/morceaux';
 import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
 import { brancherCarte, carteDe, contourCible, nouvellePartieCarte, quoiSous } from '../../src/modele';
-import { avancer, commencer } from '../../src/simulation';
+import { avancer, commencer, prendraLeVent } from '../../src/simulation';
+import { lireLigne } from '../../src/jeu/interface/construire/ligne';
 import { telephone } from './outils';
 
 /** Ce que le joueur lit et touche d'un arbre qui grandit. */
@@ -115,5 +116,23 @@ describe('sous le doigt et dans Construire', () => {
     const vide = avancer(t.s.partie.monde, 8);
     expect(vide.simulation!.chantiers.some((c) => c.id === neuf.id)).toBe(false);
     expect(JSON.stringify(vide.simulation!.faits)).not.toContain('plante');
+  });
+  it('près d’un moulin à vent, la ligne du prix prévient avant « Bâtir » ; ailleurs, ou s’il est déjà arrêté, non', () => {
+    const moulin = { id: 'moulin', type: 'moulin_vent', modele: 0, graine: 1, x: o.x + 40, y: o.y, angle: 0 };
+    const avec: EtatJeu = { ...e, exterieurs: [...e.exterieurs, moulin], simulation: { ...e.simulation!, faits: [...e.simulation!.faits!, { id: 'moulin', genre: 'exterieur', type: 'moulin_vent', x: moulin.x, y: moulin.y, qualite: 1 }] } };
+    const ligne = (type: string, dx: number): string => {
+      const t = telephone(avec);
+      Object.assign(t.s.camera.vue, { cx: moulin.x, cy: moulin.y, echelle: 24 });
+      t.s.placer({ genre: 'exterieur', type, modele: 0 });
+      t.s.placement!.viser({ x: moulin.x + dx, y: moulin.y });
+      return lireLigne(t.s)!.morceaux.map((m) => m.texte).join(', ');
+    };
+    const libre = prendraLeVent(avec, 'chene', { x: moulin.x + 10, y: moulin.y });
+    expect(libre).toBe(true);
+    expect(ligne('chene', 10)).toMatch(/Ton moulin s’arrêtera quand l’arbre aura grandi/);
+    expect(ligne('chene', 17)).not.toMatch(/moulin/);
+    expect(ligne('buisson', 10)).not.toMatch(/moulin/);
+    const arrete = { ...avec, exterieurs: [...avec.exterieurs, { id: 'grand', type: 'chene', modele: 0, graine: 2, x: moulin.x - 8, y: moulin.y, angle: 0 }], simulation: { ...avec.simulation!, faits: [...avec.simulation!.faits!, { id: 'grand', genre: 'exterieur' as const, type: 'chene', x: moulin.x - 8, y: moulin.y, qualite: 1 }] } };
+    expect(prendraLeVent(arrete, 'chene', { x: moulin.x + 10, y: moulin.y })).toBe(false);
   });
 });

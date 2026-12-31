@@ -379,6 +379,7 @@ export function rendre(m: Monde, materiaux: Contenu, part: number, x: number, y:
   }
 }
 /** Un arbre ou des fleurs arrachés ne rendent rien. */
+const faitDArbre = (f: Fait): boolean => f.genre === 'exterieur' && ficheExterieur(f.type)?.categorie === 'arbre';
 const estArbre = (x: Objet): boolean => x.genre === 'exterieur' && ficheExterieur(x.o.type)?.categorie === 'arbre';
 const VEGETAL: ReadonlySet<string> = new Set(['arbre', 'vegetation', 'fleurs']);
 
@@ -436,7 +437,7 @@ export function inscrireBati(m: Monde, l: { maison: PlanMaison; meubles: EtatJeu
 /** Le délai pour changer d'avis est-il passé ? Regardé à l'heure juste seulement : le découpage du temps n'y change rien. */
 export const tropTard = (m: Monde, depuis: number): boolean => m.sim.pas % 60 === 0 && m.sim.pas - depuis >= DELAI_DEMOLITION * 60;
 /** Quelque chose attend-il d'être démoli ? À revoir toutes les heures (`temps.ts`). */
-export const enSuspens = (m: Monde): boolean => batisEnTrop([m.sim.batis, m.sim.faits], () => !!m.sim.batis?.some((b) => b.enTrop !== undefined) || !!m.sim.faits?.some((f) => f.enTrop !== undefined)) || m.sim.chantiers.some((c) => c.absent !== undefined);
+export const enSuspens = (m: Monde): boolean => batisEnTrop([m.sim.batis, m.sim.faits], () => !!m.sim.batis?.some((b) => b.enTrop !== undefined) || !!m.sim.faits?.some((f) => f.enTrop !== undefined && !faitDArbre(f))) || m.sim.chantiers.some((c) => c.absent !== undefined);
 const batisEnTrop = memoire<boolean>();
 
 /**
@@ -834,8 +835,8 @@ function accorderObjets(m: Monde, demolir: boolean): void {
       faits.push(f);
       continue;
     }
-    // Arraché à la main, un arbre garde son âge quelques heures : « Annuler » rend le même, et non une pousse.
-    if (f.genre === 'exterieur' && ficheExterieur(f.type)?.categorie === 'arbre' && !enleves.has(f.id) && !(f.enTrop !== undefined && tropTard(m, f.enTrop))) {
+    // Arraché à la main, un arbre ne rend rien, et l'on se souvient de lui : « Annuler » rend le même, avec son âge, et non une pousse. Jusqu'à la prochaine ouverture (`oublierLesDisparus`).
+    if (faitDArbre(f) && !enleves.has(f.id)) {
       faits.push(f.enTrop === undefined ? { ...f, enTrop: m.sim.pas } : f);
       change ||= f.enTrop === undefined;
       continue;

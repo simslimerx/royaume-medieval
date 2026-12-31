@@ -234,8 +234,7 @@ function dUneParcelle(m: Monde, id: string): Travail | null {
 const enAgeDePorter = (m: Monde, f: Fruitier): boolean => { const c = ageDe(m.etat, f.id); return c ? c.fruits > 0 : m.sim.pas - f.depuis >= VERGER.jours * MINUTES_JOUR; };
 /** Sa récolte grandit avec lui. */
 const paniersDe = (m: Monde, e: { id: string; type: string }): number => Math.round(FRUITIERS[e.type]!.paniers * (ageDe(m.etat, e.id)?.fruits ?? 1));
-function dUnFruitier(m: Monde, id: string): Travail | null {
-  const f = m.sim.fruitiers.find((x) => x.id === id);
+function dUnFruitier(m: Monde, id: string, f = m.sim.fruitiers.find((x) => x.id === id)): Travail | null {
   const e = f && parIdentifiant(m.etat.exterieurs).get(id);
   const fiche = e && FRUITIERS[e.type];
   if (!f || !e || !fiche || m.climat.saison !== fiche.saison || f.cueilli >= m.climat.annee || !enAgeDePorter(m, f) || entameDe(m.sim, { exterieurId: id })) return null;
@@ -653,7 +652,7 @@ function listerTravaux(m: Monde): Travail[] {
   const res: Travail[] = m.sim.taches.map((t) => dUneTache(m, t));
   const garder = (t: Travail | null): void => void (t && res.push(t));
   res.push(...travauxDesChamps(m));
-  for (const f of m.sim.fruitiers) garder(dUnFruitier(m, f.id));
+  for (const f of m.sim.fruitiers) garder(dUnFruitier(m, f.id, f));
   for (const c of m.sim.chantiers) {
     const t = dUnChantier(m, c.id);
     // Assez de matériaux pour s'y mettre vraiment, ou tout est là.
