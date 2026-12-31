@@ -126,6 +126,8 @@ export interface Ordre {
   /** `travailler` : le travail visé, et la phase du champ au moment de l'ordre (il s'arrête quand elle est passée). */
   cle?: string;
   phase?: PhaseParcelle;
+  /** `travailler` au fumoir ou au séchoir : pour ce que le joueur y a commandé, et pas au-delà. */
+  commande?: true;
   /** `porter` : ressource, tas ou réserve de départ, réserve d'arrivée (absente : la plus proche). */
   ressource?: IdRessource;
   de?: string;

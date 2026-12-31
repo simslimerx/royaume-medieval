@@ -5,6 +5,7 @@ import { nombre, quantiteEnClair } from '../../../economie';
 import { type ChoseVue, type DabordVu, type MatiereVue, type OuvrageVue, type QuiVue, type SansVu, type SuiteVue, type VueAtelier, PAR_CHOSE, assezPour, commander, commanderLesDeux, dOuVient, dabordVu, direCommande, direSortie, encorePossible, lireAtelier, lireGarde, mener, derniere, oublier, petit, plusTot, presser as prioriser, reglerGarde, renoncer } from '../atelier';
 import { fautDemander } from '../demander';
 import { creerChampNom } from '../champNom';
+import { estConserve, renonce } from '../conserves';
 import { bouton, h } from '../dom';
 import { icone } from '../icones';
 import { allerA, chercherMetier, gens, lieuDe, nomDonne, pancarteDuLieu, reglerAtelier, retirerAvis } from '../lectures';
@@ -234,7 +235,7 @@ export function tiroirAtelier(s: Session, peintre: Peintre, { ranger, babillard 
       petits({ texte: 'M’en occuper', cle: 'cours/mener', dit: 'M’en occuper maintenant', clair: true, inactif: !o.mener, faire: () => void faire(mener(etat(), f), 'Tu t’en occupes.') },
         { texte: o.presse ? 'Prioritaire' : 'Priorité', cle: 'cours/priorite', dit: o.presse ? 'Retirer la priorité' : 'Mettre en priorité, avant ses autres travaux', clair: true, faire: () => void faire(prioriser(etat(), o), o.presse ? 'Ce n’est plus une priorité.' : 'Ce sera fait avant les autres travaux.') },
         !o.annulable && o.fois > 1 ? { texte: 'La dernière', cle: 'cours/derniere', dit: 'Celle-ci sera la dernière', clair: true, faire: () => void faire(derniere(etat(), o), 'Celle-ci sera la dernière.') }
-          : { texte: 'Y renoncer', cle: 'cours/annuler', dit: o.annulable ? `Y renoncer${o.fois > 1 ? `, ${o.fois} fois` : ''} : ce qui est dedans revient à terre` : 'Trop tard pour y renoncer', clair: true, inactif: !o.annulable, faire: () => void faire(renoncer(etat(), f), 'C’est arrêté : les matières sont à terre, à côté.') }),
+          : { texte: 'Y renoncer', cle: 'cours/annuler', dit: o.annulable ? `Y renoncer${o.fois > 1 ? `, ${o.fois} fois` : ''}${estConserve(o.recette) ? '' : ' : ce qui est dedans revient à terre'}` : 'Trop tard pour y renoncer', clair: true, inactif: !o.annulable, faire: () => void faire(renoncer(etat(), f), estConserve(o.recette) ? renonce(vue!) : 'C’est arrêté : les matières sont à terre, à côté.') }),
     ] : [])];
   }
   function suivant(x: SuiteVue, rang: number): HTMLElement[] {

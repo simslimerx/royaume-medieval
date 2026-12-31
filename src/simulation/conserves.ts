@@ -2,8 +2,9 @@ import type { EtatJeu } from '../jeu/contrat';
 import { estFait } from './bati';
 import { type Conserve, type OrdreConserve } from './cuisine-etat';
 import { FOURNEES } from './donnees/rangement';
-import { type Monde, nouvelId } from './monde';
-import { ecrireConserves, ordresDe } from './rangement';
+import { ID_JOUEUR } from './donnees/depart';
+import { type Monde, nouvelId, remplacer } from './monde';
+import { ecrireConserves, ordreDuMoment, ordresDe } from './rangement';
 import { conteneursDe } from './stocks';
 import { type ResultatTache, commander } from './taches';
 
@@ -40,8 +41,29 @@ const changer = (recu: EtatJeu, id: string, f: (o: OrdreConserve, l: readonly Or
     ecrireConserves(m, f(o, liste(m), m));
     return undefined;
   });
-/** Y renoncer, ou l'oublier. Rien n'y a été porté : il n'y a rien à rendre. */
-export const oublierConserve = (recu: EtatJeu, id: string): ResultatTache => changer(recu, id, (o, l) => l.filter((x) => x !== o));
+/**
+ * Y renoncer, ou l'oublier. Rien n'y a été porté : il n'y a rien à rendre. Celui qui se fait : le personnage du joueur s'arrête, à moins qu'une autre commande ne prenne la suite, et ce
+ * qui était commencé est perdu s'il est seul. Ses ouvriers, eux, fument et sèchent d'eux-mêmes, commandé ou non : ils continuent.
+ */
+export const oublierConserve = (recu: EtatJeu, id: string): ResultatTache =>
+  commander(recu, (m) => {
+    const o = liste(m).find((x) => x.id === id);
+    if (!o) return { raison: 'Ce n’est plus commandé.' };
+    const enCours = ordreDuMoment(m, o.stockId) === o;
+    ecrireConserves(m, liste(m).filter((x) => x !== o));
+    if (!enCours) return undefined;
+    if (!m.sim.personnes.some((p) => p.statut === 'solde')) {
+      const { [o.stockId]: _commence, ...fournees } = m.sim.cuisine!.fournees ?? {};
+      m.sim.cuisine = { ...m.sim.cuisine!, fournees };
+    }
+    const cle = `x:${o.stockId}`;
+    const moi = m.sim.personnes.find((p) => p.id === ID_JOUEUR);
+    if (!moi || ordreDuMoment(m, o.stockId)) return undefined;
+    const ordres = moi.ordres.filter((x) => !(x.commande && x.cle === cle));
+    const y = moi.activite.cle === cle && !ordres.some((x) => x.id === moi.activite.ordre);
+    if (y || ordres.length < moi.ordres.length) remplacer(m.sim.personnes, { ...moi, ordres, ...(y && { activite: { genre: 'oisif' as const, etape: 'faire' as const }, chemin: [] }) });
+    return undefined;
+  });
 export const presserConserve = (recu: EtatJeu, id: string, presse: boolean): ResultatTache => changer(recu, id, (o, l) => l.map((x) => { if (x !== o) return x; const { presse: _avant, ...r } = x; return presse ? { ...r, presse: true as const } : r; }));
 /** « Plus tôt » : avant celle qui la précède au même endroit. */
 export const avancerConserve = (recu: EtatJeu, id: string): ResultatTache => changer(recu, id, (o, l) => {

@@ -254,7 +254,7 @@ export const vendreMeuble = (etat: EtatJeu, id: string): ResultatTache =>
     else m.sim.ranges = m.sim.ranges!.filter((x) => x !== r);
     m.sim.pieces += comptant;
     if (comptant < prix) m.sim.marchandDoit = dette(prix - comptant);
-    const { maisonId: _maisonId, depuis: _depuis, avant: _avant, offert: _offert, ...objet } = r;
+    const { maisonId: _maisonId, depuis: _depuis, avant: _avant, offert: _offert, revenu: _revenu, ...objet } = r;
     remplacer(m.sim.personnes, { ...a.p, etal: { ...a.e, bourse: a.e.bourse - comptant, meubles: [...(a.e.meubles ?? []), { ...objet, id: nouvelId(m, 'occasion'), prix: Math.ceil(prix * MARCHAND.vente) }] } });
     const credit = comptant < prix ? direCredit(comptant, prix - comptant) : '';
     return plein || credit ? { avis: [credit, plein ? VIDE : ''].filter(Boolean).join(' ') } : undefined;

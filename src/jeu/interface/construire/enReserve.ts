@@ -10,7 +10,7 @@ import { offre } from '../tiroirs/offre';
  * Choix du créateur (`docs/DECISIONS-ATELIER.md`) : une pastille sur la case du meuble, et une seule ligne dans la page Réserves.
  */
 export interface EnReserve {
-  /** Celui que l'on prend ; les autres sont pareils. */
+  /** Celui que l'on prend, le dernier rentré ; les autres sont pareils. */
   id: string;
   type: string;
   nom: string;
@@ -32,7 +32,8 @@ export function enReserve(etat: EtatJeu): EnReserve[] {
     if (nom === undefined) continue;
     const cle = [r.type, r.modele, r.finition, r.teinte, r.l, r.h].join('/');
     const la = l.get(cle);
-    if (la) la.combien++;
+    // Le dernier rentré d'abord : enlever son lit puis en reposer un remet le sien.
+    if (la) [la.combien, la.id, la.range] = [la.combien + 1, r.id, r];
     else l.set(cle, { id: r.id, type: r.type, nom, modele: r.modele, combien: 1, range: r });
   }
   lus = { ranges, faits, meubles: etat.meubles, l: [...l.values()] };

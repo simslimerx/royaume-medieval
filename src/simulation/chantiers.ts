@@ -790,6 +790,12 @@ function situerEtape(m: Monde, c: Chantier): void {
   if (etape !== c.etape || p.x !== c.x || p.y !== c.y) remplacer(m.sim.chantiers, { ...c, etape, fait: etape === c.etape ? c.fait : 0, ...p });
 }
 
+/** Un meuble sorti de la réserve y retournera tel qu'il est maintenant : sa couleur, sa taille, son dessin d'aujourd'hui, et non ceux du jour où il en est sorti. */
+function tenirSorti(x: Objet, f: Fait): Fait {
+  if (!f.sorti || x.genre !== 'meuble') return f;
+  const sorti = sortiDe(x.o);
+  return (Object.keys({ ...sorti, ...f.sorti }) as (keyof typeof sorti)[]).every((k) => sorti[k] === f.sorti![k]) ? f : { ...f, sorti };
+}
 function accorderObjets(m: Monde, demolir: boolean): void {
   accorderRanges(m);
   if (!m.sim.ouvrages) {
@@ -821,8 +827,12 @@ function accorderObjets(m: Monde, demolir: boolean): void {
       if (p.x !== f.x || p.y !== f.y || f.enTrop !== undefined) {
         change = true;
         const { enTrop: _enTrop, ...garde } = f;
-        faits.push({ ...garde, ...p });
-      } else faits.push(f);
+        faits.push(tenirSorti(x, { ...garde, ...p }));
+      } else {
+        const g = tenirSorti(x, f);
+        if (g !== f) change = true;
+        faits.push(g);
+      }
       continue;
     }
     const c = m.sim.chantiers.find((k) => k.id === id);

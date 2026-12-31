@@ -4,7 +4,8 @@ import { climatPour, generateur } from '../../src/carte';
 import { unConservoir } from '../../src/jeu/banc/ateliers';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as A from '../../src/jeu/interface/atelier';
-import { brancherCarte } from '../../src/modele';
+import { renonce } from '../../src/jeu/interface/conserves';
+import { brancherCarte, deserialiser, serialiser } from '../../src/modele';
 import * as S from '../../src/simulation';
 import { verifierComptes } from '../simulation/verifier';
 import { FauxElement, faussePage } from './faux-dom';
@@ -14,6 +15,7 @@ import { telephone } from './outils';
 vi.setConfig({ testTimeout: 60_000 });
 beforeAll(() => { brancherCarte(generateur, climatPour); for (const [k, x] of Object.entries(faussePage())) vi.stubGlobal(k, x); });
 afterAll(() => vi.unstubAllGlobals());
+const ok = (r: S.ResultatTache): EtatJeu => { if (!r.ok) throw new Error(r.raison); return r.etat; };
 async function ouvrir(e: EtatJeu, x: { id: string; p: { x: number; y: number } }) {
   const { tiroirAtelier } = await import('../../src/jeu/interface/tiroirs/atelier');
   const t = telephone(e);
@@ -85,4 +87,62 @@ it('le séchoir : des herbes, comptées en bottes', async () => {
   const apres = S.avancer(f.etat(), 4);
   expect(S.stockDeLObjet(apres, x.id)!.contenu.legumes).toBeCloseTo(5, 5);
   verifierComptes(apres);
+});
+
+describe('« Y renoncer » au fumoir arrête pour de bon', () => {
+  const pendu = (e: EtatJeu, id: string): number => { const c = S.stockDeLObjet(e, id)!.contenu; return (c.poisson_fume ?? 0) + (c.viande ?? 0); };
+  const relue = (e: EtatJeu): EtatJeu => { const r = deserialiser(serialiser(e)); if (!r.ok) throw new Error(r.raison); return r.etat; };
+  const cle = (id: string): string => `x:k:${id}`;
+  it.each([['sans « M’en occuper »', false], ['après « M’en occuper »', true]])('seul, %s : rien ne se fume plus', async (_, mener) => {
+    const x = unConservoir('fumoir', { artisan: false });
+    const avant = await ouvrir(x.e, x);
+    avant.toucher('commander/conserve/poisson');
+    avant.toucher('ouvrage/cours');
+    if (mener) avant.toucher('cours/mener');
+    let la = avant.etat();
+    for (let k = 0; k < 48 && !(la.simulation!.cuisine!.fournees?.[`k:${x.id}`]); k++) la = S.avancer(la, 0.25);
+    const f = await ouvrir(la, x);
+    f.toucher('ouvrage/cours');
+    expect(f.etat().simulation!.personnes[0]!.activite.cle).toBe(cle(x.id));
+    f.toucher('cours/annuler');
+    const moi = f.etat().simulation!.personnes[0]!;
+    expect([moi.activite.cle, moi.ordres.length, f.etat().simulation!.cuisine!.fournees?.[`k:${x.id}`]]).toEqual([undefined, 0, undefined]);
+    expect(f.texte()).toMatch(/Rien en cours/);
+    for (const e of [f.etat(), relue(f.etat())]) { const apres = S.avancer(e, 8); expect(pendu(apres, x.id)).toBe(0); verifierComptes(apres); }
+  });
+  it('« M’en occuper » s’arrête avec la commande : une fournée demandée, une fournée faite, même relue en route', async () => {
+    const x = unConservoir('fumoir', { artisan: false });
+    const f = await ouvrir(x.e, x);
+    f.toucher('commander/conserve/poisson');
+    f.toucher('ouvrage/cours');
+    f.toucher('cours/mener');
+    for (const e of [f.etat(), relue(S.avancer(f.etat(), 1))]) {
+      const apres = S.avancer(e, 12);
+      expect(S.stockDeLObjet(apres, x.id)!.contenu).toEqual({ poisson_fume: 6 });
+      expect(apres.simulation!.personnes[0]!.ordres).toEqual([]);
+    }
+  });
+  it('renoncer à la première : il passe à la suivante, et s’arrête après elle', async () => {
+    const x = unConservoir('fumoir', { artisan: false });
+    const f = await ouvrir(x.e, x);
+    f.toucher('commander/conserve/poisson');
+    f.toucher('commander/conserve/viande');
+    f.toucher('ouvrage/cours');
+    f.toucher('cours/mener');
+    f.toucher('cours/annuler');
+    expect(S.stockDeLObjet(S.avancer(f.etat(), 12), x.id)!.contenu).toEqual({ viande: 4 });
+  });
+  it('avec un saunier : c’est lui qui s’y met, jamais toi ; et la phrase dit qu’il fume toujours de lui-même', async () => {
+    for (const h of [0, 4, 6, 8, 10, 12]) {
+      const x = unConservoir('fumoir');
+      let e = ok(S.commanderConserve(S.avancer(x.e, h), { objetId: x.id, quoi: 'poisson' }));
+      for (let k = 0; k < 24; k++) { e = S.avancer(e, 0.5); expect(e.simulation!.personnes[0]!.activite.cle, `${h} h, ${k}`).not.toBe(cle(x.id)); }
+      expect(pendu(e, x.id), `${h} h`).toBeGreaterThan(5);
+    }
+    const y = unConservoir('fumoir');
+    let e = ok(S.commanderConserve(y.e, { objetId: y.id, quoi: 'poisson', pour: S.ID_JOUEUR }));
+    e = S.avancer(e, 1);
+    expect(e.simulation!.personnes[0]!.activite.cle, 'choisi, tu y vas').toBe(cle(y.id));
+    expect(renonce({ type: 'fumoir', toujours: true })).toBe('Ce n’est plus commandé. Tes gens fument toujours d’eux-mêmes.');
+  });
 });

@@ -228,6 +228,8 @@ export function niveauDuModele(etat: EtatJeu, m: Modele): number | null {
 /** `d` : ce que dira le bas du tiroir. Le point compte les mêmes lignes : l'un ne contredit jamais l'autre. */
 export function signeDe(etat: EtatJeu, m: Modele, d: Detail): Signe {
   if (m.dispo.la) return { mot: m.dispo.mot, dit: m.dispo.texte };
+  // Déjà fait : son niveau ne compte plus, et c'est ce mot qui le distingue d'un neuf, au même nom juste dessous.
+  if (m.garde) return { mot: m.dispo.mot, point: 'tout', dit: `${m.dispo.texte}, rien à payer` };
   const n = niveauDuModele(etat, m);
   const manquent = d.lignes.filter((l) => l.manque);
   const dire = (point: NonNullable<Signe['point']>, quoi: string): Signe => ({ mot: n !== null ? `Niv.\u00a0${n}` : m.plan ? '' : m.dispo.mot, point, dit: `${n !== null ? `niveau ${n}, ` : ''}${quoi}` });

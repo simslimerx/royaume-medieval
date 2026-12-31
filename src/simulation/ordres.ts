@@ -1,4 +1,5 @@
 import type { Vec } from '../rendu/contrat';
+import { ordreDuMoment } from './rangement';
 import { estAMoi } from '../modele';
 import { estBuisson, sauvagesPres } from '../modele/monde';
 import type { Activite, Avis, Consigne, Ordre, Personne } from './contrat';
@@ -107,6 +108,8 @@ export function etapeOrdre(m: Monde, p: Personne, o: Ordre, manger: () => Activi
         const b = beteDeTrait(m, p, o.quoi, o.charrette, o.lieu);
         return 'raison' in b ? b : { genre: 'conduire', etape: 'aller', quoi: o.quoi, ...(o.lieu && { lieu: { ...o.lieu, portee: 1 } }), ...(o.vers !== undefined && { vers: o.vers }), attele: { ...b, avec: 'charrette' }, ordre: o.id };
       }
+      // Ce qu'il avait commandé au fumoir est fait, ou il y a renoncé.
+      if (o.commande && !ordreDuMoment(m, o.cle!.slice(2))) return 'fini';
       if (o.cle === TOUT_RANGER) {
         if (suivi && p.activite.genre === 'porter') return p.activite;
         const tas = tasARanger(m, p);

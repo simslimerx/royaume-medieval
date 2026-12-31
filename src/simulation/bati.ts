@@ -48,4 +48,4 @@ export const aSesOuvertures = (etat: EtatJeu, h: PlanMaison, type: 'porte' | 'fe
 /** Elle a un toit : on y dort à l'abri. */
 export const estCouverte = (etat: EtatJeu, h: PlanMaison): boolean => aUnPoste(etat, h, 'toit');
 /** Ce qu'il faut retenir d'un meuble sorti de la réserve pour l'y remettre tel quel. */
-export const sortiDe = ({ modele, graine, teinte, l, h }: MeubleRange): NonNullable<Fait['sorti']> => ({ modele, graine, ...(teinte !== undefined && { teinte }), ...(l !== undefined && { l }), ...(h !== undefined && { h }) });
+export const sortiDe = ({ modele, graine, teinte, l, h }: Pick<MeubleRange, 'modele' | 'graine' | 'teinte' | 'l' | 'h'>): NonNullable<Fait['sorti']> => ({ modele, graine, ...(teinte !== undefined && { teinte }), ...(l !== undefined && { l }), ...(h !== undefined && { h }) });

@@ -131,7 +131,7 @@ function ordre(b: Brut, id: string): Ordre | null {
   return {
     id, donnePar, transmis: b['transmis'] !== false, ...(b['remplace'] === true && { remplace: true as const }), ...(b['presse'] === true && { presse: true as const }), genre, ...(point(lieu) && { lieu: { x: lieu.x, y: lieu.y } }), ...(b['quoi'] !== undefined && { quoi: parmi(b['quoi'], CONDUITES, 'conduire') }), ...(texte(b['charrette']) && { charrette: texte(b['charrette'])! }), ...(cle && { cle }),
     ...(PHASES.includes(b['phase'] as PhaseParcelle) && { phase: b['phase'] as PhaseParcelle }), ...(ressource && { ressource: ressource as keyof typeof RESSOURCES }), ...(de && { de }), ...(vers && { vers }), ...(personneId && { personneId }),
-    ...(b['entame'] === true && { entame: true as const }), ...(b['vivres'] === true && { vivres: true as const }), ...(estObjet(b['embauche']) && { embauche: { salaire: positif(b['embauche']['salaire']) } }),
+    ...(b['entame'] === true && { entame: true as const }), ...(b['commande'] === true && { commande: true as const }), ...(b['vivres'] === true && { vivres: true as const }), ...(estObjet(b['embauche']) && { embauche: { salaire: positif(b['embauche']['salaire']) } }),
   };
 }
 const consignes = (v: unknown): Consigne[] =>

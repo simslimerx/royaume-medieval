@@ -60,6 +60,8 @@ function choseDe(etat: EtatJeu, v: VueConserves, o: OffreConserve, l: readonly Q
 /** « fumage/<objet>/<ordre> » : ce que tiennent les boutons de l'ouvrage en cours. */
 const idOuvrage = (v: VueConserves): string => `fumage/${v.objetId}/${v.cours?.ordre?.id ?? ''}`;
 export const ordreDe = (id: string): { objetId: string; ordre: string } | null => { const m = /^fumage\/([^/]+)\/(.*)$/.exec(id); return m ? { objetId: m[1]!, ordre: m[2]! } : null; };
+/** Ce que l'on répond à « Y renoncer » : rien n'y avait été porté ; et ses ouvriers, eux, y viennent toujours d'eux-mêmes. */
+export const renonce = (v: Pick<VueAtelier, 'toujours' | 'type'>): string => (v.toujours ? `Ce n’est plus commandé. Tes gens ${v.type === 'fumoir' ? 'fument' : 'sèchent'} toujours d’eux-mêmes.` : 'C’est arrêté : rien n’avait été porté.');
 /** « M'en occuper » : le joueur y va tout de suite. */
 export const menerConserve = (etat: EtatJeu, objetId: string): ReturnType<typeof ordonner> => ordonner(etat, ID_JOUEUR, { genre: 'conserver', objetId }, { file: false });
 

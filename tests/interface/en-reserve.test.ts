@@ -5,7 +5,7 @@ import { aChercher, chercher } from '../../src/jeu/interface/chercher';
 import { menerVers } from '../../src/jeu/interface/construire/aFaire';
 import { compterGardes, enReserve } from '../../src/jeu/interface/construire/enReserve';
 import { lireLigne } from '../../src/jeu/interface/construire/ligne';
-import { detailDe, modelesDe } from '../../src/jeu/interface/construire/modeles';
+import { detailDe, signeDe, modelesDe } from '../../src/jeu/interface/construire/modeles';
 import { type Case, caseDuModele, sectionsDe } from '../../src/jeu/interface/construire/sections';
 import { peupler } from '../../src/jeu/interface/morceaux';
 import * as M from '../../src/modele';
@@ -71,6 +71,7 @@ describe('dans la liste', () => {
     expect(compterGardes(l.flatMap((m) => m.garde ?? []))).toBe(2);
     expect(l[0]).toMatchObject({ nom: 'Coffre', dessin: 1, dispo: { mot: '2 en réserve', ton: 'bon' } });
     expect(detailDe(t.s, quoi, l[0]!)).toEqual({ temps: 'Rien à payer', lignes: [] });
+    expect(signeDe(base, l[0]!, detailDe(t.s, quoi, l[0]!))).toMatchObject({ mot: '2 en réserve', point: 'tout' });
     // Un neuf se commande toujours, à son prix, dessous.
     expect(l.find((m) => m.cle === 'meuble/coffre')?.garde).toBeUndefined();
     expect(l.some((m) => m.cle === 'meuble/coffre')).toBe(true);
@@ -174,4 +175,21 @@ describe.each(TYPES)('%s, de la réserve à sa place', (type) => {
     expect(ok(M.deserialiser(M.serialiser(e)) as { ok: true; etat: EtatJeu }).etat.simulation).toEqual(e.simulation);
     verifierComptes(e);
   });
+});
+
+it('sorti de la réserve puis changé, il y retourne tel qu’il est : son dessin d’aujourd’hui', () => {
+  const t = pays();
+  const id = placer(t, 'coffre');
+  t.s.placement!.viser({ x: o.x + OU['coffre']![0], y: o.y + OU['coffre']![1] });
+  batir(t, 'coffre');
+  passer(t, 30);
+  const e0 = t.s.partie.etat;
+  const change = S.avancer({ ...e0, meubles: e0.meubles.map((m) => (m.id === id ? { ...m, modele: 1, teinte: '#aa3322' } : m)) }, 0.1);
+  const e = S.avancer({ ...change, meubles: change.meubles.filter((m) => m.id !== id) }, 0.1);
+  expect(S.aPlacer(e).find((r) => r.id === id)).toMatchObject({ modele: 1, teinte: '#aa3322', qualite: 0.9 });
+});
+it('de deux pareils, le dernier rentré sort d’abord', () => {
+  const ranges = base.simulation!.ranges!.filter((r) => r.type === 'coffre');
+  expect(ranges.length).toBe(2);
+  expect(enReserve(base).find((x) => x.type === 'coffre')).toMatchObject({ id: ranges[1]!.id, combien: 2, range: ranges[1] });
 });
