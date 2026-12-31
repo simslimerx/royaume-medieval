@@ -60,7 +60,7 @@ describe('à qui est le clavier quand une fenêtre se redessine', () => {
 describe('Espace dans la page Royaume', () => {
   it('arrête et relance le temps, sauf sur un bouton choisi au clavier, et jamais sous une question', () => {
     const { s, gestes } = telephone();
-    const clavier = new Clavier(s, creerCommandes(s, { catalogue: () => {}, aide: () => {}, royaume: () => {}, diagnostic: () => {}, heure: () => {}, pointeur: () => ({ x: 0, y: 0 }), fermerCouche: () => false, abandonnerGeste: () => gestes.abandonner() }));
+    const clavier = new Clavier(s, creerCommandes(s, { catalogue: () => {}, aide: () => {}, royaume: () => {}, diagnostic: () => {}, heure: () => {}, pointeur: () => ({ x: 0, y: 0 }), fermerCouche: () => false, repondre: () => false, alerte() {}, abandonnerGeste: () => gestes.abandonner() }));
     const espace = { key: ' ', code: 'Space', ctrlKey: false, metaKey: false, shiftKey: false, altKey: false };
     const frapper = (o: { commande: 'bouton' | null; tempsQuiCourt: boolean }): boolean => { const v = s.partie.etat.horloge.vitesse; clavier.appuyer(espace, { champ: false, couche: true, ...o }); clavier.relacher('Space'); return s.partie.etat.horloge.vitesse !== v; };
     expect(frapper({ commande: null, tempsQuiCourt: true })).toBe(true);
