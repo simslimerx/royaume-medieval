@@ -70,6 +70,10 @@ Elle réunit : le sommaire par employé et ses couleurs ; Travaux (zone peinte, 
 - Les stocks se comptent et se prennent par une seule porte, `cote.ts` : la propriété y passe, sans en ouvrir d'autre.
 - Mesurer le coût avant de lever la limite de 400 cases d'une zone commune.
 
+## LA MAQUETTE DEMANDÉE DÈS QUE L'ÉTAPE 4 EST FINIE
+
+Page HTML interactive, « l'ancienne version à gauche et la nouvelle à droite », côte à côte, avec « une petite barre en haut » pour choisir la situation : « quand tu peins, voici comme ça ; quand un ouvrier manque de quoi, voici comme ça ». « Toutes les situations possibles ». Elle couvre la page Gens et la page Voisins, pour qu'il valide tout le fonctionnement.
+
 ## OÙ EN EST LA CONSTRUCTION (branche `claude/essai-employes-zones`)
 
 - Étape 1 (débloquer) : construite, APPROUVÉE par lui le 31 décembre (« approuvé par moi »). L'accord pour mettre en ligne reste à demander, en un seul bloc. `production.ts` (`produit`, `chargeDe`), `outils-a-soi.ts`, `ses-travaux.ts`, `collecte.ts`.

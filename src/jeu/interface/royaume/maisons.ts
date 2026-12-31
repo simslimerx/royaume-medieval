@@ -61,6 +61,8 @@ export function creerMaisons(o: Outils, page: () => VueRoyaume | null, avecCommu
     }) };
   }
 
+  /** Les zones se peignent-elles ici ? Sinon, la zone commune est un rectangle, comme avant. */
+  const peint = (): boolean => !!etatVu.simulation?.terres;
   /** Les lieux communs, chacun dans sa zone ; ceux d'aucune zone en dernier. En panne d'abord, et un numéro seulement pour deux pareils dans la même zone. */
   function zones(v: VueCommuns): { nom: string; zone?: VueCommuns['zones'][number]; lieux: Commun[] }[] {
     const la = (z: VueCommuns['zones'][number], p: Vec): boolean => p.x >= z.x && p.x < z.x + z.l && p.y >= z.y && p.y < z.y + z.h;
@@ -71,7 +73,7 @@ export function creerMaisons(o: Outils, page: () => VueRoyaume | null, avecCommu
     const hors = v.lieux.filter((x) => !v.zones.some((z) => la(z, x.ou)));
     return [
       ...v.zones.map((z) => { const nom = nomDuLieu(etatVu, `zone/${z.id}`); return { nom, zone: z, lieux: nommer(nom, v.lieux.filter((x) => la(z, x.ou))) }; }),
-      ...(hors.length ? [{ nom: 'Hors zone', lieux: nommer('Hors zone', hors) }] : []),
+      ...(hors.length ? [{ nom: peint() ? 'Zone commune' : 'Hors zone', lieux: nommer(peint() ? 'Zone commune' : 'Hors zone', hors) }] : []),
     ];
   }
   const dessin = (c: Commun): SVGElement => icone(c.quoi === 'puits' ? 'goutte' : 'marmite');
@@ -81,12 +83,12 @@ export function creerMaisons(o: Outils, page: () => VueRoyaume | null, avecCommu
     ...(!c.panne && { jauge: [c.etat, tonDe(c.etat, 0.2, 0.5)] as const }), boutons: [c.etat < REMETTRE ? remettre(c, 'zone') : null, c.panne && o.peutAgir ? null : std.voir(`commun/voir/${c.id}`, `${c.nom}, ${c.zone}`, c.ou)],
   });
   function terrain(z: NonNullable<ReturnType<typeof zones>[number]['zone']>, nom: string): HTMLElement[] {
-    const { bouton, question } = std.demanderOui({ question: 'Retirer la zone ?', sous: `Ce qui s’y trouve ne servira plus qu’à toi${avecSonNom(etatVu, `zone/${z.id}`).replace(/^ (.*)\.$/, '. $1')}`, sansRetour: true, bouton: { texte: 'Retirer', cle: `zone/${z.id}`, dit: `Retirer : ${nom}`, clair: true, faire: () => void o.agir((e) => retirerZoneCommune(e, z.id)) } });
+    const { bouton, question } = std.demanderOui({ question: 'Retirer la zone ?', sous: `${peint() ? 'Ce qui est peint en commun le reste' : 'Ce qui s’y trouve ne servira plus qu’à toi'}${avecSonNom(etatVu, `zone/${z.id}`).replace(/^ (.*)\.$/, '. $1')}`, sansRetour: true, bouton: { texte: 'Retirer', cle: `zone/${z.id}`, dit: `Retirer : ${nom}`, clair: true, faire: () => void o.agir((e) => retirerZoneCommune(e, z.id)) } });
     return [std.ligne({ dessin: icone('lieux'), titre: 'Le terrain', sous: `${z.l * z.h} m²`, boutons: [o.peutAgir ? bouton : null, std.voir(`zone/voir/${z.id}`, nom, { x: z.x + z.l / 2, y: z.y + z.h / 2 })] }), ...question];
   }
   function sectionsCommunes(v: VueCommuns): (HTMLElement | null)[] {
     const l = zones(v);
-    if (!l.length) return [std.section('Lieux communs', [std.ligne({ dessin: icone('lieux'), titre: 'Aucun pour le moment', sous: 'Un puits ou un four pour toutes les familles', boutons: [o.mener ? std.bouton({ texte: 'Tracer', cle: 'tracer-commun', dit: 'Tracer une zone commune', faire: () => o.mener!('commun') }) : null] })])];
+    if (!l.length) return [std.section('Lieux communs', [std.ligne({ dessin: icone('lieux'), titre: 'Aucun pour le moment', sous: 'Un puits ou un four pour toutes les familles', boutons: [o.mener ? std.bouton({ texte: peint() ? 'Peindre' : 'Tracer', cle: 'tracer-commun', dit: peint() ? 'Peindre la zone commune' : 'Tracer une zone commune', faire: () => o.mener!('commun') }) : null] })])];
     return l.map(({ nom, zone: z, lieux }) => std.section(nom, [
       ...(lieux.length ? lieux.map(commun) : [std.ligne({ dessin: icone('maison'), titre: 'Rien encore', sous: 'Bâtis-y un puits, un four ou un fumoir', boutons: [o.mener ? std.bouton({ texte: 'Bâtir', cle: `batir/${z!.id}`, dit: `Bâtir dans ${nom}`, faire: () => o.mener!('champs', 'Le puits est ici. Le four est dans Ateliers, le fumoir dans Abris.') }) : null] })]),
       ...(z ? terrain(z, nom) : []),

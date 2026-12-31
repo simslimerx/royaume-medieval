@@ -11,12 +11,15 @@ import { ADULTE_DANS } from '../arbres';
 import { pieceToutePrete } from '../caravane';
 import { TRAVAUX } from '../chercher';
 import { auDixieme, type LigneDevis, cartePlan, comparer, devisDePlan, devisObjet, essayer, planComplet, premiereMaison } from '../devis';
-import { type IdCulture, SANS_SABLE, devisAuMetre, disponible, estVitree, paysSansSable } from '../lectures';
+import { type IdCulture, SANS_SABLE, devisAuMetre, disponible, estVitree, lesZones, paysSansSable } from '../lectures';
 import { type Dispo, LIBRE, lireVersion, ouverture, versionsOffertes, vit } from '../meubler/donnees';
 import { recetteBatir, type Sorte, utiliteBatir } from '../meubler/rubriques';
 import type { Session } from '../session';
 import { auxNiveaux, niveauDeCle, niveauDeFiche, niveauDuJoueur, planOffert } from '../tiroirs/offre';
 import { ficheSemer } from '../vivres';
+import { nombreCases } from '../../../modele/masque';
+import { nomDeZone } from '../dictee';
+import { TEXTES_ZONES } from './textesZones';
 import { MATIERES, type Quoi } from './sections';
 
 /** Les modèles d'une case : ce que dit chaque ligne, et ce que coûte celle que l'on regarde. Sans DOM. */
@@ -142,7 +145,8 @@ export function modelesDe(s: Session, q: Quoi): Modele[] {
     case 'maison': return plansDe(s);
     case 'champ': return culturesDe(s);
     case 'mon-terrain': return [simple('travail/agrandir', 'Agrandir', TRAVAIL_DIT('agrandir')), simple('travail/rendre', 'Rendre', TRAVAIL_DIT('rendre'))];
-    case 'commun': return [simple('commun', 'Zone commune', [['À quoi cela sert', 'Le puits, le four, le moulin et le fumoir qui s’y trouvent servent à toutes les familles.']])];
+    case 'commun': return [simple(etat.simulation?.terres ? 'zone/commun' : 'commun', 'Zone commune', etat.simulation?.terres ? TEXTES_ZONES.commune.lignes : [['À quoi cela sert', 'Le puits, le four, le moulin et le fumoir qui s’y trouvent servent à toutes les familles.']])];
+    case 'perso': return [simple('perso/nouvelle', 'Nouvelle zone', TEXTES_ZONES.personnelle.lignes), ...(lesZones(etat) ?? []).filter((z) => z.sorte === 'personnelle').map((z) => simple(`perso/${z.id}`, `${nomDeZone(etat, z)}, ${nombreCases(z.masque)}\u00a0m²`, TEXTES_ZONES.personnelle.lignes))];
     case 'pont': return PONTS.map(([sol, nom, dit]) => { const m = modelesDeSorte(etat, MATIERES.sol).find((x) => x.entree!.id === sol); return m && { ...m, nom, ...(!m.acquis && solGratuit(etat) && { dispo: LIBRE }), infos: [['À quoi cela sert', `${dit} Il passe au-dessus de l’eau, de 30 m au plus. Les deux rives doivent être à toi.`] as const] }; }).filter((m): m is NonNullable<typeof m> => !!m);
     case 'travail': return [simple(`travail/${q.travail}`, { debroussailler: 'Défricher', creuser: 'Creuser', remblayer: 'Combler', galerie: 'Mine', carriere: 'Carrière', salle: 'Demeure creusée', agrandir: '', rendre: '', champ: '', pre: '' }[q.travail], TRAVAIL_DIT(q.travail))];
     // Peindre un sol ne coûte rien, quoi que l'on ait en réserve.
@@ -237,6 +241,7 @@ export function vignettesDe(m: Modele, change = false): (number | null)[] {
 }
 /** Ce que fait le bouton rouge. */
 export function motDe(q: Quoi, m?: Modele): 'Placer' | 'Peindre' | 'Tracer' {
+  if (q.genre === 'perso' || m?.cle === 'zone/commun') return 'Peindre';
   if (q.genre === 'mur' || q.genre === 'pont' || q.genre === 'commun' || m?.entree?.taille?.forme === 'trace') return 'Tracer';
   return q.genre === 'champ' || q.genre === 'mon-terrain' || q.genre === 'travail' || q.genre === 'sol' ? 'Peindre' : 'Placer';
 }

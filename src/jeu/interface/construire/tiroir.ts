@@ -138,7 +138,7 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
     if (m.cle === 'travail/pre') return h('div', 'vignette icone-vignette', imageRessource(peintre, 'fourrage'));
     if (c?.quoi.genre === 'pont') return dessinTerrain(peintre, m.entree!.id === 'paves' ? 'pont_pierre' : 'pont_bois');
     if (m.cle === 'sol/sans' || m.cle.startsWith('sol/')) return h('div', 'vignette herbe');
-    return dessinTerrain(peintre, (m.cle === 'commun' ? 'commun' : m.cle.split('/')[1]) as Parameters<typeof dessinTerrain>[1]);
+    return dessinTerrain(peintre, (m.cle === 'commun' ? 'commun' : m.cle.startsWith('perso/') ? 'perso' : m.cle.split('/')[1]) as Parameters<typeof dessinTerrain>[1]);
   }
   /** L'image d'une case : le modèle sur lequel elle s'ouvre. */
   function imageCase(c: Case, vise?: string): HTMLElement {

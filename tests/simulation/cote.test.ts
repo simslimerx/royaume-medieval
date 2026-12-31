@@ -32,7 +32,7 @@ const PREND: Readonly<Record<string, string>> = {
   'gens.ts': 'porte vers un chantier ou un four en demandant `laissePour` ; sinon mange, chauffe ou range',
   'attelage.ts': 'déplace d’une réserve à l’autre ; foin des bêtes', 'ramassage.ts': 'déplace d’une réserve à l’autre', 'depots.ts': 'pose à terre ce que rend un dépôt',
   'cuisine.ts': 'ce qui se mange, et le bois du feu', 'elevage.ts': 'ce que mangent les bêtes', 'rangement.ts': 'ce qui se conserve, et le bois du fumoir', 'richesse.ts': 'ce que l’on mange à la fête', 'soif.ts': 'ce que l’on boit',
-  'roles.ts': 'le sel', 'montagne.ts': 'la pierre à tailler, qu’aucun atelier ne demande', 'travaux.ts': 'le bois et les outils', 'outils.ts': 'les outils cassés',
+  'au-commun.ts': 'ce qui se mange', 'roles.ts': 'le sel', 'montagne.ts': 'la pierre à tailler, qu’aucun atelier ne demande', 'travaux.ts': 'le bois et les outils', 'outils.ts': 'les outils cassés',
   'habits.ts': 'un habit ou un bijou fini, qu’aucun atelier ne demande', 'bijoux.ts': 'un bijou fini, qu’aucun atelier ne demande', 'vin.ts': 'le vin, qu’aucun atelier ne demande',
   'prets.ts': 'une saisie : elle prend tout, et ce qui n’est plus là se raye (`rayerLesDisparus`)',
 };

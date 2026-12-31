@@ -144,6 +144,7 @@ export function aChercher(s: Session): Trouvable[] {
       ];
       case 'mon-terrain': return [deCase(c, r.nom, 'La terre qui est à toi : en acheter, en rendre.'), ...(['agrandir', 'rendre'] as const).map((t, i): Trouvable => ({ cle: `travail/${t}`, nom: t === 'agrandir' ? 'Agrandir' : 'Rendre de la terre', rubrique: r.nom, utilite: DIT(t), niveau: i, prix: 0, quoi: { quoi: 'case', case: c, vise: `travail/${t}` } }))];
       case 'commun': return [deCase(c, r.nom, 'Un puits, un four ou un moulin pour toutes les familles.')];
+      case 'perso': return [deCase(c, r.nom, 'Ce qui est à une seule personne : les autres n’y touchent pas.')];
       case 'pont': return [deCase(c, r.nom, 'Passer au-dessus de l’eau, d’une rive à l’autre.')];
       case 'travail': return [deCase(c, r.nom, DIT(q.travail), { niveau: -1 + TRAVAUX.findIndex(([t]) => t === q.travail) / 10 })];
       default: return parSorte(etat, c, q.sorte, r.nom);

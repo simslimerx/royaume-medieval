@@ -116,6 +116,24 @@ describe('A3, leur compte et leur bonheur', () => {
     // L'année a pu tourner avant : sinon, la voilà partie, et sa maison reste.
     if (!familles(fin).some((f) => f.compte)) expect(S.lireLaissees(fin)[0]).toMatchObject({ jours: 48 });
   }, 60_000);
+  it('la même disette, avec des vivres en zone commune : la famille y mange en dernier recours, et sa fiche le compte', () => {
+    const nue = regler(auDebutDe(unVillage(), 'disette'), { grenier: 6, repere: 6, cote: 0 }, { bourse: 0 });
+    const garni = ok(S.activerTerres(donner(nue, 'pain', 60, { x: nue.simulation!.personnes[0]!.x, y: nue.simulation!.personnes[0]!.y }))).etat;
+    const pains = (e: EtatJeu): number => e.simulation!.stocks.filter((s) => s.genre === 'reserve').reduce((n, s) => n + (s.contenu.pain ?? 0), 0);
+    expect(pains(garni)).toBeGreaterThan(0);
+    const { e: fin } = jours(garni, 12);
+    const f = S.lireFamilles(fin)!.familles.find((x) => x.id === 'famille-1')!;
+    expect(f.compte!.commun!.repas).toBeGreaterThan(0);
+    expect(f.compte!.commun!.valeur).toBeGreaterThan(0);
+    expect(compte(relu(fin)).commun).toEqual(compte(fin).commun);
+    // Le livre tient toujours : rien ne se crée.
+    expect(greniers(fin) - greniers(garni)).toBeCloseTo(selonLeLivre(fin) - selonLeLivre(garni), 4);
+    // Tant qu'elle a de quoi, elle n'y touche pas ; et rien n'est commun, elle n'y prend rien.
+    const riche = jours(regler(garni, { grenier: 500, repere: 500 }), 6).e;
+    expect(compte(riche).commun).toBeUndefined();
+    const prive = jours(ok(S.effacerTerre(garni, garni.simulation!.terres!.liste[0]!.id)).etat, 6).e;
+    expect(compte(prive).commun).toBeUndefined();
+  }, 60_000);
   it('sauver une famille : la même disette, avec trois ou quatre dons, et personne n’a faim', () => {
     let e = regler(auDebutDe(unVillage(), 'disette'), { grenier: 60, repere: 60, cote: 0 }, { bourse: 0 });
     e = donner(taux(e, 25), 'legumes', 300, { x: domaine().o.x + 12, y: domaine().o.y + 9 });

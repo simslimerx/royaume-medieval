@@ -248,11 +248,21 @@ describe('la page Maisons', () => {
     bon.toucher('rangee/a-faire');
     expect(bon.contenu().textContent).not.toMatch(/Halle/);
   });
+  /** Une partie d'avant les zones peintes : la zone commune y est un rectangle. */
+  const sansTerres = (e: EtatJeu): EtatJeu => { const { terres: _t, ...simulation } = e.simulation!; return { ...e, simulation }; };
+  it('zones peintes : tout ce qui est en commun dans une seule section, et un bouton pour peindre', () => {
+    const p = ouvrir(village, 'Logements');
+    expect(p.titres()).toEqual([TITRE, 'Zone commune']);
+    const rien = ouvrir((S.effacerTerre(village, village.simulation!.terres!.liste.find((t) => t.sorte === 'commune')!.id) as { etat: EtatJeu }).etat, 'Logements');
+    expect(rien.lignes('Lieux communs')[0]!.at(-1)).toBe('[Peindre]');
+    rien.toucher('tracer-commun');
+    expect(rien.menes).toEqual([['commun', undefined]]);
+  });
   it('une section par zone ; un numéro pour deux pareils ; en panne d’abord ; hors zone en dernier', () => {
     const la = (id: string) => village.exterieurs.find((x) => x.id === id)!;
     const autour = (n: number, l: readonly string[]) => { const q = l.map(la); const x = Math.floor(Math.min(...q.map((r) => r.x))) - 1; const y = Math.floor(Math.min(...q.map((r) => r.y))) - 1; return { id: `zone-${n}`, x, y, l: Math.ceil(Math.max(...q.map((r) => r.x))) + 1 - x, h: Math.ceil(Math.max(...q.map((r) => r.y))) + 1 - y }; };
     const [, puits, fortune, four] = ids as [string, string, string, string];
-    const p = ouvrir(zones(village, [autour(1, [puits, fortune]), autour(2, [four])], { [four]: 0, [fortune]: 0, [puits]: 0.4 }), 'Logements');
+    const p = ouvrir(zones(sansTerres(village), [autour(1, [puits, fortune]), autour(2, [four])], { [four]: 0, [fortune]: 0, [puits]: 0.4 }), 'Logements');
     expect(p.titres()).toEqual([TITRE, 'Zone commune 1', 'Zone commune 2']);
     const z1 = p.lignes('Zone commune 1');
     expect(z1.map((l) => l[0]).slice(0, 2).sort()).toEqual(['Puits 1', 'Puits 2']);
@@ -272,13 +282,13 @@ describe('la page Maisons', () => {
     expect(p.contenu().textContent).toContain('Retirer la zone ?');
     p.toucher('oui/zone/zone-1');
     expect(p.titres()).toEqual([TITRE, 'Zone commune 2']);
-    const declare = avecSim(village, { cuisine: { ...village.simulation!.cuisine!, communs: [four] } });
+    const declare = avecSim(sansTerres(village), { cuisine: { ...village.simulation!.cuisine!, communs: [four] } });
     expect(ouvrir(declare, 'Logements').titres()).toEqual([TITRE, 'Hors zone']);
   });
   it('zone vide, puis aucune zone', () => {
-    const vide = ouvrir(zones(village, [{ id: 'zone-1', x: 5, y: 5, l: 4, h: 6 }]), 'Logements');
+    const vide = ouvrir(zones(sansTerres(village), [{ id: 'zone-1', x: 5, y: 5, l: 4, h: 6 }]), 'Logements');
     expect(vide.lignes('Zone commune').map((l) => l[0])).toEqual(['Rien encore', 'Le terrain']);
-    const p = ouvrir(village, 'Logements');
+    const p = ouvrir(sansTerres(village), 'Logements');
     expect(p.lignes('Lieux communs')).toEqual([['Aucun pour le moment', 'Un puits ou un four pour toutes les familles', '[Tracer]']]);
     p.toucher('tracer-commun');
     expect(p.menes).toEqual([['commun', undefined]]);

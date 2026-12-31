@@ -92,6 +92,8 @@ export function creerFamilles(o: Outils): Rubrique {
       qui.faits([
         ['Bourse', `${nombre(Math.round(f.bourse))} pièce${Math.round(f.bourse) > 1 ? 's' : ''}`],
         c ? ['Vivres', c.vivres > 60 ? 'Plus de 60 jours' : pluriel(c.vivres, 'jour'), c.vivres < 8] : null,
+        c?.commun ? ['Au commun', c.commun.repas ? `${c.commun.repas} repas` : 'Aucun repas pris'] : null,
+        c?.commun?.repas ? ['Pris en tout', `Vaut ${pluriel(Math.max(1, c.commun.valeur), 'pièce')}`] : null,
         f.terre ? ['Terre', `${majuscule(prix!.replace(/^Terre /, ''))}${surface ? `, ${surface}` : ''}`] : null,
         f.terre && !/achet/.test(f.terre) ? ['Loyer', loyer(f)] : c?.du ? ['Te doivent', `Encore ${nombre(c.du)} pièces, sur leur terre`] : null,
         c?.argent.dette ? [c.argent.dette.a === 'toi' ? 'Prêt' : 'Dette', c.argent.dette.a === 'toi' ? `Te doivent ${nombre(c.argent.dette.du)} pièces` : `${nombre(c.argent.dette.du)} pièces au marchand`, true] : null,

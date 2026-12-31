@@ -42,7 +42,21 @@ export function creerOrdres(s: Session): { element: HTMLElement; rafraichir(): v
     const liste = legende.querySelector('.deroule-zones');
     if (liste) liste.scrollTop = haut;
   }
-  const element = h('div', 'dictee', texte, legende, peindre, effacer, vider, choisir, prevenir, finir);
+  /** Une zone personnelle est peinte : à qui est-elle ? */
+  const aQui = h('div', 'legende-zones a-qui');
+  let quiVus = '';
+  function peindreAQui(a: string | undefined): void {
+    const l = s.dictee.aQui;
+    const cle = `${a}/${l.map((g) => g.id + g.nom).join()}`;
+    if (cle === quiVus) return;
+    quiVus = cle;
+    aQui.replaceChildren(h('div', 'deroule-zones', ...l.map((g) => {
+      const b = bouton('choix-zone', () => s.dictee.donnerA(g.id), h('span', '', g.nom));
+      if (g.id === a) b.setAttribute('aria-pressed', 'true');
+      return b;
+    })));
+  }
+  const element = h('div', 'dictee', texte, legende, aQui, peindre, effacer, vider, choisir, prevenir, finir);
   return {
     element,
     rafraichir() {
@@ -50,11 +64,15 @@ export function creerOrdres(s: Session): { element: HTMLElement; rafraichir(): v
       element.hidden = !e;
       if (!e) return void document.documentElement.removeAttribute('data-carte-zones');
       texte.textContent = insecables(s.dictee.phrase());
-      for (const b of [choisir, peindre, effacer, vider]) b.hidden = e.genre !== 'zone';
+      for (const b of [choisir, peindre, effacer, vider]) b.hidden = !s.dictee.zone;
       peindre.setAttribute('aria-pressed', String(!s.dictee.gomme));
       effacer.setAttribute('aria-pressed', String(s.dictee.gomme));
       vider.disabled = effacer.disabled = !s.dictee.cases?.acceptees.length;
-      choisir.disabled = e.genre === 'zone' && !e.zone;
+      const { terre } = s.dictee;
+      choisir.disabled = (e.genre === 'zone' && !e.zone) || (!!terre && terre.id === undefined && !s.dictee.cases?.acceptees.length);
+      choisir.textContent = !terre ? 'Choisir cette zone' : terre.sorte === 'personnelle' && s.dictee.cases?.acceptees.length ? 'À qui ?' : 'Garder';
+      aQui.hidden = !terre?.qui;
+      if (terre?.qui) peindreAQui(terre.a); else quiVus = '';
       prevenir.hidden = !s.dictee.attend;
       const carte = e.genre === 'carte' && s.dictee.employes.length > 0;
       element.classList.toggle('carte-zones', carte);
@@ -62,7 +80,7 @@ export function creerOrdres(s: Session): { element: HTMLElement; rafraichir(): v
       texte.hidden = carte;
       document.documentElement.toggleAttribute('data-carte-zones', e.genre === 'carte');
       if (carte) peindreLegende(); else ouverte = false;
-      finir.textContent = e.genre === 'zone' ? 'Annuler' : e.genre === 'carte' ? 'Fermer' : 'C’est tout';
+      finir.textContent = terre?.qui ? 'Repeindre' : e.genre === 'zone' || terre ? 'Annuler' : e.genre === 'carte' ? 'Fermer' : 'C’est tout';
     },
   };
 }

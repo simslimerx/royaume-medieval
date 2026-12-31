@@ -112,6 +112,7 @@ export const SCENES: Readonly<Record<string, () => Scene>> = {
   Débroussailler: () => ({ large: 6, exterieurs: [ext('buisson', 0.6, -0.9), ext('buisson', 1.9, 0.1, { graine: 5 }), ext('fougere', 0.4, 1), ext('buisson', 2.2, -1.5, { graine: 9 })], plus: [moi(-1.1, -0.1, -0.2, { pose: 'cueillir', phase: 0.5, objetPorte: 'serpette' })], signes: `${surface(45, 6, 48, 52)}${doigt(76, 34)}` }),
   'Bâtir un pont': () => ({ large: 11, plus: [riviere(0, 3.4), ...creerPont({ a: { x: C - 2.4, y: C }, b: { x: C + 2.4, y: C }, largeur: 1.6, sol: 'bois', graine: 3 }), ...sol('gravier', -6, -0.5, 3.5, 1)], signes: `${aVenir('M74 35H92')}${doigt(76, 35)}` }),
   'Une zone commune': () => ({ large: 10, exterieurs: [ext('puits', -2, 0.2), ext('four_banal', 1.8, 0)], signes: `${surface(8, 9, 84, 50)}${coins([8, 9], [92, 9], [8, 59], [92, 59])}` }),
+  'Une zone personnelle': () => ({ large: 10, maisons: [chaumiere(-0.4, -0.2, 4.6, 3.4)], signes: `${surface(20, 10, 60, 50)}${doigt(76, 54)}` }),
   'Tracer une clôture': () => ({ large: 9, traces: [cloture([[-3.3, 1.9], [-3.3, -1.9], [1.7, -1.9]], false)], signes: `${aVenir('M69 14V42')}${doigt(69, 42)}` }),
   Portails: () => ({ large: 6.5, plus: sol('gravier', -0.5, -3, 1.5, 6), traces: [cloture([[-4, 0], [4.5, 0]], false, { portails: [{ id: 'p', ou: 4.25, largeur: 1.6, modele: 0 }] })], signes: doigt(54, 35) }),
   // ── Manger et cultiver

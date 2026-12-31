@@ -1,7 +1,9 @@
 import type { Vec } from '../../rendu/contrat';
 import { METIERS } from '../../donnees/metiers';
 import { casesDuPinceau } from '../../modele';
-import { type CasePeinte, type Consigne, ID_JOUEUR, aFaireDans, casesPeintes, gens, zonePeinte } from './lectures';
+import { type CasePeinte, type Consigne, ID_JOUEUR, type SorteZone, type Zone as ZoneDuPays, aFaireDans, casesPeintes, effacerTerre, gens, lesZones, peindreTerre, zonePeinte } from './lectures';
+import type { Masque } from '../contrat';
+import { casesDes, contientCase } from '../../modele/masque';
 import type { Marque, ZonePeinte } from '../contrat';
 import type { GesteOutil } from './outils/types';
 import type { Session } from './session';
@@ -15,6 +17,7 @@ export type Zone = NonNullable<Consigne['zone']>;
 type EnCours =
   | { genre: 'zone'; travaux: Consigne['travaux']; zone: Zone | null; rendre(z: Zone | null): void }
   | { genre: 'montrer'; personneId: string }
+  | { genre: 'terre'; sorte: SorteZone; /** La zone que l'on repeint. */ id?: string; a?: string; /** C'est peint : reste à dire à qui. */ qui: boolean; rendre(faite: boolean): void }
   | { genre: 'carte'; /** Ceux que l'on a cochés : on ne voit que leurs zones. Au départ, personne. */ coches: ReadonlySet<string>; rendre(): void };
 /** Une couleur par employé, loin de l'herbe et du doré du pinceau. Au-delà, on tourne autour du cercle des teintes : jamais deux fois la même. */
 const COULEURS = ['#2f6fd0', '#e0572e', '#8a3fb0', '#12a5a0', '#d63f86', '#f2f2ea', '#7a4a22', '#e8b400'] as const;
@@ -32,7 +35,16 @@ const COMPTER = 90;
 /** Ce qu'on voit autour de la zone, ou de son personnage, en commençant (m). */
 const AUTOUR = 32;
 
+const casesDuMasque = (m: Masque): Iterable<CasePeinte> => casesDes(m.lignes.entries());
 const PERSONNE: ReadonlySet<string> = new Set();
+/** Une couleur par sorte de zone, sur la carte. */
+export const COULEURS_TERRES: Readonly<Record<SorteZone, string>> = { commune: '#159a9a', personnelle: '#7a3fa0', louer: '#e0861a', vendre: '#c93a78' };
+/** « À toi », « À Robin ». */
+export function nomDeZone(etat: Parameters<typeof lesZones>[0] & { simulation?: { personnes?: readonly { id: string; nom: string }[] } }, z: Pick<ZoneDuPays, 'sorte' | 'a'>): string {
+  if (z.sorte !== 'personnelle') return { commune: 'Commune', louer: 'À louer', vendre: 'À vendre' }[z.sorte];
+  const nom = etat.simulation?.personnes?.find((p) => p.id === z.a)?.nom;
+  return z.a === undefined || z.a === ID_JOUEUR ? 'À toi' : nom ? `À ${nom}` : 'À quelqu’un';
+}
 export interface EmployeSurLaCarte { id: string; nom: string; couleur: string; zones: readonly Zone[] }
 export class Dictee {
   enCours: EnCours | null = null;
@@ -55,13 +67,63 @@ export class Dictee {
     if (o) this.s.camera.recadrer({ x0: o.x - r, y0: o.y - r, x1: o.x + r, y1: o.y + r }, { marge: 0 });
     this.compter(true);
   }
+  /** Peindre à qui est la terre. La commune est une seule zone, que l'on agrandit ou rogne ; une personnelle se peint, puis on dit à qui. Le temps attend. */
+  peindreTerres(sorte: SorteZone, id: string | undefined, rendre: (faite: boolean) => void): void {
+    const zones = lesZones(this.s.partie.etat);
+    if (!zones) return;
+    const siennes = zones.filter((z) => z.famille === undefined && z.sorte === sorte && (sorte === 'commune' || z.id === id));
+    this.commencer({ genre: 'terre', sorte, qui: false, ...(siennes[0] && { id: siennes[0].id, ...(siennes[0].a !== undefined && { a: siennes[0].a }) }), rendre });
+    this.s.partie.suspendre();
+    this.gomme = false;
+    this.repeindre(siennes.flatMap((z) => [...casesDuMasque(z.masque)]));
+    if (id !== undefined) this.cadrerSur(this.montree.acceptees);
+    else this.s.camera.recadrerTerrain();
+    this.s.version++;
+  }
+  private cadrerSur(cases: readonly CasePeinte[]): void {
+    if (!cases.length) return;
+    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const c of cases) { x0 = Math.min(x0, c.x); y0 = Math.min(y0, c.y); x1 = Math.max(x1, c.x + 1); y1 = Math.max(y1, c.y + 1); }
+    this.s.camera.recadrer({ x0: x0 - 6, y0: y0 - 6, x1: x1 + 6, y1: y1 + 6 }, { marge: 0 });
+  }
+  get terre(): Extract<EnCours, { genre: 'terre' }> | null {
+    return this.enCours?.genre === 'terre' ? this.enCours : null;
+  }
+  /** À qui peut être une zone personnelle : lui, puis ses gens. */
+  get aQui(): readonly { id: string; nom: string }[] {
+    return (this.s.partie.etat.simulation?.personnes ?? []).filter((p) => p.statut === 'joueur' || p.statut === 'solde')
+      .sort((a, b) => Number(b.statut === 'joueur') - Number(a.statut === 'joueur')).map((p) => ({ id: p.id, nom: p.statut === 'joueur' ? 'Toi' : p.vocation && p.contrat ? `${p.nom}, ${METIERS[p.vocation].nom}` : p.nom }));
+  }
+  /** « À Robin » : la zone peinte est à lui. */
+  donnerA(a: string): void {
+    const e = this.terre;
+    if (e?.qui) this.garderTerre({ ...e, a });
+  }
+  private garderTerre(e: Extract<EnCours, { genre: 'terre' }>): void {
+    const { s } = this;
+    const { etat } = s.partie;
+    const cases = [...this.peintes.values()];
+    // Plusieurs morceaux de commun n'en font plus qu'un.
+    const autres = e.sorte === 'commune' ? (lesZones(etat) ?? []).filter((z) => z.sorte === 'commune' && z.id !== e.id) : [];
+    let r = cases.length ? peindreTerre(etat, { sorte: e.sorte, cases, ...(e.id !== undefined && { id: e.id }), ...(e.a !== undefined && { a: e.a }) }) : effacerTerre(etat, e.id!);
+    if (r.ok && !cases.length) for (const z of autres) { const q = effacerTerre(r.etat, z.id); if (q.ok) r = q; }
+    if (!s.recolte.appliquer(r)) return;
+    s.vibrer(12);
+    this.finirTerre(e, true);
+  }
+  private finirTerre(e: Extract<EnCours, { genre: 'terre' }>, faite: boolean): void {
+    this.enCours = null;
+    this.s.partie.reprendre();
+    this.s.version++;
+    e.rendre(faite);
+  }
   montrer(personneId: string): void {
     this.commencer({ genre: 'montrer', personneId });
   }
   private commencer(e: EnCours): void {
     const { s } = this;
     // La carte des zones se regarde seulement : la carte bouge sous le doigt, rien ne s'y touche.
-    const outil = e.genre === 'carte' ? 'regarder' : 'agir';
+    const outil = e.genre === 'carte' || e.genre === 'terre' ? 'regarder' : 'agir';
     if (s.outil !== outil) s.changerOutil(outil);
     s.nouvelleAction();
     s.ouvrir(null);
@@ -108,6 +170,8 @@ export class Dictee {
   private carte: { liste: unknown; coches: unknown; zones: readonly ZonePeinte[] } | null = null;
   /** Les zones à peindre sur la carte des zones ; null : on ne la regarde pas. La même liste tant que rien ne change. */
   get zonesDeTous(): readonly ZonePeinte[] | null {
+    const t = this.terre;
+    if (t) return this.autresTerres(t);
     if (this.enCours?.genre !== 'carte') return null;
     const [liste, { coches }] = [this.employes, this];
     if (this.carte?.liste !== liste || this.carte.coches !== coches) {
@@ -123,25 +187,53 @@ export class Dictee {
     }
     return this.carte!.zones;
   }
+  private voisines: { zones: readonly ZoneDuPays[]; e: string; vues: readonly { zone: ZoneDuPays; peinte: ZonePeinte }[] } | null = null;
+  /** Les autres zones du pays, autour de celle que l'on peint : on voit où l'on est, et ce que l'on couvre. */
+  private autresTerres(t: { sorte: SorteZone; id?: string }): readonly ZonePeinte[] {
+    return this.lireVoisines(t).map((v) => v.peinte);
+  }
+  private lireVoisines(t: { sorte: SorteZone; id?: string }): readonly { zone: ZoneDuPays; peinte: ZonePeinte }[] {
+    const zones = lesZones(this.s.partie.etat) ?? [];
+    const cle = `${t.sorte}/${t.id ?? ''}`;
+    if (this.voisines?.zones !== zones || this.voisines.e !== cle) {
+      this.voisines = { zones, e: cle, vues: zones.filter((z) => z.id !== t.id && (t.sorte !== 'commune' || z.sorte !== 'commune')).map((zone) => ({ zone, peinte: { sens: 'ajout', acceptees: [...casesDuMasque(zone.masque)], refusees: [], couleur: COULEURS_TERRES[zone.sorte], hachures: true } })) };
+    }
+    return this.voisines.vues;
+  }
   /** À qui parle-t-on ? null : à son propre personnage. */
   get qui(): string | null {
     return this.enCours?.genre === 'montrer' ? this.enCours.personneId : null;
   }
   get zone(): boolean {
-    return this.enCours?.genre === 'zone';
+    return this.enCours?.genre === 'zone' || (this.enCours?.genre === 'terre' && !this.enCours.qui);
   }
 
   private repeindre(cases: readonly CasePeinte[]): void {
     this.peintes = new Map(cases.map((c) => [`${c.x},${c.y}`, c]));
-    this.montree = { sens: 'ajout', acceptees: [...this.peintes.values()], refusees: [] };
+    this.remontrer();
   }
+  private remontrer(): void {
+    const t = this.terre;
+    this.montree = { sens: 'ajout', acceptees: [...this.peintes.values()], refusees: [], ...(t && { couleur: COULEURS_TERRES[t.sorte] }) };
+  }
+  /** Sa terre à lui : ni celle d'un voisin, ni celle qu'une famille a prise. */
+  private aLui(c: CasePeinte): boolean {
+    const { etat } = this.s.partie;
+    return !!etat.carte && contientCase(etat.carte.possede, c.x, c.y) && !(etat.simulation?.familles?.familles ?? []).some(({ terre: t }) => t?.parcelle && c.x >= t.parcelle.x && c.x < t.parcelle.x + t.parcelle.l && c.y >= t.parcelle.y && c.y < t.parcelle.y + t.parcelle.h)
+      && !(lesZones(etat) ?? []).some((z) => z.famille !== undefined && contientCase(z.masque, c.x, c.y));
+  }
+  /** Le doigt n'a touché que de la terre qui n'est pas à lui. */
+  private ailleurs = false;
   /** Passe le pinceau ou la gomme de `a` à `b` (m). */
   private passer(a: Vec, b: Vec, fini: boolean): void {
     const e = this.enCours;
-    if (e?.genre !== 'zone') return;
-    for (const c of casesDuPinceau(this.s.partie.etat, [a, b], PINCEAU)) if (this.gomme) this.peintes.delete(`${c.x},${c.y}`); else this.peintes.set(`${c.x},${c.y}`, c);
-    this.repeindre([...this.peintes.values()]);
-    e.zone = zonePeinte(this.montree.acceptees);
+    if (!e || !this.zone) return;
+    const touchees = casesDuPinceau(this.s.partie.etat, [a, b], PINCEAU);
+    const bonnes = e.genre === 'terre' && !this.gomme ? touchees.filter((c) => this.aLui(c)) : touchees;
+    this.ailleurs = !bonnes.length;
+    for (const c of bonnes) if (this.gomme) this.peintes.delete(`${c.x},${c.y}`); else this.peintes.set(`${c.x},${c.y}`, c);
+    this.remontrer();
+    if (e.genre === 'zone') e.zone = zonePeinte(this.montree.acceptees);
     this.compter(fini);
     this.s.version++;
   }
@@ -151,9 +243,9 @@ export class Dictee {
   }
   /** Tout effacer, et recommencer. */
   vider(): void {
-    if (this.enCours?.genre !== 'zone') return;
+    if (!this.zone) return;
     this.repeindre([]);
-    this.enCours.zone = null;
+    if (this.enCours?.genre === 'zone') this.enCours.zone = null;
     this.gomme = false;
     this.compter(true);
     this.s.version++;
@@ -176,8 +268,8 @@ export class Dictee {
   /** Le doigt peint en glissant. */
   geste(depart: Vec): GesteOutil | null {
     const e = this.enCours;
-    if (e?.genre !== 'zone') return null;
-    const [avant, cases] = [e.zone, [...this.peintes.values()]];
+    if (!e || !this.zone) return null;
+    const [avant, cases] = [e.genre === 'zone' ? e.zone : null, [...this.peintes.values()]];
     let ici = this.s.camera.versMonde(depart);
     this.passer(ici, ici, false);
     return {
@@ -186,7 +278,7 @@ export class Dictee {
       bouger: (doigt) => { const la = this.s.camera.versMonde(doigt); this.passer(ici, la, false); ici = la; },
       finir: () => { this.compter(true); this.s.version++; },
       annuler: () => {
-        e.zone = avant;
+        if (e.genre === 'zone') e.zone = avant;
         this.repeindre(cases);
         this.compter(true);
         this.s.version++;
@@ -203,6 +295,13 @@ export class Dictee {
       const g = gens(this.s.partie.etat).find((x) => x.id === e.personneId);
       return g ? `Montre à ${g.nom} ce qu’il doit faire : tiens le doigt sur un arbre, un chantier ou un champ, ou touche le sol pour l’y envoyer.${g.enAttente ? ' Il est trop loin : il n’a pas encore entendu tes ordres.' : ''}` : '';
     }
+    if (e.genre === 'terre') {
+      if (e.qui) return 'À qui est cette zone ?';
+      if (this.ailleurs) return 'Cette terre n’est pas à toi : elle ne se peint pas.';
+      const n = this.peintes.size;
+      if (e.sorte === 'commune') return n ? `Zone commune, ${n}\u00a0m². Tes employés se servent de ce qui s’y trouve.` : 'Rien n’est commun : tes employés n’ont plus accès à tes réserves ni à tes ateliers.';
+      return n ? `Zone personnelle, ${n}\u00a0m².` : e.id === undefined ? 'Peins avec le doigt ce qui sera à une seule personne. Deux doigts bougent la carte.' : 'Plus rien de peint : la zone sera retirée.';
+    }
     if (!e.zone) return this.peintes.size ? 'C’est trop grand pour une seule zone : efface un peu.' : 'Peins avec le doigt où ce travail se fait. Deux doigts bougent la carte.';
     const n = this.combien;
     return `${this.peintes.size}\u00a0m² peints. ${n ? `${n} chose${n > 1 ? 's' : ''} à y faire.` : 'Rien à y faire pour le moment.'}`;
@@ -213,6 +312,12 @@ export class Dictee {
   }
   valider(): void {
     const e = this.enCours;
+    if (e?.genre === 'terre') {
+      if (!this.peintes.size && e.id === undefined) return;
+      if (e.sorte !== 'personnelle' || !this.peintes.size) return this.garderTerre(e);
+      this.enCours = { ...e, qui: true };
+      return void this.s.version++;
+    }
     this.enCours = null;
     this.s.version++;
     if (e?.genre === 'zone') e.rendre(e.zone);
@@ -221,6 +326,9 @@ export class Dictee {
   quitter(): boolean {
     const e = this.enCours;
     if (!e) return false;
+    // « À qui » : Retour ramène au pinceau, rien n'est perdu.
+    if (e.genre === 'terre' && e.qui) { this.enCours = { ...e, qui: false }; this.s.version++; return true; }
+    if (e.genre === 'terre') { this.finirTerre(e, false); return true; }
     this.enCours = null;
     this.s.version++;
     if (e.genre === 'zone') e.rendre(null);
@@ -229,6 +337,7 @@ export class Dictee {
   }
   /** Le joueur est passé à autre chose : rien ne se rouvre. */
   oublier(): void {
+    if (this.terre) this.s.partie.reprendre();
     this.enCours = null;
   }
   /** Celui à qui l'on parle s'en va, ou n'est plus à son service. */
@@ -242,6 +351,12 @@ export class Dictee {
   marques(): Marque[] {
     const e = this.enCours;
     if (e?.genre === 'zone') return [];
+    // Le nom de chacun, au milieu de sa zone.
+    if (e?.genre === 'terre') return this.lireVoisines(e).flatMap(({ zone: z, peinte }): Marque[] => {
+      if (z.sorte !== 'personnelle' || !peinte.acceptees.length) return [];
+      const c = peinte.acceptees[Math.floor(peinte.acceptees.length / 2)]!;
+      return [{ style: 'fantome', points: [{ x: c.x + 0.5, y: c.y + 0.5 }], texte: nomDeZone(this.s.partie.etat, z) }];
+    });
     const g = this.qui && this.qui !== ID_JOUEUR && gens(this.s.partie.etat).find((x) => x.id === this.qui);
     return g ? [{ style: 'selection', ferme: true, points: Array.from({ length: 24 }, (_, i) => ({ x: g.x + Math.cos((i * Math.PI) / 12) * 0.7, y: g.y + Math.sin((i * Math.PI) / 12) * 0.7 })) }] : [];
   }

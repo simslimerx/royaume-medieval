@@ -327,6 +327,9 @@
 .deroule-zones { max-height: min(46vh, 340px); margin-top: 6px; overflow-y: auto; overscroll-behavior: contain; }
 .choix-zone { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); font-size: 15px; }
 .dictee.carte-zones > button { flex: none; }
+.a-qui[hidden] { display: none; }
+.a-qui { flex: 1 0 100%; }
+.a-qui .choix-zone[aria-pressed="true"] { font-weight: 700; }
 .dictee > button { flex: 1; min-height: 44px; padding: 0 14px; border-radius: 10px; font-weight: 600; }
 .dictee > button:not(.principal) { border: 1px solid var(--trait); }
 .dictee > button[hidden] { display: none; }

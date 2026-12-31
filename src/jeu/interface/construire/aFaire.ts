@@ -6,6 +6,7 @@ import type { Destination } from '../royaume/outils';
 import type { Dit } from '../royaume/standard';
 import type { Session } from '../session';
 import { type Case, caseDuModele } from './sections';
+import { tracerZone } from './zones';
 
 /** « À faire », en haut du tiroir : ce qui presse et que l'on règle en bâtissant. Les phrases sont celles d'Aujourd'hui. Sans DOM. */
 export interface Presse {
@@ -42,7 +43,7 @@ export function lireAFaire(s: Session): Presse[] {
 }
 /** Où mène un bouton de Royaume : la section, et la case de ce qu'il conseille. */
 export function menerVers(s: Session, ou: Exclude<Destination, 'agir'>, type?: string): void {
-  if (ou === 'commun') return s.familles.tracerCommun(true);
+  if (ou === 'commun') return tracerZone(s);
   const { etat } = s.partie;
   const id = type ?? (ou === 'dormir' ? (sansToit(etat) ? 'hutte_branches' : 'lit_planches') : undefined);
   const e = ou === 'batir' ? { source: 'mur' as const, id: s.materiaux.mur ?? 'bois' } : id === undefined ? null : Object.hasOwn(MEUBLES, id) ? meuble(id) : dehors(id);

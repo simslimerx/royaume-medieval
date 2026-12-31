@@ -20,6 +20,7 @@ export type Quoi =
   | { genre: 'champ' }
   | { genre: 'mon-terrain' }
   | { genre: 'commun' }
+  | { genre: 'perso' }
   | { genre: 'pont' }
   | { genre: 'travail'; travail: Travail };
 export interface Case {
@@ -62,6 +63,7 @@ export const CHAMP: Case = { id: 'champ', nom: 'Champ', section: 'champs', quoi:
 export const MAISON: Case = { id: 'maison', nom: 'Maison', section: 'maison', quoi: { genre: 'maison' } };
 export const MON_TERRAIN: Case = { id: 'mon-terrain', nom: 'Mon terrain', section: 'zones', quoi: { genre: 'mon-terrain' } };
 export const COMMUN: Case = { id: 'commun', nom: 'Zone commune', section: 'zones', quoi: { genre: 'commun' } };
+export const PERSO: Case = { id: 'perso', nom: 'Zone personnelle', section: 'zones', quoi: { genre: 'perso' } };
 export const PONT: Case = { id: 'pont', nom: 'Pont', section: 'terrain', quoi: { genre: 'pont' } };
 export const deSorte = (section: IdSection, s: Sorte): Case => ({ id: s.id, nom: s.nom, section, quoi: { genre: 'sorte', sorte: s } });
 
@@ -71,7 +73,7 @@ const dehorsDans = (etat: EtatJeu, section: IdSection, ...ids: string[]): Case[]
 function casesDe(etat: EtatJeu, id: IdSection): Case[] {
   if (id === 'recents') return [];
   if (id === 'maison') return [MAISON, ...dehorsDans(etat, 'maison', 'd-hutte_branches'), ...(['mur', 'sol', 'toit', 'porte', 'fenetre', 'portillon'] as const).map(matiere).filter((c) => 'sorte' in c.quoi && versionsOffertes(etat, c.quoi.sorte).length > 0)];
-  if (id === 'zones') return etat.carte ? [MON_TERRAIN, ...(etat.simulation?.familles ? [COMMUN] : [])] : [];
+  if (id === 'zones') return etat.carte ? [MON_TERRAIN, ...(etat.simulation?.familles || etat.simulation?.terres ? [COMMUN] : []), ...(etat.simulation?.terres ? [PERSO] : [])] : [];
   if (id === 'terrain') return !etat.carte ? [] : [
     travail('debroussailler', 'Défricher'), ...(terrassementActif(etat) ? [travail('creuser', 'Creuser'), travail('remblayer', 'Combler')] : []), PONT,
     ...(etat.simulation?.montagne ? [travail('galerie', 'Mine'), travail('carriere', 'Carrière'), travail('salle', 'Demeure creusée')] : []),

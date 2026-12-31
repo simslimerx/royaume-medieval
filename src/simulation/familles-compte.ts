@@ -158,10 +158,8 @@ const puiser = (c: { grenier: number; cote: number }, q: number): { grenier: num
 /** Un jour de sa vie, le soir venu : elle a travaillé, mangé, entretenu sa maison. */
 export function unJour(f: Famille & { compte: CompteFamille }, a: Alentours, etat: EtatJeu): { f: Famille; livre: Ecriture } {
   const c = f.compte;
-  const { jour } = a;
   const pres = communsPres(a.communs, f);
-  const repos = (jour + f.numero) % REPOS_TOUS_LES === 0;
-  const produit = repos ? 0 : (produitDe(f) / COMPTE_FAMILLE.jours) * RECOLTES.part[anneeDe(etat.carte!.graine, jour)] * revenuEnPanne(pres.filter((x) => enPanne(x.etat)).length);
+  const produit = produitDuJour(f, a, etat);
   const [faim, besoin] = [nourritureDe(f, a.pas), besoinsDe(f)];
   const table = puiser({ grenier: c.grenier + produit, cote: c.cote }, faim);
   const soin = puiser(table, besoin);
@@ -180,6 +178,14 @@ export function unJour(f: Famille & { compte: CompteFamille }, a: Alentours, eta
   const tourne = age > 0 && age % JOURS_ANNEE === 0;
   return { f: { ...f, compte: { ...neuf, bonheur, triste, ...suiteDe({ ...neuf, bonheur, triste }, a, f), ...(tourne && { avant: an, an: ANNEE_VIDE }) } }, livre: { produit, mange: table.pris, besoins: soin.pris } };
 }
+/** Ce qu'elle gagne aujourd'hui : rien un jour de repos. */
+function produitDuJour(f: Famille, { jour, communs }: Alentours, etat: EtatJeu): number {
+  if ((jour + f.numero) % REPOS_TOUS_LES === 0) return 0;
+  return (produitDe(f) / COMPTE_FAMILLE.jours) * RECOLTES.part[anneeDe(etat.carte!.graine, jour)] * revenuEnPanne(communsPres(communs, f).filter((x) => enPanne(x.etat)).length);
+}
+/** Ce qui lui manque pour manger aujourd'hui, une fois son grenier et ses économies vides ; 0 presque toujours. */
+export const manqueDuJour = (f: Famille & { compte: CompteFamille }, a: Alentours, etat: EtatJeu): number =>
+  Math.max(0, nourritureDe(f, a.pas) - f.compte.grenier - f.compte.cote - produitDuJour(f, a, etat));
 /** Jours de vivres qui lui restent. */
 export const joursDeVivres = (f: Famille & { compte: CompteFamille }, pas: number): number => (f.compte.grenier + f.compte.cote) / nourritureDe(f, pas);
 /** Demander de l'aide, annoncer un départ, ou y renoncer. */

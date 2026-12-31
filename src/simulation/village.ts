@@ -9,6 +9,7 @@ import { calerPied } from '../modele/regles';
 import type { PlanMaison } from '../modele/plan';
 import type { Vec } from '../rendu/contrat';
 import type { Alerte } from './alertes';
+import { compterAuCommun, mangerAuCommun } from './au-commun';
 import { valeurChezEux } from './avoir';
 import { aucunBijou, bijouSimple, bijouxLibres, unBijou } from './bijoux';
 import { inscrireBati } from './chantiers';
@@ -23,7 +24,7 @@ import { TAPISSERIE_DITE, aOffrir, estimeDeLaMaison, estimeDesVitres } from './r
 import { attraitsDe, avancerEstime, avancerReputation, bonsTraitements, estimeParJour, marquerDepart, marquerEstime, phraseDeReputation } from './estime';
 import { changer, cheminsDe, ecrire, marcher, produitDe, repartir, trouver } from './familles';
 import {
-  metierAuVillage, type Alentours, type CauseBonheur, type Ecriture, type LieuCommun, anneeDe, causesBonheur, communsPres, direDernier, enClair, enGrace, gardienDe, jourDeVersement, joursDeVivres, lieuxCommunsDe, nourritureDe, ouvrirCompte, patienceDe, poidsPour, quEmporte, tauxPour, tauxVoulus, unJour, verser, villageDe, vitIci,
+  metierAuVillage, type Alentours, type CauseBonheur, type Ecriture, type LieuCommun, anneeDe, causesBonheur, communsPres, direDernier, enClair, enGrace, gardienDe, jourDeVersement, joursDeVivres, lieuxCommunsDe, manqueDuJour, nourritureDe, ouvrirCompte, patienceDe, poidsPour, quEmporte, tauxPour, tauxVoulus, unJour, verser, villageDe, vitIci,
 } from './familles-compte';
 import type { CauseDepart, CompteFamille, EtatVillage, FaitVillage, Famille, LivreVillage, MaisonLaissee, ZonePosee } from './familles-etat';
 import { type Jugement, type Taux, joursAvantDeMenager, jugementDe, leverImpots, lireTable, tauxLu } from './impots';
@@ -99,7 +100,13 @@ function finDuJour(m: Monde): void {
   }
   const la = communs.map((x) => ({ ...x, etat: villageDe(m.sim.familles).communs?.[x.id] ?? 1 }));
   const avant = m.sim.familles!.familles.filter(vitIci).map((f) => ({ f, a: alentours(m, f, la) }));
-  for (const { f, a } of avant) {
+  for (const { f: f0, a } of avant) {
+    // Plus rien chez elle : elle mange au commun, en dernier recours.
+    const manque = m.sim.terres ? manqueDuJour(f0, a, m.etat) : 0;
+    const pris = manque > 0 ? mangerAuCommun(m, manque) : 0;
+    const c = f0.compte;
+    const f = !pris ? f0 : { ...f0, compte: { ...c, grenier: c.grenier + pris, commun: compterAuCommun(c.commun, Math.max(1, Math.round((3 * f0.membres.length * Math.min(manque, pris)) / nourritureDe(f0, a.pas))), pris), an: { ...c.an, recu: c.an.recu + pris } } };
+    if (pris) inscrire(m, { recu: pris });
     const r = unJour(f, a, m.etat);
     changer(m, r.f);
     inscrire(m, r.livre);
@@ -586,12 +593,14 @@ export const lireCommuns = parEtat((recu: EtatJeu): VueCommuns | null => {
     return { id: x.id, quoi: x.quoi, nom: majuscule(NOMS_COMMUNS[x.quoi]), ou: { x: x.x, y: x.y }, etat: x.etat, panne: enPanne(x.etat), usagers: usagers.length, phrase };
   });
   const zones = s.village?.zones ?? [];
-  return { zones, lieux, phrase: zones.length || lieux.length ? '' : 'Trace une zone commune : Construire, Zones, Zone commune. Le puits, le four et le fumoir qui s’y trouvent serviront à toutes les familles.' };
+  return { zones, lieux, phrase: zones.length || lieux.length ? '' : `${m.sim.terres ? 'Peins ta' : 'Trace une'} zone commune : Construire, Zones, Zone commune. Le puits, le four et le fumoir qui s’y trouvent serviront à toutes les familles.` };
 });
 
 // ───────────── Ce que la fiche en montre ─────────────
 
 export interface VueCompte {
+  /** Repas pris au commun, et ce que vaut tout ce qu'ils y ont pris. */
+  commun?: { repas: number; valeur: number };
   bonheur: number;
   /** « Contents », « Ça va », « Malheureux ». */
   humeur: string;
@@ -641,6 +650,7 @@ export function lireCompte(m: Monde, f: Famille): VueCompte | null {
   return {
     bonheur: c.bonheur, humeur: c.bonheur >= BONHEUR.content ? 'Contents' : c.bonheur >= BONHEUR.triste ? 'Ça va' : 'Malheureux', cause: dit?.quoi ?? '', causes, vivres: Math.floor(joursDeVivres(f, m.sim.pas)), parAn: Math.round((produitDe(f) * poidsActuel(m, f, communs)) / 100),
     ...(c.dernier && { dernier: direDernier(c.dernier) }), ...(f.terre?.du && { du: Math.ceil(f.terre.du) }), toitFuit: c.toit >= TOIT.fuit, demande: !!c.demande?.ouverte, don: { jours: Math.min(AIDE.jours, jours), quoi: l.map((x) => enClair(x.r, x.q)).join(', '), possible: jours >= 1 },
+    ...(m.sim.terres && { commun: { repas: c.commun?.repas ?? 0, valeur: Math.round(c.commun?.valeur ?? 0) } }),
     argent: lireArgent(m, f), cadeau: { quoi: cadeauDe(m, f).dit, ...(refus && { refus }) }, renvoyable: !chezElle(f) && p?.cause !== 'renvoi',
     ...(p && { part: { jours: reste, phrase: `Les ${f.nom} partiront dans ${reste} jour${reste > 1 ? 's' : ''} : ${CAUSES[p.cause]}.` } }), an: c.an, ...(c.avant && { avant: c.avant }), cote: Math.round(c.cote),
   };

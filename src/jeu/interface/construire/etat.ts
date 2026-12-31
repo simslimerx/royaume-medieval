@@ -13,6 +13,7 @@ import { enMain } from '../outils/main';
 import { enChaine } from '../outils/tracer';
 import { type Changement, type Ouvre, changement } from './changer';
 import type { Modele } from './modeles';
+import { tracerZone } from './zones';
 import { type Case, type IdSection, type Section, ajouterRecent, caseDuModele, outilDe, sectionsDe } from './sections';
 
 /**
@@ -314,7 +315,8 @@ export class Construire {
       case 'mon-terrain': case 'travail':
         s.prendreTerre(m.cle.split('/')[1] as Travail);
         break;
-      case 'commun': return s.familles.tracerCommun(true);
+      case 'commun': return tracerZone(s);
+      case 'perso': { const id = m.cle.split('/')[1]; return tracerZone(s, 'personnelle', id === 'nouvelle' ? undefined : id); }
       case 'pont':
         s.prendrePont(m.entree!.id);
         break;
