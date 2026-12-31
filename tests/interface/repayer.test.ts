@@ -5,7 +5,7 @@ import { contexte } from '../../src/jeu/interface/actions';
 import { lireLigne } from '../../src/jeu/interface/construire/ligne';
 import { allumer } from '../../src/jeu/interface/morceaux';
 import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
-import { brancherCarte, carteDe, changerToit, nouvellePartieCarte, supprimerExterieur, supprimerMaison, supprimerMeuble, supprimerOuverture } from '../../src/modele';
+import { brancherCarte, carteDe, changerToit, nouvellePartieCarte, supprimerExterieur, supprimerMaison, supprimerMeuble, supprimerMur, supprimerOuverture } from '../../src/modele';
 import { activerMobilier, avancer, chantiers, commencer, disponible, vendreMeuble } from '../../src/simulation';
 import { telephone } from './outils';
 
@@ -173,6 +173,32 @@ it('un tracé resté longtemps en attente, puis bâti : Annuler le retire, sans 
   for (let i = 0; i < 3; i++) { t.s.annuler(); expect(t.s.partie.enTrace, `${i}`).toBe(false); }
   expect(plan(t.s.partie.etat)).toEqual(plan(base));
   expect(t.s.partie.etat.enceintes ?? []).toEqual(base.enceintes ?? []);
+});
+describe('un seul mur, et Agrandir', () => {
+  const agrandir = (t: Tel): void => { voir(t); t.s.changerOutil('batir'); t.s.selection.choisir({ genre: 'maison', maisonId: base.maisons[0]!.id }); contexte(t.s).actions.find((x) => x.id === 'agrandir')!.faire(); t.glisser([COIN(5, 2), COIN(8, 2)]); batir(t); };
+  it('Agrandir, annulé, refait huit heures après : un tracé', () => {
+    const t = telephone(base);
+    agrandir(t);
+    expect(t.s.partie.etat.maisons).not.toEqual(base.maisons);
+    passer(t, 3);
+    t.s.annuler();
+    expect(t.s.partie.enTrace).toBe(false);
+    passer(t, 8);
+    t.s.refaire();
+    expect(t.s.partie.enTrace).toBe(true);
+    passer(t, 5);
+    expect(ouverts(t)).toEqual([]);
+  });
+  it('un mur démoli rouvre la maison : Annuler, même tard, la referme bâtie, sans rien commander', () => {
+    const t = telephone(base);
+    const m = base.maisons[0]!;
+    faire(t, (e) => supprimerMur(e, m.id, m.murs![0]!.id) as Resultat);
+    passer(t, 30);
+    t.s.annuler();
+    expect(t.s.partie.enTrace).toBe(false);
+    passer(t, 2);
+    expect(ouverts(t)).toEqual([]);
+  });
 });
 it('un matériau changé puis annulé trop tard se rebâtit avec « Bâtir »', () => {
   const t = telephone(base);

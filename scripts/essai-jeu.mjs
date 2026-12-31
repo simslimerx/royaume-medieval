@@ -4661,6 +4661,58 @@ async function batir(vue) {
   console.log(`La maison en cases et en listes, et trois niveaux d’avance (${vue}).`);
 }
 
+/** Enlevé, démoli, puis Annuler : l'ouvrage revient en tracé, avec son prix, et rien ne se commande avant « Bâtir ». À temps, il revient bâti. */
+async function rebatir(vue) {
+  const o = await paysNeuf(vue, 'rebatir');
+  const { t, m, lire, photo, autour, depart: d } = o;
+  await campement(o);
+  const hutte = { x: d.x + 10, y: d.y + 12 };
+  const ouvrages = () => lire(() => window.jeu.session.partie.monde.simulation.chantiers.length);
+  const etat = () => lire(() => { const { session: s } = window.jeu; return { trace: s.partie.enTrace, dit: s.message?.texte ?? '' }; });
+  const haut = (nom) => o.page.locator(`.haut button[aria-label="${nom}"]`).click();
+  const enlever = async () => {
+    await t.main.section('maison');
+    await lire(() => window.jeu.session.ouvrir(null));
+    await autour(hutte, 5);
+    await o.attendre(300);
+    await (o.ordi ? t.toucher(await m(hutte.x, hutte.y)) : t.poser(await m(hutte.x, hutte.y)));
+    await o.attendre(400);
+    await o.page.locator('button:visible').filter({ hasText: /^(Enlever|Démolir|Supprimer)/ }).first().click();
+    await o.attendre(300);
+    if ((await o.huttes()) === 2) await o.page.locator('button:visible').filter({ hasText: /^Oui/ }).first().click();
+    await o.attendre(300);
+    verifier((await o.huttes()) === 1, 'la hutte est enlevée');
+  };
+  await enlever();
+  await o.passer(2);
+  await haut('Annuler');
+  verifier((await o.huttes()) === 2 && !(await etat()).trace, 'à temps, elle revient bâtie');
+  await o.passer(1);
+  verifier(!(await ouvrages()), 'et rien n’est à refaire');
+  await enlever();
+  await o.passer(9);
+  verifier((await o.huttes()) === 1 && !(await ouvrages()), 'neuf heures plus tard, elle est démolie');
+  await haut('Annuler');
+  await o.attendre(500);
+  const e = await etat();
+  verifier(e.trace && /touche Bâtir pour le refaire/.test(e.dit), `trop tard, elle revient en tracé, et c’est dit (${JSON.stringify(e)})`);
+  verifier(/À rebâtir/.test(await o.page.locator('#jeu').innerText()), 'la barre dit ce que c’est');
+  await autour(hutte, 5);
+  await photo('a-rebatir');
+  await o.passer(3);
+  verifier(!(await ouvrages()), 'rien ne se commande tout seul');
+  await t.bouton('Effacer le tracé', '.outils');
+  verifier((await o.huttes()) === 1, 'effacée, elle s’en va');
+  await haut('Refaire');
+  await o.attendre(400);
+  verifier((await o.huttes()) === 2 && (await etat()).trace, 'Refaire rend le tracé');
+  await t.bouton('Bâtir', '.outils');
+  await o.passer(0.5);
+  verifier((await o.huttes()) === 2 && (await ouvrages()) === 1, 'Bâtir la commande');
+  await photo('rebatie');
+  console.log(`Ce qui est démoli revient en tracé (${vue}).`);
+}
+
 /** Creuser un canal, mener l'âne et la charrette, ouvrir la montagne. */
 async function terre(vue) {
   const o = await paysNeuf(vue, 'terre');
@@ -4731,6 +4783,12 @@ async function terre(vue) {
   await t.toucher(await m(bete.x + 3, bete.y + 2));
   await o.attendre(300);
   verifier(!(await lire(() => window.jeu.session.recolte.pointage)), 'l’endroit est choisi');
+  // On l'y mène : en chemin, dans Construire, elle ne répond pas.
+  await lire(() => window.jeu.session.partie.reglerVitesse(2));
+  const menee = await page.waitForFunction(() => { const { partie } = window.jeu.session; const b = partie.etat.simulation.attelage.betes[0]; if (!b.meneur || Math.hypot(b.x - b.piquet.x, b.y - b.piquet.y) < 0.5) return null; partie.reglerVitesse(0); return { x: b.x, y: b.y }; }, null, { polling: 'raf', timeout: 240000 });
+  const laBete = await menee.jsonValue();
+  await sourdEnConstruire(o, 'une bête que l’on mène', laBete, true);
+  await t.bouton('Agir', '.outils');
   // La caravane, encore pleine, dit pourquoi elle ne roule pas ; vidée, elle devient une charrette.
   await autour(charrette, 7);
   await menu({ caravane: true }, charrette);
@@ -5179,6 +5237,9 @@ async function commerce(vue) {
   await page.locator('.royaume .retour').click();
   await t.bouton('Agir', '.outils');
   verifier(await o.passer(24 * 6, () => window.jeu.session.partie.etat.simulation.personnes.some((p) => p.etal?.etape === 'tenir')), 'le marchand s’installe');
+  await sourdEnConstruire(o, 'le marchand', await lire(() => { const { x, y } = window.jeu.session.partie.etat.simulation.personnes.find((p) => p.etal); return { x, y }; }), true);
+  await t.bouton('Agir', '.outils');
+  await lire(() => window.jeu.session.partie.reglerVitesse(1));
   await o.attendre(1500);
   await page.waitForSelector('.annonce-visiteur:visible', { timeout: 15000 });
   verifier(/marchand/.test(await page.locator('.annonce-visiteur').innerText()), 'il est annoncé');
@@ -8046,6 +8107,19 @@ async function marche(vue) {
   const pause = (v = 0) => lire((x) => window.jeu.session.partie.reglerVitesse(x), v);
   // La page se refait de temps en temps : on fait défiler d'un seul geste, puis on touche.
   const cle = async (c) => { const q = `.royaume [data-cle="${c}"]`; await page.waitForSelector(q, { timeout: 15000 }); await lire((x) => document.querySelector(x).scrollIntoView({ block: 'center' }), q); await o.attendre(250); await taper(o, q); await o.attendre(450); };
+  // En Construire, quelqu'un d'une famille ne répond pas non plus.
+  await pause();
+  const voisin = await lire(() => {
+    const { session: s } = window.jeu;
+    const { maisons } = s.partie.etat;
+    s.camera.zoomer({ x: 200, y: 300 }, 4);
+    for (const h of maisons) for (let r = 0; r < 30; r += 0.7) for (let a = 0; a < 6.28; a += 0.7 / (r + 0.7)) { const p = { x: h.x + r * Math.cos(a), y: h.y + r * Math.sin(a) }; const g = s.familles.passantSous(p); if (g && g.lieu !== 'dedans') return { x: g.x, y: g.y }; }
+    return null;
+  });
+  verifier(voisin, 'un voisin est dehors');
+  await sourdEnConstruire(o, 'un voisin', voisin, true);
+  await photo('voisin-ne-repond-pas');
+  await t.bouton('Agir', '.outils');
   await pause(1);
   await page.waitForFunction(() => { const b = document.querySelector('.annonce-visiteur'); return b && !b.hidden && /voudraient un de tes ouvriers/.test(b.textContent); }, null, { timeout: 20000 });
   await pause();
@@ -9800,7 +9874,7 @@ async function espace() {
   console.log('Espace relance le temps après un clic, et n’appuie que sur ce que l’on a choisi au clavier.');
 }
 
-const SPECIALES = ['espace', 'barreordi', 'touches', 'vitesse', 'champsdujour', 'fichemoi', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'pendant', 'glisser', 'sols', 'personnage', 'recolte', 'chantier', 'ouvertures', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'atelier', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
+const SPECIALES = ['espace', 'rebatir', 'barreordi', 'touches', 'vitesse', 'champsdujour', 'fichemoi', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'pendant', 'glisser', 'sols', 'personnage', 'recolte', 'chantier', 'ouvertures', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'atelier', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
 let echec = null;
 try {
   for (const vue of SPECIALES.includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
@@ -9825,7 +9899,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) { await debutant(v); await personnage(v); }
   if (!options.vue || options.vue === 'recolte') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['mafamille', maFamille], ['pendant', pendant], ['barreordi', barreOrdi], ['touches', touchesOrdi], ['vitesse', vitesseTenue], ['champsdujour', champsDuJour], ['fichemoi', ficheMoi], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['atelier', atelier], ['atelier', gabarit], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo]]) if (!options.vue || options.vue === nom || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
+  for (const [nom, jouer] of [['mafamille', maFamille], ['pendant', pendant], ['barreordi', barreOrdi], ['touches', touchesOrdi], ['vitesse', vitesseTenue], ['champsdujour', champsDuJour], ['fichemoi', ficheMoi], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['atelier', atelier], ['atelier', gabarit], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['rebatir', rebatir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo]]) if (!options.vue || options.vue === nom || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
   if (!options.vue || options.vue === 'espace') await espace();
   if (!options.vue || options.vue === 'cartes') await cartesGens();
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();
