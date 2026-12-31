@@ -26,6 +26,7 @@ Ces notes sont lues au début de chaque séance de travail sur ce dépôt.
 - Présenter d'abord une maquette au créateur : une page HTML interactive, au format téléphone, avec à gauche le modèle actuel du jeu (tel qu'en ligne) et à côté le modèle proposé en trois versions. Il choisit, ensuite seulement on construit.
 - La maquette respecte les standards du carnet `maquettes/DECISIONS-MENUS.md`.
 - Tout ce qu'on montre au créateur pour qu'il juge un écran (maquette avant de construire, ou aperçu d'un écran construit) est une page HTML interactive où il touche et choisit lui-même : versions sélectionnables, boutons qui réagissent. Jamais une planche d'images seule ; des captures peuvent l'accompagner, pas la remplacer.
+- Cette page montre toujours deux téléphones côte à côte : à GAUCHE l'écran tel qu'il est en ligne aujourd'hui, à DROITE ce qu'on propose (avec ses versions à choisir s'il y en a). Les deux se touchent ; la même situation s'ouvre des deux côtés.
 - Cela vaut pour tout changement de présentation, pas pour une simple correction (mot coupé, accord, zone de toucher trop petite).
 - Ajouter une vue ordinateur seulement quand le changement s'y voit différemment.
 
