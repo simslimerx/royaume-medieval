@@ -27,22 +27,24 @@ describe('ce qu’elle dit', () => {
   it('sans artisan : les matières, le temps, qui le fera, et ce qu’un homme du métier ferait de mieux', () => {
     const v = lire(seul.e, 'four_banal');
     expect(v).toMatchObject({ nom: 'Four du village', dit: 'Toi, à défaut d’un boulanger', probleme: null, ouvrage: null, seul: null, sans: { titre: 'Un boulanger ferait mieux', sous: '20 miches de pain au lieu de 16, et plus vite' } });
-    expect(chose(v, 'pain')).toMatchObject({ temps: expect.stringMatching(/^\d+ h, puis 8 h au four$/), matieres: [{ ressource: 'farine', faut: 2, a: 6 }, { ressource: 'bois', faut: 2 }], qui: { toi: true, sait: false } });
+    expect(chose(v, 'pain')).toMatchObject({ temps: expect.stringMatching(/^\d+ h$/), detail: expect.stringMatching(/^\d+ h de travail, puis 8 h d’attente$/), par: 'Toi', matieres: [{ ressource: 'farine', faut: 2, a: 6 }, { ressource: 'bois', faut: 2 }], qui: { toi: true, sait: false } });
     expect(chose(v, 'pain').empeche).toBeUndefined();
   });
   it('un métier obligatoire qui manque : les matières restent lisibles, et l’on ne peut pas commander', () => {
     const v = lire(seul.e, 'four_fondeur');
-    expect(v).toMatchObject({ dit: 'Personne n’y travaille', qui: null, sans: { titre: 'Pas de fondeur chez toi' }, probleme: null });
-    expect(chose(v, 'fer')).toMatchObject({ empeche: 'Il faut un fondeur', matieres: [{ ressource: 'minerai_fer', faut: 12, a: 30 }, { ressource: 'charbon_bois', faut: 3, a: 20 }] });
-    expect(v.sections.map((s) => s.titre)).toEqual(['À fondre', 'Alliages']);
+    expect(v).toMatchObject({ dit: 'Personne', qui: null, sans: { titre: 'Pas de fondeur chez toi' }, probleme: null });
+    expect(chose(v, 'fer')).toMatchObject({ empeche: 'Il faut un fondeur', par: 'un fondeur', matieres: [{ ressource: 'minerai_fer', faut: 12, a: 30 }, { ressource: 'charbon_bois', faut: 3, a: 20 }] });
+    expect(v.sections.map((s) => s.titre)).toEqual(['À faire', 'Alliages']);
   });
   it('avec l’artisan : son nom, son métier, l’interrupteur ; l’enclume, elle, attend toujours un ordre', () => {
-    expect(lire(garni.e, 'metier_tisser')).toMatchObject({ dit: 'Aubin, tisserand, travaille sans ordre', sans: null, seul: { nom: 'Aubin', actif: true } });
-    expect(lire(garni.e, 'enclume')).toMatchObject({ dit: 'Aubin, forgeron, attend tes ordres', seul: null });
+    expect(lire(garni.e, 'metier_tisser')).toMatchObject({ dit: 'Aubin, tisserand', sans: null, seul: { nom: 'Aubin', actif: true } });
+    expect(lire(garni.e, 'enclume')).toMatchObject({ dit: 'Aubin, forgeron', seul: null, pasSeul: 'Ici, toujours sur ton ordre' });
   });
   it('les durées : en heures jusqu’à vingt, puis en jours de dix heures', () => {
     expect([1.2, 7, 12.5, 19.4, 20, 25, 60].map(A.dureeTravail)).toEqual(['1 h', '7 h', '13 h', '20 h', '2 jours', '2 jours et demi', '6 jours']);
     expect([8, 24, 48, 96].map(A.dureeAttente)).toEqual(['8 h', 'un jour', '2 jours', '4 jours']);
+    // Tout compris : fer, fer au bas fourneau, clous, cuir, tapisserie.
+    expect([[3, 12], [5.5, 24], [10, 0], [5, 96], [60, 0]].map(([t, a]) => A.dureeTotale(t!, a!))).toEqual(['15 h', 'un jour et demi', '10 h', '4 jours et demi', '6 jours']);
   });
   it('au-dessus du niveau, la ligne n’existe pas ; un ouvrage déjà lancé reste montré', () => {
     const e = ok(S.lancerFournee(garni.e, { objetId: id('metier_tisser'), recette: 'tissu_laine' })).etat;
@@ -144,7 +146,7 @@ describe('à l’écran', () => {
     c.rafraichir();
     const corps = c.corps as unknown as FauxElement;
     const bouton = (cle: string): FauxElement => corps.tous().find((x) => x.balise === 'button' && x.dataset['cle'] === cle)!;
-    expect(corps.textContent).toMatch(/Four de fondeur.*Aubin, fondeur, attend tes ordres.*À fondre.*Fer.*Alliages.*Bronze/s);
+    expect(corps.textContent).toMatch(/Four de fondeur.*Aubin, fondeur.*Rien en cours.*À faire.*Fer.*Alliages.*Bronze/s);
     // Bronze : huit cuivres et deux étains valent plus de cent pièces.
     bouton('commander/bronze').click();
     expect(corps.textContent).toMatch(/Commander \?.*pièces de matières/s);

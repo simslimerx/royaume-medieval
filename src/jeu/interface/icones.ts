@@ -107,6 +107,7 @@ export const TRACES = {
   ciel_vent: 'M3 9h10.500a2.700 2.700 0 1 0-2.700-2.700M3 13h15a2.700 2.700 0 1 1-2.700 2.700M3 17h7.500a2.200 2.200 0 1 1-2.200 2.200',
   ciel_brume: 'M4 7h11M18 7h2M3 11h4M10 11h11M5 15h12M20 15v0M3 19h6M12 19h8',
   ciel_neige: 'M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M12 6.500l-2-2M12 6.500l2-2M12 17.500l-2 2M12 17.500l2 2',
+  alerte: 'M12 4L2.500 20h19zM12 10v5M12 17.500v0',
   marteau: 'M13 8L5 19.500M9.500 5.500l8 5.500M9.500 5.500c2-2 4.500-2.500 7-1M17.500 11l3-4',
   accueil: 'M10 4H4v16h6M9 12h11M16 8l4 4-4 4',
   // Les jauges du personnage (avec `goutte`) : des formes simples, lisibles à 14 pixels.

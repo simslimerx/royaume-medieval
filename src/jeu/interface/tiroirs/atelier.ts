@@ -5,21 +5,26 @@ import { type ChoseVue, type MatiereVue, type OuvrageVue, type QuiVue, type Suit
 import { fautDemander } from '../demander';
 import { bouton, h } from '../dom';
 import { icone } from '../icones';
+import { entreeDehors, entreeMeuble } from '../meubler/rubriques';
 import { allerA, gens, menerFournee, reglerAtelier } from '../lectures';
 import { insecables, nouer } from '../mode';
-import { iconeRoyaume } from '../royaume/icones';
 import { imageRessource, portrait } from '../royaume/images';
 import { type BoutonStandard, creerStandard } from '../royaume/standard';
 import type { Session } from '../session';
 import type { Contenu } from './contenus';
+import { vignette } from './etagere';
 
 /**
- * La fenêtre d'un atelier : une ligne par chose, ses matières, sa durée, Commander. Elle s'ouvre là où s'ouvre une fiche ; ce qu'elle dit vient de `atelier.ts`.
+ * La fenêtre d'un atelier. UN SEUL GABARIT pour tous (`royaume/GUIDE.md`) : l'en-tête, le message s'il y en a un, l'ouvrage en cours, les lignes, « sans ordre », Aller et Modifier.
+ * Rien ici ne regarde de quel atelier il s'agit : ce qui ne s'applique pas garde sa place, et le dit. Elle s'ouvre là où s'ouvre une fiche ; ce qu'elle dit vient de `atelier.ts`.
  * Une seule chose dépliée à la fois. Rien ne se redessine tant que rien ne change, ni sous le doigt.
  */
 type Rendu = Parameters<Session['recolte']['appliquer']>[0];
 const RELIRE = 500;
 const SEUL = 'chose';
+/** Une icône par idée, la même dans tous les ateliers. */
+export const IDEES = { duree: 'heure', artisan: 'moi', travail: 'marteau', attente: 'pause', manque: 'alerte', garder: 'reserve' } as const;
+type Idee = keyof typeof IDEES;
 
 /** `ranger` : ouvre Construire sur les rangements. */
 export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void): Contenu & { suivre(maintenant: number): void } {
@@ -44,8 +49,12 @@ export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void):
   const dessin = (ou: string, r: IdRessource): HTMLElement => image(`${ou}/${r}`, () => imageRessource(peintre, r));
   const tete1 = (ou: string, q: QuiVue | null): Element => {
     const g = q && gens(s.partie.etat).find((x) => x.id === q.id);
-    return g ? image(`${ou}/${g.id}`, () => portrait(peintre, g.id, g.nom, g.personne)) : h('span', 'nul-atelier', icone('moi'));
+    return g ? image(`${ou}/${g.id}`, () => portrait(peintre, g.id, g.nom, g.personne)) : idee('artisan', 'nul-atelier');
   };
+
+  const idee = (i: Idee, classe = 'idee-atelier'): HTMLElement => { const e = h('span', classe, icone(IDEES[i])); e.dataset.idee = i; return e; };
+  const info = (i: Idee, texte: string, classe = ''): HTMLElement => h('span', classe, idee(i), nouer(texte));
+  const infos = (temps: string, par: string, la: boolean): HTMLElement => h('span', 'infos-atelier', info('duree', temps), info('artisan', par, la ? '' : 'non'));
 
   // ───────────── Les gestes ─────────────
   const faire = (r: Rendu, dit?: string): boolean => {
@@ -84,12 +93,12 @@ export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void):
   const direMatiere = (m: MatiereVue, n: number): string => `${quantiteEnClair(m.ressource, m.faut * n)}, tu en as ${nombre(m.a)}`;
   /** « 2 » en vert ; « 1 / 2 » en pâle, quand il en manque. */
   const compte = (m: MatiereVue, n: number): (Node | string)[] => (m.a >= m.faut * n ? [nombre(m.faut * n)] : [nombre(m.a), h('small', '', `\u00a0/\u00a0${nombre(m.faut * n)}`)]);
-  const matieres = (ou: string, l: readonly MatiereVue[], temps = ''): HTMLElement => h('span', 'mats-atelier', ...l.map((m) => {
+  const matieres = (ou: string, l: readonly MatiereVue[]): HTMLElement => h('span', 'mats-atelier', ...l.map((m) => {
     const e = h('span', m.a >= m.faut ? 'oui' : 'non', dessin(ou, m.ressource), ...compte(m, 1));
     e.setAttribute('role', 'img');
     e.setAttribute('aria-label', direMatiere(m, 1));
     return e;
-  }), temps ? h('span', '', nouer(temps)) : null);
+  }));
   const cases = (c: ChoseVue): HTMLElement => h('div', 'cases-atelier', ...c.matieres.map((m) => {
     const assez = m.a >= m.faut * combien;
     const e = bouton(assez ? '' : 'non', () => { parle = m.ressource; peindre(true); }, dessin(`cases/${c.recette}`, m.ressource), h('span', '', h('b', '', ...compte(m, combien)), nouer(`${m.nom}${assez ? `, tu en as ${nombre(m.a)}` : ''}`)));
@@ -100,17 +109,17 @@ export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void):
   const phrase = (texte: string, classe = ''): HTMLElement => h('p', `sous-atelier ${classe}`.trim(), insecables(texte));
   function qui(c: ChoseVue): HTMLElement {
     const q = c.qui;
-    const p = h('p', '', h('b', '', q ? (q.toi ? 'Tu le feras' : `${q.nom} le fera`) : c.empeche ?? ''), h('span', 'doux', nouer(`${c.temps}, ${direSortie(c.sort)}`)));
+    const p = h('p', '', h('b', '', q ? (q.toi ? 'Tu le feras' : `${q.nom} le fera`) : `Il faut ${c.par}`), h('span', 'doux', nouer(`${direSortie(c.sort)} : ${c.detail}`)));
     return h('div', 'ligne-r qui-atelier', tete1('qui', q), p);
   }
   function garde(c: ChoseVue): HTMLElement[] {
     const g = lireGarde(etat(), vue!, c);
-    if (!g) return [];
-    if (!g.ici) return [h('div', 'ligne-r', h('p', '', h('b', '', 'Toujours en garder'), h('span', 'doux', insecables('Aucun rangement ne garde cela'))), std.bouton({ texte: 'Poser', cle: 'garder/poser', dit: 'Poser un rangement', clair: true, faire: ranger }))];
+    if (!g) return [h('div', 'ligne-r garde-atelier', idee('garder', 'nul-atelier'), h('p', '', h('b', '', 'Toujours en garder'), h('span', 'doux', 'Se fait seulement sur commande')))];
+    if (!g.ici) return [h('div', 'ligne-r garde-atelier', idee('garder', 'nul-atelier'), h('p', '', h('b', '', 'Toujours en garder'), h('span', 'doux', insecables('Aucun rangement ne garde cela'))), std.bouton({ texte: 'Poser', cle: 'garder/poser', dit: 'Poser un rangement', clair: true, faire: ranger }))];
     const { ici } = g;
     const regler = (n: number) => (): void => void faire(reglerGarde(etat(), g, n));
     const ou = g.lieux > 1 ? `, dans ${g.lieux} rangements` : g.garder ? ` : ${petit(ici.nom)}` : '';
-    return [h('div', 'ligne-r', h('p', '', h('b', '', 'Toujours en garder'), h('span', 'doux', insecables(`Tu en as ${nombre(g.la)}${ou}`))),
+    return [h('div', 'ligne-r garde-atelier', idee('garder', 'nul-atelier'), h('p', '', h('b', '', 'Toujours en garder'), h('span', 'doux', insecables(`Tu en as ${nombre(g.la)}${ou}`))),
       compteur('garder', `En garder, ${c.nom}`, nombre(g.garder), ici.garder > 0 ? regler(ici.garder - g.pas) : null, ici.garder < ici.auPlus ? regler(ici.garder + g.pas) : null)),
     ...(g.garder && g.empeche ? [phrase(`${g.empeche}.`, 'manque-r')] : [])];
   }
@@ -125,27 +134,36 @@ export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void):
       h('div', 'acte-atelier', compteur('combien', `Combien, ${c.nom}`, String(combien), combien > 1 ? changer(combien - 1) : null, combien < max ? changer(combien + 1) : null), b), ...question,
       c.empeche && c.qui ? phrase(`${c.empeche.replace(/\.$/, '')}.`) : !assezPour(c, combien) && !c.empeche ? phrase('Commandé, il attendra ce qui manque.') : null, ...garde(c));
   }
-  function ligne(c: ChoseVue, seule: boolean): HTMLElement[] {
-    const ouverte = seule || plis.choisi(SEUL) === c.recette;
+  function ligne(c: ChoseVue): HTMLElement[] {
+    const ouverte = plis.choisi(SEUL) === c.recette;
     const assez = assezPour(c, 1);
-    const nom = bouton('nom-atelier', () => { if (seule) return; plis.choisir(SEUL, c.recette); [combien, parle] = [1, null]; peindre(true); if (plis.choisi(SEUL)) montrer('.detail-atelier'); }, h('b', '', nouer(c.nom)), matieres(`ligne/${c.recette}`, c.matieres, c.temps));
+    const nom = bouton('nom-atelier', () => { plis.choisir(SEUL, c.recette); [combien, parle] = [1, null]; peindre(true); if (plis.choisi(SEUL)) montrer('.detail-atelier'); }, titre(c.nom, c.sort), matieres(`ligne/${c.recette}`, c.matieres), infos(c.temps, c.par, !!c.qui));
     nom.dataset.cle = `chose/${c.recette}`;
-    if (!seule) nom.setAttribute('aria-expanded', String(ouverte));
+    nom.setAttribute('aria-expanded', String(ouverte));
     const d = ouverte ? null : demande(c, 1, `commander/${c.recette}`, false);
-    return [h('div', `ligne-r${assez || ouverte ? '' : ' pale-atelier'}`, dessin(`chose/${c.recette}`, c.sort.ressource), nom, d?.bouton ?? null), ...(d?.question ?? []), ...(ouverte ? [detail(c)] : [])];
+    return [h('div', `ligne-r chose-atelier${assez || ouverte ? '' : ' pale-atelier'}`, dessin(`chose/${c.recette}`, c.sort.ressource), nom, d?.bouton ?? null), ...(d?.question ?? []), ...(ouverte ? [detail(c)] : [])];
   }
   const petits = (...l: (BoutonStandard | null)[]): HTMLElement => h('div', 'petits-atelier', ...l.map((b) => b && std.bouton(b)));
+  /** « Fer ×4 » : le nom, et ce que cela donne. */
+  function titre(nom: string, sort: ChoseVue['sort']): HTMLElement {
+    const n = h('span', 'donne-atelier', `×${nombre(sort.quantite)}`);
+    n.setAttribute('aria-label', `donne ${direSortie(sort)}`);
+    return h('b', '', nouer(nom), n);
+  }
+  /** Rien en cours : la même place, la même forme. */
+  const libre = (): HTMLElement => h('div', 'ligne-r cours-atelier', idee('travail', 'nul-atelier'), h('p', '', h('b', '', 'Rien en cours'), h('span', 'doux', 'Choisis dessous ce qu’il faut faire')));
+  const message = (i: Idee, gras: string, sous: string): HTMLElement => cadre(h('div', `ligne-r message-atelier${i === 'manque' ? ' mal-r' : ''}`, idee(i, 'nul-atelier'), h('p', '', h('b', i === 'manque' ? 'manque-r' : '', insecables(gras)), sous ? h('span', 'doux', insecables(sous)) : null)));
   function ouvrage(o: OuvrageVue): HTMLElement[] {
     const la = plis.choisi('ouvrage') === 'cours';
-    const nom = bouton('nom-atelier', () => { plis.choisir('ouvrage', 'cours'); peindre(true); }, h('b', '', nouer(o.nom)), h('span', `doux${o.mal ? ' manque-r' : ''}`, nouer(o.etat)), std.jauge(o.part));
+    const nom = bouton('nom-atelier', () => { plis.choisir('ouvrage', 'cours'); peindre(true); }, titre(o.nom, o.sort), info(o.mal ? 'manque' : o.avance ? 'travail' : 'attente', o.etat, `etat-atelier${o.mal ? ' manque-r' : ''}`), std.jauge(o.part), infos(o.temps, o.par, o.par !== 'Personne'));
     nom.dataset.cle = 'ouvrage/cours';
     nom.setAttribute('aria-expanded', String(la));
     const { id: f } = o;
-    return [h('div', 'ligne-r', dessin('cours', o.sort.ressource), nom), ...(la ? [
+    return [h('div', 'ligne-r cours-atelier', dessin('cours', o.sort.ressource), nom), ...(la ? [
       ...(o.matieres.length ? [h('p', 'sous-atelier', 'Déjà apporté : ', matieres('apporte', o.matieres))] : []),
-      petits(o.mener ? { texte: 'M’en occuper', cle: 'cours/mener', dit: 'M’en occuper maintenant', clair: true, faire: () => void faire(menerFournee(etat(), f), 'Tu t’en occupes.') } : null,
+      petits({ texte: 'M’en occuper', cle: 'cours/mener', dit: 'M’en occuper maintenant', clair: true, inactif: !o.mener, faire: () => void faire(menerFournee(etat(), f), 'Tu t’en occupes.') },
         { texte: o.presse ? 'Prioritaire' : 'Priorité', cle: 'cours/priorite', dit: o.presse ? 'Retirer la priorité' : 'Mettre en priorité, avant ses autres travaux', clair: true, faire: () => void faire(prioriser(etat(), o), o.presse ? 'Ce n’est plus une priorité.' : 'Ce sera fait avant les autres travaux.') },
-        o.annulable ? { texte: 'Y renoncer', cle: 'cours/annuler', dit: 'Y renoncer : ce qui est dedans revient à terre', clair: true, faire: () => void faire(renoncer(etat(), f), 'C’est arrêté : les matières sont à terre, à côté.') } : null),
+        { texte: 'Y renoncer', cle: 'cours/annuler', dit: o.annulable ? 'Y renoncer : ce qui est dedans revient à terre' : 'Trop tard pour y renoncer', clair: true, inactif: !o.annulable, faire: () => void faire(renoncer(etat(), f), 'C’est arrêté : les matières sont à terre, à côté.') }),
     ] : [])];
   }
   function suivant(v: VueAtelier, x: SuiteVue): HTMLElement[] {
@@ -158,22 +176,22 @@ export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void):
   }
   const cadre = (...l: HTMLElement[]): HTMLElement => h('div', 'cadre-r', ...l);
   function dedans(v: VueAtelier): (HTMLElement | null)[] {
-    const seule = v.sections.length === 1 && v.sections[0]!.choses.length === 1;
     const reste = v.suite.reduce((n, x) => n + x.fois, 0);
     return [
-      v.probleme ? cadre(h('div', 'ligne-r mal-r', iconeRoyaume('alerte'), h('p', 'manque-r', insecables(v.probleme)))) : null,
-      v.sans ? cadre(h('div', 'ligne-r', h('span', 'nul-atelier', icone('moi')), h('p', '', h('b', '', v.sans.titre), h('span', 'doux', insecables(v.sans.sous))))) : null,
-      v.note ? phrase(v.note) : null,
-      v.ouvrage ? std.rangees(reste ? [{ cle: 'suite', titre: 'Ensuite', droite: String(reste), dedans: () => v.suite.flatMap((x) => suivant(v, x)) }] : [], '', ouvrage(v.ouvrage)) : null,
-      v.ouvrage && v.sections.some((x) => x.choses.some((c) => c.recette !== v.ouvrage!.recette)) ? phrase('Un seul ouvrage à la fois : attends la fin.') : null,
-      ...v.sections.map(({ titre, choses }) => h('section', '', h('h2', '', titre), cadre(...choses.flatMap((c) => ligne(c, seule))))),
-      v.seul ? cadre(interrupteur(v, v.seul)) : null,
+      v.probleme ? message('manque', v.probleme, '') : null,
+      v.sans ? message('artisan', v.sans.titre, v.sans.sous) : null,
+      v.note ? message('attente', v.note, '') : null,
+      std.rangees(reste ? [{ cle: 'suite', titre: 'Ensuite', droite: String(reste), dedans: () => v.suite.flatMap((x) => suivant(v, x)) }] : [], '', v.ouvrage ? ouvrage(v.ouvrage) : [libre()]),
+      ...v.sections.map(({ titre, choses }) => h('section', '', h('h2', '', titre), cadre(...choses.flatMap(ligne)))),
+      cadre(interrupteur(v)),
       h('div', 'pied-atelier', std.bouton({ texte: 'Aller', cle: 'aller', dit: 'Aller à côté : il s’y rend, puis reprend ce qu’il faisait', clair: true, faire: () => void faire(allerA(etat(), v.ou), 'Il y va.') }),
         std.bouton({ texte: 'Modifier', cle: 'modifier', dit: 'Modifier : ouvrir Construire', clair: true, faire: () => { s.nouvelleAction(); s.modifier(s.camera.versEcran(v.ou)); } })),
     ];
   }
-  function interrupteur(v: VueAtelier, { nom, actif }: NonNullable<VueAtelier['seul']>): HTMLElement {
-    const b = bouton('seul-atelier', () => void faire(reglerAtelier(etat(), v.objetId, !actif), actif ? `${nom} attendra tes ordres.` : `${nom} s’y mettra dès qu’il y a de quoi.`), h('span', '', h('b', '', `${nom} travaille sans ordre`), h('small', '', actif ? 'Dès qu’il y a de quoi' : 'Pour le moment, sur ordre seulement')), h('i', ''));
+  function interrupteur(v: VueAtelier): HTMLElement {
+    const { nom, actif } = v.seul ?? { nom: '', actif: false };
+    const b = bouton('seul-atelier', () => void faire(reglerAtelier(etat(), v.objetId, !actif), actif ? `${nom} attendra tes ordres.` : `${nom} s’y mettra dès qu’il y a de quoi.`), h('span', '', h('b', '', nom ? `${nom} travaille sans ordre` : 'Travaille sans ordre'), h('small', '', !v.seul ? v.pasSeul : actif ? 'Dès qu’il y a de quoi' : 'Pour le moment, sur ordre seulement')), h('i', ''));
+    b.disabled = !v.seul;
     b.dataset.cle = 'seul';
     b.setAttribute('role', 'switch');
     b.setAttribute('aria-checked', String(actif));
@@ -202,12 +220,13 @@ export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void):
       element.parentElement?.scrollTo?.({ top: 0 });
     }
     contenu.titre = v.nom;
-    const t = JSON.stringify([v.nom, v.dit, v.qui?.id]);
+    const t = JSON.stringify([v.nom, v.dit]);
     if (t !== teteVue) {
       teteVue = t;
-      tete.replaceChildren(tete1('tete', v.qui), h('div', '', h('h2', '', v.nom), h('p', '', insecables(v.dit))));
+      const e = entreeDehors(v.type) ?? entreeMeuble(v.type);
+      tete.replaceChildren(e ? image(`tete/${v.type}`, () => vignette(peintre, e)) : idee('travail', 'nul-atelier'), h('div', '', h('h2', '', v.nom), h('p', 'infos-atelier', info('artisan', v.dit))));
     }
-    const ouverte = v.sections.flatMap((x) => x.choses).find((x, _, l) => l.length === 1 || x.recette === plis.choisi(SEUL));
+    const ouverte = v.sections.flatMap((x) => x.choses).find((x) => x.recette === plis.choisi(SEUL));
     const cle = JSON.stringify([v, ouverte && lireGarde(etat(), v, ouverte)]);
     if (cle === vu && !force) return;
     vu = cle;

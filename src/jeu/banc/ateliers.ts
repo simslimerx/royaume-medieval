@@ -3,7 +3,9 @@ import type { IdRessource } from '../../donnees/ressources';
 import type { EtatJeu } from '../contrat';
 import * as M from '../../modele';
 import * as S from '../../simulation';
-import { type P, avecSim, batiTout, batirPiece, donner, engager, ferme } from './ferme';
+import { ATELIERS, IDS_RECETTES_FOUR, RECETTES_FOUR, type IdAtelier, type RecetteFour } from '../../simulation/donnees/fours';
+import { sauvagesPres } from '../../modele/monde';
+import { type P, avecSim, batiTout, batirPiece, donner, engager, ferme, nourrir } from './ferme';
 
 /**
  * Un pays avec ses ateliers bâtis, pour les essais de leur fenêtre (`tests/`, `scripts/essai-jeu.mjs`). Les réglages sont ceux d'une vraie partie (`peupler`, dans `ferme`).
@@ -33,4 +35,32 @@ export function paysDAteliers({ metiers = [] as readonly IdMetier[], matieres = 
   const maison = e.maisons.at(-1)!.id;
   const ou = Object.fromEntries([...DEDANS.map(([type, x, y]) => [type, { x: o.x + 1 + x, y: o.y + 2 + y, id: e.meubles.find((m) => m.type === type && m.maisonId === maison)!.id }]), ...DEHORS.map(([type, x, y]) => [type, { x: o.x + x, y: o.y + y, id: e.exterieurs.find((m) => m.type === type)!.id }])]) as PaysAteliers['ou'];
   return { e, ou, maison, o };
+}
+
+export const TOUS_LES_ATELIERS = Object.keys(ATELIERS) as readonly IdAtelier[];
+/** Cet atelier-là, seul, bâti où il peut servir : au logis près du feu, ou dehors, sans un arbre et l'eau à côté. `artisan` : quelqu'un du métier ; `garni` : de quoi faire deux tours de tout. */
+export function unAtelier(type: IdAtelier, { artisan = true, garni = true } = {}): { e: EtatJeu; id: string; p: P; maison: string } {
+  const f = ferme({ graine: 1 });
+  const logis = { x: f.o.x + f.l + 7, y: f.o.y + 1 };
+  const la = { x: f.o.x + f.l + 9, y: f.o.y + 24 };
+  const poser = (r: M.ResultatDetaille): EtatJeu => { if (!r.ok) throw new Error(`${type} : ${r.raison}`); return r.etat; };
+  const dedans = ATELIERS[type].dedans || type === 'enclume';
+  const p = dedans ? { x: logis.x + 3.6, y: logis.y + 3.6 } : la;
+  let e = f.e;
+  if (dedans) e = poser(M.poserMeuble(e, { type, point: p, angle: 0 }));
+  else {
+    const l = sauvagesPres(e, { x0: p.x - 17, y0: p.y - 17, x1: p.x + 17, y1: p.y + 17 }).map((s) => ({ id: s.id }));
+    e = { ...e, carte: { ...e.carte!, sauvages: [...e.carte!.sauvages.filter((x) => !l.some((y) => y.id === x.id)), ...l] }, exterieurs: e.exterieurs.filter((x) => !/chene|bouleau|sapin|hetre|pin|saule|pommier|cerisier|olivier|arbre/.test(x.type)) };
+    e = poser(M.poserExterieur(e, { type, point: p }));
+  }
+  if (type === 'cuve_tanneur') e = poser(M.poserExterieur(e, { type: 'puits', point: { x: p.x - 6, y: p.y } }));
+  if (type === 'moulin_eau') e = avecSim(e, { terrassement: { canaux: Array.from({ length: 7 }, (_, i) => ({ x: Math.floor(p.x + 2.2), y: Math.floor(p.y) - 3 + i, depuis: 0 })), fosses: [], remblais: [], projets: [], deblais: 0 } } as Partial<S.Simulation>);
+  const fours = S.activerFours(nourrir(f, batiTout(e)));
+  if (!fours.ok) throw new Error(fours.raison);
+  e = fours.etat;
+  const recettes = IDS_RECETTES_FOUR.map((x): RecetteFour => RECETTES_FOUR[x]).filter((r) => r.atelier === type);
+  if (garni) recettes.flatMap((r) => [...Object.entries(r.materiaux), ...(r.chaleur ? [['charbon_bois', r.chaleur]] : [])] as [IdRessource, number][]).forEach(([r, q], i) => { e = donner(e, r, q * 2, { x: logis.x + 7 + (i % 3), y: logis.y + 3 + i }); });
+  if (artisan) e = engager(e, recettes[0]!.metiers[0]!, { x: logis.x + 8, y: logis.y + 9 });
+  const x = [...e.exterieurs, ...e.meubles].find((q) => q.type === type)!;
+  return { e, id: x.id, p, maison: e.maisons.at(-1)!.id };
 }

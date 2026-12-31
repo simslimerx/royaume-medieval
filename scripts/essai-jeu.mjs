@@ -5294,6 +5294,53 @@ async function atelier(vue) {
   }
   console.log(`La fenêtre d’un atelier : au toucher et au doigt tenu, avec et sans artisan, commander, garder, jour et nuit (${vue}).`);
 }
+/** Un seul gabarit : la fenêtre de CHAQUE atelier, au repos puis au travail, avec les mêmes blocs aux mêmes places. Les captures côte à côte viennent d'ici. */
+async function gabarit(vue) {
+  const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  const [M, c, A] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/jeu/banc/ateliers.ts'].map((x) => v.ssrLoadModule(x)));
+  M.brancherCarte(c.generateur, c.climatPour);
+  const pays = A.TOUS_LES_ATELIERS.map((type) => { const x = A.unAtelier(type); return { ...x, type, texte: JSON.stringify({ nom: type, partie: M.serialiser(x.e) }) }; });
+  await v.close();
+  const formes = { repos: new Map(), travail: new Map() };
+  // Trois à la fois : chacun a sa page.
+  const reste = [...pays];
+  const jouer = async (x) => {
+    const o = await paysNeuf(vue, `gabarit-${x.type}`, undefined, x.texte);
+    const { page, t, lire, photo } = o;
+    if (vue === 'portrait') await page.setViewportSize({ width: 360, height: 780 });
+    await lire(() => window.jeu.session.partie.reglerVitesse(0));
+    await t.bouton('Agir', '.outils');
+    await lire((id) => { const { session: s } = window.jeu; if (!s.toits.has(id)) s.basculerToitDe(id); }, x.maison);
+    await o.autour(x.p, 4);
+    await o.attendre(500);
+    await ouvrirAtelier(o, x.p);
+    // Les blocs, et où commence chaque morceau de la première ligne et de l'ouvrage en cours (px, depuis le bord de la fenêtre).
+    const forme = () => lire(() => {
+      const f = document.querySelector('.atelier');
+      const g = f.getBoundingClientRect().left;
+      const ici = (e) => [...e.querySelectorAll('canvas, .nom-atelier, .nom-atelier > *, [data-idee], .geste-r')].map((y) => `${y.dataset.idee ?? y.className.split(' ')[0]}@${y.closest('.mats-atelier, .infos-atelier') ? '' : Math.round(y.getBoundingClientRect().left - g)}`);
+      const sansDoubles = (l) => l.filter((y, i) => y !== l[i - 1]).join(' ');
+      return [f.querySelector('.tete-atelier'), f.querySelector('.cours-atelier'), f.querySelector('.chose-atelier')].map((e) => sansDoubles(ici(e))).join(' | ');
+    });
+    await o.attendre(400);
+    formes.repos.set(x.type, await forme());
+    await photo('repos');
+    await toucherAtelier(o, await lire(() => document.querySelector('.chose-atelier .geste-r').dataset.cle));
+    if (await page.locator('.atelier [data-cle^="oui/"]').count()) await toucherAtelier(o, await lire(() => document.querySelector('.atelier [data-cle^="oui/"]').dataset.cle));
+    await toucherAtelier(o, 'ouvrage/cours');
+    await lire(() => { document.querySelector('.tiroir > .place').scrollTop = 0; });
+    await o.attendre(3500);
+    formes.travail.set(x.type, await forme());
+    await photo('travail');
+    await o.contexte.close();
+  };
+  await Promise.all([0, 1, 2].map(async () => { for (let x = reste.shift(); x; x = reste.shift()) await jouer(x); }));
+  for (const [quand, l] of Object.entries(formes)) {
+    const sortes = new Set(l.values());
+    verifier(sortes.size === 1 && l.size === pays.length, `les ${pays.length} ateliers ont la même forme, ${quand} (${JSON.stringify([...l])})`);
+  }
+  console.log(`Les ${pays.length} ateliers : la même fenêtre, au repos et au travail (${vue}).`);
+}
 /** Les ateliers de l'élevage : chacun se pose au doigt depuis Construire, se bâtit, se lance depuis sa fiche et donne ce qu'il doit ; puis les ruches, l'étal, et cinq métiers qui s'y mettent seuls. */
 async function ateliers(vue) {
   const { cote, ouvrage, seuls } = await preparerFermes();
@@ -6569,7 +6616,7 @@ async function etages(vue) {
   await photo('meule');
   await commanderAtelier(o, 'Charbon de bois');
   await attendre(500);
-  verifier(/Charbon de bois On y porte ce qu’il faut/.test(await o.carte()), `la fournée est lancée (${await o.carte()})`);
+  verifier(/Charbon de bois\s*×\d+ On apporte les matières/.test(await o.carte()), `la fournée est lancée (${await o.carte()})`);
   await photo('meule-lancee');
   await lire(() => window.jeu.session.ouvrir(null));
   await ouvrir('bas_fourneau');
@@ -6597,7 +6644,7 @@ async function etages(vue) {
   verifier(await jusqua(24 * 12, etape('bas_fourneau', "f?.etape === 'cuire'")), 'le bas fourneau est au feu');
   await lire(() => window.jeu.session.partie.reglerVitesse(0));
   await ouvrir('bas_fourneau');
-  verifier(/Fer Encore .*au feu/.test(await o.carte()), `il cuit (${await o.carte()})`);
+  verifier(/Fer\s*×\d+ Se fait tout seul (un jour|\d+ h)/.test(await o.carte()), `il cuit (${await o.carte()})`);
   await photo('bas-fourneau-au-feu');
   await lire(() => window.jeu.session.ouvrir(null));
   verifier(await jusqua(24 * 6, etape('bas_fourneau', '!f')), 'la fournée est sortie');
@@ -8471,7 +8518,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of ['portrait', 'paysage', 'ordinateur']) await personnage(v);
   if (!options.vue || options.vue === 'recolte') for (const v of ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['mafamille', maFamille], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
+  for (const [nom, jouer] of [['mafamille', maFamille], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['atelier', atelier], ['atelier', gabarit], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
   if (!options.vue || options.vue === 'cartes') await cartesGens();
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();
   if (options.vue === 'tailles') await petitsEcrans();

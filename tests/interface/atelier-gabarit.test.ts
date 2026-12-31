@@ -1,0 +1,117 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Peintre } from '../../src/catalogue/peintre';
+import { climatPour, generateur } from '../../src/carte';
+import { TOUS_LES_ATELIERS, unAtelier } from '../../src/jeu/banc/ateliers';
+import type { EtatJeu } from '../../src/jeu/contrat';
+import * as A from '../../src/jeu/interface/atelier';
+import { brancherCarte } from '../../src/modele';
+import { FauxElement, faussePage } from './faux-dom';
+import { ok } from '../simulation/joueur';
+import { telephone } from './outils';
+
+/**
+ * UN SEUL GABARIT (demande du créateur, 30 décembre) : la fenêtre de CHAQUE atelier a les mêmes blocs, dans le même ordre, avec les mêmes icônes.
+ * La liste vient des règles : un atelier ajouté demain est vérifié ici sans rien écrire.
+ */
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+beforeAll(() => { brancherCarte(generateur, climatPour); for (const [k, x] of Object.entries(faussePage())) vi.stubGlobal(k, x); });
+afterAll(() => vi.unstubAllGlobals());
+
+const enfants = (x: FauxElement): FauxElement[] => x.enfants.filter((y): y is FauxElement => typeof y !== 'string');
+const classe = (x: FauxElement): string => x.className;
+const avec = (x: FauxElement, c: string): FauxElement[] => x.tous().filter((y) => classe(y).split(' ').includes(c));
+const idees = (x: FauxElement): string[] => x.tous().map((y) => y.dataset['idee']).filter((y): y is string => !!y);
+/** Le contenu sans ses valeurs : la suite des classes et des icônes. */
+const forme = (x: FauxElement): string => {
+  const dedans = enfants(x).map(forme);
+  // Le nombre de matières est le seul écart permis ; chacune s'écrit pareil.
+  return `${x.balise}.${classe(x).split(' ').filter((c) => !/^(clair|non|oui|pale-atelier|doux|petit)$/.test(c)).join('.')}${x.dataset['idee'] ? `#${x.dataset['idee']}` : ''}(${(/mats-atelier|cases-atelier/.test(classe(x)) ? [...new Set(dedans.map((d) => d.replace('small.()', '').replace(/,\)/, ')')))] : dedans).join(',')})`;
+};
+
+async function fenetre(e: EtatJeu, x: { id: string; p: { x: number; y: number } }) {
+  const { tiroirAtelier } = await import('../../src/jeu/interface/tiroirs/atelier');
+  const t = telephone(e);
+  t.s.changerOutil('agir');
+  t.s.recolte.ouvrir(e.meubles.some((m) => m.id === x.id) ? { meubleId: x.id } : { exterieurId: x.id }, x.p);
+  const c = tiroirAtelier(t.s, { poser() {}, oublier() {} } as unknown as Peintre, () => {});
+  c.rafraichir();
+  const corps = c.corps as unknown as FauxElement;
+  return { t, corps, bouton: (cle: string) => corps.tous().find((b) => b.balise === 'button' && b.dataset['cle'] === cle) };
+}
+
+const vues = new Map<string, { repos: string; ligne: string; detail: string; cours: string }>();
+describe.each(TOUS_LES_ATELIERS)('%s', (type) => {
+  it('mêmes blocs, même ordre, mêmes icônes : au repos, dépliée, un ouvrage en cours, avec et sans artisan', async () => {
+    const x = unAtelier(type);
+    const v = A.lireAtelier(x.e, x.id)!;
+    const premiere = v.sections[0]!.choses[0]!;
+    const f = await fenetre(x.e, x);
+    const [tete, corps] = enfants(f.corps) as [FauxElement, FauxElement];
+    // L'en-tête : l'image de l'atelier, son nom, l'artisan.
+    expect(enfants(tete).map((y) => y.balise)).toEqual(['canvas', 'div']);
+    expect([classe(enfants(tete)[0]!), idees(tete)]).toEqual(['vignette', ['artisan']]);
+    expect(tete.textContent).toBe(`${v.nom}Aubin, ${v.qui!.titre}`);
+    // Le corps : l'ouvrage en cours, les sections, « sans ordre », Aller et Modifier.
+    expect(v.sections[0]!.titre).toBe('À faire');
+    expect(enfants(corps).map((y) => y.balise)).toEqual(['div', ...v.sections.map(() => 'section'), 'div', 'div']);
+    expect(classe(enfants(corps).at(-1)!)).toBe('pied-atelier');
+    expect(avec(corps, 'seul-atelier')).toHaveLength(1);
+    expect(corps.textContent).toMatch(/^Rien en coursChoisis dessous/);
+    // Chaque ligne : image, nom et quantité, matières, durée, artisan, bouton ; et toujours le même mot.
+    const lignes = avec(corps, 'chose-atelier');
+    expect(lignes).toHaveLength(v.sections.flatMap((s) => s.choses).length);
+    for (const l of lignes) {
+      expect(enfants(l).map((y) => y.balise)).toEqual(['canvas', 'button', 'button']);
+      expect(enfants(enfants(l)[1]!).map((y) => classe(y))).toEqual(['', 'mats-atelier', 'infos-atelier']);
+      expect(idees(l)).toEqual(['duree', 'artisan']);
+      expect(avec(l, 'donne-atelier')[0]!.textContent).toMatch(/^×\d/);
+      expect(enfants(l)[2]!.textContent).toBe('Commander');
+    }
+    const repos = enfants(corps).filter((y) => y.balise === 'div').map((y) => forme(y)).join('|');
+
+    f.bouton(`chose/${premiere.recette}`)!.click();
+    const d = avec(f.corps, 'detail-atelier')[0]!;
+    expect(d.textContent).toMatch(/Aubin le fera.* de travail.*Toujours en garder/s);
+    // Les cases, qui le fera, combien et Commander, garder : toujours, et dans cet ordre.
+    const blocs = enfants(d).map((y) => classe(y)).filter((c) => /cases-atelier|qui-atelier|acte-atelier|garde-atelier/.test(c));
+    expect(blocs).toEqual(['cases-atelier', 'ligne-r qui-atelier', 'acte-atelier', 'ligne-r garde-atelier']);
+
+    const lance = ok(A.commander(x.e, x.id, premiere.recette, 1)).etat;
+    const g = await fenetre(lance, x);
+    g.bouton('ouvrage/cours')!.click();
+    const cours = avec(g.corps, 'cours-atelier')[0]!;
+    expect(idees(cours)).toEqual(['attente', 'duree', 'artisan']);
+    expect(cours.textContent).toMatch(/On apporte les matières/);
+    expect(['cours/mener', 'cours/priorite', 'cours/annuler'].map((cle) => g.bouton(cle)?.textContent)).toEqual(['M’en occuper', 'Priorité', 'Y renoncer']);
+    vues.set(type, { repos, ligne: forme(lignes[0]!), detail: blocs.join(), cours: forme(cours) });
+
+    // Sans personne du métier : le même message, à la même place, au-dessus de l'ouvrage.
+    const seul = unAtelier(type, { artisan: false, garni: false });
+    const s = await fenetre(seul.e, seul);
+    const m = avec(s.corps, 'message-atelier');
+    expect(m).toHaveLength(1);
+    expect(idees(m[0]!)).toEqual(['artisan']);
+    expect(enfants(enfants(s.corps)[1]!)[0]!.tous()).toContain(m[0]);
+  });
+});
+it('tous identiques, d’un atelier à l’autre', () => {
+  expect(vues.size).toBe(TOUS_LES_ATELIERS.length);
+  for (const cle of ['repos', 'ligne', 'detail', 'cours'] as const) expect([...new Set([...vues.values()].map((x) => x[cle]))], cle).toHaveLength(1);
+});
+it('l’état d’un ouvrage se dit avec les mêmes mots partout, du premier voyage à la sortie', async () => {
+  const S = await import('../../src/simulation');
+  const mots = new Set<string>();
+  const durees = new Set<string>();
+  for (const type of TOUS_LES_ATELIERS) {
+    const x = unAtelier(type);
+    let e = ok(A.commander(x.e, x.id, A.lireAtelier(x.e, x.id)!.sections[0]!.choses[0]!.recette, 1)).etat;
+    for (let h = 0; h < 48; h++) {
+      const o = A.lireAtelier(e, x.id)!.ouvrage;
+      if (o && !o.mal) { mots.add(o.etat); durees.add(o.temps.replace(/\d+/, 'n')); }
+      e = S.avancer(e, 1);
+    }
+  }
+  expect([...mots].filter((m) => !['On apporte les matières', 'Au travail', 'Tout est là, à son tour', 'Se fait tout seul', 'Fini, il reste à le sortir'].includes(m))).toEqual([]);
+  expect(mots.size).toBeGreaterThanOrEqual(4);
+  expect([...durees].filter((d) => !/^(n h|(un jour|n jours)( et demi)?)$/.test(d))).toEqual([]);
+});

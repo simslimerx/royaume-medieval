@@ -8,7 +8,7 @@
 #jeu[data-tiroir='atelier'] .tiroir > .place.suite-avant { mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fondu-apres, 0px)), transparent); }
 #jeu .atelier { padding: 0 12px 10px; }
 .tete-atelier { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 9px; margin: 0 -12px; padding: 12px 12px 8px; border-bottom: 1px solid var(--trait); background: var(--fond); }
-.tete-atelier > :is(canvas, .nul-atelier) { flex: none; width: 34px; height: 34px; border-radius: 9px; }
+#jeu .tete-atelier > :is(canvas, .nul-atelier) { margin: 0; padding: 0; flex: none; width: 34px; height: 34px; border-radius: 9px; }
 .tete-atelier > div { flex: 1; min-width: 0; }
 #jeu .tete-atelier h2 { margin: 0; font-size: 17px; line-height: 1.15; }
 .tete-atelier p { margin-top: 1px; font-size: 12.5px; line-height: 1.25; color: var(--encre-douce); }
@@ -25,12 +25,18 @@
 .nom-atelier[aria-expanded='true'] > b::after { transform: translateY(0) rotate(225deg); }
 .mats-atelier { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 9px; font-size: 12.5px; line-height: 1.2; color: var(--encre-douce); }
 .mats-atelier > span { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
-.mats-atelier > span:last-child:not([role]) { white-space: normal; }
 .mats-atelier .image-res { width: 18px; height: 18px; }
 .mats-atelier .oui, .cases-atelier b { font-weight: 700; color: #3f6d2c; }
 :root[data-moment='nuit'] :is(.mats-atelier .oui, .cases-atelier b) { color: #a9c97e; }
 .mats-atelier .non small { font-size: inherit; font-weight: 700; color: var(--accent); }
 :is(.mats-atelier, .cases-atelier) .non .image-res, .pale-atelier > .image-res { opacity: 0.5; filter: grayscale(0.7); }
+/* Une idée, une icône : la durée, l'artisan, le travail, l'attente, le manque, garder. */
+.infos-atelier { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12.5px; line-height: 1.2; color: var(--encre-douce); }
+:is(.infos-atelier > span, .etat-atelier) { display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; line-height: 1.2; }
+.infos-atelier > .non { opacity: 0.75; }
+.idee-atelier { flex: none; display: grid; place-items: center; }
+.idee-atelier > .icone { width: 15px; height: 15px; }
+.donne-atelier { margin-left: 5px; font-weight: 400; color: var(--encre-douce); }
 .pale-atelier b { color: var(--encre-douce); }
 #jeu .atelier .ligne-r > .geste-r { width: 90px; }
 
@@ -58,6 +64,8 @@
 /* ── En bas ── */
 .seul-atelier { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 46px; text-align: left; font-size: 14px; line-height: 1.25; }
 .seul-atelier > span { flex: 1; }
+.seul-atelier:disabled { color: var(--encre-douce); }
+.seul-atelier:disabled > i { opacity: 0.45; }
 .seul-atelier small { display: block; font-size: 12.5px; color: var(--encre-douce); }
 .seul-atelier > i { flex: none; position: relative; width: 42px; height: 24px; border-radius: 12px; background: var(--trait); }
 .seul-atelier > i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--carte); }
