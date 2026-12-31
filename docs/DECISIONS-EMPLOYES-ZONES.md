@@ -30,7 +30,7 @@ Maquettes (privées, à lui) : « Les travaux des employés » et « Les zones e
 
 ## Le transporteur
 
-Il remplit les coffres d'un atelier ; l'artisan prend d'abord dans les siens. L'ordre de SA liste dit quel dépôt il remplit en premier (« Ah oui, parfait »). Il ne prend dans un autre dépôt que ce qui dépasse sa quantité à garder (règle d'aujourd'hui). Son idée, à confirmer : un dépôt « de transit », dont tout se répartit dans les autres.
+Il remplit les coffres d'un atelier ; l'artisan prend d'abord dans les siens. L'ordre de SA liste dit quel dépôt il remplit en premier (« Ah oui, parfait »). Il ne prend dans un autre dépôt que ce qui dépasse sa quantité à garder (règle d'aujourd'hui). **Dépôt de transit** (son idée, « Oui, on a le dépôt transit ») : un oui ou non dans « Quantités à garder ». Tout le monde y dépose, rien n'y reste, le transporteur le vide vers les autres dans l'ordre de sa liste.
 
 Les commandes des gens au forgeron sont reportées (« On va attendre pour cette partie-là »).
 
