@@ -6389,11 +6389,14 @@ async function secours(vue) {
   await o.prendreHutte();
   await o.attendre(300);
   await o.autour({ x: o.depart.x + 12, y: o.depart.y + 12 });
+  // L'instant exact où elle entre dans la partie : la copie peut partir aussitôt, et aucune autre ne suivra tant que le temps est arrêté.
+  await lire(() => { const { partie } = window.jeu.session; partie.ecouter(() => { if (!window.posee && partie.etat.exterieurs?.some((e) => e.type === 'hutte_branches')) window.posee = Date.now(); }); });
   await o.poser({ x: o.depart.x + 12, y: o.depart.y + 12 });
   const { huttes } = o;
   verifier((await huttes()) === 1, 'une hutte est posée');
   // Une copie se garde de temps en temps, quand le jeu tourne sans faute : on attend celle qui suit la hutte.
-  const posee = Date.now();
+  const posee = await lire(() => window.posee);
+  verifier(posee, 'on sait quand elle est posée');
   const copie = () => lire(() => new Promise((oui) => {
     const r = indexedDB.open('royaume-medieval', 1);
     r.onerror = () => oui(0);
@@ -6422,6 +6425,7 @@ async function secours(vue) {
   await page.waitForFunction(() => window.jeu?.session?.partie.etat.exterieurs?.some((e) => e.type === 'hutte_branches') && window.jeu.boucle.sante().images > 5, null, { timeout: 60000 });
   await photo('repris');
   verifier((await huttes()) === 1 && !(await page.locator('.incident').count()), 'le pays est revenu, avec sa hutte');
+  verifier((await lire(() => window.jeu.session.partie.etat.horloge.vitesse)) > 0, 'le temps y court : la pause de Construire n’est pas dans la copie');
   // La sauvegarde elle-même est redevenue saine.
   await o.recharger();
   verifier((await huttes()) === 1, 'il s’ouvre aussi après un rechargement');
