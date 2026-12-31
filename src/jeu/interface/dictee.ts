@@ -78,15 +78,16 @@ export class Dictee {
     this.s.partie.suspendre();
     this.gomme = false;
     this.repeindre(siennes.flatMap((z) => [...casesDuMasque(z.masque)]));
-    if (id !== undefined) this.cadrerSur(this.montree.acceptees);
-    else this.s.camera.recadrerTerrain();
+    // Tout son terrain, ou la zone que l'on repeint.
+    this.cadrerSur(id !== undefined ? this.montree.acceptees : [...casesDuMasque(this.s.partie.etat.carte!.possede)]);
     this.s.version++;
   }
   private cadrerSur(cases: readonly CasePeinte[]): void {
     if (!cases.length) return;
     let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
     for (const c of cases) { x0 = Math.min(x0, c.x); y0 = Math.min(y0, c.y); x1 = Math.max(x1, c.x + 1); y1 = Math.max(y1, c.y + 1); }
-    this.s.camera.recadrer({ x0: x0 - 6, y0: y0 - 6, x1: x1 + 6, y1: y1 + 6 }, { marge: 0 });
+    // Plus de place en haut : le petit panneau y est, et ne doit rien cacher.
+    this.s.camera.recadrer({ x0: x0 - 3, y0: y0 - 3 - Math.max(8, (Math.max(x1 - x0, y1 - y0)) * 0.55), x1: x1 + 3, y1: y1 + 3 }, { marge: 0 });
   }
   get terre(): Extract<EnCours, { genre: 'terre' }> | null {
     return this.enCours?.genre === 'terre' ? this.enCours : null;
@@ -356,7 +357,9 @@ export class Dictee {
     // Le nom de chacun, au milieu de sa zone.
     if (e?.genre === 'terre') return this.lireVoisines(e).flatMap(({ zone: z, peinte }): Marque[] => {
       if (z.sorte !== 'personnelle' || !peinte.acceptees.length) return [];
-      const c = peinte.acceptees[Math.floor(peinte.acceptees.length / 2)]!;
+      const milieu = peinte.acceptees[Math.floor(peinte.acceptees.length / 2)]!;
+      const rangee = peinte.acceptees.filter((q) => q.y === milieu.y);
+      const c = rangee[Math.floor(rangee.length / 2)]!;
       return [{ style: 'fantome', points: [{ x: c.x + 0.5, y: c.y + 0.5 }], texte: nomDeZone(this.s.partie.etat, z) }];
     });
     const g = this.qui && this.qui !== ID_JOUEUR && gens(this.s.partie.etat).find((x) => x.id === this.qui);
