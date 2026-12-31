@@ -92,3 +92,19 @@ describe('la pastille au pied du lit', () => {
     expect([litSous(e, { x: o.x + 1, y: o.y + 1.4 }), litSous(e, { x: o.x + 4, y: o.y + 4 })]).toEqual([fini, null]);
   });
 });
+
+describe('un menu plus haut que l’écran, à la souris', () => {
+  it('passer sur une ligne à demi cachée ne fait pas glisser la liste sous le pointeur ; la molette, si', () => {
+    const t = telephone(e);
+    t.s.camera.tailler(900, 420, { haut: 56, bas: 60, gauche: 0, droite: 0 });
+    t.s.changerOutil('agir');
+    t.s.recolte.ouvrirMenu({ personneId: 'aubin' });
+    const { roulette: r } = t.s;
+    r.viserId('soif');
+    const [avant, dernier] = [r.defil, r.crans.filter((c) => c.ou === 'ligne').at(-1)!.id];
+    r.survoler(dernier);
+    expect([r.visee?.id, r.defil]).toEqual([dernier, avant]);
+    r.viserId(dernier);
+    expect(r.defil).toBeGreaterThan(avant);
+  });
+});

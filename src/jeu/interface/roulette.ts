@@ -443,6 +443,11 @@ export class Roulette {
     this.viser(Math.max(0, Math.min(this.crans_.length - 1, this.index + lignes)));
     this.montrerVisee();
   }
+  /** La souris passe dessus : elle se vise, et la liste ne bouge pas. Une ligne à demi cachée faisait défiler le menu sous le pointeur, et l'on cliquait sur la voisine. */
+  survoler(id: string): void {
+    const i = this.crans_.findIndex((c) => c.id === id);
+    if (i >= 0) this.viser(i);
+  }
   /** Vise cette action ; derrière « Le reste », elle l'ouvre. */
   viserId(id: string): void {
     if (!this.crans_.some((c) => c.id === id) && this.tous_.some((c) => c.id === id)) this.deplier(true);

@@ -99,7 +99,7 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
     b.setAttribute('role', 'menuitem');
     b.dataset.cran = c.id;
     // La souris vise en passant.
-    b.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && r.visee?.id !== c.id) r.viserId(c.id); });
+    b.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' && r.visee?.id !== c.id) r.survoler(c.id); });
     lignes.push({ b, dit: b, nom, sous, note, part, jauge });
     return b;
   };
