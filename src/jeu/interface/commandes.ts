@@ -30,6 +30,8 @@ export interface Exterieur {
   repondre(oui: boolean): boolean;
   /** Va voir ce qui presse. */
   alerte(): void;
+  /** Le joueur vient de changer la vitesse avec le bouton : la première fois, on lui dit comment mettre en pause. */
+  vitesseChangee?(): void;
   /** Arrête le geste en cours sans rien garder ; faux s'il n'y en a pas. */
   abandonnerGeste(): boolean;
 }
@@ -161,7 +163,14 @@ export function creerCommandes(s: Session, o: Exterieur): Commandes {
     largeur: action('largeur'), gomme: action('gomme'), 'valider-zone': () => { if (!o.repondre(true)) s.validerPinceau(); },
     voirToit: () => s.basculerToit(),
     pause: (appui = true) => s.tenirEspace(appui),
-    basculerVitesse: () => s.partie.reglerVitesse(VITESSES[(VITESSES.indexOf(s.partie.etat.horloge.vitesse) + 1) % VITESSES.length]!),
+    // En pause, le temps reprend comme avant ; sinon, la vitesse suivante, et ×1 après la dernière. La pause se fait en tenant le bouton, ou avec Espace.
+    basculerVitesse: () => {
+      const { vitesse: v } = s.partie.etat.horloge;
+      if (!v) return s.partie.basculerPause();
+      s.partie.reglerVitesse(VITESSES[VITESSES.indexOf(v) + 1] ?? VITESSES.find((x) => x)!);
+      o.vitesseChangee?.();
+    },
+    arreterTemps: () => { if (s.partie.etat.horloge.vitesse) s.partie.basculerPause(); },
     ...Object.fromEntries(VITESSES.filter((v) => v).map((v) => [`vitesse.${v}`, () => s.partie.reglerVitesse(v)])),
     ralentir: () => vitesse(-1), accelerer: () => vitesse(1),
     aimant: () => {

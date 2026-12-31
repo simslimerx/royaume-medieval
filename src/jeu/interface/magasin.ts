@@ -4,6 +4,7 @@ import {
   type Historique, type Magasin, type PlanPersonnel, annuler, creerHistorique, deserialiser, deserialiserPlans, enregistrerPlan, etatInitial, mettreEnMurs, passerLeTemps, peutAnnuler, peutRefaire,
   pousser, refaire, reglerHeure, reglerVitesse, serialiser, serialiserPlans, supprimerPlan,
 } from '../../modele';
+import { VITESSES } from '../../modele/horloge';
 import { unir } from '../../modele/masque';
 import { DELAI_DEMOLITION } from '../../simulation/donnees/chantiers';
 import { avancerPartie, metresAPlanter } from './lectures';
@@ -315,14 +316,28 @@ export class Partie {
     if (this.suspension) this.suspension.relancee = true;
     this.poserVitesse(v);
   }
-  private avantPause: number = 1;
+  private avantPause: Horloge['vitesse'] = 1;
+  /** Chaque fois que le temps s'arrête : la vitesse à reprendre. Pour qui la garde d'une visite à l'autre ; elle n'est pas dans la partie. */
+  pauseRetenue: ((v: number) => void) | null = null;
+  /** La vitesse que le temps reprendra, quel que soit ce qui l'a arrêté : le bouton, Espace, la construction. */
+  get vitesseAvantPause(): Horloge['vitesse'] {
+    return this.avantPause;
+  }
+  retenirVitesse(v: number): void {
+    const x = VITESSES.find((y) => y === v);
+    if (x) this.avantPause = x;
+  }
   /** Arrête le temps, ou le relance comme avant. */
   basculerPause(): void {
     const { vitesse } = this.etat.horloge;
-    if (vitesse) this.avantPause = vitesse;
     this.reglerVitesse(vitesse ? 0 : this.avantPause);
   }
   private poserVitesse(v: number): void {
+    const { vitesse } = this.etat.horloge;
+    if (!v && vitesse) {
+      this.avantPause = vitesse;
+      this.pauseRetenue?.(vitesse);
+    }
     const r = reglerVitesse(this.etat, v);
     this.vraiment(() => { if (r.ok) this.h = pousser(this.h, r.etat); });
     this.changer();
