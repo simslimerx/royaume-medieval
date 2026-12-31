@@ -12,7 +12,7 @@ import { gene, rayonSauvage, sauvagesPres } from '../modele/monde';
 import { rayonGenant } from '../modele/regles';
 import { type ResultatDetaille, echec } from '../modele/resultat';
 import type { Vec } from '../rendu/contrat';
-import { attenteDuChamp, autreCulture, retourner, enRangs, enSaison, milieuDe, semable, nouvelleParcelle, solMoyen, trierChamp, supprimerParcelle } from './champs';
+import { attenteDuChamp, autreCulture, retourner, enRangs, enSaison, attenteDuDegel, milieuDe, semable, nouvelleParcelle, solMoyen, trierChamp, supprimerParcelle } from './champs';
 import type { Consigne, Contenu, GenreTache, GenreTravail, IdCulture, Ordre, Personne, Priorite, Simulation, Stock } from './contrat';
 import { laisserLArbre } from './entames';
 import { BALUCHON, BUCHES_EN_PLUS, HABILETES_DEPART, ID_JOUEUR, NOM_JOUEUR, PIECES_DEPART } from './donnees/depart';
@@ -48,7 +48,7 @@ import { refusConserver } from './rangement';
 import { cleEntrepot, refusDeRemplir } from './entrepots';
 import { SCIAGE } from './donnees/chantiers';
 import { rangerLeTrace } from './lots';
-import { TOUT_RANGER, cleDeSciage, refusDeScier, raisonBlocage, tasARanger, travailDe, tropTard } from './travaux';
+import { TOUT_RANGER, cleDeSciage, refusDeScier, raisonBlocage, repondA, sansAttendre, tasARanger, travailDe, tropTard } from './travaux';
 
 /** Les commandes du joueur : commencer, désigner, régler les priorités, tracer un champ. Mêmes règles que celles du modèle. */
 
@@ -223,7 +223,7 @@ function traduire(m: Monde, p: Personne, d: Demande): Omit<Ordre, 'id' | 'donneP
       if (!c) return { raison: 'Ce champ n’existe plus.' };
       if (d.risque && (c.phase === 'friche' || c.phase === 'bechee')) remplacer(m.sim.parcelles, { ...c, risque: true });
       const t = travailDe(m, `p:${c.id}`) ?? travailDe(m, `s:${c.id}`);
-      const tard = (c.phase === 'friche' || c.phase === 'bechee') && !d.risque && enSaison(c.culture, m.jour) && !semable(c, m.jour);
+      const tard = (c.phase === 'friche' || c.phase === 'bechee') && !d.risque && enSaison(c.culture, m.jour) && !(c.phase === 'bechee' && attenteDuDegel(c.culture, m.jour)) && !semable(c, m.jour);
       const raison = tard ? tropTard(c.culture) : t ? raisonBlocage(m, t, p.id) : c.phase === 'friche' ? (attenteDuChamp(c, m.jour) ?? 'Il n’y a rien à faire dans ce champ pour le moment.') : 'Il n’y a rien à faire dans ce champ pour le moment.';
       return raison ? { raison } : { genre: 'travailler', cle: `p:${c.id}`, phase: c.phase };
     }
@@ -407,6 +407,14 @@ export const reglerImportance = (etat: EtatJeu, genre: GenreTravail | GenreTache
 /** « Ranger ce qui traîne quand il n'a rien à faire » : le personnage du joueur seulement. Ce qu'il est en train de ranger, il le finit. */
 export const reglerRangementAuto = (etat: EtatJeu, actif: boolean): ResultatTache =>
   commander(etat, (m) => void (m.sim.rangeSeul = actif ? undefined : false));
+/** « Prendre le travail qui attend » : le personnage du joueur seulement ; pour ses gens, c'est `reglerAutonomie`. Décoché, il lâche aussitôt ce qu'il faisait de lui-même, là où on le voit. */
+export const reglerTravailAuto = (etat: EtatJeu, actif: boolean): ResultatTache =>
+  commander(etat, (m) => {
+    m.sim.travailSeul = actif ? undefined : false;
+    const p = m.sim.personnes.find((x) => x.id === ID_JOUEUR);
+    const t = p && !actif && p.activite.ordre === undefined && (p.activite.genre === 'travailler' || p.activite.genre === 'porter') ? travailDe(m, p.activite.cle) : null;
+    if (p && t && !sansAttendre(p, t) && !p.consignes.some((c) => repondA(t, c))) remplacer(m.sim.personnes, { ...sansEntame(sousLesYeux(etat, m, p)), activite: OISIF, chemin: [] });
+  });
 
 /** Trace un champ sur des cases peintes, ou plusieurs si elles ne se touchent pas (`nombre`), ou agrandit celui de même semence qu'elles touchent (`lots.ts`). Celles qui ne conviennent pas (pas à soi, eau, maison, arbre, chemin peint…) sont laissées. */
 export const creerChamp = (etat: EtatJeu, cases: Iterable<Case>, culture: IdCulture): ResultatTache =>

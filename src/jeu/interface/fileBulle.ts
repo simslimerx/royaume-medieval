@@ -5,7 +5,7 @@ import { raccourcir } from './deuxLignes';
 import { bouton, h } from './dom';
 import { type FileJoueur, type LigneFile, deplacerOrdre, lireFile, oublierOrdre, type toutArreter } from './file';
 import { type NomIcone, icone } from './icones';
-import { ID_JOUEUR, reglerFabrication, reglerRangementAuto } from './lectures';
+import { ID_JOUEUR, reglerFabrication, reglerRangementAuto, reglerTravailAuto } from './lectures';
 import { nouer } from './mode';
 
 /** Ce que fait le personnage et ce qui l'attend : un seul dessin, pour la bulle de la carte (`carteFile.ts`) et pour « Toi », dans Aujourd'hui. */
@@ -111,10 +111,11 @@ export function dessinerFile(f: FileJoueur, vue: VueFile, o: GestesFile): { tete
       pli('suite', 'Ensuite', suite.length ? String(suite.length) : 'Rien'),
       ...(!vue.plis.suite ? [] : suite.length ? suite.flatMap(ligne) : [h('p', 'vide-bulle', 'Aucun ordre pour le moment')]),
       ...(f.range === undefined ? [] : [
-        pli('seul', 'De lui-même', [f.range && 'Range', f.fabrique && 'Fabrique'].filter(Boolean).join(', ') || 'Rien'),
+        pli('seul', 'De lui-même', [f.range && 'Range', f.fabrique && 'Fabrique', f.travaille && 'Travaille'].filter(Boolean).join(', ') || 'Rien'),
         ...(vue.plis.seul ? [h('div', 'bascules-bulle',
           bascule('ranger-seul', 'Ranger ce qui traîne', f.range, (e) => reglerRangementAuto(e, !f.range), f.range ? 'Il ne rangera plus de lui-même.' : 'Il rangera ce qui traîne.'),
-          bascule('fabriquer-seul', 'Fabriquer ce qui manque', !!f.fabrique, (e) => reglerFabrication(e, ID_JOUEUR, !f.fabrique), f.fabrique ? 'Il ne fabriquera plus de lui-même.' : 'Il fabriquera ce qui manque.'))] : []),
+          bascule('fabriquer-seul', 'Fabriquer ce qui manque', !!f.fabrique, (e) => reglerFabrication(e, ID_JOUEUR, !f.fabrique), f.fabrique ? 'Il ne fabriquera plus de lui-même.' : 'Il fabriquera ce qui manque.'),
+          bascule('travailler-seul', 'Prendre le travail qui attend', !!f.travaille, (e) => reglerTravailAuto(e, !f.travaille), f.travaille ? 'Il attendra tes ordres.' : 'Il prendra le travail qui attend.'))] : []),
       ]),
     ],
   };
