@@ -4,14 +4,14 @@ import { avecSim, batiTout, batirPiece, donner, engager } from '../../src/jeu/ba
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
-import { cloture, degage, detacher, encombre, placeDeBete, rangerLesBetes } from '../../src/simulation/attelage';
+import { cloture, degage, detacher, encombre, placeDeBete, rangerLesBetes, trainer } from '../../src/simulation/attelage';
 import { chercherChemin } from '../../src/simulation/chemin';
 import { marcher } from '../../src/simulation/familles';
 import { rejoindre } from '../../src/simulation/gens';
 import { planifier } from '../../src/simulation/promenade';
 import { rejoindreEnVisite } from '../../src/simulation/visites';
 import { avecPortails } from '../../src/modele/portails';
-import { coutCase, coutEn, grilleDe, voieLibre } from '../../src/simulation/grille';
+import { caseLibre, coutCase, coutEn, grilleDe, voieLibre } from '../../src/simulation/grille';
 import { MARCHE } from '../../src/simulation/donnees/travaux';
 import { PLACE, TRAIN } from '../../src/simulation/donnees/attelage';
 import { fermer, mettre, ouvrir } from '../../src/simulation/monde';
@@ -395,6 +395,42 @@ describe('l’âne et les tas', () => {
       }
       expect(charges).toBeGreaterThan(20);
       expect(derriere).toBe(0);
+    });
+    it('arrêtée contre une réserve, tous les tas devant le portail : elle sort avec lui, elle ne l’attend pas dedans', () => {
+      // Tous les tas entre 1,3 et 4,3 m devant l'ouverture.
+      const { e, dedans } = enclos(2, 'portail', Array.from({ length: 15 }, (_, i) => [16.3 + (i % 3) * 1.5, 13.9 + Math.floor(i / 3) * 1.3] as const));
+      const g = grilleDe(e);
+      const { o } = domaine({ graine: 2 });
+      const but = { x: o.x + 17.5, y: o.y + 16.5, portee: 0.8 };
+      const { id } = e.simulation!.attelage!.betes[0]!;
+      let essais = 0;
+      for (const reserve of e.exterieurs.filter((x) => x.type === 'bucher')) for (const [dx, dy] of [[0.5, 0], [-0.5, 0], [0, 0.5], [0, -0.5], [0.9, 0]] as const) {
+        const la = { x: reserve.x + dx, y: reserve.y + dy };
+        // Une case où l'on ne marche pas : le bord de la réserve.
+        const lui = coutEn(g, la) ? null : caseLibre(g, { x: la.x + 1.4, y: la.y - 0.6 }, 2);
+        const chemin = lui && chercherChemin(g, lui, but, () => true, 0, { presse: true }).points;
+        if (!chemin) continue;
+        essais++;
+        const m = ouvrir(avecSim(e, { attelage: { ...e.simulation!.attelage!, betes: e.simulation!.attelage!.betes.map((b) => ({ ...b, ...la, angle: 0, meneur: 'joueur' })) } }));
+        let p = { ...m.sim.personnes[0]!, ...lui, chemin, mene: { bete: id, avec: 'bat' as const } } as S.Personne;
+        // Il marche d'un demi-mètre par minute jusqu'aux tas, puis y reste une heure à charger.
+        for (let i = 0; i < 160; i++) {
+          const avant = p;
+          let [reste, ici, ch] = [0.46, { x: p.x, y: p.y }, [...p.chemin]];
+          while (reste > 0 && ch.length) {
+            const n = Math.hypot(ch[0]!.x - ici.x, ch[0]!.y - ici.y);
+            const t = Math.min(1, reste / Math.max(n, 1e-9));
+            ici = { x: ici.x + (ch[0]!.x - ici.x) * t, y: ici.y + (ch[0]!.y - ici.y) * t };
+            reste -= n;
+            if (t === 1) ch = ch.slice(1);
+          }
+          p = { ...p, ...ici, chemin: ch };
+          trainer(m, p, avant);
+        }
+        expect(p.chemin).toEqual([]);
+        expect(dedans(m.sim.attelage!.betes[0]!), `bûcher ${reserve.id}, ${dx},${dy}`).toBe(false);
+      }
+      expect(essais).toBeGreaterThan(4);
     });
     it.each([2, 7])('une trouée de deux mètres : ce n’est plus une cour fermée, elle reste dehors, toujours (pays %i)', (graine) => {
       const r = vivre(graine, 'trouee');

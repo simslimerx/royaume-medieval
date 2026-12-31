@@ -909,7 +909,10 @@ const casesCloses = memoire<Map<number, boolean>>();
  */
 export function cloture(m: Monde, p: Vec): boolean {
   const g = grille(m);
-  const [x, y] = [Math.floor(p.x), Math.floor(p.y)];
+  // Contre une réserve, sa case n'est pas du sol où l'on marche : celle d'à côté répond pour elle.
+  const la = coutEn(g, p) ? { x: Math.floor(p.x), y: Math.floor(p.y) } : caseVisible(g, p, 2);
+  if (!la) return false;
+  const { x, y } = la;
   // Un pont est un passage, comme un portail ou un gué ; la glace aussi : la réponse est la même été comme hiver. Un canal étroit, lui, s'enjambe : il ne ferme rien.
   const index = indexTerre(m.etat, g.carte);
   const surLEau = (u1: number, v: number): boolean => eauIci(index, g.carte, v * g.cote + u1) && Math.abs(coutCase(g, u1, v) - MARCHE_TERRE.enjambe) > 0.01;
