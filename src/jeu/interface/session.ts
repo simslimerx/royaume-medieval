@@ -773,12 +773,12 @@ export class Session implements EcouteurGestes {
     if (this.surLaCarte && this.visite && !this.dictee.enCours && !this.familles.trace) this.changerOutil('agir');
     else this.ouvrir(null);
   }
-  /** Montre la chose choisie au-dessus du tiroir ; appelé quand la place des barres et du tiroir est connue. */
-  montrerSelection(): void {
+  /** Montre la chose choisie au-dessus du tiroir ; appelé quand la place des barres et du tiroir est connue. `haut` : ce que des messages cachent (px). */
+  montrerSelection(haut = 0): void {
     const maison = this.voitLeToit ? maisonDeCible(this.partie.etat, this.selection.cible) : null;
     const chose = this.recolte.contours().flat();
     const b = chose.length ? boite(chose) : this.boiteDe(maison ? { genre: 'maison', maisonId: maison } : this.selection.cible);
-    if (b) this.camera.montrer(b);
+    if (b) this.camera.montrer(b, haut);
   }
 
   /** Ce qui n'attend pas (boire, rentrer, poser un foyer, répondre à une annonce) passe toujours : un tracé pas encore bâti s'en va d'abord, et on le dit après la réponse. */

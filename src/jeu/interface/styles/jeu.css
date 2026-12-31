@@ -6,6 +6,7 @@
 @import './clavier.css';
 @import './carte.css';
 @import './cartes.css';
+@import './atelier.css';
 @import './bureau.css';
 
 /* Le jour et la nuit du jeu se fondent doucement dans l'interface. */
