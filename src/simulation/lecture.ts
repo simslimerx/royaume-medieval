@@ -1,6 +1,7 @@
 import type { PlanMaison } from '../modele/plan';
 import { etatDebout, maisonDebout } from './agrandir';
-import { attendSonLait } from './fours';
+import { lieuFerme } from './atteindre';
+import { attendSaVendange, attendSonLait } from './fours';
 import type { IdRessource } from '../donnees/ressources';
 import { MOBILIER } from '../donnees/mobilier';
 import { AVEC_ARTICLE, RESERVES_ARTICLE } from './donnees/ressources';
@@ -17,6 +18,7 @@ import { nomDuChamp } from './cultures';
 import { feuDeCuisine, rationsPretes } from './cuisine';
 import { estArrose } from './eau';
 import { GRAINS } from './garde-manger';
+import { rangAuRepos } from './treilles';
 import { type Feu, avancee, feuxDe } from './gens';
 import { grilleDe } from './grille';
 import { MINUTES_JOUR, type Monde, RIEN, changer, entrees, froideur, heureDeRepos, ouvrir, quantite, total, vue, parEtat, sourceDe } from './monde';
@@ -34,7 +36,7 @@ import { deLaCle } from './entrepots';
 import { estPorteur, partitif, rangerAuRepos } from './ramassage';
 import type { Personne as Apparence } from '../rendu/personnages/apparence';
 import type { OptionsPersonne } from '../rendu/personnages/dessin';
-import { type Signe, apparence, couche, croiser, devantSoi, franchit, gesteDeTache, optionsDe, poseDe, regard, remettreLettre, seauDe, signeDe } from './dessin';
+import { type Signe, apparence, couche, croiser, devantSoi, franchit, gesteDeTache, optionsDe, porteSurLui, poseDe, regard, remettreLettre, seauDe, signeDe } from './dessin';
 import { auPresDe, enAttente, entend } from './ordres';
 import { HALTE_TOUCHER } from './donnees/vocations';
 import { ID_JOUEUR } from './donnees/depart';
@@ -275,7 +277,7 @@ const gensDuPays = (etat: EtatJeu): readonly Gens[] => {
     return {
       id: p.id, nom: p.nom, statut: p.statut, vocation: p.vocation, ordres: p.ordres, consignes: p.consignes, enAttente: enAttente(p), aPortee: p.statut !== 'libre' && entend(m, p, ID_JOUEUR), x: ou.x, y: ou.y, angle: monte?.angle ?? angle, pose, porte: p.porte, phrase: chantier && chantier.role !== 'base' ? majuscule(ROLES_CHANTIER[chantier.role]) : haut ? 'Redescend' : phraseAuBat(m, p) ?? phraseDeBete(m, p) ?? (rentreManger(m, p) && !p.voyage ? 'Rentre manger, de loin' : null) ?? phraseDe(m, p, t, !!m.sim.seulement, !v.reste.length, p.vie !== undefined && petitAide(m, p)),
       ...(chantier && { poste: { role: chantier.role, geste: geste ?? 'marcher', fait: ROLES_CHANTIER[chantier.role] } }), ...(equipe?.geste && { poste: { role: equipe.poste.role, geste: equipe.geste, fait: t ? TRAVAUX[t.genre].fait : '' } }), ...(haut && { perche: haut.t < 1 ? 'echelle' as const : haut.ou, hauteur: haut.h * haut.t }),
-      ...(haut ? { lieu: 'dehors' as const } : lieuDe(etat, ou)), ...(p.passage !== undefined && { passage: p.passage }), personne: apparence(p, m.sim.pas, enNoces(m.sim, p.id), m.sim.lignee?.couleurs && TEINTES[m.sim.lignee.couleurs.a].teinte), dessin: face ? remettreLettre(etat, m, p, messager!, ou, angle) : { ...optionsDe(etat, m, p, poseDe(p, t?.genre, enMarche, froid, t?.genre === 'batir' ? m.sim.chantiers.find((c) => c.id === t.cle.slice(2)) : undefined, passage, geste), ou, angle, enMarche ? v.metres : -1, passage, objet, haut && haut.t < 1 ? haut.t : undefined), ...(outil && { qualiteOutil: outil.qualite }), ...(t?.chevalet && a.etape === 'faire' && { auChevalet: true }), ...(monte && !face && { pose: monte.pose, ...(monte.angle !== undefined && { angle: monte.angle }), ...(monte.phase !== undefined && { phase: monte.phase }) }), ...(p.mene && p.mene.avec !== 'araire' && { objetPorte: null }) },
+      ...(haut ? { lieu: 'dehors' as const } : lieuDe(etat, ou)), ...(p.passage !== undefined && { passage: p.passage }), personne: apparence(p, m.sim.pas, enNoces(m.sim, p.id), m.sim.lignee?.couleurs && TEINTES[m.sim.lignee.couleurs.a].teinte, porteSurLui(m.sim, p.id)), dessin: face ? remettreLettre(etat, m, p, messager!, ou, angle) : { ...optionsDe(etat, m, p, poseDe(p, t?.genre, enMarche, froid, t?.genre === 'batir' ? m.sim.chantiers.find((c) => c.id === t.cle.slice(2)) : undefined, passage, geste), ou, angle, enMarche ? v.metres : -1, passage, objet, haut && haut.t < 1 ? haut.t : undefined), ...(outil && { qualiteOutil: outil.qualite }), ...(t?.chevalet && a.etape === 'faire' && { auChevalet: true }), ...(monte && !face && { pose: monte.pose, ...(monte.angle !== undefined && { angle: monte.angle }), ...(monte.phase !== undefined && { phase: monte.phase }) }), ...(p.mene && p.mene.avec !== 'araire' && { objetPorte: null }) },
       metier: p.etal ? 'Marchand' : p.visite ? 'Messager' : m.sim.cuisine?.cuisiniers[p.id] !== undefined ? metierDit({ ...p, vocation: 'cuisinier' }) : metierDit(p), ...(p.venue && { venue: p.venue.etape }), ...(p.etal && { etal: p.etal.etape, ...(p.etal.etape === 'tenir' && p.etal.halte && (p.etal.reduite ? { halteReduite: p.etal.halte } : { halte: p.etal.halte })) }), ...(p.contrat && { contrat: { salaire: p.contrat.salaire, payes: p.contrat.salaire ? Math.floor((p.contrat.payeJusqua - m.sim.pas) / MINUTES_JOUR) : 0, ...(p.contrat.plainte && { plainte: phrasePlainte(m, p)! }) } }),
       ...(lit?.abri !== undefined && { abri: lit.abri }), ...(p.etage !== undefined && { etage: p.etage }), ...(signe && { signe }), ...(t && { travail: t.genre }), ...(outil && { outil }), ...(a.meubleId !== undefined && a.etape === 'faire' && { meubleId: a.meubleId }), ...((f) => f && a.etape === 'faire' && { meubleId: f.slice(2) })(feuDeCuisine(m, a.cle)),
     };
@@ -632,7 +634,7 @@ export function joursDeNourriture(etat: EtatJeu): number {
   return n ? (rationsDe(inventaire(etat), aDuFeu(etat)) + rationsPretes(etat.simulation)) / n : 0;
 }
 /** Y a-t-il quelque chose à faire pour quelqu'un, tout de suite ? */
-export const aDuTravail = (m: Monde): boolean => m.sim.personnes.some((p) => p.activite.cle !== undefined || p.ordres.length > 0 || p.consignes.length > 0 || (choisirTravail(m, p) ?? rangerAuRepos(m, p)) !== null);
+export const aDuTravail = (m: Monde): boolean => m.sim.personnes.some((p) => p.activite.cle !== undefined || p.ordres.length > 0 || p.consignes.length > 0 || (choisirTravail(m, p) ?? rangerAuRepos(m, p) ?? rangAuRepos(m, p)) !== null);
 /** Travaux arrêtés, avec leur raison. */
 export const bloques = (m: Monde): { travail: Travail; raison: string }[] => {
   /** Quelqu'un va déjà en rapporter : une tâche en donnera. */
@@ -652,7 +654,8 @@ export const bloques = (m: Monde): { travail: Travail; raison: string }[] => {
       const manque = entrees(materiauxAttendus(m.etat, c)).filter(([r, q]) => quantite(c.apporte, r) < q - 1e-6);
       if (manque.every(([r]) => enRoute(r))) return [];
     }
-    if (attendSonLait(m, travail.cle)) return [];
+    // Enfermé, il n'attend pas seulement : l'alerte dit ce qui le ferme.
+    if ((attendSonLait(m, travail.cle) || (!travail.transport && attendSaVendange(m, travail.cle))) && !lieuFerme(m, travail)) return [];
     const raison = raisonBlocage(m, travail);
     return raison ? [{ travail, raison }] : [];
   });

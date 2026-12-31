@@ -19,6 +19,7 @@ import { COLLETS } from '../../src/simulation/donnees/peche';
 import { EQUIPEMENT_PUITS, OUTRE } from '../../src/simulation/donnees/soif';
 import { GLANAGE } from '../../src/simulation/donnees/travaux';
 import { ouvrir } from '../../src/simulation/monde';
+import { FICHES_GIBIER } from '../../src/simulation/donnees/chasse';
 import { seGate } from '../../src/simulation/rangement';
 import { niveauObjet, visibleAuNiveau } from '../../src/simulation/richesse';
 import { relireRichesse } from '../../src/simulation/richesse-etat';
@@ -36,8 +37,12 @@ describe('tout ce que demande le chapitre 4 se trouve quelque part', () => {
     ...ids(PRODUITES_ICI), ...Object.values(RUCHES).flatMap((x) => ids(x.main)),
     // Le lin à filer : la moisson du lin, une fois un métier à tisser bâti.
     'lin',
+    // Chapitre 6 : les rangs de vigne (`treilles.ts`).
+    'raisin',
     // Le chapitre 5 : la teinture du marchand, et les filons de marbre d'un massif de calcaire, qui sortent en blocs (`gisementEn`).
     'teinture', 'marbre',
+    // La chasse : les fourrures n'ont pas d'autre source.
+    ...Object.values(FICHES_GIBIER).flatMap((g) => ids(g.donne)),
     ...Object.values(RECETTES_FOUR).map((r) => r.produit.ressource), ...ids(PIERRES), ...FILONS_MINE.map((f) => f.ressource), ...Object.values(BELLE_PIERRE.massifs),
   ]);
   const recettes: [string, Contenu][] = [

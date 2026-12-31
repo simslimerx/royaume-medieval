@@ -84,7 +84,7 @@ const SORTES: readonly Sorte[] = [
   { dit: 'famille_part', titre: (n) => `${n} familles vont partir`, sous: (j) => `La première dans ${j}`, vers: 'Familles' },
   { dit: 'famille_aide', titre: (n) => `${n} familles n’ont presque plus rien`, sous: 'Il leur manque du pain', vers: 'Familles' },
   { dit: 'famille_partie', titre: (n) => `${n} familles sont parties`, sous: 'Vois leurs maisons', vers: 'Familles' },
-  { dit: 'outil', titre: (n) => `${n} outils manquent ou vont casser`, sous: 'Taille-les en bois en attendant', vers: 'Outils' },
+  { dit: 'outil', titre: (n) => `${n} outils manquent ou vont casser`, sous: 'Taille-les en bois en attendant', vers: 'Équipement' },
   betes('betes_malades', (n) => `Des bêtes malades dans ${n} enclos`), betes('betes_faim', (n) => `Des bêtes ont faim dans ${n} enclos`), betes('betes_faibles', (n) => `Des bêtes affaiblies dans ${n} enclos`),
   betes('renard', (n) => `Un renard rôde autour de ${n} enclos`, 'Il faut un poulailler, ou un chien'), betes('enclos_ouvert', (n) => `La clôture de ${n} enclos est ouverte`), betes('enclos_sans_portail', (n) => `${n} enclos n’ont plus de portail`),
   betes('laine', (n) => `De la laine à tondre dans ${n} enclos`), betes('lait', (n) => `Du lait à traire dans ${n} enclos`), betes('oeufs', (n) => `Des œufs à ramasser dans ${n} enclos`), betes('betes_froid', (n) => `Des bêtes dorment au froid dans ${n} enclos`), betes('betes_etable', (n) => `Des bêtes sans étable dans ${n} enclos`, 'Avant l’hiver'), betes('betes_hiver', (n) => `${n} enclos n’ont pas de quoi passer l’hiver`),
@@ -161,6 +161,7 @@ const REMEDES: Readonly<Record<string, string>> = { 'tes toits vieillissent': 'r
 /** Sorte d'alerte → sa phrase en court. Rien trouvé : la phrase entière. */
 const COURTES: Readonly<Record<string, (t: string) => string | undefined>> = {
   lettre: () => 'Une lettre t’attend',
+  tenue: (t) => /^(Les gens regardent maintenant ton habit\. Le tien est offert) : /.exec(t)?.[1],
   marchand: (t) => /^(Le marchand est là jusqu’à \d+ h) : /.exec(t)?.[1],
   couleurs: () => 'Choisis tes couleurs',
   famille_bras: (t) => { const x = /^Les (.+) ont trop d’ouvrage\. « Nous prêterais-tu (.+) (\d+) jours \? Nous te donnerions (\d+) pièces/.exec(t); return x ? `Les ${x[1]} veulent ${x[2]} ${x[3]} jours, pour ${x[4]} pièces` : undefined; },
@@ -179,5 +180,6 @@ export const onTAttend = (aSavoir: readonly Manque[]): LigneDuJour[] => aSavoir.
   if (pareilles) return pareilles;
   const [sorte] = m.id.split(':');
   const court = COURTES[sorte!]?.(plat(m.phrase));
+  if (sorte === 'tenue') return [{ alerte: m, phrase: court ? { court, entier: m.phrase } : m.phrase, geste: 'alerte', vers: 'Équipement', bouton: 'Voir' }];
   return [{ alerte: m, phrase: court ? { court, entier: m.phrase } : m.phrase, geste: 'alerte', bouton: MOTS[sorte!] ?? 'Voir' }];
 });

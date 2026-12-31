@@ -6,7 +6,7 @@ import { OUVERTURES } from '../../src/donnees/ouvertures';
 import { METIERS } from '../../src/donnees/metiers';
 import {
   COPRODUCTIONS, EN_ATTENTE, OUVERTURES_PAR_DEFAUT, OUVRIERS_HABITUELS, RECETTES_EXTERIEUR, RECETTES_FINITIONS, RECETTES_GARNITURES, RECETTES_GARNITURES_ROYALES, RECETTES_MEUBLES, RECETTES_MURS, RECETTES_OUVERTURES,
-  RECETTES_SOLS, RECETTES_TOITS, SORTES_BIJOUX, TAUX_DEMOLITION, TRANSFORMATIONS, type Recette,
+  BIJOUX, IDS_BIJOUX, RECETTES_SOLS, RECETTES_TOITS, TAUX_DEMOLITION, TRANSFORMATIONS, type Recette,
 } from '../../src/donnees/recettes';
 import { RESSOURCES, type FicheRessource } from '../../src/donnees/ressources';
 import { recetteExterieur, recetteMeuble } from '../../src/economie';
@@ -23,7 +23,7 @@ const produites = [...Object.keys(TRANSFORMATIONS), ...Object.values(COPRODUCTIO
 const recettes: [string, Recette][] = [
   ...Object.entries(TRANSFORMATIONS),
   ...Object.entries(COPRODUCTIONS),
-  ...Object.entries(SORTES_BIJOUX),
+  ...Object.entries(BIJOUX),
   ...Object.entries(RECETTES_MEUBLES),
   ...Object.entries(EN_ATTENTE.meubles),
   ...Object.entries(RECETTES_FINITIONS),
@@ -38,7 +38,7 @@ const recettes: [string, Recette][] = [
 
 describe('les ressources', () => {
   it('suivent la liste du cahier des charges, groupe par groupe', () => {
-    expect(ressources).toHaveLength(79);
+    expect(ressources).toHaveLength(104);
     expect(groupe('primaire')).toEqual([
       'bois', 'pierre', 'argile', 'sable', 'charbon', 'fer', 'cuivre', 'argent', 'or', 'marbre', 'lapis_lazuli', 'emeraude', 'diamant', 'ble', 'riz', 'legumes',
       'fruits', 'laine', 'lait', 'poisson', 'peaux', 'fourrage', 'graines_plants', 'paille', 'osier', 'plomb', 'etain', 'ardoise', 'gres', 'calcaire', 'teinture', 'plumes', 'oeufs', 'sel',
@@ -46,12 +46,14 @@ describe('les ressources', () => {
       'minerai_fer', 'minerai_cuivre', 'minerai_etain', 'minerai_plomb', 'minerai_argent', 'minerai_or', 'lapis_brut', 'emeraude_brute', 'diamant_brut', 'charbon_bois',
       // Chapitre 5 : leur place est prête.
       'fil', 'lin', 'fourrures',
+      // Chapitre 6 : ce que donne la vigne.
+      'raisin',
     ]);
     expect(groupe('importee')).toEqual(['bois_precieux']);
     expect(groupe('construction')).toEqual(['planches', 'briques', 'tuiles', 'verre', 'pierre_taillee', 'marbre_poli', 'clous', 'chaux', 'bronze', 'acier']);
     expect(groupe('nourriture')).toEqual(['farine', 'pain', 'fromage', 'biere', 'vin', 'viande', 'poisson_fume', 'legumes_serre', 'miel']);
-    expect(groupe('bien')).toEqual(['outils', 'tissu', 'vetements', 'cuir', 'tapis', 'meubles', 'poterie', 'bougies', 'livres', 'bijoux', 'suif', 'cire']);
-    expect(Object.fromEntries(['primaire', 'importee', 'construction', 'nourriture', 'bien'].map((g) => [g, groupe(g).length]))).toEqual({ primaire: 47, importee: 1, construction: 10, nourriture: 9, bien: 12 });
+    expect(groupe('bien')).toEqual(['outils', 'tissu', 'vetements', 'habits_paysan', 'habits_chauds', 'habits_metier', 'beaux_habits', 'habits_noblesse', 'habits_cour', 'manteaux', 'capuchons', 'chapeaux', 'chaperons', 'cuir', 'tapis', 'meubles', 'poterie', 'bouteilles', 'bougies', 'livres', ...IDS_BIJOUX, 'suif', 'cire']);
+    expect(Object.fromEntries(['primaire', 'importee', 'construction', 'nourriture', 'bien'].map((g) => [g, groupe(g).length]))).toEqual({ primaire: 48, importee: 1, construction: 10, nourriture: 9, bien: 36 });
   });
 
   it('sont exactement huit au départ : les quatre premières, et de quoi faire chaume, torchis, paniers et jardin', () => {
@@ -82,19 +84,21 @@ describe('les ressources', () => {
 
   it('servent toutes à quelque chose, sauf ce qui se mange, se porte ou se vend tel quel', () => {
     const utiles = new Set(recettes.flatMap(([, r]) => ids(r.materiaux) as string[]));
-    const finales = [...groupe('nourriture'), 'riz', 'legumes', 'oeufs', 'outils', 'vetements', 'meubles', 'livres', 'bijoux', 'fil', 'lin'];
+    const finales = [...groupe('nourriture'), 'riz', 'legumes', 'fruits', 'oeufs', 'outils', 'vetements', 'habits_paysan', 'habits_chauds', 'habits_metier', 'beaux_habits', 'habits_noblesse', 'habits_cour', 'manteaux', 'capuchons', 'chapeaux', 'chaperons', 'meubles', 'livres', ...IDS_BIJOUX, 'fil', 'lin',
+      // Chapitre 6 : les bouteilles se vendent, c'est tout.
+      'bouteilles'];
     // Les minerais, les pierres brutes et le charbon de bois vont aux fours, dont les recettes ont leur table à part.
     const auFour = new Set(Object.values(RECETTES_FOUR).flatMap((r) => Object.keys(r.materiaux)).concat(Object.values(PIERRES).map((p) => p.brute), 'charbon_bois'));
     // Le fil se vend ; le lin à filer se tisse au métier, dont la recette a sa table à part (chapitre 5, partie A).
     expect(ressources.filter((r) => !utiles.has(r.id) && !auFour.has(r.id) && !finales.includes(r.id)).map((r) => r.id)).toEqual([]);
     // Plus aucune n'attend : toutes se trouvent ou se font.
     expect(ressources.filter((r) => r.attend).map((r) => r.id)).toEqual([]);
-    expect(Object.keys(SORTES_BIJOUX)).toEqual(['lapis_lazuli', 'emeraude', 'diamant']);
+    expect(IDS_BIJOUX).toHaveLength(14);
   });
 
   it('ont toutes un nom et une unité lisibles', () => {
     for (const r of ressources) for (const t of [r.nom, r.unite, ...r.compte]) expect(t.trim(), r.id).toBeTruthy();
-    expect(new Set(ressources.map((r) => r.nom)).size).toBe(79);
+    expect(new Set(ressources.map((r) => r.nom)).size).toBe(104);
   });
 });
 
@@ -141,7 +145,7 @@ describe('les recettes', () => {
   it('ne débloquent jamais un produit avant ses ingrédients', () => {
     for (const [id, t] of Object.entries(TRANSFORMATIONS)) expect(RESSOURCES[id as 'planches'].niveau, id).toBeGreaterThanOrEqual(niveauRequis(t.materiaux));
     for (const [nom, c] of Object.entries(COPRODUCTIONS)) for (const p of Object.keys(c.produits)) expect(RESSOURCES[p as 'planches'].niveau, `${nom} : ${p}`).toBeGreaterThanOrEqual(niveauRequis(c.materiaux));
-    for (const f of Object.values(SORTES_BIJOUX)) expect(f.niveau, f.nom).toBeGreaterThanOrEqual(niveauRequis(f.materiaux));
+    for (const f of Object.values(BIJOUX)) expect(f.niveau, f.nom).toBeGreaterThanOrEqual(niveauRequis(f.materiaux));
     // Un produit ne se débloque pas avant le plus modeste des objets qui le fabriquent.
     for (const [id, t] of Object.entries(TRANSFORMATIONS)) if (t.objets) {
       expect(RESSOURCES[id as 'planches'].niveau, id).toBeGreaterThanOrEqual(Math.min(...t.objets.map((o) => exterieurs.find((e) => e.id === o)!.niveau)));
@@ -156,7 +160,7 @@ describe('les recettes', () => {
     const contient = (produit: keyof typeof TRANSFORMATIONS, ...entrees: string[]): void => expect(ids(TRANSFORMATIONS[produit].materiaux), produit).toEqual(expect.arrayContaining(entrees));
     contient('farine', 'ble');
     contient('pain', 'farine');
-    contient('vin', 'fruits');
+    contient('vin', 'raisin');
     contient('planches', 'bois');
     contient('meubles', 'planches');
     contient('clous', 'fer', 'charbon');
@@ -164,12 +168,14 @@ describe('les recettes', () => {
     contient('verre', 'sable', 'charbon');
     contient('tissu', 'laine');
     contient('vetements', 'tissu');
+    contient('habits_chauds', 'peaux');
+    contient('beaux_habits', 'teinture');
     contient('tapis', 'tissu');
     contient('cuir', 'peaux');
     contient('livres', 'cuir');
     contient('legumes_serre', 'verre');
     contient('bijoux', 'or');
-    for (const [pierre, r] of Object.entries(SORTES_BIJOUX)) expect(Object.keys(r.materiaux)).toEqual(['or', pierre]);
+    for (const r of Object.values(BIJOUX)) for (const x of Object.keys(r.materiaux)) expect(['cuivre', 'argent', 'or', 'lapis_lazuli', 'emeraude', 'diamant']).toContain(x);
   });
 
   it('existent pour chaque fiche de meuble et d’extérieur', () => {

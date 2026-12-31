@@ -1,7 +1,8 @@
 import { de } from '../../../economie/elision';
 import { nomDePage } from './rubriques';
-import { BABILLARD, BOUQUETS, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, TRAVAUX_A_CONFIER, allerA, donnerConsignes, engager, nommerIntendant, ordonner, payer, preparerAvis, rappelerBras, reglerAutonomie, reglerFabrication, reglerSalaire, renvoyer, retirerAvis } from '../lectures';
+import { BABILLARD, BOUQUETS, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, type VuePlaces, TRAVAUX_A_CONFIER, allerA, donnerConsignes, engager, lirePlaces, nommerIntendant, ordonner, payer, preparerAvis, rappelerBras, reglerAutonomie, reglerFabrication, reglerSalaire, renvoyer, retirerAvis } from '../lectures';
 import { METIERS } from '../../../donnees/metiers';
+import type { EtatJeu } from '../../contrat';
 import { bouton, h, presser } from '../dom';
 import { icone } from '../icones';
 import { insecables } from '../mode';
@@ -10,6 +11,8 @@ import type { Habitant, VueRoyaume } from './donnees';
 import { type Candidat, type Ouvrier, type Panneau, type VueGens, direTravaux, lireGens } from './donnees-gens';
 import { iconeRoyaume } from './icones';
 import type { Outils, Rubrique, SujetGens } from './outils';
+import { aDeQuoiSHabiller, bijouxEnGage, nomCourt } from './donnees-habits';
+import { creerHabiller } from './habiller';
 import { creerQui } from './qui';
 import { QUESTION } from './standard';
 
@@ -40,6 +43,11 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
   const qui = creerQui(o);
   let vue: VueGens | null = null;
   let ecran: Ecran = { genre: 'liste' };
+  /** Ce que porte celui dont la fiche est ouverte ; null : ni habit ni bijou dans la partie. */
+  let porte: VuePlaces | null = null;
+  let lu: EtatJeu | null = null;
+  const lirePorte = (): void => { const id = std.plis.choisi(FICHE); porte = lu && id !== null && aDeQuoiSHabiller(lu) ? lirePlaces(lu, id) : null; };
+  const habiller = creerHabiller(o);
   /** L'écran demandé à l'ouverture, avant d'avoir lu qui est là. */
   let voulu: SujetGens | undefined;
   const offres = new Map<string, number>();
@@ -131,11 +139,19 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
     const cle = `salaire/${x.id}`;
     return std.bouton({ texte: 'Salaire', cle, dit: `Le salaire ${de(x.nom)}`, clair: true, ouvert: std.plis.choisi(GESTE) === cle, faire() { reglages.clear(); std.oublierQuestion(cle); std.plis.choisir(GESTE, cle); o.peindre(); } });
   };
+  /** « Habiller » : les six places dessous ; pour ton personnage, elles sont dans Équipement. */
+  const vetir = (p: Habitant): HTMLElement | null => {
+    if (porte?.id !== p.id || !o.peutAgir) return null;
+    const cle = `habiller/${p.id}`;
+    if (p.id === ID_JOUEUR) return std.bouton({ texte: 'Habiller', cle, dit: `Habiller ton personnage, dans ${nomDePage('Équipement')}`, clair: true, faire: () => o.aller('Équipement', { ecran: 'habit', id: p.id }) });
+    return std.bouton({ texte: 'Habiller', cle, dit: `Habiller ${p.nom}`, clair: true, ouvert: std.plis.choisi(GESTE) === cle, faire() { std.oublierQuestion(cle); std.plis.choisir(GESTE, cle); o.peindre(); } });
+  };
   const partir = (x: Ouvrier): ReturnType<typeof std.demanderOui> => std.demanderOui({ question: `Renvoyer ${x.nom} ?`, sous: `${majuscule(il(x))} pose ce qu’${il(x)} porte et s’en va${x.du ? `. Tu lui paies ses ${nombre(x.du)} pièces` : ''}`, sansRetour: true, empeche: !x.aPortee,
     bouton: { texte: 'Renvoyer', cle: `renvoyer/${x.id}`, dit: `Renvoyer ${x.nom}`, clair: true, faire: () => void o.agir((s) => renvoyer(s, x.id), `${x.nom} s’en va.`) } });
   const refermer = (cle: string): void => { if (std.plis.choisi(GESTE) === cle) std.plis.choisir(GESTE, cle); };
   function sousGestes(x: Ouvrier): HTMLElement | null {
     const cle = std.plis.choisi(GESTE);
+    if (cle === `habiller/${x.id}` && porte?.id === x.id) return h('div', 'sous-gestes', habiller(porte, { groupe: `places/${x.id}`, toi: false, gages: lu ? bijouxEnGage(lu) : [] }));
     if (cle === `salaire/${x.id}`) {
       const n = reglages.get(x.id) ?? x.salaire;
       return h('div', 'sous-gestes', h('div', 'paie-std', o.compteur({ cle: `regler/${x.id}`, nom: `Salaire ${de(x.nom)}`, valeur: n, min: 0, max: SALAIRE_MAX, regler: (v) => { reglages.set(x.id, v); o.peindre(); } }),
@@ -148,20 +164,22 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
     const voir = std.voir(`gens/${p.id}`, p.nom, p.ou);
     const mal = vue!.maux[p.id];
     const soin = mal ? h('p', 'manque-r', insecables(`${mal.phrase}. ${mal.conseil}`)) : null;
-    if (!x) return [soin, page.jauges(p), qui.gestes(voir)];
+    if (!x) return [soin, page.jauges(p), qui.gestes(vetir(p), voir)];
     // La question du renvoi referme le salaire.
     const renvoi = !x.proche && o.peutAgir ? partir(x) : null;
     const paie = x.du && !x.proche && o.peutAgir ? lePayer(x, 'payer') : null;
-    if (renvoi?.question.length) refermer(`salaire/${x.id}`);
+    if (renvoi?.question.length) for (const g of ['salaire', 'habiller']) refermer(`${g}/${x.id}`);
+    const habit = porte?.id === p.id ? porte.places.find((l) => l.place === 'habit')?.porte : undefined;
     const jour = x.consignes.length ? x.consignes.map((c, i) => (i ? enPhrase(direConsigne(c)) : direConsigne(c))).join(', puis ') : 'Ce qu’il y a à faire';
     return [
       soin, x.souci ? h('p', 'doux', `${p.phrase}. ${partira(x)}`) : null, page.jauges(p),
-      qui.faits([x.proche ? ['Famille', x.proche] : ['Salaire', x.salaire ? `${direSalaire(x.salaire)}. ${x.femme ? x.paie.replace(/^Payé\b/, 'Payée') : x.paie}` : direSalaire(0, x.femme)], ['Dort', x.lit ?? (x.femme ? 'Pas encore de lit à elle' : 'Pas encore de lit à lui')], x.travaille ? ['Travaille', x.travaille] : null, ['Chaque jour', `${jour}${x.attend ? `. ${majuscule(il(x))} n’a pas encore entendu` : ''}`]]),
+      qui.faits([x.proche ? ['Famille', x.proche] : ['Salaire', x.salaire ? `${direSalaire(x.salaire)}. ${x.femme ? x.paie.replace(/^Payé\b/, 'Payée') : x.paie}` : direSalaire(0, x.femme)], ['Dort', x.lit ?? (x.femme ? 'Pas encore de lit à elle' : 'Pas encore de lit à lui')], x.travaille ? ['Travaille', x.travaille] : null, ['Chaque jour', `${jour}${x.attend ? `. ${majuscule(il(x))} n’a pas encore entendu` : ''}`], porte?.id === p.id ? ['Habit', habit ? nomCourt(habit.objet).nom : 'Aucun'] : null]),
       qui.gestes(...(o.peutAgir ? [
         std.bouton({ texte: 'Travaux', cle: `travaux/${x.id}`, dit: `Les travaux ${de(x.nom)}`, clair: true, faire: () => aller({ genre: 'travaux', id: x.id, liste: [...x.consignes], autonome: x.autonome }) }),
         x.prete ? std.bouton({ texte: 'Rappeler', cle: `rappeler/${x.id}`, dit: `Rappeler ${x.nom} de chez les ${x.prete.chez}`, clair: true, faire: () => void o.agir(rappelerBras) }) : null,
         x.attend ? std.bouton({ texte: 'Dire', cle: `prevenir/${x.id}`, dit: `Aller dire ses ordres à ${x.nom}`, faire: () => void o.agir((e) => ordonner(e, ID_JOUEUR, { genre: 'prevenir', personneId: x.id }), `Ton personnage va parler à ${x.nom}.`) }) : null,
         ...(x.proche ? [] : [paie?.bouton ?? pousser(x), renvoi!.bouton]),
+        vetir(p),
       ] : []), voir),
       renvoi?.question.length ? h('div', 'sous-gestes', ...renvoi.question, tropLoin(x)) : paie?.question.length ? h('div', 'sous-gestes', ...paie.question) : o.peutAgir ? sousGestes(x) : null,
     ];
@@ -298,7 +316,9 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
         if (genre === 'avis') ecran = { genre, id, travaux: null, permanent: false, priorite: 2, bras: 1 };
         else if (x && genre === 'travaux') ecran = { genre, id, liste: [...x.consignes], autonome: x.autonome };
       }
-      return vue;
+      lu = etat;
+      lirePorte();
+      return [vue, porte];
     },
     presse(etat) {
       const v = lireGens(etat);
@@ -306,6 +326,8 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
     },
     corps() {
       if (!vue) return h('div');
+      // Une fiche s'ouvre entre deux lectures.
+      lirePorte();
       const e = ecran;
       if (e.genre === 'avis') {
         const p = vue.panneaux.find((x) => x.id === e.id);

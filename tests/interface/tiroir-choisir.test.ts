@@ -35,13 +35,17 @@ describe('choisir une matière', () => {
     const { quoi } = laCase(t, 'Mur');
     const l = modelesDe(t.s, quoi);
     const pierre = l.find((m) => m.entree!.id.startsWith('pierre'))!;
-    expect([pierre.dispo.mot, motDe(quoi, pierre)]).toEqual(['Maçon', 'Tracer']);
+    // Ce pays n'a pas de calcaire : cela passe avant le métier. Avec de la chaux en réserve, c'est le maçon qui manque.
+    const e = neuf(49, 8);
+    const avec = telephone(avecSim(e, { stocks: e.simulation!.stocks.map((x) => ({ ...x, contenu: { ...x.contenu, chaux: 9 } })) }));
+    expect([pierre.dispo.mot, motDe(quoi, pierre)]).toEqual(['Pas de calcaire ici', 'Tracer']);
+    expect(modelesDe(avec.s, quoi).find((m) => m.cle === pierre.cle)!.dispo.mot).toBe('Maçon');
     expect(detailDe(t.s, quoi, l.find((m) => m.entree!.id === 'colombages')!)).toMatchObject({ temps: 'Prix pour un mètre', lignes: expect.arrayContaining([expect.objectContaining({ ressource: 'bois' })]) });
     const dit = vi.spyOn(t.s, 'avis');
     t.s.ouvrirCase(laCase(t, 'Mur'));
     t.choisir(pierre.cle);
     expect(t.s.materiaux.mur).toMatch(/^pierre/);
-    expect(dit.mock.calls.map((x) => x[0]).join()).toMatch(/maçon/);
+    expect(dit.mock.calls.map((x) => x[0]).join()).toMatch(/pas de calcaire : pas de chaux ici/);
   });
   it('la liste s’ouvre sur ce que porte la caravane', () => {
     const t = telephone(neuf(49));

@@ -88,7 +88,7 @@ const CYCLE_VIGNE: Cycle = { ...CADUC, densite: [0.7, 1, 0.8, 0] };
 /** Grains d'une grappe : rangée large contre la feuille, puis de moins en moins. */
 const GRAPPE = [[0, -1.5], [0, 0], [0, 1.5], [1.4, -0.8], [1.4, 0.8], [2.8, 0]] as const;
 
-export const rangVigne: DessinTrace = ({ fiche, trace, graine, modele, ferme }): ObjetScene[] => {
+export const rangVigne: DessinTrace = ({ fiche, trace, graine, modele, ferme, vendange }): ObjetScene[] => {
   const alea = creerAlea(graine + modele * 97);
   const W = fiche.largeur;
   const H = fiche.hauteur;
@@ -140,7 +140,7 @@ export const rangVigne: DessinTrace = ({ fiche, trace, graine, modele, ferme }):
         const general = etatDe(env);
         const etat = general && etatPropre(general, graine);
         const part = etat ? fondre(etat, CYCLE_VIGNE.densite) : 1;
-        const raisins = etat ? fondre(etat, [0, 1, 0.45, 0]) : 1;
+        const raisins = vendange ? 0 : etat ? fondre(etat, [0, 1, 1, 0]) : 1;
         const t = teintesDuMoment(teintes, env, graine, CYCLE_VIGNE);
         const encre = assombrir(t.creux, 0.6);
         ctx.save();
@@ -158,7 +158,7 @@ export const rangVigne: DessinTrace = ({ fiche, trace, graine, modele, ferme }):
         feuilles.forEach((q, i) => {
           if (i === moitie) {
             for (const [k, g] of grappes.entries()) {
-              const s = etat ? pousse(raisins, hacher(k, graine, 827)) : 1;
+              const s = etat || vendange ? pousse(raisins, hacher(k, graine, 827)) : 1;
               if (s > 0.1) for (const p of g.grains) fruit(ctx, p.x, p.y, W * 0.045 * s, g.c, L);
             }
           }

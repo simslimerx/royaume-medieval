@@ -1,9 +1,10 @@
 import { hacher } from '../alea';
-import type { Env, Vec } from '../contrat';
+import type { Env, Lumiere, Vec } from '../contrat';
 import { contourEncre, remplir, tracer } from '../encre';
 import { contourFeuillu, courbe, ovale, polygoneRegulier, rectangle, rectangleArrondi } from '../formes';
 import { type Ctx, filet, latte, moellon } from '../meubles/outils';
-import { fruit } from '../meubles/vaisselle';
+import { braises } from '../meubles/feux';
+import { fruit, panier } from '../meubles/vaisselle';
 import { PALETTE, alpha, assombrir, eclaircir, varierDe } from '../palette';
 import { dallesIrregulieres, terreBattue } from '../textures';
 import { ombreContact, ombreInterne, ombreSuspendue, ombreVolume, versLumiere } from '../volume';
@@ -15,6 +16,8 @@ import type { DemandePose, DessinPose } from './registre';
  * Serres : on voit d'en haut les plates-bandes à travers les vitres. Le faîte suit x, la porte est au
  * milieu du bord y positif.
  */
+
+const P = (x: number, y: number): Vec => ({ x, y });
 
 // ---------------------------------------------------------------- Plantations
 
@@ -44,18 +47,42 @@ const CULTURES = [
   (ctx: Ctx, x: number, y: number, r: number, g: number): void => pied(ctx, x, y, r, '#7aa84a', '#7a3b78', g),
 ];
 
+/** Ce qui pousse sous cette serre. `taille` 0..1 : 0, la terre nue ; `herbes` : rien que des aromates. Sans `atelier` (catalogue, mode Atelier), le jardin fourni de toujours. */
+interface Pousse { taille: number; herbes: boolean }
+const pousseDe = (d: DemandePose): Pousse => ({ taille: d.atelier === 'vide' || d.atelier === 'charger' ? 0 : d.atelier === 'cuire' ? 0.5 + 0.4 * (d.avance ?? 1) : 1, herbes: d.contenu === 'legumes' });
+const AROMATES = ['#7aa860', '#4f9a34', '#9fb59a', '#5fa650', '#8a7fc0'];
+/** Chauffée, elle luit la nuit : un brasero au milieu de l'allée. */
+const chauffee = (d: DemandePose): boolean => d.atelier === 'cuire' && d.contenu === 'feu';
+const lueurs = (d: DemandePose, points: readonly Vec[], rayon: number): { lumieres?: () => Lumiere[] } =>
+  (chauffee(d) ? { lumieres: () => points.map((q) => ({ ...q, rayon, couleur: PALETTE.lumiereChaude, intensite: 0.75 })) } : {});
+function braseroDeSerre(ctx: Ctx, x: number, y: number, r: number, graine: number): void {
+  bosse(ctx, ovale(x, y, r, r * 0.96, graine, 0.01), '#4a4a52', graine, { ep: 0.026, volume: 0.5 });
+  const f = ovale(x, y, r * 0.74, r * 0.7);
+  remplir(ctx, f, '#2a1410');
+  braises(ctx, f, x, y, r * 0.6, r * 0.55, graine, 10);
+}
+/** La récolte, en paniers dans l'allée. */
+function paniers(ctx: Ctx, d: DemandePose, places: readonly Vec[], r: number): void {
+  if (d.atelier !== 'prete') return;
+  places.slice(0, Math.max(1, Math.round(places.length * (d.avance ?? 1)))).forEach((q, i) => panier(ctx, q.x, q.y, r, r * 0.86, '#c2985a', d.graine + i, () => {
+    for (let k = 0; k < 5; k++) { const a = k * 1.4 + i; pied(ctx, q.x + Math.cos(a) * r * 0.42, q.y + Math.sin(a) * r * 0.36, r * 0.36, d.contenu === 'legumes' ? AROMATES[k % 5]! : ['#5a9a3c', '#a7c85a'][k % 2]!, d.contenu === 'legumes' || k % 2 ? null : '#d23a2a', d.graine + k + i * 9); }
+  }));
+}
+
 /** Plate-bande bordée de planches, une culture par planche. */
-function plateBande(ctx: Ctx, x: number, y: number, l: number, h: number, culture: number, bois: string, graine: number): void {
+function plateBande(ctx: Ctx, x: number, y: number, l: number, h: number, culture: number, bois: string, graine: number, pousse: Pousse): void {
   const f = rectangle(x, y, l, h);
   ombreContact(ctx, f, 0.04, 0.4);
   terreBattue(ctx, f, { graine, teinte: '#6b4630' });
   ombreInterne(ctx, f, 0.06, 0.4);
   const pas = 0.36;
   const [nx, ny] = [Math.max(1, Math.round(l / pas)), Math.max(1, Math.round(h / pas))];
-  const r = Math.min(l / nx, h / ny) * 0.47;
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+  const r = Math.min(l / nx, h / ny) * 0.47 * pousse.taille;
+  if (r > 0) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const g = graine + i * 7 + j * 53;
-    CULTURES[culture % CULTURES.length]!(ctx, x + ((i + 0.5) / nx - 0.5) * l + (hacher(g, 8) - 0.5) * 0.05, y + ((j + 0.5) / ny - 0.5) * h + (hacher(g, 9) - 0.5) * 0.05, r, g);
+    const [u, w] = [x + ((i + 0.5) / nx - 0.5) * l + (hacher(g, 8) - 0.5) * 0.05, y + ((j + 0.5) / ny - 0.5) * h + (hacher(g, 9) - 0.5) * 0.05];
+    if (pousse.herbes) pied(ctx, u, w, r, AROMATES[(culture + j) % AROMATES.length]!, null, g);
+    else CULTURES[culture % CULTURES.length]!(ctx, u, w, r, g);
   }
   filet(ctx, f, PALETTE.encre, 0.075, true);
   filet(ctx, f, bois, 0.042, true);
@@ -163,6 +190,7 @@ export const petiteSerre: DessinPose = (d) => {
   const m = 0.14;
   const [x, y] = [l / 2 - 0.05, h / 2 - 0.05];
   const c0 = Math.floor(d.tirage(3) * 5);
+  const pousse = pousseDe(d);
   const mur = 0.3; // épaisseur du mur du modèle adossé
   const p = (px: number, py: number): Vec => ({ x: px, y: py });
   let v: Verriere;
@@ -194,18 +222,20 @@ export const petiteSerre: DessinPose = (d) => {
       const [il, ih] = [l - m * 2, h - m * 2];
       if (modele === 1) {
         // Banquettes contre le mur et devant, allée au milieu.
-        plateBande(ctx, 0, -0.28, il - 0.1, 0.62, c0, bois, graine);
-        for (const s of [-1, 1]) plateBande(ctx, s * (il / 4 + 0.14), 0.62, il / 2 - 0.38, 0.56, c0 + 1 + (s > 0 ? 1 : 0), bois, graine + 5 + s);
+        plateBande(ctx, 0, -0.28, il - 0.1, 0.62, c0, bois, graine, pousse);
+        for (const s of [-1, 1]) plateBande(ctx, s * (il / 4 + 0.14), 0.62, il / 2 - 0.38, 0.56, c0 + 1 + (s > 0 ? 1 : 0), bois, graine + 5 + s, pousse);
       } else {
         for (const s of [-1, 1]) {
-          plateBande(ctx, s * (il / 4 + 0.15), -ih / 4 - 0.1, il / 2 - 0.4, ih / 2 - 0.3, c0 + (s > 0 ? 1 : 0), bois, graine + s);
-          plateBande(ctx, s * (il / 4 + 0.15), ih / 4 + 0.08, il / 2 - 0.4, ih / 2 - 0.26, c0 + (s > 0 ? 3 : 2), bois, graine + 9 + s);
+          plateBande(ctx, s * (il / 4 + 0.15), -ih / 4 - 0.1, il / 2 - 0.4, ih / 2 - 0.3, c0 + (s > 0 ? 1 : 0), bois, graine + s, pousse);
+          plateBande(ctx, s * (il / 4 + 0.15), ih / 4 + 0.08, il / 2 - 0.4, ih / 2 - 0.26, c0 + (s > 0 ? 3 : 2), bois, graine + 9 + s, pousse);
         }
         oranger(ctx, 0, -ih / 2 + 0.28, 0.2, graine);
       }
+      if (chauffee(d)) braseroDeSerre(ctx, 0, modele === 1 ? 0.18 : 0.05, 0.13, graine);
+      paniers(ctx, d, [P(0, 0.72), P(0, 0.4), P(0, 0.08)], 0.15);
       porte(ctx, h / 2 - 0.02, 0.56, bois, graine);
     }, (ctx, env) => ombreVolume(ctx, rectangle(0, 0, l, h), 0.5, env)),
-    objet('exterieurHaut', [], (ctx) => {
+    { ...lueurs(d, [P(0, 0.1)], 3), ...objet('exterieurHaut', [], (ctx) => {
       vitrer(ctx, v, { fer: bois, gros: 0.065, fin: 0.024, bois: true }, graine);
       if (modele === 1) {
         // Mur de pierre qui garde la chaleur, tout le long du dos.
@@ -230,7 +260,7 @@ export const petiteSerre: DessinPose = (d) => {
     }, (ctx, env) => {
       if (modele === 1) ombreVolume(ctx, rectangle(0, -h / 2 + mur / 2, l, mur), H, env);
       ombreOssature(ctx, v, 0.04, H * 0.8, env);
-    }),
+    }) },
   ];
 };
 
@@ -243,6 +273,7 @@ export const grandeSerre: DessinPose = (d) => {
   const [x, y] = [l / 2 - 0.08, h / 2 - 0.08];
   const p = (px: number, py: number): Vec => ({ x: px, y: py });
   const c0 = Math.floor(d.tirage(3) * 5);
+  const pousse = pousseDe(d);
   const nord = [p(-x, 0), p(x, 0), p(x, -y), p(-x, -y)] as const;
   const sud = [p(-x, 0), p(x, 0), p(x, y), p(-x, y)] as const;
   const v: Verriere = { pans: [], fins: [], gros: [[p(-x, -y), p(x, -y), p(x, y), p(-x, y), p(-x, -y)]] };
@@ -277,7 +308,7 @@ export const grandeSerre: DessinPose = (d) => {
       const [il, ih] = [l / 2 - m - 0.12, h / 2 - m - 0.1];
       for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const k of [0, 1]) {
         const large = (il - 0.75) / 2 - 0.05;
-        plateBande(ctx, sx * (0.72 + large / 2 + k * (large + 0.14)), sy * (0.32 + (ih - 0.32) / 2), large, ih - 0.34, c0 + (sx > 0 ? 1 : 0) + (sy > 0 ? 2 : 0) + k * 2, bois, graine + k * 9 + sx * 3 + sy);
+        plateBande(ctx, sx * (0.72 + large / 2 + k * (large + 0.14)), sy * (0.32 + (ih - 0.32) / 2), large, ih - 0.34, c0 + (sx > 0 ? 1 : 0) + (sy > 0 ? 2 : 0) + k * 2, bois, graine + k * 9 + sx * 3 + sy, pousse);
       }
       const bassin = ovale(0, 0, 0.32, 0.32, graine, 0.01, 0, 30);
       bosse(ctx, ovale(0, 0, 0.42, 0.42, graine, 0.01, 0, 32), pierre, graine, { ep: 0.03, volume: 0.3 });
@@ -286,9 +317,11 @@ export const grandeSerre: DessinPose = (d) => {
       for (const r of [0.12, 0.21]) filet(ctx, ovale(0.01, 0.01, r, r, 1, 0.02).slice(0, 9), alpha('#e2f6f0', 0.8), 0.014);
       contourEncre(ctx, bassin, { ep: 0.022, graine });
       for (const [i, [ox, oy]] of ([[0, -1.28], [-0.36, -0.78], [0.36, -0.78], [-0.42, 0.78], [0.42, 0.78]] as const).entries()) oranger(ctx, ox, oy, 0.23, graine + i * 5);
+      if (chauffee(d)) for (const s of [-1, 1]) braseroDeSerre(ctx, s * 1.7, 0, 0.15, graine + s);
+      paniers(ctx, d, [P(0, 1.2), P(0.62, 0), P(-0.62, 0), P(1.1, 0), P(-1.1, 0), P(1.6, 0)], 0.17);
       porte(ctx, h / 2 - 0.02, 0.9, fer, graine);
     }, (ctx, env) => ombreVolume(ctx, rectangle(0, 0, l, h), 0.6, env)),
-    objet('exterieurHaut', [], (ctx) => {
+    { ...lueurs(d, [P(-1.7, 0), P(1.7, 0)], 3.4), ...objet('exterieurHaut', [], (ctx) => {
       vitrer(ctx, v, { fer, gros: 0.07, fin: 0.022, bois: false }, graine);
       if (modele === 0) {
         // Crête ajourée de fers de lance le long du faîte.
@@ -323,6 +356,6 @@ export const grandeSerre: DessinPose = (d) => {
     }, (ctx, env) => {
       ombreOssature(ctx, v, 0.045, H * 0.75, env);
       if (modele === 1) ombreEntre(ctx, oct(0.22), H * 0.8, H, env);
-    }),
+    }) },
   ];
 };

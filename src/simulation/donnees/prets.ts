@@ -35,6 +35,8 @@ export const PRET = {
   terres: { cotes: [24, 16, 10], nombre: 3 },
   /** Meubles proposés, les plus chers d'abord. */
   meubles: 12,
+  /** Bijoux proposés de chaque sorte, au plus. */
+  bijoux: 5,
 } as const;
 
 /** Dettes des familles : elles demandent quand il leur manque de quoi manger. */

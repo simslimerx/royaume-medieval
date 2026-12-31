@@ -125,11 +125,13 @@ function reserves(etat: EtatJeu, d: DetailAvoir): VueDetail {
   };
 }
 function pieces(etat: EtatJeu, d: DetailAvoir): VueDetail {
-  const { bourse, dette } = d.pieces;
+  const { bourse, dette, du = 0 } = d.pieces;
+  const marchand = du ? [{ titre: 'Le marchand te doit', valeur: du }] : [];
+  if (!dette && du) return { lignes: arrondir([{ titre: 'Ta bourse', valeur: bourse }, ...marchand], avoirDe(etat).familles.pieces), phrase: 'Il te rend sa dette peu à peu, à chaque passage.' };
   if (!dette) return { lignes: [], phrase: 'Les pièces de ta bourse, une par une.' };
   const jours = lirePrets(etat)?.prets.filter((p) => !p.attend).map((p) => p.jours) ?? [];
   return {
-    lignes: arrondir([{ titre: 'Ta bourse', valeur: bourse }, { titre: 'Ta dette', sous: jours.length ? `À rendre dans ${compte(Math.min(...jours), 'jour')}` : 'À rendre', valeur: -dette }], avoirDe(etat).familles.pieces),
+    lignes: arrondir([{ titre: 'Ta bourse', valeur: bourse }, ...marchand, { titre: 'Ta dette', sous: jours.length ? `À rendre dans ${compte(Math.min(...jours), 'jour')}` : 'À rendre', valeur: -dette }], avoirDe(etat).familles.pieces),
     phrase: 'Ce que tu dois n’est pas à toi : emprunter ne fait pas monter de niveau.',
   };
 }

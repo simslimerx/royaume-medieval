@@ -440,7 +440,7 @@ L'état du jeu contient ce que le joueur VEUT (maisons tracées, meubles et obje
 - Rangé, un meuble ne compte ni comme lit, ni comme réserve, ni pour le confort. Ce qu'il contenait est posé à terre.
 - Un toit garde 35 % de sa surface. Pas de maison couverte, pas de rangement, donc pas d'achat.
 - Un feu est bâti sur place : ni rangé, ni vendu. Le chat et le chien non plus.
-- Le marchand reprend à la moitié de la valeur au plus, selon le soin de l'ouvrage, dans la limite de sa bourse. Il vend le neuf 30 % plus cher que fait chez soi.
+- Le marchand reprend à la moitié de la valeur au plus, selon le soin de l'ouvrage, dans la limite de sa bourse. Un chef-d'œuvre ou un décor (`SE_VENDENT`) plus cher que ce qu'il a sur lui, il le paie en six passages au plus : toute sa bourse du jour, puis, à chaque passage et EN PLUS de sa bourse, un sixième du reste (`MARCHAND.passages`), jamais moins de 80 (`versement`), dès qu'il s'installe (`installe`, `commerce.ts`) ; `simulation.marchandDoit` (`reste`, `part`), une seule dette à la fois, comptée dans l'avoir. La page Commerce propose `SE_VENDENT` (chefs-d'œuvre et décor, `VueMarchand.aVendre`) sous les ressources, dans le même panier : `conclureMarche`, tout ou rien. Il vend le neuf 30 % plus cher que fait chez soi.
 - Il apporte trois meubles, selon la saison (tables et sièges au printemps, réserves et lits en automne) et la valeur du domaine (`richesseDe`, `niveauDuMarchand`).
 - Une vente ne s'annule pas : « annuler » ramène le meuble dans le plan, mais il est à refaire.
 
@@ -782,7 +782,7 @@ Rien à allumer : `effets.ts` lit le champ `effets` de chaque fiche. Un meuble a
 - Trois étés sur quatre, 3 à 5 jours ; rarement au printemps et en automne ; jamais au premier printemps, 2 ou 3 jours la première année. Toujours la même pour un pays donné (`periodesSeches`).
 - Une plante ordinaire a tout à fait soif en deux jours et demi et pousse alors 60 % moins vite. Négligée plus longtemps, elle perd 5 % de récolte par jour, jamais plus de 40 % en tout. Pois et seigle résistent, choux et lin souffrent plus. À moins de 15 m d'une rivière, d'un lac ou d'un canal creusé (`eauLaPlusProche`), on ne souffre que d'un tiers.
 - Arroser : au puits, à la fontaine ou à la rive, 80 m au plus ; une charge de seaux pour 50 m², un champ arrosé tient deux jours. Le joueur n'arrose que sur ordre ; ses gens y pensent d'eux-mêmes.
-- Plus tard : verger et vigne, rigoles, citernes, bière et moulin.
+- La vigne n'est pas une culture : elle se plante en rangs (« La vigne et le vin »). Plus tard : verger, rigoles, citernes.
 
 ## Les sentiers dans l'herbe
 
@@ -891,8 +891,107 @@ Mêmes tables, mêmes règles, mêmes commandes. Les quantités sont exactement 
 | `cuve_biere` (meuble) | pièce couverte | 12 gerbes, 4 bois | 20 h, 4 jours, 1 visite | 8 tonnelets / 6 | brasseur |
 | `metier_tisser` (meuble) | pièce couverte | 4 laines ou 4 lins | 10 h | 4 coupons / 3 | tisserand |
 | `four_potier` (dehors) | à 4 m des toits | 8 argiles, 4 bois | 20 h, 1 jour, 2 visites | 16 pots / 12 | potier |
+| `pressoir` (dehors) | partout | 16 paniers de raisin | 20 h, 4 jours, 2 visites | 8 tonnelets / 6 | vigneron |
 
 `recette.garde` : ce qu'un homme du métier laisse de plus que `SEULS.garde` avant de s'y mettre sans un ordre (60 gerbes pour la bière). `aFiler` (`champs.ts`) : un métier à tisser bâti, et le lin se moissonne en `lin`, un tiers de plus. Dessins : `src/rendu/mobilier/village.ts` et `src/rendu/meubles/pain-toile.ts` ; ce qui bouge est dans la couche `exterieurHaut`, qui boucle.
+
+### Le verre (chapitre 6)
+
+| Atelier | Où | Entre | Ouvrage, attente | Sort, avec le métier / sans | Métier |
+|---|---|---|---|---|---|
+| `four_verrier` (dehors) | à 4 m des toits | 9 sables, chaleur 12 (6 charbons de la mine, ou 12 de bois) | 15 h, 1 jour, 2 visites | 6 plaques / 4 | verrier |
+| le même | | 6 sables, chaleur 8 | 10 h, 1 jour, 2 visites | 16 bouteilles / 12 | verrier |
+
+- **Sans un ordre**, c'est le premier atelier `seul` qui brûle du charbon : `allerSeuls` vérifie qu'il y est en entier (`chaleurLibre`), une fois servis les chantiers, les autres fournées et ce que le joueur garde. Le verre passe d'abord ; les bouteilles laissent toujours neuf seaux de sable (`garde`).
+- **Le marchand continue d'apporter du verre** (`COFFRE_ATTENDU`), comme le marbre poli : une partie qui l'attendait de lui n'y perd rien, et la rotation de sa charrette ne change pas. `bouteilles` n'entre dans aucune recette, pas même celle du vin : elles se vendent, c'est tout.
+- **Les vitres** (`VITRES`, `donnees/roles.ts` ; `vitresDe`, `roles.ts`) : est vitrée une fenêtre dont le modèle demande du verre (croisillons, losanges, saillie, vitrail), une fois bâtie ET si son devis en a vraiment pris. Restent ordinaires : celles que le début d'une partie a données (`BatiMaison.offerts`) et celles d'avant les modèles (sans `style`). On vitre une fenêtre en lui choisissant un de ces modèles : le chantier prend le verre, l'ancienne tient jusque-là. `lireVitres` : combien, pour la fiche de la maison. Selon la part des fenêtres vitrées de la maison : le froid entre un quart moins vite sans feu, le feu réchauffe un dixième de mieux, et l'on gagne un peu d'entrain au réveil. Une maison TOUTE vitrée donne 0,02 point d'estime par jour, 0,1 au plus en tout. Volets et toile cirée ne changent pas. Seulement avec `simulation.roles`.
+- **Dessin** : `src/rendu/mobilier/verrerie.ts`.
+
+### Les serres (chapitre 6)
+
+| Atelier | Entre | Ouvrage, attente | Sort, avec un jardinier / sans |
+|---|---|---|---|
+| `petite_serre` : légumes | 4 graines | 20 h, 12 jours, 4 visites | 8 paniers / 6 |
+| `petite_serre` : légumes, chauffée | 4 graines, chaleur 4 (2 charbons de la mine) | 20 h, 8 jours, 4 visites | 8 paniers / 6 |
+| `petite_serre` : herbes | 3 graines | 10 h, 12 jours, 4 visites | 4 paniers / 3 |
+| `grande_serre` | trois fois plus | deux fois et demie l'ouvrage, même attente | trois fois plus |
+
+- **En toute saison** : une culture sous serre est une fournée (`sousSerre`, `donnees/fours.ts`), pas une parcelle. Ni gel, ni gelée, ni oiseaux, ni sécheresse, ni paille à étendre. Chauffer n'est jamais obligatoire : cela va plus vite.
+- **Jamais sans un ordre**, comme à l'enclume : les serres étaient là pour le décor, et une ancienne partie ne doit pas y perdre ses graines ni son charbon. « Garder des légumes de serre » dans un entrepôt vaut un ordre ; la production automatique ne prend que la recette sans feu.
+- **Les herbes** (`RecetteFour.culture`) sortent en `legumes`, et le garde-manger les reconnaît (`entrer`, au moment où elles touchent terre). `surOrdre` : « garder des légumes » n'en fait pas pousser.
+- **À table**, `legumes_serre` compte comme un légume pour le cuisinier, avant les autres : il se gâte plus vite (`rassembler`, `cuisine.ts`).
+- **Équilibre** : pour le verre et les serres, l'essai compte aussi les journées de travail (`fours.test.ts`). Matière et travail payés, aucune de ces recettes ne rend plus de 1,45 fois sa mise, le plafond de la meule à tuiles.
+- **Dessin** : `serres.ts` lit `atelier`, `avance` et `contenu` (`feu` : chauffée, elle luit la nuit). Vide ou pas encore semée, la terre nue ; puis de jeunes pousses, et des plantes fournies. Toute serre d'un pays suit ces états, même posée pour le décor dans une ancienne partie (décision du créateur) ; sa verrière n'est pas une fumée (`contenuOuvrage`, `atelier.ts`).
+
+### Le riz (chapitre 6)
+
+Une culture de plus (`TOUTES_CULTURES.riz`), et rien d'autre : semé au printemps, mûr en seize jours, il lui faut un champ ordinaire, meilleur en terre humide (1,2) ou près d'une rive, moins bon en plaine (0,7). Il craint la soif, qui compte moitié moins près de l'eau, comme pour toutes. Il ne nourrit pas mieux que le blé, n'est jamais conseillé d'office, et ne donne aucun atout : il change le repas (`variete`), et fait un plat simple, le riz aux légumes (`riz_legumes`, palier 2). Le champ se peint noyé tant qu'il est jeune (`nappe`, `champs.ts`).
+
+### La couture (chapitre 6)
+
+`table_couture` (meuble, pièce couverte, tailleur), dans les mêmes tables. Un habit à la fois ; sans tailleur, aussi bien mais plus lentement (`casse: 0`).
+
+| Recette | Entre | Ouvrage | Sort |
+|---|---|---|---|
+| `vetements` | 2 tissus | 10 h | 1 vêtement ; un tailleur s'y met seul et laisse 8 tissus |
+| `habits_chauds` | 2 peaux, 3 laines, 1 tissu | 15 h | 1 habit chaud |
+| `habits_paysan` | 2 tissus, 2 laines | 12 h 30 | 1 habit de paysan libre |
+| `habits_metier` | 3 tissus, 1 cuir, 1 teinture | 15 h | 1 habit de gens de métier |
+| `beaux_habits` | 4 tissus, 1 laine, 2 teintures | 25 h | 1 habit de bourgeois |
+| `habits_noblesse` | 5 tissus, 2 teintures, 2 fourrures | 40 h | 1 habit de petite noblesse |
+| `habits_cour` | 6 tissus, 4 teintures, 3 fourrures, 1 or | 60 h | 1 habit de haute noblesse |
+| `manteaux` | 2 fourrures | 10 h | 1 manteau de fourrure |
+| `capuchons` | 1 tissu, 1 laine | 5 h | 1 capuchon (5 % de froid en moins, dehors) |
+| `chapeaux` | 3 laines | 7 h 30 | 1 chapeau de feutre (3 %) |
+| `chaperons` | 2 tissus, 1 teinture | 7 h 30 | 1 chaperon (4 %) |
+
+- **Les niveaux** (`NIVEAUX_OBJETS.habit`, `RecetteFour.ouvre`) : chaque ouvrage attend le sien, trois niveaux d'avance compris. Vêtements, habit de paysan, habit chaud, capuchon et chapeau : 7, avec la table ; gens de métier, chaperon et manteau : 8 ; bourgeois : 13 ; petite noblesse : 18 ; haute noblesse : 23. Au-dessus, la table ne les montre pas. Ce que l'on a déjà se porte toujours.
+- **`jamaisSeule`** : personne ne commence cette recette de lui-même (`allerSeuls`), mais une quantité à garder la fait faire (`production.ts`), à la différence de `surOrdre`.
+- **Porter** (`habits.ts`, nombres dans `donnees/habits.ts`) : `lirePlaces(etat, id)` (les six places de `PLACES` : ce qui est porté, ce qui irait là, froid, estime ; pour le joueur, comment chaque catégorie le reçoit), `mettreSurLui(etat, id, objet)`, `enlever(etat, id, place)`, `lireHabits(etat, id)`. Une chose par place. Tout objet qui se porte est une ligne de `PORTABLES`, bijoux compris. `simulation.roles.habits` (`id` → habit) n'existe qu'une fois le premier donné : sans lui, la partie est la même au bit près. Donné : `utilise` ; enlevé ou remplacé : `rendu`, là où il se range ; sans place, dans les bras de celui qui le portait. Il ne s'use pas et ne s'abîme pas. Qui s'en va l'emporte.
+- **Le manteau de fourrure** se porte par-dessus l'habit (`roles.fourres`), et ne s'use plus. Avant le chapitre 6, il se faisait en le mettant (`roles.manteaux`, le pas où il serait usé) : `activerRoles` convertit une fois ceux qui servent encore. Rien ne se coud avant le niveau 7, et le marchand n'en vend pas : l'hiver d'avant se passe avec le feu (`premiere-annee.test.ts`).
+- **Le dessin** : `porteSurLui` (`dessin.ts`) donne `Personne.porte` ; `src/rendu/personnages/porte.ts` en fait l'allure. Un ouvrier garde le chapeau de son métier, sauf vêtu en noble ; la coiffe mise passe devant tout. Les familles gardent leur costume.
+- **Ce qu'il change** : le froid, dehors et sous un toit sans feu (`subir`), en plus du manteau ; le bois du feu de la maison, à la moyenne de ceux qui y ont leur lit (`boisDesHabits`, dans `chauffer`, jamais pour la cuisine) ; l'attente avant un rhume (`maladies.ts`) ; l'estime, pour les habits de bourgeois et de nobles (`estimeDesHabits`, 0,1 par jour au plus).
+
+### L'habit au niveau des gens (chapitre 6)
+
+`tenue.ts`, nombres dans `TENUE` (`donnees/habits.ts`). Rien ne tourne tant que `simulation.roles.tenue` est absent (`activerTenue`, `TENUE_BRANCHEE`, `#eteins=tenue`).
+
+- **Le cran d'un habit**, de 1 à 6, est la catégorie de gens qui le porte : les six rangs. Sans habit : 1. L'habit chaud : 2.
+- **Qui attend quoi** (`Regard`) : une famille, la catégorie de sa maison (`degreDe`, cinq par cinq ; sans maison à elle, 1) ; le boutiquier, 3 ; le banquier, 4 ; le seigneur, l'habit du rang du joueur. Le marchand ambulant et ceux qui travaillent chez le joueur ne regardent rien.
+- **Un cran trop bas** : `malusDe`, 5 % ; deux ou plus : 10 %. Ajouté à ce que l'on achète ou commande, ôté de ce que les familles paient à l'étal ; pour un prêt, part de la somme due en plus dès le premier jour (`DevisPret.plus`, `DemandePret.plus`). `deplaire` : un point d'estime par personne et par jour, trois par saison en tout.
+- **Le refus** (`refusDeTenue`), à chaque fois, si la personne est d'un rang au-dessus de celui du joueur ET l'habit deux crans ou plus trop bas. Jamais avant le niveau qui permet de poser une table de couture (`peutCoudre`, niveau 7). Chacun demande l'habit de son rang, même celui que l'on ne sait pas encore coudre (décision du créateur) : le refus peut donc durer des niveaux, et sa phrase dit le moins qu'il faut mettre et comment l'avoir (`direRemede`) ; la page Équipement le lit dans `lirePlaces(etat, id).accueil[i].remede`. Le seigneur a sa propre ligne, `lirePlaces(etat, id).seigneur` : il attend l'habit du rang du joueur et refuse deux crans plus bas, alors que la ligne de ce rang dans `accueil` (tes égaux) dit seulement « plus cher ». Jamais le banquier (`ouvert`) ; jamais pour des vivres, du bois ou des outils (`seVendAToi`) ; jamais pour donner, aider, prêter, payer ou rendre : ces gestes n'appellent pas `tenue.ts`.
+- **Seul le joueur est jugé** : ni son conjoint, ni ses gens. Ils portent un habit pour la chaleur et l'estime.
+- **Entrer** : à l'ouverture d'une partie déjà commencée, une seule fois, le joueur porte l'habit de son rang (`porterDepuisLeDebut` : `depart` et `utilise`). Pays neuf : rien. Ce qui est donné ou converti ce jour-là (`roles.dons`) reste hors de l’avoir tant qu’on l’a : une mise à jour ne fait monter ni de niveau ni de rang.
+- **Pas encore** : les familles n'en achètent pas (`COURSES` changerait leurs comptes) ; le dessin de la personne ne change pas.
+
+### Les tapis (chapitre 6)
+
+- **Tisser** : deux recettes de plus au `metier_tisser`, `jamaisSeule` : `tapis` (3 tissus, 3 laines, 1 teinture, 20 h) et `tapis_laine` (10 laines, 24 h) ; 3 m² avec un tisserand, 2 sans. Le tisserand laissé seul tisse sa toile, comme avant. Le marchand en vend jusqu'au premier que l'on tisse (`quittees`), tant que l'on a son métier.
+- **Quatre qualités** : `tapis` (taille libre, au m²), `tapis_noue`, `tapis_haute_laine`, `tapis_apparat` (taille fixe). `estAPlat(type)` : tout ce qui se pose à plat sous le reste.
+- **Ce qu'ils font** (`TAPIS`, `donnees/roles.ts` ; `tapisDe`, `roles.ts`) : le plus beau de chaque logement compte seul ; le tapis libre, dès `TAPIS_MIN` m². Moins de bois au feu qui chauffe, moins de froid sans feu, un peu d'entrain à l'heure de la veillée. Il faut `simulation.roles`. Leur notice (`utilite`) s'écrit d'après ces nombres.
+
+## Les livres et les bijoux (chapitre 6)
+
+Mêmes tables que les fours, elles aussi. Sans pupitre ni établi, un pays ne change pas : aucun travail, aucun tirage, aucun champ écrit.
+
+| Atelier | Où | Entre | Ouvrage | Sort | Métier |
+|---|---|---|---|---|---|
+| `pupitre_copiste` (meuble) | pièce couverte | 2 peaux, 1 cuir | 40 h | 1 livre | copiste, obligatoire |
+| `etabli_orfevre` (meuble) | pièce couverte, feu à 8 m | métal et pierres de `BIJOUX` | 10 h par jour d'ouvrage | 1 bijou | orfèvre, obligatoire |
+
+- **Le copiste** à la solde écrit sans un ordre (`seul`), en laissant 2 cuirs et 2 peaux.
+- **`rangeChezSoi(m, ressource)`** (`roles.ts`) : ce que gardent les meubles de ses propres maisons. Ni un tas, ni un dépôt du dehors, ni une maison louée. C'est ce qui compte pour l'estime (`estimeDesLivres`, `LIVRES`) et pour les rangs. `estimeDeLaMaison` réunit tout ce qui vient de chez soi : `village.ts` ne lit qu'elle.
+- **Les rangs** (`LIVRES_DU_RANG`, `donnees/richesse.ts`) : petite noblesse, six livres ; haute noblesse, douze. `richesse.savoir` s'écrit avant que la lettre soit due (la règle est connue) ; il en manque ce jour-là : `savoir.pas` retient quand, et la lettre vient quand même 24 jours plus tard. Rien n'est demandé pour un rang tenu, une lettre déjà due dans une ancienne partie, déjà partie, ou un rang déjà refusé une fois. Lire : `lireRichesse(etat).prochain.livres` (`faut`, `la`, `jours`) ; alerte `rang_livres:<rang>`. Une partie commencée avant les livres garde, à sa première ouverture, les conditions d'avant pour le rang qu'elle vise alors (`savoir.dispense`, `dispenserDesLivres`, allumé par `morceaux.ts` après `activerRoles` : les parties en ligne avaient déjà `roles`).
+- **Vendre** : le marchand prend toujours `MARCHAND.prix`, même au-dessus de son niveau. Tous les habits aussi ; l'habit le plus cher d'un panier, trop cher pour sa bourse, se paie comme un chef-d'œuvre : comptant, puis `marchandDoit` en six passages, une dette à la fois.
+- **L'orfèvre** ne commence rien sans un ordre (ou une quantité à garder) : l'or et les pierres servent aussi aux beaux meubles.
+- **Les bijoux** (`bijoux.ts`) sont quatorze ressources (`BIJOUX`, `src/donnees/recettes.ts`) ; `bijoux` est l'anneau au lapis-lazuli. Une forme, un usage : l'anneau à la cour (`COUR.bijoux`), le bracelet auprès des familles (`FOIS_BIJOU`), le collier et le diadème chez soi (`BIJOUX_CHEZ_SOI.par`) et en dot (`DOT_BIJOU`, un peu de réputation). Chacun s'ouvre à son niveau (`RecetteFour.ouvre`, `NIVEAUX_OBJETS.bijou`). `lireBijoux(etat)` dit pour chaque sorte : libres, engagés, valeur, effet d'un cadeau. `bijouxLibres` est la seule question à poser avant d'en sortir un.
+- **Les chefs-d'œuvre** (`CHEFS_D_OEUVRE`) sont des meubles : bâtis par l'orfèvre, exposés dans la maison, engagés comme eux. Le premier de chaque sorte compte pour l'estime, sous le même plafond que les bijoux.
+- **Offrir** : `offrirCadeau(etat, famille, bijou?)` et `offrirA(etat, id, bijou?)`. Sans choix : ce qu'ils aiment, sinon une tapisserie, sinon (à la cour) un panier de vivres, sinon un bijou de moins de 100 pièces, et l'écran dit d'avance lequel ; un bijou plus cher ne part que nommé. Effet : `FOIS_BIJOU` (familles, retenu dans `compte.fois`) et `COUR.bijoux`.
+- **Artisans rares** (`RARES`, `fours.ts`) : copiste, orfèvre et tailleur se présentent très tard sans avis. Tant que personne ne sait le métier et qu'aucun avis n'est cloué, le refus et la fiche (`VueFour.conseil`) le disent. Rien ne change à qui vient.
+- **Dot** : `doter(etat, enfant, pièces, bijou?)`. **Garantie** : genre `bijou`, identifiant `<sorte>/<numéro>`. Engagé, il reste à la maison, mais ne se met, ne se vend, ne s'offre et ne se donne plus ; aucun autre prêteur n'y touche. **Succession** : il reste à la maison, sans rien faire.
+- **Porter** : `mettreSurLui`, `enlever`, `lirePlaces` (`habits.ts`) ; diadème et couronne à la tête, collier au cou, bracelet au poignet, anneau au doigt. Porté, un bijou n'est plus en réserve : ni vente, ni cadeau, ni dot, ni gage. Qui meurt, est renvoyé ou s'en va laisse TOUT ce qu'il portait, habits compris (`toutRendre` : en réserve, sinon à terre) ; un enfant doté ou établi sur sa terre part avec (`toutEmporter`, champ `emporte` de sa ligne au livre) ; à la succession, l'héritier met ceux du maître de maison (`passerLaTenue`).
+- **Estime** : `BIJOUX_CHEZ_SOI.par`, seulement ce que PORTE le personnage du joueur ; au coffre ou sur quelqu'un d'autre, rien. À l'entrée d'une ancienne partie dans la règle, ses meilleurs bijoux libres se mettent d'eux-mêmes, une fois (`parerDOffice`, ligne `parure` de la chronique). **Vente** : la bourse du marchand est la même quoi que l'on possède. Une fois par passage, pour un bijou MIS EN VENTE, plus cher qu'elle, il le paie à part (`peutPayer`), quoi qu'on lui ait vendu d'autre. Porté, il compte toujours dans l'avoir (`portes`, `avoir.ts`).
+- **Dessin** : `src/rendu/meubles/livres.ts`, `orfevrerie.ts` ; la bibliothèque se remplit par `plein`.
 
 ## La météo (chapitre 5, lots 4 et 5)
 
@@ -1073,6 +1172,29 @@ Dans une ville de 300 personnes, relire tous les meubles à chaque décision fig
 - **À l'écran** : `src/jeu/moteur/fuite.ts` fait fuir les bêtes devant les gens (image seulement : les règles n'en savent rien) ; `src/rendu/nature/gibier.ts` les dessine ; `src/jeu/interface/chasse.ts` fait leurs menus ; `royaume/chasse.ts` la page.
 - **Nombres** : tous dans `donnees/chasse.ts`. **Essayer** : `src/jeu/banc/chasse.ts` prépare un pays, noble ou non.
 
+## La vigne et le vin (chapitre 6)
+
+Aucun réglage à allumer. **`simulation.vin` est absent tant qu'aucun vin n'a été pressé ni acheté** (`ouvrirVin`) : d'ici là personne n'en boit, n'en réclame ni n'en perd, et la partie est la même au bit près. Fichiers : `vigne.ts` (son année), `treilles.ts` (les rangs), `vin.ts` (ce que fait le vin), `vin-etat.ts` (la sauvegarde), `facades/vin.ts` (ce que l'écran lit) ; nombres dans `donnees/vigne.ts` et `donnees/vin.ts`.
+
+- **La vigne ne se plante qu'en rangs** (décision du créateur) : les `rang_vigne` du Jardin, au mètre, dans une ancienne partie comme dans une neuve. Il n'y a pas de culture « vigne » au pinceau. Tout est dans `treilles.ts` ; nombres dans `donnees/vigne.ts`. Un panier par mètre et par an sur une terre ordinaire (coteau 1,2 ; forêt et rive 0,8 ; humide 0,6). Pas de limite d'âge.
+- **L'année** (`campagne` : du premier jour de l'hiver à la fin de l'automne) : `tailler_vigne` tout l'hiver et les quatre premiers jours du printemps (0,4 h par mètre ; pas taillé, trois cinquièmes du raisin ; à moitié taillé, entre les deux), `vendanger` tout l'automne (0,6 h par mètre ; en tout, quatre pièces de raisin par heure). Le raisin se pose à terre à mesure : l'hiver ne prend que ce qui reste sur les ceps.
+- **Rien n'est imposé.** Leur travail (`f:<tracé>`) n'est PAS dans `tousLesTravaux`. Y vont : le vigneron à la solde du joueur, avant le reste (`rangDuVigneron`) ; qui n'a plus rien d'autre à faire, à moins de 60 m (`rangAuRepos`) ; et sur ordre, `{ genre: 'cueillir', exterieurId: <tracé> }`, depuis la fiche du rang.
+- **Tout se compte par mètre de TERRAIN, jamais par tracé** (`simulation.treilles`, `treilles-etat.ts`) : `ceps` (en terre, avec leur campagne de plantation ; sans elle, de vieux ceps), `taille` et `vendange` de la campagne `an`. Un tracé dit seulement où le joueur veut de la vigne. Effacer et retracer, raccourcir puis rallonger, poser un rang sur un autre : jamais une grappe de plus. À la pose, `fauteTrace` refuse deux rangs l'un sur l'autre ou collés.
+- **Planter est toujours un chantier**, même quand clôtures et haies sont gratuites (le jeu n'appelle pas `activerOuvrages`) : deux plants, une bûche et 0,3 jour de jardinier par mètre, dix mètres à la fois (`plantation`, `planterLeRang`). Allonger un vieux rang ne plante que les mètres ajoutés. Un rang ne se déplace pas (`deplacerTrace` refuse).
+- **Arraché** : les ceps attendent six heures (`ote`, `DELAI_DEMOLITION`). Retracé avant, le rang revient tel qu'il était, vendange déjà cueillie comprise ; après, on replante, on paie et l'on attend un hiver ENTIER en terre : planté au cœur de l'hiver, il ne donne donc qu'à l'automne de l'année suivante. La fiche dit dans combien de jours (`joursAvantPremierRaisin`).
+- **Ancienne partie** : à l'ouverture, `recenserVignes` tient tous les rangs déjà debout pour de vieux ceps. Ceux que l'on avait serrés pour décorer, à moins de l'écart que la pose exige aujourd'hui (`longeUnRang`), ne donnent que pour un : les autres restent, marqués `serre`, sans raisin ni ouvrage. `lireRang(etat, traceId)` dit où ils en sont ; `lireRangEnChantier`, ce qui reste à planter, pour le dessin. `metresAPlanter(etat)` : combien de mètres tracés ne sont pas en terre, pour le prix d'un tracé (`construire/ligne.ts`) et pour Refaire (`magasin.ts`).
+- **Au tonneau** : on ne suit pas chaque tonnelet. `tenirVin` compare chaque heure ce qu'il y a à ce qu'il avait vu : ce qui s'ajoute est de l'année, ce qui manque est pris au plus jeune (vendu : un peu de chaque année, `vendreVin`). Il gagne à la vente (jamais dans l'avoir : vieillir ne fait pas monter de niveau) un dixième de valeur par an, le double au plus, là où `LIEUX_DU_VIN` le dit, et n'y perd rien. **Une cave ou une bouteille s'ajoute dans cette table**, avec un nombre plus grand.
+- **Pas de pressage sans tonneau** (décision du créateur, `placeDuVin`, `fours.ts`) : on porte le raisin, mais on ne presse que s'il y a où ranger toute la cuvée, une fois compté le vin qui traîne ou se fait déjà. Sinon le pressoir attend et le dit (sa fiche, les travaux arrêtés). Ni le raisin dans le pressoir, ni le vin dans la cuve, ni le tonnelet à terre qu'on va rentrer ne se perdent.
+- **Dès le premier panier** (`allerSeuls`, `fours.ts`, `SEULS.raisin`) : à terre, le raisin perd un dixième par jour, et un rang de dix-sept mètres ne faisait jamais une cuvée. Le vigneron commence donc à remplir le pressoir tout de suite, comme le fromager son égouttoir. Sans vigneron, c'est la vendange qui le lance (`onVendange`) : le joueur qui cueille, ou qui en donne l'ordre, n'a rien d'autre à demander ; seul un pressoir à qui l'on a dit d'attendre reste vide. Dans le pressoir, rien ne se perd : ce qui ne fait pas une cuvée attend, d'une année à l'autre s'il le faut, et la vendange suivante le complète. La fiche le dit ; ce n'est pas un travail arrêté (`attendSaVendange`).
+- **Pressoir ou four enfermé** (`clos`, `allerSeuls`) : un atelier que personne ne rejoint (`atteindre.ts`) ne commence pas quand un autre de sa sorte est à portée, et ne retient ni raisin ni charbon. Seul de sa sorte, il commence quand même, sans que l'on y porte rien : c'est par là que l'alerte dit ce qui le ferme. Un rang de vigne ou un arbre fruitier enfermé suit la même règle : sa fiche et « Agir » le disent.
+- **Combien en planter** (`CONSEIL_VIGNE`, `VIGNE.metresPourPresser`) : dix-huit mètres, un peu plus que les seize paniers d'une cuvée. Le tiroir, la ligne du prix (en dessous seulement, sans empêcher « Bâtir »), la fiche du rang et l'Aide le disent.
+- **À table** (`vinATable`) : un verre (un vingtième de tonnelet) tous les six jours à la première aisance, chaque jour aux deux dernières. L'aisance (`aisanceDe`, 1 à 6, revue chaque soir) compte autant l'avoir que le rang. Un ouvrier, comme un cran plus bas ; pas avant quinze ans. En manquer ne pèse que sur la maison du joueur, dès la quatrième aisance, et seulement sur qui y a goûté : un peu d'entrain chaque soir, jamais sous la moitié ; oublié au bout d'un an.
+- **Faute d'eau** (`vinFauteDEau`) : un verre n'ôte que la moitié de la soif. Trois verres tirés ainsi à la suite : un dixième d'ouvrage en moins jusqu'à la prochaine gorgée. La santé n'y perd rien ; l'alerte `vin_sans_eau` le dit. Un verre à table ne compte jamais.
+- **À la fête** (`vinDeFete`) : un dixième de tonnelet par convive, tous servis ou personne : moitié plus d'entrain, aux noces comme aux fêtes de niveau.
+- **Les familles** en achètent selon le degré de leur maison (`VIN_FAMILLES`), à l'étal du joueur ou chez le boutiquier : +3 de bonheur, −3 si une maison aisée n'en trouve plus, jamais sous 40.
+- **Le marchand** en apporte quatre tonnelets à son premier passage de chaque saison, à qui a de la vigne plantée, au moins un rang debout, ET s'y est mis : rangs plantés ou soignés, pressoir ou déjà du vin (`seMetAuVin`), et le rachète au prix de son âge.
+- **À l'écran** : `lireVin(etat)` (millésimes, qualité, verres par jour, s'il manque) attend sa place dans Royaume ; `direLeVin(etat, objetId)` est déjà dans la fiche du tonneau. Dessins : planche `vin` de `scripts/apercu-chantiers.mjs`.
+
 ## Triche (pour essayer)
 
 Tout tient dans `simulation.triche` (`triche-etat.ts`), facultatif. **Absent** : on n'y a jamais touché, rien ne se calcule, et la partie est la même qu'avant. Présent sans `allumee` : on a triché dans ce pays, c'est éteint ; le souvenir reste et se dit dans le Menu. Aucun rang n'est bloqué.
@@ -1099,6 +1221,14 @@ Une maison, une halle, un atelier seul dehors (`ATELIERS_DEHORS`), un enclos, un
 - **Les anciennes parties** : `offrirPancartes`, à l'ouverture, une seule fois (`lieux.offertes`). Une famille logée chez le joueur, un enclos qui avait un nom reçoivent une pancarte, qui ne rend rien si on l'enlève.
 - **Un atelier nouveau, posé dehors** : l'ajouter à `ATELIERS_DEHORS` (`donnees/noms-lieux.ts`), avec « ce four ». Une sorte de lieu nouvelle : `lieuxDe`, `ecartAuLieu`, puis `contoursDuLieu` et `cibleDuLieu` (`../jeu/interface/lieux.ts`).
 - Une ferme de chaque sorte, pour les essais : `src/jeu/banc/lieux.ts` ; à l'écran : `--vue=lieux`.
+
+## Ce qu'un pays n'a pas (`pays.ts`)
+
+Décision du créateur : pas de nouvelle source de chaux, mais on le dit. Aucune règle n'en dépend.
+
+- **`manquesDuPays`** : `calcaire`, `gres`, `sable`, lus une fois sur la carte (massifs et rives). Sur soixante petits pays, vingt-neuf n'ont pas de calcaire.
+- **`pasIci`** passe devant `OU_TROUVER` et `D_OU_VIENT` dans `ouTrouver` : partout où le jeu disait « cuis du calcaire », il dit que ce pays n'en a pas. Une matière de plus qui vient d'un gisement s'ajoute à sa table.
+- **`direPasIci`** : la phrase entière, avant « Bâtir » (`selonLePays`, `interface/raisons.ts`). Elle passe devant le métier qui manque : inutile d'engager un maçon quand la chaux n'existe pas ici.
 
 ## Un arbre planté grandit
 

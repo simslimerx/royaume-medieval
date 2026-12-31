@@ -31,7 +31,7 @@ import { quantiteEnClair } from '../economie';
 import { chantiersArretes, devisChantier, maisonConseillee, manquePour } from './chantiers';
 import { DEBUT_HIVER, provisions } from './provisions';
 import { trouverOu } from './lieux';
-import { fermeture, prochainPassage } from './commerce';
+import { direDette, fermeture, prochainPassage } from './commerce';
 import { MARCHAND } from './donnees/commerce';
 import { estFemme, joursAvantDepart, metierDit, phrasePlainte, plainteEnCourt } from './embauche';
 import { lettres } from './visites';
@@ -54,10 +54,12 @@ import { alertesRichesse } from './richesse';
 import { alertesEtages, devantSaMine } from './etages';
 import { alertesElevage } from './elevage';
 import { alertesPrets } from './prets';
+import { alertesTenue } from './tenue';
 import { alertesMeteo } from './meteo';
 import { alertesFours, ouTrouver } from './fours';
 import { type RemedeSoif, alertesSoif } from './soif';
 import { loinDeSesVivres } from './voyage';
+import { alertesVin } from './vin';
 
 /** Prévenir tôt, dire la cause, dire quoi faire (cahier des charges, section 12). Des phrases prêtes à afficher. */
 
@@ -258,7 +260,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
     // Au féminin pour une femme.
     const e = estFemme(p) ? 'e' : '';
     const la = { personneId: p.id, ou: { x: p.x, y: p.y } };
-    if (m.sim.visiteurs && p.etal?.etape === 'tenir') dit('marchand', 'info', `Le marchand est là jusqu’à ${fermeture(m, p.etal)} h : va le voir pour vendre et acheter.`, la);
+    if (m.sim.visiteurs && p.etal?.etape === 'tenir') dit('marchand', 'info', `Le marchand est là jusqu’à ${fermeture(m, p.etal)} h : ${m.sim.marchandDoit || p.etal.rendu ? `${direDette(m.sim.marchandDoit, p.etal.rendu)}.` : 'va le voir pour vendre et acheter.'}`, la);
     if (m.sim.visiteurs && p.venue?.etape === 'attendre') dit(`journalier:${p.id}`, 'info', `${p.nom}, ${metierDit(p).toLowerCase()}, cherche du travail : va lui parler.`, la);
     if (m.sim.visiteurs && p.venue?.etape === 'repartir' && p.venue.motif) dit(`depart:${p.id}`, 'info', p.venue.motif, la);
     const plainte = phrasePlainte(m, p);
@@ -357,6 +359,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
 
   const rang = { grave: 0, attention: 1, info: 2 };
   if (m.sim.prets) res.push(...alertesPrets(m));
+  if (m.sim.roles?.tenue) res.push(...alertesTenue(m));
   if (vit) res.push(...alertesLignee(m));
   res.push(...alertesFamilles(m), ...alertesNature(m), ...alertesBetes(m));
   if (m.sim.richesse) res.push(...alertesRichesse(m));
@@ -365,6 +368,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   if (m.sim.fours) res.push(...alertesFours(m));
   if (m.sim.elevage) res.push(...alertesElevage(m));
   if (m.sim.meteo) res.push(...alertesMeteo(m));
+  if (m.sim.vin) res.push(...alertesVin(m));
   return (nulBesoin(m) ? res.filter((a) => !DES_BESOINS.test(a.id)) : res).sort((a, b) => rang[a.niveau] - rang[b.niveau]);
 });
 /** Un feu que l'on ne peut pas garnir : ce qu'il en reste, et la vraie cause. Plus une bûche ailleurs ; du bois, mais nul ne peut le prendre ; ou nul chemin jusqu'au feu. */

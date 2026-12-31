@@ -128,6 +128,8 @@ const ROCHE = 'Rien que de la roche ici. Tiens le doigt sur une galerie.';
  */
 /** Annuler ou Refaire, trop tard pour rendre l'ouvrage tel quel. */
 const A_REBATIR = 'Ce n’est plus là : touche Bâtir pour le remettre.';
+/** Une vigne, et rien d'autre. */
+const VIGNE_PERDUE = 'Cette vigne est arrachée depuis trop longtemps : touche Bâtir pour la replanter.';
 
 export class Session implements EcouteurGestes {
   outil: NomOutil = 'regarder';
@@ -927,7 +929,7 @@ export class Session implements EcouteurGestes {
     if (!this.permis(avant, this.partie.etat)) return du ? this.construire.renoncer() : this.partie.refaire();
     if (!du) return this.construire.rebati();
     this.construire.aRebatir = this.partie.prixDuRendu() ?? du;
-    this.avis(A_REBATIR, 'info', true);
+    this.avis(this.partie.rendUneVigne ? VIGNE_PERDUE : A_REBATIR, 'info', true);
   }
   /** Chez une famille, on ne bâtit ni ne change rien. Faux : c'est refusé, et c'est dit. */
   permis(avant: EtatJeu, apres: EtatJeu): boolean {
@@ -951,7 +953,7 @@ export class Session implements EcouteurGestes {
     if (!this.permis(avant, this.partie.etat)) return du ? this.construire.renoncer() : this.partie.annuler();
     if (!du) return this.construire.rebati();
     this.construire.aRebatir = this.partie.prixDuRendu() ?? du;
-    this.avis(A_REBATIR, 'info', true);
+    this.avis(this.partie.rendUneVigne ? VIGNE_PERDUE : A_REBATIR, 'info', true);
   }
 
   private dejaDit = '';

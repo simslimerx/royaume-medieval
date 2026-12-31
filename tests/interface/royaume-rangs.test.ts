@@ -102,10 +102,10 @@ describe('où tout se range', () => {
       const a = lire(avant, ONGLETS_ROYAUME);
       const b = lire(apres, rubriquesRoyaume(true, true).flatMap((r) => r.ecrans.flatMap((x) => x.ecran ?? [])));
       expect(a.size, nom).toBeGreaterThan(80);
-      // « Outils » et « Bêtes » disent les mêmes choses autrement : on les cherche plus bas, une par une.
+      // « Équipement » et « Bêtes » disent les mêmes choses autrement : on les cherche plus bas, une par une.
       const refaites = new Set(['Outils', 'Pêche et collets', 'Bêtes et charrettes'].flatMap((t) => { avant.page.ouvrir(e, 'Réserves'); const s = avant.contenu().tous().find((x) => x.balise === 'section' && x.tous().some((y) => y.balise === 'h2' && y.textContent === t)); return s ? mots(s) : []; }));
       expect([...a].filter((x) => !b.has(x) && !refaites.has(x)), nom).toEqual([]);
-      const partout = (['Outils', 'Bêtes', 'Chasse'] as const).map((x) => { apres.page.ouvrir(e, x); if (apres.contenu().tous().some((y) => y.dataset['cle'] === 'rangee/a-faire')) apres.contenu().tous().find((y) => y.dataset['cle'] === 'rangee/a-faire')!.click(); return apres.contenu().tous().map((y) => `${y.balise === 'p' ? y.textContent : ''} ${y.getAttribute('aria-label') ?? ''}`).join(' '); }).join(' ');
+      const partout = (['Équipement', 'Bêtes', 'Chasse'] as const).map((x) => { apres.page.ouvrir(e, x); if (apres.contenu().tous().some((y) => y.dataset['cle'] === 'rangee/a-faire')) apres.contenu().tous().find((y) => y.dataset['cle'] === 'rangee/a-faire')!.click(); return apres.contenu().tous().map((y) => `${y.balise === 'p' ? y.textContent : ''} ${y.getAttribute('aria-label') ?? ''}`).join(' '); }).join(' ');
       const v = lireRoyaume(e)!;
       for (const x of [...(v.outils?.familles.flatMap((f) => (f.outils.length ? f.outils.map((y) => y.nom) : [f.manque!])) ?? []), ...v.betes.flatMap((y) => [y.nom, y.phrase.replace(/\.$/, '')]), ...(v.peche ? ['Ligne à pêche', 'Collets', ...(v.peche.raison ? [v.peche.raison] : [])] : [])]) expect(partout, `${nom} : ${x}`).toContain(x);
     }
@@ -160,7 +160,7 @@ describe('la bulle des boutons du bas', () => {
     p.toucher('Argent');
     expect(lignes(p)[0]!.textContent).toBe('Commerce');
     nomDePage(p)!.click();
-    expect(lignes(p).map((x) => x.textContent)).toEqual(['Réserves', 'Outils', 'Bêtes', 'Chasse', 'Maisons', 'Lieux']);
+    expect(lignes(p).map((x) => x.textContent)).toEqual(['Réserves', 'Équipement', 'Bêtes', 'Chasse', 'Maisons', 'Lieux']);
     expect(lignes(p).filter((x) => x.getAttribute('aria-current') === 'page').map((x) => x.textContent)).toEqual(['Réserves']);
     expect(bas(p, 'Gens').getAttribute('aria-expanded')).toBe('false');
     p.toucher('Bêtes');
@@ -169,7 +169,7 @@ describe('la bulle des boutons du bas', () => {
     expect(p.contenu().getAttribute('aria-label')).toBe('Bêtes');
   });
   it('le bouton de la rubrique où l’on est ramène à la carte, en Agir ; une bulle ouverte se referme d’abord', () => {
-    for (const [ecran, nom] of [['Outils', 'Domaine'], ['Prêts', 'Argent'], ['Aujourd’hui', 'Aujourd’hui']] as const) {
+    for (const [ecran, nom] of [['Équipement', 'Domaine'], ['Prêts', 'Argent'], ['Aujourd’hui', 'Aujourd’hui']] as const) {
       const p = ouvrir(riche, ecran);
       expect(bas(p, nom).getAttribute('aria-haspopup')).toBe(null);
       p.toucher('Gens');
@@ -185,13 +185,13 @@ describe('la bulle des boutons du bas', () => {
     expect(p.menes).toEqual(['agir']);
   });
   it('le même bouton, à côté, ou Retour la referment sans rien faire d’autre', () => {
-    const p = ouvrir(riche, 'Outils');
+    const p = ouvrir(riche, 'Équipement');
     for (const fermer of [() => bas(p, 'Gens').click(), () => p.racine().tous().find((x) => x.className === 'voile-bulle')!.click(), () => void p.page.reculer()]) {
       bas(p, 'Gens').click();
       expect(lignes(p).length).toBe(4);
       fermer();
       expect(lignes(p)).toEqual([]);
-      expect(nomDePage(p)!.textContent).toBe('Outils');
+      expect(nomDePage(p)!.textContent).toBe('Équipement');
     }
   });
   it('le nom en haut de la page ouvre la même bulle ; « Aujourd’hui », qui est seule, n’en a pas', () => {
@@ -213,7 +213,7 @@ describe('la bulle des boutons du bas', () => {
     const p = ouvrir(riche, 'Réserves');
     const vers = (rubrique: string, nom: string): void => { if (bas(p, rubrique).getAttribute('aria-pressed') === 'true') nomDePage(p)!.click(); else p.toucher(rubrique); p.toucher(nom); };
     p.contenu().scrollTop = 340;
-    vers('Domaine', 'Outils');
+    vers('Domaine', 'Équipement');
     expect(p.contenu().scrollTop).toBe(0);
     vers('Domaine', 'Réserves');
     expect(p.contenu().scrollTop).toBe(340);

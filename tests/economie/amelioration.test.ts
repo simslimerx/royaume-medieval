@@ -1,3 +1,4 @@
+import { CHEFS_D_OEUVRE } from '../../src/donnees/recettes';
 import { describe, expect, it } from 'vitest';
 import { FINITIONS, type IdFinition } from '../../src/donnees/finitions';
 import { MEUBLES, type FicheMeuble } from '../../src/donnees/meubles';
@@ -22,7 +23,8 @@ const niveauxAvecFinition: number[] = ordre.filter((f) => f !== 'brut').map((f) 
  * `depart` : son meuble est resté comme à l'achat, elle paie toutes les étapes.
  */
 const choix = fiches.filter(ameliorable).flatMap((ancien) =>
-  fiches.filter((n) => !aCases(n) && n.categorie === ancien.categorie && n.niveau > ancien.niveau && niveauxAvecFinition.includes(n.niveau)).map((nouveau) => {
+  // Un chef-d'œuvre d'orfèvre ne remplace pas une horloge : ce n'est pas un choix.
+  fiches.filter((n) => !aCases(n) && !(CHEFS_D_OEUVRE as readonly string[]).includes(n.id) && n.categorie === ancien.categorie && n.niveau > ancien.niveau && niveauxAvecFinition.includes(n.niveau)).map((nouveau) => {
     const vers = finitionDuNiveau(nouveau.niveau);
     return {
       ancien, nouveau, nom: `${ancien.id} → ${nouveau.id}`,

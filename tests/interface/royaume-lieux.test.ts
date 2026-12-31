@@ -43,7 +43,7 @@ function ouvrir(depart: EtatJeu, page: Parameters<PageRoyaume['ouvrir']>[1] = 'L
 
 describe('la page Lieux', () => {
   it('dernière de « Domaine »', () => {
-    expect(rubriquesRoyaume(true, true, true, true, true).find((r) => r.nom === 'Domaine')!.ecrans.map((e) => e.nom)).toEqual(['Réserves', 'Outils', 'Bêtes', 'Chasse', 'Maisons', 'Lieux']);
+    expect(rubriquesRoyaume(true, true, true, true, true).find((r) => r.nom === 'Domaine')!.ecrans.map((e) => e.nom)).toEqual(['Réserves', 'Équipement', 'Bêtes', 'Chasse', 'Maisons', 'Lieux']);
     expect(cheminDe('Lieux')).toBe('Royaume, Domaine, Lieux');
   });
   it('trois sections, une ligne par lieu ; dessous : ce que c’est, sa pancarte, ce qu’il y a', () => {

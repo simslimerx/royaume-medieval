@@ -16,7 +16,7 @@ import { type Ouvre, ouvrirMur } from './construire/changer';
 import { QUART, tournerDe } from './edition';
 import { ficheDe } from './fiches';
 import type { NomIcone } from './icones';
-import { estCouverte, peutDeplacerMaison, pourDessin } from './lectures';
+import { estCouverte, lireRang, peutDeplacerMaison, pourDessin } from './lectures';
 import { lireMeublePose, versionsOffertes } from './meubler/donnees';
 import { type Sorte, sorteDehors, sorteDuMeuble } from './meubler/rubriques';
 import { direNature } from './nature';
@@ -240,8 +240,10 @@ function composer(s: Session): PetitMenu | null {
             s.selection.choisirPortail({ traceId: t.id, portailId: r.portailId });
             s.avis('Tire le portail pour le faire glisser.');
           })] : []),
-          deplacer, ...(offre(etat, { source: 'exterieur', id: t.type }).permis ? [copie()] : []),
-          enlever(() => supprimerTrace(etat, t.id)),
+          // Une vigne a son âge et ses racines : elle ne se déplace pas, et l'arracher la perd.
+          ...(t.type === 'rang_vigne' ? [] : [deplacer]), ...(offre(etat, { source: 'exterieur', id: t.type }).permis ? [copie()] : []),
+          t.type === 'rang_vigne' && s.vit && lireRang(etat, t.id) ? a('supprimer', 'Arracher', 'supprimer', () => k.demander({ titre: 'Arracher cette vigne ?', texte: 'Dans six heures de jeu, ses ceps sont perdus : replantée, elle se paie et attend de nouveau un hiver. D’ici là, Annuler la rend.', faire: () => { if (s.appliquer(supprimerTrace(s.partie.etat, t.id))) s.ouvrirConstruire(); } }), { danger: true })
+            : enlever(() => supprimerTrace(etat, t.id)),
         ],
       };
     }

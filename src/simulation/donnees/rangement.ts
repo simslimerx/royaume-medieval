@@ -23,6 +23,7 @@ export const RANGEMENT: Readonly<Partial<Record<IdRessource, FicheRangement>>> =
   legumes: { durees: { dehors: 24, abri: AN, meuble: 2 * AN, frais: 4 * AN }, meubles: ['panier', 'jarre', 'caisse', 'cave_voutee', 'cellier'] },
   legumes_serre: { durees: { dehors: 12, abri: 24, meuble: AN, frais: 2 * AN }, meubles: ['caisse', 'garde_manger', 'cave_voutee', 'cellier'] },
   fruits: { durees: { dehors: 10, abri: 20, meuble: AN, frais: 2 * AN }, meubles: ['panier', 'jarre', 'caisse', 'cave_voutee', 'cellier'] },
+  raisin: { durees: { dehors: 10, abri: 20, meuble: AN, frais: 2 * AN }, meubles: ['panier', 'caisse', 'cave_voutee', 'cellier'] },
   // On n'y propose un meuble que si sa fiche accepte la denrée : garde-manger et cellier refusent encore le poisson frais.
   poisson: { durees: { dehors: 3, abri: 5, meuble: 8, frais: 10 }, meubles: ['saloir', 'tonneau', 'fumoir', 'garde_manger', 'cave_voutee', 'cellier'] },
   viande: { durees: { dehors: 5, abri: 10, meuble: 14, frais: 18 }, meubles: ['saloir', 'tonneau', 'fumoir', 'crochets_cheminee', 'garde_manger', 'cave_voutee', 'cellier'] },

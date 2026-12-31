@@ -48,7 +48,7 @@ Les essais sont dans `tests/interface/` ; « écran » veut dire une vue de `scr
 | Avant | Maintenant | Joué par |
 | --- | --- | --- |
 | Six rubriques de meubles | Sept sections : Dormir, Manger, Ranger (avec Dépôts et Réserves), Cuisiner, Travailler, Décorer, et Établis (ce qui se fabrique dans une pièce : rouet, enclume, métiers…) | `contenus` |
-| Sept rubriques du dehors | La Hutte dans Maison ; Ateliers (avec Sciage et Fumoir), Champs (avec la Serre), Arbres, Fleurs, Clôtures, Village ; chaque objet une fois et une seule | `contenus` |
+| Sept rubriques du dehors | La Hutte dans Maison ; Ateliers (avec Sciage et Fumoir), Champs (avec la Serre et la Vigne), Arbres, Fleurs, Clôtures, Village ; chaque objet une fois et une seule | `contenus` |
 | Une carte par sorte, ses versions dans un petit menu | Une case par sorte, ses modèles dans une liste | écran `batir` |
 | Possible, ce qui manque, « Caravane : 1 », « Déjà à toi » | À droite de chaque ligne | écran `batir`, `caravane` |
 | Le prix et le temps ; ce qui manque à un chantier touché | Sous la liste, pour le modèle choisi ; puis au-dessus de la barre | écran `chantier` |
@@ -82,6 +82,29 @@ Les essais sont dans `tests/interface/` ; « écran » veut dire une vue de `scr
 | Largeur du pinceau, gomme, Valider | Dans la barre ; le bouton rouge dit ce qu'il fait | `terre-betes-roche`, `carte` |
 | Un champ touché : le continuer, l'enlever après une question | « Continuer », « Enlever » avec « Oui » | `boutons` |
 | Un arbre, un rocher, un buisson sauvage touché | « Couper » ou « Casser » | `carte`, `boutons` |
+
+## Les productions du chapitre 6
+
+Écrites pour l'ancien Construire, elles ont leur place dans le tiroir unique. Chacune se montre trois niveaux avant le sien, avec son prix sous la liste.
+Joué par `productions`, `productions-fiches`, `conservation` et l'écran `productions`.
+
+| Chose | Où | Niveau (se montre dès) |
+| --- | --- | --- |
+| Rang de vigne | Champs, Vigne, « Tracer » : au mètre, deux plants et une bûche | 17 (14) |
+| Petite et grande serre | Champs, Serre | 17 et 24 (14 et 21) |
+| Four de verrier | Ateliers, Fours | 9 (6) |
+| Pressoir | Ateliers, Pressoir | 17 (14) |
+| Table de couture, pupitre de copiste, établi d'orfèvre | Établis, chacun sa case | 10, 15, 10 (7, 12, 7) |
+| Tapis noué, de haute laine, d'apparat | Décorer, Tapis | 14, 18, 23 |
+| Bibliothèque | Ranger, Armoire | 16 (13) |
+| Coffret aux étoiles, arbre aux oiseaux, œuf au nid, couronne de fête | Décorer, Objets | 22, 25, 28, 30 |
+| Fenêtres : « Vitrée » ou « Sans vitre », sous la liste | Maison, Fenêtre ; ou la fenêtre, « Modèle » | croisillons toujours, les autres 20 à 24 |
+| Riz | Champs, Champ | une ligne parmi les douze cultures |
+
+Tant qu'il y a moins de dix-huit mètres de vigne en tout, la ligne du prix ajoute « Pour presser : 18 m au moins » ; « Bâtir » reste permis.
+
+La vigne est un tracé comme un autre : rien n'est commandé avant « Bâtir ». Un rang déjà planté ne se déplace pas ; « Arracher » demande « Oui ». Retracé dans les six heures, il est encore en terre et ne coûte rien, et la
+ligne du prix le dit. Arraché pour de bon, Refaire le rend en tracé, avec son prix : il ne se replante, et ne se paie, qu'à « Bâtir ».
 
 ## Autour
 

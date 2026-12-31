@@ -1,14 +1,20 @@
 import { MEUBLES } from '../donnees/meubles';
+import { OUVERTURES_PAR_DEFAUT, RECETTES_OUVERTURES } from '../donnees/recettes';
+import { CHEFS_D_OEUVRE, estBijou } from '../donnees/recettes';
 import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu, MeublePose } from '../jeu/contrat';
 import { pieceSous, poseMonde, tailleMeuble } from '../modele';
 import type { Vec } from '../rendu/contrat';
-import { estFait, meubleDe } from './bati';
+import type { PlanMaison } from '../modele/plan';
+import { batiMaisonDe, estFait, meubleDe } from './bati';
 import type { Activite, Personne, Stock } from './contrat';
 import { FROIDEUR_FEU } from './donnees/besoins';
-import { BAIN, BAINS, BEAUTE, BOIS_SEC, ETUDE, LITS, MANTEAU, SAISIE, SEL, TABLE, TRIES, VEILLEE } from './donnees/roles';
+import { BAIN, BAINS, BEAUTE, BIJOUX_CHEZ_SOI, BOIS_SEC, ETUDE, LITS, LIVRES, SAISIE, type FicheTapis, SEL, TABLE, TAPIS, TAPIS_MIN, TRIES, VEILLEE, VITRES } from './donnees/roles';
 import { pointDEau } from './eau';
 import { maisonsPrises } from './familles-union';
+import { ID_JOUEUR } from './donnees/depart';
+import type { IdPorte } from './donnees/habits';
+import { porterDepuisLeDebut, toutRendre } from './habits';
 import { MINUTES_JOUR, type Monde, froideur, mettre, noter, quantite } from './monde';
 import { logementDe } from './roche';
 import type { EtatRoles } from './roles-etat';
@@ -22,11 +28,19 @@ import { type ResultatTache, commander } from './taches';
 
 /** RÉGLAGE. L'état lui-même si c'est déjà fait. Va aux pays déjà créés : rien n'y est moins bon qu'avant. */
 export const activerRoles = (etat: EtatJeu): ResultatTache =>
-  etat.simulation?.roles ? { ok: true, etat } : commander(etat, (m) => {
+  etat.simulation?.roles && !etat.simulation.roles.manteaux ? { ok: true, etat } : commander(etat, (m) => {
+    if (m.sim.roles) return manteauxDAvant(m);
     if (m.sim.seulement) return { raison: 'Les meubles ne servent pas encore ici.' };
     m.sim.roles = { depuis: m.sim.pas };
     return undefined;
   });
+/** Avant le chapitre 6, un manteau se faisait en le mettant, pour deux ans. Ceux qui servent encore deviennent l'objet que l'on porte ; il ne s'use plus. */
+function manteauxDAvant(m: Monde): undefined {
+  const { manteaux, ...roles } = m.sim.roles!;
+  m.sim.roles = roles;
+  for (const [id, fin] of Object.entries(manteaux ?? {})) if (fin > m.sim.pas && m.sim.personnes.some((p) => p.id === id)) porterDepuisLeDebut(m, id, 'manteaux');
+  return undefined;
+}
 type Sim = Pick<Monde, 'sim'>;
 /** Ce qui s'offre à n'importe qui : une tapisserie en réserve. Elle ne part que si l'on n'a pas ce qu'ils aiment d'abord. */
 export const aOffrir = (m: Sim) => (m.sim.roles ? m.sim.ranges?.find((r) => r.type === 'tapisserie') : undefined);
@@ -45,10 +59,14 @@ interface Poses {
   /** Le meilleur bureau, et le meilleur instrument, de chaque maison. */
   readonly etude: ReadonlyMap<string, number>;
   readonly musique: ReadonlyMap<string, number>;
+  /** Le plus beau tapis de chaque maison. */
+  readonly tapis: ReadonlyMap<string, FicheTapis>;
   /** Pièces à l'abri. */
   readonly abri: number;
   /** Sortes de beaux meubles. */
   readonly beaux: number;
+  /** Estime par jour des chefs-d'œuvre d'orfèvre exposés dans la maison. */
+  readonly chefs: number;
 }
 /** Du milieu d'un siège au bord d'une table tournée. */
 function auBord(p: Vec, t: Vec & { l: number; h: number; angle: number }): number {
@@ -73,7 +91,7 @@ export function posesDe(etat: EtatJeu): Poses {
     const fiche = MEUBLES[f.type];
     if (!fiche || !estFait(etat, f.id) || (f.maisonId !== null && prises.has(f.maisonId))) return [];
     const { l, h } = tailleMeuble(f);
-    return [{ ...poseMonde(etat, f), id: f.id, type: f.type, niveau: fiche.niveau, logement: logementDe(etat, f), categorie: fiche.categorie, l, h }];
+    return [{ ...poseMonde(etat, f), id: f.id, type: f.type, maisonId: f.maisonId, niveau: fiche.niveau, logement: logementDe(etat, f), categorie: fiche.categorie, l, h }];
   });
   const de = (c: string): typeof la => la.filter((x) => x.categorie === c);
   const tables = de('table').map((t) => ({ ...t, reste: Math.max(1, Math.floor((2 * (t.l + t.h)) / TABLE.couvert)) }));
@@ -89,12 +107,19 @@ export function posesDe(etat: EtatJeu): Poses {
     for (const x of l) if (x.logement !== null) r.set(x.logement, Math.max(r.get(x.logement) ?? 0, dit(x)));
     return r;
   };
+  const tapis = new Map<string, FicheTapis>();
+  for (const x of la) {
+    const t = Object.hasOwn(TAPIS, x.type) ? TAPIS[x.type as keyof typeof TAPIS] : undefined;
+    if (t && x.logement !== null && x.l * x.h >= TAPIS_MIN - 1e-6 && t.bois > (tapis.get(x.logement)?.bois ?? 0)) tapis.set(x.logement, t);
+  }
   const r: Poses = {
+    tapis,
     sieges, tables: tables.map((t) => ({ id: t.id, type: t.type, niveau: t.niveau, logement: t.logement, x: t.x, y: t.y, convives: Math.max(1, Math.floor((2 * (t.l + t.h)) / TABLE.couvert)) })),
     bains: la.filter((x) => Object.hasOwn(BAINS, x.type)),
     etude: mieux(de('bureau'), (x) => ETUDE.base + ETUDE.parNiveau * (x.niveau - 1)), musique: mieux(la.filter((x) => Object.hasOwn(VEILLEE.instruments, x.type)), (x) => VEILLEE.instruments[x.type]!),
     abri: la.reduce((n, x) => n + ((c) => (c && 'or' in c ? c.or : 0))(MEUBLES[x.type]!.capacite), 0),
-    beaux: new Set(la.filter((x) => x.niveau >= BEAUTE.niveau).map((x) => x.type)).size,
+    chefs: CHEFS_D_OEUVRE.reduce((n, t) => n + (la.some((x) => x.type === t && x.maisonId !== null) ? BIJOUX_CHEZ_SOI.chefs[t] : 0), 0),
+    beaux: new Set(la.filter((x) => x.niveau >= BEAUTE.niveau && !Object.hasOwn(BIJOUX_CHEZ_SOI.chefs, x.type)).map((x) => x.type)).size,
   };
   connus = { meubles: etat.meubles, faits, maisons: etat.maisons, creusees, prises, r };
   return r;
@@ -115,6 +140,11 @@ function pointDuLit(m: Pick<Monde, 'etat'>, p: Pick<Personne, 'lit' | 'x' | 'y'>
 /** Ce que l'on récupère dans ce lit, par rapport à un lit de planches. */
 export const sommeilDuLit = (m: Pick<Monde, 'etat' | 'sim'>, id: string): number => (m.sim.roles ? LITS.sommeil[(MEUBLES[meubleDe(m.etat, id)?.type ?? '']?.niveau ?? 2) - 1] ?? 1 : 1);
 export const reveilDuLit = (m: Pick<Monde, 'etat' | 'sim'>, id: string | undefined): number => (m.sim.roles && id !== undefined ? LITS.reveil[(MEUBLES[meubleDe(m.etat, id)?.type ?? '']?.niveau ?? 1) - 1] ?? 0 : 0);
+
+// ───────────── Le tapis ─────────────
+
+/** Le plus beau tapis de ce logement ; undefined : aucun, ou ces règles sont éteintes. */
+export const tapisDe = (m: Pick<Monde, 'etat' | 'sim'>, logement: string): FicheTapis | undefined => { if (!m.sim.roles) return undefined; const { tapis } = posesDe(m.etat); return tapis.size ? tapis.get(logement) : undefined; };
 
 // ───────────── Manger à table ─────────────
 
@@ -222,6 +252,71 @@ export const estimeDesMeubles = (m: Pick<Monde, 'etat' | 'sim'>): number => (m.s
 /** Combien de fois plus de visiteurs elle attire. */
 export const attraitDesMeubles = (m: Pick<Monde, 'etat' | 'sim'>): number => 1 + (BEAUTE.visiteurs * estimeDesMeubles(m)) / BEAUTE.max;
 
+// ───────────── Les vitres ─────────────
+
+/** Ce modèle de fenêtre demande-t-il du verre ? D'après sa recette. */
+export const estVitree = (style: string): boolean => (RECETTES_OUVERTURES[style]?.materiaux.verre ?? 0) > 0;
+let vitrees: { maisons: unknown; batis: unknown; r: ReadonlyMap<string, number> } | null = null;
+/**
+ * Combien de fenêtres de cette maison ont vraiment leurs vitres : du modèle voulu, bâties, et dont le devis a pris du verre. Ne comptent pas celles qui furent bâties sans
+ * matériaux, au début d'une partie (`offerts`), ni celles d'avant les modèles, sans `style` : elles restent ordinaires.
+ */
+function nombreVitrees(etat: EtatJeu, h: PlanMaison): number {
+  const l = h.ouvertures.filter((o) => o.type === 'fenetre');
+  const b = batiMaisonDe(etat, h.id);
+  let n = 0;
+  for (const style of new Set(l.flatMap((o) => (o.style !== undefined && estVitree(o.style) ? [o.style] : [])))) {
+    const voulues = l.filter((o) => o.style === style).length;
+    if (!etat.simulation?.batis) { n += voulues; continue; }
+    const cle = `fenetres/fenetre/${style}`;
+    const anciennes = style === OUVERTURES_PAR_DEFAUT.fenetre ? l.filter((o) => o.style === undefined).length : 0;
+    n += Math.max(0, Math.min(voulues, Math.floor((b?.postes[cle] ?? 0) - (b?.offerts?.[cle] ?? 0) - anciennes + 1e-6)));
+  }
+  return n;
+}
+/** Part des fenêtres vitrées de chaque maison qui en a. Gardé tant que rien ne se bâtit. */
+export function vitresDe(etat: EtatJeu): ReadonlyMap<string, number> {
+  const batis = etat.simulation?.batis;
+  if (vitrees && vitrees.maisons === etat.maisons && vitrees.batis === batis) return vitrees.r;
+  const r = new Map(etat.maisons.flatMap((h): [string, number][] => { const n = nombreVitrees(etat, h); return n ? [[h.id, n / h.ouvertures.filter((o) => o.type === 'fenetre').length]] : []; }));
+  vitrees = { maisons: etat.maisons, batis, r };
+  return r;
+}
+/** Pour l'écran : les fenêtres de cette maison, et combien sont vitrées. Null : aucune fenêtre, ou les rôles sont éteints. */
+export function lireVitres(etat: EtatJeu, maisonId: string): { fenetres: number; vitrees: number } | null {
+  const h = etat.maisons.find((x) => x.id === maisonId);
+  const fenetres = h?.ouvertures.filter((o) => o.type === 'fenetre').length ?? 0;
+  return h && fenetres && etat.simulation?.roles ? { fenetres, vitrees: nombreVitrees(etat, h) } : null;
+}
+const vitree = (m: Pick<Monde, 'etat' | 'sim'>, maisonId: string | undefined): number => (m.sim.roles && maisonId !== undefined ? vitresDe(m.etat).get(maisonId) ?? 0 : 0);
+/** Ce que laissent passer les murs de cette maison sans feu, et ce que rend son feu, par rapport à la même sans une vitre. */
+export const froidSousVitres = (m: Pick<Monde, 'etat' | 'sim'>, maisonId: string | undefined): number => 1 - VITRES.sansFeu * vitree(m, maisonId);
+export const feuSousVitres = (m: Pick<Monde, 'etat' | 'sim'>, maisonId: string | undefined): number => 1 + VITRES.feu * vitree(m, maisonId);
+/** Entrain gagné à s'éveiller dans la clarté. */
+export const clarteDuMatin = (m: Pick<Monde, 'etat' | 'sim'>, maisonId: string | undefined): number => VITRES.clarte * vitree(m, maisonId);
+/** Estime gagnée par jour : le village voit briller les maisons toutes vitrées. */
+export const estimeDesVitres = (m: Pick<Monde, 'etat' | 'sim'>): number => (m.sim.roles ? Math.min(VITRES.max, [...vitresDe(m.etat).values()].filter((x) => x >= 1).length * VITRES.parMaison) : 0);
+
+// ───────────── Les choses de prix ─────────────
+
+/** Ce que gardent les meubles de ses propres maisons : ni ce qui traîne, ni ce qui est dehors, ni chez une famille. */
+export function rangeChezSoi(m: Pick<Monde, 'etat' | 'sim'>, r: IdRessource): number {
+  let n = 0;
+  for (const s of m.sim.stocks) {
+    const q = s.genre === 'reserve' ? quantite(s.contenu, r) : 0;
+    const maison = q > 0 ? conteneursDe(m.etat).get(s.id)?.maisonId ?? null : null;
+    if (maison !== null && !maisonsPrises(m.etat).has(maison)) n += q;
+  }
+  return n;
+}
+export const livresChezSoi = (m: Pick<Monde, 'etat' | 'sim'>): number => Math.floor(rangeChezSoi(m, 'livres') + 1e-6);
+/** Estime gagnée par jour grâce aux livres. */
+export const estimeDesLivres = (m: Pick<Monde, 'etat' | 'sim'>): number => (m.sim.roles ? Math.min(LIVRES.max, livresChezSoi(m) * LIVRES.parLivre) : 0);
+/** Estime gagnée par jour grâce aux bijoux que porte le personnage du joueur, et aux chefs-d'œuvre exposés. Un bijou au coffre, ou sur quelqu'un d'autre, ne compte pas (décision du créateur). */
+export const estimeDesBijoux = (m: Pick<Monde, 'etat' | 'sim'>): number => (m.sim.roles ? Math.min(BIJOUX_CHEZ_SOI.max, posesDe(m.etat).chefs + Object.values(m.sim.roles.parures?.[ID_JOUEUR] ?? {}).reduce((n, o) => n + (estBijou(o) ? BIJOUX_CHEZ_SOI.par[o] : 0), 0)) : 0);
+/** Tout ce qu'une belle maison donne d'estime par jour : ses meubles, ses livres, ses bijoux. */
+export const estimeDeLaMaison = (m: Pick<Monde, 'etat' | 'sim'>): number => estimeDesMeubles(m) + estimeDesLivres(m) + estimeDesBijoux(m);
+
 // ───────────── Le dehors ─────────────
 
 /** Part du bois que l'on épargne à ce feu, grâce à celui d'un bûcher : il est sec. */
@@ -275,61 +370,40 @@ export function direSel(m: Monde, objetId: string): string | null {
   return selPour(m, s) ? 'Au sel, la viande se garde moitié plus longtemps.' : 'Avec du sel, la viande se garde moitié plus longtemps.';
 }
 
-// ───────────── La fourrure ─────────────
-
-/** Part du froid qu'arrête son manteau. */
-export const manteauDe = (m: Sim, id: string): number => ((m.sim.roles?.manteaux?.[id] ?? 0) > m.sim.pas ? MANTEAU.froid : 0);
-export interface VueManteau { /** Jours qu'il tiendra encore ; absent : elle n'en a pas. */ jours?: number; faisable: boolean; raison?: string; cout: number; froid: number }
-const fourruresLa = (m: Monde): number => m.sim.stocks.reduce((n, s) => n + (s.genre === 'foyer' ? 0 : quantite(s.contenu, 'fourrures')), 0);
-/** Le manteau de quelqu'un, et s'il y a de quoi lui en faire un. Null : ce n'est pas quelqu'un de chez toi, ou l'on ne connaît pas encore la fourrure. */
-export function vueManteau(m: Monde, id: string): VueManteau | null {
-  const p = m.sim.personnes.find((x) => x.id === id);
-  if (!m.sim.roles || !p || p.statut === 'libre') return null;
-  const fin = m.sim.roles.manteaux?.[id] ?? 0;
-  const jours = fin > m.sim.pas ? Math.ceil((fin - m.sim.pas) / MINUTES_JOUR) : undefined;
-  const la = Math.floor(fourruresLa(m) + 1e-6);
-  if (jours === undefined && !la) return null;
-  const raison = jours !== undefined && jours > MANTEAU.jours / 4 ? 'Son manteau est encore bon.' : la < MANTEAU.fourrures ? `Il faut ${MANTEAU.fourrures} fourrures : tu en as ${la}.` : undefined;
-  return { ...(jours !== undefined && { jours }), faisable: !raison, ...(raison && { raison }), cout: MANTEAU.fourrures, froid: MANTEAU.froid };
-}
-/** « Manteau de fourrure » : deux fourrures des réserves, et l'on a moins froid pendant deux ans. Jamais sans qu'on le demande : elles se vendent cher. */
-export const donnerManteau = (recu: EtatJeu, id: string): ResultatTache =>
-  commander(recu, (m) => {
-    const v = vueManteau(m, id);
-    if (!v) return { raison: 'On ne peut pas lui faire de manteau.' };
-    if (v.raison) return { raison: v.raison };
-    let reste: number = MANTEAU.fourrures;
-    for (const s of [...m.sim.stocks]) {
-      const n = s.genre === 'foyer' ? 0 : Math.min(reste, quantite(s.contenu, 'fourrures'));
-      if (n > 0) { prendre(m, s, 'fourrures', n); reste -= n; }
-    }
-    noter(m, 'utilise', 'fourrures', MANTEAU.fourrures);
-    ecrire(m, { manteaux: { ...m.sim.roles!.manteaux, [id]: m.sim.pas + MANTEAU.jours * MINUTES_JOUR } });
-    return { avis: `Un manteau de fourrure pour ${m.sim.personnes.find((p) => p.id === id)!.nom} : le froid mord un cinquième de moins, pendant deux ans.` };
-  });
-
 // ───────────── Une heure de plus ─────────────
 
-/** Une fois par heure (`temps.ts`) : la veillée en musique, et l'on oublie ceux qui sont partis. */
+/** Une fois par heure (`temps.ts`) : la veillée, en musique ou les pieds au chaud, et l'on oublie ceux qui sont partis. */
 export function tenirRoles(m: Monde): void {
   const r = m.sim.roles!;
   if (Math.floor(m.heure) === VEILLEE.heure) {
-    const { musique } = posesDe(m.etat);
+    const { musique, tapis } = posesDe(m.etat);
     const maisons = new Set<string>();
-    if (musique.size) m.sim.personnes.forEach((p, i) => {
+    if (musique.size || tapis.size) m.sim.personnes.forEach((p, i) => {
       const chez = p.statut === 'libre' || p.lit === undefined || p.etage !== undefined ? null : chezElle(m, p);
-      const plus = chez === null ? 0 : musique.get(chez) ?? 0;
-      const lit = plus ? pointDuLit(m, p) : null;
+      const air = chez === null ? 0 : musique.get(chez) ?? 0;
+      const plus = air + (chez === null ? 0 : tapis.get(chez)?.entrain ?? 0);
+      if (!plus) return;
       // Il faut être rentré, ou tout près.
-      if (!lit || Math.hypot(lit.x - p.x, lit.y - p.y) > 40) return;
-      maisons.add(chez!);
+      const lit = pointDuLit(m, p);
+      if (Math.hypot(lit.x - p.x, lit.y - p.y) > 40) return;
+      if (air) maisons.add(chez!);
       mettre(m.sim.personnes, i, { ...p, moral: Math.min(1, p.moral + plus) });
     });
     if (maisons.size) ecrire(m, { veillee: { pas: m.sim.pas, maisons: [...maisons] } });
   }
   const la = new Set(m.sim.personnes.map((p) => p.id));
-  for (const k of ['bains', 'manteaux'] as const) {
-    const l = Object.entries(r[k] ?? {});
+  // Filet : qui n'est plus là, quelle qu'en soit la raison, n'emporte rien (un enfant doté a déjà pris ses affaires avec lui).
+  const moi = m.sim.personnes.find((p) => p.statut === 'joueur') ?? m.sim.personnes[0];
+  if (moi) for (const id of new Set([...Object.keys(r.habits ?? {}), ...Object.keys(r.fourres ?? {}), ...Object.keys(r.parures ?? {})])) if (!la.has(id)) toutRendre(m, id, moi);
+  // Un habit reçu à l'entrée des règles, puis vendu ou emporté : ce que l'on aura ensuite du même est bien à soi.
+  if (r.dons) {
+    const ont = (x: IdRessource): number => [...m.sim.stocks.map((s) => s.contenu), ...m.sim.personnes.map((p) => p.porte)].reduce((n, c) => n + quantite(c, x), 0)
+      + [r.habits, r.fourres, ...Object.values(r.parures ?? {})].reduce((n, l) => n + Object.values(l ?? {}).filter((o) => o === x).length, 0);
+    const l = (Object.entries(r.dons) as [IdPorte, number][]).map(([x, n]) => [x, Math.min(n, ont(x))] as const);
+    if (l.some(([x, n]) => n < r.dons![x]!)) { const { dons: _dons, ...reste } = m.sim.roles!; const encore = l.filter(([, n]) => n > 0); m.sim.roles = { ...reste, ...(encore.length && { dons: Object.fromEntries(encore) }) }; }
+  }
+  for (const k of ['bains', 'habits', 'fourres', 'parures'] as const) {
+    const l: [string, unknown][] = Object.entries(r[k] ?? {});
     if (l.some(([id]) => !la.has(id))) ecrire(m, { [k]: Object.fromEntries(l.filter(([id]) => la.has(id))) });
   }
 }

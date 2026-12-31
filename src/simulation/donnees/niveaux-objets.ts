@@ -4,7 +4,7 @@
  * `libre` : sert à vivre, donc toujours montré et toujours permis ; son niveau n'est qu'un conseil.
  * `attend` : mis de côté jusqu'à une décision du créateur. Jamais proposé, à aucun niveau ; qui l'a déjà le garde.
  */
-export type FamilleObjet = 'meuble' | 'dehors' | 'cloture' | 'outil' | 'bete' | 'nature' | 'culture' | 'plat' | 'mur' | 'sol' | 'toit' | 'ouverture' | 'finition' | 'garniture' | 'prestige' | 'matiere' | 'bijou' | 'structure';
+export type FamilleObjet = 'meuble' | 'dehors' | 'cloture' | 'outil' | 'bete' | 'nature' | 'culture' | 'plat' | 'mur' | 'sol' | 'toit' | 'ouverture' | 'finition' | 'garniture' | 'prestige' | 'matiere' | 'bijou' | 'habit' | 'structure';
 export interface NiveauObjet {
   readonly nom: string;
   readonly niveau: number;
@@ -33,7 +33,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     // Les ateliers de l'élevage : avec les bêtes qui leur donnent de l'ouvrage.
     egouttoir: des('Égouttoir à fromage', 6), moule_chandelles: des('Moule à chandelles', 6), rouet: des('Rouet', 7),
     // Ceux du village : la farine d'abord, la bière ensuite, la toile avec les tisserands.
-    meule_bras: libre('Meule à bras', 3), cuve_biere: des('Cuve à bière', 10), metier_tisser: des('Métier à tisser', 15),
+    meule_bras: libre('Meule à bras', 3), cuve_biere: des('Cuve à bière', 10), table_couture: des('Table de couture', 10), metier_tisser: des('Métier à tisser', 15),
     // Les rangements de la mine et des fours ; les deux autres sont dehors.
     ratelier_barres: libre('Râtelier à barres', 7), ecrin_gemmes: des('Écrin à gemmes', 21),
     torche: libre('Torche', 7), banc: libre('Banc', 7), saloir: libre('Saloir', 7), ratelier_outils: libre('Râtelier à outils', 7), tapis: libre('Tapis', 7),
@@ -43,23 +43,23 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     mortier_bronze: des('Mortier de bronze', 11), pichets_etain: des('Pichets d’étain', 11), table_ciree: des('Table cirée', 11), garde_manger: des('Garde-manger', 11), comptoir: des('Comptoir', 11),
     chandelier: des('Chandelier', 12), chaudron_cuivre: des('Chaudron de cuivre', 12), baignoire_bois: des('Baignoire en bois', 12), armoire: des('Armoire', 12), four_double: des('Four double', 12),
     banc_coussins: des('Banc à coussins', 13), coffre_serrure: des('Coffre à serrure', 13), coffre_grain: des('Maie à grain', 13), evier_gres: des('Évier de grès', 13), buffet: des('Buffet', 13), fourneau_brique: des('Fourneau de brique', 13),
-    chaise_haut_dossier: des('Chaise à haut dossier', 14), table_ronde: des('Table ronde', 14), cuve_drap: des('Cuve doublée de drap', 14), cave_voutee: des('Cave voûtée', 14), lit_sculpte: des('Lit sculpté', 14),
-    instrument: des('Instrument de musique', 15), coutellerie_acier: des('Coutellerie d’acier', 15), plan_carrele: des('Plan de travail carrelé', 15), fauteuil: des('Fauteuil', 15), cellier: des('Rayonnage de cellier', 15), lit_colonnes: des('Lit à colonnes', 15),
+    chaise_haut_dossier: des('Chaise à haut dossier', 14), table_ronde: des('Table ronde', 14), cuve_drap: des('Cuve doublée de drap', 14), tapis_noue: des('Tapis noué', 14), cave_voutee: des('Cave voûtée', 14), lit_sculpte: des('Lit sculpté', 14),
+    instrument: des('Instrument de musique', 15), coutellerie_acier: des('Coutellerie d’acier', 15), pupitre_copiste: des('Pupitre de copiste', 15), bibliotheque: des('Bibliothèque', 16), etabli_orfevre: des('Établi d’orfèvre', 10), coffret_etoiles: des('Coffret aux étoiles', 22), arbre_oiseaux: des('Arbre aux oiseaux', 25), oeuf_nid: des('Œuf au nid', 28), couronne_fete: des('Couronne de fête', 30), plan_carrele: des('Plan de travail carrelé', 15), fauteuil: des('Fauteuil', 15), cellier: des('Rayonnage de cellier', 15), lit_colonnes: des('Lit à colonnes', 15),
     lampe_huile: des('Lampe à huile', 16), bureau_casiers: des('Bureau à casiers', 16), coffre_cloute: des('Coffre clouté', 16), table_sculptee: des('Table sculptée', 16), cuisiniere_pierre: des('Cuisinière en pierre', 16),
     miroir: des('Miroir sur pied', 17), candelabre: des('Candélabre', 17), vaisselier_etain: des('Vaisselier d’étain', 17), coffre_fort: des('Coffre-fort', 17), cheminee_calcaire: des('Cheminée de calcaire sculpté', 17),
-    metier_tapisserie: des('Métier à tapisser', 18), secretaire: des('Secrétaire', 18), pierre_eau: des('Comptoir de pierre à évier', 18), commode: des('Commode', 18), baignoire_cuivre: des('Baignoire en cuivre', 18), lit_rideaux: des('Lit à rideaux', 18),
+    metier_tapisserie: des('Métier à tapisser', 18), secretaire: des('Secrétaire', 18), pierre_eau: des('Comptoir de pierre à évier', 18), commode: des('Commode', 18), tapis_haute_laine: des('Tapis de haute laine', 18), baignoire_cuivre: des('Baignoire en cuivre', 18), lit_rideaux: des('Lit à rideaux', 18),
     torchere: des('Torchère', 19), miroir_argent: des('Miroir d’argent', 19), portrait: des('Portrait sur chevalet', 19), cabinet_tiroirs: des('Cabinet à tiroirs', 19), baignoire_etain: des('Baignoire d’étain', 19),
     gueridon_marbre: des('Guéridon de marbre', 20), table_ecriture: des('Table d’écriture marquetée', 20), lustre: des('Lustre', 20), comptoir_patissier: des('Comptoir de pâtissier', 20), lit_courtines: des('Lit à courtines de velours', 20),
     canape: des('Canapé', 21), table_marquetee: des('Table marquetée', 21), aiguiere_argent: des('Aiguière d’argent', 21), coffre_fort_scelle: des('Coffre-fort scellé', 21), cheminee_tournebroche: des('Cheminée à tournebroche', 21), bureau_marbre: des('Bureau en marbre', 21),
     horloge: des('Horloge astronomique', 22), armoire_marquetee: des('Armoire marquetée', 22), bain_pierre: des('Bain en pierre', 22), baldaquin: des('Baldaquin', 22), cabinet_royal: des('Grand cabinet', 22),
-    armoire_etoffes: des('Armoire à étoffes', 23), buste: des('Buste lauré', 23), armure: des('Armure d’apparat', 23), armoire_forte: des('Armoire forte', 23), grande_cheminee: des('Grande cheminée', 23), lustre_diamants: des('Lustre à diamants', 23),
+    armoire_etoffes: des('Armoire à étoffes', 23), buste: des('Buste lauré', 23), tapis_apparat: des('Tapis d’apparat', 23), armure: des('Armure d’apparat', 23), armoire_forte: des('Armoire forte', 23), grande_cheminee: des('Grande cheminée', 23), lustre_diamants: des('Lustre à diamants', 23),
     fauteuil_brode: des('Fauteuil brodé', 24), table_marbre: des('Table en marbre', 24), armoire_apparat: des('Armoire d’apparat', 25), nef_or: des('Nef de table en or', 24), comptoir_marbre: des('Comptoir de marbre', 24), tresor_royal: des('Grand trésor', 24), baldaquin_dore: des('Baldaquin doré', 24),
     harpe: des('Harpe de cour', 25), table_banquet: des('Table de banquet', 25), office_royal: des('Grand office', 25), armoire_joyaux: des('Armoire à joyaux', 25), bassin_marbre: des('Bassin en marbre', 25), cuisine_marbre: des('Cuisine en marbre', 25),
   },
   dehors: {
     // La basse-cour suit la règle des trois niveaux d'avance ; les bêtes, elles, restent libres.
     poulailler: des('Poulailler', 3), mangeoire: des('Mangeoire', 4), cuve_tanneur: des('Cuve de tanneur', 7),
-    four_banal: libre('Four du village', 8), four_potier: des('Four de potier', 8), banc_polisseur: des('Banc de polisseur', 17), moulin_eau: des('Moulin à eau', 12), moulin_vent: des('Moulin à vent', 12),
+    four_banal: libre('Four du village', 8), four_potier: des('Four de potier', 8), four_verrier: des('Four de verrier', 9), pressoir: des('Pressoir', 17), banc_polisseur: des('Banc de polisseur', 17), moulin_eau: des('Moulin à eau', 12), moulin_vent: des('Moulin à vent', 12),
     // Le premier lot du chapitre 4, absent de l'annexe : rangés avec la matière qu'ils donnent. Le four de fondeur suit la règle commune, les autres servent à vivre.
     puits_fortune: libre('Puits de fortune', 2), meule_charbon: libre('Meule à charbon', 4), bas_fourneau: libre('Bas fourneau', 6), meule_briques: libre('Meule à briques', 11), four_fondeur: des('Four de fondeur', 11),
     parc_minerai: libre('Parc à minerai', 6), appentis_charbon: libre('Appentis à charbon', 6),
@@ -134,7 +134,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     roses: libre('Roses', 14), massif_fleurs: libre('Massif de fleurs', 14),
     lampadaire: libre('Lampadaire', 15),
     cerisier: libre('Cerisier', 16),
-    rang_vigne: libre('Rang de vigne', 17), olivier: libre('Olivier', 17),
+    rang_vigne: des('Rang de vigne', 17), olivier: libre('Olivier', 17),
     arbre_bleu: des('Arbre bleu', 18),
   },
   culture: {
@@ -148,6 +148,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     ble: libre('Blé', 8),
     avoine: libre('Avoine', 11),
     orge: libre('Orge', 12),
+    riz: libre('Riz', 12),
     lin: libre('Lin', 15),
   },
   plat: {
@@ -158,6 +159,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     pain_blanc: libre('Pain blanc', 9),
     potee: libre('Potée', 10), poisson_grille: libre('Poisson grillé', 10),
     assiette_fromage: libre('Pain et fromage', 11),
+    riz_legumes: libre('Riz aux légumes', 12),
     tourte: libre('Tourte aux herbes', 14),
     roti: libre('Rôti aux oignons', 15),
     ragout: libre('Ragoût aux herbes', 17),
@@ -259,10 +261,32 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     lapis_lazuli: des('Lapis-lazuli', 22), emeraude: des('Émeraude', 22),
     diamant: des('Diamant', 23),
   },
+  // L'orfèvre ne les fait qu'à leur niveau (`RecetteFour.ouvre`).
   bijou: {
-    lapis_lazuli: libre('Bijou au lapis-lazuli', 23),
-    emeraude: libre('Bijou à l’émeraude', 28),
-    diamant: libre('Bijou au diamant', 30),
+    bijoux_anneau_cuivre: des('Anneau de cuivre', 10),
+    bijoux_bracelet_cuivre: des('Bracelet de cuivre', 12),
+    bijoux_argent: des('Anneau d’argent', 18),
+    bijoux_bracelet_argent: des('Bracelet d’argent', 18),
+    bijoux_anneau_or: des('Anneau d’or', 20),
+    bijoux_collier_argent: des('Collier d’argent', 19),
+    bijoux: des('Anneau au lapis-lazuli', 23),
+    bijoux_bracelet_or: des('Bracelet d’or', 21),
+    bijoux_emeraude: des('Collier à l’émeraude', 28),
+    bijoux_collier_lapis: des('Collier de lapis-lazuli', 25),
+    bijoux_bracelet_emeraude: des('Bracelet à l’émeraude', 27),
+    bijoux_diamant: des('Diadème au diamant', 30),
+    bijoux_diademe_lapis: des('Diadème au lapis-lazuli', 22),
+    bijoux_couronne: des('Couronne à l’émeraude', 29),
+  },
+  // La table de couture ne les fait qu'à leur niveau, comme les bijoux. L'habit de chaque rang au premier niveau de ce rang, donc cousu trois niveaux avant ; le reste avec la table, ou avec ce qu'il demande : la teinture, le cuir, et les fourrures du renard (`EQUIPEMENTS_CHASSE.pointes`, niveau 8).
+  habit: {
+    vetements: des('Vêtements', 10), habits_paysan: des('Habit de paysan libre', 10), habits_chauds: des('Habit chaud', 10),
+    habits_metier: des('Habit de gens de métier', 11),
+    beaux_habits: des('Habit de bourgeois', 16),
+    habits_noblesse: des('Habit de petite noblesse', 21),
+    habits_cour: des('Habit de haute noblesse', 26),
+    capuchons: des('Capuchon', 10), chapeaux: des('Chapeau de feutre', 10),
+    chaperons: des('Chaperon', 11), manteaux: des('Manteau de fourrure', 11),
   },
   structure: {
     chaumiere_simple: libre('Chaumière d’une pièce', 1),

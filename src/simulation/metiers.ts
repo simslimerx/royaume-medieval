@@ -1,3 +1,4 @@
+import { aDesRangs } from './treilles';
 import { METIERS_VILLAGE, PRETEURS } from './donnees/prets';
 import { type IdMetier, METIERS } from '../donnees/metiers';
 import type { IdRessource } from '../donnees/ressources';
@@ -313,17 +314,22 @@ const UTILES: Readonly<Partial<Record<IdMetier, (m: Monde) => boolean>>> = {
   meunier: (m) => four(m, 'meule_bras', 'moulin_eau', 'moulin_vent'),
   boulanger: (m) => four(m, 'four_banal'),
   brasseur: (m) => four(m, 'cuve_biere'),
+  vigneron: (m) => aDesRangs(m) || four(m, 'pressoir'),
   tisserand: (m) => four(m, 'metier_tisser'),
+  tailleur: (m) => four(m, 'table_couture'),
   potier: (m) => four(m, 'four_potier'),
   tapissier: (m) => four(m, 'metier_tapisserie'),
   marbrier: (m) => four(m, 'banc_polisseur'),
+  verrier: (m) => four(m, 'four_verrier'),
+  jardinier: (m) => four(m, 'petite_serre', 'grande_serre'),
+  copiste: (m) => four(m, 'pupitre_copiste'),
   apiculteur: (m) => !!m.sim.elevage?.ruches?.length,
   chasseur: (m) => !!m.sim.chasse?.equipement.length,
   transporteur: (m) => !!m.sim.entrepots?.length,
   // Un grand troupeau : à moins, l'éleveur suffit.
   berger: (m) => !!m.sim.elevage?.enclos.some((e) => moutonsEtChevres(e) >= 8),
   armurier: (m) => !!m.sim.outils && [...m.sim.outils.liste, ...m.sim.outils.commandes].some((o) => METAL_FIN.includes(o.qualite)),
-  orfevre: (m) => m.sim.stocks.some((s) => (['lapis_brut', 'emeraude_brute', 'diamant_brut'] as const).some((r) => quantite(s.contenu, r) > 0)),
+  orfevre: (m) => four(m, 'etabli_orfevre') || m.sim.stocks.some((s) => (['lapis_brut', 'emeraude_brute', 'diamant_brut'] as const).some((r) => quantite(s.contenu, r) > 0)),
   // Avec un vrai village autour de soi.
   barbier: (m) => voisins(m) >= METIERS_VILLAGE.barbier.familles,
   boutiquier: (m) => voisins(m) >= METIERS_VILLAGE.boutiquier.familles,
@@ -398,7 +404,7 @@ export interface VueMetier {
   nom: string;
   /** Pièces par jour, à titre de repère. */
   salaire: number;
-  /** « Il couvre et répare les toits plus vite… » Absent : un métier grisé, le pêcheur ou le vigneron. */
+  /** « Il couvre et répare les toits plus vite… » Absent : un métier grisé, ou le pêcheur. */
   dit?: string;
   /** Le même en chiffres. Absent : un métier d'avant. */
   chiffre?: string;

@@ -1,7 +1,8 @@
 import { COFFRE_ATTENDU } from './commerce';
 import type { IdMetier } from '../../donnees/metiers';
-import type { Quantites } from '../../donnees/recettes';
+import { BIJOUX, IDS_BIJOUX, type IdBijou, type Quantites } from '../../donnees/recettes';
 import type { IdRessource } from '../../donnees/ressources';
+import type { IdCulture } from '../contrat';
 
 /**
  * Meules et fours (`activerFours`). Aucune logique ici. LE MODÈLE des ateliers qui transforment : un objet posé, une matière, un combustible,
@@ -10,7 +11,8 @@ import type { IdRessource } from '../../donnees/ressources';
  */
 
 export type IdAtelier = 'meule_charbon' | 'meule_briques' | 'bas_fourneau' | 'four_fondeur' | 'cuve_tanneur' | 'rouet' | 'egouttoir' | 'moule_chandelles'
-  | 'meule_bras' | 'moulin_eau' | 'moulin_vent' | 'four_banal' | 'cuve_biere' | 'metier_tisser' | 'four_potier' | 'enclume' | 'metier_tapisserie' | 'banc_polisseur';
+  | 'meule_bras' | 'moulin_eau' | 'moulin_vent' | 'four_banal' | 'cuve_biere' | 'metier_tisser' | 'four_potier' | 'enclume' | 'metier_tapisserie' | 'banc_polisseur'
+  | 'four_verrier' | 'petite_serre' | 'grande_serre' | 'table_couture' | 'pupitre_copiste' | 'etabli_orfevre' | 'pressoir';
 /** Les mots d'un atelier sans feu : ce que l'on y fait, et ce que l'on en sort. Absents : ceux d'un four. */
 export interface MotsAtelier {
   /** Un tour d'ouvrage : « une cuvée ». */
@@ -50,6 +52,8 @@ export interface FicheAtelier {
   mots?: MotsAtelier;
 }
 const MOUDRE: MotsAtelier = { tour: 'une mouture', attente: 'Le moulin tourne', commencer: 'il reste à remplir la trémie', sortir: 'il reste à ensacher la farine', passer: 'remplir la trémie', lance: 'il y porte le blé, puis la meule tourne toute seule' };
+/** Une serre : on sème, cela pousse, on arrose, on récolte. */
+const SOUS_VERRE: MotsAtelier = { tour: 'une culture', attente: 'Ça pousse', commencer: 'il reste à semer', sortir: 'il reste à récolter', passer: 'arroser', lance: 'il y porte ce qu’il faut, puis il sème' };
 export const ATELIERS: Readonly<Record<IdAtelier, FicheAtelier>> = {
   meule_charbon: { nom: 'Meule à charbon', ton: 'ta meule à charbon', feminin: true, loinDesToits: 4 },
   meule_briques: { nom: 'Meule à briques', ton: 'ta meule à briques', feminin: true, loinDesToits: 4 },
@@ -73,14 +77,27 @@ export const ATELIERS: Readonly<Record<IdAtelier, FicheAtelier>> = {
   four_banal: { nom: 'Four du village', ton: 'ton four', feminin: false, loinDesToits: 2, seul: true, mots: { tour: 'une fournée', attente: 'Au four', commencer: 'il reste à pétrir et à enfourner', sortir: 'il reste à sortir les miches', passer: 'regarder le pain', lance: 'il y porte la farine et le bois, puis il pétrit' } },
   cuve_biere: { nom: 'Cuve à bière', ton: 'ta cuve à bière', feminin: true, loinDesToits: 0, dedans: true, seul: true, mots: { tour: 'un brassin', attente: 'La bière repose', commencer: 'il reste à brasser', sortir: 'il reste à remplir les tonnelets', passer: 'goûter la bière', lance: 'il y porte le blé et le bois, puis il brasse' } },
   metier_tisser: { nom: 'Métier à tisser', ton: 'ton métier à tisser', feminin: false, loinDesToits: 0, dedans: true, seul: true, mots: { tour: 'une toile', commencer: 'il reste à tisser', sortir: 'il reste à plier la toile', lance: 'il y porte la laine, le fil ou le lin, puis il tisse' } },
+  // Chapitre 6 : la couture.
+  table_couture: { nom: 'Table de couture', ton: 'ta table de couture', feminin: true, loinDesToits: 0, dedans: true, seul: true, mots: { tour: 'un habit', commencer: 'il reste à couper et à coudre', sortir: 'il reste à plier l’habit', lance: 'il y porte ce qu’il faut, puis il coud' } },
   four_potier: { nom: 'Four de potier', ton: 'ton four de potier', feminin: false, loinDesToits: 4, seul: true, mots: { tour: 'une fournée', attente: 'Au feu', commencer: 'il reste à tourner les pots et à les enfourner', sortir: 'il reste à sortir les pots', passer: 'nourrir le feu', lance: 'il y porte l’argile et le bois, puis il tourne les pots' } },
+  // Le vin (chapitre 6). La cuve du pressoir : le jus y travaille tout seul, on y passe deux fois enfoncer le marc.
+  pressoir: { nom: 'Pressoir', ton: 'ton pressoir', feminin: false, loinDesToits: 0, seul: true, mots: { tour: 'une cuvée', attente: 'Le vin se fait dans la cuve', commencer: 'il reste à fouler et à presser', sortir: 'il reste à remplir les tonnelets', passer: 'enfoncer le marc', lance: 'il y porte le raisin, puis il foule et il presse' } },
   // Des choses que l'on avait déjà, et qui servent maintenant : rien n'y commence sans un ordre, pour ne pas prendre le fer ni le fil de qui les gardait.
   enclume: { nom: 'Enclume', ton: 'ton enclume', feminin: false, loinDesToits: 0, feu: 4, raisonDuFeu: 'pour chauffer le fer', mots: { tour: 'une tournée', commencer: 'il reste à forger les clous', sortir: 'il reste à ramasser les clous', lance: 'il y porte le fer et le charbon, puis il forge' } },
   metier_tapisserie: { nom: 'Métier à tapisser', ton: 'ton métier à tapisser', feminin: false, loinDesToits: 0, dedans: true, mots: { tour: 'une tapisserie', commencer: 'il reste à tisser le dessin', sortir: 'il reste à la décrocher', lance: 'il y porte le fil et la teinture, puis il tisse le dessin' } },
+  // Chapitre 6.
+  four_verrier: { nom: 'Four de verrier', ton: 'ton four de verrier', feminin: false, loinDesToits: 4, seul: true, mots: { tour: 'une fournée', attente: 'Au feu', commencer: 'il reste à enfourner le sable et à souffler', sortir: 'il reste à sortir ce qui a refroidi', passer: 'nourrir le feu', lance: 'il y porte le sable et le charbon, puis il fond le verre' } },
+  // Elles étaient là pour le décor. Comme l'enclume : rien n'y commence sans un ordre, pour ne pas prendre les graines ni le charbon de qui les avait posées. Ni gel, ni gelée, ni paille à étendre.
+  petite_serre: { nom: 'Petite serre', ton: 'ta serre', feminin: true, loinDesToits: 0, mots: SOUS_VERRE },
+  grande_serre: { nom: 'Grande serre', ton: 'ta grande serre', feminin: true, loinDesToits: 0, mots: SOUS_VERRE },
   banc_polisseur: { nom: 'Banc de polisseur', ton: 'ton banc de polisseur', feminin: false, loinDesToits: 0, seul: true, mots: { tour: 'un tour', commencer: 'il reste à polir', sortir: 'il reste à ramasser les dalles', lance: 'il y porte le marbre, puis il le polit' } },
+  // Chapitre 6.
+  pupitre_copiste: { nom: 'Pupitre de copiste', ton: 'ton pupitre', feminin: false, loinDesToits: 0, dedans: true, seul: true, mots: { tour: 'un livre', commencer: 'il reste à écrire et à relier', sortir: 'il reste à ranger le livre', lance: 'il y porte les peaux et le cuir, puis il écrit' } },
+  // Rien n'y commence sans un ordre : l'or et les pierres servent aussi aux beaux meubles.
+  etabli_orfevre: { nom: 'Établi d’orfèvre', ton: 'ton établi d’orfèvre', feminin: false, loinDesToits: 0, dedans: true, feu: 8, raisonDuFeu: 'pour fondre l’or et l’argent', mots: { tour: 'un bijou', commencer: 'il reste à fondre et à sertir', sortir: 'il reste à ranger le bijou', lance: 'il y porte le métal et la pierre, puis il fond et sertit' } },
 };
 /** Ce que l'on n'entame jamais de soi-même, sans un ordre du joueur : de quoi faire encore un lit, un banc ou un canapé (8 toisons au plus), et un feu. */
-export const SEULS: { readonly garde: Quantites; /** Un tour d'avance pour chaque atelier, jamais plus. */ readonly heures: readonly [number, number]; /** Seaux avec lesquels un fromager commence. */ readonly lait: number } = { garde: { laine: 8, suif: 1, peaux: 2, bois: 12 }, heures: [6, 18], lait: 0.5 };
+export const SEULS: { readonly garde: Quantites; /** Un tour d'avance pour chaque atelier, jamais plus. */ readonly heures: readonly [number, number]; /** Seaux avec lesquels un fromager commence. */ readonly lait: number; /** Paniers de raisin avec lesquels on commence à remplir le pressoir. */ readonly raisin: number } = { garde: { laine: 8, suif: 1, peaux: 2, bois: 12 }, heures: [6, 18], lait: 0.5, raisin: 0.5 };
 
 /** Ce que chauffe un panier. Celui de la mine vaut deux fois celui de bois, et coûte deux fois plus. Dans l'ordre où on les brûle. */
 export const CHALEUR = { charbon_bois: 1, charbon: 2 } as const satisfies Partial<Record<IdRessource, number>>;
@@ -117,6 +134,12 @@ export interface RecetteFour {
   garde?: Quantites;
   /** Jamais commencée sans un ordre du joueur. */
   surOrdre?: true;
+  /** Le produit vient de cette culture : le garde-manger le saura (`entrer`, `garde-manger.ts`). */
+  culture?: IdCulture;
+  /** Personne ne la commence de lui-même : il faut un ordre, ou une quantité à garder qui manque (`production.ts`). */
+  jamaisSeule?: true;
+  /** « famille/identifiant » de `NIVEAUX_OBJETS` : elle attend ce niveau, si les niveaux sont allumés. */
+  ouvre?: string;
   /** Elle donne un meuble tout fait, mis en réserve sous le toit, et non une matière. */
   meuble?: string;
 }
@@ -127,8 +150,24 @@ const bas = (nom: string, materiaux: Quantites, chaleur: number, ressource: IdRe
 const grand = (nom: string, materiaux: Quantites, chaleur: number, ressource: IdRessource, quantite: number, plus: Partial<RecetteFour> = {}): RecetteFour =>
   ({ atelier: 'four_fondeur', nom, materiaux, chaleur, ouvrage: 1.5, cuisson: 12, visites: 1, visite: 1, sortir: 0.5, produit: { ressource, quantite }, metiers: ['fondeur'], metierObligatoire: true, casse: 0, ...plus });
 
+/** Un bijou à la fois : les quantités de la recette qui fixe son prix, et dix heures par jour d'ouvrage. Il s'ouvre à son niveau (`NIVEAUX_OBJETS.bijou`). */
+const joyau = (id: IdBijou): RecetteFour =>
+  ({ atelier: 'etabli_orfevre', nom: BIJOUX[id].nom, materiaux: BIJOUX[id].materiaux, chaleur: 0, ouvrage: BIJOUX[id].jours * 10, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: id, quantite: 1 }, metiers: ['orfevre'], metierObligatoire: true, casse: 0, ouvre: `bijou/${id}` });
 /** La meule tourne toute seule un jour durant : on ne fait que remplir la trémie et ensacher. */
 const moulin = (atelier: IdAtelier): RecetteFour => ({ atelier, nom: 'Farine', materiaux: { ble: 16 }, chaleur: 0, ouvrage: 1, cuisson: 20, visites: 1, visite: 0.5, sortir: 0.5, produit: { ressource: 'farine', quantite: 4 }, metiers: ['meunier'], casse: 0.2, garde: { ble: 24 } });
+
+/**
+ * Une culture sous serre (chapitre 6), en toute saison : douze jours sans feu, huit si l'on chauffe. `n` : trois fois plus dans la grande, pour deux fois et demie l'ouvrage. Les légumes suivent la recette
+ * qui fixe leur prix (graines, charbon) ; les herbes vont avec les légumes, comme celles des champs, et servent aux plats du cuisinier.
+ */
+const sousSerre = (atelier: 'petite_serre' | 'grande_serre', quoi: 'legumes' | 'herbes', chaleur = 0): RecetteFour => {
+  const [n, k] = atelier === 'petite_serre' ? [1, 1] : [3, 2.5];
+  const base = { atelier, cuisson: chaleur ? 192 : 288, chaleur: chaleur * n, visites: 4, metiers: ['jardinier'] as const, casse: 0.25 };
+  return quoi === 'legumes'
+    ? { ...base, nom: chaleur ? 'Légumes, serre chauffée' : 'Légumes', materiaux: { graines_plants: 4 * n }, ouvrage: 8 * k, visite: 2 * k, sortir: 4 * k, produit: { ressource: 'legumes_serre', quantite: 8 * n } }
+    // Sur ordre seulement : ce ne sont que des légumes dans les comptes, et « garder des légumes » ne doit pas faire pousser du persil.
+    : { ...base, nom: 'Herbes', materiaux: { graines_plants: 3 * n }, ouvrage: 5 * k, visite: 0.5 * k, sortir: 3 * k, produit: { ressource: 'legumes', quantite: 4 * n }, culture: 'herbes', surOrdre: true };
+};
 
 /** Les clés s'écrivent dans la sauvegarde : on ne les renomme pas. */
 export const RECETTES_FOUR = {
@@ -167,15 +206,57 @@ export const RECETTES_FOUR = {
   farine_vent: moulin('moulin_vent'),
   pain: { atelier: 'four_banal', nom: 'Pain', materiaux: { farine: 2, bois: 2 }, chaleur: 0, ouvrage: 6, cuisson: 8, visites: 1, visite: 0.5, sortir: 0.5, produit: { ressource: 'pain', quantite: 20 }, metiers: ['boulanger'], casse: 0.2 },
   biere: { atelier: 'cuve_biere', nom: 'Bière', materiaux: { ble: 12, bois: 4 }, chaleur: 0, ouvrage: 18, cuisson: 96, visites: 1, visite: 0.5, sortir: 1.5, produit: { ressource: 'biere', quantite: 8 }, metiers: ['brasseur'], casse: 0.2, garde: { ble: 60 } },
+  vin: { atelier: 'pressoir', nom: 'Vin', materiaux: { raisin: 16 }, chaleur: 0, ouvrage: 17.5, cuisson: 96, visites: 2, visite: 0.5, sortir: 1.5, produit: { ressource: 'vin', quantite: 8 }, metiers: ['vigneron'], casse: 0.25 },
   // Le fil d'abord, s'il y en a : le plus long est fait, et il ne sert encore qu'à cela.
   tissu_fil: { atelier: 'metier_tisser', nom: 'Tissu de fil', materiaux: { fil: 4 }, chaleur: 0, ouvrage: 7, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'tissu', quantite: 4 }, metiers: ['tisserand'], casse: 0.2 },
   tissu_laine: { atelier: 'metier_tisser', nom: 'Tissu de laine', materiaux: { laine: 4 }, chaleur: 0, ouvrage: 10, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'tissu', quantite: 4 }, metiers: ['tisserand'], casse: 0.2 },
   tissu_lin: { atelier: 'metier_tisser', nom: 'Toile de lin', materiaux: { lin: 4 }, chaleur: 0, ouvrage: 10, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'tissu', quantite: 4 }, metiers: ['tisserand'], casse: 0.2 },
+  // Les tapis (chapitre 6) : la recette qui fixe le prix ; et une autre, toute de laine, pour qui n'a pas de teinture. Ni l'une ni l'autre ne se commence toute seule : la laine irait toute là.
+  tapis: { atelier: 'metier_tisser', nom: 'Tapis', materiaux: { tissu: 3, laine: 3, teinture: 1 }, chaleur: 0, ouvrage: 20, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'tapis', quantite: 3 }, metiers: ['tisserand'], casse: 0.2, jamaisSeule: true },
+  tapis_laine: { atelier: 'metier_tisser', nom: 'Tapis tout en laine', materiaux: { laine: 10 }, chaleur: 0, ouvrage: 24, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'tapis', quantite: 3 }, metiers: ['tisserand'], casse: 0.2, jamaisSeule: true },
   poterie: { atelier: 'four_potier', nom: 'Pots', materiaux: { argile: 8, bois: 4 }, chaleur: 0, ouvrage: 18, cuisson: 24, visites: 2, visite: 0.5, sortir: 1, produit: { ressource: 'poterie', quantite: 16 }, metiers: ['potier'], casse: 0.2 },
+  // La couture (chapitre 6) : les recettes qui fixent les prix, un habit à la fois. Qui n'est pas tailleur n'y perd rien : il va seulement moins vite.
+  vetements: { atelier: 'table_couture', nom: 'Vêtements', materiaux: { tissu: 2 }, chaleur: 0, ouvrage: 10, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'vetements', quantite: 1 }, metiers: ['tailleur'], casse: 0, ouvre: 'habit/vetements', garde: { tissu: 8 } },
+  habits_paysan: { atelier: 'table_couture', nom: 'Habit de paysan libre', materiaux: { tissu: 2, laine: 2 }, chaleur: 0, ouvrage: 12.5, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'habits_paysan', quantite: 1 }, metiers: ['tailleur'], casse: 0, ouvre: 'habit/habits_paysan', jamaisSeule: true },
+  habits_chauds: { atelier: 'table_couture', nom: 'Habit chaud', materiaux: { peaux: 2, laine: 3, tissu: 1 }, chaleur: 0, ouvrage: 15, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'habits_chauds', quantite: 1 }, metiers: ['tailleur'], casse: 0, ouvre: 'habit/habits_chauds', jamaisSeule: true },
+  habits_metier: { atelier: 'table_couture', nom: 'Habit de gens de métier', materiaux: { tissu: 3, cuir: 1, teinture: 1 }, chaleur: 0, ouvrage: 15, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'habits_metier', quantite: 1 }, metiers: ['tailleur'], casse: 0, ouvre: 'habit/habits_metier', jamaisSeule: true },
+  beaux_habits: { atelier: 'table_couture', nom: 'Habit de bourgeois', materiaux: { tissu: 4, laine: 1, teinture: 2 }, chaleur: 0, ouvrage: 25, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'beaux_habits', quantite: 1 }, metiers: ['tailleur'], casse: 0, ouvre: 'habit/beaux_habits', jamaisSeule: true },
+  habits_noblesse: { atelier: 'table_couture', nom: 'Habit de petite noblesse', materiaux: { tissu: 5, teinture: 2, fourrures: 2 }, chaleur: 0, ouvrage: 40, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'habits_noblesse', quantite: 1 }, metiers: ['tailleur'], casse: 0, ouvre: 'habit/habits_noblesse', jamaisSeule: true },
+  habits_cour: { atelier: 'table_couture', nom: 'Habit de haute noblesse', materiaux: { tissu: 6, teinture: 4, fourrures: 3, or: 1 }, chaleur: 0, ouvrage: 60, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'habits_cour', quantite: 1 }, metiers: ['tailleur'], casse: 0, ouvre: 'habit/habits_cour', jamaisSeule: true },
+  // Le manteau se cousait en le mettant ; depuis le chapitre 6, il se fait ici, puis se met et s'enlève.
+  manteaux: { atelier: 'table_couture', nom: 'Manteau de fourrure', materiaux: { fourrures: 2 }, chaleur: 0, ouvrage: 10, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'manteaux', quantite: 1 }, metiers: ['tailleur'], casse: 0, ouvre: 'habit/manteaux', jamaisSeule: true },
+  capuchons: { atelier: 'table_couture', nom: 'Capuchon', materiaux: { tissu: 1, laine: 1 }, chaleur: 0, ouvrage: 5, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'capuchons', quantite: 1 }, metiers: ['tailleur'], casse: 0, ouvre: 'habit/capuchons', jamaisSeule: true },
+  chapeaux: { atelier: 'table_couture', nom: 'Chapeau de feutre', materiaux: { laine: 3 }, chaleur: 0, ouvrage: 7.5, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'chapeaux', quantite: 1 }, metiers: ['tailleur'], casse: 0, ouvre: 'habit/chapeaux', jamaisSeule: true },
+  chaperons: { atelier: 'table_couture', nom: 'Chaperon', materiaux: { tissu: 2, teinture: 1 }, chaleur: 0, ouvrage: 7.5, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'chaperons', quantite: 1 }, metiers: ['tailleur'], casse: 0, ouvre: 'habit/chaperons', jamaisSeule: true },
   // Lot « un rôle pour chaque meuble » : les quantités des recettes qui fixent les prix, là aussi.
   clous: { atelier: 'enclume', nom: 'Clous', materiaux: { fer: 2 }, chaleur: 4, ouvrage: 10, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'clous', quantite: 12 }, metiers: ['forgeron'], casse: 0.25 },
   marbre_poli: { atelier: 'banc_polisseur', nom: 'Marbre poli', materiaux: { marbre: 2 }, chaleur: 0, ouvrage: 20, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'marbre_poli', quantite: 4 }, metiers: ['marbrier', 'tailleur_pierre'], casse: 0.25 },
+  // Chapitre 6 : les quantités des recettes qui fixent les prix, où un charbon de la mine compte pour deux. Le verre à vitres d'abord ; ce qu'il faut pour une fournée de verre ne part pas en bouteilles.
+  verre: { atelier: 'four_verrier', nom: 'Verre à vitres', materiaux: { sable: 9 }, chaleur: 12, ouvrage: 12, cuisson: 24, visites: 2, visite: 1, sortir: 1, produit: { ressource: 'verre', quantite: 6 }, metiers: ['verrier'], casse: 0.25 },
+  bouteilles: { atelier: 'four_verrier', nom: 'Bouteilles et flacons', materiaux: { sable: 6 }, chaleur: 8, ouvrage: 7, cuisson: 24, visites: 2, visite: 1, sortir: 1, produit: { ressource: 'bouteilles', quantite: 16 }, metiers: ['verrier'], casse: 0.25, garde: { sable: 9 } },
+  serre_legumes: sousSerre('petite_serre', 'legumes'),
+  serre_legumes_feu: sousSerre('petite_serre', 'legumes', 4),
+  serre_herbes: sousSerre('petite_serre', 'herbes'),
+  grande_legumes: sousSerre('grande_serre', 'legumes'),
+  grande_legumes_feu: sousSerre('grande_serre', 'legumes', 4),
+  grande_herbes: sousSerre('grande_serre', 'herbes'),
   tapisserie: { atelier: 'metier_tapisserie', nom: 'Tapisserie', materiaux: { fil: 10, teinture: 2 }, chaleur: 0, ouvrage: 60, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'meubles', quantite: 1 }, metiers: ['tapissier'], casse: 0, meuble: 'tapisserie' },
+  // Chapitre 6. Il faut savoir écrire : personne d'autre que le copiste ne s'y met. Il laisse de quoi coudre une outre et monter un four.
+  livre: { atelier: 'pupitre_copiste', nom: 'Livre', materiaux: { peaux: 2, cuir: 1 }, chaleur: 0, ouvrage: 40, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'livres', quantite: 1 }, metiers: ['copiste'], metierObligatoire: true, casse: 0, garde: { cuir: 2 } },
+  bijou_anneau_cuivre: joyau('bijoux_anneau_cuivre'),
+  bijou_bracelet_cuivre: joyau('bijoux_bracelet_cuivre'),
+  anneau_argent: joyau('bijoux_argent'),
+  bijou_bracelet_argent: joyau('bijoux_bracelet_argent'),
+  bijou_anneau_or: joyau('bijoux_anneau_or'),
+  bijou_collier_argent: joyau('bijoux_collier_argent'),
+  bijou_lapis: joyau('bijoux'),
+  bijou_bracelet_or: joyau('bijoux_bracelet_or'),
+  bijou_emeraude: joyau('bijoux_emeraude'),
+  bijou_collier_lapis: joyau('bijoux_collier_lapis'),
+  bijou_bracelet_emeraude: joyau('bijoux_bracelet_emeraude'),
+  bijou_diamant: joyau('bijoux_diamant'),
+  bijou_diademe_lapis: joyau('bijoux_diademe_lapis'),
+  bijou_couronne: joyau('bijoux_couronne'),
 } as const satisfies Record<string, RecetteFour>;
 export type IdRecetteFour = keyof typeof RECETTES_FOUR;
 export const IDS_RECETTES_FOUR = Object.keys(RECETTES_FOUR) as readonly IdRecetteFour[];
@@ -220,6 +301,9 @@ export const D_OU_VIENT: Readonly<Partial<Record<IdRessource, string>>> = {
   minerai_plomb: 'un mineur en trouve plus bas sous la montagne', minerai_argent: 'il faut creuser profond sous la montagne', minerai_or: 'il faut creuser très profond sous la montagne',
   bois_precieux: 'le marchand en apporte une fois par saison', cuir: 'tanne des peaux dans une cuve, ou attends le marchand : il en apporte une fois par saison',
   ...(Object.fromEntries(COFFRE_ATTENDU.map(([r]) => [r, 'le marchand en apporte de temps en temps'])) as Partial<Record<IdRessource, string>>),
-  fil: 'fais filer de la laine au rouet', fromage: 'fais-en avec du lait, à l’égouttoir', bougies: 'coule du suif dans un moule à chandelles', farine: 'mouds du blé à la meule à bras ou au moulin', pain: 'cuis-en au four du village, avec de la farine', biere: 'brasse-en dans une cuve à bière, avec du blé', poterie: 'fais-en au four de potier, avec de l’argile', clous: 'forge-en à l’enclume, avec du fer et du charbon', marbre_poli: 'polis du marbre brut sur un banc de polisseur, ou attends le marchand', tissu: 'tisse de la laine, du fil ou du lin sur un métier à tisser', lin: 'sème du lin : avec un métier à tisser, on le moissonne à filer', miel: 'les ruches en donnent à la fin de l’été',
+  legumes_serre: 'fais-en pousser dans une serre, avec des graines',
+  verre: 'fonds du sable dans un four de verrier, ou attends le marchand', bouteilles: 'souffle-en au four de verrier, avec du sable et du charbon',
+  fil: 'fais filer de la laine au rouet', fromage: 'fais-en avec du lait, à l’égouttoir', bougies: 'coule du suif dans un moule à chandelles', farine: 'mouds du blé à la meule à bras ou au moulin', pain: 'cuis-en au four du village, avec de la farine', biere: 'brasse-en dans une cuve à bière, avec du blé', vin: 'presse du raisin au pressoir', raisin: 'plante des rangs de vigne : ils en donnent à l’automne, dès la deuxième année', poterie: 'fais-en au four de potier, avec de l’argile', clous: 'forge-en à l’enclume, avec du fer et du charbon', livres: 'un copiste en écrit à son pupitre, avec des peaux et du cuir', marbre_poli: 'polis du marbre brut sur un banc de polisseur, ou attends le marchand', tissu: 'tisse de la laine, du fil ou du lin sur un métier à tisser', tapis: 'tisses-en sur un métier à tisser, ou attends le marchand', vetements: 'couds-en sur une table de couture, avec du tissu', habits_paysan: 'couds-en sur une table de couture, avec du tissu et de la laine', habits_chauds: 'couds-en sur une table de couture, avec des peaux, de la laine et du tissu', habits_metier: 'couds-en sur une table de couture, avec du tissu, du cuir et de la teinture', beaux_habits: 'couds-en sur une table de couture, avec du tissu, de la laine et de la teinture', habits_noblesse: 'couds-en sur une table de couture, avec du tissu, de la teinture et des fourrures', habits_cour: 'couds-en sur une table de couture, avec du tissu, de la teinture, des fourrures et de l’or', manteaux: 'couds-en sur une table de couture, avec des fourrures', capuchons: 'couds-en sur une table de couture, avec du tissu et de la laine', chapeaux: 'foules-en sur une table de couture, avec de la laine', chaperons: 'couds-en sur une table de couture, avec du tissu et de la teinture', lin: 'sème du lin : avec un métier à tisser, on le moissonne à filer', miel: 'les ruches en donnent à la fin de l’été',
+  ...(Object.fromEntries(IDS_BIJOUX.map((r) => [r, 'un orfèvre en fait à son établi'])) as Partial<Record<IdRessource, string>>),
   cuivre: 'fonds d’abord du minerai de cuivre', etain: 'fonds d’abord du minerai d’étain', fer: 'fonds d’abord du minerai de fer',
 };

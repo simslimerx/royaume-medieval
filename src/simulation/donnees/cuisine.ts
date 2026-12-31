@@ -41,7 +41,7 @@ export const FEUX: Readonly<Record<string, readonly SorteFeu[]>> = {
 /** Un ingrédient : une ressource, une culture précise, ou une famille (`legume` : tout légume ; `grain` : tout grain ; `froment` : le blé seul). */
 export type Ingredient = IdRessource | Exclude<IdCulture, 'ble' | 'legumes'> | 'legume' | 'grain' | 'froment';
 export const NOMS_INGREDIENTS: Readonly<Partial<Record<Ingredient, string>>> = {
-  legume: 'des légumes', grain: 'du grain', froment: 'du blé', raves: 'des raves', choux: 'des choux', pois: 'des pois', oignons: 'des oignons', herbes: 'des herbes', seigle: 'du seigle', orge: 'de l’orge', avoine: 'de l’avoine',
+  legume: 'des légumes', grain: 'du grain', froment: 'du blé', raves: 'des raves', choux: 'des choux', pois: 'des pois', oignons: 'des oignons', herbes: 'des herbes', seigle: 'du seigle', orge: 'de l’orge', avoine: 'de l’avoine', riz: 'du riz',
   viande: 'de la viande', poisson: 'du poisson', poisson_fume: 'du poisson fumé', fromage: 'du fromage', pain: 'du pain', fruits: 'des fruits', miel: 'du miel', vin: 'du vin', biere: 'de la bière', farine: 'de la farine', lait: 'du lait', oeufs: 'des œufs',
 };
 export interface LigneRecette {
@@ -63,6 +63,7 @@ const recettes = {
   cru: { nom: 'Repas froid', palier: 1, feu: 'aucun', heures: 0, ingredients: [] },
   soupe: { nom: 'Soupe de légumes', palier: 2, feu: 'feu', heures: 0.8, ingredients: [{ choix: ['legume'], part: 1 }] },
   bouillie: { nom: 'Bouillie', palier: 2, feu: 'feu', heures: 0.7, ingredients: [{ choix: ['avoine', 'orge', 'grain'], part: 1 }] },
+  riz_legumes: { nom: 'Riz aux légumes', palier: 2, feu: 'feu', heures: 0.8, ingredients: [{ choix: ['riz'], part: 0.6 }, { choix: ['legume'], part: 0.4 }] },
   pain_noir: { nom: 'Pain noir', palier: 2, feu: 'feu', heures: 1, ingredients: [{ choix: ['seigle'], part: 1 }] },
   pain_blanc: { nom: 'Pain blanc', palier: 3, feu: 'four', heures: 1.5, ingredients: [{ choix: ['farine', 'froment'], part: 1 }] },
   potee: { nom: 'Potée', palier: 3, feu: 'feu', heures: 1.6, ingredients: [{ choix: ['choux'], part: 0.5 }, { choix: ['viande', 'pois'], part: 0.3 }, { choix: ['oignons', 'raves', 'legume'], part: 0.2 }] },

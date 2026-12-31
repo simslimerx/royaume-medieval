@@ -4,6 +4,7 @@ import type { JeuneArbre } from '../../donnees/croissance';
 import type { Couche, Vec } from '../../rendu/contrat';
 import { type Boite, boite, tourner } from '../../rendu/formes';
 import type { PortailPlace } from '../../modele/portails';
+import type { MorceauBati } from '../../rendu/exterieur';
 import { emprisePont } from '../../rendu/exterieur/ponts';
 import type { Dallage, ExterieurPose, PontPose, Terrain, TracePose } from '../contrat';
 import { type Ilot, cleIlots, ilotsDe, pourAtelier } from './dallages';
@@ -50,6 +51,10 @@ export type ToitUse = EtatDuToit;
 export interface TraceAbimee {
   usure: number;
   couche: readonly { a: Vec; b: Vec }[];
+  /** Rang de vigne : plus une grappe. */
+  vendange?: true;
+  /** Rang de vigne en partie planté : le reste en piquets et cordeau. */
+  bati?: readonly MorceauBati[];
 }
 
 /** Où en est un atelier (options `atelier`, `avance` et `contenu` de `creerExterieur`). `avance` va par huitièmes. */
@@ -68,7 +73,7 @@ export type Sujet =
   | { genre: 'meuble'; type: string; modele: number; graine: number; angle: number; l?: number; h?: number; teinte?: string; decroche?: boolean; /** Foyer éteint : bûches prêtes, ou cendres seules. */ feu?: 'garni' | 'vide'; /** Réserve plus ou moins pleine, 0..1. */ plein?: number; /** Quantité de chaque sorte, barres ou pierres fines. */ stock?: Stocke; /** Outils pendus au râtelier. */ outils?: readonly OutilRange[]; /** Palier suivant qui monte. */ travaux?: Travaux }
   | { genre: 'exterieur'; type: string; modele: number; graine: number; angle: number; echelle: number; heure?: number; decroche?: boolean; /** Épouvantail renversé. */ couche?: boolean; /** Réserve plus ou moins pleine, 0..1. */ plein?: number; /** Fumoir en service. */ fume?: boolean; /** Meule, four, puits de fortune, ou rangement que l'on bâtit. */ ouvrage?: Ouvrage; /** Quantité de chaque sorte, minerai ou charbon. */ stock?: Stocke; /** Arbre qui grandit encore. */ jeune?: JeuneArbre; /** Feuilles clouées sur un babillard. */ feuilles?: readonly FeuilletAffiche[]; climat?: Climat }
   | { genre: 'trace'; type: string; modele: number; graine: number; ferme: boolean; trace: Vec[]; climat?: Climat;
-      /** Clôture percée, avec ses poteaux mais sans battants. */ portails?: { ou: number; largeur: number; modele: number }[]; usure?: number; /** Bouts couchés, dans le repère du tracé. */ couche?: { a: Vec; b: Vec }[] }
+      /** Clôture percée, avec ses poteaux mais sans battants. */ portails?: { ou: number; largeur: number; modele: number }[]; usure?: number; /** Bouts couchés, dans le repère du tracé. */ couche?: { a: Vec; b: Vec }[]; /** Rang de vigne vendangé. */ vendange?: true; /** Rang de vigne en partie planté. */ bati?: readonly MorceauBati[] }
   /** Pont d'un chemin peint. `origine` : sa place dans le monde, pour que son sol prolonge exactement celui du chemin. */
   | { genre: 'pont'; pont: { a: Vec; b: Vec; largeur: number; sol: string; graine: number }; origine: Vec; graineSol?: number; climat?: Climat }
   /** Battant d'un portail de clôture, entre ses deux poteaux. */
@@ -174,9 +179,10 @@ export function poseTrace(t: TracePose, abime?: TraceAbimee): Pose {
   const ici = (pts: readonly Vec[]): Vec[] => pts.map((q) => ({ x: m3(q.x - o.x), y: m3(q.y - o.y) }));
   const trace = ici(t.trace);
   const portails = t.portails?.map((p) => ({ ou: m3(p.ou), largeur: m3(p.largeur), modele: p.modele }));
+  const bati = abime?.bati?.map((q) => { const [a, b] = ici([q.a, q.b]); return { ...q, a: a!, b: b! }; });
   const couche = abime?.couche.map((q) => { const [a, b] = ici([q.a, q.b]); return { a: a!, b: b! }; });
-  const cle = `t|${t.type}|${t.modele}|${t.graine}|${t.ferme ? 1 : 0}|${texteDe(trace)}${portails?.length ? `|P${portails.map((p) => `${p.ou},${p.largeur},${p.modele}`).join(' ')}` : ''}${abime ? `|U${abime.usure}` : ''}${couche?.map((q) => `|C${texteDe([q.a, q.b])}`).join('') ?? ''}`;
-  return { id: `t:${t.id}`, cle, ...(abime && { fixe: `t:${t.id}` }), cleSansAngle: cle, sujet: { genre: 'trace', type: t.type, modele: t.modele, graine: t.graine, ferme: t.ferme, trace, ...(portails?.length && { portails }), ...(abime?.usure && { usure: abime.usure }), ...(couche?.length && { couche }) }, x: o.x, y: o.y, angle: 0 };
+  const cle = `t|${t.type}|${t.modele}|${t.graine}|${t.ferme ? 1 : 0}|${texteDe(trace)}${portails?.length ? `|P${portails.map((p) => `${p.ou},${p.largeur},${p.modele}`).join(' ')}` : ''}${abime ? `|U${abime.usure}` : ''}${abime?.vendange ? '|V' : ''}${bati ? `|B${bati.map((q) => `${m3(q.de)}${q.etat[0]}`).join()}` : ''}${couche?.map((q) => `|C${texteDe([q.a, q.b])}`).join('') ?? ''}`;
+  return { id: `t:${t.id}`, cle, ...(abime && { fixe: `t:${t.id}` }), cleSansAngle: cle, sujet: { genre: 'trace', type: t.type, modele: t.modele, graine: t.graine, ferme: t.ferme, trace, ...(portails?.length && { portails }), ...(abime?.usure && { usure: abime.usure }), ...(couche?.length && { couche }), ...(abime?.vendange && { vendange: true as const }), ...(bati && { bati }) }, x: o.x, y: o.y, angle: 0 };
 }
 
 /** Un pont, ramené à sa rive `a`. Sa place dans le monde est dans la clé : le motif du sol en dépend. */

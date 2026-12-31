@@ -77,6 +77,8 @@ export interface CaseStandard {
   petit?: string;
   /** Un petit nombre sur le coin, en rouge : combien on en a pris. */
   pastille?: string;
+  /** Un petit dessin posé sur le coin : la coche de ce que l'on porte. */
+  coin?: Element;
   jauge?: readonly [part: number, ton?: TonJauge];
   /** Bord rouge, texte rouge. */
   mal?: boolean;
@@ -91,6 +93,8 @@ export interface CaseStandard {
   detail?(): readonly HTMLElement[];
   /** Déjà ouvert dessous : la question d'un `demanderOui` que le toucher a posée. Vide : rien. */
   dessous?: readonly HTMLElement[];
+  /** Avec `faire` : ce qu'elle ouvre est ailleurs dans la page, ouvert ou non. */
+  ouverte?: boolean;
 }
 
 /** Ce qui est ouvert sur la page. Tout se referme quand on change de page. */
@@ -233,7 +237,7 @@ export function creerStandard(o: { peindre(): void; voir(cle: string, ou: Vec): 
       const la = !!c.detail && plis.choisi(groupe) === c.cle;
       const q = c.quantite;
       const manque = !!q && manqueDe(q) > 0;
-      const dedans = [c.dessin ?? null, h('span', '', q ? compte(q) : h('b', '', c.gros ?? ''), c.petit ? h('em', '', c.petit) : null, manque ? barreRouge(q) : c.jauge ? jauge(...c.jauge) : null), c.pastille ? h('i', 'pastille-r', c.pastille) : null];
+      const dedans = [c.dessin ?? null, h('span', '', q ? compte(q) : h('b', '', c.gros ?? ''), c.petit ? h('em', '', c.petit) : null, manque ? barreRouge(q) : c.jauge ? jauge(...c.jauge) : null), c.pastille ? h('i', 'pastille-r', c.pastille) : null, c.coin ?? null];
       // « 200 / 540 » tient dans une case ; à quatre chiffres, elle garde sa taille et le texte rapetisse.
       const etats = `case-std${manque ? ` manque-std${Math.max(q.a, q.faut!) > 999 ? ' serre-std' : ''}` : ''}${c.mal ? ' mal-r' : ''}${c.pale ? ' pale-r' : ''}${c.classe ? ` ${c.classe}` : ''}`;
       if (!c.faire && !c.detail) {
@@ -245,7 +249,7 @@ export function creerStandard(o: { peindre(): void; voir(cle: string, ou: Vec): 
       const b = bouton(etats, c.detail ? () => { plis.choisir(groupe, c.cle); o.peindre(); } : () => c.faire!(), ...dedans);
       b.dataset.cle = c.cle;
       b.setAttribute('aria-label', c.dit);
-      if (c.detail || c.dessous) b.setAttribute('aria-expanded', String(la || !!c.dessous?.length));
+      if (c.detail || c.dessous || c.ouverte !== undefined) b.setAttribute('aria-expanded', String(la || !!c.dessous?.length || !!c.ouverte));
       if (c.prise !== undefined) b.setAttribute('aria-pressed', String(c.prise));
       const dessous = la ? c.detail!() : (c.dessous ?? []);
       return [b, ...(dessous.length ? [h('div', 'cadre-r detail-std', ...dessous)] : [])];

@@ -139,7 +139,7 @@ export function creerExterieur(
  * - `couche` (piquets, tressée) : bouts renversés, les `a` et `b` de `degats(etat)` dans le repère du tracé. Ceux qui ne sont pas dessus sont ignorés.
  * - `portion` : ne peindre qu'un morceau d'un long tracé (donné entier) ; les morceaux se raccordent sans trace.
  */
-export function creerTrace(type: string, trace: Vec[], options: { graine?: number; modele?: number; ferme?: boolean; texte?: string; voisins?: readonly VoisinTrace[]; portion?: PortionTrace; portails?: readonly PortailADessiner[]; bati?: readonly MorceauBati[] | null; usure?: number; couche?: readonly { a: Vec; b: Vec }[] } = {}): ObjetScene[] {
+export function creerTrace(type: string, trace: Vec[], options: { graine?: number; modele?: number; ferme?: boolean; texte?: string; voisins?: readonly VoisinTrace[]; portion?: PortionTrace; portails?: readonly PortailADessiner[]; bati?: readonly MorceauBati[] | null; usure?: number; couche?: readonly { a: Vec; b: Vec }[]; /** Rang de vigne : plus une grappe. */ vendange?: boolean } = {}): ObjetScene[] {
   if (options.couche?.length && LEGERES.has(type)) return creerClotureAbimee(type, trace, options.couche, options);
   if (options.bati) return creerTraceEnChantier(type, trace, options.bati, options);
   if (options.portails?.length) return creerCloturePercee(type, trace, options.portails, options);
@@ -157,7 +157,7 @@ export function creerTrace(type: string, trace: Vec[], options: { graine?: numbe
   const modele = choisirModele(options.modele, graine, fiche.modeles.length);
   const b = boite(propre);
   const m = fiche.largeur + 0.4;
-  const objets = sousLaNeige(type, TRACES[type as Ids<'trace'>]({ fiche, type, trace: propre, graine, modele, ferme, voisins: options.voisins, portion: options.portion, ...(palier && { palier }) }), { boite: { x0: b.x0 - m, y0: b.y0 - m, x1: b.x1 + m, y1: b.y1 + m }, graine: 1 });
+  const objets = sousLaNeige(type, TRACES[type as Ids<'trace'>]({ fiche, type, trace: propre, graine, modele, ferme, voisins: options.voisins, portion: options.portion, ...(options.vendange && { vendange: true }), ...(palier && { palier }) }), { boite: { x0: b.x0 - m, y0: b.y0 - m, x1: b.x1 + m, y1: b.y1 + m }, graine: 1 });
   return enVieux(objets, palier, type, propre, { graine, ferme });
 }
 
@@ -232,10 +232,10 @@ function creerCloturePercee(type: string, trace: Vec[], portails: readonly Porta
   ];
 }
 
-const FOURNITURES: Record<string, Fourniture> = { muret_pierre: 'pierres', grille_fer: 'pierres', haie: 'plants' };
+const FOURNITURES: Record<string, Fourniture> = { muret_pierre: 'pierres', grille_fer: 'pierres', haie: 'plants', rang_vigne: 'plants' };
 
 /** Clôture ou haie bâtie par endroits. `de` se compte le long du tracé, boucle fermée comprise. `tombe` : là, ni cordeau ni matériaux. */
-function creerTraceEnChantier(type: string, trace: Vec[], bati: readonly MorceauBati[], options: { graine?: number; modele?: number; ferme?: boolean; portails?: readonly PortailADessiner[]; usure?: number }, tombe: readonly Plage[] = []): ObjetScene[] {
+function creerTraceEnChantier(type: string, trace: Vec[], bati: readonly MorceauBati[], options: { graine?: number; modele?: number; ferme?: boolean; portails?: readonly PortailADessiner[]; usure?: number; vendange?: boolean }, tombe: readonly Plage[] = []): ObjetScene[] {
   const fiche = ficheExterieur(type);
   const depart = trace[0];
   if (fiche?.mode !== 'trace' || !depart) throw new Error(`Objet d'extérieur à tracer inconnu : ${type}`);
@@ -261,7 +261,7 @@ function creerTraceEnChantier(type: string, trace: Vec[], bati: readonly Morceau
   const pousses = [0, 0.25, 0.5, 0.75].flatMap((k) => unir(bati.filter((m) => m.famille === 'trace' && m.etat === 'pousse' && cran(m.part) === k).map((m) => ({ de: m.de, a: m.de + longueur(m) }))).map((p) => ({ ...p, part: k })));
   const reste = manques(unir([...plein, ...pousses]), total);
   const aTendre = tombe.length ? manques(unir([...plein, ...pousses, ...tombe]), total) : reste;
-  const entier = { graine, modele, ferme, usure: options.usure };
+  const entier = { graine, modele, ferme, usure: options.usure, ...(options.vendange && { vendange: true }) };
   const res: ObjetScene[] = [];
   const r = fiche.largeur / 2 + 0.5;
   if (plein.length) {

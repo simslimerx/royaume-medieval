@@ -8,7 +8,7 @@ import { VITESSES } from '../../modele/horloge';
 import { unir } from '../../modele/masque';
 import { DELAI_DEMOLITION } from '../../simulation/donnees/chantiers';
 import { avancerPartie, oublierNoms, rendreNoms, suivreNumeros } from './lectures';
-import { type Repaye, aRepayer, memePlan, sansAjouts } from './repayer';
+import { type Repaye, aRepayer, memePlan, queDeLaVigne, sansAjouts } from './repayer';
 import { rattraper, reporter } from './brouillon';
 import { Souffle, minutesEntre } from './souffle';
 
@@ -133,8 +133,13 @@ export class Partie {
     if (net || !this.prix || cle.some((x, i) => x !== this.prix!.cle[i])) this.prix = { cle, du: aRepayer(b.monde, b.rendu, true) ?? {} };
     return this.prix.du;
   }
+  /** Le tracé rendu n'est-il que de la vigne ? Elle a sa propre phrase. */
+  get rendUneVigne(): boolean {
+    const { brouillon: b } = this;
+    return !!b?.rendu && queDeLaVigne(b.monde, this.etat);
+  }
   private clePrix(rendu: EtatJeu, sim: NonNullable<EtatJeu['simulation']>): readonly unknown[] {
-    return [rendu, sim.faits, sim.batis, Math.floor(sim.pas / 60)];
+    return [rendu, sim.faits, sim.batis, sim.treilles?.ceps, Math.floor(sim.pas / 60)];
   }
   private prix: { cle: readonly unknown[]; du: Repaye } | null = null;
   /** « Bâtir » : le tracé entre dans la partie, tel qu'on le voit. */

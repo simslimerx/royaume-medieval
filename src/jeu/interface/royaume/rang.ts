@@ -23,7 +23,7 @@ const s = (n: number): string => (n > 1 ? 's' : '');
 /** Ce que l'on ne pose pas soi-même ne se liste pas : l'annonce du jeu fait de même. */
 const TITRES: Readonly<Partial<Record<FamilleObjet, readonly [string, NomIcone]>>> = {
   meuble: ['Meubles', 'meubler'], dehors: ['Dehors', 'jardin'], cloture: ['Clôtures et portails', 'portail'], nature: ['Plantes', 'ble'], outil: ['Outils', 'marteau'], mur: ['Murs', 'mur'], sol: ['Sols', 'sol'], toit: ['Toits', 'toit'],
-  ouverture: ['Portes et fenêtres', 'porte'], finition: ['Finitions', 'pinceau'], garniture: ['Garnitures', 'teinte'], prestige: ['Grands ornements', 'soleil'], bijou: ['Bijoux', 'commerce'],
+  ouverture: ['Portes et fenêtres', 'porte'], finition: ['Finitions', 'pinceau'], garniture: ['Garnitures', 'teinte'], prestige: ['Grands ornements', 'soleil'], bijou: ['Bijoux', 'commerce'], habit: ['Habits', 'moi'],
 };
 export interface Lot { famille: FamilleObjet; titre: string; icone: NomIcone; noms: string[] }
 /** Par sorte de choses, sans ce que le jeu ne montre pas encore (`CACHES`). */
@@ -63,7 +63,7 @@ const CASES: Readonly<Record<FamilleAvoir, readonly [nom: string, icone: NomIcon
 const PART_MINI = 0.02;
 /** Pourquoi la fortune baisse, en peu de mots, et où l'on y peut quelque chose : une page, ou la case de l'avoir. */
 const BAISSES: Readonly<Record<QuoiBaisse, readonly [court: string, page: EcranRoyaume | null, famille?: FamilleAvoir]>> = {
-  toits: ['Tes toits vieillissent', 'Logements'], outils: ['Tes outils s’usent', 'Outils'], clotures: ['Tes clôtures vieillissent', null, 'maisons'], pieces: ['Tes pièces sont parties', 'Commerce'], reserves: ['Tes réserves baissent', 'Réserves'],
+  toits: ['Tes toits vieillissent', 'Logements'], outils: ['Tes outils s’usent', 'Équipement'], clotures: ['Tes clôtures vieillissent', null, 'maisons'], pieces: ['Tes pièces sont parties', 'Commerce'], reserves: ['Tes réserves baissent', 'Réserves'],
   maisons: ['Tu as moins de bâtiments', 'Logements'], meubles: ['Tu as moins de meubles', null, 'meubles'], terres: ['Tu as moins de terre', null, 'terres'], betes: ['Tes bêtes valent moins', 'Bêtes'], inconnu: ['Tu dépenses plus que tu ne gagnes', 'Commerce'],
 };
 const majuscule = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);

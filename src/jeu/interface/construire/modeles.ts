@@ -9,8 +9,8 @@ import { ficheExterieur } from '../../../donnees/exterieur';
 import { ADULTE_DANS } from '../arbres';
 import { pieceToutePrete } from '../caravane';
 import { TRAVAUX } from '../chercher';
-import { type LigneDevis, cartePlan, comparer, devisDePlan, devisObjet, essayer, planComplet, premiereMaison } from '../devis';
-import { type IdCulture, devisAuMetre } from '../lectures';
+import { auDixieme, type LigneDevis, cartePlan, comparer, devisDePlan, devisObjet, essayer, planComplet, premiereMaison } from '../devis';
+import { type IdCulture, SANS_SABLE, devisAuMetre, estVitree, paysSansSable } from '../lectures';
 import { type Dispo, LIBRE, lireVersion, ouverture, versionsOffertes, vit } from '../meubler/donnees';
 import { recetteBatir, type Sorte, utiliteBatir } from '../meubler/rubriques';
 import type { Session } from '../session';
@@ -50,11 +50,9 @@ export interface Detail {
   note?: string;
 }
 
-/** Un nombre exact, à un dixième près : au mètre, « 0,3 clou » compte. */
-const dixieme = (q: number): number => Math.round(q * 10) / 10;
 type Quantites = Readonly<Partial<Record<IdRessource, number>>>;
 /** Des matériaux, face à ce que l'on a. Au mètre, la part exacte ; pour toute la chose, des morceaux entiers. */
-export const enLignes = (etat: EtatJeu, m: Quantites, exact = false): LigneDevis[] => comparer(etat, m).map((l) => (exact ? { ...l, voulu: Math.max(0.1, dixieme(m[l.ressource]!)) } : l));
+export const enLignes = (etat: EtatJeu, m: Quantites, exact = false): LigneDevis[] => (exact ? auDixieme(comparer(etat, m), m) : comparer(etat, m));
 /** « 3 heures », « 2 jours environ » ; `jours` : pour une personne seule. */
 export function enTemps(jours: number): string {
   if (!(jours > 0)) return '';
@@ -74,7 +72,11 @@ export function prixMatiere(etat: EtatJeu, e: EntreeCatalogue, q = 1, fini = fal
   if (pieceToutePrete(etat, genre, e.id)) return { temps: DANS_LA_CARAVANE, lignes: [] };
   const r = essayer(() => recettePoste(genre as 'mur', e.id));
   const par = fini ? '' : PAR[e.source] ?? '';
-  return { temps: par && `Prix pour ${par.replace(/^le /, 'un ')}`, lignes: r ? enLignes(etat, Object.fromEntries(Object.entries(r.materiaux).map(([x, n]) => [x, n! * q])) as Quantites, !fini && !!par) : [], ...(raison && { note: raison }) };
+  // Seul le verre garde la chaleur : cela se lit avant de choisir une fenêtre.
+  const vitre = genre === 'fenetre' ? (estVitree(e.id) ? 'Vitrée : garde la chaleur' : 'Sans vitre') : '';
+  // Une demi-mesure de teinture se dit telle qu'elle sera prise.
+  const exact = (!fini && !!par) || (e.source === 'ouverture' && !!r && Object.values(r.materiaux).some((n) => n! % 1 !== 0));
+  return { temps: vitre || (par && `Prix pour ${par.replace(/^le /, 'un ')}`), lignes: r ? enLignes(etat, Object.fromEntries(Object.entries(r.materiaux).map(([x, n]) => [x, n! * q])) as Quantites, exact) : [], ...(raison && { note: vitre ? `${vitre.split(' :')[0]}. ${raison}` : raison }) };
 }
 /** Un sol peint dehors, une clôture, un pont : selon la simulation, tout à zéro tant que ces ouvrages sont gratuits. */
 export function prixAuMetre(etat: EtatJeu, o: Parameters<typeof devisAuMetre>[1], q: number, exact = false): Detail {
@@ -176,7 +178,9 @@ export function detailDe(s: Session, q: Quoi, m: Modele): Detail {
   const { entree: e } = m;
   if (q.genre !== 'sorte') return q.genre === 'sol' && solGratuit(etat) ? { temps: 'Gratuit, et peint aussitôt', lignes: [] } : prixMatiere(etat, e);
   if (!vit(etat)) return { temps: 'Gratuit ici', lignes: [] };
-  const note = m.dispo.raison && { note: m.dispo.raison };
+  const sec = e.id === 'four_verrier' && paysSansSable(etat) ? SANS_SABLE : '';
+  const dit = [m.dispo.raison, sec].filter(Boolean).join(' ');
+  const note = dit && { note: dit };
   if (e.taille?.forme === 'trace') return ((d) => ({ ...d, temps: d.temps === 'Gratuit' ? 'Gratuit' : 'Prix pour un mètre', ...note }))(prixAuMetre(etat, { genre: 'trace', type: e.id }, 1, true));
   const d = devisObjet(etat, e.source === 'meuble' ? 'meuble' : 'exterieur', e.id);
   if (!d) return { temps: 'Gratuit', lignes: [], ...note };

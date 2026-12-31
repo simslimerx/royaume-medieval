@@ -223,16 +223,30 @@ function betes(sim: Simulation): number {
   const { araire, brouette } = EQUIPEMENTS;
   return basseCour + a.betes.reduce((s, b) => s + ACHATS.prix[b.espece] * selonEtat(b.etat, COMPTE.beteUsee), 0) + a.charrettes.length * ACHATS.prix.charrette + (a.araire ? prixDe(araire.materiaux) + araire.heures * salaireHeure('paysan') : 0) + (a.brouettes?.length ? a.brouettes.length * (prixDe(brouette.materiaux) + brouette.heures * salaireHeure('paysan')) : 0);
 }
+/** Ce que portent les siens : habits, manteaux, coiffes et bijoux (`roles`). */
+function portes(sim: Simulation): { contenu: Contenu }[] {
+  const r = sim.roles;
+  if (!r) return [];
+  return sim.personnes.flatMap((p) => (p.statut === 'libre' ? [] : [r.habits?.[p.id], r.fourres?.[p.id], ...Object.values(r.parures?.[p.id] ?? {})].flatMap((o) => (o ? [{ contenu: { [o]: 1 } }] : []))));
+}
+/** Ce qu'une mise à jour a donné ne fait pas la fortune : autant de moins, tant qu'on l'a encore (`dons`, `roles-etat.ts`). */
+function dons(sim: Simulation, l: readonly { contenu: Contenu }[]): { contenu: Contenu }[] {
+  const recus = Object.entries(sim.roles?.dons ?? {}) as [IdRessource, number][];
+  return recus.flatMap(([r, q]) => { const n = Math.min(q, l.reduce((s, x) => s + (x.contenu[r] ?? 0), 0)); return n > 0 ? [{ contenu: { [r]: -n } }] : []; });
+}
 /** Tous les tas du joueur : à terre, dans les meubles, dans les bras des siens, sur les chantiers et dans les fours. `ou` : le meuble qui le garde. */
 function tas(etat: EtatJeu, sim: Simulation): { contenu: Contenu; ou?: string }[] {
   const types = typesVus([etat.meubles, etat.exterieurs], () => new Map([...etat.meubles, ...etat.exterieurs].map((x) => [x.id, x.type])));
-  return [
+  const l = [
     // Le bois près du feu est bientôt brûlé.
     ...sim.stocks.flatMap((s) => { const ou = s.objetId !== undefined ? types.get(s.objetId) : undefined; return s.genre === 'foyer' ? [] : [{ contenu: s.contenu, ...(ou !== undefined && { ou }) }]; }),
     ...sim.personnes.flatMap((p) => (p.statut === 'libre' ? [] : [{ contenu: p.porte }])),
+    // Un bijou, un habit que l'on porte reste à soi : le mettre ne fait pas baisser la fortune.
+    ...portes(sim),
     ...sim.chantiers.map((c) => ({ contenu: c.apporte })),
     ...(sim.fours?.fournees ?? []).map((f) => ({ contenu: f.apporte })),
   ];
+  return [...l, ...dons(sim, l)];
 }
 /** `metaux` : dans `durables`, ce qui n'est pas un outil ; `vivres` : dans `reserves`, ce qui se mange. Ces deux-là ne servent qu'au détail. */
 function reserves(etat: EtatJeu, sim: Simulation): { durables: number; reserves: number; use: number; metaux: number; vivres: number; outils: number } {
@@ -345,7 +359,8 @@ export const avoirDe = garder((etat: EtatJeu): Avoir => {
   const [bati, mobilier, animaux] = [m.valeur + demeures(etat, sim) + c.maison + d.valeur, meubles(etat, sim) + c.lit, betes(sim)];
   // Au plus un cinquième du tout : un quart de ce qui n'est pas en réserve. La terre payée y compte comme les pièces qu'elle a coûtées, pour qu'un achat ne change rien.
   // Ce que l'on doit n'est pas à soi : emprunter ne fait pas monter de niveau.
-  const pieces = sim.prets?.liste.length ? sim.pieces - detteTotale(sim) : sim.pieces;
+  // Ce que le marchand te doit est à toi : vendre un chef-d'œuvre à crédit ne fait pas tomber de niveau.
+  const pieces = (sim.prets?.liste.length ? sim.pieces - detteTotale(sim) : sim.pieces) + (sim.marchandDoit?.reste ?? 0);
   const plafond = Math.max(0, (bati + mobilier + animaux + r.durables + pieces + t.payees) * COMPTE.reserves) / (1 - COMPTE.reserves);
   const familles = { maisons: bati, meubles: mobilier, terres: t.tenues + t.payees, betes: animaux, reserves: r.durables + Math.min(r.reserves, plafond), pieces };
   return { total: Object.values(familles).reduce((s, v) => s + v, 0), familles, use: { toits: m.use, outils: r.use, clotures: d.use } };
@@ -368,7 +383,7 @@ export interface DetailAvoir {
   terres: { depart: { surface: number; valeur: number }; recues: { surface: number; valeur: number }; achetees: { surface: number; valeur: number }; /** Une part est vendue à des familles. */ vendue: boolean };
   /** `plafond` : matériaux et vivres dépassent le cinquième de l'avoir ; leurs parts sont déjà réduites. */
   reserves: { nombreOutils: number; outils: number; metaux: number; materiaux: number; vivres: number; plafond: boolean };
-  pieces: { bourse: number; dette: number };
+  pieces: { bourse: number; dette: number; /** Ce que doit le marchand. */ du?: number };
   use: Avoir['use'];
 }
 /** Lecture seule, gardée pour un même état. Null sans simulation. */
@@ -407,6 +422,6 @@ export const detaillerAvoir = garder((etat: EtatJeu): DetailAvoir | null => {
       achetees: { surface: t.compte.achetees.surface, valeur: t.payees }, vendue: t.garde < 1,
     },
     reserves: { nombreOutils: r.outils, outils: r.durables - r.metaux + r.use, metaux: r.metaux, materiaux: (r.reserves - r.vivres) * part, vivres: r.vivres * part, plafond: part < 1 - 1e-6 && r.reserves > 0 },
-    pieces: { bourse: sim.pieces, dette: sim.prets?.liste.length ? detteTotale(sim) : 0 }, use,
+    pieces: { bourse: sim.pieces, dette: sim.prets?.liste.length ? detteTotale(sim) : 0, ...(sim.marchandDoit && { du: sim.marchandDoit.reste }) }, use,
   };
 });
