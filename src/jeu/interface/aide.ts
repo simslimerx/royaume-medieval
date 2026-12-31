@@ -1,3 +1,4 @@
+import { enBureau } from './bureau';
 import { bouton, h } from './dom';
 import { RACCOURCIS, SOURIS, type Touche, nomTouche } from './clavier';
 import { aplatir } from './chercher';
@@ -8,6 +9,7 @@ import { type NomIconeRoyaume, estIconeRoyaume, iconeRoyaume } from './royaume/i
 import { cheminDe } from './royaume/rubriques';
 import { SCENES } from './scenesAide';
 import { dispositionClavier, surMac } from './pastilles';
+import { entrerDans } from './tenirClavier';
 
 /** L'aide : une recherche, puis les gestes rangés par sujet, chacun avec son petit schéma. Un geste nouveau s'ajoute à sa liste, dans `SUJETS`, et reçoit sa scène dans `scenesAide.ts` ; sans scène, il garde son schéma. */
 const doigt = (x: number, y: number): string => `<circle cx="${x}" cy="${y}" r="7" class="doigt"/><circle cx="${x}" cy="${y}" r="12" class="onde"/>`;
@@ -48,7 +50,7 @@ const GESTES: readonly [string, string, string][] = [
   ['Tracer une clôture', 'Construire, Clôtures : choisis une clôture, touche Tracer, puis touche ses coins l’un après l’autre. Pour une courbe, glisse le doigt sans le lever. Bâtir arrête le tracé.', `<path d="M14 50L38 22L82 30" class="cloture"/><circle cx="38" cy="22" r="4" class="rond"/>${doigt(82, 30)}`],
   ['Portails', 'Un chemin qui traverse une clôture y ouvre un portail, et une clôture posée en travers d’un chemin reçoit le sien. Tu peux aussi, dans Construire, toucher une clôture, puis Portail : tire-le ensuite pour le faire glisser. En Regarder, touche un portail pour l’ouvrir ou le fermer.', `<path d="M12 36H38M62 36H88" class="cloture"/><path d="M38 36L46 54" class="porte"/><path d="M50 62V12" class="fleche"/>${doigt(46, 50)}`],
   ['Écrire une pancarte', 'Construire, Village : pose une pancarte, puis écris. Zoome pour lire les pancartes ; Écrire change le texte.', `<path d="M50 42v22" class="cloture"/><rect x="22" y="14" width="56" height="28" class="piece vive"/><path d="M30 24h40M30 32h26" class="fleche"/>${doigt(76, 40)}`],
-  ['Le temps', 'Il s’arrête tout seul dans Construire, section Maison, et repart quand tu en sors. Dans les autres sections, il continue. Le bouton à côté de l’heure change sa vitesse, jusqu’à ×10 ; si ta ville est très grande, il va seulement aussi vite que ton appareil le peut.', `<circle cx="50" cy="35" r="22" class="piece vive"/><path d="M50 20v15l10 7" class="fleche"/>`],
+  ['Le temps', 'Il s’arrête tout seul dans Construire, section Maison, et repart quand tu en sors. Dans les autres sections, il continue. Le bouton à côté de l’heure change sa vitesse, jusqu’à ×10. Tiens-le pour mettre en pause ; touche-le encore, et le temps reprend à la même vitesse. Si ta ville est très grande, il va seulement aussi vite que ton appareil le peut.', `<circle cx="50" cy="35" r="22" class="piece vive"/><path d="M50 20v15l10 7" class="fleche"/>`],
 ['Modifier une chose', 'En Regarder, garde le doigt posé sur une maison, un meuble, un objet ou une clôture : Construire s’ouvre dessus. À la souris, c’est un double clic. En Construire, tu peux aussitôt la glisser, sauf une maison déjà bâtie.', `<rect x="38" y="24" width="24" height="24" class="piece vive"/><circle cx="50" cy="36" r="18" class="onde"/>${doigt(50, 36)}`],
 ];
 
@@ -188,7 +190,7 @@ function touches(carte: boolean): Fiche[] {
 
 export interface Aide {
   element: HTMLElement;
-  /** `touches` : demandée au clavier (F1), elle commence par « Clavier et souris », déjà déplié. */
+  /** `touches` : demandée au clavier (F1), elle commence par « Clavier et souris », toutes les touches sous les yeux. */
   ouvrir(touches?: boolean): void;
 }
 
@@ -200,7 +202,7 @@ export function creerAide(fermer: () => void, perdue: () => boolean, carte = fal
   const sujets = SUJETS.map((x) => ({ ...x, fiches: x.gestes.flatMap((g) => parTitre.get(g) ?? []) })).filter((x) => x.fiches.length);
   const cadre = h('div', 'cadre-r rangees-r');
   /** Les rangées d'une liste de fiches : chacune ouvre son dessin et son texte ; plusieurs peuvent rester ouvertes. */
-  const rangees = (l: readonly Fiche[]): HTMLElement[] => l.flatMap((f) => creerDepliant({ titre: f.titre, dedans: f.dedans }).elements);
+  const rangees = (l: readonly Fiche[], deplie = false): HTMLElement[] => l.flatMap((f) => { const pli = creerDepliant({ titre: f.titre, dedans: f.dedans }); if (deplie) pli.ouvrir(true); return pli.elements; });
   let clavier: Fiche[] = [];
   let touchesDabord = false;
   const auClavier = (): boolean => !document.documentElement.classList.contains('mode-doigt');
@@ -217,7 +219,7 @@ export function creerAide(fermer: () => void, perdue: () => boolean, carte = fal
     effacer.hidden = !champ.value;
     if (!cherche) {
       const un = (nom: string, dessin: NomIcone | NomIconeRoyaume, fiches: readonly Fiche[], classe = '', deplie = false): HTMLElement[] => {
-        const pli = creerDepliant({ titre: nom, droite: String(fiches.length), dessin: estIconeRoyaume(dessin) ? iconeRoyaume(dessin) : icone(dessin), dedans: () => rangees(fiches) });
+        const pli = creerDepliant({ titre: nom, droite: String(fiches.length), dessin: estIconeRoyaume(dessin) ? iconeRoyaume(dessin) : icone(dessin), dedans: () => rangees(fiches, deplie) });
         if (deplie) pli.ouvrir(true);
         if (classe) pli.elements.forEach((e) => e.classList.add(classe));
         return [...pli.elements];
@@ -247,6 +249,7 @@ export function creerAide(fermer: () => void, perdue: () => boolean, carte = fal
   const contenu = h('div', 'contenu', h('div', 'sujets-aide std-r hors-r', h('div', 'champ-recherche', icone('loupe'), champ, effacer), combien, cadre, garde));
   const element = h('div', 'plein aide', h('header', '', retour, h('h1', '', 'Aide')), contenu);
   element.hidden = true;
+  contenu.tabIndex = -1;
   return {
     element,
     ouvrir(touchesVoulues = false) {
@@ -258,7 +261,9 @@ export function creerAide(fermer: () => void, perdue: () => boolean, carte = fal
       garde.textContent = `Tu peux toujours revenir en arrière avec Annuler. ${perdue() ? 'Ici, ta partie ne s’enregistre pas : avant de fermer la page, ouvre le Menu, puis « Sauvegarder ».' : 'Ta partie s’enregistre toute seule.'}`;
       element.hidden = false;
       contenu.scrollTop = 0;
-      retour.focus({ preventScroll: true });
+      // À côté de la carte, aucun bouton n'est choisi d'avance : Espace reste au temps, les flèches font défiler.
+      if (enBureau()) contenu.focus({ preventScroll: true });
+      else entrerDans(element, retour);
     },
   };
 }

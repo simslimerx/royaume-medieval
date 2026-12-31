@@ -149,13 +149,13 @@ describe('de la visite à la construction', () => {
   it('Entrée modifie ce qui est sous la souris', () => {
     const t = village();
     const rien = (): void => {};
-    const c = creerCommandes(t.s, { catalogue: rien, aide: rien, royaume: rien, diagnostic: rien, heure: rien, pointeur: () => t.px(5, 15), fermerCouche: () => false, abandonnerGeste: () => false });
+    const c = creerCommandes(t.s, { catalogue: rien, aide: rien, royaume: rien, diagnostic: rien, heure: rien, pointeur: () => t.px(5, 15), fermerCouche: () => false, abandonnerGeste: () => false, repondre: () => false, alerte() {} });
     c['valider']!();
     expect([t.s.outil, t.s.selection.cible?.genre]).toEqual(['jardin', 'exterieur']);
   });
 });
 
-it('dans Construire, toute chose bâtie se choisit, quelle que soit la section ; l’herbe ramène en Agir', () => {
+it('dans Construire, toute chose bâtie se choisit, quelle que soit la section ; l’herbe referme le petit menu, puis ramène en Agir', () => {
   const t = village();
   t.s.ouvrirConstruire('dormir');
   t.toucher(5, 15);
@@ -165,6 +165,9 @@ it('dans Construire, toute chose bâtie se choisit, quelle que soit la section ;
   expect(t.s.outil).toBe('batir');
   t.toucher(6.5, 5.4);
   expect([t.s.selection.cible?.genre, t.s.outil]).toEqual(['meuble', 'meubler']);
+  // Sans croix, toucher à côté referme d'abord le petit menu ; l'herbe encore, et l'on retourne en Agir.
+  t.toucher(10.5, 18);
+  expect([t.s.selection.cible, t.s.visite, t.s.tiroir]).toEqual([null, false, 'construire']);
   t.toucher(10.5, 18);
   expect([t.s.selection.cible, t.s.visite]).toEqual([null, true]);
 });

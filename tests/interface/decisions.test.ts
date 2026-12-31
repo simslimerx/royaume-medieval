@@ -1,3 +1,4 @@
+import { creerCommandes } from '../../src/jeu/interface/commandes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { listerCatalogue, entreesDe } from '../../src/catalogue/index';
 import { MEUBLES } from '../../src/donnees/meubles';
@@ -193,6 +194,36 @@ describe('le temps pendant la construction', () => {
     expect(s.partie.enChantier).toBe(false);
     s.changerOutil('regarder');
     expect(s.partie.etat.horloge.vitesse).toBe(0);
+  });
+  it('après une pause, le temps reprend à la vitesse d’avant, quoi qui l’ait arrêté : bouton, touche, construction', () => {
+    const { s } = telephone();
+    const c = creerCommandes(s, { catalogue() {}, aide() {}, royaume() {}, diagnostic() {}, heure() {}, pointeur: () => null, fermerCouche: () => false, abandonnerGeste: () => false, repondre: () => false, alerte() {} });
+    const v = (): number => s.partie.etat.horloge.vitesse;
+    const retenues: number[] = [];
+    s.partie.pauseRetenue = (x) => retenues.push(x);
+    for (const [x, suivante] of [[1, 2], [2, 3], [3, 5], [5, 10], [10, 1]] as const) {
+      s.partie.reglerVitesse(x);
+      c['arreterTemps']!();
+      expect(v()).toBe(0);
+      // Tenir encore : toujours en pause.
+      c['arreterTemps']!();
+      expect([v(), s.partie.vitesseAvantPause]).toEqual([0, x]);
+      c['basculerVitesse']!();
+      expect(v()).toBe(x);
+      // Le toucher, lui, passe à la suivante, sans jamais s'arrêter en pause.
+      c['basculerVitesse']!();
+      expect(v()).toBe(suivante);
+    }
+    expect(retenues).toEqual([1, 2, 3, 5, 10]);
+    s.partie.reglerVitesse(5);
+    s.changerOutil('batir');
+    expect(s.partie.enChantier).toBe(true);
+    c['arreterTemps']!();
+    expect([v(), s.partie.enChantier]).toEqual([0, true]);
+    c['basculerVitesse']!();
+    expect(v()).toBe(5);
+    s.partie.retenirVitesse(7);
+    expect(s.partie.vitesseAvantPause).toBe(5);
   });
   it('la pause de la construction n’est pas enregistrée : au retour, le temps passe', () => {
     const { s } = telephone();

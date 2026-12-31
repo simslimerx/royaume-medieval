@@ -1013,10 +1013,12 @@ export class Session implements EcouteurGestes {
     // Rien ici ne répond : c'est le sol, le personnage s'y rend.
     if (agit && !visee && !this.lue && !this.nature && this.promeneur.present) this.dictee.qui ? this.recolte.envoyer(this.dictee.qui, p) : (this.rebasculer = this.promeneur.toucher(p));
   }
-  /** Dans Construire, rien en main : une chose bâtie s'entoure et ouvre son petit menu ; l'herbe ramène en Agir. */
+  /** Dans Construire, rien en main : une chose bâtie s'entoure et ouvre son petit menu ; l'herbe le referme, puis ramène en Agir. */
   private toucherBati(p: Vec): void {
     const { construire } = this;
     construire.question = null;
+    // Un petit menu est ouvert : toucher à côté ne fait que le refermer.
+    const menu = !this.tiroir && !!(this.selection.cible || this.nature || this.solChoisi || this.champChoisi);
     if (construire.retouche) return this.toucherRetouche(p);
     // Un réglage ouvert par-dessus un petit menu : ce toucher ne fait que le refermer.
     if (this.tiroir && this.tiroir !== 'construire') return void (this.tiroir = null);
@@ -1031,7 +1033,7 @@ export class Session implements EcouteurGestes {
       const dit = direNature(this.partie.etat, nature, false);
       if (dit) this.avis(dit.phrase);
     } else if (!(this.solChoisi = this.solEn(p))) [this.champChoisi, this.ouChamp] = [this.vit ? this.recolte.champSous(p) : null, p];
-    if (!this.nature && !this.solChoisi && !this.champChoisi) return this.quitterConstruire();
+    if (!this.nature && !this.solChoisi && !this.champChoisi) return menu ? this.ouvrirConstruire() : this.quitterConstruire();
     construire.liste = null;
     this.tiroir = null;
   }
