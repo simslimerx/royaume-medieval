@@ -194,7 +194,7 @@ describe('ce que donnera un champ', () => {
     // Une liste où l'on choisit montre tout, les plus difficiles sous un trait, et chaque chose sur deux lignes au plus.
     const { crans } = t.s.roulette;
     expect(crans.some((c) => c.id === '+reste')).toBe(false);
-    expect(crans.filter((c) => c.culture)).toHaveLength(11);
+    expect(crans.filter((c) => c.culture)).toHaveLength(12);
     expect(crans.filter((c) => c.trait)).toHaveLength(1);
     expect(t.s.roulette.legende).toBe(true);
     expect(crans.filter((c) => c.pastille).map((c) => c.pastille)).toEqual(['Conseillé']);
