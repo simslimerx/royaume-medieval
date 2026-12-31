@@ -61,3 +61,19 @@ export function ignorerLeClicDuDoigtLeve(menu: HTMLElement): () => void {
   }, true);
   return () => { commence = false; };
 }
+
+/**
+ * Un doigt posé sur la carte n'a touché que la carte. Ce qui paraît quand il se lève (la fenêtre d'un atelier, une fiche, une page), ou ce qui
+ * reparaît quand une fenêtre se referme, se trouve parfois sous lui : le « clic » que le navigateur envoie ensuite n'est pas pour elles.
+ * Ici pour tout le jeu : une nouvelle fenêtre n'a rien à faire. `ignorerLeClicDuDoigtLeve` reste pour un menu né d'ailleurs que de la carte.
+ */
+export function garderLesTouchersDeLaCarte(carte: EventTarget, options: AddEventListenerOptions, fenetre: EventTarget = window): void {
+  let surLaCarte = false;
+  fenetre.addEventListener('pointerdown', (e) => { surLaCarte = e.target === carte; }, { ...options, capture: true });
+  fenetre.addEventListener('click', (e) => {
+    // `detail` à zéro : le clavier.
+    if (!surLaCarte || !(e as MouseEvent).detail || e.target === carte) return;
+    e.stopPropagation();
+    e.preventDefault();
+  }, { ...options, capture: true });
+}
