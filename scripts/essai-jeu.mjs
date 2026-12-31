@@ -2521,6 +2521,58 @@ async function mesurer() {
   await contexte.close();
 }
 
+/** Dans la page : du sol nu, sans rien qui réponde au doigt, à `loin` mètres au moins du personnage. Ni près d'un mur, d'une porte ou d'un portail : à une largeur de doigt, on les touche encore, et un toit s'ouvre. */
+const SOL_NU = (loin) => {
+  const { session: s } = window.jeu;
+  const p = s.promeneur.ou();
+  const maisons = s.partie.etat.maisons.map((h) => s.boiteDe({ genre: 'maison', maisonId: h.id })).filter(Boolean);
+  const libre = (q) => maisons.every((b) => q.x < b.x0 - 2 || q.x > b.x1 + 2 || q.y < b.y0 - 2 || q.y > b.y1 + 2)
+    && [0, 1, 2, 3, 4, 5, 6, 7].every((k) => !s.objetEn({ x: q.x + 1.2 * Math.cos(k * 0.785), y: q.y + 1.2 * Math.sin(k * 0.785) })) && !s.objetEn(q);
+  for (let r = loin; r < loin + 9; r += 0.5) for (let a = 0; a < 6.3; a += 0.3) {
+    const q = { x: p.x + r * Math.cos(a), y: p.y + r * Math.sin(a) };
+    if (s.recolte.sol(q) && !s.recolte.sous(q, 30) && libre(q)) return q;
+  }
+  return null;
+};
+/** Une vraie partie neuve : dans les premières heures, chaque toucher du sol envoie le personnage, quoi qu'il fasse alors de lui-même. */
+async function debutant(vue) {
+  const ordi = vue === 'ordinateur';
+  const contexte = await navigateur.newContext(ordi ? { viewport: { width: 1366, height: 768 }, locale: 'fr-FR' } : { viewport: VUES[vue], deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'fr-FR' });
+  const page = await contexte.newPage();
+  derniere = page;
+  page.on('pageerror', (e) => erreurs.push(`debutant ${vue} : ${e.stack}`));
+  await page.goto(`${adresse}#essai`);
+  await entrer(page, 'Nouveau pays');
+  await page.locator('#nom-pays').fill('Débutant');
+  await page.locator('.entree').filter({ hasText: 'Petit pays' }).click();
+  await creerPays(page);
+  await page.waitForFunction(() => window.jeu?.moteur, null, { timeout: 60000 });
+  const t = telephone(page, await contexte.newCDPSession(page));
+  const { m, lire, attendre } = t;
+  if (ordi) t.poser = async (p) => { await page.mouse.move(p.x, p.y, { steps: 4 }); await page.mouse.click(p.x, p.y); await attendre(380); };
+  await lire(() => window.jeu.session.changerOutil('agir'));
+  const vus = new Set();
+  for (let i = 0; i < 8; i++) {
+    // Une touffe de sol nu, à quelques pas de lui, au milieu de l'écran.
+    const nu = await lire(SOL_NU, 3);
+    verifier(nu, 'du sol nu près de lui');
+    await lire((q) => window.jeu.session.camera.recadrer({ x0: q.x - 7, y0: q.y - 7, x1: q.x + 7, y1: q.y + 7 }, { marge: 0, anime: false }), nu);
+    await attendre(200);
+    const fait = await lire(() => { const { genre, cle } = window.jeu.session.partie.etat.simulation.personnes.find((p) => p.id === 'joueur').activite; return `${genre}/${cle ?? ''}`; });
+    vus.add(fait);
+    await t.toucher(await m(nu.x, nu.y));
+    const [vers, dit] = await lire(() => [window.jeu.session.promeneur.repere(), window.jeu.session.message?.texte ?? '']);
+    verifier(vers && Math.hypot(vers.x - nu.x, vers.y - nu.y) < 2.5, `débutant, toucher ${i + 1}, il faisait ${fait} : il part vers l’endroit touché (${JSON.stringify([nu, vers, dit])})`);
+    // Il arrive, puis se remet à ce qu'il veut : le toucher suivant le prend en plein ouvrage, s'il s'en trouve un de lui-même.
+    await lire(() => window.jeu.session.partie.reglerVitesse(3));
+    await page.waitForFunction(() => { const p = window.jeu.session.partie.etat.simulation.personnes.find((x) => x.id === 'joueur'); return !p.activite.halte && !['oisif', 'se_deplacer', 'vaquer'].includes(p.activite.genre); }, null, { timeout: 9000 }).catch(() => {});
+    await lire(() => window.jeu.session.partie.reglerVitesse(1));
+  }
+  await page.screenshot({ path: join(sortie, `debutant-${vue}.png`) });
+  verifier([...vus].some((x) => !/^(oisif|vaquer)/.test(x)), `au moins un toucher en plein ouvrage (${[...vus].join(', ')})`);
+  await contexte.close();
+  console.log(`Un débutant envoie son personnage d’un toucher (${vue}) ; il faisait : ${[...vus].join(', ')}.`);
+}
 /** Chapitre 3, premier morceau : on touche le sol, le personnage s'y rend ; on le retrouve au même endroit après rechargement. */
 async function personnage(vue) {
   const ordi = vue === 'ordinateur';
@@ -2567,8 +2619,25 @@ async function personnage(vue) {
   await t.bouton('Agir', '.outils');
   await page.waitForFunction(() => /pour l’y envoyer/.test(document.querySelector('.bulle').textContent), null, { timeout: 15000 });
 
+  // Ce pays a sept champs tracés : il en bêche un, le joueur l'a demandé. Un simple toucher ne l'en détourne pas ; la bulle dit le geste, et le geste l'envoie.
+  await page.waitForFunction(() => window.jeu.session.promeneur.occupe, null, { timeout: 15000 });
+  await autour(await ou());
+  const pres = await lire(SOL_NU, 3);
+  await t.toucher(await m(pres.x, pres.y));
+  verifier(!(await but()) && /(tiens le doigt|fais un clic droit) sur le sol/.test((await bulle()).replace(/\u00a0/g, ' ')), `occupé, un toucher ne le dérange pas, et le geste est dit (${await bulle()})`);
+  await photo('occupe');
+  await t.derouler(await m(pres.x, pres.y));
+  await photo('tenir-le-sol');
+  await t.cran('Aller');
+  verifier(await but(), 'tenir le doigt l’envoie');
+  // La suite regarde quelqu'un que rien n'occupe.
+  await lire(() => { const { session: s } = window.jeu; s.ouvrir(null); const e = s.partie.etat; s.partie.vivre({ ...e, simulation: { ...e.simulation, travailSeul: false } }); s.promeneur.aller(s.promeneur.ou()); });
+  await page.waitForFunction(() => !window.jeu.session.promeneur.occupe && !window.jeu.session.promeneur.repere(), null, { timeout: 60000 });
+  Object.assign(debut, await ou());
+  await autour(debut);
+
   // En Agir, il va où l'on touche ; le repère reste jusqu'à l'arrivée.
-  const cible = { x: Math.round(debut.x) + 3.5, y: Math.round(debut.y) + 5.5 };
+  const cible = await lire(SOL_NU, 4.5);
   await t.toucher(await m(cible.x, cible.y));
   const vers = await but();
   verifier(vers && ecart(vers, cible) < 2.5, `il part vers l’endroit touché (${JSON.stringify([debut, cible, vers])})`);
@@ -9729,7 +9798,7 @@ try {
   if (!options.vue || options.vue === 'glisser') await glisserTiroir();
   if (!options.vue || options.vue === 'murs') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await murs(v);
   if (!options.vue || options.vue === 'sols') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await sols(v);
-  if (!options.vue || options.vue === 'personnage') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await personnage(v);
+  if (!options.vue || options.vue === 'personnage') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) { await debutant(v); await personnage(v); }
   if (!options.vue || options.vue === 'recolte') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await recolte(v);
   for (const [nom, jouer] of [['mafamille', maFamille], ['pendant', pendant], ['barreordi', barreOrdi], ['touches', touchesOrdi], ['vitesse', vitesseTenue], ['champsdujour', champsDuJour], ['fichemoi', ficheMoi], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['atelier', atelier], ['atelier', gabarit], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo]]) if (!options.vue || options.vue === nom || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
   if (!options.vue || options.vue === 'espace') await espace();

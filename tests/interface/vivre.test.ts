@@ -548,9 +548,13 @@ describe('herbes et sol', () => {
     const nu = Array.from({ length: 300 }, (_, i) => en(3 + (i % 20) * 1.7, 3 + Math.floor(i / 20) * 2.2)).find((p) => t.s.recolte.sol(p) && !t.s.recolte.sous(p, 6))!;
     autour(t, nu, 30);
     t.toucher(nu.x, nu.y);
-    expect([t.s.tiroir, !!t.s.promeneur.but()]).toEqual([null, true]);
+    // Il a de la paille à faucher : un simple toucher ne l'en détourne pas, et le jeu dit le geste.
+    expect([t.s.tiroir, t.s.promeneur.but()]).toEqual([null, null]);
+    expect(t.s.message?.texte).toMatch(/tiens le doigt sur le sol/);
     t.s.toucherLong(t.px(nu.x, nu.y));
     expect(fiche(t).lignes.at(-1)!.id).toBe('ici');
+    t.s.recolte.faire('ici');
+    expect(t.s.promeneur.but()).toBeTruthy();
     expect(t.s.recolte.contours().length).toBe(1);
   });
   it('un sol peint sur un champ dit combien il en recouvre', () => {
