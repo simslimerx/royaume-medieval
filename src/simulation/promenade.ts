@@ -51,9 +51,9 @@ const DETOUR_DIT = 1.15;
 export const RAISONS_PROMENADE: Readonly<Record<Motif | 'enjambe' | 'pause' | 'bloque' | 'deja' | AvisGlace, string>> = {
   eau: 'L’eau ou la montagne barre le passage : il s’arrête au plus près. Il faudrait un pont.',
   gue: 'L’eau est trop froide pour passer à gué : il s’arrête au plus près. Il faudrait un pont, ou que la rivière gèle.',
-  murs: 'Des murs sans porte ferment cet endroit : il s’arrête au plus près.',
+  murs: 'Cet endroit est enfermé : il s’arrête au plus près. Perce une porte.',
   barree: 'La porte est barrée : il s’arrête au plus près.',
-  cloture: 'Une clôture ferme cet endroit : il s’arrête au plus près. Pose-y un portail.',
+  cloture: 'Cet endroit est enfermé : il s’arrête au plus près. Pose un portail dans la clôture.',
   enferme: 'Il est enfermé : ouvre-lui un passage, une porte ou un portail dans ce qui l’entoure.',
   place: 'On ne peut pas se tenir là : il s’arrête au plus près.',
   loin: 'C’est trop loin pour y aller d’une traite : il s’en approche. Touche encore pour continuer.',

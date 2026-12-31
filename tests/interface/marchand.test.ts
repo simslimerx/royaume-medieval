@@ -200,6 +200,26 @@ describe('traiter avec le marchand', { timeout: 60_000 }, () => {
     expect(S.quitterLEtal(pres)).toBe(pres);
     expect(moi(S.quitterLEtal(S.prolongerLaHalte(pres))).activite.reste).toBeCloseTo(0.05);
   });
+  it.each(['le marchand remballe pendant ce temps, un journalier tout près', 'une autre page du Royaume a pris la suite pendant deux heures et demie'])('page fermée, il reprend tout de suite : %s', (cas) => {
+    const e = S.sArreterALEtal(auTravail());
+    const t = telephone(e);
+    t.s.changerOutil('agir');
+    let commerce = true;
+    t.s.pageOuverte = () => true;
+    t.s.commerceOuvert = () => commerce;
+    t.s.recolte.tenirALEtal(true);
+    const poser = (reste: number, remballe: boolean) => t.s.partie.vivre({ ...t.s.partie.etat, simulation: { ...t.s.partie.etat.simulation!, personnes: t.s.partie.etat.simulation!.personnes.map((p) => (p.id === J ? { ...p, activite: { ...p.activite, reste } } : p.etal && remballe ? { ...p, etal: { ...p.etal, etape: 'repartir' as const } } : p)) } });
+    if (cas.startsWith('le marchand')) poser(1.5, true);
+    else { commerce = false; poser(0.9, false); }
+    t.s.recolte.tenirALEtal();
+    t.s.recolte.lacherLEtal();
+    expect(moi(t.s.partie.etat).activite).toMatchObject({ halte: true });
+    expect(moi(t.s.partie.etat).activite.reste).toBeCloseTo(0.05);
+    // L'heure passée ensuite auprès d'un visiteur, sans Commerce, n'est pas touchée.
+    poser(1, false);
+    t.s.recolte.lacherLEtal();
+    expect(moi(t.s.partie.etat).activite.reste).toBe(1);
+  });
   it('fermée puis rouverte aussitôt, la page le retient encore ; sans page, il ne reste pas trois heures', () => {
     const e = S.finirLaHalte(S.sArreterALEtal(auTravail()));
     expect(moi(e).activite.reste).toBeCloseTo(0.05);
