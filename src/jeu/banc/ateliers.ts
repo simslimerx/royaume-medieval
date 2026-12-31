@@ -5,7 +5,7 @@ import * as M from '../../modele';
 import * as S from '../../simulation';
 import { ATELIERS, IDS_RECETTES_FOUR, RECETTES_FOUR, type IdAtelier, type RecetteFour } from '../../simulation/donnees/fours';
 import { sauvagesPres } from '../../modele/monde';
-import { type P, avecSim, batiTout, batirPiece, donner, engager, ferme, nourrir } from './ferme';
+import { type P, avecSim, batiTout, batirPiece, donner, engager, ferme } from './ferme';
 
 /**
  * Un pays avec ses ateliers bâtis, pour les essais de leur fenêtre (`tests/`, `scripts/essai-jeu.mjs`). Les réglages sont ceux d'une vraie partie (`peupler`, dans `ferme`).
@@ -57,7 +57,8 @@ export function unAtelier(type: IdAtelier, { artisan = true, garni = true } = {}
   }
   if (type === 'cuve_tanneur') e = poser(M.poserExterieur(e, { type: 'puits', point: { x: p.x - 6, y: p.y } }));
   if (type === 'moulin_eau') e = avecSim(e, { terrassement: { canaux: Array.from({ length: 7 }, (_, i) => ({ x: Math.floor(p.x + 2.2), y: Math.floor(p.y) - 3 + i, depuis: 0 })), fosses: [], remblais: [], projets: [], deblais: 0 } } as Partial<S.Simulation>);
-  const fours = S.activerFours(nourrir(f, batiTout(e)));
+  // De quoi manger et se chauffer, dehors : un tas dans la pièce cacherait l'atelier.
+  const fours = S.activerFours(donner(donner(batiTout(e), 'pain', 400, { x: logis.x + 9, y: logis.y - 3 }), 'bois', 120, { x: logis.x + 11, y: logis.y - 3 }));
   if (!fours.ok) throw new Error(fours.raison);
   e = fours.etat;
   const recettes = IDS_RECETTES_FOUR.map((x): RecetteFour => RECETTES_FOUR[x]).filter((r) => r.atelier === type);
