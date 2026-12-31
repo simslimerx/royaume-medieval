@@ -80,8 +80,5 @@ kbd {
   .rangee .bi { flex-basis: 68px; }
   .tiroir { width: min(340px, var(--tiroir-max, 340px)); }
   .etagere { grid-template-columns: repeat(3, 1fr); }
-  /* La place ne manque pas : tous les onglets se voient. */
-  .tiroir .onglets { flex-wrap: wrap; overflow: visible; }
-  .tiroir .onglets button { min-width: 46px; height: 44px; padding: 0 10px; font-size: 14.5px; }
   .contenu { padding-inline: 24px; }
 }

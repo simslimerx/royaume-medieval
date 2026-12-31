@@ -3,6 +3,7 @@
  *   npm run essai                       captures dans $ESSAI_SORTIE ou captures/jeu
  *   npm run essai -- --sortie=dossier --vue=portrait --mesure
  *   npm run essai -- --vue=troupeaux --ecran=paysage      une vue, sur un seul écran
+ *   npm run essai -- --vue=murs --dist=dossier            sans reconstruire : le jeu déjà bâti dans ce dossier
  * Échoue si l'état obtenu n'est pas le bon, si un bouton est caché, ou à la moindre erreur console.
  */
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
@@ -16,8 +17,8 @@ const sortie = resolve(options.sortie ?? process.env.ESSAI_SORTIE ?? 'captures/j
 mkdirSync(sortie, { recursive: true });
 const VUES = { portrait: { width: 390, height: 844 }, paysage: { width: 844, height: 390 } };
 
-const dossier = mkdtempSync(join(tmpdir(), 'essai-jeu-'));
-await build({ logLevel: 'error', build: { outDir: dossier, emptyOutDir: true } });
+const dossier = options.dist ? resolve(options.dist) : mkdtempSync(join(tmpdir(), 'essai-jeu-'));
+if (!options.dist) await build({ logLevel: 'error', build: { outDir: dossier, emptyOutDir: true } });
 const serveur = await preview({ logLevel: 'error', build: { outDir: dossier }, preview: { port: 7300 + (process.pid % 300) } });
 const adresse = `${serveur.resolvedUrls.local[0]}jeu.html`;
 const navigateur = await chargerPlaywright().chromium.launch();
@@ -80,49 +81,124 @@ async function creerPays(page, lire = false) {
   await b.click();
   await page.locator('.parchemin').waitFor({ state: 'detached', timeout: 5000 });
 }
-const PRINCIPAUX = ['Regarder', 'Agir', 'Construire', 'Royaume', 'Menu'];
-const ONGLETS = { Bâtir: 'batir', Meubler: 'meubler', Jardin: 'jardin', Terrain: 'terrain' };
-/** Amène la barre à l'étage d'un bouton, comme un joueur : Retour, puis Construire. Vrai si le bouton n'est plus à toucher. */
-async function monter(lire, cliquer, texte) {
-  const lieu = () => lire(() => { const { session: s } = window.jeu; return { etage: document.querySelector('.outils').dataset.etage, tiroir: s.tiroir, onglet: s.onglet, outil: s.outil, main: !!s.main }; });
-  // Quand on tient quelque chose, Terminer tient lieu de Retour.
-  const reculer = async () => cliquer((await lieu()).tiroir ? '.tiroir .fermer' : (await lire(() => !!document.querySelector('.outils .revenir'))) ? '.outils .revenir' : '.outils .terminer');
-  if (PRINCIPAUX.includes(texte)) {
-    for (let i = 0; i < 6; i++) {
-      const l = await lieu();
-      if (l.etage === 'principale' && !l.tiroir) break;
-      await reculer();
-    }
-    return texte === 'Regarder' && (await lieu()).outil === 'regarder';
-  }
-  const voulu = ONGLETS[texte];
-  if (['regarder', 'agir'].includes((await lieu()).outil)) {
-    await monter(lire, cliquer, 'Construire');
-    await cliquer('.outils button[data-commande="construire"]');
-    if ((await lieu()).onglet === voulu && voulu !== 'batir') return true;
-  }
-  for (let i = 0; i < 6; i++) {
-    const l = await lieu();
-    if (l.etage === 'onglets' && !l.tiroir) break;
-    await reculer();
-  }
-  return false;
-}
-
-/** À la souris : aucun bouton « Plus », et chaque bouton de la barre, amené sous les yeux, se clique en entier. */
-async function sansPlus(lire) {
-  await new Promise((f) => setTimeout(f, 250));
-  const r = await lire(() => {
-    const l = [...document.querySelectorAll('.outils .rangee button')];
-    const rates = l.filter((b) => {
+/** Construire, comme un joueur : `o.lire` lit la page, `o.toucher` touche un point de l'écran (px), `o.attendre` laisse passer un temps. */
+function mainDe(o) {
+  const { lire, attendre } = o;
+  const ou = () => lire(() => {
+    const { session: s } = window.jeu;
+    const visible = (x) => !!document.querySelector(x)?.offsetParent;
+    return { visite: s.visite, tiroir: s.tiroir, section: s.construire.section, liste: s.construire.liste ? (s.construire.liste.change ? 'change' : 'case') : null, infos: s.construire.infos !== null, place: !!s.placement?.ou, etage: document.querySelector('.outils').dataset.etage, barre: visible('.outils .rangee'), menu: visible('.modif-k'), trace: !!s.familles.trace };
+  });
+  /** Un bouton que l'on voit, posé, que rien ne couvre et assez grand pour le doigt ; `texte` : ce qu'il porte. */
+  const clic = async (sel, texte) => {
+    const trouver = () => lire(([x, y]) => {
+      const nom = (e) => (e.querySelector('b, span:last-child') ?? e).textContent.replace(/[\u00a0\u202f]/g, ' ').trim();
+      const b = [...document.querySelectorAll(x)].find((e) => e.offsetParent && !e.disabled && (!y || nom(e) === y));
+      if (!b) return null;
       b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       const c = b.getBoundingClientRect();
-      const nom = b.querySelector('span').getBoundingClientRect();
-      return c.left < 0 || c.top < 0 || c.right > innerWidth + 0.5 || c.bottom > innerHeight + 0.5 || c.width < 43.5 || c.height < 43.5 || nom.left < c.left - 0.5 || nom.right > c.right + 0.5 || nom.bottom > c.bottom + 0.5 || !b.contains(document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2));
+      const q = { x: c.x + c.width / 2, y: c.y + c.height / 2 };
+      const e = document.elementFromPoint(q.x, q.y);
+      return { ...q, l: c.width, h: c.height, dessus: b.contains(e), par: e?.className };
+    }, [sel, texte]);
+    let p = await trouver();
+    // Le tiroir peut encore glisser, la barre changer : on attend que le bouton soit posé.
+    for (let k = 0; k < 25; k++) { await new Promise((f) => setTimeout(f, 70)); const q = await trouver(); if (p?.dessus && q && q.x === p.x && q.y === p.y) break; p = q; }
+    verifier(p && p.dessus && p.l >= 43.5 && p.h >= 43.5, `« ${texte ?? sel} » se touche (${JSON.stringify(p)}, ${JSON.stringify(await ou())})`);
+    await o.toucher(p);
+    await attendre(140);
+  };
+  /** Ce qui est en cours est gardé par le bouton rouge ; rien de fait, on y renonce. « Terminer » rend la liste : on la referme sur les cases. */
+  const finir = async () => {
+    const e = await ou();
+    if (e.liste === 'case') return clic('.retour-k');
+    if (e.etage !== 'actions') return;
+    const b = await lire(() => { const x = document.querySelector('.outils .terminer'); return !!x && !x.disabled; });
+    await clic(b ? '.outils .terminer' : '.outils .revenir');
+    if ((await ou()).liste === 'case') await clic('.retour-k');
+  };
+  /** Rien n'est bâti : ce qui se montre s'en va, et sa liste se referme. */
+  const renoncer = async () => { await clic('.outils .revenir'); if ((await ou()).liste === 'case') await clic('.retour-k'); };
+  /** Le retour du téléphone : un cran. */
+  const reculer = async () => { await lire(() => window.jeu.session.revenir()); await attendre(260); };
+  /** Le tiroir de Construire, sur les cases. */
+  const ouvrir = async () => {
+    for (let k = 0; k < 8; k++) {
+      const e = await ou();
+      if (e.etage === 'actions') await finir();
+      else if (e.tiroir === 'construire' && !e.liste) return;
+      else if (e.tiroir === 'construire') await clic('.retour-k');
+      else if (e.menu) await clic('.modif-k [aria-label="Fermer"]');
+      else if (e.tiroir) await reculer();
+      else await clic('.outils button[data-commande="construire"]');
+    }
+    verifier((await ou()).tiroir === 'construire', `le tiroir de Construire s’ouvre (${JSON.stringify(await ou())})`);
+  };
+  const section = async (id) => {
+    await ouvrir();
+    if ((await ou()).section !== id) await clic(`.sections-k [data-section="${id}"]`);
+    verifier((await ou()).section === id, `la section « ${id} » s’ouvre`);
+  };
+  /** La liste d'une case, par son nom ou sa clé. */
+  const laCase = async (id, nom) => { await section(id); await (/^[a-z]+-|^[a-z_]+$/.test(nom) ? clic(`.case-k[data-cle="${nom}"]`) : clic('.case-k', nom)); verifier((await ou()).liste === 'case', `« ${nom} » ouvre sa liste`); };
+  /** Prend ce modèle : sa ligne, puis le bouton rouge. Si sa liste est déjà ouverte, on n'en sort pas. */
+  const modele = async (nom) => {
+    const la = () => lire((x) => [...document.querySelectorAll('.ligne-k > b')].some((b) => b.offsetParent && b.textContent.replace(/[\u00a0\u202f]/g, ' ') === x), nom);
+    if (!(await la())) await laCase(...RANGES[nom]);
+    await clic('.ligne-k', nom);
+    await clic('.fort-k');
+  };
+  /** Mur ou Sol : la liste, avec la matière du moment. Quelque chose est choisi ? C'est sa matière que l'on change. */
+  const matiere = async (nom) => {
+    const e = await ou();
+    if (e.menu && await lire((x) => [...document.querySelectorAll('.case-m b')].some((b) => b.textContent === x), nom)) return clic('.case-m', nom);
+    await laCase('maison', nom);
+  };
+  /** Avant de toucher la carte : ce qui est choisi dans la liste se prend, et ce que le tiroir ou un menu couvre se découvre. */
+  const avantCarte = async (p) => {
+    const e = await ou();
+    if (e.visite) return p;
+    const w = await lire((q) => window.jeu.session.camera.versMonde(q), p);
+    if (e.liste === 'case' && !e.infos) await clic('.fort-k');
+    if ((await ou()).menu && await lire((q) => !!document.elementFromPoint(q.x, q.y)?.closest('.modif-k'), p)) await clic('.modif-k [aria-label="Fermer"]');
+    const libre = await lire((q) => { const { camera: c } = window.jeu.session; const { x, y } = c.versEcran(q); const z = c.zone; return x > z.x0 + 6 && x < z.x1 - 6 && y > z.y0 + 6 && y < z.y1 - 6 && document.elementFromPoint(x, y)?.tagName === 'CANVAS'; }, w);
+    // On glisse la carte pour voir l'endroit, comme on le ferait du doigt.
+    if (!libre) { await lire((q) => { const { camera: c } = window.jeu.session; const a = c.versEcran(q); const z = c.zone; c.deplacer((z.x0 + z.x1) / 2 - a.x, (z.y0 + z.y1) / 2 - a.y); }, w); await attendre(120); }
+    return lire((q) => window.jeu.session.camera.versEcran(q), w);
+  };
+  /** La chose se montre là où l'on a touché : « Bâtir ». */
+  const apresCarte = async () => {
+    if (!(await ou()).place) return;
+    if (await lire(() => !document.querySelector('.outils .terminer')?.disabled)) await clic('.outils .terminer');
+  };
+  /** Une case du petit menu. */
+  const agir = (nom) => clic('.case-m', nom);
+  /** Jusqu'à la barre de tous les jours, sans rien d'ouvert. */
+  const barre = async () => {
+    for (let k = 0; k < 8; k++) {
+      const e = await ou();
+      if (e.etage === 'principale' && e.barre && (!e.tiroir || e.tiroir !== 'construire')) return;
+      if (e.etage === 'actions') await finir(); else await reculer();
+    }
+  };
+  return { ou, clic, finir, renoncer, reculer, ouvrir, section, laCase, modele, matiere, avantCarte, apresCarte, agir, barre };
+}
+const PRINCIPAUX = ['Regarder', 'Agir', 'Construire', 'Royaume', 'Menu'];
+
+/** À la souris : chaque case du petit menu, ou chaque bouton de la barre, se voit et se clique en entier. */
+async function toutSeVoit(lire) {
+  await new Promise((f) => setTimeout(f, 250));
+  const r = await lire(() => {
+    const menu = document.querySelector('.modif-k');
+    const l = [...document.querySelectorAll(menu?.offsetParent ? '.case-m' : '.outils .rangee button')];
+    const rates = l.filter((b) => {
+      const c = b.getBoundingClientRect();
+      const nom = b.querySelector('b, span').getBoundingClientRect();
+      return c.left < 0 || c.top < 0 || c.right > innerWidth + 0.5 || c.bottom > innerHeight + 0.5 || c.width < 43.5 || c.height < 43.5 || nom.left < c.left - 0.5 || nom.right > c.right + 0.5 || nom.bottom > c.bottom + 0.5 || (!b.disabled && !b.contains(document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2)));
     });
     return { noms: l.map((b) => b.textContent.trim()), rates: rates.map((b) => b.textContent.trim()) };
   });
-  verifier(r.noms.length > 1 && !r.noms.includes('Plus'), `à la souris, pas de « Plus » (${r.noms})`);
+  verifier(r.noms.length > 1, `des boutons à l’écran (${r.noms})`);
   verifier(!r.rates.length, `chaque action se voit en entier (${r.rates})`);
   return r.noms;
 }
@@ -142,63 +218,22 @@ async function ouvrir(vue, cpu = 1) {
   return { contexte, page, t };
 }
 
-/** Prend ce meuble dans le tiroir : la rubrique, la carte de la sorte, puis la version dans le petit menu. */
-async function choisirMeuble(lire, toucher, nom) {
-  const [rubrique, sorte] = MEUBLES_RANGES[nom];
-  const viser = async (sel, texte) => {
-    const trouver = () => lire(([x, y]) => {
-      const b = [...document.querySelectorAll(x)].find((e) => e.offsetParent && (!y || e.querySelector('b').firstChild.textContent === y));
-      if (!b) return null;
-      b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-      const c = b.getBoundingClientRect();
-      return { x: c.x + c.width / 2, y: c.y + c.height / 2, h: c.height, dessus: b.contains(document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2)) };
-    }, [sel, texte]);
-    // Le tiroir peut encore glisser : on attend qu'il soit posé.
-    let p = await trouver();
-    for (let k = 0; k < 20; k++) { await new Promise((f) => setTimeout(f, 80)); const q = await trouver(); if (p?.dessus && q && q.x === p.x && q.y === p.y) break; p = q; }
-    verifier(p && p.h >= 40 && p.dessus, `« ${texte ?? sel} » se touche (${JSON.stringify(p)})`);
-    await toucher(p);
-  };
-  if (rubrique) await viser(`.six button[data-cle="${rubrique}"]`);
-  await viser(`.meubler .carte[data-cle="${sorte}"]`);
-  // Dans Bâtir, une carte qui n'a qu'une version se choisit d'un seul toucher.
-  if (sorte.startsWith('b-')) {
-    await new Promise((f) => setTimeout(f, 250));
-    if (await lire((x) => document.querySelector('.petit-menu').hidden && document.querySelector(`.meubler .carte[data-cle="${x}"]`)?.getAttribute('aria-pressed') === 'true', sorte)) return;
-  }
-  await viser('.petit-menu .cran', nom);
-}
-/** Où se trouve chaque meuble des essais : sa rubrique, puis sa carte. */
-const MEUBLES_RANGES = {
+/** Où se trouve chaque modèle des essais : sa section, puis sa case. */
+const RANGES = {
   'Lit en bois': ['dormir', 'lit'], 'Lit de planches': ['dormir', 'lit'], Paillasse: ['dormir', 'lit'], 'Table en bois': ['manger', 'table'], Chaise: ['manger', 'chaise'], Tabouret: ['manger', 'chaise'], 'Âtre en pierre': ['cuisiner', 'foyer'], Foyer: ['cuisiner', 'foyer'],
   Pommier: ['arbres', 'd-pommier'], Chêne: ['arbres', 'd-chene'], Puits: ['champs', 'd-puits'], Épouvantail: ['champs', 'd-epouvantail'], Lampadaire: ['village', 'd-eclairage'], Babillard: ['village', 'd-babillard'], 'Étal de marché': ['village', 'd-etal'],
   'Grande serre': ['abris', 'd-serre'], 'Ruche de paille': ['champs', 'd-ruche'], 'Grenier sur pilotis': ['abris', 'd-reserves'], 'Meule de foin': ['abris', 'd-reserves'],
-  Bûcher: ['abris', 'd-reserves'], 'Clôture de piquets': ['clotures', 'd-cloture'], Poulailler: ['champs', 'd-basse-cour'], Mangeoire: ['champs', 'd-basse-cour'], 'Cuve de tanneur': ['champs', 'd-cuve_tanneur'], Rouet: ['travailler', 'ateliers'], 'Égouttoir à fromage': ['travailler', 'ateliers'], 'Moule à chandelles': ['travailler', 'ateliers'], Panneau: ['village', 'd-pancartes'], 'Hutte de branches': ['abris', 'd-hutte_branches'],
+  Bûcher: ['abris', 'd-reserves'], 'Clôture de piquets': ['clotures', 'd-cloture'], Poulailler: ['champs', 'd-basse-cour'], Mangeoire: ['champs', 'd-basse-cour'], 'Cuve de tanneur': ['ateliers', 'd-cuve_tanneur'], Rouet: ['travailler', 'ateliers'], 'Égouttoir à fromage': ['travailler', 'ateliers'], 'Moule à chandelles': ['travailler', 'ateliers'], Panneau: ['village', 'd-pancartes'], 'Hutte de branches': ['abris', 'd-hutte_branches'],
   Bougie: ['decorer', 'eclairer'], 'Peau de bête': ['decorer', 'tapis'], 'Trophée de chasse': ['decorer', 'murs'], 'Harpe de cour': ['decorer', 'musique'], Chat: ['decorer', 'animaux'],
 };
-/** Les matières et les modèles de Bâtir : la carte où chacun est rangé. Un tiroir n'y a qu'une rubrique. */
-const BATIR_RANGES = {
-  'Terre battue': 'b-sol-terre',
-  'Gravier': 'b-sol-allee', 'Pavés de pierre': 'b-sol-allee',
-  'Plancher de bois': 'b-sol-bois', 'Parquet ciré': 'b-sol-bois', 'Parquet marqueté': 'b-sol-bois',
-  'Dalles de pierre': 'b-sol-pierre', 'Damier de pierre': 'b-sol-pierre',
-  'Marbre de couleurs': 'b-sol-marbre',
-  'Torchis': 'b-mur-torchis', 'Colombages et torchis': 'b-mur-torchis',
-  'Murs de bois': 'b-mur-bois',
-  'Murs de pierre': 'b-mur-pierre', 'Pierre de taille': 'b-mur-pierre',
-  'Murs de marbre': 'b-mur-marbre',
-  'Chaume': 'b-toit-chaume',
-  'Tuiles rouges': 'b-toit-tuiles',
-  'Lauzes': 'b-toit-pierre', 'Ardoise': 'b-toit-pierre',
-  'Portillon de lattes': 'b-ouverture-portillon', 'Grille de fer forgé': 'b-ouverture-portillon',
-  'Porte de planches': 'b-ouverture-porte', 'Porte de chêne': 'b-ouverture-porte',
-  'Fenêtre à croisillons': 'b-ouverture-fenetre',
-};
-for (const [nom, sorte] of Object.entries(BATIR_RANGES)) MEUBLES_RANGES[nom] = [null, sorte];
+/** Les matières et les modèles de la maison, dans la section Maison. */
+for (const [nom, l] of Object.entries({
+  Sol: ['Terre battue', 'Gravier', 'Pavés de pierre', 'Plancher de bois', 'Parquet ciré', 'Parquet marqueté', 'Dalles de pierre', 'Damier de pierre', 'Marbre de couleurs'],
+  Mur: ['Torchis', 'Colombages et torchis', 'Murs de bois', 'Murs de pierre', 'Pierre de taille', 'Murs de marbre'], Toit: ['Chaume', 'Tuiles rouges', 'Lauzes', 'Ardoise'],
+  Portillon: ['Portillon de lattes', 'Grille de fer forgé'], Porte: ['Porte de planches', 'Porte de chêne'], Fenêtre: ['Fenêtre à croisillons', 'Baie à volet de bois'],
+})) for (const x of l) RANGES[x] = ['maison', nom];
 /** Des doigts sur l'écran. Positions en pixels, ou en mètres du terrain avec `m(x, y)`. */
 function telephone(page, cdp) {
-  /** À la souris, on vient de demander « Plus » : ce qui s'y cachait est dans la barre. */
-  let toutVu = false;
   const envoyer = (type, points) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((p, id) => ({ x: p.x, y: p.y, id })) });
   /** Attend ce temps, puis que l'écran ait vraiment suivi : trois images de plus, et plus aucune barre en mouvement. */
   const attendre = async (ms) => {
@@ -220,7 +255,13 @@ function telephone(page, cdp) {
       if (!pret) remarques.add(`Le moteur ne se dit jamais prêt (${ou}, échelle ${await lire(() => window.jeu.session.camera.vue.echelle.toFixed(1))}) : ${JSON.stringify(await lire(() => { const { manque, remuant, aFinir, chantier } = window.jeu.moteur; return { manque, remuant, aFinir, attente: chantier?.enAttente, arrivees: chantier?.arrivees.length }; }))}`);
       await attendre(150);
     },
+    /** Touche la carte. Dans Construire : ce qui est choisi dans la liste se prend d'abord ; et ce qui se montre alors se bâtit. */
     async toucher(p) {
+      await t.poser(await t.main.avantCarte(p));
+      await t.main.apresCarte();
+    },
+    /** Un doigt, à cet endroit de l'écran, sans rien de plus. */
+    async poser(p) {
       await envoyer('touchStart', [p]);
       await page.waitForTimeout(30);
       await envoyer('touchEnd', []);
@@ -257,7 +298,7 @@ function telephone(page, cdp) {
       let b = await page.locator('.cran.vise').boundingBox();
       for (let k = 0; k < 8; k++) { await page.waitForTimeout(60); const c = await page.locator('.cran.vise').boundingBox().catch(() => null); if (b && c && c.y === b.y && c.x === b.x) break; b = c; }
       verifier(b.height >= 36 && b.width >= 38, `l’action se touche facilement (${JSON.stringify(b)})`);
-      await t.toucher({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+      await t.poser({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
       // Une ligne a pu s'ajouter au même instant : le menu n'a alors rien fait, on recommence.
       if (await page.locator('.roulette').isVisible() && !encore) return t.cran(nom, true);
       verifier(!(await page.locator('.roulette').isVisible()), 'la barre se referme');
@@ -288,7 +329,7 @@ function telephone(page, cdp) {
       verifier(la, `un choix « ${nom} » (${await t.crans()})`);
       await attendre(450);
       const b = await page.locator('.cran.vise').boundingBox();
-      await t.toucher({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+      await t.poser({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
       await attendre(450);
     },
     /** D'un seul geste : tenir, glisser jusqu'à cette ligne (la dernière, au-delà) ou loin « dehors », lever. `pause` : juste avant de lever. */
@@ -354,34 +395,16 @@ function telephone(page, cdp) {
     },
     /** Touche un bouton par son texte, comme un doigt : il doit être visible et rien ne doit le couvrir. */
     async bouton(texte, dans = '#jeu') {
-      // Une matière de Bâtir : sa carte, puis sa ligne dans le petit menu. « Pierre » : l'ancien nom court du mur.
-      if (dans === '.tiroir' && texte === 'Pierre') return t.bouton('Murs de pierre', dans);
-      if (dans === '.tiroir' && BATIR_RANGES[texte]) return choisirMeuble(lire, t.toucher, texte);
-      if (dans !== '.tiroir' && texte === 'Catalogue') {
+      if (dans === '.outils' && texte === 'Catalogue') {
         await t.bouton('Menu', '.outils');
         await lire(() => document.querySelector('[data-cle="menu/catalogue"]').scrollIntoView({ block: 'nearest' }));
         const b = await lire(() => { const r = document.querySelector('[data-cle="menu/catalogue"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
-        return t.toucher(b);
+        return t.poser(b);
       }
-      if ((dans === '#jeu' || dans === '.outils') && (PRINCIPAUX.includes(texte) || ONGLETS[texte])) {
-        const toucher = async (sel) => { await t.toucher(await lire((x) => { const r = document.querySelector(x).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }, sel)); await attendre(120); };
-        if (await monter(lire, toucher, texte)) return;
-      }
-      if (toutVu && dans === '.tiroir') dans = '.outils';
-      toutVu = false;
-      // En paysage, un tiroir ouvert couvre la barre : on le referme d'abord.
-      if (dans === '.outils' && (await lire(() => !document.querySelector('.outils').offsetParent))) {
-        await t.toucher(await lire(() => { const r = document.querySelector('.tiroir .fermer').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }));
-        await attendre(120);
-      }
-      // À la souris, « Plus » n'existe pas : tout est déjà dans la barre, et c'est là que l'on clique ensuite.
-      if (dans === '.outils' && texte === 'Plus' && (await lire(() => window.jeu.session.souris))) {
-        await sansPlus(lire);
-        toutVu = true;
-        return;
-      }
+      if ((dans === '#jeu' || dans === '.outils') && PRINCIPAUX.includes(texte)) await t.main.barre();
       const trouver = () => lire(([sel, tx]) => {
-        const b = [...document.querySelectorAll(`${sel} button`)].filter((x) => x.offsetParent && !x.disabled).find((x) => [x.querySelector('b, span:last-child') ?? x, x].some((y) => y.textContent.replace(/\u00a0/g, ' ').trim() === tx));
+        const la = [...document.querySelectorAll(`${sel} button`)].filter((x) => x.offsetParent && !x.disabled);
+        const b = la.find((x) => [x.querySelector('b, span:last-child') ?? x, x].some((y) => y.textContent.replace(/\u00a0/g, ' ').trim() === tx)) ?? la.find((x) => x.getAttribute('aria-label') === tx);
         if (!b) return null;
         b.scrollIntoView({ block: 'nearest', inline: 'center' });
         const r = b.getBoundingClientRect();
@@ -394,33 +417,27 @@ function telephone(page, cdp) {
       let b = await trouver();
       // La barre peut encore être celle d'avant : on lui laisse le temps de se redessiner.
       for (let k = 0; !b && k < 5; k++) { await attendre(120); b = await trouver(); }
-      // Cinq boutons au plus : le reste est dans « Plus ».
-      if (!b && dans === '.outils' && texte !== 'Plus' && (await lire(() => [...document.querySelectorAll('.outils button')].some((x) => x.offsetParent && x.textContent.trim() === 'Plus')))) {
-        await t.bouton('Plus', '.outils');
-        return t.bouton(texte, '.tiroir');
-      }
       verifier(b, `un bouton « ${texte} » dans ${dans}`);
       await attendre(230);
       const c = await trouver();
       verifier(c.couvert === false, `« ${texte} » n’est pas couvert (par ${c.couvert})`);
       verifier(c.l >= 43.5 && c.h >= 43.5, `« ${texte} » fait au moins 44 px (${c.l.toFixed(0)} × ${c.h.toFixed(0)})`);
-      await t.toucher(c);
+      await t.poser(c);
     },
-    /** Le tiroir des meubles : la rubrique, la carte de la sorte, puis la version dans le petit menu. */
-    meuble: (nom) => choisirMeuble(lire, t.toucher, nom),
-    /** Bâtir, bouton Mur, puis un toucher par coin (m). */
+    /** Construire, Maison, Mur, Tracer ; puis un toucher par coin (m). */
     async murs(points) {
-      await t.bouton('Mur', '.outils');
+      await t.main.matiere('Mur');
       for (const [x, y] of points) await t.toucher(await m(x, y));
     },
-    /** Une pièce : quatre murs, sans la porte proposée, puis on range l'outil et on la choisit. */
+    /** Une pièce : quatre murs, sans la porte proposée, puis on garde et on la choisit. */
     async piece(x0, y0, x1, y1) {
       await t.murs([[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]);
       await t.bouton('Plus tard', '.outils');
-      await t.bouton('Terminer', '.outils');
+      await t.main.finir();
       await t.toucher(await m((x0 + x1) / 2, (y0 + y1) / 2));
     },
   };
+  t.main = mainDe({ lire, attendre, toucher: (p) => t.poser(p) });
   return t;
 }
 
@@ -465,21 +482,20 @@ const controlerPlace = (t, ou) => t.lire((nom) => {
   if (!tiroir.hidden) {
     const b = tiroir.getBoundingClientRect();
     const part = (b.width * b.height) / (innerWidth * innerHeight);
-    // Le menu se lit en entier : lui seul peut couvrir davantage.
-    if (part > (tiroir.querySelector('.menu') ? 0.62 : 0.4)) fautes.push(`${nom} : le tiroir couvre ${Math.round(part * 100)} % de l’écran`);
+    // Le menu se lit en entier ; la liste d'un modèle montre quatre lignes, son prix et son bouton. Les cases, elles, laissent voir la carte.
+    if (part > (tiroir.querySelector('.menu') ? 0.62 : tiroir.querySelector('.liste-k:not([hidden]), .presse-k [aria-expanded="true"]') || innerHeight < 700 ? 0.56 : 0.42)) fautes.push(`${nom} : le tiroir couvre ${Math.round(part * 100)} % de l’écran`);
   }
   for (const e of document.querySelectorAll('#jeu button')) {
     // « Fermer » d'un petit menu n'est que pour le lecteur d'écran : le doigt ne peut pas le toucher.
     if (!e.offsetParent || getComputedStyle(e).visibility === 'hidden' || e.matches('.fermer-voix')) continue;
     const b = e.getBoundingClientRect();
     // Les petits menus sont serrés exprès : leurs lignes font toute la largeur.
-    const mini = e.closest('.roulette, .petit-menu, .carte-file') || e.matches('.ecarter-alerte') ? 36 : 43.5;
+    const mini = e.closest('.roulette, .carte-file') || e.matches('.ecarter-alerte') ? 36 : 43.5;
     // En haut de l'écran, plus petits à l'œil que sous le doigt : ce qui répond compte (`::before`).
     const autour = e.closest('.haut, .rangee-vie, .question-cran, .outils-bulle, .boutons-crans') ? getComputedStyle(e, '::before') : null;
     const sous = (cote) => Math.max(b[cote], parseFloat(autour?.[cote]) || 0);
     if (sous('width') < mini || sous('height') < mini) fautes.push(`${nom} : bouton « ${e.textContent || e.getAttribute('aria-label')} » de ${b.width.toFixed(0)} × ${b.height.toFixed(0)} px`);
-    // Le nom d'une version, sous sa carte ou dans son menu, finit par des points s'il est long : c'est voulu, et il est dit en entier à la voix.
-    for (const s of e.querySelectorAll('span, b')) if (!s.matches('.meubler .prix-carte, .petit-menu .cran > b') && s.clientWidth > 1 && (s.scrollWidth > s.clientWidth + 1 || s.getBoundingClientRect().right > b.right + 1)) fautes.push(`${nom} : « ${s.textContent} » est coupé`);
+    for (const s of e.querySelectorAll('span, b')) if (s.clientWidth > 1 && (s.scrollWidth > s.clientWidth + 1 || s.getBoundingClientRect().right > b.right + 1)) fautes.push(`${nom} : « ${s.textContent} » est coupé`);
   }
   return fautes;
 }, ou);
@@ -505,7 +521,7 @@ async function partie(vue) {
   const milieu = vue === 'portrait' ? { x: 195, y: 400 } : { x: 380, y: 200 };
   const echelle = () => t.lire(() => window.jeu.session.camera.vue.echelle);
   const zoomer = async (voulue, ou = milieu) => t.deux(ou, 0, voulue / (await echelle()));
-  await t.bouton('Bâtir');
+  await t.main.section('maison');
   await zoomer(vue === 'portrait' ? 25 : 30);
   verifier(Math.abs((await echelle()) - (vue === 'portrait' ? 25 : 30)) < 1.5, 'deux doigts zooment la carte');
 
@@ -514,13 +530,10 @@ async function partie(vue) {
   let [maison] = await maisons();
   verifier(maison?.pieces.length === 1, 'une première pièce');
   await photo('piece');
-  await t.bouton('Plus', '.outils');
   await photo('plus');
-  await t.bouton('Plus', '.outils');
-  await t.lire(() => window.jeu.session.selection.choisir(null));
   await t.murs([[11, 6], [14, 6], [14, 10], [11, 10]]);
   await t.bouton('Plus tard', '.outils');
-  await t.bouton('Terminer', '.outils');
+  await t.main.finir();
   await t.toucher(await m(12.5, 8));
   [maison] = await maisons();
   verifier((await maisons()).length === 1 && maison.pieces.length === 2, 'deux pièces dans la même maison');
@@ -531,48 +544,46 @@ async function partie(vue) {
   verifier(Math.max(...(await maisons())[0].pieces[1].contour.map((p) => p.x)) - 9 > -0.02, 'le mur de droite a reculé d’un mètre');
 
   // ── Sol, murs, toit
-  await t.bouton('Sol', '.outils');
-  await t.bouton('Dalles de pierre', '.tiroir');
+  await t.main.agir('Sol');
   await photo('sol');
+  await t.main.modele('Dalles de pierre');
   await t.toucher(await m(8.5, 8.7));
-  await t.bouton('Sol', '.outils');
-  await t.bouton('Plancher de bois', '.tiroir');
-  await t.bouton('Murs', '.outils');
-  await t.bouton('Colombages et torchis', '.tiroir');
-  await t.bouton('Toit', '.outils');
-  await t.bouton('Tuiles rouges', '.tiroir');
+  await t.main.agir('Sol');
+  await t.main.modele('Plancher de bois');
+  await t.main.agir('Murs');
+  await t.main.modele('Colombages et torchis');
+  await t.main.agir('Toit');
+  await t.main.modele('Tuiles rouges');
   await photo('toit');
   [maison] = await maisons();
   verifier(maison.toit === 'tuiles' && maison.pieces.map((p) => p.sol).sort().join() === 'bois,pierre', 'toit et sols choisis');
 
   // ── Une porte dehors, deux fenêtres
-  await t.toucher(await m(4, 14.4));
-  await t.bouton('Porte', '.outils');
+  await t.main.modele('Porte de planches');
   await photo('porte-en-main', false);
   await t.toucher(await m(8, 10));
-  await t.bouton('Fenêtre', '.outils');
+  await t.main.modele('Baie à volet de bois');
   await t.toucher(await m(8, 6));
   await t.toucher(await m(13, 6));
-  await t.bouton('Terminer', '.outils');
-  await t.toucher(await m(4, 14.4));
+  await t.main.finir();
   [maison] = await maisons();
   verifier(maison.ouvertures.map((o) => o.type).sort().join() === 'fenetre,fenetre,porte', 'une porte et deux fenêtres');
   await t.toucher(await m(8, 10));
-  await t.bouton('Porte de chêne', '.tiroir');
+  await t.main.agir('Modèle');
   await photo('modele-porte');
+  await t.main.modele('Porte de chêne');
   verifier((await maisons())[0].ouvertures.some((o) => o.style === 'porte_chene'), 'porte de chêne');
-  await t.toucher(await m(4, 14.4));
 
   // ── Meubles
-  await t.bouton('Meubler', '.outils');
+  await t.main.section('dormir');
   await photo('tiroir-meubles');
-  verifier(await t.lire(() => { const o = document.querySelector('.tiroir').getBoundingClientRect(); return [...document.querySelectorAll('.six button')].filter((b) => { const c = b.getBoundingClientRect(); return c.left >= o.left && c.right <= o.right + 1; }).length === 6; }), 'les six rubriques se voient toutes');
+  verifier(await t.lire(() => [...document.querySelectorAll('.sections-k button')].map((b) => b.textContent).join()) === 'Récents,Maison,Dormir,Manger,Ranger,Cuisiner,Travailler,Décorer,Abris,Ateliers,Champs,Arbres,Fleurs,Clôtures,Village', 'les sections, dans l’ordre du carnet ; ni Zones ni Terrain dans l’Atelier');
   const poser = async (nom, x, y) => {
-    await t.meuble(nom);
+    await t.main.modele(nom);
     const avant = (await t.etat()).meubles.length;
     await t.toucher(await m(x, y));
     verifier((await t.etat()).meubles.length === avant + 1, `${nom} posé`);
-    await t.bouton('Terminer', '.outils');
+    await t.main.finir();
   };
   await poser('Lit en bois', 13.8, 7.6);
   await poser('Table en bois', 8.4, 8.3);
@@ -582,22 +593,26 @@ async function partie(vue) {
   await poser('Bougie', 8.4, 8.3);
   // Une chaise tirée du tiroir jusqu'à la carte.
   const nb = (await t.etat()).meubles.length;
-  await t.toucher(await t.lire(() => { const c = document.querySelector('.six button[data-cle="manger"]').getBoundingClientRect(); return { x: c.x + c.width / 2, y: c.y + c.height / 2 }; }));
+  await t.main.section('manger');
+  const but = await t.main.avantCarte(await m(8.4, 9.3));
   const carte = await t.lire(() => {
-    const b = [...document.querySelectorAll('.tiroir .carte')].find((x) => x.querySelector('b').textContent === 'Banc');
+    const b = [...document.querySelectorAll('.case-k')].find((x) => x.querySelector('b').textContent === 'Banc');
     b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     const r = b.getBoundingClientRect();
     return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
   });
-  const but = await m(8.4, 9.3);
   await t.glisser([carte, vue === 'portrait' ? { x: carte.x, y: but.y } : { x: but.x, y: carte.y }, but], () => photo('tire-du-tiroir', false));
+  await t.main.apresCarte();
   verifier((await t.etat()).meubles.length === nb + 1, 'un banc tiré du tiroir');
-  await t.bouton('Terminer', '.outils');
+  await t.main.finir();
 
   // ── Tourner un meuble à deux doigts
   await t.toucher(await m(13.8, 7.6));
   const lit = (await t.etat()).meubles.find((x) => x.type === 'lit_bois');
+  // Son petit menu se tient à côté : « Déplacer » lui laisse la place des doigts.
+  await t.main.agir('Déplacer');
   await t.deux(await m(13.8, 7.6), 0.8, 1, () => photo('tourne', false));
+  await t.main.clic('.outils .terminer');
   const tourne = (await t.etat()).meubles.find((x) => x.type === 'lit_bois');
   verifier(Math.abs(tourne.angle - lit.angle) > 0.7, 'le lit a tourné');
   await t.bouton('Annuler', '.haut');
@@ -605,52 +620,50 @@ async function partie(vue) {
   await t.bouton('Refaire', '.haut');
   verifier((await t.etat()).meubles.find((x) => x.type === 'lit_bois').angle === tourne.angle, 'refaire le retourne');
   await t.bouton('Annuler', '.haut');
-  // Toucher un meuble posé ouvre son petit menu : on y change de modèle sans le quitter, Retour revient d'un pas.
-  const cran = async (cle) => { const p = await t.lire((x) => { const c = document.querySelector(`.petit-menu [data-cle="${x}"]`)?.getBoundingClientRect(); return c && { x: c.x + c.width / 2, y: c.y + c.height / 2 }; }, cle); verifier(p, `« ${cle} » est dans le petit menu`); await t.toucher(p); };
+  // Toucher un meuble posé ouvre son petit menu : Modèle montre ses dessins et les autres versions.
   const table = () => t.lire(() => window.jeu.session.partie.etat.meubles.find((x) => x.type === 'table_bois' || x.type === 'table_ciree'));
-  await t.lire(() => window.jeu.session.selection.choisir(null));
+  await t.main.ouvrir();
   await t.toucher(await m(8.4, 8.3 + 0.2));
-  verifier(await page.locator('.petit-menu').isVisible(), 'son petit menu s’ouvre');
+  verifier(await page.locator('.modif-k').isVisible(), 'son petit menu s’ouvre');
   await photo('menu-meuble');
   if ((await t.lire(() => window.jeu.session.partie.etat.meubles.find((x) => x.id === window.jeu.session.selection.cible.meubleId).type)) === 'table_bois') {
-    const avant = (await table()).modele;
-    await cran('modeles');
-    await cran('modele/1');
-    verifier((await table()).modele === 1 && avant !== undefined, 'le modèle change sur place');
-    await page.locator('.retour-menu').tap();
-    await cran('remplacer');
-    await photo('remplacer');
-    await cran('table_ciree');
+    await t.main.agir('Modèle');
+    await photo('modeles');
+    verifier(await page.locator('.fort-k').isDisabled(), 'le modèle qu’elle a déjà : rien à changer');
+    await t.main.clic('.look-k[data-cle="look/1"]');
+    await t.main.clic('.fort-k');
+    verifier((await table()).modele === 1, 'le modèle change sur place');
+    await t.main.agir('Modèle');
+    await t.main.modele('Table cirée');
     await t.attendre(300);
     await photo('et-l-ancien');
     await t.bouton('L’enlever', '.dialogue');
     await t.attendre(300);
     verifier((await table()).type === 'table_ciree', 'une table plus riche prend sa place');
   }
-  await t.lire(() => { window.jeu.session.menuMeuble.fermer(); window.jeu.session.selection.choisir(null); });
   await photo('meubles');
 
   // ── Jardin
-  await t.bouton('Jardin', '.outils');
-  await t.meuble('Pommier');
+  await t.main.section('abris');
+  await t.main.modele('Pommier');
   await t.toucher(await m(4, 12.6));
-  await t.bouton('Terminer', '.outils');
-  await t.bouton('Village', '.tiroir');
+  await t.main.finir();
+  await t.main.section('village');
   await photo('village');
-  await t.meuble('Puits');
+  await t.main.modele('Puits');
   await t.toucher(await m(15.6, 12.6));
-  await t.bouton('Terminer', '.outils');
-  await t.meuble('Lampadaire');
+  await t.main.finir();
+  await t.main.modele('Lampadaire');
   await t.toucher(await m(9.6, 12));
-  await t.bouton('Terminer', '.outils');
+  await t.main.finir();
   verifier((await t.etat()).exterieurs.map((x) => x.type).join() === 'pommier,puits,lampadaire', 'pommier, puits, lampadaire');
-  await t.meuble('Clôture de piquets');
+  await t.main.modele('Clôture de piquets');
   for (const [x, y] of [[5, 13.8], [12, 13.4]]) await t.toucher(await m(x, y));
   await t.toucher(await m(14.6, 13.8));
   await photo('cloture-tracee', false);
   verifier((await t.etat()).traces.length === 1 && (await t.etat()).traces[0].trace.length === 3, 'une clôture de trois coins');
-  await t.bouton('Terminer', '.outils');
-  await t.bouton('Terminer', '.outils');
+  await t.main.finir();
+  await t.main.finir();
   await photo('jardin');
 
   // ── Une pancarte, dont on écrit le texte
@@ -660,7 +673,7 @@ async function partie(vue) {
   };
   const texte = async () => (await t.etat()).exterieurs.find((x) => 'texte' in x)?.texte;
   {
-  await t.meuble('Panneau');
+  await t.main.modele('Panneau');
   await t.toucher(await m(12.3, 12.2));
   verifier(await t.lire(() => /INPUT|TEXTAREA/.test(document.activeElement.tagName)), 'le champ d’écriture s’ouvre tout seul');
   await ecrire('Ferme des Tilleuls');
@@ -677,7 +690,7 @@ async function partie(vue) {
   await zoomer(52, await m(12.3, 12.2));
   await photo('pancarte-bulle');
   await t.long(await m(12.3, 12.2));
-  await t.bouton('Écrire', '.outils');
+  await t.main.agir('Écrire');
   await page.keyboard.press('End');
   await ecrire(' !');
   await page.keyboard.press('Enter');
@@ -699,7 +712,7 @@ async function partie(vue) {
   await t.bouton('Poser', '.catalogue');
   await t.toucher(await m(12, 9.2));
   verifier((await t.etat()).meubles.some((x) => x.type === 'tonneau'), 'tonneau posé depuis sa fiche');
-  await t.bouton('Terminer', '.outils');
+  await t.main.finir();
 
   // ── Regarder : toit fermé, puis ouvert
   await t.bouton('Regarder', '.outils');
@@ -714,7 +727,7 @@ async function partie(vue) {
   verifier((await visite()).ouverts === 1, 'le toit reste ouvert');
   await t.long(await m(9, 8));
   v = await visite();
-  verifier(v.outil !== 'regarder' && v.choix && v.etage === 'actions', 'un appui long ouvre Construire sur la chose');
+  verifier(v.outil !== 'regarder' && v.choix && await page.locator('.modif-k').isVisible(), 'un appui long ouvre Construire sur la chose');
   await photo('modifier');
   await t.bouton('Regarder', '.outils');
   verifier((await visite()).ouverts === 1 && !(await visite()).choix, 'de retour, la maison est comme on l’avait laissée');
@@ -747,11 +760,9 @@ async function partie(vue) {
   await t.toucher(await m(porte.x, porte.y));
   // Les habitudes de la maison, elles, s'annulent.
   const habitude = () => t.lire(() => window.jeu.session.partie.etat.maisons[0].habitude ?? 'sortie');
-  await t.bouton('Bâtir', '.outils');
-  await t.lire(() => { const { session: s } = window.jeu; s.passerEnMaison(); s.selection.choisir({ genre: 'maison', maisonId: s.partie.etat.maisons[0].id }); });
-  await t.attendre(200);
-  await t.bouton('Plus', '.outils');
-  await t.bouton('Portes et volets', '.tiroir');
+  await t.main.section('maison');
+  await t.toucher(await m(7, 9.4));
+  await t.main.agir('Volets');
   await t.bouton('La nuit', '.tiroir');
   verifier((await habitude()) === 'nuit', 'une habitude réglée');
   await photo('habitudes');
@@ -766,7 +777,7 @@ async function partie(vue) {
   verifier((await visite()).ouverts === 0, 'tous les toits refermés');
 
   // ── La nuit, avec le curseur d'heure
-  await t.bouton('Menu', '.outils');
+  if ((await t.main.ou()).tiroir !== 'menu') await t.bouton('Menu', '.outils');
   await photo('menu');
   await t.bouton('Pause', '.tiroir');
   // La feuille a glissé jusqu'aux toits : l'heure est tout en haut.
@@ -788,10 +799,10 @@ async function partie(vue) {
   await photo('nuit-toit');
   await t.toucher(await m(9, 8));
   await photo('nuit-ouvert');
-  await t.bouton('Meubler', '.outils');
+  await t.main.section('dormir');
   await t.toucher(await m(13.8, 7.6));
   await photo('nuit-meuble');
-  await t.bouton('Bâtir', '.outils');
+  await t.main.section('maison');
   await t.toucher(await m(7, 9));
   await photo('nuit-batir');
 
@@ -832,17 +843,25 @@ async function menus(vue) {
   };
   await t.bouton('Poser une maison toute faite');
   await photo('plans');
-  await t.bouton('Maison d’artisan en L', '.tiroir');
+  await t.main.clic('.ligne-k', 'Maison d’artisan en L');
   await t.toucher(await t.m(10, 9));
   verifier((await t.etat()).maisons.length === 1, 'la maison toute faite est posée');
+  verifier((await t.main.ou()).liste === 'case' && (await page.locator('.vise-k > .ligne-k > b').innerText()) === 'Maison d’artisan en L', 'la liste des maisons revient, sur elle');
+  // La maison entière : au doigt, on tomberait sur une porte ou un meuble.
+  const choisirMaison = async () => { await t.lire(() => { const { session: s } = window.jeu; s.changerOutil('batir'); s.ouvrir(null); s.selection.choisir({ genre: 'maison', maisonId: s.partie.etat.maisons[0].id }); s.version++; }); await t.attendre(250); };
+  await t.main.finir();
+  await choisirMaison();
+  await t.main.agir('Déplacer');
   await t.deux(await t.m(10, 9), 0.55, 1, () => photo('maison-tournee'));
+  await t.main.clic('.outils .terminer');
   verifier(Math.abs((await t.etat()).maisons[0].angle) > 0.4, 'la maison a tourné');
-  await t.bouton('Plus', '.outils');
-  await t.bouton('Garder le plan', '.tiroir');
+  await choisirMaison();
+  await t.main.agir('Plan');
   await photo('garder');
   await t.bouton('Garder', '.dialogue');
   await photo('mes-plans');
   verifier((await t.lire(() => window.jeu.session.partie.plans.length)) === 1, 'un plan personnel');
+  verifier(/Ma maison 1/.test(await page.locator('.rang-k.vise-k').innerText()), 'la liste des plans s’ouvre sur lui');
   await t.bouton('Menu', '.outils');
   await page.locator('[data-cle="menu/aide"]').tap();
   await t.attendre(300);
@@ -863,12 +882,11 @@ async function menus(vue) {
 /** Chaque sélection et chaque tiroir sur de petits écrans (G4, G6). */
 async function petitsEcrans() {
   const lignes = [];
-  for (const [l, haut] of [[360, 640], [360, 560], [390, 844], [640, 360], [844, 390]]) {
+  for (const [l, haut] of [[320, 568], [568, 320], [360, 640], [360, 560], [390, 844], [640, 360], [844, 390]]) {
     const { contexte, page, t } = await ouvrir('portrait');
     await page.setViewportSize({ width: l, height: haut });
     await t.attendre(300);
     const nom = `${l}x${haut}`;
-    const placer = (f) => t.lire(f).then(() => t.attendre(120));
     const controler = async (quoi) => {
       const r = await t.lire(() => {
         const b = document.querySelector('.rangee');
@@ -878,12 +896,9 @@ async function petitsEcrans() {
       if (r.cache > 1) erreurs.push(`${nom}, ${quoi} : ${r.cache} px d’actions hors de vue (${r.noms.join(', ')})`);
       erreurs.push(...(await controlerPlace(t, `${nom}, ${quoi}`)));
     };
-    await placer(() => {
-      const { session: s } = window.jeu;
-      s.changerOutil('batir');
-      s.ouvrir('plans');
-    });
-    await t.bouton('Maison d’artisan en L', '.tiroir');
+    await t.main.laCase('maison', 'Maison');
+    await t.main.clic('.ligne-k', 'Maison d’artisan en L');
+    await t.main.clic('.fort-k');
     const centre = await t.lire(() => { const z = window.jeu.session.camera.zone; return { x: (z.x0 + z.x1) / 2, y: (z.y0 + z.y1) / 2 }; });
     await t.toucher(centre);
     await controler('maison');
@@ -897,10 +912,7 @@ async function petitsEcrans() {
     for (const g of ['piece', 'coin', 'pan', 'ouverture', 'meuble']) {
       await choisir(g);
       await controler(g);
-      if (g === 'piece') {
-        await t.bouton('Plus', '.outils');
-        for (const n of ['Garder le plan', 'Déplacer', 'Portes et volets']) verifier(await t.lire((x) => [...document.querySelectorAll('.tiroir button')].some((b) => { const r = b.getBoundingClientRect(); return b.textContent === x && r.bottom <= innerHeight && r.right <= innerWidth && b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), n), `${nom} : ${n} visible dans Plus`);
-      }
+      verifier((await toutSeVoit(t.lire)).length > 1, `${nom} : tout le petit menu se voit (${g})`);
     }
     for (const main of [{ genre: 'exterieur', type: 'chene', modele: 0 }, { genre: 'exterieur', type: 'pancarte_piquet', modele: 0 }, { genre: 'trace', type: 'haie', modele: 0 }, { genre: 'ouverture', type: 'porte' }, { genre: 'mur' }, { genre: 'sol' }]) {
       await t.lire((m) => { const { session: s } = window.jeu; s.changerOutil(['ouverture', 'mur', 'sol'].includes(m.genre) ? 'batir' : 'jardin'); s.ouvrir(null); s.prendre(m); }, main);
@@ -910,18 +922,24 @@ async function petitsEcrans() {
       if (['ouverture', 'mur', 'sol'].includes(main.genre)) continue;
       await t.lire(() => { window.jeu.session.camera.recadrerTerrain(false); });
       const a = await t.m(2.5, 17.5);
-      if (main.genre === 'trace') { await t.toucher(a); await t.toucher(await t.m(8, 17.5)); await controler('haie, chaîne en cours'); await t.bouton('Terminer', '.outils'); }
+      if (main.genre === 'trace') { await t.toucher(a); await t.toucher(await t.m(8, 17.5)); await controler('haie, chaîne en cours'); await t.lire(() => window.jeu.session.trace.terminer()); }
       else await t.toucher(main.type === 'chene' ? await t.m(3, 3.2) : await t.m(16.5, 17));
       await t.lire(() => { const { session: s } = window.jeu; s.finirEcriture(true); s.prendre(null); s.ouvrir(null); });
       await t.attendre(120);
       await controler(`${main.type} choisi`);
     }
+    // Les noms des cases sont entiers, dans leur case.
+    for (const id of ['champs', 'village', 'decorer', 'maison']) {
+      await t.main.section(id);
+      const coupes = await t.lire(() => [...document.querySelectorAll('.case-k')].flatMap((c) => { const [a, b] = [c.getBoundingClientRect(), c.querySelector('b').getBoundingClientRect()]; const r = document.createRange(); r.selectNodeContents(c.querySelector('b')); const x = r.getBoundingClientRect(); return b.bottom > a.bottom - 1 || x.bottom > a.bottom - 1 || x.left < a.left || x.right > a.right ? [c.querySelector('b').textContent] : []; }));
+      if (coupes.length) erreurs.push(`${nom}, section ${id} : noms hors de leur case, ${coupes.join(', ')}`);
+    }
+    await t.main.barre();
     // Part de la carte couverte par chaque tiroir.
     const parts = {};
-    for (const [tiroir, outil] of [['meubles', 'meubler'], ['jardin', 'jardin'], ['menu', 'regarder'], ['plans', 'regarder'], ['sol', 'batir'], ['toit', 'batir'], ['plus', 'batir'], ['outilMur', 'batir'], ['outilSol', 'batir'], ['ouverture', 'batir']]) {
-      if (outil === 'batir') await choisir(tiroir === 'ouverture' ? 'ouverture' : 'piece');
-      else await t.lire((o) => { window.jeu.session.changerOutil(o); window.jeu.session.selection.choisir(null); }, outil);
-      await t.lire((x) => { const { session: s } = window.jeu; if (x === 'outilMur') s.prendreMur(); if (x === 'outilSol') s.prendreSol(); s.ouvrir(x); }, tiroir);
+    const listes = { 'cases': null, 'liste': 'Mur', 'prix': 'Fenêtre' };
+    for (const tiroir of [...Object.keys(listes), 'murs', 'battants', 'menu']) {
+      if (tiroir === 'menu') { await t.main.barre(); await t.bouton('Menu', '.outils'); } else if (tiroir in listes) { await (listes[tiroir] ? t.main.laCase('maison', listes[tiroir]) : t.main.section('maison')); } else { await choisir('piece'); await t.main.agir(tiroir === 'murs' ? 'Murs' : 'Volets'); }
       await t.attendre(260);
       parts[tiroir] = await t.lire(() => {
         const r = (s) => document.querySelector(s).getBoundingClientRect();
@@ -931,8 +949,8 @@ async function petitsEcrans() {
         return Math.round((d.width * d.height * 1000) / carte) / 10;
       });
       erreurs.push(...(await controlerPlace(t, `${nom}, tiroir ${tiroir}`)));
-      if (parts[tiroir] > (tiroir === 'menu' ? 67 : 40)) erreurs.push(`${nom} : le tiroir ${tiroir} couvre ${parts[tiroir]} % de la carte`);
-      if (['meubles', 'menu', 'plus', 'outilMur'].includes(tiroir)) {
+      if (parts[tiroir] > (tiroir === 'menu' ? 67 : tiroir === 'cases' && haut > 700 ? 50 : tiroir === 'battants' ? 40 : 73)) erreurs.push(`${nom} : le tiroir ${tiroir} couvre ${parts[tiroir]} % de la carte`);
+      if (tiroir !== 'battants') {
         await t.attendre(700);
         await page.screenshot({ path: join(sortie, `taille-${nom}-${tiroir}.png`) });
       }
@@ -948,7 +966,7 @@ async function petitsEcrans() {
     await page.setViewportSize({ width: largeur, height: 568 });
     await t.attendre(400);
     erreurs.push(...(await controlerPlace(t, `${largeur} px`)));
-    await t.bouton('Bâtir', '.outils');
+    await t.main.section('maison');
     await t.attendre(300);
     erreurs.push(...(await controlerPlace(t, `${largeur} px, Bâtir`)));
     const dehors = await t.lire(() => [...document.querySelectorAll('.haut button, .outils button')].filter((b) => b.offsetParent).filter((b) => { const r = b.getBoundingClientRect(); return r.right > innerWidth + 0.5 || r.left < -0.5 || !b.getAttribute('aria-label') || !b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }).length);
@@ -1068,9 +1086,13 @@ async function emporter() {
   await a.cadre.evaluate(() => { const { session: s } = window.jeu; s.changerOutil('batir'); });
   await a.cadre.getByText('D’accord').tap();
   await a.page.touchscreen.tap(20, 300);
-  await a.cadre.evaluate(() => window.jeu.session.ouvrir('plans'));
-  await a.cadre.locator('.plan .carte').first().tap();
+  await a.cadre.evaluate(() => window.jeu.session.ouvrirConstruire('maison'));
+  await a.cadre.locator('.case-k[data-cle="maison"]').tap();
+  await a.cadre.locator('.fort-k').tap();
+  await a.page.waitForTimeout(400);
   await a.page.touchscreen.tap(195, 380);
+  await a.page.waitForTimeout(200);
+  await a.cadre.locator('.outils .terminer').tap();
   await a.page.waitForTimeout(400);
   const maisons = await a.cadre.evaluate(() => JSON.stringify(window.jeu.session.partie.etat.maisons));
   verifier(maisons.length > 10, 'une maison dans le cadre');
@@ -1195,22 +1217,14 @@ async function pays(vue) {
     if (await lire(() => !!window.jeu?.moteur)) erreurs.push(...(await controlerPlace({ lire }, `pays ${vue}, ${nom}`)));
     await page.screenshot({ path: join(sortie, `carte-${vue}-${String(++n).padStart(2, '0')}-${nom}.png`) });
   };
+  const main = mainDe({ lire, attendre: (ms) => page.waitForTimeout(ms), toucher: async (p) => { await (ordi ? page.mouse.click(p.x, p.y) : page.touchscreen.tap(p.x, p.y)); await page.waitForTimeout(350); } });
   const bouton = async (texte, dans) => {
-    if (dans === '.tiroir' && BATIR_RANGES[texte]) return choisirMeuble((f, a) => page.evaluate(f, a), async (p) => { await (ordi ? page.mouse.click(p.x, p.y) : page.touchscreen.tap(p.x, p.y)); await page.waitForTimeout(350); }, texte);
-    if (dans === '.outils' && (PRINCIPAUX.includes(texte) || ONGLETS[texte])) {
-      const clic = async (sel) => { const e = page.locator(sel).first(); await (ordi ? e.click() : e.tap()); await page.waitForTimeout(250); };
-      if (await monter((f, a) => page.evaluate(f, a), clic, texte)) return;
-    }
-    let b = page.locator(`${dans} button:visible`).filter({ hasText: new RegExp(`^\\s*${texte}(\\s*Niveau \\d)?\\s*$`) }).first();
-    // Cinq boutons au plus : le reste est dans « Plus ».
-    if (dans === '.outils' && texte !== 'Plus' && !(await b.count()) && (await page.locator('.outils button:visible', { hasText: 'Plus' }).count())) {
-      await bouton('Plus', '.outils');
-      b = page.locator('.tiroir button:visible').filter({ hasText: new RegExp(`^\\s*${texte}\\s*$`) }).first();
-    }
+    if (dans === '.outils' && PRINCIPAUX.includes(texte)) await main.barre();
+    const b = page.locator(`${dans} button:visible`).filter({ hasText: new RegExp(`^\\s*${texte}\\s*$`) }).first();
     await b.scrollIntoViewIfNeeded();
-    await attendre(120);
+    await page.waitForTimeout(150);
     await (ordi ? b.click() : b.tap());
-    await attendre(300);
+    await page.waitForTimeout(300);
   };
   const m = (p) => lire((q) => window.jeu.session.camera.versEcran(q), p);
   const glisser = async (de, a) => {
@@ -1258,26 +1272,22 @@ async function pays(vue) {
   // Un grand bon de terrain, pour ne pas compter ses pièces.
   await lire(() => { const { partie } = window.jeu.session; const e = partie.etat; partie.vivre({ ...e, simulation: { ...e.simulation, terrainOffert: 5000 } }); });
   // Agrandir : peindre, gommer, annuler un trait, valider, annuler, refaire.
-  await bouton('Terrain', '.outils');
-  // Les réglages du pinceau sont dans « Plus » tant que rien n'est peint.
-  if ((await lire(() => window.jeu.session.pinceau.largeur)) !== 7) {
-    if (ordi) await sansPlus(lire);
-    else await bouton('Plus', '.outils');
-    await bouton('Pinceau 3\\sm', ordi ? '.outils' : '.tiroir');
-    await lire(() => window.jeu.session.ouvrir(null));
-  }
+  const agrandir = async () => { await main.laCase('zones', 'Mon terrain'); await main.clic('.ligne-k', 'Agrandir'); await main.clic('.fort-k'); };
+  await agrandir();
+  for (let k = 0; k < 4 && (await lire(() => window.jeu.session.pinceau.largeur)) !== 7; k++) await main.clic('.outils button[data-commande="largeur"]');
   const b7 = await lire(() => window.jeu.session.pinceau.largeur);
   verifier(b7 === 7, 'pinceau de 7 m');
   await cadrer({ x0: ou.boite.x0 - 10, y0: ou.boite.y0 - 10, x1: ou.boite.x1 + 10, y1: ou.boite.y1 + 10 }, 0);
   for (const [de, a] of ou.traits) await glisser(de, a);
   verifier((await lire(() => window.jeu.session.pinceau.apercu.acceptees.length)) > 100, 'une bande peinte');
-  verifier(/avec ton bon, il en reste/.test(await page.locator('.consigne').innerText()), 'le bon du seigneur paie, et il en reste');
+  verifier(/avec ton bon, il en reste/i.test(await page.locator('.consigne').innerText()), 'le bon du seigneur paie, et il en reste');
   await photo('peindre');
   const peintes = await lire(() => window.jeu.session.pinceau.apercu.acceptees.length);
   await bouton('Annuler', '.haut');
   verifier((await lire(() => window.jeu.session.pinceau.apercu.acceptees.length)) < peintes, 'Annuler reprend le dernier trait');
   await glisser(...ou.traits.at(-1));
-  await bouton('Valider', '.outils');
+  await main.finir();
+  verifier(await lire(() => window.jeu.session.tiroir === 'construire' && window.jeu.session.construire.section === 'zones'), 'acheté : on revient à Zones');
   const grande = await surface();
   verifier(grande > 1700, 'le terrain a grandi');
   await bouton('Annuler', '.haut');
@@ -1285,11 +1295,12 @@ async function pays(vue) {
   await bouton('Refaire', '.haut');
   verifier((await surface()) === grande, 'agrandissement refait');
 
+  await agrandir();
   for (const [de, a] of ou.chemin) {
     await cadrer({ x0: Math.min(de.x, a.x) - 6, y0: Math.min(de.y, a.y) - 6, x1: Math.max(de.x, a.x) + 6, y1: Math.max(de.y, a.y) + 6 }, 0);
     await glisser(de, a);
   }
-  await bouton('Valider', '.outils');
+  await main.finir();
   verifier((await surface()) > grande, 'un deuxième agrandissement');
 
   // Débroussailler : un buisson d'un toucher, l'autre au pinceau.
@@ -1304,14 +1315,14 @@ async function pays(vue) {
   await page.waitForTimeout(300);
   const demandes = async () => (await etat()).simulation.taches.map((x) => x.sauvageId);
   verifier((await demandes()).includes(premier.id), 'il ira le couper');
-  await bouton('Terrain', '.outils');
   if (autres.length) {
-    await bouton('Défricher', '.outils');
+    await main.laCase('terrain', 'Défricher');
+    await main.clic('.fort-k');
     const [a] = autres;
     await cadrer({ x0: a.x - 9, y0: a.y - 9, x1: a.x + 9, y1: a.y + 9 });
     await glisser({ x: a.x - 3, y: a.y }, { x: a.x + 3, y: a.y });
     await photo('serpe');
-    await bouton('Valider', '.outils');
+    await main.finir();
     verifier((await demandes()).includes(a.id), 'un buisson désigné au pinceau');
   }
   // Le personnage les coupe l'un après l'autre.
@@ -1320,34 +1331,34 @@ async function pays(vue) {
   await bouton('Regarder', '.outils');
 
   // Une pièce sur le terrain gagné, puis un chemin.
-  await bouton('Bâtir', '.outils');
+  await main.section('maison');
   const [p, q] = ou.piece;
   await cadrer({ x0: p.x - 4, y0: p.y - 4, x1: q.x + 4, y1: q.y + 4 });
-  await bouton('Mur', '.outils');
+  await main.matiere('Mur');
+  await main.clic('.fort-k');
+  await cadrer({ x0: p.x - 4, y0: p.y - 4, x1: q.x + 4, y1: q.y + 4 });
   for (const [x, y] of [[p.x, p.y], [q.x, p.y], [q.x, q.y], [p.x, q.y], [p.x, p.y]]) await toucher({ x, y });
   verifier((await etat()).maisons.length === 1, 'une pièce sur le terrain agrandi');
   await photo('piece');
   if (await page.locator('.outils button', { hasText: 'Plus tard' }).count()) await bouton('Plus tard', '.outils');
-  await bouton('Terminer', '.outils');
-  await bouton('Sol', '.outils');
-  await bouton('Terre battue', '.tiroir');
+  await main.finir();
+  await main.modele('Terre battue');
   await cadrer({ x0: ou.route[0].x - 3, y0: ou.route[0].y - 6, x1: ou.route[1].x + 3, y1: ou.route[1].y + 6 });
   for (const x of ou.route) await toucher(x);
   verifier((await etat()).dallages?.length === 1, 'un chemin');
-  await bouton('Terminer', '.outils');
-  await bouton('Terminer', '.outils');
+  await main.finir();
+  await main.finir();
   await photo('chemin');
 
   // Rendre un coin, d'un toucher.
-  await bouton('Terrain', '.outils');
-  if (ordi) await sansPlus(lire);
-  else await bouton('Plus', '.outils');
-  await bouton('Rendre de la terre', ordi ? '.outils' : '.tiroir');
+  await main.laCase('zones', 'Mon terrain');
+  await main.clic('.ligne-k', 'Rendre');
+  await main.clic('.fort-k');
   await cadrer({ x0: ou.coin.x - 6, y0: ou.coin.y - 6, x1: ou.coin.x + 6, y1: ou.coin.y + 6 });
   const avant = await surface();
   await toucher(ou.coin);
   await photo('rendre');
-  await bouton('Valider', '.outils');
+  await main.finir();
   verifier((await surface()) < avant, 'du terrain rendu');
 
   // Se repérer.
@@ -1423,14 +1434,11 @@ async function pays(vue) {
   await entrer(page, 'Atelier');
   verifier(!(await etat()).carte, 'l’Atelier, à part');
   // Le retour du téléphone recule d'un cran au lieu de quitter le jeu.
-  await bouton('Jardin', '.outils');
+  await main.section('abris');
   await attendre(200);
   await page.evaluate(() => history.back());
   await attendre(300);
-  verifier(await lire(() => window.jeu.session.tiroir === null && window.jeu.session.outil === 'jardin'), 'le retour du téléphone referme le tiroir');
-  await page.evaluate(() => history.back());
-  await attendre(300);
-  verifier(await lire(() => window.jeu.session.outil === 'regarder'), 'puis ramène à la barre principale');
+  verifier(await lire(() => window.jeu.session.outil === 'regarder'), 'le retour du téléphone referme le tiroir et ramène à la barre principale');
   await photo('atelier');
   await contexte.close();
   console.log(`Partie sur la carte jouée et retrouvée (${vue}).`);
@@ -1450,17 +1458,18 @@ async function dispositions() {
   await page.waitForFunction(() => window.jeu?.moteur, null, { timeout: 60000 });
   await page.mouse.move(500, 500);
   await page.mouse.move(540, 540, { steps: 3 });
-  await page.evaluate(() => { const { session: s } = window.jeu; const { cx, cy } = s.camera.vue; const c = s.partie.etat.simulation.caravane; const k = c.x > cx - 3 ? -9 : 9; const e = (x, y) => s.camera.versEcran({ x: cx + k + x, y: cy + 9 + y }); s.changerOnglet('batir'); s.prendreMur(); for (const [x, y] of [[-6, -5], [1, -5], [1, 1], [-6, 1], [-6, -5]]) s.toucher(e(x, y), { double: false }); s.prendre(null); s.changerOnglet('meubler'); s.prendre({ genre: 'meuble', type: 'armoire', modele: 0, fixe: true }); s.toucher(e(-3, -2), { double: false }); s.prendre(null); });
+  await page.evaluate(() => { const { session: s } = window.jeu; const { cx, cy } = s.camera.vue; const c = s.partie.etat.simulation.caravane; const k = c.x > cx - 3 ? -9 : 9; const e = (x, y) => s.camera.versEcran({ x: cx + k + x, y: cy + 9 + y }); s.changerOnglet('batir'); s.prendreMur(); for (const [x, y] of [[-6, -5], [1, -5], [1, 1], [-6, 1], [-6, -5]]) s.toucher(e(x, y), { double: false }); s.partie.confirmer(); s.prendre(null); s.changerOnglet('meubler'); s.prendre({ genre: 'meuble', type: 'armoire', modele: 0, fixe: true }); s.toucher(e(-3, -2), { double: false }); s.prendre(null); });
   verifier(await page.evaluate(() => window.jeu.session.partie.etat.maisons.length === 1 && window.jeu.session.partie.etat.meubles.length === 1), 'une maison et un meuble');
   const barres = {
     principale: (s) => s.changerOutil('regarder'),
-    construire: (s) => { s.changerOnglet('batir'); s.actionsOutil = false; },
-    pinceau: (s) => { s.changerOnglet('terrain'); const { cx, cy } = s.camera.vue; s.toucher(s.camera.versEcran({ x: cx + 22, y: cy }), { double: false }); },
+    construire: (s) => s.ouvrirConstruire('maison'),
+    liste: (s) => s.ouvrirCase(s.construire.sections().find((x) => x.id === 'maison').cases[1]),
+    pinceau: (s) => { s.prendreTerre('agrandir'); const { cx, cy } = s.camera.vue; s.toucher(s.camera.versEcran({ x: cx + 22, y: cy }), { double: false }); },
     maison: (s) => { s.changerOutil('regarder'); s.changerOnglet('batir'); s.passerEnMaison(); s.selection.choisir({ genre: 'maison', maisonId: s.partie.etat.maisons[0].id }); },
     piece: (s) => { s.changerOnglet('batir'); s.selection.choisir({ genre: 'piece', maisonId: s.partie.etat.maisons[0].id, pieceId: s.partie.etat.maisons[0].pieces[0].id }); },
     meuble: (s) => { s.changerOnglet('meubler'); s.ouvrir(null); s.selection.choisir({ genre: 'meuble', meubleId: s.partie.etat.meubles[0].id }); },
     main: (s) => { s.changerOnglet('meubler'); s.ouvrir(null); s.prendre({ genre: 'meuble', type: 'armoire', modele: 0 }); },
-    tiroir: (s) => s.changerOnglet('meubler'),
+    tiroir: (s) => s.ouvrirConstruire('dormir'),
   };
   const controler = async (ou) => {
     for (const [nom, faire] of Object.entries(barres)) {
@@ -1471,9 +1480,11 @@ async function dispositions() {
       const fautes = await page.evaluate(() => {
         const v = window.visualViewport;
         const [g, h, d, b] = [v.offsetLeft - 1, v.offsetTop - 1, v.offsetLeft + v.width + 1, v.offsetTop + v.height + 1];
-        const visibles = [...document.querySelectorAll('.haut > button, .outils button, .tete button')].filter((x) => x.offsetParent);
-        const sorties = visibles.flatMap((x) => [x, ...x.children]).filter((x) => { const r = x.getBoundingClientRect(); return r.width && (r.left < g || r.top < h || r.right > d || r.bottom > b); });
-        const larges = visibles.filter((x) => x.scrollWidth > x.clientWidth + 1);
+        const visibles = [...document.querySelectorAll('.haut > button, .outils button, .tete button, .loupe-k, .sections-k, .sections-k button, .place-k, .case-k, .pied-k button, .case-m, .rond-k')].filter((x) => x.offsetParent)
+          // Sections et cases se font défiler : leur rangée est dans la fenêtre, et ce qui en dépasse attend qu'on la glisse.
+          .filter((x) => { const c = x.closest('.sections-k, .cases-k'); if (!c || c === x) return true; const [r, q] = [x.getBoundingClientRect(), c.getBoundingClientRect()]; return r.left >= q.left - 1 && r.right <= q.right + 1 && r.bottom <= q.bottom + 1; });
+        const sorties = visibles.flatMap((x) => (x.matches('.sections-k, .place-k') ? [x] : [x, ...x.children])).filter((x) => { const r = x.getBoundingClientRect(); return r.width && (r.left < g || r.top < h || r.right > d || r.bottom > b); });
+        const larges = visibles.filter((x) => !x.matches('.sections-k, .place-k') && x.scrollWidth > x.clientWidth + 1);
         return visibles.length ? [...sorties, ...larges].map((x) => x.textContent.trim() || x.tagName) : ['aucun bouton'];
       });
       if (fautes.length) erreurs.push(`${ou}, barre ${nom} : hors de la fenêtre, ${[...new Set(fautes)].join(', ')}`);
@@ -1638,44 +1649,32 @@ async function familles(vue) {
     await page.waitForTimeout(380);
   };
   const m = (x, y) => lire(([a, b]) => window.jeu.session.camera.versEcran({ x: a, y: b }), [x, y]);
+  const main = mainDe({ lire, attendre: (ms) => page.waitForTimeout(ms), toucher: async (p) => { await (ordi ? page.mouse.click(p.x, p.y) : page.touchscreen.tap(p.x, p.y)); await page.waitForTimeout(350); } });
   const bouton = async (texte, dans) => {
-    if (dans === '.tiroir' && BATIR_RANGES[texte]) return choisirMeuble((f, a) => page.evaluate(f, a), async (p) => { await (ordi ? page.mouse.click(p.x, p.y) : page.touchscreen.tap(p.x, p.y)); await page.waitForTimeout(350); }, texte);
-    if (dans === '.outils' && (PRINCIPAUX.includes(texte) || ONGLETS[texte])) {
-      const clic = async (sel) => { const e = page.locator(sel).first(); await (ordi ? e.click() : e.tap()); await page.waitForTimeout(250); };
-      if (await monter((f, a) => page.evaluate(f, a), clic, texte)) return;
-    }
-    let b = page.locator(`${dans} button:visible`).filter({ hasText: new RegExp(`^\\s*${texte}(\\s*Niveau \\d)?\\s*$`) }).first();
-    // Juste après un choix, la barre change à l'image suivante : on lui laisse une seconde avant de chercher le bouton dans « Plus ».
-    if (dans === '.outils' && texte !== 'Plus') await b.waitFor({ timeout: 1000 }).catch(() => {});
-    // Cinq boutons au plus : le reste est dans « Plus ».
-    if (dans === '.outils' && texte !== 'Plus' && !(await b.count()) && (await page.locator('.outils button:visible', { hasText: 'Plus' }).count())) {
-      await bouton('Plus', '.outils');
-      b = page.locator('.tiroir button:visible').filter({ hasText: new RegExp(`^\\s*${texte}\\s*$`) }).first();
-    }
+    if (dans === '.outils' && PRINCIPAUX.includes(texte)) await main.barre();
+    const b = page.locator(`${dans} button:visible`).filter({ hasText: new RegExp(`^\\s*${texte}\\s*$`) }).first();
     await b.scrollIntoViewIfNeeded();
     await page.waitForTimeout(150);
     await (ordi ? b.click() : b.tap());
-    await page.waitForTimeout(250);
+    await page.waitForTimeout(300);
   };
   const cadrer = () => lire(() => window.jeu.session.camera.recadrerTerrain(false));
   const etat = () => lire(() => window.jeu.session.partie.etat);
   const contenu = async () => { const e = await etat(); return JSON.stringify([e.maisons[0]?.pieces.map((p) => p.sol), e.meubles.map((x) => [x.type, x.modele]), e.exterieurs.map((x) => [x.type, x.modele])]); };
   // La pièce se trace par la session : ce passage éprouve les tiroirs, pas le tracé.
   await cadrer();
-  await lire(() => { const { session: s } = window.jeu; s.changerOutil('batir'); const p = (x, y) => s.camera.versEcran({ x, y }); s.prendreMur(); for (const [x, y] of [[5, 3], [13, 3], [13, 10], [5, 10], [5, 3]]) s.toucher(p(x, y), { double: false }); s.prendre(null); const [k] = s.partie.etat.maisons; s.selection.choisir({ genre: 'piece', maisonId: k.id, pieceId: k.pieces[0].id }); });
+  await lire(() => { const { session: s } = window.jeu; s.changerOutil('batir'); const p = (x, y) => s.camera.versEcran({ x, y }); s.prendreMur(); for (const [x, y] of [[5, 3], [13, 3], [13, 10], [5, 10], [5, 3]]) s.toucher(p(x, y), { double: false }); s.partie.confirmer(); s.prendre(null); const [k] = s.partie.etat.maisons; s.selection.choisir({ genre: 'piece', maisonId: k.id, pieceId: k.pieces[0].id }); });
   verifier((await etat()).maisons.length === 1, 'une pièce');
-  await bouton('Sol', '.outils');
-  await bouton('Marbre de couleurs', '.tiroir');
+  await main.agir('Sol');
+  await main.modele('Marbre de couleurs');
   verifier((await etat()).maisons[0].pieces[0].sol === 'marbre_couleurs', 'un sol neuf');
   await page.waitForTimeout(700);
   await page.screenshot({ path: join(sortie, `familles-${vue}-sol.png`) });
-  const poser = async (outil, rayon, nom, type, x, y) => {
-    if (await lire((o) => window.jeu.session.outil !== o, outil)) await bouton(outil === 'meubler' ? 'Meubler' : 'Jardin', '.outils');
+  const poser = async (outil, nom, type, x, y) => {
+    await main.modele(nom);
     await cadrer();
-    if (outil === 'meubler') await choisirMeuble(lire, toucher, nom);
-    else if (MEUBLES_RANGES[nom]) await choisirMeuble(lire, toucher, nom);
-    else { await bouton(rayon, '.tiroir'); await bouton(nom, '.tiroir'); }
     await toucher(await m(x, y));
+    await main.apresCarte();
     const liste = outil === 'meubler' ? 'meubles' : 'exterieurs';
     const la = async () => (await etat())[liste].some((o) => o.type === type);
     verifier(await la(), `${nom} posé (${vue})`);
@@ -1683,18 +1682,18 @@ async function familles(vue) {
     verifier(!(await la()), `${nom} annulé (${vue})`);
     await bouton('Refaire', '.haut');
     verifier(await la(), `${nom} refait (${vue})`);
-    await bouton('Terminer', '.outils');
+    await main.finir();
   };
-  await poser('meubler', 'Décor', 'Peau de bête', 'peau_bete', 9, 6.5);
-  await poser('meubler', 'Décor', 'Trophée de chasse', 'trophee_chasse', 9, 3.6);
-  await poser('meubler', 'Décor', 'Harpe de cour', 'harpe', 11.6, 5.2);
-  await poser('meubler', 'Décor', 'Chat', 'chat', 9.2, 6.6);
+  await poser('meubler', 'Peau de bête', 'peau_bete', 9, 6.5);
+  await poser('meubler', 'Trophée de chasse', 'trophee_chasse', 9, 3.6);
+  await poser('meubler', 'Harpe de cour', 'harpe', 11.6, 5.2);
+  await poser('meubler', 'Chat', 'chat', 9.2, 6.6);
   await page.screenshot({ path: join(sortie, `familles-${vue}-decor.png`) });
-  await poser('jardin', 'Abris', 'Grande serre', 'grande_serre', 15.8, 12.6);
-  await poser('jardin', 'Champs', 'Ruche de paille', 'ruche_paille', 3, 5);
-  await poser('jardin', 'Abris', 'Grenier sur pilotis', 'grenier_pilotis', 4.2, 12.6);
+  await poser('jardin', 'Grande serre', 'grande_serre', 15.8, 12.6);
+  await poser('jardin', 'Ruche de paille', 'ruche_paille', 3, 5);
+  await poser('jardin', 'Grenier sur pilotis', 'grenier_pilotis', 4.2, 12.6);
   await page.screenshot({ path: join(sortie, `familles-${vue}-reserves.png`) });
-  await poser('jardin', 'Abris', 'Meule de foin', 'meule_foin', 8.6, 12.8);
+  await poser('jardin', 'Meule de foin', 'meule_foin', 8.6, 12.8);
   await lire(() => { const { session: s } = window.jeu; s.changerOutil('regarder'); s.basculerToitDe(s.partie.etat.maisons[0].id); });
   await cadrer();
   await prete();
@@ -1724,7 +1723,7 @@ async function murs(vue) {
   const t = telephone(page, await contexte.newCDPSession(page));
   const { m, lire, etat, attendre } = t;
   if (ordi) {
-    t.toucher = async (p) => { await page.mouse.move(p.x, p.y, { steps: 4 }); await page.mouse.click(p.x, p.y); await attendre(380); };
+    t.poser = async (p) => { await page.mouse.move(p.x, p.y, { steps: 4 }); await page.mouse.click(p.x, p.y); await attendre(380); };
     await page.mouse.move(500, 400);
     await page.mouse.move(540, 440, { steps: 3 });
   }
@@ -1751,11 +1750,11 @@ async function murs(vue) {
   };
 
   await t.net();
-  await t.bouton('Bâtir');
+  await t.main.section('maison');
   await photo('batir');
-  await t.bouton('Mur', '.outils');
+  await t.main.matiere('Mur');
   await photo('tiroir');
-  await t.bouton('Pierre', '.tiroir').catch(async () => t.bouton(await lire(() => document.querySelectorAll('.tiroir .carte b')[3].textContent), '.tiroir'));
+  await t.main.modele('Murs de pierre');
   await lire(() => window.jeu.session.camera.recadrer({ x0: 3, y0: 3, x1: 17, y1: 17 }, { marge: 0.5, anime: false }));
 
   // Un L, dont le dernier coin est visé.
@@ -1790,21 +1789,23 @@ async function murs(vue) {
   if (await page.locator('.outils button', { hasText: 'Ajouter' }).count()) await t.bouton('Ajouter', '.outils');
 
   // Un muret pour le jardin, puis trois murs libres.
-  await t.bouton('Type de mur', '.outils');
-  await t.bouton('Muret', '.tiroir');
+  await t.main.finir();
+  await t.main.matiere('Mur');
+  await t.bouton('Muret', '.portees-k');
   await photo('tiroir-muret');
   for (const [x, y] of [[4.5, 13.5], [11, 13.5], [11, 16.5], [4.5, 16.5], [4.5, 13.5]]) await toucher(x, y);
   e = await etat();
   verifier(e.maisons.length === 1 && e.enceintes?.length === 1 && e.enceintes[0].murs.every((x) => x.genre === 'muret'), 'un enclos de murets, sans toit');
   await photo('muret');
-  await t.bouton('Type de mur', '.outils');
-  await t.bouton('Mur plein', '.tiroir');
-  await t.bouton('Aimant', '.tiroir');
+  await t.main.finir();
+  await t.main.matiere('Mur');
+  await t.bouton('Mur plein', '.portees-k');
+  await t.bouton('Aimant', '.reglages-k');
   for (const [x, y] of [[13, 13], [16.2, 12.4], [15.8, 15.6]]) await toucher(x, y);
   await lire(() => { window.jeu.session.aimant = true; });
-  await t.bouton('Terminer', '.outils');
+  await t.main.finir();
   verifier((await etat()).enceintes.length === 2 && (await coins()) === 0, 'Terminer garde les murs libres');
-  await t.bouton('Terminer', '.outils');
+  await t.main.finir();
   await photo('murs-libres');
 
   // Retoucher : tirer un coin libre, couper un mur, le plier.
@@ -1822,7 +1823,7 @@ async function murs(vue) {
   await glisser([16.2, 12.4], [16.5, 13.02], 'coin-tire');
   verifier(await lire(() => window.jeu.session.selection.partie?.genre === 'coin'), `le coin tiré reste choisi (${await lire(() => JSON.stringify([window.jeu.session.selection.cible, window.jeu.session.selection.partie, window.jeu.session.outil, window.jeu.session.camera.vue, window.jeu.session.message]))})`);
   await toucher(8.5, 10.5);
-  verifier((await page.locator('.outils .titre').innerText()) === 'Mur, 7 m', 'le mur choisi dit sa longueur');
+  verifier(/^Murs de pierre\s+7\s?m$/.test((await page.locator('.tete-m p').innerText()).replace(/\s+/g, ' ')), `le mur choisi dit sa longueur (${await page.locator('.tete-m p').innerText()})`);
   await photo('mur-choisi');
   await glisser([8.5, 10.5], [9.52, 10.5], 'mur-tire');
   await photo('mur-lache');
@@ -1830,7 +1831,8 @@ async function murs(vue) {
 
   // Une fenêtre sur le mur de gauche : elle glisse, puis s'élargit.
   await toucher(4.5, 8.5);
-  await t.bouton('Fenêtre', '.outils');
+  await t.main.agir('Fenêtre');
+  await t.main.clic('.fort-k');
   const fenetre = async () => (await etat()).maisons[0].ouvertures.find((x) => x.type === 'fenetre');
   const neuve = await fenetre();
   await glisser([4.5, 8.5], [4.6, 10.2], 'fenetre-glissee');
@@ -1842,48 +1844,50 @@ async function murs(vue) {
   verifier((await fenetre()).largeur > la.largeur + 0.1, 'la fenêtre est plus large');
 
   // Rouvrir, puis refermer.
-  await lire(() => { const { session: s } = window.jeu; s.changerOutil('meubler'); s.prendre({ genre: 'meuble', type: 'lit_bois', modele: 0 }); s.toucher(s.camera.versEcran({ x: 6.5, y: 7 }), { double: false }); s.prendre(null); s.changerOutil('batir'); s.actionsOutil = true; });
+  await lire(() => { const { session: s } = window.jeu; s.changerOutil('meubler'); s.prendre({ genre: 'meuble', type: 'lit_bois', modele: 0 }); s.toucher(s.camera.versEcran({ x: 6.5, y: 7 }), { double: false }); s.prendre(null); s.ouvrirConstruire('maison'); });
   await toucher(8.5, 10.5);
-  await t.bouton('Supprimer', '.outils');
+  await t.main.agir('Démolir');
   e = await etat();
   verifier(!e.maisons.length && e.enceintes.length === 3, 'le mur supprimé ouvre toute la maison');
   await photo('rouverte');
-  await t.bouton('Retour', '.outils');
-  await t.bouton('Mur', '.outils');
+  await t.main.matiere('Mur');
   for (const [x, y] of [[8.5, 12], [8.5, 8.5], [8.5, 8.5], [8.5, 5]]) await toucher(x, y);
   e = await etat();
   verifier(e.maisons.length === 1 && e.maisons[0].salles.length === 2, 'la maison est refermée, avec ses deux pièces');
   while (await page.locator('.outils button', { hasText: 'Plus tard' }).count()) await t.bouton('Plus tard', '.outils');
-  await t.bouton('Terminer', '.outils');
+  await t.main.finir();
   await photo('refermee');
 
   // L'enclos d'un bloc, puis une porte ôtée.
   await toucher(7.5, 16.5);
-  await t.bouton('Portillon', '.outils');
-  verifier((await etat()).enceintes.some((x) => x.ouvertures.some((o) => o.style === 'portillon_lattes')), 'un portillon dans le muret');
-  await t.bouton('Modèle', '.outils');
+  await t.main.agir('Portillon');
   await photo('portillons');
-  await t.bouton('Grille de fer forgé', '.tiroir');
+  await t.main.clic('.fort-k');
+  verifier((await etat()).enceintes.some((x) => x.ouvertures.some((o) => o.style === 'portillon_lattes')), 'un portillon dans le muret');
+  await t.main.agir('Modèle');
+  await t.main.modele('Grille de fer forgé');
+  verifier((await etat()).enceintes.some((x) => x.ouvertures.some((o) => o.style === 'grille_forgee')), 'une grille à sa place');
   await toucher(6, 16.5);
-  await t.bouton('Plus', '.outils');
-  await photo('plus-du-mur');
-  await t.bouton('Tous ces murs', '.tiroir');
+  await photo('mur-libre');
+  await t.main.agir('Tous');
   await photo('enclos-choisi');
+  await t.main.agir('Déplacer');
   await glisser([7.5, 15], [8.5, 15.6]);
+  await t.main.finir();
   verifier((await etat()).enceintes.length === 2, 'l’enclos a bougé d’un bloc');
-  await t.bouton('Retour', '.outils');
-  await t.bouton('Retour', '.outils');
 
   // Une route en courbe, d'un seul glissement.
   if (!ordi) {
-    await t.bouton('Jardin', '.outils');
-    await t.meuble('Clôture de piquets');
+    await t.main.section('abris');
+    await t.main.modele('Clôture de piquets');
+    await lire(() => window.jeu.session.camera.recadrer({ x0: 3, y0: 3, x1: 17, y1: 17 }, { marge: 0.5, anime: false }));
+    await attendre(150);
     const arc = [];
     for (let k = 0; k <= 8; k++) arc.push(await m(12.5 + 3 * Math.cos(Math.PI + (k * Math.PI) / 8), 12 + 2.2 * Math.sin(Math.PI + (k * Math.PI) / 8)));
     await t.glisser(arc, () => photo('courbe', false));
     verifier((await etat()).traces[0]?.trace.length > 6, 'une clôture en courbe');
-    await t.bouton('Terminer', '.outils');
-    await t.bouton('Terminer', '.outils');
+    await t.main.finir();
+    await t.main.finir();
   }
 
   // Tout revient après rechargement.
@@ -1897,43 +1901,43 @@ async function murs(vue) {
   await photo('recharge');
 
   // Une maison rouverte, qu'on réaménage avant de la refermer plus petite, puis plus grande.
-  await lire(() => { const { session: s } = window.jeu; const { enceintes, ...e } = s.partie.etat; s.partie.valider({ ...e, maisons: [], meubles: [], exterieurs: [], traces: [] }); s.changerOutil('regarder'); s.hauteur = null; s.camera.recadrer({ x0: 2, y0: 3, x1: 18, y1: 16 }, { marge: 0.5, anime: false }); });
-  await t.bouton('Bâtir', '.outils');
-  await t.bouton('Mur', '.outils');
+  await lire(() => { const { session: s } = window.jeu; s.partie.confirmer(); const { enceintes, ...e } = s.partie.etat; s.partie.valider({ ...e, maisons: [], meubles: [], exterieurs: [], traces: [] }); s.changerOutil('regarder'); s.hauteur = null; s.camera.recadrer({ x0: 2, y0: 3, x1: 18, y1: 16 }, { marge: 0.5, anime: false }); });
+  await t.main.section('maison');
+  await t.main.matiere('Mur');
   for (const [x, y] of [[4, 5], [11, 5], [11, 11], [4, 11], [4, 5]]) await toucher(x, y);
   await t.bouton('Ajouter', '.outils');
-  await t.bouton('Terminer', '.outils');
-  await t.bouton('Meubler', '.outils');
+  await t.main.finir();
+  await t.main.section('dormir');
   const meuble = async (nom, x, y) => {
-    await t.meuble(nom);
+    await t.main.modele(nom);
     await toucher(x, y);
-    await t.bouton('Terminer', '.outils');
+    await t.main.finir();
   };
   await meuble('Lit en bois', 5.5, 7);
   await meuble('Table en bois', 9, 8);
   await meuble('Chaise', 6.5, 9.5);
-  await t.bouton('Jardin', '.outils');
-  await t.meuble('Panneau');
+  await t.main.section('abris');
+  await t.main.modele('Panneau');
   await toucher(6, 11.75);
   await lire(() => { const { session: s } = window.jeu; s.finirEcriture(true); s.ouvrir(null); s.selection.choisir({ genre: 'exterieur', exterieurId: s.partie.etat.exterieurs[0].id }); });
   await attendre(500);
   await photo('pancarte-choisie');
-  await t.bouton('Bâtir', '.outils');
+  await t.main.section('maison');
   await toucher(7.5, 7);
   await photo('maison-et-pancarte');
   await toucher(11, 8);
-  await t.bouton('Supprimer', '.outils');
+  await t.main.agir('Démolir');
   verifier((await page.locator('.bulle').innerText()) === 'Cette maison n’est plus fermée.', 'la maison est rouverte');
-  await t.bouton('Meubler', '.outils');
-  await lire(() => window.jeu.session.ouvrir(null));
+  await t.main.section('dormir');
+  await lire(() => window.jeu.session.camera.recadrer({ x0: 2, y0: 3, x1: 18, y1: 16 }, { marge: 0.5, anime: false }));
   await attendre(300);
   const ou = async (type) => { const x = (await etat()).meubles.find((y) => y.type === type); return [x.x, x.y, x.maisonId]; };
   await glisser([5.5, 7], [5.5, 7.8]);
   await glisser([6.5, 9.5], [14, 9.5], 'meuble-sort');
   verifier((await ou('chaise'))[0] > 13 && Math.abs((await ou('lit_bois'))[1] - 7.8) < 0.3, `les meubles se déplacent dans la maison rouverte, et en sortent (${JSON.stringify([await ou('chaise'), await ou('lit_bois')])})`);
   await photo('rouverte-reamenagee');
-  await t.bouton('Bâtir', '.outils');
-  await t.bouton('Mur', '.outils');
+  await t.main.section('maison');
+  await t.main.matiere('Mur');
   for (const [x, y] of [[7.6, 5], [7.6, 11]]) await toucher(x, y);
   e = await etat();
   verifier(e.maisons.length === 1 && (await page.locator('.bulle').innerText()) === 'Un meuble est maintenant dehors, à côté de la maison.', `refermée plus petite, l’avis le dit (${await page.locator('.bulle').innerText()})`);
@@ -1947,12 +1951,12 @@ async function murs(vue) {
   await photo('refermee-grande');
 
   // L'aimant, de loin puis de près : un mur tracé à 50 cm d'un muret ne s'y colle pas ; un doigt posé presque dessus, si.
-  const premierCoin = async (x, y) => { await lire(() => window.jeu.session.trace.recommencer(window.jeu.session.main)); await toucher(x, y); return lire(() => window.jeu.session.trace.chaine.points[0]); };
-  await lire(() => { const { session: s } = window.jeu; const { enceintes, ...e } = s.partie.etat; s.partie.valider({ ...e, maisons: [], meubles: [], exterieurs: [], traces: [] }); s.prendreMur(); s.ouvrir(null); s.hauteur = 'muret'; s.camera.recadrer({ x0: 2, y0: 3, x1: 18, y1: 16 }, { marge: 0.5, anime: false }); });
+  const premierCoin = async (x, y) => { await lire(() => { const { session: s } = window.jeu; if (s.main?.genre !== 'mur') { s.prendreMur(); s.ouvrir(null); } s.trace.recommencer(s.main); }); await toucher(x, y); return lire(() => window.jeu.session.trace.chaine.points[0]); };
+  await lire(() => { const { session: s } = window.jeu; s.partie.confirmer(); const { enceintes, ...e } = s.partie.etat; s.partie.valider({ ...e, maisons: [], meubles: [], exterieurs: [], traces: [] }); s.prendreMur(); s.ouvrir(null); s.hauteur = 'muret'; s.camera.recadrer({ x0: 2, y0: 3, x1: 18, y1: 16 }, { marge: 0.5, anime: false }); });
   await attendre(200);
   await toucher(5, 8);
   await toucher(15, 8);
-  await t.bouton('Terminer', '.outils');
+  await t.main.finir();
   await lire(() => { const { session: s } = window.jeu; s.hauteur = null; s.camera.recadrerTerrain(false); });
   await attendre(200);
   const loin = await lire(() => window.jeu.session.camera.vue.echelle);
@@ -1982,7 +1986,7 @@ async function sols(vue) {
   const t = telephone(page, await contexte.newCDPSession(page));
   const { m, lire, etat, attendre } = t;
   if (ordi) {
-    t.toucher = async (p) => { await page.mouse.move(p.x, p.y, { steps: 4 }); await page.mouse.click(p.x, p.y); await attendre(380); };
+    t.poser = async (p) => { await page.mouse.move(p.x, p.y, { steps: 4 }); await page.mouse.click(p.x, p.y); await attendre(380); };
     t.glisser = async (points, pause) => {
       await page.mouse.move(points[0].x, points[0].y);
       await page.mouse.down();
@@ -2006,25 +2010,26 @@ async function sols(vue) {
   const surface = async () => ((await etat()).dallages ?? []).map((d) => [d.sol, d.cases.lignes.reduce((s, l) => { for (let i = 0; i < l.length; i += 2) s += l[i + 1] - l[i]; return s; }, 0) / 4]).sort().map((x) => x.join(' ')).join();
   /** Bâtir, bouton Mur, une hauteur, et une chaîne de coins. */
   const murs = async (hauteur, points) => {
-    await t.bouton('Mur', '.outils');
-    await t.bouton(hauteur, '.tiroir');
+    await t.main.matiere('Mur');
+    await t.bouton(hauteur, '.portees-k');
     for (const [x, y] of points) await toucher(x, y);
     if (await page.locator('.outils button', { hasText: 'Plus tard' }).count()) await t.bouton('Ajouter', '.outils');
-    if ((await lire(() => window.jeu.session.trace.coins)) > 0) await t.bouton('Terminer', '.outils');
-    await t.bouton('Terminer', '.outils');
+    if ((await lire(() => window.jeu.session.trace.coins)) > 0) await t.main.finir();
+    await t.main.finir();
   };
 
   await t.net();
-  await t.bouton('Bâtir');
+  await t.main.section('maison');
   await lire(() => window.jeu.session.camera.recadrer({ x0: 1, y0: 1, x1: 19, y1: 19 }, { marge: 0.2, anime: false }));
   await murs('Mur plein', [[3, 3], [9, 3], [9, 7], [3, 7], [3, 3]]);
   verifier((await etat()).maisons.length === 1, 'une maison');
 
   // Une terrasse de pavés devant la maison.
-  await t.bouton('Sol', '.outils');
+  await t.main.matiere('Sol');
   await photo('tiroir');
-  await t.bouton('Pavés de pierre', '.tiroir');
-  await t.bouton('Largeur 1 m', '.outils');
+  await t.main.modele('Pavés de pierre');
+  await t.bouton('1 m', '.outils');
+  await lire(() => window.jeu.session.camera.recadrer({ x0: 1, y0: 1, x1: 19, y1: 19 }, { marge: 0.2, anime: false }));
   await glisser([[3.6, 8.2], [8.4, 8.2], [8.4, 9.4], [3.6, 9.4]], 'trait');
   await photo('trait-leve', false);
   const terrasse = await surface();
@@ -2038,76 +2043,74 @@ async function sols(vue) {
 
   // La pièce, du même outil : tout en dalles, puis une moitié en parquet, dont on gomme un bout.
   const dedans = async () => { const [k] = (await etat()).maisons; return [k.pieces[0].sol, ...(k.dalles ?? []).map((d) => `${d.sol} ${d.cases.lignes.reduce((s, l) => { for (let i = 0; i < l.length; i += 2) s += l[i + 1] - l[i]; return s; }, 0)}`)].join(); };
-  await t.bouton('Matière', '.outils');
-  await t.bouton('Dalles de pierre', '.tiroir');
-  await t.bouton('Plus', '.outils');
-  await t.bouton('Remplir', '.tiroir');
+  await t.main.finir();
+  await t.main.modele('Dalles de pierre');
+  await t.bouton('Remplir', '.outils');
   await toucher(6, 5);
   verifier((await dedans()) === 'pierre', `Remplir change tout le sol de la pièce (${await dedans()})`);
-  await t.bouton('Matière', '.outils');
-  await t.bouton('Parquet ciré', '.tiroir');
-  await t.bouton('Peindre', '.outils');
+  await t.main.finir();
+  await t.main.modele('Parquet ciré');
+  await attendre(200);
   await glisser([[7.2, 4], [7.2, 6], [8.4, 6], [8.4, 4]], 'dedans-trait');
   const parquet = await dedans();
   verifier(/^pierre,parquet \d+$/.test(parquet) && (await surface()) === terrasse, `une moitié en parquet, sans déborder dehors (${parquet})`);
   await photo('dedans-moitie');
-  await t.bouton('Gommer', '.outils');
+  await t.bouton('Gomme', '.outils');
   await toucher(8, 4);
   verifier((await dedans()) !== parquet && (await dedans()).startsWith('pierre,parquet'), 'la gomme rend le sol de la pièce');
   await photo('dedans-gomme');
   const interieur = await dedans();
 
   // Une cour entre des murets, remplie de gravier ; une zone ouverte est refusée.
-  await t.bouton('Terminer', '.outils');
+  await t.main.finir();
   await murs('Muret', [[12.5, 3], [17.5, 3], [17.5, 9], [12.5, 9], [12.5, 3]]);
-  await t.bouton('Sol', '.outils');
-  await t.bouton('Gravier', '.tiroir');
-  await t.bouton('Plus', '.outils');
-  await t.bouton('Remplir', '.tiroir');
+  await t.main.matiere('Sol');
+  await t.main.modele('Gravier');
+  await t.bouton('Remplir', '.outils');
   await toucher(15, 5.5);
   verifier(/^gravier (2[7-9]|3[0-2])/.test(await surface()), `la cour est remplie (${await surface()})`);
   await toucher(10, 13);
   verifier((await page.locator('.bulle').innerText()) === 'Cette zone n’est pas fermée.', 'une zone ouverte est refusée en clair');
   await photo('cour');
-  await t.bouton('Gommer', '.outils');
+  await t.bouton('Gomme', '.outils');
   await glisser([[13.8, 5.5], [16.2, 5.5]], 'gomme');
   const gommee = await surface();
   verifier(!gommee.startsWith('gravier 30'), 'la gomme efface');
   await t.net();
   verifier(!(await lire(() => window.jeu.session.brosse.restes.length)), 'le trait fini laisse la place au moteur');
   await photo('gommee');
-  await t.bouton('Terminer', '.outils');
+  await t.main.finir();
 
   // Une halle de marché sur poteaux, pavée en partie, avec un étal dessous.
   await murs('Poteaux', [[10.5, 11], [17.5, 11], [17.5, 16], [10.5, 16], [10.5, 11]]);
   let e = await etat();
   verifier(e.maisons.length === 2 && e.maisons.at(-1).pieces[0].sol === '', 'une halle, sans sol');
   await photo('halle');
-  await t.bouton('Sol', '.outils');
-  await t.bouton('Peindre', '.outils');
+  await t.main.modele('Gravier');
   await glisser([[12, 13.5], [16, 13.5]]);
   verifier((await surface()) !== gommee, 'on peint sous la halle');
-  await t.bouton('Terminer', '.outils');
-  await t.bouton('Jardin', '.outils');
-  await t.meuble('Étal de marché');
+  await t.main.finir();
+  await t.main.section('abris');
+  await t.main.modele('Étal de marché');
   await toucher(14, 13.6);
   verifier((await etat()).exterieurs.some((x) => x.type === 'etal'), 'un étal sous la halle');
-  await t.bouton('Terminer', '.outils');
+  await t.main.finir();
   await photo('halle-toit');
 
   // Une galerie le long de la maison, et un porche sur son côté.
-  await t.bouton('Bâtir', '.outils');
+  await t.main.section('maison');
   await murs('Poteaux', [[9, 3], [10.5, 3], [10.5, 7], [9, 7]]);
   await murs('Poteaux', [[5, 3], [5, 1.6], [7, 1.6], [7, 3]]);
   e = await etat();
   verifier(e.maisons.length === 2 && e.maisons[0].salles.length === 3, `galerie et porche tiennent à la maison (${JSON.stringify([e.maisons.map((x) => x.salles), e.enceintes?.length, await lire(() => window.jeu.session.message)])})`);
   await toucher(9.8, 5);
   await photo('galerie');
-  await t.bouton('Sol', '.outils');
+  await t.main.agir('Sol');
   verifier(await page.locator('.tiroir button', { hasText: 'Sans sol' }).isVisible(), '« Sans sol » est proposé sous une galerie');
   await photo('sans-sol');
+  await t.main.clic('.retour-k');
   await toucher(6, 5);
-  await t.bouton('Sol', '.outils');
+  await t.main.agir('Sol');
   verifier(!(await page.locator('.tiroir button', { hasText: 'Sans sol' }).isVisible()), 'mais pas dans une pièce');
   await t.bouton('Regarder', '.outils');
   await photo('regarder');
@@ -2124,16 +2127,16 @@ async function sols(vue) {
   await photo('nuit');
 
   // Un chemin de point en point, et le portail qu'il ouvre dans une clôture.
-  await lire(() => { const { session: s } = window.jeu; const { enceintes, dallages, ponts, ...e } = s.partie.etat; s.partie.valider({ ...e, maisons: [], meubles: [], exterieurs: [], traces: [] }); s.partie.reglerHeure(11); s.camera.recadrer({ x0: 2, y0: 2, x1: 18, y1: 16 }, { marge: 0.5, anime: false }); });
-  await t.bouton('Jardin', '.outils');
-  await t.meuble('Clôture de piquets');
+  await lire(() => { const { session: s } = window.jeu; s.partie.confirmer(); const { enceintes, dallages, ponts, ...e } = s.partie.etat; s.partie.valider({ ...e, maisons: [], meubles: [], exterieurs: [], traces: [] }); s.partie.reglerHeure(11); s.camera.recadrer({ x0: 2, y0: 2, x1: 18, y1: 16 }, { marge: 0.5, anime: false }); });
+  await t.main.section('abris');
+  await t.main.modele('Clôture de piquets');
   await toucher(4, 9);
   await toucher(16, 9);
-  await t.bouton('Terminer', '.outils');
-  await t.bouton('Terminer', '.outils');
-  await t.bouton('Bâtir', '.outils');
-  await t.bouton('Sol', '.outils');
-  await t.bouton('Gravier', '.tiroir');
+  await t.main.finir();
+  await t.main.finir();
+  await t.main.section('maison');
+  await t.main.matiere('Sol');
+  await t.main.modele('Gravier');
   await toucher(7, 5);
   await photo('chemin-premier-point');
   await toucher(7, 13);
@@ -2142,18 +2145,15 @@ async function sols(vue) {
   await photo('chemin');
   const portails = async () => (await etat()).traces.flatMap((x) => x.portails ?? []);
   verifier((await portails()).length === 1, 'un portail');
-  await t.bouton('Terminer', '.outils');
-  await t.bouton('Terminer', '.outils');
-  await t.bouton('Jardin', '.outils');
-  await lire(() => window.jeu.session.ouvrir(null));
-  await attendre(250);
+  await t.main.finir();
+  await t.main.finir();
+  await t.main.section('clotures');
   await toucher(13, 9);
-  await t.bouton('Un portail', '.outils');
+  await t.main.agir('Portail');
   verifier((await portails()).length === 2, 'un second, à la main');
   await photo('portail-choisi');
   await glisser([[13, 9], [11, 9]], 'portail-glisse');
-  await t.bouton('Plus', '.outils');
-  await t.bouton('Quand l’ouvrir', '.tiroir');
+  await t.main.agir('Ouverture');
   await photo('portail-habitude');
   await t.bouton('Fermé la nuit', '.tiroir');
   await t.bouton('Regarder', '.outils');
@@ -2184,21 +2184,37 @@ async function sols(vue) {
   const auPont = () => lire(([a, b, c]) => window.jeu.session.camera.recadrer({ x0: a - 5, y0: c - 7, x1: b + 5, y1: c + 7 }, { marge: 0, anime: false }), [x0, x1, y]);
   await auPont();
   await photo('pont');
-  await t.bouton('Bâtir', '.outils');
-  await t.bouton('Sol', '.outils');
-  await t.bouton('Terre battue', '.tiroir');
+  await t.main.modele('Terre battue');
   await auPont();
-  await t.bouton('Gommer', '.outils');
+  await t.bouton('Gomme', '.outils');
   await toucher((x0 + x1) / 2, y);
   verifier(!(await ponts()).length, 'le pont est gommé');
   await photo('pont-gomme');
-  await t.bouton('Peindre', '.outils');
+  await t.bouton('Gomme', '.outils');
   await toucher(x0 - 3, y);
   await toucher(x1 + 3, y);
-  verifier((await ponts())[0]?.sol === 'terre_battue' && (await page.locator('.bulle').innerText()) === 'Un pont est bâti ici.', 'un pont de bois d’une rive à l’autre');
+  verifier((await ponts())[0]?.sol === 'terre_battue' && (await page.locator('.bulle').innerText()) === 'Un pont passera ici.', 'le sol peint d’une rive à l’autre fait encore un pont');
+  await photo('pont-peint');
+  // « Effacer le tracé », en bas, défait tout l'ouvrage : le pont d'avant est revenu ; on le touche, puis Enlever.
+  await t.bouton('Effacer le tracé', '.outils');
+  verifier((await ponts())[0]?.sol === pont.sol, 'Effacer le tracé rend le pont d’avant');
+  await t.main.finir();
+  await toucher((x0 + x1) / 2, y);
+  await photo('pont-choisi');
+  await t.main.agir('Enlever');
+  verifier(!(await ponts()).length, 'Enlever ôte le pont');
+  // Le même, de la case Pont : une rive, l'autre, puis Bâtir.
+  await t.main.laCase('terrain', 'Pont');
+  await photo('case-pont');
+  await t.main.modele('Pont de bois');
+  await auPont();
+  await toucher(x0 - 3, y);
+  await toucher(x1 + 3, y);
+  verifier(!(await ponts()).length, 'rien n’est bâti avant « Bâtir »');
+  await photo('pont-tire');
+  await t.main.clic('.outils .terminer');
+  verifier((await ponts())[0]?.sol === 'bois', 'un pont de bois d’une rive à l’autre');
   await photo('pont-bati');
-  await t.bouton('Terminer', '.outils');
-  await t.bouton('Terminer', '.outils');
   await t.bouton('Regarder', '.outils');
   await attendre(2300);
   await page.reload();
@@ -2222,8 +2238,8 @@ async function decisions(vue) {
     await page.screenshot({ path: join(sortie, `${vue}-y-${nom}.png`) });
   };
   const heure = async () => (await t.etat()).horloge.heure;
-  await t.bouton('Jardin', '.outils');
-  await t.meuble('Chêne');
+  await t.main.section('abris');
+  await t.main.modele('Chêne');
   for (let i = 0; i < 5; i++) {
     await t.toucher(await t.m(6.5 + (i % 3) * 3.2, 5.5 + Math.floor(i / 3) * 3.6));
     if (i === 2) await photo('en-main');
@@ -2231,24 +2247,23 @@ async function decisions(vue) {
   const arbres = (await t.etat()).exterieurs;
   verifier(arbres.length === 5, 'cinq arbres plantés à la suite');
   verifier(arbres.slice(1).every((a, i) => a.modele !== arbres[i].modele), 'deux voisins n’ont pas le même modèle');
-  await t.bouton('Modèle', '.outils');
-  await photo('modeles');
-  await t.bouton('Terminer', '.outils');
+  await t.main.finir();
   await photo('termine');
   verifier((await t.lire(() => window.jeu.session.main)) === null, 'Terminer lâche l’objet');
 
   const avant = await heure();
   await t.attendre(700);
   verifier((await heure()) > avant, 'le temps passe au Jardin');
-  await t.bouton('Bâtir', '.outils');
+  await t.main.section('maison');
   const arret = await heure();
-  await t.bouton('Mur', '.outils');
+  await t.main.matiere('Mur');
+  await t.main.clic('.fort-k');
   await photo('mur-premiere-fois');
-  await t.bouton('Terminer', '.outils').catch(() => {});
-  await t.lire(() => { window.jeu.session.prendre(null); });
-  verifier((await heure()) === arret, 'le temps est arrêté en Bâtir');
+  await t.main.finir().catch(() => {});
+  verifier((await heure()) === arret, 'le temps est arrêté dans Maison');
   const cx = await t.lire(() => window.jeu.session.camera.vue.cx);
-  await t.glisser([await t.m(9, 13), await t.m(11, 13)]);
+  // Dans ce que le tiroir laisse voir du terrain.
+  await t.glisser([await t.m(9, 1.5), await t.m(11, 1.5)]);
   verifier((await t.etat()).maisons.length === 0 && (await t.lire(() => window.jeu.session.camera.vue.cx)) < cx, 'en Bâtir, sans outil en main, un doigt déplace la carte');
   await t.bouton('Regarder', '.outils');
   await t.attendre(700);
@@ -2298,6 +2313,7 @@ async function ordinateur(largeur, hauteur, complet) {
     await page.mouse.up({ button: bouton });
     await attendre(250);
   };
+  const main = mainDe({ lire, attendre, toucher: async (p) => { await page.mouse.click(p.x, p.y); await attendre(300); } });
   const touche = async (k) => {
     await page.keyboard.press(k);
     await attendre(120);
@@ -2316,12 +2332,12 @@ async function ordinateur(largeur, hauteur, complet) {
   await touche('Escape');
   await cliquer(8.5, 9);
   verifier((await etat()).maisons.length === 1, 'une pièce tracée à la souris');
-  // Tout ce qu'on peut faire de la pièce est dans la barre, sans « Plus », même dans une fenêtre basse (zoom à 125 et 150 %).
+  // Tout ce qu'on peut faire de la pièce est dans son petit menu, même dans une fenêtre basse (zoom à 125 et 150 %).
   for (const [l, haut] of [[largeur, hauteur], [Math.round(largeur / 1.25), Math.round(hauteur / 1.25)], [Math.round(largeur / 1.5), Math.round(hauteur / 1.5)]]) {
     await page.setViewportSize({ width: l, height: haut });
     await attendre(400);
-    const noms = await sansPlus(lire);
-    verifier(['Sol', 'Murs', 'Toit', 'Déplacer', 'Portes et volets', 'Garder le plan', 'Dupliquer', 'Supprimer'].every((x) => noms.includes(x)), `${l}x${haut} : toutes les actions de la pièce (${noms})`);
+    const noms = await toutSeVoit(lire);
+    verifier(['Murs', 'Sol', 'Toit', 'Volets', 'Agrandir', 'Déplacer', 'Copier', 'Plan', 'Démolir'].every((x) => noms.includes(x)), `${l}x${haut} : toutes les actions de la pièce (${noms})`);
     const serres = await lire(() => { const b = (x) => document.querySelector(x).getBoundingClientRect(); return document.querySelector('.outils .rangee').scrollHeight <= innerHeight + 1 && b('.outils').right <= innerWidth + 0.5; });
     verifier(serres, `${l}x${haut} : la barre tient sans défiler`);
   }
@@ -2368,19 +2384,20 @@ async function ordinateur(largeur, hauteur, complet) {
   await page.mouse.move(bord.x, bord.y);
   await attendre(150);
   verifier((await lire(() => document.querySelector('.scene').style.cursor)) === 'pointer', 'le pointeur annonce une chose à choisir');
-  await cliquer(8, 9);
-  await touche('p');
+  await main.section('maison');
   await cliquer(8, 11);
+  await touche('p');
+  await touche('Enter');
   await touche('Escape');
   verifier((await etat()).maisons[0].ouvertures.length === 1, 'une porte avec P');
 
   // Meubler.
   await touche('Digit4');
-  await page.locator('.six button[data-cle="manger"]').click();
-  await page.locator('.meubler .carte[data-cle="chaise"]').click();
-  await page.locator('.petit-menu .cran[data-cle="chaise"]').click();
+  await main.modele('Chaise');
   await cliquer(8, 8.6);
-  await page.locator('.outils button', { hasText: 'Terminer' }).click();
+  await main.apresCarte();
+  await main.finir();
+  await cliquer(8, 8.6);
   const chaise = async () => (await etat()).meubles[0];
   const neuve = await chaise();
   await touche('r');
@@ -2408,10 +2425,8 @@ async function ordinateur(largeur, hauteur, complet) {
 
   // Écrire dans un champ ne déclenche rien.
   await touche('Digit4');
-  await touche('Digit4');
-  if (await lire(() => window.jeu.session.tiroir !== 'meubles')) await touche('Digit4');
   await attendre(300);
-  verifier(await lire(() => { const o = document.querySelector('.tiroir .six'); return o.scrollWidth <= o.clientWidth + 1 && [...o.children].every((b) => b.getBoundingClientRect().right <= innerWidth); }), 'tous les onglets de Meubler se voient');
+  verifier(await lire(() => { const o = document.querySelector('.sections-k'); return o.scrollWidth <= o.clientWidth + 1 && [...o.children].every((b) => b.getBoundingClientRect().right <= innerWidth); }), 'toutes les sections se voient');
   await photo('onglets');
   await touche('Digit8');
   await page.locator('.catalogue input').fill('');
@@ -2445,7 +2460,7 @@ async function mesurer() {
   const { contexte, t } = await ouvrir('portrait', 4);
   await t.lire(() => window.jeu.session.partie.reglerVitesse(1));
   await t.bouton('Poser une maison toute faite');
-  await t.bouton('Maison d’artisan en L', '.tiroir');
+  await t.main.clic('.ligne-k', 'Maison d’artisan en L');
   await t.toucher(await t.m(10, 9));
   await t.net();
   const lignes = [];
@@ -2463,7 +2478,7 @@ async function mesurer() {
   await t.toucher(await t.m(3, 17));
   await va({ x: 120, y: 500 }, { x: 260, y: 380 });
   await relever('carte déplacée');
-  await t.bouton('Bâtir', '.outils');
+  await t.main.section('maison');
   const piece = await t.lire(() => {
     const s = window.jeu.session;
     const m = s.partie.etat.maisons[0];
@@ -2500,7 +2515,7 @@ async function personnage(vue) {
   const t = telephone(page, await contexte.newCDPSession(page));
   const { m, lire, attendre } = t;
   if (ordi) {
-    t.toucher = async (p) => { await page.mouse.move(p.x, p.y, { steps: 4 }); await page.mouse.click(p.x, p.y); await attendre(380); };
+    t.poser = async (p) => { await page.mouse.move(p.x, p.y, { steps: 4 }); await page.mouse.click(p.x, p.y); await attendre(380); };
     await page.mouse.move(500, 400);
     await page.mouse.move(540, 440, { steps: 3 });
   }
@@ -2694,14 +2709,14 @@ async function personnage(vue) {
 
   // Un mur bâti sur lui, en pause (bâtir est ici immédiat, pour ne pas attendre un chantier) : il est poussé à côté aussitôt, et l'écran le montre. Enfermé, il le dit ; une porte le libère.
   await lire((q) => { const { session: s } = window.jeu; const e = s.partie.etat; s.partie.vivre({ ...e, simulation: { ...e.simulation, personnes: e.simulation.personnes.map((x) => ({ ...x, x: q.x, y: q.y, chemin: [], activite: { genre: 'oisif', etape: 'faire' } })), seulement: 'recolte', faits: undefined, batis: undefined } }); s.partie.reglerVitesse(1); s.partie.reglerHeure(12); }, ouLibre);
-  await t.bouton('Bâtir', '.outils');
+  await t.main.section('maison');
   await autour(ouLibre, 7);
-  await t.bouton('Mur', '.outils');
+  await t.main.matiere('Mur');
   await t.bouton('Mur plein', '.tiroir');
   const { x: px, y: py } = ouLibre;
   for (const [x, y] of [[px - 3, py], [px + 3, py], [px + 3, py + 5], [px - 3, py + 5], [px - 3, py]]) await t.toucher(await m(x, y));
   if (await page.locator('.outils button', { hasText: 'Plus tard' }).count()) await t.bouton('Plus tard', '.outils');
-  await t.bouton('Terminer', '.outils');
+  await t.main.finir();
   const pousse = await ou();
   verifier((await t.etat()).horloge.vitesse === 0 && Math.abs(pousse.y - py) > 0.25, `poussé hors du mur, le temps arrêté (${JSON.stringify([ouLibre, pousse])})`);
   await photo('pousse-hors-du-mur');
@@ -2739,7 +2754,7 @@ async function recolte(vue) {
   const t = telephone(page, await contexte.newCDPSession(page));
   const { m, lire, attendre } = t;
   if (ordi) {
-    t.toucher = async (p) => { await page.mouse.move(p.x, p.y, { steps: 4 }); await page.mouse.click(p.x, p.y); await attendre(380); };
+    t.poser = async (p) => { await page.mouse.move(p.x, p.y, { steps: 4 }); await page.mouse.click(p.x, p.y); await attendre(380); };
     await page.mouse.move(500, 400);
     await page.mouse.move(540, 440, { steps: 3 });
   }
@@ -2801,8 +2816,8 @@ async function recolte(vue) {
   await t.bouton('Agir', '.outils');
   verifier((await lire(() => window.jeu.session.outil)) === 'agir', 'on est en Agir');
   await t.bouton('Construire', '.outils');
-  await t.bouton('Retour', '.outils');
-  if (!(await lire(() => window.jeu.session.visite))) await t.bouton('Retour', '.outils');
+  await t.main.reculer();
+  if (!(await lire(() => window.jeu.session.visite))) await t.main.reculer();
   verifier((await lire(() => window.jeu.session.outil)) === 'agir', 'quitter Construire ramène en Agir');
   await t.bouton('Regarder', '.outils');
   verifier(!(await page.locator('.invite').isVisible()), 'le panneau ne revient pas');
@@ -3005,9 +3020,9 @@ async function recolte(vue) {
   await attendre(300);
 
   // Un bûcher posé depuis Construire ; Annuler et Refaire reviennent, sous la ligne sur un téléphone debout.
-  await t.bouton('Jardin', '.outils');
+  await t.main.section('abris');
   await photo('reserves-a-poser');
-  await t.meuble('Bûcher');
+  await t.main.modele('Bûcher');
   await attendre(300);
   // Là où il se trouvait avant d'aller faucher : son terrain y est dégagé.
   const libre = { x: chezLui.x + 2, y: chezLui.y + 3 };
@@ -3019,7 +3034,7 @@ async function recolte(vue) {
     if (poses) break;
   }
   verifier(poses === 1, 'un bûcher est posé');
-  await t.bouton('Terminer', '.outils');
+  await t.main.finir();
   verifier(await page.locator('.haut button[aria-label="Annuler"]').isVisible(), 'Annuler est revenu');
   if (vue === 'portrait') {
     const [ligne, a] = [await page.locator('.bande-res').boundingBox(), await page.locator('.haut button[aria-label="Annuler"]').boundingBox()];
@@ -3158,7 +3173,7 @@ async function paysNeuf(vue, prefixe, recit, texte) {
   const { m, lire, attendre } = t;
   if (ordi) {
     t.souris = true;
-    t.toucher = async (p) => { await page.mouse.move(p.x, p.y, { steps: 4 }); await page.mouse.click(p.x, p.y); await attendre(380); };
+    t.poser = async (p) => { await page.mouse.move(p.x, p.y, { steps: 4 }); await page.mouse.click(p.x, p.y); await attendre(380); };
     await page.mouse.move(500, 400);
     await page.mouse.move(540, 440, { steps: 3 });
   }
@@ -3183,7 +3198,10 @@ async function paysNeuf(vue, prefixe, recit, texte) {
     /** Coin de son premier terrain : il arrive au milieu des 40 mètres. */
     depart: await lire(() => { const p = window.jeu.session.promeneur.ou(); return { x: Math.round(p.x) - 20, y: Math.round(p.y) - 20 }; }),
     carte: async () => (await page.locator('.tiroir').innerText()).replace(/\s+/g, ' '),
-    bandeau: async () => (await page.locator('.consigne').innerText()).replace(/\s+/g, ' '),
+    /** Tout ce que l'on lit pendant un ouvrage : la consigne en haut, la ligne du prix en bas, et sa phrase entière pour la voix. */
+    bandeau: () => lire(() => { const [c, l] = ['.consigne', '.ligne-prix-k'].map((x) => document.querySelector(x)); return [c?.offsetParent && c.innerText, l?.offsetParent && [...l.querySelectorAll('b, i')].map((x) => x.textContent).join(' '), l?.offsetParent && l.getAttribute('aria-label')].filter(Boolean).join(' | ').replace(/\s+/g, ' '); }),
+    /** Les quantités de la ligne du prix. */
+    puces: () => page.locator('.ligne-prix-k i').count(),
     passer: (h, fini) => passer(page, h, fini),
     /** Monte la maison de la caravane, à l'écart d'elle ; rend son milieu. */
     async monterMaison() {
@@ -3200,11 +3218,11 @@ async function paysNeuf(vue, prefixe, recit, texte) {
     /** Les huttes posées : la caravane du départ est un objet de plus. */
     huttes: async () => (await t.etat()).exterieurs.filter((e) => e.type === 'hutte_branches').length,
     /** Une hutte en main, comme depuis Construire, Jardin, Abris. */
-    prendreHutte: () => lire(() => { const { session: s } = window.jeu; s.changerOnglet('jardin'); s.ouvrir(null); s.prendre({ genre: 'exterieur', type: 'hutte_branches', modele: 0 }); }),
+    prendreHutte: () => lire(() => { const { session: s } = window.jeu; s.changerOnglet('jardin'); s.ouvrir(null); s.placer({ genre: 'exterieur', type: 'hutte_branches', modele: 0 }); }),
     /** Une réserve bien garnie : l'essai porte sur les chantiers, pas sur la coupe du bois. */
     garnir: () => lire(() => { const { partie } = window.jeu.session; const e = partie.etat; const [s, ...reste] = e.simulation.stocks; partie.vivre({ ...e, simulation: { ...e.simulation, stocks: [{ ...s, contenu: { ...s.contenu, bois: 400, pierre: 200, paille: 400, pain: 200, graines_plants: 40 } }, ...reste] } }); }),
-    /** Pose ce qu'on a en main, puis Terminer. */
-    async poser(p) { await t.toucher(await m(p.x, p.y)); await t.bouton('Terminer', '.outils'); },
+    /** Bâtit là ce que l'on a en main, puis Terminer. */
+    async poser(p) { await t.toucher(await m(p.x, p.y)); await t.main.finir(); },
     /** Une bande de champ, par le milieu des cases : sur leur limite, un arrondi décale le pinceau d'un mètre, et l'herbe laissée entre deux bandes en ferait deux champs. */
     bande: (de, a, y) => o.peindre({ x: de + 0.5, y: y + 0.5 }, { x: a + 0.5, y: y + 0.5 }),
     /** Peint d'un trait, au doigt ou à la souris. */
@@ -3230,7 +3248,7 @@ async function chantier(vue) {
   const { page, t, m, lire, photo, autour, carte, depart: d } = o;
   await o.prendreHutte();
   await o.attendre(300);
-  verifier(/Hutte de branches/.test(await o.bandeau()) && (await page.locator('.puce').count()) === 1, `le devis se lit avant de poser (${await o.bandeau()})`);
+  verifier(/Hutte de branches/.test(await o.bandeau()) && (await o.puces()) === 1, `le devis se lit avant de poser (${await o.bandeau()})`);
   const hutte = { x: d.x + 12, y: d.y + 12 };
   await autour(hutte);
   await photo('hutte-en-main');
@@ -3258,34 +3276,48 @@ async function chantier(vue) {
   await t.derouler(await m(hutte.x, hutte.y));
   verifier(/Hutte de branches.*Dormir/.test(await t.crans()), `la hutte bâtie (${await t.crans()})`);
   await t.aCote();
+  // « Copier » la montre seulement : le temps passe, rien n'est livré ni payé ; « Retour » la retire.
+  await t.main.section('abris');
+  await t.toucher(await m(hutte.x, hutte.y));
+  await t.main.agir('Copier');
+  const quoi = () => lire(() => { const { exterieurs, simulation: s } = window.jeu.session.partie.etat; return JSON.stringify([exterieurs.length, s.chantiers.length, s.stocks.reduce((n, x) => n + (x.contenu.bois ?? 0), 0) >= window.boisAvant]); });
+  await lire(() => { window.boisAvant = window.jeu.session.partie.etat.simulation.stocks.reduce((n, x) => n + (x.contenu.bois ?? 0), 0); });
+  const avantCopie = await quoi();
+  verifier(/\| Copie .*8/.test(await o.bandeau()), `la copie dit son prix (${await o.bandeau()})`);
+  await photo('copie-en-main');
+  await o.passer(30);
+  verifier((await quoi()) === avantCopie && await page.locator('.outils .terminer', { hasText: 'Bâtir' }).isVisible(), `trente heures plus tard, rien n’est commandé (${avantCopie} puis ${await quoi()})`);
+  await t.main.clic('.outils .revenir');
+  verifier((await o.huttes()) === 1 && (await quoi()) === avantCopie, '« Retour » : rien n’a bougé');
+  await t.main.barre();
   // Un plan tout fait dit son prix avant d’être posé.
-  await lire(() => window.jeu.session.ouvrir('plans'));
-  await o.attendre(900);
-  verifier(/paille.*jours de travail/.test(await carte()), `le prix des plans (${(await carte()).slice(0, 200)})`);
+  await t.main.laCase('maison', 'Maison');
+  await o.attendre(700);
+  verifier(/caravane|jours? environ/.test(await carte()), `le prix des plans (${(await carte()).slice(0, 300)})`);
   await photo('plans');
-  await (o.ordi ? page.locator('.tiroir .carte').first().click() : page.locator('.tiroir .carte').first().tap());
+  await t.main.clic('.fort-k');
   await o.attendre(300);
-  verifier(/en pièces.*Tout vient de la caravane/.test(await o.bandeau()) && !(await page.locator('.vie').isVisible()), `le plan en main (${await o.bandeau()})`);
+  verifier(/en pièces.*Murs : 14 sur 16 m.*Fenêtres : 2 sur 2/.test(await o.bandeau()) && !(await page.locator('.vie').isVisible()), `le plan en main (${await o.bandeau()})`);
   await photo('plan-en-main');
-  await lire(() => window.jeu.session.prendre(null));
+  await t.main.renoncer();
   await o.attendre(300);
 
   // Les cartes du tiroir : le prix, et si l'on sait faire.
-  await t.bouton('Meubler', '.outils');
-  await o.attendre(600);
-  verifier(/Possible|Manque/.test(await carte()), 'possible ou non se lit sur les cartes');
+  await t.main.laCase('dormir', 'lit');
+  await o.attendre(300);
+  verifier(/Possible|Manque/.test(await carte()), 'possible ou non se lit dans la liste');
   await photo('meubles');
 
   // Une petite maison de quatre mètres sur trois et demi, à l'écart de la caravane. C'est elle qui sert de repère : `depart` est lu quand le personnage
   // marche déjà, et selon la machine un coin tombait sur la caravane. Refusé, il laissait un triangle, dont la porte était au « milieu ».
   await o.garnir();
-  await t.bouton('Bâtir', '.outils');
+  await t.main.section('maison');
   const caravane = await lire(() => { const e = window.jeu.session.partie.etat; const { x, y } = e.exterieurs.find((q) => q.id === e.simulation.caravane.objetId); return { x, y }; });
   const [x0, y0] = [caravane.x + 1.5, caravane.y - 5.5];
   const [x1, y1] = [x0 + 4, y0 + 3.5];
   const centre = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
   await autour(centre, 6);
-  await t.bouton('Mur', '.outils');
+  await t.main.matiere('Mur');
   await photo('murs-au-choix');
   const coins = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
   for (const [i, [x, y]] of coins.entries()) {
@@ -3297,15 +3329,80 @@ async function chantier(vue) {
     if (i === 3) verifier(/Fermée ici, 14 m²/.test(await o.bandeau()), `quatre murs, quatorze mètres carrés (${await o.bandeau()} ; ${await lire(() => window.jeu.session.message?.texte ?? '')})`);
   }
   await photo('devis-en-tracant');
+  // Le temps relancé par son bouton, un jour sans « Bâtir » : ni chantier ni livraison ; la barre propose encore « Bâtir ».
+  if (vue === 'portrait') {
+    await t.toucher(await m(x0, y0));
+    verifier(/touche Bâtir/.test(await lire(() => window.jeu.session.message?.texte ?? '')), 'la phrase et la barre disent la même chose');
+    if (await page.locator('.outils button', { hasText: 'Plus tard' }).count()) await t.bouton('Plus tard', '.outils');
+    const reserve = () => lire(() => JSON.stringify(window.jeu.session.partie.etat.simulation.chantiers));
+    const avantTemps = await reserve();
+    await t.bouton('Pause', '.haut');
+    await o.passer(24);
+    verifier((await reserve()) === avantTemps && await page.locator('.outils .terminer', { hasText: 'Bâtir' }).isVisible(), 'un jour plus tard, rien n’est commandé');
+    await t.main.clic('.outils .revenir');
+    verifier(!(await t.etat()).maisons.length && !(await t.etat()).enceintes?.length && (await reserve()) === avantTemps, 'effacé, il n’en reste rien');
+    // Refaire le rend tel qu'il était : à bâtir, et toujours rien de commandé.
+    await t.bouton('Refaire', '.haut');
+    await o.attendre(300);
+    verifier((await t.etat()).maisons.length === 1 && await page.locator('.outils .terminer', { hasText: 'Bâtir' }).isEnabled(), 'Refaire rend un tracé à bâtir');
+    await photo('trace-refait');
+    // Un tracé n'est pas un travail en cours : Royaume n'en dit rien.
+    await lire(() => window.jeu.session.ouvrirRoyaume('Aujourd’hui'));
+    await o.attendre(600);
+    verifier(!(await page.locator('.royaume [data-cle^="ouvrage/"]').count()), 'aucun tracé parmi les travaux en cours');
+    await photo('aujourdhui-pendant-un-trace');
+    await taper(o, '.royaume .retour');
+    await o.attendre(400);
+    verifier(await lire(() => window.jeu.session.partie.enTrace), 'le tracé est toujours là');
+    await lire(() => window.jeu.session.partie.reglerVitesse(1));
+    await o.passer(48);
+    verifier((await reserve()) === avantTemps, 'deux jours après Refaire, rien n’est commandé');
+    await t.main.clic('.outils .revenir');
+    verifier(!(await t.etat()).maisons.length && !(await t.etat()).enceintes?.length, 'effacé de nouveau');
+    // La page fermée au milieu d'un tracé : il est perdu, et on le dit en revenant.
+    for (const [x, y] of coins.slice(0, 3)) { if (!(await lire(() => window.jeu.session.main))) { await t.main.section('maison'); await autour(centre, 6); await t.main.matiere('Mur'); } await t.toucher(await m(x, y)); }
+    await o.recharger();
+    verifier(/Tu avais un tracé en cours/.test((await page.locator('.bandeau').allInnerTexts()).join()), 'le tracé perdu se dit');
+    await photo('trace-perdu');
+    await page.locator('.bandeau button', { hasText: 'D’accord' }).click();
+    await autour(centre, 6);
+    await t.main.section('maison');
+    await t.main.matiere('Mur');
+    await lire(() => window.jeu.session.partie.reglerVitesse(0));
+    await t.main.section('maison');
+    await autour(centre, 6);
+    await t.main.matiere('Mur');
+    for (const [x, y] of coins) await t.toucher(await m(x, y));
+  }
   await t.toucher(await m(x0, y0));
   verifier((await t.etat()).maisons.length === 1, 'la maison est tracée');
   verifier(/Cette maison : environ/.test(await o.bandeau()), `le prix reste une fois fermée (${await o.bandeau()})`);
   await t.bouton('Ajouter', '.outils');
-  await t.bouton('Terminer', '.outils');
+  await t.main.finir();
+  verifier(!/touche Bâtir/.test(await lire(() => window.jeu.session.message?.texte ?? '')), 'bâtie, la bulle ne demande plus de toucher Bâtir');
+  await t.main.section('maison');
   await t.toucher(await m(centre.x, centre.y));
   await o.attendre(300);
-  verifier(/Cette maison/.test(await o.bandeau()) && (await page.locator('.puce').count()) >= 3, `le devis de la maison (${await o.bandeau()})`);
+  verifier(/Cette maison/.test(await o.bandeau()) && (await o.puces()) >= 3, `le devis de la maison (${await o.bandeau()})`);
   await photo('devis-maison');
+  // Même sur le plus bas des téléphones couchés, son petit menu est entier, sans couvrir le bandeau ni le prix.
+  const taille = page.viewportSize();
+  for (const [l, haut] of o.ordi ? [] : [[568, 320], [320, 568]]) {
+    await page.setViewportSize({ width: l, height: haut });
+    await o.attendre(500);
+    for (const quoi of ['maison', 'mur']) {
+    if (quoi === 'mur') { await autour(centre, 6); await t.toucher(await m((x0 + x1) / 2, y1)); await o.attendre(500); verifier(/^Murs? de /.test(await page.locator('.modif-k .tete-m b').first().innerText()), `le menu du mur (${await page.locator('.modif-k').innerText()})`); }
+    const gene = await lire(() => { const m = document.querySelector('.modif-k').getBoundingClientRect(); return [...(m.top < 0 || m.left < 0 || m.right > innerWidth || m.bottom > innerHeight ? ['écran'] : []), ...['.consigne', '.ligne-prix-k'].filter((x) => { const e = document.querySelector(x); const r = e?.offsetParent && e.getBoundingClientRect(); return r && r.width && m.left < r.right && r.left < m.right && m.top < r.bottom && r.top < m.bottom; })]; });
+    await photo(`petit-menu-${quoi}-${l}x${haut}`);
+    verifier(!gene.length, `le petit menu (${quoi}) à ${l} × ${haut} (${gene})`);
+    }
+    await t.main.section('maison');
+    await autour(centre, 6);
+    await t.toucher(await m(centre.x, centre.y));
+    await o.attendre(300);
+  }
+  await page.setViewportSize(taille);
+  await o.attendre(400);
   await t.bouton('Agir', '.outils');
   await autour(centre, 6);
   await t.derouler(await m(centre.x, centre.y));
@@ -3321,14 +3418,14 @@ async function chantier(vue) {
   // Un lit et un foyer dedans : ils attendent le toit.
   await lire(() => window.jeu.session.ouvrir(null));
   await o.attendre(300);
-  await t.bouton('Meubler', '.outils');
-  await t.meuble('Paillasse');
+  await t.main.section('dormir');
+  await t.main.modele('Paillasse');
   await o.attendre(300);
   await autour(centre, 5);
   await o.poser({ x: x0 + 0.9, y: centre.y });
   // « Terminer » a rendu le tiroir.
-  if (!(await page.locator('.tiroir').isVisible())) await t.bouton('Meubler', '.outils');
-  await t.meuble('Foyer');
+  if (!(await page.locator('.tiroir').isVisible())) await t.main.section('dormir');
+  await t.main.modele('Foyer');
   await o.attendre(300);
   await o.poser({ x: x1 - 0.9, y: centre.y - 0.6 });
   verifier((await t.etat()).meubles.length === 2, 'un lit et un foyer');
@@ -3337,6 +3434,53 @@ async function chantier(vue) {
   verifier(await o.passer(24 * 40, () => !window.jeu.session.partie.etat.simulation.chantiers.length), 'la maison, le lit et le foyer sont finis');
   await autour(centre, 6);
   await photo('maison-finie');
+  // Bâtie, elle ne se démolit pas d’un seul toucher : « Oui » d’abord ; retoucher « Démolir » y renonce ; Annuler la rend.
+  await t.main.section('maison');
+  await t.toucher(await m(centre.x, centre.y));
+  await t.main.agir('Démolir');
+  await o.attendre(300);
+  const demande = page.locator('.modif-k .question-cran');
+  const combien = async () => (await t.etat()).maisons.length;
+  verifier(/Démolir cette maison \?.*six heures.*moitié/s.test((await demande.innerText()).replace(/\u00a0/g, ' ')) && (await combien()) === 1, `« Oui » avant de démolir (${await demande.innerText()})`);
+  const place = await demande.locator('.oui-cran').evaluate((e) => { const r = e.getBoundingClientRect(); return r.height >= 32 && r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); });
+  verifier(place, '« Oui » se voit et se touche');
+  await photo('demolir-oui');
+  // La question ne couvre ni le bandeau ni le prix, même sur un petit écran, et même pour un mur.
+  if (!o.ordi) {
+    const avant = page.viewportSize();
+    for (const [l, haut] of [[568, 320], [320, 568]]) {
+      await page.setViewportSize({ width: l, height: haut });
+      for (const quoi of ['maison', 'mur']) {
+        await t.main.section('maison');
+        await autour(centre, 3);
+        await t.toucher(quoi === 'mur' ? await m(x0 + 1, y1) : await m(centre.x + 0.2, centre.y + 1));
+        for (const question of [false, true]) {
+          if (question) await t.main.agir('Démolir');
+          await o.attendre(400);
+          const gene = await lire(() => { const q = document.querySelector('.modif-k').getBoundingClientRect(); return [...(q.top < 0 || q.left < 0 || q.right > innerWidth || q.bottom > innerHeight ? ['écran'] : []), ...['.consigne', '.ligne-prix-k'].filter((x) => { const e = document.querySelector(x); const r = e?.offsetParent && e.getBoundingClientRect(); return r && r.width && q.left < r.right && r.left < q.right && q.top < r.bottom && r.top < q.bottom; })]; });
+          await photo(`${quoi}-${question ? 'oui' : 'menu'}-${l}x${haut}`);
+          verifier(!gene.length, `${quoi}, ${question ? 'avec la question, ' : ''}à ${l} × ${haut} (${gene})`);
+        }
+      }
+    }
+    await page.setViewportSize(avant);
+    await t.main.section('maison');
+    await autour(centre, 6);
+    await t.toucher(await m(centre.x, centre.y));
+    await t.main.agir('Démolir');
+    await o.attendre(300);
+  }
+  await t.main.agir('Démolir');
+  verifier(!(await demande.count()) && (await combien()) === 1, 'retoucher « Démolir » y renonce');
+  await o.attendre(500);
+  await t.main.agir('Démolir');
+  await o.attendre(500);
+  await taper(o, '.modif-k .oui-cran');
+  verifier((await combien()) === 0, '« Oui » : la maison est démolie');
+  await lire(() => window.jeu.session.annuler());
+  verifier((await combien()) === 1, 'Annuler la rend');
+  await t.bouton('Agir', '.outils');
+  await autour(centre, 6);
 
   // Y dormir, la nuit venue.
   const vise = await m(centre.x, centre.y);
@@ -3380,28 +3524,29 @@ async function champ(vue) {
   const { page, t, m, lire, photo, autour, carte, depart: d } = o;
   await o.garnir();
   await t.toucher({ x: 40, y: 200 });
-  await t.bouton('Jardin', '.outils');
-  await t.bouton('Champs', '.tiroir');
+  await t.main.section('champs');
   await photo('au-jardin');
-  await page.locator('.tiroir .carte').filter({ hasText: /^Champ/ }).first().click();
-  await o.attendre(600);
-  await t.cran('Légumes');
+  await t.main.laCase('champs', 'Champ');
+  await photo('que-semer');
+  await t.main.clic('.ligne-k', 'Légumes');
+  await t.main.clic('.fort-k');
   const [x0, y0] = [d.x + 6, d.y + 20];
   const centre = { x: x0 + 5, y: y0 + 4 };
   await autour(centre, 9);
   for (const y of [1, 4, 7]) await o.bande(x0 + 1, x0 + 9, y0 + y);
   verifier(/environ \d+ paniers? .* · nourrit \d+\sjours?(\set\sdemi)? · \d+ graines?, tu en as/.test(await o.bandeau()), `ce que le champ donnera (${await o.bandeau()})`);
   await photo('trace');
-  await t.bouton('Valider', '.outils');
+  await t.main.finir();
   verifier((await t.etat()).simulation.parcelles.length === 1, 'le champ est créé');
   // Hors de chez soi : en rouge, avec la raison.
-  await t.bouton('Champ', '.outils');
-  await o.attendre(500);
-  await t.cran('Blé');
+  await t.main.laCase('champs', 'Champ');
+  await t.main.clic('.ligne-k', 'Blé');
+  await t.main.clic('.fort-k');
   await autour({ x: d.x, y: d.y + 10 }, 9);
   await o.peindre({ x: d.x - 5, y: d.y + 8 }, { x: d.x - 5, y: d.y + 13 });
   verifier(/pas à toi/.test(await o.bandeau()), `pourquoi ce n’est pas possible (${await o.bandeau()})`);
   await photo('trace-refuse');
+  await t.main.reculer();
   await t.bouton('Agir', '.outils');
   await autour(centre, 9);
   await t.derouler(await m(centre.x, centre.y));
@@ -3416,14 +3561,14 @@ async function champ(vue) {
   await t.aCote();
 
   // L'épouvantail : le rond qu'il garde se voit à la pose.
-  await t.bouton('Jardin', '.outils');
-  await t.meuble('Épouvantail');
+  await t.main.section('abris');
+  await t.main.modele('Épouvantail');
   await o.attendre(300);
   await autour({ x: centre.x, y: centre.y }, 16);
   await t.toucher(await m(centre.x, y0 - 1.2));
   verifier((await t.etat()).exterieurs.some((x) => x.type === 'epouvantail'), 'un épouvantail est posé');
   await photo('epouvantail');
-  await t.bouton('Terminer', '.outils');
+  await t.main.finir();
   await t.bouton('Agir', '.outils');
   await autour(centre, 9);
   verifier(await o.passer(24 * 6, () => window.jeu.session.partie.etat.simulation.parcelles[0].croissance > 0.45), 'il pousse');
@@ -3448,7 +3593,7 @@ async function champ(vue) {
   await autour(centre, 9);
   for (const y of [1, 4]) await o.bande(x0 + 1, x0 + 9, y0 + y);
   verifier(/Trop tard/.test(await o.bandeau()), `dit dès le tracé (${await o.bandeau()})`);
-  await t.bouton('Valider', '.outils');
+  await t.main.finir();
   await t.bouton('Regarder', '.outils');
   await page.waitForSelector('.offre-tard:not(.offre-vie):visible');
   await photo('trop-tard-court');
@@ -3472,30 +3617,27 @@ async function cultures(vue) {
   const { page, t, m, lire, photo, autour, depart: d } = o;
   await o.garnir();
   await t.toucher({ x: 40, y: 200 });
-  await t.bouton('Jardin', '.outils');
-  await t.bouton('Champs', '.tiroir');
+  await t.main.section('champs');
   await photo('au-jardin');
-  await page.locator('.tiroir .carte').filter({ hasText: /^Champ/ }).first().click();
-  await o.attendre(700);
-  const dit = await t.crans();
-  verifier(/^Que semer \?.*Raves.*Pois.*Choux.*Légumes.*Oignons/.test(dit), `les plus faciles d’abord (${dit})`);
+  await t.main.laCase('champs', 'Champ');
+  const dit = (await page.locator('.tiroir .ligne-k > b').allInnerTexts()).join(' ');
+  verifier(/^Raves.*Pois.*Choux.*Légumes.*Oignons/.test(dit), `les plus faciles d’abord (${dit})`);
   await photo('que-semer');
-  await lire(() => window.jeu.session.roulette.viserId('semer-lin'));
-  await o.attendre(300);
+  await t.main.clic('.ligne-k', 'Lin');
   await photo('que-semer-suite');
-  await t.cran('Raves');
+  await t.main.clic('.ligne-k', 'Raves');
+  await t.main.clic('.fort-k');
   const [x0, y0] = [d.x + 6, d.y + 20];
   const centre = { x: x0 + 5, y: y0 + 4 };
   await autour(centre, 9);
   for (const y of [1, 4, 7]) await o.bande(x0 + 1, x0 + 9, y0 + y);
   await photo('trace');
-  await t.bouton('Valider', '.outils');
+  await t.main.finir();
   verifier((await t.etat()).simulation.parcelles[0]?.culture === 'raves', 'un champ de raves');
   // Le champ suivant redemande ce qu'on y sème, la dernière culture en valeur.
-  await t.bouton('Champ', '.outils');
-  await o.attendre(500);
-  verifier((await lire(() => window.jeu.session.roulette.visee?.id)) === 'semer-raves', 'la dernière choisie est en valeur');
-  await t.aCote();
+  await t.main.laCase('champs', 'Champ');
+  verifier((await page.locator('.vise-k > .ligne-k > b').innerText()) === 'Raves', 'la dernière choisie est en valeur');
+  await t.main.barre();
   await t.bouton('Agir', '.outils');
   await autour(centre, 9);
   await t.derouler(await m(centre.x, centre.y));
@@ -3521,7 +3663,7 @@ async function cultures(vue) {
   await lire(() => { const { session: s } = window.jeu; s.changerOutil('jardin'); s.ouvrir(null); s.prendre({ genre: 'exterieur', type: 'puits', modele: 0 }); });
   await autour(centre, 12);
   await t.toucher(await m(centre.x, y0 - 3));
-  await t.bouton('Terminer', '.outils');
+  await t.main.finir();
   await t.bouton('Agir', '.outils');
   await lire(() => { const { partie } = window.jeu.session; const e = partie.etat; const p = e.exterieurs.find((x) => x.type === 'puits'); const s = e.simulation; partie.vivre({ ...e, simulation: { ...s, chantiers: s.chantiers.filter((c) => c.id !== p.id), faits: [...(s.faits ?? []), { id: p.id, genre: 'exterieur', type: 'puits', x: p.x, y: p.y, qualite: 1 }] } }); });
   // Une période sèche : l'annonce, son bouton, et la fiche du champ.
@@ -3557,7 +3699,7 @@ async function cultures(vue) {
   const feu = { x: centre.x, y: y0 - 6 };
   await autour(feu, 8);
   await t.toucher(await m(feu.x, feu.y));
-  await t.bouton('Terminer', '.outils');
+  await t.main.finir();
   await t.bouton('Agir', '.outils');
   verifier(await o.passer(24 * 6, () => { const { etat: e } = window.jeu.session.partie; const f = e.meubles.at(-1); return !!f && e.simulation.stocks.some((s) => s.objetId === f.id && (s.contenu.bois ?? 0) > 0); }), 'le feu est fait et garni');
   await autour(feu, 8);
@@ -3624,7 +3766,7 @@ async function entretien(vue) {
   await photo('foyer-en-main');
   await t.toucher(await m(chez.x, chez.y));
   verifier((await t.etat()).meubles.some((x) => x.type === 'foyer'), 'il se pose dans la maison');
-  await t.bouton('Terminer', '.outils');
+  await t.main.finir();
   await lire(() => { const { partie } = window.jeu.session; partie.h = { ...partie.h, present: window.avantHiver }; });
   await t.bouton('Agir', '.outils');
   await o.attendre(400);
@@ -3815,11 +3957,12 @@ async function entretien(vue) {
 async function chercher(vue) {
   const o = await paysNeuf(vue, 'chercher');
   const { page, t, lire, photo } = o;
+  const k = t.main;
   // Au sommet des trente niveaux : la loupe a tout à trouver.
   await auNiveau(o.lire, 30);
-  const loupe = async () => { await taper(o, '.tiroir .loupe'); verifier(await page.locator('.champ-recherche input').evaluate((x) => x === document.activeElement), 'le champ a la main : le clavier s’ouvre'); };
-  const cartes = () => page.locator('.trouver .carte').allInnerTexts();
-  const ecrire = async (mot) => { await page.locator('.champ-recherche input').fill(mot); await o.attendre(500); };
+  const loupe = async () => { await k.ouvrir(); await k.clic('.loupe-k'); verifier(await page.locator('.champ-k').evaluate((x) => x === document.activeElement), 'le champ a la main : le clavier s’ouvre'); };
+  const cases = () => lire(() => [...document.querySelectorAll('.place-k .case-k b')].filter((b) => b.offsetParent).map((b) => b.textContent.replace(/\u00a0/g, ' ')));
+  const ecrire = async (mot) => { await page.locator('.champ-k').fill(mot); await o.attendre(400); };
   /** Un clavier de téléphone : la page garde sa taille, la partie visible rétrécit. */
   const clavier = (px) => lire((h) => {
     document.querySelector('.faux-clavier')?.remove();
@@ -3828,154 +3971,111 @@ async function chercher(vue) {
     if (h) { const k = document.createElement('div'); k.className = 'faux-clavier'; k.textContent = 'clavier du téléphone'; k.style.cssText = `position:fixed;left:0;right:0;bottom:0;height:${h}px;background:#c9cdd4;color:#445;display:grid;place-items:center;z-index:99;opacity:.98;font:16px sans-serif`; document.body.append(k); }
     window.jeu.session.version++;
   }, px);
-  await t.bouton('Jardin', '.outils');
-  await o.attendre(400);
-  const tailles = await lire(() => ['.loupe', '.fermer'].map((x) => { const b = document.querySelector(`.tiroir ${x}`).getBoundingClientRect(); return { x: b.x, l: b.width, h: b.height, y: b.y }; }));
-  verifier(tailles[0].l >= 44 && tailles[0].h >= 44 && tailles[0].x + tailles[0].l <= tailles[1].x + 1 && Math.abs(tailles[0].y - tailles[1].y) < 2, `la loupe est à gauche de la croix (${JSON.stringify(tailles)})`);
+  await k.section('abris');
+  const haut = await lire(() => ['.presse-k', '.loupe-k'].map((x) => { const b = document.querySelector(x).getBoundingClientRect(); return { x: b.x, l: b.width, h: b.height }; }));
+  verifier(haut[1].l >= 44 && haut[1].h >= 44 && (!haut[0].l || haut[1].x >= haut[0].x + haut[0].l - 1), `la loupe est à droite de « À faire » (${JSON.stringify(haut)})`);
   await photo('loupe');
   await loupe();
   if (!o.ordi) await clavier(vue === 'portrait' ? 300 : 190);
   await o.attendre(300);
-  verifier((await cartes()).length === 0, 'rien tant que rien n’est écrit');
+  verifier((await cases()).length === 0 && /Écris un mot/.test(await o.carte()), 'rien tant que rien n’est écrit');
   await ecrire('epou');
-  verifier(/Épouvantail/.test((await cartes())[0]), `sans accents (${await cartes()})`);
+  verifier((await cases())[0] === 'Épouvantail', `sans accents (${await cases()})`);
   if (!o.ordi) {
-    const b = await lire(() => { const [c, k, i] = ['.trouver .carte b', '.faux-clavier', '.champ-recherche'].map((x) => document.querySelector(x).getBoundingClientRect()); return { carte: c.top, clavier: k.top, champ: i.top, zoom: Number.parseFloat(getComputedStyle(document.querySelector('.champ-recherche input')).fontSize) }; });
-    verifier(b.carte + 14 <= b.clavier && b.champ >= 0 && b.zoom >= 16, `la carte et le champ au-dessus du clavier (${JSON.stringify(b)})`);
+    const b = await lire(() => { const [c, f, i] = ['.place-k .case-k b', '.faux-clavier', '.champ-k'].map((x) => document.querySelector(x).getBoundingClientRect()); return { carte: c.top, clavier: f.top, champ: i.top, zoom: Number.parseFloat(getComputedStyle(document.querySelector('.champ-k')).fontSize) }; });
+    verifier(b.carte + 14 <= b.clavier && b.champ >= 0 && b.zoom >= 16, `la case et le champ au-dessus du clavier (${JSON.stringify(b)})`);
   }
   await photo('epouvantail');
   await ecrire('a');
-  verifier((await cartes()).length > 5, 'dès la première lettre');
+  verifier((await cases()).length > 5, 'dès la première lettre');
   await photo('une-lettre');
   await ecrire('zzz');
-  verifier((await page.locator('.trouver .rayon').innerText()).trim() === 'Rien de ce nom.', 'rien trouvé');
+  verifier((await page.locator('.rien-k').innerText()).trim() === 'Rien de ce nom', 'rien trouvé');
   await photo('rien');
   await ecrire('arroser');
-  verifier((await cartes()).some((x) => /^Puits/.test(x)), `par l’utilité (${await cartes()})`);
+  verifier((await cases()).includes('Puits'), `par l’utilité (${await cases()})`);
   await photo('utilite');
   await clavier(0);
   await o.attendre(300);
-  await taper(o, '.effacer-recherche');
-  verifier(await page.locator('.tiroir .loupe').isVisible(), 'les rubriques et la loupe reviennent');
+  await k.clic('.loupe-k');
+  verifier(await page.locator('.sections-k').isVisible() && (await k.ou()).section === 'abris' && !(await page.locator('.champ-k').isVisible()), 'la croix rend la section d’avant');
+  // Ce que l'on a trouvé ouvre la liste de sa case, sur sa ligne ; puis se place.
   await loupe();
   await ecrire('epouvantail');
-  await taper(o, '.trouver .carte');
+  await k.clic('.place-k .case-k', 'Épouvantail');
+  verifier((await k.ou()).liste === 'case' && (await page.locator('.vise-k > .ligne-k > b').innerText()) === 'Épouvantail', 'sa liste s’ouvre, sur lui');
+  await k.clic('.fort-k');
   verifier((await lire(() => window.jeu.session.main?.type)) === 'epouvantail' && !(await page.locator('.tiroir').isVisible()), 'il est en main, le tiroir refermé');
-  await t.bouton('Terminer', '.outils');
-  // Le Jardin, rangé comme les meubles : chaque rubrique, une sorte et ses versions, poser, tourner, déplacer, enlever.
-  await t.bouton('Jardin', '.outils');
-  for (const nom of ['Abris', 'Champs', 'Arbres', 'Végétation', 'Clôtures', 'Village']) {
-    await t.bouton(nom, '.tiroir');
-    await o.attendre(300);
-    await photo(`jardin-${nom.normalize('NFD').replace(/[^a-z]/gi, '').toLowerCase()}`);
-  }
-  await t.bouton('Clôtures', '.tiroir');
-  await taper(o, '.meubler .carte[data-cle="d-cloture"]');
-  verifier(/Clôture de piquets[\s\S]*Grille en fer/.test(await page.locator('.petit-menu').innerText()), 'les clôtures, de la plus simple à la plus riche');
+  await k.renoncer();
+  for (const id of ['abris', 'ateliers', 'champs', 'arbres', 'vegetation', 'clotures', 'village', 'terrain', 'zones']) { await k.section(id); await photo(`section-${id}`); }
+  await k.laCase('clotures', 'd-cloture');
+  verifier(/Clôture de piquets[\s\S]*Grille en fer/.test(await o.carte()), 'les clôtures, de la plus simple à la plus riche');
   await photo('versions-cloture');
-  await lire(() => window.jeu.session.menuMeuble.fermer());
+  // Poser, tourner, déplacer, lire à quoi il sert, enlever.
   const { x: dx, y: dy } = o.depart;
   const la = { x: dx + 8, y: dy + 30 };
-  await t.meuble('Puits');
+  await k.modele('Puits');
   await o.autour(la, 7);
   await t.toucher(await o.m(la.x, la.y));
   const puits = async () => (await t.etat()).exterieurs.find((x) => x.type === 'puits');
   verifier(await puits(), 'le puits est posé');
-  await t.bouton('Terminer', '.outils');
+  await k.finir();
   const { id } = await puits();
-  await lire((x) => { const { session: s } = window.jeu; s.ouvrir(null); s.selection.choisir({ genre: 'exterieur', exterieurId: x }); s.version++; }, id);
-  await o.attendre(300);
+  const choisir = async () => { await lire((x) => { const { session: s } = window.jeu; s.ouvrir(null); s.selection.choisir({ genre: 'exterieur', exterieurId: x }); s.version++; }, id); await o.attendre(300); };
+  await choisir();
   const { angle } = await puits();
-  await t.bouton('Tourner', '.outils');
+  await k.agir('Déplacer');
+  await k.clic('.outils button', 'Tourner');
+  await k.clic('.outils .terminer');
   verifier((await puits()).angle !== angle, 'il tourne');
+  await choisir();
   await o.peindre(la, { x: la.x + 2, y: la.y + 1 });
   verifier(Math.abs((await puits()).x - la.x - 2) < 0.8, `il se déplace (${JSON.stringify(await puits())})`);
-  await t.bouton('Plus', '.outils');
-  await t.bouton('Détails', '.tiroir');
+  await choisir();
+  await k.clic('.modif-k .info-k');
   await o.attendre(300);
   verifier(/À quoi il sert[\s\S]*eau/.test(await page.locator('.tiroir').innerText()), 'à quoi il sert');
   await photo('details-puits');
-  await lire(() => window.jeu.session.ouvrir(null));
-  await o.attendre(500);
-  await t.bouton('Supprimer', '.outils');
+  await choisir();
+  await k.agir('Enlever');
   verifier(!(await puits()), 'il s’enlève');
-  // Le classement : l'utilité avant le milieu d'un mot, chaque carte une fois, et rien ne déborde, à 390 puis à 360 px.
+  // Le classement : l'utilité avant le milieu d'un mot, chaque case une fois, et rien ne déborde, à 390 puis à 360 px.
   const taille = page.viewportSize();
-  for (const [mode, mot, premier, ensuite] of [['Jardin', 'eau', /^Moulin à eau/, ['Puits', 'Abreuvoir', 'Fontaine']], ['Meubler', 'dormir', /^Lit/], ['Meubler', 'chaise', /^Chaise/], ['Terrain', 'champ', /^Champ/]]) {
-    await t.bouton(mode, '.outils');
-    // À la souris, les travaux du terrain sont tous dans la barre : pas de tiroir, donc pas de loupe.
-    if (mode === 'Terrain' && o.ordi) {
-      const noms = await sansPlus(lire);
-      verifier(noms.includes('Champ'), `« Champ » est dans la barre (${noms})`);
-      continue;
-    }
-    if (mode === 'Terrain') await t.bouton('Plus', '.outils');
-    await o.attendre(300);
+  for (const [mot, premier, ensuite] of [['eau', /^Moulin à eau/, ['Puits', 'Abreuvoir', 'Fontaine']], ['dormir', /^Lit/], ['chaise', /^Chaise/], ['champ', /^Champ/], ['pave', /Pavés/], ['fosse', /^Creuser/]]) {
     await loupe();
     await ecrire(mot);
-    const l = await cartes();
+    const l = await cases();
     verifier(premier.test(l[0]) && new Set(l).size === l.length, `« ${mot} » (${l})`);
-    // Le mot dans le nom d'abord (le moulin à eau des familles), puis tout ce qui sert à cela, avant Roseaux et Panneau.
-    if (ensuite) verifier(ensuite.every((x) => l.slice(1, 1 + ensuite.length).some((y) => y.startsWith(x))), `« ${mot} » : ce qui donne de l’eau vient ensuite (${l})`);
+    // Le mot dans le nom d'abord, puis tout ce qui sert à cela, avant Roseaux et Panneau.
+    if (ensuite) verifier(ensuite.every((x) => l.slice(1, l.indexOf('Roseaux')).some((y) => y.startsWith(x))), `« ${mot} » : ce qui donne de l’eau vient ensuite (${l})`);
     for (const large of vue === 'portrait' ? [390, 360] : [taille.width]) {
       await page.setViewportSize({ width: large, height: taille.height });
-      await o.attendre(300);
-      const deborde = await lire(() => [...document.querySelectorAll('.trouver .carte > :is(b, .sous)')].filter((x) => { const [a, c] = [x.getBoundingClientRect(), x.parentElement.getBoundingClientRect()]; return a.left < c.left || a.right > c.right || x.scrollWidth > x.clientWidth + 1; }).map((x) => x.textContent));
+      await o.attendre(250);
+      const deborde = await lire(() => [...document.querySelectorAll('.place-k .case-k b')].filter((x) => { const [a, c] = [x.getBoundingClientRect(), x.parentElement.getBoundingClientRect()]; return a.left < c.left - 0.5 || a.right > c.right + 0.5 || x.scrollWidth > x.clientWidth + 1; }).map((x) => x.textContent));
       verifier(!deborde.length, `rien ne déborde à ${large} px (${deborde})`);
       await photo(`classement-${mot}-${large}`);
     }
     await page.setViewportSize(taille);
     await o.attendre(200);
-    await taper(o, '.effacer-recherche');
-    await taper(o, '.tiroir .fermer');
+    await k.clic('.loupe-k');
   }
-  // Meubler : la sorte ouvre ses versions, une version se prend.
-  await t.bouton('Meubler', '.outils');
-  await o.attendre(400);
-  await photo('loupe-meubler');
   await loupe();
-  await ecrire('lit');
-  verifier(/^Lit\s+Dormir/.test((await cartes())[0]), `la sorte d’abord (${(await cartes())[0]})`);
-  await photo('lit');
-  await taper(o, '.trouver .carte');
-  verifier(await page.locator('.petit-menu:visible').count(), 'ses versions s’ouvrent');
-  await photo('versions');
-  await lire(() => window.jeu.session.menuMeuble.fermer());
-  // Bâtir, depuis ses plans.
-  await t.bouton('Bâtir', '.outils');
-  await t.bouton('Plans', '.outils');
-  await o.attendre(300);
-  await loupe();
-  await ecrire('pave');
-  verifier((await cartes()).some((x) => /Sols/.test(x)), `les sols depuis les plans (${await cartes()})`);
-  await photo('batir');
-  await t.bouton('Terrain', '.outils');
-  if (o.ordi) {
-    await sansPlus(lire);
-    await photo('terrain');
-    await t.bouton('Creuser', '.outils');
-  } else {
-    await t.bouton('Plus', '.outils');
-    await o.attendre(300);
-    await loupe();
-    await ecrire('fosse');
-    verifier(/^Creuser/.test((await cartes())[0]), `le terrain (${await cartes()})`);
-    await photo('terrain');
-    await taper(o, '.trouver .carte');
-  }
+  await ecrire('fosse');
+  await k.clic('.place-k .case-k', 'Creuser');
+  await k.clic('.fort-k');
   verifier((await lire(() => window.jeu.session.pinceau.travail)) === 'creuser', 'on creuse');
   await o.contexte.close();
-  console.log(`On cherche dans tout le mode (${vue}).`);
+  console.log(`On cherche dans tout Construire (${vue}).`);
 }
 
 /** Bâtir rangé comme les meubles : une carte par sorte, son petit menu, « Détails », la loupe ; puis les trois niveaux d'avance partout. */
 async function batir(vue) {
   let o = await paysNeuf(vue, 'batir');
   let { page, t, lire, photo } = o;
-  const cartes = () => lire(() => [...document.querySelectorAll('.tiroir .meubler .carte')].filter((c) => c.offsetParent).map((c) => c.querySelector('b').textContent));
-  const lignes = () => lire(() => [...document.querySelectorAll('.petit-menu .cran > b')].map((b) => b.firstChild.textContent));
-  const ouvrir = async (sorte) => { await page.locator(`.meubler .carte[data-cle="${sorte}"]`).scrollIntoViewIfNeeded(); await taper(o, `.meubler .carte[data-cle="${sorte}"]`); };
-  const fermer = () => lire(() => window.jeu.session.menuMeuble.fermer());
+  let k = t.main;
+  const visibles = (sel) => lire((x) => [...document.querySelectorAll(x)].filter((b) => b.offsetParent).map((b) => b.textContent.replace(/\u00a0/g, ' ')), sel);
+  const cases = () => visibles('.place-k .case-k > b');
+  const lignes = () => visibles('.ligne-k > b');
   await o.garnir();
   // Au sommet, toutes les matières s'offrent ; les trois niveaux d'avance se regardent plus bas.
   await auNiveau(lire, 30);
@@ -3983,155 +4083,145 @@ async function batir(vue) {
   const { x: dx, y: dy } = o.depart;
   const la = { x: dx + 8, y: dy + 30 };
   await o.autour(la, 7);
-  await t.bouton('Bâtir', '.outils');
-  await t.bouton('Mur', '.outils');
-  await o.attendre(300);
-  verifier((await cartes()).join() === 'Torchis,Bois,Pierre,Brique,Marbre', `les murs, une carte par sorte (${await cartes()})`);
+  await k.section('maison');
+  verifier((await cases()).join() === 'Maison,Mur,Sol,Toit,Porte,Fenêtre,Portillon', `la maison, une case par sorte (${await cases()})`);
+  await photo('maison');
+  await k.laCase('maison', 'Mur');
+  const murs = await lignes();
+  verifier(murs[0] === 'Torchis' && murs.includes('Colombages et torchis') && murs.at(-1) === 'Murs de marbre', `tous les murs dans une liste (${murs})`);
   await photo('murs');
-  await ouvrir('b-mur-torchis');
-  verifier((await lignes()).join() === 'Torchis,Colombages et torchis', `ses versions (${await lignes()})`);
-  await photo('versions-mur');
-  await taper(o, '.petit-menu .info-menu');
-  verifier(/À quoi cela sert[\s\S]*tracer/.test(await page.locator('.petit-menu').innerText()), 'Détails dit à quoi cela sert');
+  await k.clic('.info-k');
+  verifier(/À quoi cela sert[\s\S]*tracer/.test(await page.locator('.tiroir').innerText()), 'le « i » dit à quoi cela sert');
   await photo('details-mur');
-  await fermer();
-  await t.bouton('Murs de bois', '.tiroir');
+  await k.reculer();
+  verifier((await lignes()).length === murs.length, 'un cran en arrière : la liste');
+  await k.modele('Murs de bois');
   verifier((await lire(() => window.jeu.session.materiaux.mur)) === 'bois', 'le mur de bois est choisi');
   await o.autour(la, 7);
   for (const [x, y] of [[-3, -3], [3, -3], [3, 3], [-3, 3], [-3, -3]]) await t.toucher(await o.m(la.x + x, la.y + y));
   verifier((await t.etat()).maisons.length === 1, 'une maison se trace');
   if (await page.locator('.outils button', { hasText: 'Plus tard' }).count()) await t.bouton('Plus tard', '.outils');
-  await t.bouton('Terminer', '.outils');
+  await k.finir();
   const maison = async () => (await t.etat()).maisons[0];
-  const choisirPiece = async () => { await lire(() => { const { session: s } = window.jeu; const [k] = s.partie.etat.maisons; s.ouvrir(null); s.selection.choisir({ genre: 'piece', maisonId: k.id, pieceId: k.pieces[0].id }); s.version++; }); await o.attendre(300); };
-  await choisirPiece();
-  await t.bouton('Sol', '.outils');
-  await o.attendre(300);
-  await photo('sols');
-  await ouvrir('b-sol-bois');
-  await photo('versions-sol');
-  await fermer();
-  await t.bouton('Gravier', '.tiroir');
-  verifier((await maison()).pieces[0].sol === 'gravier', `le sol change (${(await maison()).pieces[0].sol})`);
-  await choisirPiece();
-  await t.bouton('Murs', '.outils');
-  await o.attendre(300);
-  await photo('murs-de-la-piece');
-  await t.bouton('Torchis', '.tiroir');
-  verifier((await maison()).pieces[0].mur === 'torchis', 'les murs changent');
-  await choisirPiece();
-  await t.bouton('Toit', '.outils');
-  await o.attendre(300);
-  await ouvrir('b-toit-tuiles');
-  await photo('toits');
-  await fermer();
-  await t.bouton('Lauzes', '.tiroir');
-  verifier((await maison()).toit === 'lauzes', 'le toit change');
-  await lire(() => window.jeu.session.ouvrir(null));
+  // La pièce touchée : son petit menu, puis la même liste, réglée sur ce qu'elle a.
+  const choisirPiece = async () => { await k.barre(); await lire(() => { const { session: s } = window.jeu; s.changerOutil('batir'); s.ouvrir(null); const [q] = s.partie.etat.maisons; s.selection.choisir({ genre: 'piece', maisonId: q.id, pieceId: q.pieces[0].id }); s.version++; }); await o.attendre(300); };
+  for (const [nom, modele, cle, voulu] of [['Sol', 'Gravier', 'sol', 'gravier'], ['Murs', 'Torchis', 'mur', 'torchis'], ['Toit', 'Lauzes', 'toit', 'lauzes']]) {
+    await choisirPiece();
+    if (nom === 'Sol') await photo('petit-menu-piece');
+    await k.agir(nom);
+    verifier((await k.ou()).liste === 'change' && await page.locator('.fort-k').isDisabled(), `${nom} : la liste s’ouvre sur la matière du moment`);
+    await photo(`changer-${cle}`);
+    await k.clic('.ligne-k', modele);
+    await k.clic('.fort-k');
+    const m = await maison();
+    verifier((cle === 'toit' ? m.toit : m.pieces[0][cle]) === voulu, `${nom} : ${modele} (${JSON.stringify([m.toit, m.pieces[0].sol, m.pieces[0].mur])})`);
+  }
   // Une porte, une fenêtre, et leur modèle.
   for (const [type, nom, x, y, modele, style] of [['porte', 'Porte', 0, 3, 'Porte de chêne', 'porte_chene'], ['fenetre', 'Fenêtre', 0, -3, 'Fenêtre à croisillons', 'fenetre_croisillons']]) {
-    await lire((q) => { const { session: s } = window.jeu; s.selection.choisir(null); s.changerOutil('batir'); s.ouvrir(null); s.prendre({ genre: 'ouverture', type: q, style: s.styles[q] }); s.version++; }, type);
+    await k.barre();
+    await k.laCase('maison', nom);
+    verifier(!(await lignes()).some((q) => /Portillon/.test(q)), `pas de portillon dans un mur plein (${await lignes()})`);
+    await k.clic('.fort-k');
     await o.autour(la, 7);
     await t.toucher(await o.m(la.x + x, la.y + y));
-    verifier((await maison()).ouvertures.some((k) => k.type === type), `${nom} posée`);
-    await lire((q) => { const { session: s } = window.jeu; const [k] = s.partie.etat.maisons; s.prendre(null); s.selection.choisir({ genre: 'ouverture', maisonId: k.id, ouvertureId: k.ouvertures.find((z) => z.type === q).id }); s.ouvrir('ouverture'); }, type);
-    await o.attendre(400);
-    verifier(!(await cartes()).includes('Portillon'), `pas de portillon dans un mur plein (${await cartes()})`);
-    await ouvrir(`b-ouverture-${type}`);
+    verifier((await maison()).ouvertures.some((q) => q.type === type), `${nom} posée`);
+    await k.finir();
+    await lire((q) => { const { session: s } = window.jeu; const [m] = s.partie.etat.maisons; s.ouvrir(null); s.selection.choisir({ genre: 'ouverture', maisonId: m.id, ouvertureId: m.ouvertures.find((z) => z.type === q).id }); s.version++; }, type);
+    await o.attendre(300);
+    await k.agir('Modèle');
     await photo(`modeles-${type}`);
-    await fermer();
-    await t.bouton(modele, '.tiroir');
-    verifier((await maison()).ouvertures.find((k) => k.type === type).style === style, `${modele}`);
-    await lire(() => window.jeu.session.ouvrir(null));
+    await k.clic('.ligne-k', modele);
+    await k.clic('.fort-k');
+    verifier((await maison()).ouvertures.find((q) => q.type === type).style === style, modele);
   }
-  // La loupe : un mur et un sol, par leur sorte.
-  await lire(() => { const { session: s } = window.jeu; s.selection.choisir(null); s.prendreSol(); s.version++; });
-  await o.attendre(400);
-  // Avec les niveaux, du moins cher au plus cher : la terre battue, puis l'allée.
-  verifier((await cartes()).slice(0, 2).join() === 'Terre,Allée', `dehors, la terre et l’allée en tête (${await cartes()})`);
+  await k.barre();
+  await k.laCase('maison', 'Sol');
+  // Avec les niveaux, du moins cher au plus cher.
+  verifier((await lignes())[0] === 'Terre battue', `la terre battue en tête (${await lignes()})`);
   await photo('sol-a-peindre');
-  await taper(o, '.tiroir .loupe');
-  await page.locator('.champ-recherche input').fill('pierre');
+  // La loupe : un mur et un sol, par leur matière.
+  await k.ouvrir();
+  await k.clic('.loupe-k');
+  await page.locator('.champ-k').fill('pierre');
   await o.attendre(500);
-  const trouves = (await page.locator('.trouver .carte').allInnerTexts()).map((x) => x.replace(/\s+/g, ' '));
-  verifier(trouves.some((x) => /Pierre Sols/.test(x)) && trouves.some((x) => /Pierre Murs/.test(x)), `un mur et un sol (${trouves})`);
+  const trouves = await cases();
+  verifier(trouves.includes('Dalles de pierre') && trouves.includes('Pierre de taille'), `un mur et un sol (${trouves})`);
   await photo('loupe');
-  await taper(o, '.trouver .carte[data-cle="sorte/b-mur-pierre"]');
-  verifier((await lignes()).join() === 'Murs de pierre,Pierre de taille', `la sorte ouvre ses versions (${await lignes()})`);
+  await k.clic('.place-k .case-k', 'Pierre de taille');
+  verifier((await page.locator('.vise-k > .ligne-k > b').innerText()) === 'Pierre de taille', 'la liste des murs, sur lui');
   await photo('loupe-versions');
-  await taper(o, '.petit-menu .cran');
-  verifier(await lire(() => window.jeu.session.main?.genre === 'mur' && window.jeu.session.materiaux.mur === 'pierre' && !window.jeu.session.tiroir), 'le mur de pierre est en main');
+  await k.clic('.fort-k');
+  verifier(await lire(() => window.jeu.session.main?.genre === 'mur' && window.jeu.session.materiaux.mur === 'pierre_taille' && !window.jeu.session.tiroir), 'le mur de pierre est en main');
+  // Récents : ce qui vient d'être bâti, la dernière chose d'abord.
+  await k.finir();
+  await k.section('recents');
+  verifier((await cases()).slice(0, 2).join() === 'Fenêtre,Porte', `Récents (${await cases()})`);
+  await photo('recents');
   await o.contexte.close();
 
   // ── Trois niveaux d'avance.
   o = await paysNeuf(vue, 'batir-niveaux');
   ({ page, t, lire, photo } = o);
-  const niveau = async (n) => { await lire((k) => { const { session: s } = window.jeu; const e = s.partie.etat; s.partie.vivre({ ...e, simulation: { ...e.simulation, richesse: { ...e.simulation.richesse, niveau: k, rang: Math.ceil(k / 5) } } }); }, n); await o.attendre(200); };
+  k = t.main;
+  const niveau = async (n) => { await lire((x) => { const { session: s } = window.jeu; const e = s.partie.etat; s.partie.vivre({ ...e, simulation: { ...e.simulation, richesse: { ...e.simulation.richesse, niveau: x, rang: Math.ceil(x / 5) } } }); }, n); await o.attendre(200); };
   verifier(await lire(() => !!window.jeu.session.partie.etat.simulation.richesse), 'les niveaux comptent');
   await o.garnir();
   for (const n of [1, 8]) {
     await niveau(n);
-    await t.bouton('Meubler', '.outils');
-    await t.bouton('Dormir', '.tiroir');
-    await o.attendre(1700);
+    await k.section('dormir');
+    await o.attendre(1200);
     await photo(`n${n}-dormir`);
-    if (vue === 'portrait') {
-      const vues = await lire(() => { const l = document.querySelector('.tiroir .rayon').getBoundingClientRect(); return [...document.querySelectorAll('.meubler .carte')].length + ' ' + [...document.querySelectorAll('.meubler .carte')].filter((c) => c.getBoundingClientRect().right <= l.right + 1).length; });
-      verifier(!/ [6-9]$/.test(vues), `un tiroir court (${vues})`);
-    }
-    await ouvrir('lit');
+    await k.laCase('dormir', 'lit');
     const dernier = n === 1 ? 'Lit de planches' : 'Lit en bois';
     verifier((await lignes()).at(-1) === dernier, `rien au-delà : ${dernier} (${await lignes()})`);
     await photo(`n${n}-lits`);
-    await fermer();
-    await t.bouton('Ranger', '.tiroir');
+    await k.section('ranger');
     await photo(`n${n}-ranger`);
     verifier(!/Niveau|ton niveau/.test(await page.locator('.tiroir').innerText()), 'le niveau ne se lit pas ici');
-    await t.bouton('Jardin', '.outils');
-    await t.bouton('Village', '.tiroir');
-    await o.attendre(300);
-    verifier(!(await cartes()).some((x) => ['Fontaine', 'Statue', 'Kiosque', 'Horloge'].includes(x)), `au village (${await cartes()})`);
+    await k.section('village');
+    verifier(!(await cases()).some((x) => ['Fontaine', 'Statue', 'Kiosque', 'Horloge'].includes(x)), `au village (${await cases()})`);
     await photo(`n${n}-village`);
-    await t.bouton('Bâtir', '.outils');
-    await t.bouton('Mur', '.outils');
-    await o.attendre(300);
-    verifier((await cartes()).join() === (n === 1 ? 'Torchis,Bois' : 'Torchis,Bois,Pierre'), `les murs (${await cartes()})`);
+    await k.laCase('maison', 'Mur');
+    const l = await lignes();
+    verifier(l.includes('Murs de bois') && !l.includes('Murs de marbre') && l.includes('Murs de pierre') === (n === 8), `les murs (${l})`);
     await photo(`n${n}-murs`);
-    await taper(o, '.tiroir .loupe');
-    await page.locator('.champ-recherche input').fill('marbre');
+    await k.ouvrir();
+    await k.clic('.loupe-k');
+    await page.locator('.champ-k').fill('marbre');
     await o.attendre(500);
-    verifier((await page.locator('.trouver .rayon').innerText()).trim() === 'Rien de ce nom.', 'la loupe n’en dit rien');
+    verifier(!(await cases()).some((x) => /marbre/i.test(x)), `la loupe n’en dit rien (${await cases()})`);
     await photo(`n${n}-loupe`);
-    await taper(o, '.effacer-recherche');
-    await lire(() => { const { session: s } = window.jeu; s.ouvrir(null); s.prendre(null); });
+    await k.clic('.loupe-k');
+    await k.barre();
   }
   // Un baldaquin déjà posé, bien au-dessus de son niveau : il se touche, se tourne, se déplace, s'enlève.
   await niveau(1);
   const ici = { x: o.depart.x + 8, y: o.depart.y + 30 };
-  await t.bouton('Meubler', '.outils');
-  await lire((p) => { const { session: s } = window.jeu; s.ouvrir(null); s.prendre({ genre: 'meuble', type: 'baldaquin', modele: 0, fixe: true }); s.camera.recadrer({ x0: p.x - 7, y0: p.y - 7, x1: p.x + 7, y1: p.y + 7 }, { marge: 0, anime: false }); s.toucher(s.camera.versEcran(p), { double: false }); s.prendre(null); s.selection.choisir(null); s.version++; }, ici);
+  await k.section('dormir');
+  await lire((p) => { const { session: s } = window.jeu; s.ouvrir(null); s.prendre({ genre: 'meuble', type: 'baldaquin', modele: 0, fixe: true }); s.camera.recadrer({ x0: p.x - 7, y0: p.y - 7, x1: p.x + 7, y1: p.y + 7 }, { marge: 0, anime: false }); s.toucher(s.camera.versEcran(p), { double: false }); s.prendre(null); s.construire.terminer(); s.changerOutil('meubler'); s.ouvrir(null); s.selection.choisir(null); s.version++; }, ici);
   await o.attendre(500);
   const lit = async () => (await t.etat()).meubles.find((x) => x.type === 'baldaquin');
   verifier(await lit(), 'un baldaquin posé');
   await o.autour(ici, 6);
-  await t.toucher(await o.m(ici.x, ici.y));
-  await o.attendre(300);
-  const menu = (await page.locator('.petit-menu').innerText()).replace(/\s+/g, ' ');
-  verifier(/Déplacer Tourner Enlever/.test(menu) && !/Remplacer|Améliorer/.test(menu), `son menu (${menu})`);
+  const toucherLit = async (p) => { await lire((x) => { const { session: s } = window.jeu; s.changerOutil('meubler'); s.ouvrir(null); s.selection.choisir({ genre: 'meuble', meubleId: x }); s.version++; }, (await lit()).id); await o.attendre(300); return p; };
+  await toucherLit();
+  const actions = await visibles('.case-m');
+  verifier(['Déplacer', 'Enlever'].every((x) => actions.includes(x)) && !actions.includes('Améliorer'), `son menu (${actions})`);
   await photo('baldaquin');
   const { angle } = await lit();
-  await taper(o, '.petit-menu [data-cle="tourner"]');
+  await k.agir('Déplacer');
+  await k.clic('.outils button', 'Tourner');
+  await k.clic('.outils .terminer');
   verifier((await lit()).angle !== angle, 'il tourne');
-  await fermer();
+  await toucherLit();
   await o.peindre(ici, { x: ici.x + 2, y: ici.y });
   verifier(Math.abs((await lit()).x - ici.x - 2) < 0.8, `il se déplace (${JSON.stringify(await lit())})`);
-  await lire(() => { const { session: s } = window.jeu; s.selection.choisir(null); s.ouvrir('meubles'); });
-  await o.attendre(500);
-  await t.bouton('Dormir', '.tiroir');
-  await ouvrir('lit');
-  verifier(/Baldaquin[\s\S]*Déjà à toi/.test(await page.locator('.petit-menu').innerText()), `il reste dans la liste (${await lignes()})`);
+  await k.laCase('dormir', 'lit');
+  verifier(/Baldaquin[\s\S]*Déjà à toi/.test(await page.locator('.tiroir').innerText()), `il reste dans la liste (${await lignes()})`);
+  await k.clic('.ligne-k', 'Baldaquin');
+  verifier(await page.locator('.fort-k').isDisabled(), 'mais ne se replace pas');
   await photo('deja-a-toi');
-  await fermer();
+  await k.barre();
   if (vue === 'portrait') {
     // Le marchand : ni cuivre ni étain, et des meubles à sa portée.
     await lire(() => window.jeu.session.ouvrir(null));
@@ -4146,33 +4236,50 @@ async function batir(vue) {
     await o.attendre(300);
     await photo('marchand');
   }
+  // Trois touchers pressés sur « Bâtir » : un seul arbre, encore en main ; ni « Terminer », ni ce qui est dessous.
+  if (await page.locator('.royaume').isVisible()) { await taper(o, '.royaume .retour'); await o.attendre(500); }
+  await k.modele('Pommier');
+  await o.attendre(500);
+  const arbres = async () => (await t.etat()).exterieurs.filter((x) => x.type === 'pommier').length;
+  const avantArbres = await arbres();
+  const bati = await page.locator('.outils .terminer').boundingBox();
+  const surBatir = [bati.x + bati.width * 0.7, bati.y + bati.height / 2];
+  for (let i = 0; i < 3; i++) { await (o.ordi ? page.mouse.click(...surBatir) : page.touchscreen.tap(...surBatir)); await page.waitForTimeout(90); }
+  await o.attendre(500);
+  verifier((await arbres()) === avantArbres + 1 && (await lire(() => window.jeu.session.main?.type)) === 'pommier' && !(await page.locator('.royaume').isVisible()), `trois touchers pressés : un arbre, toujours en main (${await arbres() - avantArbres})`);
+  await k.finir();
+  await k.barre();
   // Un terrain à cent pièces ou plus : la question d'abord, au-dessus des boutons ; ailleurs l'efface, la zone peinte reste.
   if (await page.locator('.royaume').isVisible()) { await taper(o, '.royaume .retour'); await o.attendre(500); }
+  await lire(() => { const { partie } = window.jeu.session; const e = partie.etat; partie.vivre({ ...e, simulation: { ...e.simulation, pieces: 5000, terrainOffert: 0 } }); });
+  await k.laCase('zones', 'Mon terrain');
+  await photo('mon-terrain');
+  await k.clic('.ligne-k', 'Agrandir');
+  await k.clic('.fort-k');
   const terrain = await lire(() => {
-    const { session: s } = window.jeu; const { partie } = s; const e = partie.etat;
-    partie.vivre({ ...e, simulation: { ...e.simulation, pieces: 5000, terrainOffert: 0 } });
-    s.menuMeuble.fermer(); s.ouvrir(null); s.changerOutil('terrain'); s.pinceau.choisirTravail('agrandir'); s.pinceau.largeur = 7;
+    const { session: s } = window.jeu; const { partie } = s;
+    s.pinceau.largeur = 7;
     s.camera.recadrerTerrain(false);
     const q = s.promeneur.ou();
     s.pinceau.commencer(); s.pinceau.passer(partie.etat, { x: q.x, y: q.y }, { x: q.x, y: q.y + 60 }); s.pinceau.finirTrait(true); s.pinceau.suivre(partie.etat); s.version++;
-    return { pieces: partie.etat.simulation.pieces, possible: s.pinceau.apercu.possible, resume: s.pinceau.apercu.resume };
+    return { possible: s.pinceau.apercu.possible, resume: s.pinceau.apercu.resume };
   });
   verifier(terrain.possible, `de quoi acheter (${JSON.stringify(terrain)})`);
   await o.attendre(400);
-  await t.bouton('Valider', '.outils');
+  await k.clic('.outils .terminer');
   await o.attendre(300);
   const questionAchat = page.locator('.question-terrain');
   verifier(/^Acheter ce terrain \? Pour [\d\s]+ pièces Oui$/.test((await questionAchat.innerText()).replace(/\s+/g, ' ')) && (await t.etat()).simulation.pieces === 5000, `une question d’abord (${await questionAchat.innerText()})`);
   await photo('acheter-terrain');
-  await t.bouton('Valider', '.outils');
+  await k.clic('.outils .terminer');
   await o.attendre(300);
-  verifier(!(await questionAchat.isVisible()) && (await t.etat()).simulation.pieces === 5000, 'toucher encore « Valider » la retire');
-  await t.bouton('Valider', '.outils');
+  verifier(!(await questionAchat.isVisible()) && (await t.etat()).simulation.pieces === 5000, 'toucher encore « Acheter » la retire');
+  await k.clic('.outils .terminer');
   await taper(o, '.question-terrain .oui-cran');
   await o.attendre(500);
   verifier((await t.etat()).simulation.pieces < 4901 && !(await questionAchat.isVisible()), 'Oui achète');
   await o.contexte.close();
-  console.log(`Bâtir rangé par sortes, et trois niveaux d’avance (${vue}).`);
+  console.log(`La maison en cases et en listes, et trois niveaux d’avance (${vue}).`);
 }
 
 /** Creuser un canal, mener l'âne et la charrette, ouvrir la montagne. */
@@ -4185,20 +4292,43 @@ async function terre(vue) {
   verifier(await o.passer(24 * 14, () => !window.jeu.session.partie.etat.simulation.chantiers.length), 'la maison est faite');
 
   // Creuser : la barre, le tracé, ce qui n'est pas à soi, puis la fiche du tracé.
-  await t.bouton('Terrain', '.outils');
+  await t.main.section('terrain');
   await photo('barre-terrain');
-  await t.bouton('Creuser', '.outils');
+  await t.main.laCase('terrain', 'Creuser');
+  await t.main.clic('.fort-k');
   const [x0, y0] = [d.x + (chez.x > d.x + 20 ? 4 : 26), d.y + 34];
   await autour({ x: x0 + 4, y: y0 }, 7);
   await o.peindre({ x: x0, y: y0 }, { x: x0 + 8, y: y0 });
-  verifier(/^(Fossé|Canal) : \d+/.test(await o.bandeau()), `ce qu’on creusera (${await o.bandeau()})`);
+  verifier(/\| (Fossé|Canal) : \d+/.test(await o.bandeau()), `ce qu’on creusera (${await o.bandeau()})`);
   await photo('creuser');
-  await t.bouton('Valider', '.outils');
+  await t.main.finir();
   verifier((await t.etat()).simulation.terrassement.projets.length === 1, 'le tracé est ouvert');
+  await t.main.laCase('terrain', 'Creuser');
+  await t.main.clic('.fort-k');
   await autour({ x: d.x + 20, y: d.y + 40 }, 7);
   await o.peindre({ x: d.x + 20, y: d.y + 37 }, { x: d.x + 20, y: d.y + 44 });
   await photo('pas-a-toi');
   verifier(await page.locator('.outils button', { hasText: 'Acheter' }).isVisible(), `proposer l’achat (${await o.bandeau()})`);
+  // Acheté : payé une fois, même une journée plus tard ; « Retour » garde la terre ; Annuler et Refaire, dix fois, ne créent ni ne perdent rien.
+  await lire(() => { const { partie } = window.jeu.session; const e = partie.etat; partie.vivre({ ...e, simulation: { ...e.simulation, pieces: 5000, terrainOffert: 0 } }); });
+  const avoir = () => lire(() => { const e = window.jeu.session.partie.etat; const l = e.carte.possede.lignes; let n = 0; for (const x of l) for (let i = 0; i < x.length; i += 2) n += x[i + 1] - x[i]; return [e.simulation.pieces, n]; });
+  const [bourse, sol] = await avoir();
+  await t.bouton('Acheter', '.outils');
+  await o.attendre(300);
+  if (await page.locator('.question-terrain').isVisible()) await t.main.clic('.question-terrain .oui-cran');
+  await o.attendre(300);
+  const paye = await avoir();
+  verifier(paye[0] < bourse && paye[1] > sol, `la terre est payée (${bourse} pièces et ${sol} m², puis ${paye})`);
+  await photo('achete-pour-creuser');
+  await t.main.clic('.outils .revenir');
+  await o.passer(0.5);
+  verifier((await avoir()).join() === paye.join(), `« Retour » et une demi-heure de plus n’y changent rien (${await avoir()})`);
+  for (let i = 0; i < 10; i++) {
+    await t.bouton('Annuler', '.haut');
+    verifier((await avoir()).join() === [bourse, sol].join(), `Annuler rend tout, sans plus (${await avoir()})`);
+    await t.bouton('Refaire', '.haut');
+    verifier((await avoir()).join() === paye.join(), `Refaire reprend tout (${await avoir()})`);
+  }
   await t.bouton('Agir', '.outils');
   await autour({ x: x0 + 4, y: y0 }, 7);
   const c = (await t.etat()).simulation.terrassement.projets[0].cases[3];
@@ -4289,9 +4419,9 @@ async function terre(vue) {
     s.version++;
   }, [roche, d]);
   await o.attendre(500);
-  verifier(/^Mine : \d+/.test(await o.bandeau()), `ce que donnera la mine (${await o.bandeau()})`);
+  verifier(/\| Mine : \d+/.test(await o.bandeau()), `ce que donnera la mine (${await o.bandeau()})`);
   await photo('mine');
-  await t.bouton('Valider', '.outils');
+  await t.main.finir();
   verifier((await t.etat()).simulation.chantiers.some((x) => x.genre === 'roche'), 'la mine est un chantier');
   await photo('mine-validee');
   await lire(() => window.jeu.session.changerOutil('agir'));
@@ -4403,7 +4533,7 @@ async function lettre(vue) {
   await photo('bon');
   const compte = () => lire(() => { const { simulation: s } = window.jeu.session.partie.etat; return [Math.round(s.terrainOffert), Math.round(s.pieces)]; });
   const avant = await compte();
-  await t.bouton('Valider', '.outils');
+  await t.main.finir();
   const apres = await compte();
   verifier(apres[0] < avant[0] && apres[1] === avant[1], `le bon est entamé, pas les pièces (${avant} puis ${apres})`);
   await t.bouton('Annuler', '.haut');
@@ -4438,7 +4568,7 @@ async function campement(o) {
     await autour({ x: d.x + dx, y: d.y + 12 });
     await t.toucher(await o.m(d.x + dx, d.y + 12));
   }
-  await t.bouton('Terminer', '.outils');
+  await t.main.finir();
   verifier((await o.huttes()) === 2, 'deux huttes sont posées');
   await t.bouton('Agir', '.outils');
   verifier(await o.passer(120, () => !window.jeu.session.partie.etat.simulation.chantiers.length), 'les huttes sont bâties');
@@ -4596,8 +4726,8 @@ async function gens(vue) {
   if (await page.locator('.royaume').isVisible()) await page.locator('.royaume .retour').click();
 
   // Un babillard, puis un avis cloué.
-  await t.bouton('Jardin', '.outils');
-  await t.meuble('Babillard');
+  await t.main.section('abris');
+  await t.main.modele('Babillard');
   await o.attendre(300);
   const chariot = await lire(() => { const { caravane: c } = window.jeu.session.partie.etat.simulation; return { x: c.x, y: c.y }; });
   const b = { x: d.x + (chariot.x > d.x + 20 ? 10 : 30), y: d.y + (chariot.y > d.y + 20 ? 22 : 30) };
@@ -4727,16 +4857,16 @@ async function elevage(vue) {
   const q = { x: dx + 6, y: dy + 24 };
   const milieu = { x: q.x + 5, y: q.y + 4 };
   await o.autour(milieu, 8);
-  await t.bouton('Jardin', '.outils');
-  await t.meuble('Clôture de piquets');
+  await t.main.section('abris');
+  await t.main.modele('Clôture de piquets');
   await o.autour(milieu, 8);
   for (const [x, y] of [[0, 0], [10, 0], [10, 8], [0, 8], [0, 0]]) await t.toucher(await o.m(q.x + x, q.y + y));
   verifier((await t.etat()).traces.length === 1, 'la clôture est tracée');
-  for (let i = 0; i < 3 && await page.locator('.outils button', { hasText: 'Terminer' }).count(); i++) await t.bouton('Terminer', '.outils');
+  await t.main.finir();
   await lire(() => window.jeu.session.ouvrir(null));
   await o.attendre(300);
   await t.toucher(await o.m(q.x + 7, q.y + 8));
-  await t.bouton('Un portail', '.outils');
+  await t.main.agir('Portail');
   verifier((await t.etat()).traces[0].portails?.length === 1, 'un portail y est posé');
   await t.bouton('Agir', '.outils');
   // Tenir le doigt sur l'herbe du clos.
@@ -4747,15 +4877,15 @@ async function elevage(vue) {
   await t.cran('En faire un enclos');
   verifier((await ferme()).enclos.length === 1, 'l’enclos est fait');
   // Le poulailler et la mangeoire, depuis Construire, Jardin.
-  await t.bouton('Jardin', '.outils');
-  await t.meuble('Poulailler');
+  await t.main.section('abris');
+  await t.main.modele('Poulailler');
   await o.autour(milieu, 8);
   await t.toucher(await o.m(q.x + 2.5, q.y + 2.3));
-  await t.bouton('Terminer', '.outils');
-  await t.meuble('Mangeoire');
+  await t.main.finir();
+  await t.main.modele('Mangeoire');
   await o.autour(milieu, 8);
   await t.toucher(await o.m(q.x + 7, q.y + 2.2));
-  await t.bouton('Terminer', '.outils');
+  await t.main.finir();
   verifier((await t.etat()).exterieurs.filter((e) => ['poulailler', 'mangeoire'].includes(e.type)).length === 2, 'le poulailler et la mangeoire sont posés');
   await lire(() => { const { partie } = window.jeu.session; const e = partie.etat; partie.vivre({ ...e, simulation: { ...e.simulation, pieces: 400, stocks: e.simulation.stocks.map((s, i) => (i ? s : { ...s, contenu: { ...s.contenu, planches: 60, clous: 20, ble: 60 } })) } }); });
   await t.bouton('Agir', '.outils');
@@ -4810,13 +4940,13 @@ async function elevage(vue) {
   await photo('biens');
   await page.locator('.royaume .retour').click();
   // Le pré : peindre, attendre que l'herbe monte, faucher, sécher, mettre en bottes.
-  await t.bouton('Terrain', '.outils');
+  await t.main.section('terrain');
   await lire(() => window.jeu.session.prendreTerre('pre'));
   const p = { x: q.x + 13, y: q.y + 1 };
   await o.autour({ x: p.x + 4, y: p.y + 3 }, 8);
   for (const y of [1, 3, 5]) await o.peindre({ x: p.x + 1, y: p.y + y }, { x: p.x + 7, y: p.y + y });
   await photo('peindre-le-pre');
-  await t.bouton('Valider', '.outils');
+  await t.main.finir();
   verifier((await ferme()).pres.length === 1, 'le pré est gardé en foin');
   await lire(() => { const { partie } = window.jeu.session; const e = partie.etat; const el = e.simulation.elevage; partie.vivre({ ...e, simulation: { ...e.simulation, elevage: { ...el, pres: el.pres.map((x) => ({ ...x, herbe: 1 })) } } }); });
   await t.bouton('Agir', '.outils');
@@ -5207,22 +5337,22 @@ async function ateliers(vue) {
   const toit = (ouvert) => lire((v) => { const { session: s } = window.jeu; const id = s.partie.etat.simulation.fours && s.partie.etat.maisons.at(-1).id; s.ouvrir(null); if (s.toits.has(id) !== v) s.basculerToitDe(id); }, ouvert);
   const pause = (v) => lire((x) => window.jeu.session.partie.reglerVitesse(x), v);
   // Dehors : la cuve.
-  await t.bouton('Jardin', '.outils');
-  await t.meuble('Cuve de tanneur');
+  await t.main.section('abris');
+  await t.main.modele('Cuve de tanneur');
   await o.autour(cuve, 6);
   await t.toucher(await o.m(cuve.x, cuve.y));
   await photo('cuve-en-main');
-  await t.bouton('Terminer', '.outils');
+  await t.main.finir();
   // Dans le logis : les trois autres, rangés sous Travailler, Ateliers.
-  await t.bouton('Meubler', '.outils');
+  await t.main.section('dormir');
   await o.attendre(500);
   const places = { Rouet: { x: cote.x + 1.4, y: cote.y + 3.2 }, 'Moule à chandelles': { x: cote.x + 4, y: cote.y + 3 }, 'Égouttoir à fromage': { x: cote.x + 4, y: cote.y + 4.55 } };
   for (const [nom, p] of Object.entries(places)) {
-    await t.meuble(nom);
+    await t.main.modele(nom);
     await o.autour(logis, 4.2);
     await t.toucher(await o.m(p.x, p.y));
     if (nom === 'Rouet') await photo('rouet-en-main');
-    await t.bouton('Terminer', '.outils');
+    await t.main.finir();
   }
   const types = ['cuve_tanneur', 'rouet', 'moule_chandelles', 'egouttoir'];
   const poses = await lire((l) => { const e = window.jeu.session.partie.etat; return l.filter((x) => [...e.exterieurs, ...e.meubles].some((y) => y.type === x)); }, types);
@@ -5332,7 +5462,7 @@ async function caravane(vue) {
   verifier(await lire(() => { const p = document.querySelector('.debuts'); const b = p.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight && p.scrollHeight <= p.clientHeight + 1; }), 'le panneau tient en entier');
   await photo('depart');
   await t.bouton('1. Monter ma maison', '.invite');
-  verifier(/14 sur 16 m.*Tout vient de la caravane/.test(await o.bandeau()), `ce que l’on prend (${await o.bandeau()})`);
+  verifier(/14 sur 16 m/.test(await o.bandeau()), `ce que l’on prend (${await o.bandeau()})`);
   const chariot = await lire(() => { const { caravane: c } = window.jeu.session.partie.etat.simulation; return { x: c.x, y: c.y }; });
   const [dx, dy] = [chariot.x > d.x + 20 ? 10 : 30, chariot.y > d.y + 20 ? 10 : 30];
   const chez = { x: d.x + dx, y: d.y + dy };
@@ -5349,10 +5479,8 @@ async function caravane(vue) {
   await o.attendre(900);
   await photo('montee');
   // Dans Construire, le lit dit d'où il vient.
-  await t.bouton('Construire', '.outils');
-  await t.bouton('Meubler', '.outils');
-  await o.attendre(600);
-  verifier(/Lit\s+(Lit de planches\s+)?Caravane\s:\s1/.test(await page.locator('.tiroir').innerText()), `le lit du tiroir (${await page.locator('.tiroir').innerText()})`);
+  await t.main.laCase('dormir', 'lit');
+  verifier(/Lit de planches\s+Caravane\s:\s1/.test(await page.locator('.tiroir').innerText()), `le lit du tiroir (${await page.locator('.tiroir').innerText()})`);
   await photo('lits');
   await t.bouton('Agir', '.outils');
   // Le panneau des débuts : le lit s'y prend, par son bouton ou par la case de la caravane ; la mesure de fluidité ne le couvre pas.
@@ -5368,7 +5496,7 @@ async function caravane(vue) {
     await o.attendre(300);
     verifier(/Lit de ta caravane|Lit/.test(await o.bandeau()) && (await lire(() => window.jeu.session.main?.type)) === 'lit_planches', 'le lit est en main');
     await photo('lit-en-main');
-    await t.bouton('Terminer', '.outils');
+    await t.main.renoncer();
     await t.bouton('Agir', '.outils');
   }
   await toucherSel('.pastille-debuts');
@@ -5412,11 +5540,11 @@ async function caravane(vue) {
   await u.autour({ x: x0 + 4.5, y: y0 + 2.5 }, 7);
   await u.t.toucher(await u.m(x0, y0));
   await u.t.toucher(await u.m(x0 + 9, y0));
-  verifier(/9 sur 16 m/.test(await u.bandeau()) && !(await u.page.locator('.puce.piece.manque').count()), `neuf mètres sur seize (${await u.bandeau()})`);
+  verifier(/9 sur 16 m/.test(await u.bandeau()) && !(await u.page.locator('.ligne-prix-k i.manque').count()), `neuf mètres sur seize (${await u.bandeau()})`);
   await u.photo('compteur');
   await u.t.toucher(await u.m(x0 + 9, y0 + 5));
   await u.t.toucher(await u.m(x0, y0 + 5));
-  verifier((await u.page.locator('.puce.piece.manque').count()) >= 1 && /En plus/.test(await u.bandeau()), `au-delà, en rouge (${await u.bandeau()})`);
+  verifier((await u.page.locator('.ligne-prix-k i.manque').count()) >= 1, `au-delà, en rouge (${await u.bandeau()})`);
   await u.photo('depasse');
   // Fermée : le plancher du lot, puis de la terre battue ; tout en terre battue d'un toucher.
   await u.t.toucher(await u.m(x0, y0));
@@ -5652,7 +5780,7 @@ async function secours(vue) {
 ALLUME.soif = 'soif,metiers';
 async function soif(vue) {
   const o = await paysNeuf(vue, 'soif');
-  const { page, t, lire, photo, autour } = o;
+  const { page, t, m, lire, photo, autour } = o;
   const poser = (quoi, arg) => lire(([code, a]) => { const { partie } = window.jeu.session; const present = new Function('e', 'a', `return (${code})(e, a);`)(partie.etat, a); partie.h = { ...partie.h, present }; window.jeu.session.version++; }, [quoi.toString(), arg]);
   const pause = (v) => lire((x) => window.jeu.session.partie.reglerVitesse(x), v);
   const moi = (plus) => poser((e, x) => ({ ...e, simulation: { ...e.simulation, personnes: e.simulation.personnes.map((p) => (p.id === 'joueur' ? { ...p, ...x, besoins: { ...p.besoins, ...x.besoins } } : p)) } }), plus);
@@ -5724,6 +5852,17 @@ async function soif(vue) {
   const p0 = await lui();
   await autour(p0, 5);
   await photo('signe');
+  // Un mur en cours de tracé n'empêche pas de boire.
+  await t.main.matiere('Mur');
+  await autour({ x: p0.x + 4, y: p0.y + 4 }, 5);
+  await t.toucher(await m(p0.x + 2, p0.y + 5));
+  await t.toucher(await m(p0.x + 6, p0.y + 5));
+  verifier(await lire(() => window.jeu.session.partie.enTrace), 'un tracé attend');
+  // En Construire, aucune annonce ne se montre ; « Agir », dans la barre du bas, n'y est pas non plus : on sort par le bouton de gauche.
+  await t.main.clic('.outils .revenir');
+  await t.bouton('Agir', '.outils');
+  await o.attendre(300);
+  verifier(await page.locator('.geste-alerte').isVisible(), 'l’alerte et son bouton reviennent aussitôt');
   await taper(o, '.geste-alerte');
   verifier(await lire(() => window.jeu.session.partie.etat.simulation.personnes[0].ordres[0]?.cle === 'd:soif/boire/joueur'), 'il va boire');
 
@@ -6367,9 +6506,9 @@ async function etages(vue) {
   verifier(/étage −2/.test(await o.bandeau()) && (await vu()).n === -2, `le pinceau est à cet étage (${await o.bandeau()})`);
   const [dx, dy] = Math.abs(mine.b.x - mine.a.x) > Math.abs(mine.b.y - mine.a.y) ? [0, 1] : [1, 0];
   await o.peindre({ x: puits.x + dx, y: puits.y + dy }, { x: puits.x + dx * 4, y: puits.y + dy * 4 });
-  verifier(/^Galerie, étage −2 : 4/.test(await o.bandeau()), `ce que donnera la galerie (${await o.bandeau()})`);
+  verifier(/\| Galerie, étage −2 : 4/.test(await o.bandeau()), `ce que donnera la galerie (${await o.bandeau()})`);
   await photo('tracer-au-fond');
-  await t.bouton('Valider', '.outils');
+  await t.main.finir();
   await lire(() => window.jeu.session.changerOutil('agir'));
   verifier((await t.etat()).simulation.montagne.projets.some((p) => p.etage === -2), 'la galerie du fond est un chantier');
   verifier(await jusqua(24 * 12, chantiers), 'elle est creusée');
@@ -7586,7 +7725,7 @@ async function prets(vue) {
   await pause();
   await o.autour(d.at, 9);
   await o.attendre(1500);
-  await lire(() => { const { session: s } = window.jeu; s.changerOnglet('jardin'); s.ouvrir(null); s.prendre({ genre: 'exterieur', type: 'moulin_eau', modele: 0 }); });
+  await lire(() => { const { session: s } = window.jeu; s.changerOnglet('jardin'); s.ouvrir(null); s.placer({ genre: 'exterieur', type: 'moulin_eau', modele: 0 }); });
   await o.attendre(600);
   await t.toucher(await o.m(d.at.x - 4, d.at.y - 3));
   await o.attendre(2500);
@@ -7748,9 +7887,9 @@ async function impots(vue) {
   await photo('rachetee');
 
   // La zone commune, au doigt, puis sa place dans la page Maisons.
-  await t.bouton('Terrain', '.outils');
-  await t.bouton('Plus', '.outils');
-  await t.bouton('Zone commune', '.tiroir');
+  await t.main.laCase('zones', 'Zone commune');
+  await photo('zone-commune-liste');
+  await t.main.clic('.fort-k');
   await o.attendre(400);
   // Loin du bord : un doigt qui s'y attarde fait défiler la carte, et une machine lente s'y attarde.
   await o.autour({ x: d.puits.x + 8, y: d.puits.y - 0.5 }, 13);
@@ -7758,7 +7897,7 @@ async function impots(vue) {
   verifier(/Pour tous : .*puits/.test(await o.bandeau()) && /four/.test(await o.bandeau()), `la zone dit ce qu’elle partage (${await o.bandeau()})`);
   await photo('zone-tracee');
   if (o.ordi) await page.keyboard.press('Enter');
-  else await t.bouton('Valider', '.outils');
+  else await t.main.finir();
   await o.attendre(3500);
   verifier((await village()).zones?.length === 1, 'la zone est là');
   await photo('zone-commune');
@@ -8386,7 +8525,7 @@ try {
 } finally {
   await navigateur.close();
   await serveur.close();
-  rmSync(dossier, { recursive: true, force: true });
+  if (!options.dist) rmSync(dossier, { recursive: true, force: true });
 }
 for (const r of remarques) console.warn(`Remarque : ${r}`);
 if (echec) console.error(echec.stack);

@@ -38,7 +38,7 @@ describe('Couper', () => {
     const t = telephone();
     t.murs(RECTANGLE);
     faire(t, 'oui-porte');
-    t.s.prendre(null);
+    t.bati();
     t.s.selection.choisir(null);
     const m = etat(t).maisons[0]!;
     const o = m.ouvertures[0]!;
@@ -79,13 +79,15 @@ it('la copie d’une maison se voit en entier', () => {
   const t = telephone();
   t.murs([[4, 7], [9, 7], [9, 12], [4, 12], [4, 7]]);
   faire(t, 'sans-porte');
-  t.s.prendre(null);
+  t.bati();
   t.s.camera.recadrer({ x0: 3, y0: 6, x1: 10, y1: 13 }, { anime: false });
   t.s.passerEnMaison();
   t.s.selection.choisir({ genre: 'maison', maisonId: etat(t).maisons[0]!.id });
   faire(t, 'dupliquer');
-  expect(etat(t).maisons).toHaveLength(2);
+  expect([etat(t).maisons.length, t.s.guides.apercu!.maisons.length]).toEqual([1, 2]);
   for (let i = 0; i < 60; i++) t.s.camera.avancer(0.05);
+  faire(t, 'batir');
+  expect(etat(t).maisons).toHaveLength(2);
   const b = t.s.boiteDe(t.s.selection.cible)!;
   const [p, q, z] = [t.px(b.x0, b.y0), t.px(b.x1, b.y1), t.s.camera.zone];
   expect([p.x >= z.x0, p.y >= z.y0, q.x <= z.x1, q.y <= z.y1]).toEqual([true, true, true, true]);

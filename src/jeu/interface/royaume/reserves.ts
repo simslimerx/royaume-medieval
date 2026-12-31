@@ -71,7 +71,7 @@ export function creerReserves(o: Outils, page: () => VueRoyaume | null, entrepot
         const conseil = p.conseil?.deja ? `Il y a de la place : ${p.conseil.nom.toLowerCase()}` : majuscule(p.phrase.replace(/\.$/, '').split(/[\u00a0 ]: /)[1] ?? '');
         // Rien où la mettre encore : on pose d'abord le bon rangement, un meuble ou un abri.
         const neuf = p.conseil && !p.conseil.deja ? p.conseil : null;
-        const aPoser = neuf && o.mener ? std.bouton({ texte: 'Poser', cle, dit: `Poser : ${neuf.nom.toLowerCase()}`, faire: () => o.mener!(Object.hasOwn(MEUBLES, neuf.type) ? 'ranger' : 'abris') }) : null;
+        const aPoser = neuf && o.mener ? std.bouton({ texte: 'Poser', cle, dit: `Poser : ${neuf.nom.toLowerCase()}`, faire: () => o.mener!(Object.hasOwn(MEUBLES, neuf.type) ? 'ranger' : 'abris', undefined, neuf.type) }) : null;
         return std.ligne({ dessin: o.dessinRes('perd', p.ressource), titre: `${p.nom} : encore ${pire.garde}`, ...(conseil && { sous: { court: conseil, entier: p.phrase } }), mal: true, boutons: [aPoser ?? ranger(v, cle) ?? std.voir(cle, p.nom, p.ou)] });
       }),
       ...(pleins.length ? [std.ligne({ dessin: icone('reserve'), titre: `Plein : ${enListe(noms)}`, sous: pleins.length > 1 ? POSER.plusieurs : POSER.un, mal: true, boutons: [o.mener ? std.bouton({ texte: 'Poser', cle: 'a-faire/plein', dit: 'Poser un rangement de plus', faire: () => o.mener!('abris') }) : null] })] : []),
