@@ -52,6 +52,28 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node src/jeu/banc/essai-${{ matrix.banc }}.mjs
 
+  # Le site installé : hors ligne, mises à jour, et le jeu qui ne démarre pas.
+  site:
+    name: Site ${{ matrix.essai }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        essai: [demarrage, application]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: npm run ${{ matrix.essai }}:essai
+
   vues:
     name: Vue ${{ matrix.vue }}
     runs-on: ubuntu-latest
@@ -61,7 +83,7 @@ jobs:
       # Dix machines au plus par passage : il en reste pour la mise en ligne et pour les autres branches.
       max-parallel: 10
       matrix:
-        vue: [espace, portrait, paysage, ordinateur, village, murs, pendant, glisser, personnage, chantier, ouvertures, longe, lettre, commerce, caravane, familles, emporter, entretien, chercher, batir, etages, alertes, tailles, dispositions, sols, recolte, champ, gens, secours, apparence, carte, cultures, terre, foyer, rangs, soif, elevage, troupeaux, chasse, collets, meteo, ateliers, atelier, reserve, entrepots, mafamille, installer, impots, marche, prets, cartes, barreordi, touches, vitesse, champsdujour, fichemoi, defilantes]
+        vue: [espace, portrait, paysage, ordinateur, village, murs, pendant, glisser, personnage, chantier, ouvertures, longe, lettre, commerce, caravane, familles, emporter, entretien, chercher, batir, rebatir, etages, alertes, tailles, dispositions, sols, recolte, champ, gens, secours, apparence, carte, cultures, terre, foyer, rangs, soif, elevage, troupeaux, chasse, collets, meteo, ateliers, atelier, reserve, entrepots, mafamille, installer, impots, marche, prets, cartes, barreordi, touches, vitesse, champsdujour, fichemoi, defilantes, doigtleve]
     steps:
       - uses: actions/checkout@v7
         with:

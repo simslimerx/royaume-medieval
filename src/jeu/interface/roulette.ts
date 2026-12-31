@@ -95,7 +95,7 @@ const BREFS: Readonly<Record<string, string>> = {
   cases: 'Les cases', ameliorer: 'Améliorer', 'arreter-ameliorer': 'Arrêter', reparer: 'Réparer', 'etat-toit': 'Le toit', trousse: 'La trousse',
   arroser: 'Arroser', changer: 'Changer', cuisiner: 'Cuisiner', cuisinier: 'Cuisinier', plat: 'Plat du jour', ranger: 'Tout ranger',
   priorite: 'Priorité', garnir: 'Du bois', chauffer: 'Se chauffer', maison: 'Ma maison', lit: 'Le lit', conditions: 'Salaire', montrer: 'Un travail', travaux: 'Chaque jour', 'travailler-seul': 'De lui-même', salaire: 'Salaire', renvoyer: 'Renvoyer', prevenir: 'Le prévenir', 'aller-voir': 'Aller le voir', payer: 'Le payer',
-  engager: 'L’engager', avis: 'Un avis', afficher: 'Clouer', devant: 'D’abord', risque: 'Semer', supprimer: 'Enlever', marchand: 'Aller le voir', commerce: 'Échanger', 'sol-reste': 'Sol mêlé', batir: 'Y travailler',
+  engager: 'L’engager', avis: 'Un avis', afficher: 'Clouer', devant: 'D’abord', risque: 'Semer', supprimer: 'Enlever', marchand: 'Échanger', commerce: 'Échanger', 'sol-reste': 'Sol mêlé', batir: 'Y travailler',
 };
 /** Les mêmes, pour une femme. */
 const BREFS_ELLE: Readonly<Record<string, string>> = { prevenir: 'La prévenir', 'aller-voir': 'Aller la voir', payer: 'La payer', 'travailler-seul': 'D’elle-même' };
@@ -133,7 +133,7 @@ export const LARGEUR = 236;
 /** Une liste où l'on choisit : un peu plus large, chaque chose tient sur deux lignes. */
 const LARGEUR_CHOIX = 264;
 /** Une fenêtre qui défile ne prend pas plus que cette part de l'écran (`royaume/GUIDE.md`). Un téléphone couché fait exception : la moitié d'un écran si bas ne montrerait que deux lignes ; elle prend alors ce que laissent les barres. */
-const PART = 0.49;
+export const PART = 0.49;
 /** « P printemps, É été, A automne », sous le titre (px). */
 const HAUT_LEGENDE = 27;
 /** Ce que le nom d'une action laisse à l'image, aux marges et au bord ; ce que prennent le chevron, les saisons, une grande image ; ce que laisse le titre, avec un bouton à sa droite ou sans. */

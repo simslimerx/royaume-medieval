@@ -1,5 +1,6 @@
 import type { Climat, Lieu, Sauvage } from '../../carte/contrat';
 import { type PlanMaison, estEnMurs } from '../../modele/plan';
+import type { JeuneArbre } from '../../donnees/croissance';
 import type { Couche, Vec } from '../../rendu/contrat';
 import { type Boite, boite, tourner } from '../../rendu/formes';
 import type { PortailPlace } from '../../modele/portails';
@@ -65,7 +66,7 @@ export const cleOuvrage = (o: Ouvrage | undefined): string => (o ? `|A${o.atelie
 export type Sujet =
   | { genre: 'sol'; largeur: number; hauteur: number; graine: number; ilots?: Ilot[] }
   | { genre: 'meuble'; type: string; modele: number; graine: number; angle: number; l?: number; h?: number; teinte?: string; decroche?: boolean; /** Foyer éteint : bûches prêtes, ou cendres seules. */ feu?: 'garni' | 'vide'; /** Réserve plus ou moins pleine, 0..1. */ plein?: number; /** Quantité de chaque sorte, barres ou pierres fines. */ stock?: Stocke; /** Outils pendus au râtelier. */ outils?: readonly OutilRange[]; /** Palier suivant qui monte. */ travaux?: Travaux }
-  | { genre: 'exterieur'; type: string; modele: number; graine: number; angle: number; echelle: number; heure?: number; decroche?: boolean; /** Épouvantail renversé. */ couche?: boolean; /** Réserve plus ou moins pleine, 0..1. */ plein?: number; /** Fumoir en service. */ fume?: boolean; /** Meule, four, puits de fortune, ou rangement que l'on bâtit. */ ouvrage?: Ouvrage; /** Quantité de chaque sorte, minerai ou charbon. */ stock?: Stocke; /** Feuilles clouées sur un babillard. */ feuilles?: readonly FeuilletAffiche[]; climat?: Climat }
+  | { genre: 'exterieur'; type: string; modele: number; graine: number; angle: number; echelle: number; heure?: number; decroche?: boolean; /** Épouvantail renversé. */ couche?: boolean; /** Réserve plus ou moins pleine, 0..1. */ plein?: number; /** Fumoir en service. */ fume?: boolean; /** Meule, four, puits de fortune, ou rangement que l'on bâtit. */ ouvrage?: Ouvrage; /** Quantité de chaque sorte, minerai ou charbon. */ stock?: Stocke; /** Arbre qui grandit encore. */ jeune?: JeuneArbre; /** Feuilles clouées sur un babillard. */ feuilles?: readonly FeuilletAffiche[]; climat?: Climat }
   | { genre: 'trace'; type: string; modele: number; graine: number; ferme: boolean; trace: Vec[]; climat?: Climat;
       /** Clôture percée, avec ses poteaux mais sans battants. */ portails?: { ou: number; largeur: number; modele: number }[]; usure?: number; /** Bouts couchés, dans le repère du tracé. */ couche?: { a: Vec; b: Vec }[] }
   /** Pont d'un chemin peint. `origine` : sa place dans le monde, pour que son sol prolonge exactement celui du chemin. */
@@ -144,7 +145,7 @@ export function poseMeuble(p: PlaceMeuble, feu?: 'garni' | 'vide', garde?: Garde
 const SELON_HEURE: ReadonlySet<string> = new Set(['horloge_publique']);
 export const CRANS_HEURE = 12;
 
-export function poseExterieur(e: ExterieurPose, heure = 12, decroche = false, plein?: number, feuilles?: readonly FeuilletAffiche[], couche = false, ouvrage?: Ouvrage, stock?: Stocke): Pose {
+export function poseExterieur(e: ExterieurPose, heure = 12, decroche = false, plein?: number, feuilles?: readonly FeuilletAffiche[], couche = false, ouvrage?: Ouvrage, stock?: Stocke, jeune?: JeuneArbre): Pose {
   // Ce qui pend au fumoir fume.
   const fume = e.type === 'fumoir' && !!plein;
   const h = SELON_HEURE.has(e.type) ? Math.floor(heure * CRANS_HEURE) / CRANS_HEURE : undefined;
@@ -153,9 +154,9 @@ export function poseExterieur(e: ExterieurPose, heure = 12, decroche = false, pl
   // Le texte d'une pancarte n'entre pas dans la clé : il ne se lit que dans sa bulle, écrire ne repeint donc rien.
   const cleSansAngle = `e|${e.type}|${e.modele}|${e.graine}|${echelle}${decroche ? '|terre' : ''}${couche ? '|couche' : ''}`;
   const cle = `${cleSansAngle}|${angle.toFixed(4)}${h === undefined ? '' : `|${h.toFixed(2)}`}`;
-  const suite = `${plein === undefined ? '' : `|p${plein}`}${feuilles?.length ? `|${feuilles.map((f) => `${f.id}${f.permanent ? 'p' : ''}${f.presse ? '!' : ''}`).join()}` : ''}${cleOuvrage(ouvrage)}${cleStock(stock)}`;
+  const suite = `${plein === undefined ? '' : `|p${plein}`}${feuilles?.length ? `|${feuilles.map((f) => `${f.id}${f.permanent ? 'p' : ''}${f.presse ? '!' : ''}`).join()}` : ''}${cleOuvrage(ouvrage)}${cleStock(stock)}${jeune ? `|j${jeune.taille}|${m3(jeune.couronne)}${jeune.sansFruits ? '|sec' : ''}` : ''}`;
   // Se remplir ou recevoir une feuille n'est pas un geste du joueur : l'ancienne image reste là, sans brouillon, jusqu'à la neuve.
-  return { id: `e:${e.id}`, cle: cle + suite, ...((plein !== undefined || feuilles || ouvrage) && { fixe: cle }), cleSansAngle, suitHeure: h !== undefined, sujet: { genre: 'exterieur', type: e.type, modele: e.modele, graine: e.graine, angle, echelle, heure: h, ...(decroche && { decroche }), ...(couche && { couche }), ...(plein !== undefined && { plein }), ...(fume && { fume }), ...(ouvrage && { ouvrage }), ...(stock && { stock }), ...(feuilles?.length && { feuilles }) }, x: e.x, y: e.y, angle: e.angle };
+  return { id: `e:${e.id}`, cle: cle + suite, ...((plein !== undefined || feuilles || ouvrage || jeune) && { fixe: cle }), cleSansAngle, suitHeure: h !== undefined, sujet: { genre: 'exterieur', type: e.type, modele: e.modele, graine: e.graine, angle, echelle, heure: h, ...(decroche && { decroche }), ...(couche && { couche }), ...(plein !== undefined && { plein }), ...(fume && { fume }), ...(ouvrage && { ouvrage }), ...(stock && { stock }), ...(feuilles?.length && { feuilles }), ...(jeune && { jeune }) }, x: e.x, y: e.y, angle: e.angle };
 }
 
 /** L'avancement n'entre pas dans `fixe` : le travail qui avance n'est pas un geste du joueur. */

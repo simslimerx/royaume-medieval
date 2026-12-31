@@ -56,6 +56,10 @@ export interface OuvrageEnFile {
   readonly voulu?: number;
   /** Mis de côté parce qu'il attend depuis trop longtemps, et non parce qu'on lui prépare un composant. */
   readonly ancien?: true;
+  /** Pas où l'on a commencé à lui mettre de côté parce qu'il attendait : `GARDE_EN_TOUT` jours au plus. Reste une fois tout rendu : les autres passent alors avant lui. */
+  readonly tenu?: number;
+  /** On lui avait mis de côté, il n'avançait pas, on a tout rendu : le peu qu'il y avait alors, et depuis, de chaque matière qui lui manque. On ne lui remet de côté que lorsqu'il en arrive. */
+  readonly manquait?: Contenu;
 }
 export interface EtatFours {
   readonly fournees: readonly Fournee[];
@@ -63,6 +67,8 @@ export interface EtatFours {
   readonly arretes?: readonly string[];
   /** Ce qui attend, atelier par atelier, dans l'ordre. Absente : rien. À part des fournées : chaque atelier n'en a jamais qu'une. */
   readonly file?: readonly OuvrageEnFile[];
+  /** Pas où chaque matière a été rendue faute d'avancer : pendant `ANCIEN` jours, on ne la remet de côté pour personne sans que le joueur le demande. */
+  readonly rendus?: Contenu;
   /** Pierres et minerais bruts à dégrossir à terre : combien garder de chaque pierre finie, et heures faites sur la prochaine. */
   readonly tri?: { readonly voulus: Contenu; readonly fait: number };
 }
@@ -73,6 +79,8 @@ const estNombre = (v: unknown): v is number => typeof v === 'number' && Number.i
 const positif = (v: unknown): number => (estNombre(v) ? v : 0);
 const texte = (v: unknown): v is string => typeof v === 'string' && v !== '';
 const contenu = (v: unknown): Contenu => (estObjet(v) ? (Object.fromEntries(Object.entries(v).filter(([r, q]) => Object.hasOwn(RESSOURCES, r) && positif(q) > 0)) as Partial<Record<IdRessource, number>>) : {});
+/** Les mêmes, zéros compris : « il n'y en avait plus du tout ». */
+const quantites = (v: Brut): Contenu => Object.fromEntries(Object.entries(v).filter(([r, q]) => Object.hasOwn(RESSOURCES, r) && estNombre(q))) as Partial<Record<IdRessource, number>>;
 
 /** Relit une sauvegarde. Ce qui est illisible est laissé, jamais d'erreur. */
 export function relireFours(v: unknown): EtatFours | undefined {
@@ -82,7 +90,7 @@ export function relireFours(v: unknown): EtatFours | undefined {
   const file = (Array.isArray(v['file']) ? v['file'] : []).flatMap((b): OuvrageEnFile[] => {
     if (!estObjet(b) || !texte(b['id']) || vues.has(b['id']) || !texte(b['objetId']) || !texte(b['recette']) || positif(b['combien']) < 1) return [];
     vues.add(b['id']);
-    return [{ id: b['id'], objetId: b['objetId'], recette: b['recette'], combien: Math.floor(positif(b['combien'])), ...(texte(b['pour']) && { pour: b['pour'] }), ...(texte(b['afin']) && { afin: b['afin'] }), ...(estNombre(b['voulu']) && { voulu: b['voulu'] }), ...((c) => Object.keys(c).length > 0 && { acquis: c, ...(estNombre(b['depuis']) && { depuis: b['depuis'] }), ...(b['ancien'] === true && { ancien: true as const }) })(contenu(b['acquis'])) }];
+    return [{ id: b['id'], objetId: b['objetId'], recette: b['recette'], combien: Math.floor(positif(b['combien'])), ...(texte(b['pour']) && { pour: b['pour'] }), ...(texte(b['afin']) && { afin: b['afin'] }), ...(estNombre(b['voulu']) && { voulu: b['voulu'] }), ...(estNombre(b['tenu']) && { tenu: b['tenu'] }), ...((c) => Object.keys(c).length > 0 && { acquis: c, ...(estNombre(b['depuis']) && { depuis: b['depuis'] }), ...(b['ancien'] === true && { ancien: true as const }) })(contenu(b['acquis'])), ...(estObjet(b['manquait']) && { manquait: quantites(b['manquait']) }) }];
   });
   const arretees = Array.isArray(arretes) ? [...new Set(arretes.filter(texte))] : [];
   return {
@@ -96,6 +104,7 @@ export function relireFours(v: unknown): EtatFours | undefined {
       }];
     }),
     ...(arretees.length && { arretes: arretees }), ...(file.length && { file }),
+    ...((c) => Object.keys(c).length > 0 && { rendus: c })(contenu(v['rendus'])),
     ...(estObjet(tri) && { tri: { voulus: contenu(tri['voulus']), fait: positif(tri['fait']) } }),
   };
 }

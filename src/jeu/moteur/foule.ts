@@ -56,6 +56,8 @@ export interface Figure {
   angle: number;
   /** Demi-côté (m) du carré, tourné avec elle, où tient tout ce qu'elle peint. */
   demi: number;
+  /** Longueur (m) de ce qui s'étire, une corde. Son image d'avant, montrée faute de temps, est alors mise à cette longueur : ses deux bouts restent en place. */
+  long?: number;
   /** Cases par côté ; à défaut, assez pour rester nette. */
   cases?: number;
   /** Tout ce qui change son image, sauf sa direction. */
@@ -83,6 +85,8 @@ interface Attitude {
   cle: number;
   /** Ce qu'elle peint vraiment de sa case, de -1 à 1 : le reste est vide, et le poser pour rien coûterait trois fois plus que la personne. */
   utile: Boite;
+  /** D'une figure : son demi-côté, ses cases par côté et sa longueur quand on l'a peinte. */
+  de?: { demi: number; n: number; long?: number };
 }
 interface Vu {
   id: string;
@@ -273,7 +277,7 @@ export class Foule {
         this.anime = true;
         continue;
       }
-      vus.push({ id: q.id, x: q.x, y: q.y, angle: q.angle - attitude.angle, attitude, k: 1, chute: 0, aura: null, interieur: false, couvert: 0, point: 0, zone: boite, direct: !!q.ombre, derriere: false, ombre: 0, couche: false, hauts: q.hauts, figure: { demi: q.demi, n: casesDe(q), ...(q.ombre && { ombre: [q.ombre[0] * ras, q.ombre[1] * ras] as const }) } });
+      vus.push({ id: q.id, x: q.x, y: q.y, angle: q.angle - attitude.angle, attitude, k: 1, chute: 0, aura: null, interieur: false, couvert: 0, point: 0, zone: boite, direct: !!q.ombre, derriere: false, ombre: 0, couche: false, hauts: q.hauts, figure: { demi: attitude.de!.demi * (q.long && attitude.de!.long ? q.long / attitude.de!.long : 1), n: attitude.de!.n, ...(q.ombre && { ombre: [q.ombre[0] * ras, q.ombre[1] * ras] as const }) } });
       empreinte += `${q.id}:${attitude.case};`;
       const avant = avants.get(q.id);
       if (avant && Math.hypot(avant.x - q.x, avant.y - q.y) * echelle > 0.05) this.marche = true;
@@ -413,7 +417,7 @@ export class Foule {
       }
       serie = this.series.get(nom);
       if (!serie) this.series.set(nom, (serie = new Map()));
-      a = { case: cases[0]!, suite: cases.slice(1), nom, angle: (direction * TOUR) / DIRECTIONS, vu: this.image, serie, cle: direction, utile: TOUTE };
+      a = { case: cases[0]!, suite: cases.slice(1), nom, angle: (direction * TOUR) / DIRECTIONS, vu: this.image, serie, cle: direction, utile: TOUTE, de: { demi: q.demi, n, long: q.long } };
       serie.set(direction, a);
       const utile = this.taille - 2 * BORD;
       const cote = n * utile + 2 * BORD;

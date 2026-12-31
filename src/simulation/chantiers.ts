@@ -9,6 +9,7 @@ import { TAUX_DEMOLITION } from '../donnees/recettes';
 import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu, ExterieurPose, MeublePose, TracePose } from '../jeu/contrat';
 import { type PlanMaison, contoursMonde, pieceSous, poseMonde, tailleMeuble } from '../modele';
+import { instantDe } from '../modele/croissance';
 import { estHalle } from '../modele/halles';
 import { placerOuvertures, segmentsMur } from '../modele/plan';
 import { centreDeGravite, versMonde } from '../modele/geometrie';
@@ -378,6 +379,8 @@ export function rendre(m: Monde, materiaux: Contenu, part: number, x: number, y:
   }
 }
 /** Un arbre ou des fleurs arrachés ne rendent rien. */
+const faitDArbre = (f: Fait): boolean => f.genre === 'exterieur' && ficheExterieur(f.type)?.categorie === 'arbre';
+const estArbre = (x: Objet): boolean => x.genre === 'exterieur' && ficheExterieur(x.o.type)?.categorie === 'arbre';
 const VEGETAL: ReadonlySet<string> = new Set(['arbre', 'vegetation', 'fleurs']);
 
 /** Arrête un chantier : ce qu'on y avait apporté revient entier, l'étape n'étant pas finie ; seul le travail est perdu. */
@@ -434,7 +437,7 @@ export function inscrireBati(m: Monde, l: { maison: PlanMaison; meubles: EtatJeu
 /** Le délai pour changer d'avis est-il passé ? Regardé à l'heure juste seulement : le découpage du temps n'y change rien. */
 export const tropTard = (m: Monde, depuis: number): boolean => m.sim.pas % 60 === 0 && m.sim.pas - depuis >= DELAI_DEMOLITION * 60;
 /** Quelque chose attend-il d'être démoli ? À revoir toutes les heures (`temps.ts`). */
-export const enSuspens = (m: Monde): boolean => batisEnTrop([m.sim.batis, m.sim.faits], () => !!m.sim.batis?.some((b) => b.enTrop !== undefined) || !!m.sim.faits?.some((f) => f.enTrop !== undefined)) || m.sim.chantiers.some((c) => c.absent !== undefined);
+export const enSuspens = (m: Monde): boolean => batisEnTrop([m.sim.batis, m.sim.faits], () => !!m.sim.batis?.some((b) => b.enTrop !== undefined) || !!m.sim.faits?.some((f) => f.enTrop !== undefined && !faitDArbre(f))) || m.sim.chantiers.some((c) => c.absent !== undefined);
 const batisEnTrop = memoire<boolean>();
 
 /**
@@ -837,6 +840,12 @@ function accorderObjets(m: Monde, demolir: boolean): void {
       faits.push(f);
       continue;
     }
+    // Arraché à la main, un arbre ne rend rien, et l'on se souvient de lui : « Annuler » rend le même, avec son âge, et non une pousse. Jusqu'à la prochaine ouverture (`oublierLesDisparus`).
+    if (faitDArbre(f) && !enleves.has(f.id)) {
+      faits.push(f.enTrop === undefined ? { ...f, enTrop: m.sim.pas } : f);
+      change ||= f.enTrop === undefined;
+      continue;
+    }
     const vegetal = f.genre === 'exterieur' && VEGETAL.has(ficheExterieur(f.type)?.categorie ?? '');
     const b = !vegetal && !enleves.has(f.id) && auTarif(besoinObjet(f.genre, f.type, f.mesure ?? 1), f.type, f.tarif);
     if (b && !(f.enTrop !== undefined && tropTard(m, f.enTrop))) {
@@ -929,7 +938,8 @@ function acheverEtape(m: Monde, c: Chantier, b: Besoin): void {
     return remplacer(m.sim.chantiers, { ...c, etape: 'pose', fait: 0, apporte: {} });
   } else {
     const range = m.sim.ranges?.find((r) => r.id === c.id);
-    const f: Fait = { ...enregistrer(m.etat, x, qualite), ...(c.tarif && { tarif: c.tarif }) };
+    // Un arbre mis en terre aujourd'hui : il part de la pousse (`src/modele/croissance.ts`).
+    const f: Fait = { ...enregistrer(m.etat, x, qualite), ...(c.tarif && { tarif: c.tarif }), ...(estArbre(x) && { plante: instantDe(m.etat) }) };
     m.sim.faits = [...m.sim.faits!, range ? { ...faitDuRange(range, f), sorti: sortiDe(range) } : m.sim.caravane?.lits.includes(c.id) ? { ...f, qualite: 1, offert: true as const } : f];
     if (range) m.sim.ranges = m.sim.ranges!.filter((r) => r !== range);
   }

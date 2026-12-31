@@ -150,5 +150,8 @@ describe('les moulins', () => {
     expect(S.lancerFournee(l.e, { objetId: id, recette: 'farine_vent' }).ok).toBe(true);
     const plante: EtatJeu = { ...l.e, exterieurs: [...l.e.exterieurs, { id: 'arbre-essai', type: 'chene', modele: 0, graine: 1, x: p.x - 12, y: p.y, angle: 0 }] };
     expect(refus(S.lancerFournee(plante, { objetId: id, recette: 'farine_vent' }))).toMatch(/Un arbre prend le vent/);
+    // Planté hier, il est encore trop bas ; à sa troisième taille, il prend le vent.
+    const depuis = (jours: number): EtatJeu => avecSim({ ...plante, horloge: { ...plante.horloge, jour: 200 } }, { faits: [...plante.simulation!.faits!, { id: 'arbre-essai', genre: 'exterieur', type: 'chene', x: p.x - 12, y: p.y, qualite: 1, plante: (200 - jours) * 1440 }] });
+    expect([1, 60, 100].map((j) => S.lancerFournee(depuis(j), { objetId: id, recette: 'farine_vent' }).ok)).toEqual([true, true, false]);
   });
 });

@@ -48,13 +48,13 @@ export interface But {
   /** −2 à −5, sous la montagne. Absent : à la surface, ou à −1. */
   etage?: number;
 }
-/** Pourquoi il n'y a pas de chemin. */
+/** Pourquoi il n'y a pas de chemin. Fermé, un endroit se dit partout pareil : « enfermé », puis ce qu'il faut ouvrir (`direFerme`, `RAISONS_PROMENADE`). */
 export type Motif = 'eau' | 'barree' | 'murs' | 'cloture' | 'enferme' | 'place' | 'loin' | 'gue' | 'brume';
 export const PHRASES_MOTIF: Readonly<Record<Motif, string>> = {
   eau: 'Aucun chemin : l’eau ou la montagne barre le passage. Il faudrait un pont.',
   barree: 'Aucun chemin : la porte est barrée.',
-  murs: 'Aucun chemin : des murs sans porte ferment cet endroit.',
-  cloture: 'Aucun chemin : une clôture ferme cet endroit. Pose-y un portail.',
+  murs: 'Aucun chemin : cet endroit est enfermé. Perce une porte.',
+  cloture: 'Aucun chemin : cet endroit est enfermé. Pose un portail dans la clôture.',
   enferme: 'Aucun chemin pour sortir : il faut une porte ou un passage.',
   place: 'Aucun chemin : il n’y a pas la place de s’y tenir. Dégage un côté, ou déplace-le.',
   loin: 'Aucun chemin : c’est trop loin à pied.',

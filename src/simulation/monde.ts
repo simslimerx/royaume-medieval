@@ -98,8 +98,8 @@ export function fermer(m: Monde): EtatJeu {
 }
 /** Ce qui est bâti a changé : l'état de travail le sait aussitôt, car les règles de passage et d'abri le lisent. */
 export function publier(m: Monde): void {
-  const { faits, batis } = m.sim;
-  m.etat = { ...m.etat, simulation: { ...m.etat.simulation!, ...(faits && { faits }), ...(batis && { batis }) } };
+  const { faits, batis, jeunes } = m.sim;
+  m.etat = { ...m.etat, simulation: { ...m.etat.simulation!, ...(faits && { faits }), ...(batis && { batis }), ...(jeunes && { jeunes }) } };
 }
 
 export const grille = (m: Monde): Grille => grilleDe(m.etat, m.labours);

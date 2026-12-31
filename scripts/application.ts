@@ -1,5 +1,6 @@
 import { execSync } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { type Plugin } from 'vite';
 
 /**
@@ -35,6 +36,7 @@ const HORS_CACHE = /masque|apple/;
 export function application(): Plugin[] {
   const version = `${new Date().toISOString().slice(0, 19)}Z ${numeroVersion()}`;
   let dossierPublic = '';
+  const tailles: Record<string, number> = {};
   return [
     {
       name: 'royaume-application-script',
@@ -70,11 +72,24 @@ export function application(): Plugin[] {
             .filter((f) => f.isFile())
             .map((f) => `${f.parentPath}/${f.name}`.slice(dossierPublic.length + 1).replaceAll('\\', '/'));
           const fichiers = [...Object.keys(bundle), ...publics].filter((f) => !f.endsWith('.map') && !HORS_CACHE.test(f)).sort();
+          // Le service worker refuse un fichier vide ou tronqué. Les pages HTML peuvent encore changer après nous.
+          for (const f of fichiers.filter((x) => !x.endsWith('.html'))) {
+            const b = bundle[f];
+            tailles[f] = !b ? statSync(join(dossierPublic, f)).size : Buffer.byteLength(b.type === 'chunk' ? b.code : b.source);
+          }
           const source = readFileSync(new URL('../src/application/service-worker.js', import.meta.url), 'utf8')
+            .replace('{ __TAILLES__: 0 }', () => JSON.stringify(tailles))
             .replace("'__VERSION__'", () => JSON.stringify(version))
             .replace("['__FICHIERS__']", () => JSON.stringify(fichiers));
           this.emitFile({ type: 'asset', fileName: 'sw.js', source });
         },
+      },
+      // Une taille fausse empêcherait toute mise à jour sur les téléphones : on ne construit pas un tel site.
+      writeBundle({ dir }) {
+        for (const [f, n] of Object.entries(tailles)) {
+          const vrai = statSync(join(dir!, f)).size;
+          if (vrai !== n) throw new Error(`${f} : ${vrai} octets écrits, ${n} annoncés au service worker.`);
+        }
       },
     },
   ];

@@ -1,3 +1,4 @@
+import { ficheExterieur } from '../donnees/exterieur';
 import type { EtatJeu } from '../jeu/contrat';
 import { parIdentifiant } from '../modele/index-spatial';
 import type { ArbreEntame, Simulation, Tache } from './contrat';
@@ -27,12 +28,13 @@ const sans = (sim: Pick<Simulation, 'entames'>, id: string): readonly ArbreEntam
 export const boisAVenir = (sim: Pick<Simulation, 'entames'>, t: Vise & Pick<Tache, 'genre' | 'produit'>): number =>
   quantite(t.produit, 'bois') - (t.genre === 'abattre' ? entameDe(sim, t)?.donne ?? 0 : 0);
 
-/** Le travail en est à `fait` heures : retient ce que l'arbre a donné, et rend les bûches à poser maintenant. */
-export function donnerSonBois(sim: Simulation, t: Tache, fait: number): number {
+/** Le travail en est à `fait` heures : retient ce que l'arbre a donné, et rend les bûches à poser maintenant. `jeune` : l'instant présent, si l'arbre grandissait encore. */
+export function donnerSonBois(sim: Simulation, t: Tache, fait: number, jeune?: number): number {
   const id = (t.sauvageId ?? t.exterieurId)!;
+  const tombe = entameDe(sim, t)?.tombe ?? jeune;
   const [bois, deja] = [quantite(t.produit, 'bois'), entameDe(sim, t)?.donne ?? 0];
   const donne = boisDonne(bois, fait / t.heures);
-  if (donne > deja) sim.entames = [...sans(sim, id), { id, heures: t.heures, fait, bois, donne }];
+  if (donne > deja) sim.entames = [...sans(sim, id), { id, heures: t.heures, fait, bois, donne, ...(tombe !== undefined && { tombe }) }];
   return Math.max(0, donne - deja);
 }
 /** On arrête : l'arbre déjà tombé reste couché là, et garde l'ouvrage fait. Encore debout, il se remet comme avant. */
@@ -62,10 +64,12 @@ export function arreterLesDisparus(m: Monde): void {
 /** À l'ouverture d'une partie, plus rien ne s'annule : on oublie les arbres plantés qui ne sont plus là. Un arbre sauvage garde un identifiant « s:… ». */
 export function oublierLesDisparus(etat: EtatJeu): EtatJeu {
   const { simulation } = etat;
-  if (!simulation?.entames) return etat;
+  if (!simulation) return etat;
   const la = parIdentifiant(etat.exterieurs);
-  const entames = simulation.entames.filter((x) => x.id.startsWith('s:') || la.has(x.id));
-  if (entames.length === simulation.entames.length) return etat;
+  // Les seuls faits gardés sans leur objet qui ne s'effacent pas d'eux-mêmes : ceux des arbres arrachés (`accorderObjets`).
+  const faits = simulation.faits?.filter((f) => f.enTrop === undefined || la.has(f.id) || ficheExterieur(f.type)?.categorie !== 'arbre');
+  const entames = simulation.entames?.filter((x) => x.id.startsWith('s:') || la.has(x.id));
+  if (entames?.length === simulation.entames?.length && faits?.length === simulation.faits?.length) return etat;
   const { entames: _avant, ...reste } = simulation;
-  return { ...etat, simulation: entames.length ? { ...reste, entames } : reste };
+  return { ...etat, simulation: { ...reste, ...(faits && { faits }), ...(entames?.length && { entames }) } };
 }

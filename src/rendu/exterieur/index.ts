@@ -1,4 +1,5 @@
 import { EXTERIEUR, ficheExterieur } from '../../donnees/exterieur';
+import type { JeuneArbre } from '../../donnees/croissance';
 import { ficheMobilier } from '../../donnees/mobilier';
 import { hacher } from '../alea';
 import type { EtatAtelier } from '../mobilier/ateliers';
@@ -17,6 +18,7 @@ import { coquelicots, lavande, marguerites, roses, tournesols, tulipes } from '.
 import { bacFleurs, potager } from './potager';
 import { type OptionsNeige, enneiger } from './neige';
 import { pin } from './pin';
+import { ficheJeune, tuteur } from './jeunes';
 import { LEGERES, type PalierUsure, creerClotureCouchee, creerEpouvantailCouche, palierUsure, vieillir } from './abimes';
 import { type Fourniture, type MorceauBati, type Plage, bandeAutour, cran, decoupe, faites, fournir, longueur, manques, tendre, unir } from './au-metre';
 import { type PortailADessiner, coteePoteau, creerArche, creerPoteaux, entre, peindrePoteau, percer } from './portails';
@@ -103,7 +105,7 @@ export function creerExterieur(
   x: number,
   y: number,
   angle: number,
-  options: { graine?: number; modele?: number; echelle?: number; teinte?: string; texte?: string; decroche?: boolean; plein?: number; feu?: 'garni' | 'vide'; fume?: boolean; atelier?: EtatAtelier; avance?: number; contenu?: string; stock?: Readonly<Record<string, number>>; feuilles?: number | readonly FeuilletAffiche[]; /** Fougère, herbes hautes, roseaux : part fauchée, 0..1 (`fauchee` de la simulation). Sans effet ailleurs. */ fauchee?: number; /** Épouvantail renversé par la tempête (`degats`). Sans effet ailleurs. */ couche?: boolean } = {},
+  options: { graine?: number; modele?: number; echelle?: number; teinte?: string; texte?: string; decroche?: boolean; plein?: number; feu?: 'garni' | 'vide'; fume?: boolean; atelier?: EtatAtelier; avance?: number; contenu?: string; stock?: Readonly<Record<string, number>>; feuilles?: number | readonly FeuilletAffiche[]; /** Fougère, herbes hautes, roseaux : part fauchée, 0..1 (`fauchee` de la simulation). Sans effet ailleurs. */ fauchee?: number; /** Épouvantail renversé par la tempête (`degats`). Sans effet ailleurs. */ couche?: boolean; /** Arbre qui grandit encore. */ jeune?: JeuneArbre } = {},
 ): ObjetScene[] {
   if (options.couche && type === 'epouvantail') {
     const graine = options.graine ?? Math.floor(hacher(x, y, 17) * 100000);
@@ -114,6 +116,12 @@ export function creerExterieur(
   if (!fiche || fiche.mode !== 'pose') throw new Error(`Objet d'extérieur à poser inconnu : ${type}`);
   const graine = options.graine ?? Math.floor(hacher(x, y, 17) * 100000);
   const modele = choisirModele(options.modele, graine, fiche.modeles.length);
+  if (options.jeune && fiche.categorie === 'arbre') {
+    const petite = ficheJeune(fiche, options.jeune);
+    const e = Math.max(petite.rayon * 1.5, 0.7) + 0.3;
+    const dessin = [...POSES[type as Ids<'pose'>]({ fiche: petite, graine, modele, teinte: options.teinte, jeune: options.jeune }), ...tuteur(options.jeune, graine, petite.rayon)];
+    return sousLaNeige(type, dessin, { boite: { x0: -e, y0: -e, x1: e, y1: e }, graine }).map((o) => placer(o, x, y, angle, options.echelle ?? 1));
+  }
   const r = Math.max(fiche.rayon * 1.5, fiche.portee ?? 0) + (fiche.portee ? fiche.rayon * 1.6 : 0.3);
   const objets = POSES[type as Ids<'pose'>]({ fiche, graine, modele, teinte: options.teinte, ...(options.fauchee && { fauchee: options.fauchee }) });
   return sousLaNeige(type, objets, { boite: { x0: -r, y0: -r, x1: r, y1: r }, graine }).map((o) => placer(o, x, y, angle, options.echelle ?? 1));
