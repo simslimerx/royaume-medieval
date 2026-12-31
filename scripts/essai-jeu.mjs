@@ -268,6 +268,14 @@ function telephone(page, cdp) {
       await envoyer('touchEnd', []);
       await attendre(360);
     },
+    /** Le doigt reste posé, puis se lève ; à la souris, un clic droit. */
+    async tenir(p) {
+      if (t.souris) { await page.mouse.click(p.x, p.y, { button: 'right' }); return attendre(300); }
+      await envoyer('touchStart', [p]);
+      await attendre(700);
+      await envoyer('touchEnd', []);
+      await attendre(300);
+    },
     /** Agir : la barre roulante de ce qui est là. Au doigt, un appui long ; à la souris, un clic droit. */
     async derouler(p) {
       // Une annonce ou une carte peut passer un instant sur ce point : on attend que le doigt touche la carte. Elle reste ? On appuie quand même, et l'essai dira ce qui couvre.
@@ -5863,6 +5871,12 @@ async function ouvrirAtelier(o, p) {
   await o.page.locator('.atelier').waitFor({ timeout: 5000 }).catch(() => {});
   verifier(await o.page.locator('.atelier').isVisible(), `la fenêtre de l’atelier s’ouvre (${await o.lire(() => window.jeu.session.message?.texte)})`);
 }
+/** La même, au doigt tenu ou au clic droit. */
+async function tenirAtelier(o, { x, y }) {
+  await o.t.tenir(await o.m(x, y));
+  await o.page.locator('.atelier').waitFor({ timeout: 5000 }).catch(() => {});
+  verifier(await o.page.locator('.atelier').isVisible(), 'doigt tenu, la fenêtre de l’atelier s’ouvre');
+}
 /** Un bouton de cette fenêtre, par sa clé : amené sous les yeux, puis touché pour de bon. */
 async function toucherAtelier(o, cle) {
   const b = o.page.locator(`.atelier [data-cle="${cle}"]`);
@@ -6406,30 +6420,30 @@ async function secours(vue) {
   await o.prendreHutte();
   await o.attendre(300);
   await o.autour({ x: o.depart.x + 12, y: o.depart.y + 12 });
-  // L'instant exact où elle entre dans la partie : la copie peut partir aussitôt, et aucune autre ne suivra tant que le temps est arrêté.
-  await lire(() => { const { partie } = window.jeu.session; partie.ecouter(() => { if (!window.posee && partie.etat.exterieurs?.some((e) => e.type === 'hutte_branches')) window.posee = Date.now(); }); });
   await o.poser({ x: o.depart.x + 12, y: o.depart.y + 12 });
   const { huttes } = o;
   verifier((await huttes()) === 1, 'une hutte est posée');
-  // Une copie se garde de temps en temps, quand le jeu tourne sans faute : on attend celle qui suit la hutte.
-  const posee = await lire(() => window.posee);
-  verifier(posee, 'on sait quand elle est posée');
-  const copie = () => lire(() => new Promise((oui) => {
-    const r = indexedDB.open('royaume-medieval', 1);
-    r.onerror = () => oui(0);
-    r.onsuccess = () => {
-      const q = r.result.transaction('sauvegardes').objectStore('sauvegardes');
-      const cles = q.getAllKeys();
-      cles.onsuccess = () => {
-        const cle = cles.result.find((k) => String(k).startsWith('secours/'));
-        if (!cle) { r.result.close(); return oui(0); }
-        const v = q.get(cle);
-        v.onsuccess = () => { r.result.close(); oui(JSON.parse(v.result).date); };
-      };
-    };
-  }));
-  for (let i = 0; i < 30 && (await copie()) < posee; i++) await o.attendre(1000);
-  verifier((await copie()) >= posee, 'une copie de secours est gardée');
+  // Une copie se garde de temps en temps, quand le jeu tourne sans faute : on attend celle qui contient la hutte. Une date ne le dirait pas.
+  const copieAvecHutte = () => lire(async () => {
+    const demander = (q) => new Promise((oui, non) => { q.onsuccess = () => oui(q.result); q.onerror = () => non(q.error); });
+    const base = await demander(indexedDB.open('royaume-medieval', 1));
+    try {
+      const q = base.transaction('sauvegardes').objectStore('sauvegardes');
+      const cle = (await demander(q.getAllKeys())).find((k) => String(k).startsWith('secours/'));
+      if (!cle) return false;
+      const { partie } = JSON.parse(await demander(q.get(cle)));
+      const marque = 'ROYAUME1:';
+      if (!partie.startsWith(marque)) return partie.includes('hutte_branches');
+      const octets = Uint8Array.from(atob(partie.slice(marque.length)), (c) => c.charCodeAt(0));
+      return (await new Response(new Blob([octets]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()).includes('hutte_branches');
+    } finally {
+      base.close();
+    }
+  });
+  // Après une écriture lente, le jeu se repose cinquante fois sa durée.
+  let gardee = false;
+  for (let i = 0; i < 90 && !(gardee = await copieAvecHutte()); i++) await o.attendre(1000);
+  verifier(gardee, 'une copie de secours garde la hutte');
   const casser = () => lire(() => { const { partie } = window.jeu.session; partie.vivre({ ...partie.etat, exterieurs: null }); });
   await casser().catch(() => {});
   await page.waitForSelector('.incident', { timeout: 30000 });
@@ -8287,9 +8301,16 @@ async function marche(vue) {
   const moulin = d.ateliers.poses.moulin_vent;
   await o.autour(moulin, 6);
   await o.attendre(1500);
-  await t.derouler(await o.m(moulin.x, moulin.y));
-  verifier(/Moulin à vent/.test(await t.crans()) && /Le moulin tourne/.test(await t.crans()), `la fiche du moulin (${await t.crans()})`);
+  // Tenir le doigt (ou le clic droit), puis un simple toucher : la même fenêtre, celle d'un atelier.
+  const fiche = async (quoi) => { const x = (await page.locator('.atelier').innerText()).replace(/\s+/g, ' '); verifier(/Moulin à vent/i.test(x) && /Se fait tout seul \d+ h/.test(x), `${quoi}, la fenêtre du moulin (${x.slice(0, 400)})`); };
+  await tenirAtelier(o, moulin);
+  await fiche('doigt tenu');
   await photo('moulin-a-vent');
+  await lire(() => { const { session: s } = window.jeu; s.tiroir = null; s.version++; });
+  await page.locator('.atelier').waitFor({ state: 'hidden', timeout: 5000 });
+  await o.attendre(600);
+  await ouvrirAtelier(o, moulin);
+  await fiche('simple toucher');
   await o.contexte.close();
   // Leurs maisons au bout d'un, quatre et dix ans.
   for (const [an, texte] of Object.entries(d.ans)) {
