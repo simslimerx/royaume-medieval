@@ -12,7 +12,9 @@ import { OUTILS } from './donnees/chantiers';
 import { HEURES_JOURNEE, TRAVAUX } from './donnees/travaux';
 import { coutEn, grilleDe } from './grille';
 import { type Monde, entrees, noter, nouvelId, quantite } from './monde';
-import { poserASol, prendre, stockDe, horsDesFeux } from './stocks';
+import { libreDe, prendreLibre, retenuPour } from './cote';
+import { direMisDeCote } from './fours';
+import { poserASol } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { type Travail, nombreOutils, oterUnOutil, travailDe } from './travaux';
 
@@ -115,8 +117,7 @@ export const annulerCommandeLegende = (etat: EtatJeu, id: string): ResultatTache
 
 // ───────────── Au four ─────────────
 
-const enStock = (m: Monde, r: Parameters<typeof quantite>[1]): number => horsDesFeux(m, r);
-const manque = (m: Monde, r: Recette): string[] => entrees(r.materiaux).flatMap(([x, q]) => { const n = q - enStock(m, x); return n > 1e-6 ? [quantiteEnClair(x, Math.ceil(n - 1e-6))] : []; });
+const manque = (m: Monde, r: Recette): string[] => entrees(r.materiaux).flatMap(([x, q]) => { const n = q - libreDe(m, x); return n > 1e-6 ? [quantiteEnClair(x, Math.ceil(n - 1e-6))] : []; });
 /** Celle qu'on a commencée ; sinon la première qui a sa matière ; sinon la première. */
 function enCours(m: Monde): { c: CommandeLegende; r: Recette } | null {
   const l = (m.sim.legendes?.commandes ?? []).flatMap((c) => { const r = recetteDe(m.etat, c.quoi); return r ? [{ c, r }] : []; });
@@ -132,7 +133,8 @@ export function blocageLegende(m: Monde, sauf?: string): string | null {
   if (!la) return null;
   if (!m.sim.personnes.some((p) => p.statut !== 'libre' && (sauf === undefined || p.id === sauf) && (p.metiers.forgeron ?? 0) >= MAITRE.habilete)) return 'Il faut un maître forgeron.';
   const l = la.c.fait > 0 ? [] : manque(m, la.r);
-  return l.length ? `Il manque ${l.join(', ')} pour cet ouvrage.` : null;
+  const retenu = l.length ? retenuPour(m, la.r.materiaux) : undefined;
+  return retenu ? direMisDeCote(m, retenu) : l.length ? `Il manque ${l.join(', ')} pour cet ouvrage.` : null;
 }
 /** Ajoute des heures. Vrai quand l'ouvrage est fini, ou ne peut plus avancer. */
 export function forgerLegende(m: Monde, heures: number): boolean {
@@ -142,15 +144,7 @@ export function forgerLegende(m: Monde, heures: number): boolean {
   const { c, r } = la;
   if (c.fait <= 0) {
     if (manque(m, r).length) return true;
-    for (const [x, q] of entrees(r.materiaux)) {
-      let reste = q;
-      for (const { id } of [...m.sim.stocks]) {
-        const s = stockDe(m, id);
-        const n = !s || s.genre === 'foyer' ? 0 : Math.min(reste, quantite(s.contenu, x));
-        if (n > 0) [reste] = [reste - n, prendre(m, s!, x, n)];
-      }
-      noter(m, 'utilise', x, q);
-    }
+    for (const [x, q] of entrees(r.materiaux)) { prendreLibre(m, x, q); noter(m, 'utilise', x, q); }
   }
   const fait = c.fait + heures;
   if (fait < r.jours * HEURES_JOURNEE) {
@@ -230,7 +224,8 @@ export interface VueLegendes {
 const offre = (m: Monde, quoi: OuvrageLegende, niveau: number, refus?: string | null): OffreLegende => {
   const r = recetteDe(m.etat, quoi)!;
   const l = manque(m, r);
-  const raison = refus ?? (quoi.genre !== 'four' && !m.sim.legendes!.four?.fini ? 'Il faut d’abord un four à soufflets.' : l.length ? `Il manque ${l.join(', ')}.` : undefined);
+  const retenu = l.length ? retenuPour(m, r.materiaux) : undefined;
+  const raison = refus ?? (quoi.genre !== 'four' && !m.sim.legendes!.four?.fini ? 'Il faut d’abord un four à soufflets.' : retenu ? direMisDeCote(m, retenu) : l.length ? `Il manque ${l.join(', ')}.` : undefined);
   return { quoi, nom: nomDe(m.etat, quoi), niveau, cout: coutRecette(r), possible: !raison, ...(raison && { raison }) };
 };
 /** Tout ce que l'écran doit savoir. Null tant que ce réglage est éteint : n'en montre rien. */

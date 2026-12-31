@@ -1,10 +1,11 @@
 import type { Vec } from '../../rendu/contrat';
 import { ID_JOUEUR, allerA, arreterJoueur, avisJoueur, destination, gens, voyageDuJoueur } from './lectures';
 import type { EtatJeu } from '../contrat';
+import { aSesDebuts } from './recolte';
 import type { Session } from './session';
 
 /**
- * Le personnage du joueur, vu de l'interface : on touche le sol en Agir, il s'y rend. Rien ici n'est une action à annuler. Dans
+ * Le personnage du joueur, vu de l'interface : on touche le sol en Agir, il s'y rend, sauf s'il fait ce qu'on lui a demandé : il faut alors tenir le doigt. Rien ici n'est une action à annuler. Dans
  * l'Atelier il n'y a personne, et tout ce qui suit reste muet.
  */
 
@@ -18,6 +19,8 @@ const CONSEIL = { regarder: 3, agir: 0.5 };
 /** Ce qu'il découvre en marchant s'enregistre au plus aussi souvent (s). */
 const ENREGISTRER = 4;
 
+/** Les travaux que le joueur a désignés ou tracés : une récolte, un chantier et ce qu'on lui apporte, un champ et ses graines, un terrassement ou une galerie, une commande à la forge. */
+const DEMANDES = /^(?:[tcapsej]:|d:etage\/)/;
 const joueur = (etat: EtatJeu) => etat.simulation?.personnes.find((p) => p.id === ID_JOUEUR);
 
 export class Promeneur {
@@ -25,6 +28,9 @@ export class Promeneur {
   horsDeVue = false;
   /** Un conseil par mode, demandé quand rien d'autre ne se passe ; null s'il a déjà été lu. */
   readonly conseils: Record<'regarder' | 'agir', (() => string | null) | null> = { regarder: null, agir: null };
+  /** Ses « Débuts » viennent de finir : ce qui change pour le toucher, une seule fois ; null s'il l'a déjà lu. */
+  conseilFin: (() => string | null) | null = null;
+  private debute = false;
   private vise: Vec | null = null;
   private entendu: string | null;
   private enMarche = false;
@@ -41,6 +47,7 @@ export class Promeneur {
     this.entendu = avisJoueur(etat)?.cle ?? null;
     this.enMarche = !!this.but();
     this.brume = etat.carte?.decouvert;
+    this.debute = aSesDebuts(etat);
   }
 
   get present(): boolean {
@@ -63,6 +70,20 @@ export class Promeneur {
     return g ? { x: g.x, y: g.y } : null;
   }
 
+  /** Il fait ce que le joueur lui a demandé : il a des ordres, ou en main un travail désigné. Alors un simple toucher du sol ne l'en détourne plus. Ce qu'il fait de lui-même (garnir le feu, ranger, manger…) n'en est pas.
+   * Pendant les « Débuts », seul un ordre direct le retient : un débutant trace un champ, puis touche le sol une fois sur deux en plein ouvrage. Il reprend de lui-même. */
+  get occupe(): boolean {
+    const { etat } = this.s.partie;
+    const p = joueur(etat);
+    // Un état abîmé peut n'avoir ni l'un ni l'autre : l'écran tient debout quand même.
+    return !!p?.ordres?.length || (DEMANDES.test(p?.activite?.cle ?? '') && !aSesDebuts(etat));
+  }
+  /** Un simple toucher du sol. Occupé, il continue, et l'on dit le geste qui l'envoie. */
+  toucher(p: Vec): (() => void) | null {
+    if (!this.occupe) return this.aller(p);
+    this.s.avis('Il fait ce que tu lui as demandé. Pour l’envoyer ici, tiens le doigt sur le sol.', 'info', true);
+    return null;
+  }
   /** L'envoie à cet endroit. Rend de quoi l'oublier : le début d'un double toucher n'était pas un ordre. */
   aller(p: Vec): (() => void) | null {
     const { s } = this;
@@ -118,6 +139,7 @@ export class Promeneur {
     if ((this.avis -= dt) <= 0) {
       this.avis = AVIS;
       this.ecouter();
+      this.finirDebuts();
     }
     this.repos = s.visite && !s.message && !s.tiroir ? this.repos + dt : 0;
     const mode = s.outil === 'agir' ? 'agir' : 'regarder';
@@ -133,6 +155,17 @@ export class Promeneur {
     if (loin === this.horsDeVue) return;
     this.horsDeVue = loin;
     s.version++;
+  }
+  /** Le dernier premier pas est fait : on dit le nouveau geste, quand la bulle est libre. */
+  private finirDebuts(): void {
+    const { s } = this;
+    if (aSesDebuts(s.partie.etat)) this.debute = true;
+    else if (this.debute && !s.message && !s.ecriture) {
+      this.debute = false;
+      const texte = this.conseilFin?.();
+      this.conseilFin = null;
+      if (texte) s.avis(texte, 'info', true);
+    }
   }
   /** Ce qui l'a arrêté en route se dit une seule fois, quand la bulle est libre. */
   private ecouter(): void {

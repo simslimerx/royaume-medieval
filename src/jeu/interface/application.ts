@@ -529,6 +529,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   etiqueterTout(racine, detecteur.mode);
 
   const moteur = creerMoteur(canvas);
+  s.premiereFois = (cle) => !dejaVu(`royaume-conseil-${cle}`);
   s.gibierSous = (p, tolerance) => moteur.gibierSous?.(p, tolerance) ?? null;
   s.gibierVu = (id) => moteur.gibierVu?.(s.partie.etat, id) ?? [];
   const prise = brancher(canvas, gestes, souris.prend);
@@ -546,6 +547,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     const unefois = (cle: string, texte: string) => (): string | null => (dejaVu(cle) ? null : texte);
     s.promeneur.conseils.regarder = unefois('royaume-conseil-agir', 'Touche Agir pour commander ton personnage.');
     s.promeneur.conseils.agir = unefois('royaume-conseil-ordres', 'Touche le sol pour l’y envoyer. Tiens le doigt sur un arbre pour choisir quoi faire.');
+    s.promeneur.conseilFin = unefois('royaume-conseil-tenir-le-sol', 'Désormais, un toucher ne dérange plus ce que tu lui as demandé : tiens le doigt sur le sol pour l’envoyer.');
   }
 
   // ── Un meuble à la place d'un autre : que faire de l'ancien ?
@@ -836,6 +838,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     souris.suivre();
     if (s.tiroir === 'menu') contenus.get('menu')?.rafraichir();
     if (ateliers()) atelier?.suivre(performance.now());
+    else atelier?.fermee();
     const nuit = nuitDe();
     const moment = momentAffiche();
     // Le choix du joueur passe avant l'heure ; entre les deux seuils, rien ne bouge.

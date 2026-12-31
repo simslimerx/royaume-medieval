@@ -66,11 +66,19 @@ export interface Guides {
   cible?: Cible | null;
 }
 
+/** Ce que l'on dit la première fois qu'en Construire on touche ce qui n'y répond pas. */
+const SOURDS = {
+  gens: 'En Construire, on ne parle à personne : passe en Agir pour lui parler.',
+  choses: 'En Construire, cela ne répond pas : passe en Agir pour t’en occuper.',
+} as const;
+
 export interface Avis {
   texte: string;
   ton: 'info' | 'limite';
   /** Secondes restantes. */
   reste: number;
+  /** Se voit même quand un petit menu est ouvert. */
+  devant?: true;
 }
 
 /** Première phrase d'un message qui en colle plusieurs. */
@@ -115,6 +123,7 @@ const PINCER = 0.1;
 const ECART_TOURNER = 0.165;
 const GLISSER_DEUX = 26;
 
+const ROCHE = 'Rien que de la roche ici. Tiens le doigt sur une galerie.';
 /**
  * Le chef de l'interface, sans aucun élément de page : reçoit les gestes, les confie à l'outil en cours,
  * et dit au moteur quoi afficher. Les barres et tiroirs lisent son état et appellent ses commandes.
@@ -489,7 +498,7 @@ export class Session implements EcouteurGestes {
     this.lue = null;
     this.maisonEntiere = false;
     // Meubler et Jardin montrent le tiroir, sur une section à eux.
-    if (o === 'meubler' || o === 'jardin' || o === 'batir') { if (outilDe(this.construire.section) !== o) this.construire.section = o === 'batir' ? 'maison' : o === 'meubler' ? 'dormir' : 'abris'; }
+    if (o === 'meubler' || o === 'jardin' || o === 'batir') { if (outilDe(this.construire.section) !== o) this.construire.section = o === 'batir' ? 'maison' : o === 'meubler' ? 'dormir' : 'ateliers'; }
     this.tiroir = o === 'meubler' || o === 'jardin' ? 'construire' : null;
     const c = this.selection.cible;
     const garder = !!c && (o === 'regarder' || o === 'agir' ? false : o === 'batir' ? 'maisonId' in c : o === 'terrain' ? false : o === 'meubler' ? c.genre === 'meuble' : c.genre === 'exterieur' || c.genre === 'trace');
@@ -797,7 +806,7 @@ export class Session implements EcouteurGestes {
     if (!enTrace) return;
     const dit = this.message?.texte;
     this.construire.direRetire();
-    if (dit) this.avis(`${dit.replace(/([^.!?…])$/, '$1.')} ${this.message?.texte ?? ''}`, 'info', true);
+    if (dit) this.avis(`${dit.replace(/([^.!?…])$/, '$1.')} ${this.message?.texte ?? ''}`, 'info', true, true);
   }
   /** Un ordre, un achat, un réglage pendant qu'un tracé attend « Bâtir » : la simulation le prendrait pour bâti. Vrai si c'est refusé, et c'est dit. */
   traceDabord(): boolean {
@@ -912,12 +921,12 @@ export class Session implements EcouteurGestes {
 
   private dejaDit = '';
   /** Une seule phrase à la fois, sauf `entier` : un avis court qui dit aussi quoi faire ; la même ne revient pas tant que le joueur n'a rien fait d'autre. */
-  avis(tout: string, ton: Avis['ton'] = 'info', entier = false): void {
+  avis(tout: string, ton: Avis['ton'] = 'info', entier = false, devant = false): void {
     if (this.muetPour) return;
     const texte = entier ? tout : unePhrase(tout);
     if (!texte || texte === this.dejaDit) return;
     this.dejaDit = texte;
-    this.message = { texte, ton, reste: Math.min(6, 2 + texte.length * 0.035) };
+    this.message = { texte, ton, reste: Math.min(6, 2 + texte.length * 0.035), ...(devant && { devant: true as const }) };
   }
   /** Le joueur passe à autre chose : la phrase d'avant n'a plus lieu d'être. */
   nouvelleAction(): void {
@@ -945,6 +954,8 @@ export class Session implements EcouteurGestes {
     if (this.familles.trace) return this.familles.toucher(ecran);
     if (this.main) {
       if (toucherAvec(this, this.main, ecran)) return;
+      // Loin d'un mur, une porte ou une fenêtre reste en main, et l'on dit où elle va.
+      if (this.main.genre === 'ouverture' && !this.batiEn(this.camera.versMonde(ecran))) return this.avis('Elle va sur un mur : touche un mur.', 'limite', true);
       this.main = null;
     }
     // Toucher à côté du petit menu le referme, et rien d'autre.
@@ -1022,7 +1033,7 @@ export class Session implements EcouteurGestes {
     const f = tas && ficheTas(this.partie.etat, tas.tasId);
     if (f) this.avis(`${f.titre} : ${f.infos!.map((i) => i.texte).join(', ')}.`);
     // Rien ici ne répond : c'est le sol, le personnage s'y rend.
-    if (agit && !visee && !this.lue && !this.nature && this.promeneur.present) this.dictee.qui ? this.recolte.envoyer(this.dictee.qui, p) : (this.rebasculer = this.promeneur.aller(p));
+    if (agit && !visee && !this.lue && !this.nature && this.promeneur.present) this.dictee.qui ? this.recolte.envoyer(this.dictee.qui, p) : (this.rebasculer = this.promeneur.toucher(p));
   }
   /** Dans Construire, rien en main : une chose bâtie s'entoure et ouvre son petit menu ; l'herbe le referme, puis ramène en Agir. */
   private toucherBati(p: Vec, ecran: Vec): void {
@@ -1041,6 +1052,7 @@ export class Session implements EcouteurGestes {
       this.changerOutil('agir');
       return void this.ouvrirRepere(ecran, false);
     }
+    const sourd = this.neRepondPas(p);
     this.maisonEntiere = false;
     this.selection.choisir(null);
     const nature = this.natureEn(p);
@@ -1049,9 +1061,29 @@ export class Session implements EcouteurGestes {
       const dit = direNature(this.partie.etat, nature, false);
       if (dit) this.avis(dit.phrase);
     } else if (!(this.solChoisi = this.solEn(p))) [this.champChoisi, this.ouChamp] = [this.vit ? this.recolte.champSous(p) : null, p];
-    if (!this.nature && !this.solChoisi && !this.champChoisi) return menu ? this.ouvrirConstruire() : this.quitterConstruire();
+    if (!this.nature && !this.solChoisi && !this.champChoisi) {
+      if (menu) this.ouvrirConstruire();
+      if (!sourd) return menu ? undefined : this.quitterConstruire();
+      if (this.premiereFois(`construire-${sourd}`)) this.avis(SOURDS[sourd], 'info', true);
+      return;
+    }
     construire.liste = null;
     this.tiroir = null;
+  }
+  /** Vrai une seule fois par appareil ; fourni par la page. */
+  premiereFois: (cle: string) => boolean = () => true;
+  /** En Construire, on ne parle à personne, et ce qui n'est pas à bâtir ne répond pas : ni menu, ni passage en Agir. Ce qui est posé dessous répond, lui. */
+  private neRepondPas(p: Vec): keyof typeof SOURDS | null {
+    if (this.familles.passantSous(p)) return 'gens';
+    const c = this.recolte.sous(p, PORTEE_VISITE);
+    if (!c) return null;
+    if ('personneId' in c || 'gibierId' in c || 'beteId' in c) return 'gens';
+    // Les bêtes d'un enclos y vont où elles veulent : tout l'enclos est à elles.
+    if ('enclosId' in c) {
+      const { enclosId } = c;
+      return this.partie.etat.simulation?.elevage?.enclos.find((x) => x.id === enclosId)?.troupes.length ? 'gens' : null;
+    }
+    return 'sauvageId' in c || 'marqueId' in c || 'tasId' in c || 'sacId' in c || 'charretteId' in c ? 'choses' : null;
   }
   /** Ce qui est bâti sous ce point : ce que le doigt touche vraiment, puis un mur ou une porte tout près, puis la maison. */
   private batiEn(p: Vec): Touchee | { portail: { traceId: string; portailId: string } } | null {
@@ -1129,6 +1161,8 @@ export class Session implements EcouteurGestes {
   private allerDessous(p: Vec): void {
     const { qui } = this.dictee;
     const { n } = this.etages;
+    // Le doigt tenu n'y ferait rien non plus : on ne le propose pas.
+    if (!qui && this.promeneur.occupe) return this.recolte.sous(p, PORTEE_VISITE) ? void this.promeneur.toucher(p) : this.avis(ROCHE);
     if (this.recolte.appliquer(qui ? envoyerAEtage(this.partie.etat, qui, p, n) : allerA(this.partie.etat, p, n)) && qui && !this.message) this.avis('Il y va.');
   }
   /** Un autre étage vient de paraître. */
@@ -1198,7 +1232,7 @@ export class Session implements EcouteurGestes {
     if (this.etages.sous(p)) {
       const c = this.recolte.active ? this.recolte.sous(p, PORTEE_VISITE) : null;
       if (c && this.recolte.derouler(c, p, ecran, false)) return true;
-      this.avis('Rien que de la roche ici. Tiens le doigt sur une galerie.');
+      this.avis(ROCHE);
       return false;
     }
     if (this.ouvrirRepere(ecran, true)) return true;
@@ -1216,7 +1250,14 @@ export class Session implements EcouteurGestes {
     // Une porte, une clôture, un objet sans usage : le même geste les modifie, comme en Regarder.
     this.muette = this.modifier(ecran);
     if (this.muette) this.vibrer(12);
-    else this.avis(this.camera.vue.echelle < ECHELLE_NATURE ? 'Approche-toi pour agir.' : 'Rien à faire ici : touche le sol pour y aller.');
+    else if (this.camera.vue.echelle < ECHELLE_NATURE) this.avis('Approche-toi pour agir.');
+    else if (this.promeneur.present && !visee) {
+      // Le sol nu : le doigt tenu l'y envoie, même en plein travail.
+      this.vibrer(12);
+      if (this.dictee.qui) this.recolte.envoyer(this.dictee.qui, p);
+      else this.promeneur.aller(p);
+      return true;
+    } else this.avis('Rien à faire ici.');
     return this.muette;
   }
   /** Doigt maintenu : ouvre Construire sur la chose qui est dessous ; si on y est déjà, la prend, quel que soit l'onglet. */
