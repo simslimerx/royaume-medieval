@@ -82,7 +82,7 @@ describe('« Les deux » pour l’acier, et trois autres qui veulent du fer', ()
     expect(n).toBe(12);
     e = S.avancer(e, 30);
     const dite = S.alertes(e).map((a) => a.phrase).find((x) => /mis de côté/.test(x));
-    expect(dite).toMatch(/^Le fer que tu as est mis de côté pour un ouvrage d’atelier : acier\. Sans rien faire, tu pourras t’en servir dans (un jour|\d jours) au plus ; ou oublie cet ouvrage\.$/);
+    expect(dite).toMatch(/^Le fer que tu as est mis de côté pour un ouvrage d’atelier : acier\. Si rien n’arrive, tu pourras t’en servir dans (un jour|\d jours) au plus ; ou oublie cet ouvrage\.$/);
     e = S.avancer(e, 24 * GARDE_AU_PLUS);
     expect(aPart(e, 'fer')).toBe(0);
     expect(S.alertes(e).some((a) => /mis de côté/.test(a.phrase))).toBe(false);
