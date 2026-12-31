@@ -1,3 +1,4 @@
+import type { Repaye } from '../repayer';
 import type { Vec } from '../../../rendu/contrat';
 import { couperMur } from '../../../modele';
 import { nombreCases } from '../../../modele/masque';
@@ -20,7 +21,8 @@ import { type Case, type IdSection, type Section, ajouterRecent, caseDuModele, o
  */
 
 /** Ce que l'on retouche avec les mêmes gestes que d'habitude, entre « Retour » et le bouton rouge. */
-export type Retouche = 'deplacer' | 'agrandir' | 'plier';
+/** `rebatir` : Annuler ou Refaire ont rendu en tracé ce qui était démoli ; il ne reste qu'à toucher « Bâtir », ou à l'effacer. */
+export type Retouche = 'deplacer' | 'agrandir' | 'plier' | 'rebatir';
 export interface Liste {
   /** Bâtir du neuf. */
   case?: Case;
@@ -186,10 +188,22 @@ export class Construire {
     this.outil = null;
     return retire;
   }
+  /** Ce qu'il faut pour rebâtir ce qui vient d'être rendu en tracé. */
+  aRebatir: Repaye = {};
+  /** Annuler ou Refaire vont rendre en tracé ce qui est démoli : rien en main, son prix, et « Bâtir ». */
+  rebatir(du: Repaye): void {
+    const { s } = this;
+    if (s.visite || s.outil === 'terrain') s.changerOutil('batir');
+    if (s.main) s.prendre(null);
+    s.selection.choisir(null);
+    this.retoucher('rebatir');
+    this.aRebatir = du;
+  }
   /** Refaire va rendre un tracé jamais bâti : on reprend ce qui l'avait tracé, et « Bâtir » attend de nouveau. */
   reprendre(): void {
     const { s, retire: r } = this;
     if (s.partie.enBrouillon) return;
+    if (r && 'quoi' in r && r.quoi === 'rebatir') return this.rebatir(this.aRebatir);
     if (r && 'quoi' in r && r.cible) {
       if (s.visite || s.outil === 'terrain') s.changerOutil('batir');
       s.main = null;

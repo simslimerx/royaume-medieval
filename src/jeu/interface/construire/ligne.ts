@@ -8,7 +8,7 @@ import { aire } from '../../../modele/geometrie';
 import { batiDe } from '../../../modele';
 import { longueurTrace } from '../../../modele/trace';
 import { COTE_DALLE, type EtatJeu } from '../../contrat';
-import { type Devis, type LigneDevis, devisDeMaison, devisDuMoment, devisObjet } from '../devis';
+import { type Devis, type LigneDevis, comparer, devisDeMaison, devisDuMoment, devisObjet } from '../devis';
 import { culturesActives, estCouverte } from '../lectures';
 import { mesuresSol } from '../outils/brosse';
 import type { Morceau } from '../outils/pinceau';
@@ -120,6 +120,7 @@ export function lireLigne(s: Session): Ligne | null {
     return d && { nom: d.nom.replace('Cette maison', 'Maison'), morceaux: prixDe(d, true), ...direPieces(d.nom, d) };
   }
   const c = s.selection.cible;
+  if (k.retouche === 'rebatir') { const l = comparer(etat, k.aRebatir); return { nom: 'À rebâtir', morceaux: l.length ? enMorceaux(l) : [{ texte: 'Du travail, rien à payer' }] }; }
   if (k.retouche === 'deplacer') return { nom: 'Déplacer', morceaux: [{ texte: 'Glisse où tu veux' }] };
   const id = c && 'maisonId' in c ? c.maisonId : null;
   const maintenant = s.guides.apercu ?? etat;
