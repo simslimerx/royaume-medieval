@@ -156,7 +156,7 @@ const DE_LA_VIGNE: typeof COMMANDES = [
   ['Copier un rang', 'fait', (t) => { leRang(t); bouton(t, 'dupliquer'); t.batir(o.x - 11, o.y + 3); expect(t.s.partie.etat.traces).toHaveLength(2); }],
   ['Arracher un rang, Oui', 'fait', (t) => { leRang(t); bouton(t, 'supprimer'); expect(t.s.partie.etat.traces).toHaveLength(1); t.s.construire.repondre(); expect(t.s.partie.etat.traces).toHaveLength(0); }],
 ];
-const laCaravane = (t: Tel): void => { const id = t.s.partie.etat.simulation!.caravane!.objetId!; const e = t.s.partie.etat.exterieurs.find((x) => x.id === id)!; t.s.ouvrirConstruire('abris'); voir(t, e); t.s.selection.choisir({ genre: 'exterieur', exterieurId: id }); };
+const laCaravane = (t: Tel): void => { const id = t.s.partie.etat.simulation!.caravane!.objetId!; const e = t.s.partie.etat.exterieurs.find((x) => x.id === id)!; t.s.ouvrirConstruire('ateliers'); voir(t, e); t.s.selection.choisir({ genre: 'exterieur', exterieurId: id }); };
 const DE_LA_CARAVANE: typeof COMMANDES = [
   ['son lit', 'fait', (t) => { t.s.prendreLit(); t.batir(o.x + 2, o.y + 2); expect(t.s.partie.etat.meubles).toHaveLength(1); }],
   ['le plan de sa maison', 'fait', (t) => { t.s.prendreMaison(); voir(t, o); t.batir(o.x + 14, o.y + 4); expect(t.s.partie.etat.maisons).toHaveLength(2); }],

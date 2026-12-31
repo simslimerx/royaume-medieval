@@ -88,7 +88,7 @@ const seul = (id: string, nom: string, ...types: string[]): Sorte => ({ id: `d-$
 const mele = (id: string, nom: string, ...types: string[]): Sorte => ({ ...seul(id, nom, ...types), melange: true });
 /** Le tiroir Jardin, rangé de même. Chaque objet du dehors est ici une fois et une seule : un test le vérifie. */
 export const RUBRIQUES_JARDIN: readonly Rubrique[] = [
-  // Où dormir d'abord : c'est la première chose qu'il faut à un nouveau venu. Puis ce qui met le reste à l'abri.
+  // Pas une section du tiroir : la hutte est dans Maison, les dépôts et les réserves à la suite de Ranger (`../construire/sections.ts`).
   { id: 'abris', nom: 'Abris', sortes: [
     seul('hutte_branches', 'Hutte'), seul('depots', 'Dépôts', 'aire_depot', 'aire_couverte', 'depot_bois', 'depot_pierre', 'depot_marbre'), mele('reserves', 'Réserves', 'bucher', 'meule_foin', 'tas_pierres', 'tas_sable', 'grenier_pilotis', 'parc_minerai', 'appentis_charbon'),
   ] },
