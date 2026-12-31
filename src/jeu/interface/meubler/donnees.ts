@@ -86,7 +86,10 @@ export function sortesOffertes(etat: EtatJeu, r: Rubrique): readonly Sorte[] {
   // Le lit qui attend tout monté dans la caravane passe devant : c'est lui que l'on vient chercher.
   const lits = caravane(etat)?.reste.lits ?? 0;
   const dansLaCaravane = (s: Sorte): number => Number(lits > 0 && s.types.includes('lit_planches'));
-  return l.map((s) => ({ s, v: versionsOffertes(etat, s) })).filter((x) => x.v.length).map((x) => ({ s: x.s, prix: prixDans(x.s, x.v[0]) })).sort((a, b) => dansLaCaravane(b.s) - dansLaCaravane(a.s) || a.prix - b.prix).map((x) => x.s);
+  // Un meuble en réserve garde sa case, même s'il est au-dessus de son niveau.
+  const gardes = new Set((etat.simulation?.ranges ?? []).map((r) => r.type));
+  const garde = (s: Sorte): boolean => !s.dehors && !s.batir && s.types.some((t) => gardes.has(t));
+  return l.map((s) => ({ s, v: versionsOffertes(etat, s) })).filter((x) => x.v.length || garde(x.s)).map((x) => ({ s: x.s, prix: prixDans(x.s, x.v[0]) })).sort((a, b) => dansLaCaravane(b.s) - dansLaCaravane(a.s) || a.prix - b.prix).map((x) => x.s);
 }
 export function lireSorte(etat: EtatJeu, s: Sorte): VueSorte {
   const offertes = versionsOffertes(etat, s);

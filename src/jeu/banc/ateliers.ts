@@ -70,3 +70,13 @@ export function unAtelier(type: IdAtelier, { artisan = true, garni = true } = {}
   // En pause : rien ne se mange ni ne se gâte pendant que la page s'ouvre.
   return { e: { ...e, horloge: { ...e.horloge, vitesse: 0 } }, id: x.id, p, maison: e.maisons.at(-1)!.id };
 }
+
+/** Des meubles déjà faits qui attendent sous le toit : une tapisserie tissée, une ramure prise à la chasse, deux coffres pareils achetés. */
+export function paysEnReserve(): PaysAteliers {
+  const p = paysDAteliers();
+  const mobilier = S.activerMobilier(p.e);
+  if (!mobilier.ok) throw new Error(mobilier.raison);
+  const ranges = ['tapisserie', 'bois_cerf', 'coffre', 'coffre'].map((type, i): S.MeubleRange => ({ id: `essai-${i}`, type, modele: 0, graine: 40 + i, finition: 'brut', qualite: 1, maisonId: p.maison, depuis: 0 }));
+  const e = avecSim(mobilier.etat, { ranges, richesse: { ...mobilier.etat.simulation!.richesse!, niveau: 22 } });
+  return { ...p, e: { ...e, horloge: { ...e.horloge, vitesse: 0 } } };
+}

@@ -183,6 +183,7 @@ export function devisDuMoment(s: Session): Devis | null {
   if (!s.vit || (s.visite && !main) || s.outil === 'terrain') return null;
   const { etat } = s.partie;
   const { apercu } = s.guides;
+  if (main?.genre === 'meuble' && main.reserve !== undefined) return null;
   if (main?.genre === 'meuble' || main?.genre === 'exterieur') return devisObjet(etat, main.genre, main.type);
   if (main?.genre === 'plan') return devisDePlan(etat, planComplet(s, main.plan).maison, main.plan.nom);
   if (main?.genre === 'ouverture') {

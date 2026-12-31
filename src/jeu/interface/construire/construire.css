@@ -196,3 +196,5 @@
 :is(.sections-k, .case-k, .ligne-k, .info-k, .look-k, .retour-k, .fort-k, .case-m, .rond-k, .loupe-k):focus-visible { outline-offset: -2px; }
 /* La question « Oui », sur un téléphone couché : seul reste au-dessus le bouton qui l'a posée, et tout tient entre le bandeau et le prix. */
 @media (orientation: landscape) and (max-height: 480px) { .modif-k:has(> .question-cran) > .cases-m { display: block; } .modif-k:has(> .question-cran) > .cases-m > .case-m:not(.oter-k) { display: none; } .modif-k:has(> .question-cran) > .cases-m > .oter-k { width: 72px; } .modif-k > .question-cran > .oui-cran { margin-top: 4px; } }
+/* « 2 en réserve », au bas de l'image : déjà faits, il n'y a qu'à les placer. */
+.gardes-k { position: absolute; left: 2px; right: 2px; bottom: 26px; padding: 1px 2px; overflow: hidden; border-radius: 8px; background: #5f7f35; color: #fff; font-size: 10.5px; font-weight: 700; line-height: 1.35; text-align: center; white-space: nowrap; pointer-events: none; }

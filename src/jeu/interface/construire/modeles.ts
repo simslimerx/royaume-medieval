@@ -2,7 +2,7 @@ import type { EntreeCatalogue } from '../../../catalogue/index';
 import { FINITIONS, type IdFinition } from '../../../donnees/finitions';
 import { D_ATELIER, MEUBLES } from '../../../donnees/meubles';
 import type { IdRessource } from '../../../donnees/ressources';
-import { nombre, quantiteEnClair, recettePoste } from '../../../economie';
+import { finitionNeuve, nombre, quantiteEnClair, recettePoste } from '../../../economie';
 import { HEURES_BATIES_PAR_JOUR } from '../../../simulation/donnees/chantiers';
 import { PLANS, type PlanTout, typeDuStyle } from '../../../modele';
 import type { EtatJeu } from '../../contrat';
@@ -13,10 +13,11 @@ import { TRAVAUX } from '../chercher';
 import { auDixieme, type LigneDevis, cartePlan, comparer, devisDePlan, devisObjet, essayer, planComplet, premiereMaison } from '../devis';
 import { type IdCulture, SANS_SABLE, devisAuMetre, disponible, estVitree, paysSansSable } from '../lectures';
 import { type Dispo, LIBRE, lireVersion, ouverture, versionsOffertes, vit } from '../meubler/donnees';
-import { recetteBatir, type Sorte, utiliteBatir } from '../meubler/rubriques';
+import { entreeMeuble, recetteBatir, type Sorte, utiliteBatir } from '../meubler/rubriques';
 import type { Session } from '../session';
 import { auxNiveaux, niveauDeCle, niveauDeFiche, niveauDuJoueur, planOffert } from '../tiroirs/offre';
 import { ficheSemer } from '../vivres';
+import { type EnReserve, RIEN_A_PAYER, gardesDe, seulementEnReserve } from './enReserve';
 import { MATIERES, type Quoi } from './sections';
 
 /** Les modèles d'une case : ce que dit chaque ligne, et ce que coûte celle que l'on regarde. Sans DOM. */
@@ -37,6 +38,8 @@ export interface Modele {
   culture?: IdCulture;
   /** On le montre, sans en proposer un neuf : trop haut, déjà à soi, ou refusé. */
   acquis?: boolean;
+  /** Il attend déjà, tout fait : le placer ne coûte rien. */
+  garde?: EnReserve;
   /** Ses couleurs et ses dessins ; vide s'il n'y en a qu'un. */
   looks: readonly string[];
   /** Ce que dit son « i » quand ce n'est pas la fiche d'un meuble : une chose par ligne. */
@@ -101,7 +104,13 @@ const deFiche = (etat: EtatJeu, e: EntreeCatalogue): Modele => {
     ...(matiere && { infos: [['À quoi cela sert', utiliteBatir(matiere, e.id)], ...(vit(etat) ? [['Pour le faire', recetteBatir(matiere, e.id)], ['En ce moment', v.dispo.raison ?? v.dispo.texte]] as const : [])] }),
   };
 };
-export const modelesDeSorte = (etat: EtatJeu, s: Sorte): Modele[] => versionsOffertes(etat, s).map((e) => deFiche(etat, e));
+const deReserve = (x: EnReserve): Modele => { const n = x.combien > 1 ? `${x.combien} en réserve` : 'En réserve'; return { cle: `reserve/${x.id}`, nom: x.nom, entree: entreeMeuble(x.type)!, dessin: x.modele, ...(finitionNeuve(x.type) !== x.range.finition && { finition: x.range.finition }), looks: [], garde: x, dispo: { mot: n, texte: n, ton: 'bon' } }; };
+/** Ceux de la réserve d'abord. Celui que l'on ne sait pas refaire d'ici ne se montre qu'une fois : en réserve, ou en gris. */
+export function modelesDeSorte(etat: EtatJeu, s: Sorte): Modele[] {
+  const gardes = s.dehors || s.batir ? [] : gardesDe(etat, s.types);
+  const neufs = versionsOffertes(etat, s).map((e) => deFiche(etat, e));
+  return gardes.length ? [...gardes.map(deReserve), ...neufs.filter((m) => !m.acquis || !gardes.some((x) => x.type === m.entree!.id && seulementEnReserve(etat, x.type)))] : neufs;
+}
 
 /** Tant que les sols ne sont pas un ouvrage, on peint sans rien dépenser. */
 export const solGratuit = (etat: EtatJeu): boolean => !etat.simulation?.ouvrages;
@@ -151,12 +160,14 @@ export function modelesDe(s: Session, q: Quoi): Modele[] {
   }
 }
 /** Combien de modèles : le petit nombre au coin de la case. */
-export const compterModeles = (s: Session, q: Quoi): number => (q.genre === 'sorte' || q.genre === 'mur' || q.genre === 'sol' || q.genre === 'toit' || q.genre === 'ouverture' ? versionsOffertes(s.partie.etat, q.sorte).length : modelesDe(s, q).length);
+export const compterModeles = (s: Session, q: Quoi): number => (q.genre === 'sorte' || q.genre === 'mur' || q.genre === 'sol' || q.genre === 'toit' || q.genre === 'ouverture' ? modelesDeSorte(s.partie.etat, q.sorte).length : modelesDe(s, q).length);
 
 /** Le modèle sur lequel s'ouvre la liste : ce qu'apporte la caravane, sinon une version de son niveau que l'on sait faire. */
 export function viseDe(etat: EtatJeu, l: readonly Modele[]): Modele | undefined {
   const caravane = l.find((m) => m.dispo.texte.startsWith(DANS_LA_CARAVANE));
   if (caravane) return caravane;
+  const garde = l.find((m) => m.garde);
+  if (garde) return garde;
   const bons = l.filter((m) => !m.acquis);
   const fiches = bons.filter((m) => m.entree);
   const n = niveauDuJoueur(etat);
@@ -178,6 +189,7 @@ export function detailDe(s: Session, q: Quoi, m: Modele): Detail {
   }
   if (q.genre === 'champ') return ((sans) => ({ temps: m.dispo.texte, lignes: [], ...((m.acquis || sans) && { note: m.acquis ? m.dispo.texte : `${m.dispo.texte}. Il te manque des graines` }) }))(!!m.culture && s.vit && !((disponible(etat).graines_plants ?? 0) >= 1));
   if (!m.entree) return { temps: q.genre === 'mon-terrain' && m.cle === 'travail/agrandir' && s.vit ? 'Des pièces, selon la surface' : 'Selon la surface', lignes: [] };
+  if (m.garde) return { temps: RIEN_A_PAYER, lignes: [] };
   const { entree: e } = m;
   if (q.genre !== 'sorte') return q.genre === 'sol' && solGratuit(etat) ? { temps: 'Gratuit, et peint aussitôt', lignes: [] } : prixMatiere(etat, e);
   if (!vit(etat)) return { temps: 'Gratuit ici', lignes: [] };

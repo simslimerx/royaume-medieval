@@ -12,6 +12,7 @@ import type { Session } from '../session';
 import { enMain } from '../outils/main';
 import { enChaine } from '../outils/tracer';
 import { type Changement, type Ouvre, changement } from './changer';
+import { enMainDepuisLaReserve } from './enReserve';
 import type { Modele } from './modeles';
 import { type Case, type IdSection, type Section, ajouterRecent, caseDuModele, outilDe, sectionsDe } from './sections';
 
@@ -303,6 +304,12 @@ export class Construire {
       return void s.version++;
     }
     const c = liste.case!;
+    if (m.garde) {
+      this.fermerListe();
+      s.placer(enMainDepuisLaReserve(m.garde));
+      this.pris = { cle: m.cle, look: null };
+      return;
+    }
     const q = c.quoi;
     this.fermerListe();
     if (m.dispo.raison) s.avis(m.dispo.raison, 'info', true);
