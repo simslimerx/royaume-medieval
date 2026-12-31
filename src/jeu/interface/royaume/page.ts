@@ -362,7 +362,7 @@ export function creerPageRoyaume(peintre: Peintre, o: { /** Le bouton Retour. */
     vue = lireRoyaume(etat);
     barre.hidden = !vue;
     if (!vue) return void contenu.replaceChildren(vide(etat.carte ? 'Rien à montrer pour le moment : les réserves et les travaux n’ont pas commencé.' : 'Le royaume commence sur la carte : dans l’Atelier, il n’y a ni gens ni réserves.'));
-    for (const [sorte, liste] of [['manque', [...vue.manques, ...vue.aSavoir]], ['ouvrage', vue.ouvrages], ['logement', vue.logements], ['rangement', vue.rangements], ['gens', vue.habitants]] as const) {
+    for (const [sorte, liste] of [['manque', [...vue.manques, ...vue.aSavoir]], ['ouvrage', [...vue.ouvrages, ...vue.champs.murs, ...vue.champs.poussent]], ['logement', vue.logements], ['rangement', vue.rangements], ['gens', vue.habitants]] as const) {
       for (const x of liste) if (x.ou) lieux.set(`${sorte}/${x.id}`, x.ou);
     }
     const cle = JSON.stringify([vue, rubriques[onglet]?.lire(etat)], (nom, x: unknown) => (nom === 'ou' || nom === 'personne' || nom === 'joueur' ? undefined : x));
