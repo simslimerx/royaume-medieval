@@ -56,6 +56,8 @@ export interface OuvrageEnFile {
   readonly voulu?: number;
   /** Mis de côté parce qu'il attend depuis trop longtemps, et non parce qu'on lui prépare un composant. */
   readonly ancien?: true;
+  /** Pas où l'on a commencé à lui mettre de côté parce qu'il attendait : `GARDE_EN_TOUT` jours au plus. Reste une fois tout rendu : les autres passent alors avant lui. */
+  readonly tenu?: number;
   /** On lui avait mis de côté, il n'avançait pas, on a tout rendu : le peu qu'il y avait alors, et depuis, de chaque matière qui lui manque. On ne lui remet de côté que lorsqu'il en arrive. */
   readonly manquait?: Contenu;
 }
@@ -88,7 +90,7 @@ export function relireFours(v: unknown): EtatFours | undefined {
   const file = (Array.isArray(v['file']) ? v['file'] : []).flatMap((b): OuvrageEnFile[] => {
     if (!estObjet(b) || !texte(b['id']) || vues.has(b['id']) || !texte(b['objetId']) || !texte(b['recette']) || positif(b['combien']) < 1) return [];
     vues.add(b['id']);
-    return [{ id: b['id'], objetId: b['objetId'], recette: b['recette'], combien: Math.floor(positif(b['combien'])), ...(texte(b['pour']) && { pour: b['pour'] }), ...(texte(b['afin']) && { afin: b['afin'] }), ...(estNombre(b['voulu']) && { voulu: b['voulu'] }), ...((c) => Object.keys(c).length > 0 && { acquis: c, ...(estNombre(b['depuis']) && { depuis: b['depuis'] }), ...(b['ancien'] === true && { ancien: true as const }) })(contenu(b['acquis'])), ...(estObjet(b['manquait']) && { manquait: quantites(b['manquait']) }) }];
+    return [{ id: b['id'], objetId: b['objetId'], recette: b['recette'], combien: Math.floor(positif(b['combien'])), ...(texte(b['pour']) && { pour: b['pour'] }), ...(texte(b['afin']) && { afin: b['afin'] }), ...(estNombre(b['voulu']) && { voulu: b['voulu'] }), ...(estNombre(b['tenu']) && { tenu: b['tenu'] }), ...((c) => Object.keys(c).length > 0 && { acquis: c, ...(estNombre(b['depuis']) && { depuis: b['depuis'] }), ...(b['ancien'] === true && { ancien: true as const }) })(contenu(b['acquis'])), ...(estObjet(b['manquait']) && { manquait: quantites(b['manquait']) }) }];
   });
   const arretees = Array.isArray(arretes) ? [...new Set(arretes.filter(texte))] : [];
   return {

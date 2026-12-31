@@ -9,8 +9,8 @@ import { batiDe } from '../../../modele';
 import { longueurTrace } from '../../../modele/trace';
 import { COTE_DALLE, type EtatJeu } from '../../contrat';
 import { MEUBLES } from '../../../donnees/meubles';
-import { type Devis, type LigneDevis, devisDeMaison, devisDuMoment, devisObjet } from '../devis';
-import { culturesActives, estCouverte } from '../lectures';
+import { type Devis, type LigneDevis, comparer, devisDeMaison, devisDuMoment, devisObjet } from '../devis';
+import { culturesActives, estCouverte, prendraLeVent } from '../lectures';
 import { mesuresSol } from '../outils/brosse';
 import type { Morceau } from '../outils/pinceau';
 import type { Choisie } from '../selection';
@@ -67,6 +67,8 @@ function prixCopie(s: Session, de: Choisie): Morceau[] {
 }
 const surface = (etat: EtatJeu, id: string): number => batiDe(etat, id)?.pieces.reduce((n, p) => n + Math.abs(aire(p.contour)), 0) ?? 0;
 
+/** Un arbre près d'un moulin à vent : rien ne se verrait avant deux ans. */
+const MOULIN_ARRETE = 'Ton moulin s’arrêtera quand l’arbre aura grandi';
 export function lireLigne(s: Session): Ligne | null {
   const { main, construire: k } = s;
   const { etat } = s.partie;
@@ -85,7 +87,8 @@ export function lireLigne(s: Session): Ligne | null {
     const d = devisDuMoment(s);
     const nom = main?.genre === 'ouverture' && main.libre ? 'Passage' : d?.nom ?? (main?.genre === 'plan' ? main.plan.nom : main && 'type' in main ? ficheExterieur(main.type)?.nom : '') ?? '';
     // Toute la maison sort peut-être de la caravane : son nom est déjà dans le bandeau.
-    return { nom: d?.pieces?.length ? 'Maison' : nom, morceaux: s.vit ? prixDe(d, true) : [{ texte: 'Gratuit ici' }], ...direPieces(nom, d) };
+    const vent = s.vit && main?.genre === 'exterieur' && !!s.placement?.ou && prendraLeVent(etat, main.type, s.placement.ou);
+    return { nom: d?.pieces?.length ? 'Maison' : nom, morceaux: [...(s.vit ? prixDe(d, true) : [{ texte: 'Gratuit ici' }]), ...(vent ? [{ texte: MOULIN_ARRETE }] : [])], ...direPieces(nom, d) };
   }
   if (s.pont) {
     const nom = SOLS[s.pont.sol]?.nom ?? 'Pont';
@@ -123,6 +126,7 @@ export function lireLigne(s: Session): Ligne | null {
     return d && { nom: d.nom.replace('Cette maison', 'Maison'), morceaux: prixDe(d, true), ...direPieces(d.nom, d) };
   }
   const c = s.selection.cible;
+  if (k.retouche === 'rebatir') { const l = comparer(etat, k.aRebatir); return { nom: 'À rebâtir', morceaux: l.length ? enMorceaux(l) : [{ texte: 'Du travail, rien à payer' }] }; }
   if (k.retouche === 'deplacer') return { nom: 'Déplacer', morceaux: [{ texte: 'Glisse où tu veux' }] };
   const id = c && 'maisonId' in c ? c.maisonId : null;
   const maintenant = s.guides.apercu ?? etat;

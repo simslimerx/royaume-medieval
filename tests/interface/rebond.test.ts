@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { Rebond } from '../../src/jeu/interface/construire/rebond';
+import { Rebond, garderLesTouchersDeLaCarte } from '../../src/jeu/interface/construire/rebond';
 import { brancherCarte } from '../../src/modele';
 import { climatPour, generateur } from '../../src/carte';
 import { nouvellePartieCarte } from '../../src/modele';
@@ -36,4 +36,20 @@ it('le pinceau repart à neuf : la gomme d’avant ne reste pas prise', () => {
   s.construire.renoncer();
   s.prendreTerre('agrandir');
   expect(s.pinceau.gomme).toBe(false);
+});
+it('le clic d’un doigt posé sur la carte ne touche rien de ce qui vient de paraître ; un toucher franc et le clavier passent', () => {
+  const ecoutes = new Map<string, (e: unknown) => void>();
+  const carte = new EventTarget();
+  garderLesTouchersDeLaCarte(carte, {}, { addEventListener: (nom: string, f: (e: unknown) => void) => ecoutes.set(nom, f) } as unknown as EventTarget);
+  const bouton = {};
+  const poser = (target: unknown): void => ecoutes.get('pointerdown')!({ target });
+  const passe = (target: unknown, detail = 1): boolean => {
+    let arrete = 0;
+    ecoutes.get('click')!({ target, detail, stopPropagation: () => arrete++, preventDefault: () => arrete++ });
+    return arrete === 0;
+  };
+  poser(carte);
+  expect([passe(bouton), passe(carte), passe(bouton, 0)]).toEqual([false, true, true]);
+  poser(bouton);
+  expect(passe(bouton)).toBe(true);
 });

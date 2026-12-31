@@ -78,7 +78,7 @@ export function avecMarchand(depart: EtatJeu): EtatJeu {
   const e = bon(activerVisiteurs(depart));
   const s = e.simulation!;
   const p = s.personnes.find((q) => q.id === ID_JOUEUR)!;
-  const la = { x: p.x + 4, y: p.y - 2 };
+  const la = { x: p.x + 3, y: p.y - 2 };
   const venu = {
     ...p, ...la, id: 'exemple-marchand', nom: MARCHAND.nom, statut: 'libre' as const, vocation: 'copiste' as const, metiers: {}, porte: {}, ordres: [], consignes: [], autonome: false, chemin: [], activite: { genre: 'oisif' as const, etape: 'faire' as const },
     etal: { etape: 'tenir' as const, sortie: la, depuis: s.pas, bourse: MARCHAND.bourse, coffre: Object.fromEntries(COFFRE.slice(0, MARCHAND.sortes)), achetes: {} },

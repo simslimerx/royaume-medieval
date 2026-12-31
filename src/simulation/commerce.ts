@@ -20,7 +20,7 @@ import { maisonsAutour } from '../modele/index-spatial';
 import type { Vec } from '../rendu/contrat';
 import { coince, coutEn } from './grille';
 import { type Monde, MINUTES_JOUR, changer, entrees, grille, nouvelId, noter, quantite, remplacer, saisonLe, vue, ajouterA } from './monde';
-import { entend } from './ordres';
+import { devantLEtal } from './ordres';
 import { misDeCote, prendreLibre } from './cote';
 import { direNonAVendre } from './fours';
 import { estNourriture, poserASol, rationsDe } from './stocks';
@@ -263,7 +263,6 @@ export function lireCommerce(etat: EtatJeu): VueMarchand | null {
   if (!m || m.sim.seulement || !m.sim.visiteurs) return null;
   const p = marchandDe(m);
   const la = p?.etal?.etape === 'tenir' ? p : undefined;
-  const joueur = m.sim.personnes.find((q) => q.id === ID_JOUEUR);
   const { jour, dans } = prochainPassage(m.jour, m.sim.familles?.village?.reputation);
   const c = saisonLe(la ? m.jour : jour);
   const achetes = la?.etal!.achetes ?? {};
@@ -271,7 +270,7 @@ export function lireCommerce(etat: EtatJeu): VueMarchand | null {
   const vendre = entrees(aVendre(m)).filter(([, q]) => q >= 1).map(([ressource, q]) => ({ ressource, prix: recette(ressource, 1, quantite(achetes, ressource)) * faveur.vente, quantite: Math.floor(q + 1e-6) })).sort((a, b) => b.prix * b.quantite - a.prix * a.quantite);
   const gardes = [...new Set(m.sim.stocks.flatMap((s) => (s.genre === 'foyer' ? [] : entrees(s.contenu).map(([r]) => r))))].filter(ilAchete).flatMap((r) => direNonAVendre(m, r) ?? []);
   return {
-    ...(gardes.length && { gardes }), date: `${SAISONS[c.saison]}, jour ${c.jourDeSaison}`, dans: la ? 0 : dans, la: !!la, ...(la && { jusqua: fermeture(m, la.etal!) }), ...(la && !(joueur && entend(m, la, ID_JOUEUR)) && { raison: TROP_LOIN }),
+    ...(gardes.length && { gardes }), date: `${SAISONS[c.saison]}, jour ${c.jourDeSaison}`, dans: la ? 0 : dans, la: !!la, ...(la && { jusqua: fermeture(m, la.etal!) }), ...(la && !devantLEtal(m, la) && { raison: TROP_LOIN }),
     pieces: m.sim.pieces, bourse: la?.etal!.bourse ?? MARCHAND.bourse, vendre, acheter: la ? entrees(la.etal!.coffre).map(([ressource, q]) => ({ ressource, prix: prixVente(ressource) * faveur.achat, quantite: q })) : [], achetes, faveur, ...(m.sim.ranges && { meubles: la?.etal!.meubles ?? [] }),
   };
 }
@@ -290,7 +289,7 @@ export const echanger = (etat: EtatJeu, vendre: Contenu, acheter: Contenu): Resu
   commander(etat, (m) => {
     const p = marchandDe(m);
     if (p?.etal?.etape !== 'tenir') return { raison: 'Le marchand n’est pas là.' };
-    if (!entend(m, p, ID_JOUEUR)) return { raison: TROP_LOIN };
+    if (!devantLEtal(m, p)) return { raison: TROP_LOIN };
     if (!bonPanier(vendre) || !bonPanier(acheter) || (!entrees(vendre).length && !entrees(acheter).length)) return { raison: 'Choisis ce que tu échanges.' };
     const e = p.etal;
     const la = aVendre(m);

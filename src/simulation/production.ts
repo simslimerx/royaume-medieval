@@ -172,15 +172,18 @@ const resteGarde = (x: IdRessource): string => {
   const [e, n] = [a.startsWith('la ') || FEMININES.has(x) ? 'e' : '', a.startsWith('les ')];
   return `${majuscule(a)} qui ${n ? `restent sont gardé${e}s` : `reste est gardé${e}`}.`;
 };
-/** Ce qu'on a de cette matière et que personne n'attend : ni chantier, ni fournée, ni feu, ni bêtes, ni quantité gardée. Moins que rien : il en manque déjà. */
-export function dispoDe(m: Monde): (x: IdRessource) => number {
+/**
+ * Ce qu'on a de cette matière et que personne n'attend : ni chantier, ni fournée, ni feu, ni bêtes, ni quantité gardée. Moins que rien : il en manque déjà.
+ * `dejaPris` : ce qu'un porteur va seulement chercher est encore dans la réserve, et reste promis à sa fournée. Sans cela, la file des ateliers promettait deux fois les mêmes barres.
+ */
+export function dispoDe(m: Monde, dejaPris = false): (x: IdRessource) => number {
   const fournees = m.sim.fours?.fournees ?? [];
   let voulus: Contenu | undefined;
   let betes: ReturnType<typeof tasDesBetes> | undefined;
   const promisAuxFournees = (x: IdRessource): number => fournees.reduce((n, f) => {
     const r = f.etape === 'charger' ? recetteDe(f.recette) : undefined;
     const reste = r ? resteAMettre(r, f).find(([y]) => y === x)?.[1] ?? 0 : 0;
-    return n + Math.max(0, reste - (reste ? allerVers(m, f.id, x) : 0));
+    return n + Math.max(0, reste - (!reste ? 0 : dejaPris ? m.sim.personnes.reduce((s, p) => s + (p.activite.vers === f.id ? quantite(p.porte, x) : 0), 0) : allerVers(m, f.id, x)));
   }, 0);
   return (x) => {
     voulus ??= Object.fromEntries(manqueEnTout(vue(m)).map((l) => [l.ressource, l.voulu]));

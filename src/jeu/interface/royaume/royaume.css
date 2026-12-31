@@ -160,7 +160,7 @@ p.manque-r { font-weight: 600; font-size: 13.5px; }
 /* Le papier garde sa couleur à toute heure, un peu plus sombre la nuit. */
 .parchemin { --papier: #f6e9c6; --ombre-papier: #e2ca90; --encre-lettre: #2a1a16; position: relative; display: flex; flex-direction: column; width: min(420px, 100%); max-height: 100%; min-height: 0; padding: 18px 0 14px; border: 2px solid #3a2116; border-radius: 4px; background: radial-gradient(circle at 25% 15%, var(--papier) 55%, var(--ombre-papier)); color: var(--encre-lettre); box-shadow: 0 10px 34px rgb(0 0 0 / 0.5); animation: deplier 0.22s ease-out; }
 :root[data-moment='nuit'] .parchemin { --papier: #d8c69a; --ombre-papier: #b39a65; }
-@keyframes deplier { from { transform: scaleY(0.86); opacity: 0; } }
+@keyframes deplier { from { transform: translateY(6px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .parchemin { animation: none; } }
 .parchemin > :is(header, footer) { flex: none; padding: 0 22px; }
 .parchemin h2 { padding-right: 58px; font-size: 20px; color: inherit; }

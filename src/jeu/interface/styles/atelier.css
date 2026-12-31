@@ -1,11 +1,16 @@
-/* La fenêtre d'un atelier (`tiroirs/atelier.ts`) : elle tient dans le tiroir du bas, plus haute qu'une fiche ; à côté, en paysage. Les lignes et les petits boutons sont ceux du standard (`royaume/standard.css`). */
+/* La fenêtre d'un atelier (`tiroirs/atelier.ts`) : elle tient dans le tiroir du bas, à côté en paysage ; sa hauteur suit la règle de toutes les fenêtres (`royaume/GUIDE.md`). Les lignes et les petits boutons sont ceux du standard (`royaume/standard.css`). */
 #jeu[data-tiroir='atelier'] .tiroir > .tete { position: absolute; z-index: 3; inset: 0 0 auto; min-height: 0; height: 16px; padding: 0; pointer-events: none; }
 #jeu[data-tiroir='atelier'] .tiroir > .tete .prise { pointer-events: auto; }
 #jeu[data-tiroir='atelier'] .tiroir > .tete :is(h2, button) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #jeu[data-tiroir='atelier'] .tiroir { position: relative; }
-#jeu[data-tiroir='atelier'] .tiroir > .place { --fondu-avant: 0px; border-radius: inherit; }
-/* Le haut est tenu par l'en-tête : seul le bas s'efface. */
+/* Ce que l'on amène en vue s'arrête sous l'en-tête et au-dessus du fondu. */
+#jeu[data-tiroir='atelier'] .tiroir > .place { --fondu-avant: 0px; border-radius: inherit; scroll-padding: 62px 0 34px; }
+/* Le haut est tenu par l'en-tête : c'est sous lui que la liste s'efface. */
 #jeu[data-tiroir='atelier'] .tiroir > .place.suite-avant { mask-image: linear-gradient(to bottom, #000 calc(100% - var(--fondu-apres, 0px)), transparent); }
+.tete-atelier::after { content: ''; position: absolute; inset: 100% 0 auto; height: 22px; background: linear-gradient(to bottom, var(--fond), transparent); opacity: 0; pointer-events: none; }
+.suite-avant > .atelier > .tete-atelier::after { opacity: 1; }
+.tiroir > .fil-suite { display: none; }
+#jeu[data-tiroir='atelier'] .tiroir > .fil-suite:not([hidden]) { display: block; z-index: 3; }
 #jeu .atelier { padding: 0 12px 10px; }
 .tete-atelier { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 9px; margin: 0 -12px; padding: 12px 12px 8px; border-bottom: 1px solid var(--trait); background: var(--fond); }
 #jeu .tete-atelier > :is(canvas, .nul-atelier) { margin: 0; padding: 0; flex: none; width: 34px; height: 34px; border-radius: 9px; }
@@ -87,7 +92,7 @@
 @media (max-width: 345px) { #jeu .atelier { padding-inline: 8px; } .tete-atelier { margin-inline: -8px; } #jeu .atelier .ligne-r > .geste-r { width: 82px; font-size: 12.5px; letter-spacing: -0.02em; } .mats-atelier { column-gap: 6px; } #jeu .petits-atelier > .geste-r { font-size: 12.5px; } }
 @media (orientation: landscape) { #jeu[data-tiroir='atelier'] .prise { display: none; } #jeu[data-tiroir='atelier'] .tiroir { width: calc(min(360px, 46vw) + env(safe-area-inset-right)); } #jeu[data-tiroir='atelier'] .tiroir > .place { display: block; overflow: hidden auto; } }
 /* À l'ordinateur, le panneau posé à côté de la colonne se ferme par sa croix, comme les autres ; l'en-tête garde l'image, le nom et l'artisan. */
-.bureau.bureau #jeu[data-tiroir='atelier'] .bas > .tiroir { width: auto; }
+.bureau.bureau #jeu[data-tiroir='atelier'] .bas > .tiroir { width: auto; max-height: 49vh; }
 .bureau.bureau #jeu[data-tiroir='atelier'] .bas > .tiroir > .tete { height: 46px; background: none; }
 .bureau.bureau #jeu[data-tiroir='atelier'] .bas > .tiroir > .tete > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .bureau.bureau #jeu[data-tiroir='atelier'] .bas > .tiroir > .tete > .fermer { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; clip-path: none; pointer-events: auto; }

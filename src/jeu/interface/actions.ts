@@ -114,7 +114,7 @@ export function barreOutil(s: Session): Action[] | null {
   ];
   const { main, construire: k } = s;
   // « Annuler », en haut, ne reprend que le dernier geste : celui-ci a un autre nom, parce qu'il efface tout.
-  const trace = s.pont ? !!s.pont.a : s.outil === 'terrain' && !main ? !s.pinceau.vide : (main?.genre === 'sol' || enChaine(main)) && (k.entame || s.trace.coins > 0);
+  const trace = s.pont ? !!s.pont.a : s.outil === 'terrain' && !main ? !s.pinceau.vide : k.retouche === 'rebatir' || (main?.genre === 'sol' || enChaine(main)) && (k.entame || s.trace.coins > 0);
   const annuler = a('annuler-ouvrage', trace ? 'Effacer le tracé' : 'Retour', 'croix', () => k.renoncer(), { commande: 'echapper' });
   const batir = (possible: boolean, faire: () => void, mot = 'Bâtir', id = 'batir'): Action => a(id, mot, 'valider', faire, { principal: true, inactif: !possible, ...(id === 'valider-zone' && { commande: 'valider-zone' }) });
   if (s.placement) {

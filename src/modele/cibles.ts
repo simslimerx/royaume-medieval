@@ -1,9 +1,10 @@
 import { type ExterieurTrace, ficheExterieur } from '../donnees/exterieur';
-import type { Cible, CibleNature, EtatJeu } from '../jeu/contrat';
+import type { Cible, CibleNature, EtatJeu, ExterieurPose } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { decaler, polygoneRegulier, ruban } from '../rendu/formes';
 import { batisAutour, boitePoint, elargir, meublesDehorsAutour, meublesDeMaison, objetsAutour, tracesAutour } from './index-spatial';
 import { estDecouvert, lieuxDe, lieuxDecouverts, rayonCouronne, rayonSauvage, sauvageDe, sauvagesPres, zoneLieu } from './monde';
+import { croissanceDe } from './croissance';
 import { batiDe, boiteMaison, contoursMonde, maisonDe, poseMonde, tailleMeuble } from './etat';
 import { aire, boite, contient, distance, distancePolygone, fois, plus, projeter, rectangle, versMonde } from './geometrie';
 import { mursLibres } from './murs-monde';
@@ -11,6 +12,9 @@ import { centreBati } from './retouches';
 import { contourSalle } from './segments-graphe';
 import { type PlanMaison, type PlanMurs, contoursExterieurs, estEnMurs, placerOuvertures, segmentsMur } from './plan';
 import { empriseObjet, estGrand, rayonPied, rayonTotal, segmentsTrace } from './regles';
+
+/** La couronne qu'on voit : un arbre qui grandit ne répond pas encore sur toute sa largeur d'adulte. */
+const couronneVue = (etat: EtatJeu, e: ExterieurPose): number => rayonTotal(e) * (croissanceDe(etat, e.id)?.couronne ?? 1);
 
 /** Trouver ce qu'on touche, et de quoi dessiner la sélection. */
 
@@ -108,7 +112,7 @@ export function quoiSous(etat: EtatJeu, point: Vec, options: OptionsRecherche): 
       const d = distance(e, point);
       // Un toit fermé cache la couronne d'un arbre, mais pas son tronc à côté de la maison.
       if (d <= Math.max(rayonPied(e), 0.3) + tObjet && !sousToit) ajouter(3, d, { genre: 'exterieur', exterieurId: e.id });
-      else if (d <= rayonTotal(e)) ajouter(7, d, { genre: 'exterieur', exterieurId: e.id });
+      else if (d <= couronneVue(etat, e)) ajouter(7, d, { genre: 'exterieur', exterieurId: e.id });
     }
     for (const t of tracesAutour(etat, elargir(ici, tObjet))) {
       const demi = largeurTrace(t.type) / 2;
@@ -182,7 +186,7 @@ export function contourCible(etat: EtatJeu, cible: Cible): { points: Vec[]; ferm
   if (cible.genre === 'exterieur') {
     const e = etat.exterieurs.find((x) => x.id === cible.exterieurId);
     if (e && estGrand(e)) return ferme(empriseObjet(e)!);
-    return e ? ferme(polygoneRegulier(e.x, e.y, rayonTotal(e), 28)) : null;
+    return e ? ferme(polygoneRegulier(e.x, e.y, Math.max(couronneVue(etat, e), Math.min(0.6, rayonTotal(e))), 28)) : null;
   }
   if (cible.genre === 'trace') {
     const t = etat.traces.find((x) => x.id === cible.traceId);
