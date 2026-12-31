@@ -3806,7 +3806,7 @@ async function longe(vue) {
         const [j, b, c] = [this.vus.find((v) => v.id === 'joueur'), this.vus.find((v) => v.id.startsWith('bete/')), this.vus.find((v) => v.id.startsWith('corde/'))];
         const g = a[0].find((q) => q.id === 'joueur');
         const m = window.jeu.session.partie.etat.simulation.personnes[0].mene;
-        window.corde.derniere = { sans: window.corde.sans, menee: m?.avec === 'bat', pose: g?.dessin.pose, dir: g?.dessin.angle ?? 0, j: j && { x: j.x, y: j.y }, b: b && { x: b.x, y: b.y, a: b.angle + b.attitude.angle }, c: c && { x: c.x, y: c.y, a: c.angle + c.attitude.angle, l: Number(c.attitude.nom.split('|')[2]) } };
+        window.corde.derniere = { sans: window.corde.sans, menee: m?.avec === 'bat', pose: g?.dessin.pose, dir: g?.dessin.angle ?? 0, j: j && { x: j.x, y: j.y }, b: b && { x: b.x, y: b.y, a: b.angle + b.attitude.angle }, c: c && { x: c.x, y: c.y, a: c.angle + c.attitude.angle, l: (Number(c.attitude.nom.split('|')[2]) * c.figure.demi) / c.attitude.de.demi } };
         window.corde.vues.push(window.corde.derniere);
       };
     });
