@@ -7831,6 +7831,8 @@ async function preparerDomaines() {
   fabrique = F.donner(F.donner(fabrique, 'ble', 24, p(16, 16)), 'bois', 20, p(18, 17));
   // La farine de l'aire est gardée là : celle du pain vient du blé.
   for (const [k, r2, n] of [[`objet/${aire}`, 'farine', 20], [`maison/${d.halle}`, 'pain', 20], [`maison/${d.halle}`, 'pierre', 20], [`maison/${d.halle}`, 'briques', 12]]) poser(S.reglerEntrepot(fabrique, k, r2, n));
+  // On ne fabrique plus sans qu'on le demande : ici, chacun a coché « Produire tout seul ».
+  fabrique = E.quiProduisent(fabrique);
   domaines = { fabrique: texte('Clairval', { ...fabrique, horloge: { ...fabrique.horloge, vitesse: 0 } }), d, equipe: texte('Clairval', e), seul: texte('Clairval', seul), aConfier, roues: texte('Clairval', { ...roues, horloge: { ...roues.horloge, vitesse: 0 } }), attente: texte('Clairval', { ...attente, horloge: { ...attente.horloge, vitesse: 0 } }), o: d.o };
   await v.close();
   return domaines;
@@ -8179,7 +8181,7 @@ async function entrepots(vue) {
   await lire(() => window.jeu.session.partie.reglerVitesse(0));
   await photo('sur-ordre');
   await o.contexte.close();
-  // Ce qui se fabrique et manque se fabrique tout seul : la chaîne, les blocages, les cases à cocher, et les cases de l'aire vues de près.
+  // Ce qui manque se fabrique tout seul, pour qui on l'a coché : la chaîne, les blocages, les cases à cocher, et les cases de l'aire vues de près.
   o = await paysNeuf(vue, 'entrepots-fabrique', undefined, fabrique);
   ({ page, t, lire, photo } = o);
   await o.autour({ x: coin.x + 30, y: coin.y + 12 }, 3.2);
@@ -8224,14 +8226,14 @@ async function entrepots(vue) {
   const sa = page.locator('[data-cle="fabriquer/ouvrier-0"]');
   await sa.waitFor({ timeout: 20000 });
   await sa.evaluate((x) => x.scrollIntoView({ block: 'center' }));
-  verifier((await sa.getAttribute('aria-checked')) === 'true' && !(await large()).length, 'un ouvrier fabrique, tant qu’on ne le décoche pas');
+  verifier((await sa.getAttribute('aria-checked')) === 'true' && !(await large()).length, 'coché, il fabrique ce qui manque');
   await photo('ses-travaux');
   await sa.click();
   await o.attendre(500);
-  verifier((await sa.getAttribute('aria-checked')) === 'false' && (await lire(() => window.jeu.session.partie.etat.simulation.fabrication?.sauf?.[0])) === 'ouvrier-0', 'décoché, il ne fabrique plus');
+  verifier((await sa.getAttribute('aria-checked')) === 'false' && (await lire(() => window.jeu.session.partie.etat.simulation.fabrication?.oui?.join())) === 'ouvrier-1', 'décoché, il ne fabrique plus');
   await sa.click();
   await o.attendre(500);
-  verifier((await lire(() => window.jeu.session.partie.etat.simulation.fabrication)) === undefined, 'recoché, rien ne reste écrit');
+  verifier((await lire(() => window.jeu.session.partie.etat.simulation.fabrication?.oui?.includes('ouvrier-0'))) === true, 'recoché, il s’y remet');
   await page.locator('.royaume .retour').click();
   await t.bouton('Agir', '.outils');
   await o.attendre(500);

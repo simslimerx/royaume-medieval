@@ -233,8 +233,11 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     depiler(coucheRoyaume);
     canvas.focus({ preventScroll: true });
   };
+  /** « Donne à chacun ses travaux : Royaume, Gens » : il y va, le bandeau ne couvre pas la page. */
+  let listesDites: Element | null = null;
   const ouvrirRoyaume = (onglet?: EcranRoyaume, sujet?: SujetGens): void => {
     if (!s.surLaCarte) return;
+    listesDites?.remove();
     s.nommer.oublier();
     if (pageRoyaume && !pageRoyaume.element.hidden) return fermerRoyaume();
     bande?.basculer(false);
@@ -987,7 +990,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   ecrireTrace(dehors.cle, []);
   // Une partie d'avant : ses employés fabriquaient sans qu'on le demande.
   const listes = direLesListes(partie.etat);
-  if (listes) annoncer(listes);
+  if (listes) { annoncer(listes); listesDites = racine.lastElementChild; }
 
   // La colonne d'abord : sa place compte dans le premier cadrage.
   bureau.rafraichir();
