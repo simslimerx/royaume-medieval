@@ -31,6 +31,8 @@ export const planOffert = (etat: EtatJeu, id: string): boolean => offreCle(etat,
 /** Le niveau du joueur, et celui d'une fiche, sur la même échelle ; null si les niveaux sont éteints. Pour ouvrir une liste au bon endroit, jamais pour l'écrire. */
 const lireNiveau = sure('niveauDesChoses', niveauDesChoses, null);
 export const niveauDuJoueur = (etat: EtatJeu): number | null => (auxNiveaux(etat) ? lireNiveau(etat) : null);
+/** Le niveau d'une chose sans fiche : un plan, une culture ; null si les règles n'en disent rien. */
+export const niveauDeCle = (cle: string): number | null => niveauObjet(cle);
 export const niveauDeFiche = (e: Pick<EntreeCatalogue, 'source' | 'id'>): number => niveauObjet(cleOffre(e)) ?? 1;
 
 /** Le catalogue sans ce que `garde` refuse ; une section d'où rien ne part reste la même, un groupe vide disparaît. */

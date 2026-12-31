@@ -62,7 +62,7 @@ function maisons(etat: EtatJeu, d: DetailAvoir): VueDetail {
 /** Le mot pour compter une sorte de meuble, quand son nom ne se compte pas. */
 const MOTS: Readonly<Record<string, readonly [string, string?]>> = {
   rangees: ['rangée de casiers', 'rangées de casiers'], peaux: ['rangement à peaux', 'rangements à peaux'], provisions: ['garde-manger', 'garde-manger'], tresor: ['cache à trésor', 'caches à trésor'], mineraux: ['rangement à métaux', 'rangements à métaux'],
-  plan: ['plan de travail', 'plans de travail'], ustensiles: ['ustensile'], bureau: ['bureau', 'bureaux'], outils: ['outil d’atelier', 'outils d’atelier'], ateliers: ['atelier'], eclairer: ['lumière'], tapis: ['tapis', 'tapis'], fleurs: ['pot de fleurs', 'pots de fleurs'],
+  plan: ['plan de travail', 'plans de travail'], ustensiles: ['ustensile'], bureau: ['bureau', 'bureaux'], outils: ['râtelier à outils', 'râteliers à outils'], soufflet_forge: ['soufflet de forge', 'soufflets de forge'], ratelier_foin: ['râtelier à foin', 'râteliers à foin'], ateliers: ['atelier'], eclairer: ['lumière'], tapis: ['tapis', 'tapis'], fleurs: ['pot de fleurs', 'pots de fleurs'],
   murs: ['décor au mur', 'décors au mur'], animaux: ['animal', 'animaux'], musique: ['instrument'], objets: ['objet'], autres: ['autre'],
 };
 function meubles(etat: EtatJeu, d: DetailAvoir): VueDetail {
