@@ -1288,7 +1288,7 @@ export function dessinDuMeneur(m: Pick<Monde, 'sim'>, p: Personne, ou: Vec, minu
     return { angle: b.angle, pose: 'monter_en_selle', phase: descend ? 1 - t : t };
   }
   // Elle attend plus loin : il a les mains libres.
-  if (avec === 'bat' || avec === 'charrette') return bouge && Math.hypot(b.x - p.x, b.y - p.y) < PLACE.longe + 1 ? { pose: 'mener_bete' } : null;
+  if (avec === 'bat' || avec === 'charrette') return bouge && Math.hypot(b.x - p.x, b.y - p.y) < PLACE.detendue ? { pose: 'mener_bete' } : null;
   const { angle } = suivreMeneur(avec, b.espece, b, undefined, ou, minutes).bete;
   const f = TRAIN.foulee[b.espece];
   return avec === 'araire' ? (p.activite.etape === 'faire' || bouge ? { angle, pose: 'labourer_araire' } : null) : { angle, pose: 'cavalier', phase: bouge ? (metres / (trotte(b) ? f.trot : f.marche)) % 1 : 0 };
