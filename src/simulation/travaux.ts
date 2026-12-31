@@ -17,6 +17,7 @@ import { MEUBLES } from '../donnees/meubles';
 import { quantiteEnClair } from '../economie';
 import { auMetre, avoirLeMetier, manquePour, attenteDePose, faisable, obstacleDe, planchesParSciage, besoinDe, heuresPossibles, materiauxAttendus, nomMetier, phaseEntamee, ouvrerChantier, posteDeTravail, sansAbord, saitFaire } from './chantiers';
 import { alternatives } from './alternatives';
+import { direFerme, horsDAtteinte, lieuFerme, nomDuStock, stockHorsDAtteinte } from './atteindre';
 import { deToutesParts, tasAtteignable } from './tas';
 import { EQUIPEMENTS } from './donnees/attelage';
 import { boisAVenir, donnerSonBois, entameDe, oublierLArbre } from './entames';
@@ -165,10 +166,26 @@ export function reservePour(m: Monde, r: IdRessource, q: number, p: Vec): Stock 
     const e = Math.hypot(s.x - p.x, s.y - p.y) * attrait + detour + (garde && !lieuDuStockId(m.etat, s.id) ? HORS_ENTREPOT : 0);
     if (!(e < d)) continue;
     const place = contenance === 'compter' ? placePour(m.etat, s, r) : sansCouper(r, Math.max(0, contenance - total(s.contenu) - (m.sim.elevage ? placeGardee(m, s, r) : 0)));
-    if (place < Math.min(0.5, q) || estInaccessible(m, s.id) || (m.sim.entrepots && placeReglee(m, s, r, place) < Math.min(0.5, q))) continue;
+    if (place < Math.min(0.5, q) || estInaccessible(m, s.id) || (m.sim.entrepots && placeReglee(m, s, r, place) < Math.min(0.5, q)) || stockHorsDAtteinte(m, s, p)) continue;
     [mieux, d] = [s, e];
   }
   return mieux;
+}
+/** Il y aurait de la place, mais dans une réserve que l'on ne peut pas rejoindre : c'est elle qu'il faut ouvrir. */
+function reserveFermee(m: Monde, r: IdRessource, de: Stock): string | null {
+  for (const { i } of gardiens(m, r)) {
+    const s = m.sim.stocks[i]!;
+    // Le chemin d'abord : il est déjà connu, la place se calcule.
+    const motif = horsDAtteinte(m, abordStock(m.etat, s), de);
+    if (motif && placePour(m.etat, s, r) >= 0.5) return direFerme(nomDuStock(m, s), motif);
+  }
+  return null;
+}
+/** Ce tas attend une réserve qui existe, mais que l'on ne rejoint pas. */
+export function rangementFerme(m: Monde, t: Travail): boolean {
+  const s = t.genre === 'ranger' && !t.transport ? stockDe(m, t.cle.slice(2)) : undefined;
+  const r = s && entrees(s.contenu)[0]?.[0];
+  return !!r && reserveFermee(m, r, s) !== null;
 }
 const rationsEnTout = [memoire<number>(), memoire<number>()] as const;
 /** Toutes les rations en réserve, mangées crues ou cuites. */
@@ -253,7 +270,7 @@ function rangement(m: Monde, s: Stock): Travail | null {
 }
 const tasARangerVus = memoire<ReadonlyMap<string, Travail>>();
 /** Tous les tas à ranger, par identifiant. Gardés tant que ni les stocks, ni les réserves, ni les endroits oubliés n'ont changé. */
-const rangements = (m: Monde): ReadonlyMap<string, Travail> => tasARangerVus([m.sim.stocks, version(m.sim.stocks), conteneursDe(m.etat), !!m.sim.cuisine, m.etat.simulation?.fours, m.sim.inaccessibles, m.sim.pas, m.sim.entrepots, m.etat.simulation?.cases], () => {
+const rangements = (m: Monde): ReadonlyMap<string, Travail> => tasARangerVus([m.sim.stocks, version(m.sim.stocks), conteneursDe(m.etat), !!m.sim.cuisine, m.etat.simulation?.fours, m.sim.inaccessibles, m.sim.pas, m.sim.entrepots, m.etat.simulation?.cases, grille(m).numero], () => {
   const r = new Map<string, Travail>();
   for (const s of m.sim.stocks) { const t = s.genre === 'sol' ? rangement(m, s) : null; if (t) r.set(s.id, t); }
   return r;
@@ -281,9 +298,13 @@ const surOrdre = (m: Monde, t: Travail): boolean => chasseSurOrdre(t) || (!!m.si
  */
 export function foyersUtiles(m: Monde): readonly Stock[] {
   // Les conteneurs changent d'objet avec tout ce qu'on pose, bâtit ou creuse ; l'heure compte pour les endroits oubliés.
-  return foyersGardes([foyersDe(m), maisonneeDe(m), m.sim.inaccessibles, m.sim.pas, conteneursDe(m.etat), m.etat.meubles, m.etat.simulation?.faits, m.etat.simulation?.montagne], () => choisirFoyers(m));
+  return foyersGardes([foyersDe(m), maisonneeDe(m), m.sim.inaccessibles, m.sim.pas, conteneursDe(m.etat), m.etat.meubles, m.etat.simulation?.faits, m.etat.simulation?.montagne, foyersFermes(m)], () => choisirFoyers(m));
 }
 const foyersGardes = memoire<readonly Stock[]>();
+const fermesVus = memoire<string>();
+/** Les feux qu'aucun des siens ne peut rejoindre, par leurs noms. Seul, un feu n'a pas à être choisi : on ne regarde pas. */
+const foyersFermes = (m: Monde): string => (foyersDe(m).length < 2 ? '' : fermesVus([foyersDe(m), m.sim.personnes, version(m.sim.personnes), grille(m).numero, m.climat, m.etat.portes], () =>
+  foyersDe(m).filter((s) => !m.sim.personnes.some((p) => p.statut !== 'libre' && !stockHorsDAtteinte(m, s, p))).map((s) => s.id).join()));
 const maisonneeVue = memoire<readonly (string | undefined)[]>();
 let maisonnee: readonly (string | undefined)[] = [];
 /** Le lit de chacun des siens, dans l'ordre. La même liste tant que personne n'arrive, ne part ni ne change de lit : à chaque minute, chacun change, mais pas cela. */
@@ -295,7 +316,11 @@ const maisonneeDe = (m: Monde): readonly (string | undefined)[] => maisonneeVue(
 function choisirFoyers(m: Monde): Stock[] {
   const siens = maisonneeDe(m);
   const bras = siens.length;
-  const tous = foyersDe(m).filter((s) => !estInaccessible(m, s.id));
+  const vus = foyersDe(m).filter((s) => !estInaccessible(m, s.id));
+  // Un feu que l'on ne peut pas rejoindre ne prend pas la place d'un autre ; s'il n'y a que lui, il reste, et l'alerte dit pourquoi il s'éteint.
+  const fermes = foyersFermes(m).split(',');
+  const ouverts = vus.filter((s) => !fermes.includes(s.id));
+  const tous = ouverts.length ? ouverts : vus;
   if (!bras || tous.length <= 1) return tous;
   const conteneurs = conteneursDe(m.etat);
   const lits = new Set(litsBatis(m).flatMap((f) => logementDe(m.etat, f) ?? []));
@@ -419,7 +444,7 @@ function sciagePourGarder(m: Monde): Travail | null {
   // Les bûches qu'il porte ne sont plus dans les réserves : il finit ce qu'il a commencé.
   if (la) return { ...unSciage(m, SCIAGE_VOULU, 2, { chevalet: la }), fabrique: true };
   if (!sciageVoulu(m) || sciage(m)) return null;
-  const ou = lieuDeCoupe(m, m.sim.personnes[0]!, undefined, true);
+  const ou = lieuDeCoupe(m, m.sim.personnes[0]!, undefined, true, (p) => p.statut !== 'libre' && p.autonome && veutFabriquer(m.sim, p));
   return ou && { ...unSciage(m, SCIAGE_VOULU, 2, ou), fabrique: true };
 }
 /** Deux bûches au chevalet : la même façon, qu'un chantier les demande ou que le joueur l'ordonne. Une planche commencée se finit pour l'un ou pour l'autre. */
@@ -431,25 +456,27 @@ const unSciage = (m: Monde, cle: string, priorite: Priorite, { de, chevalet: c }
 /** Où l'on scie : les bûches que l'on prend, et le chevalet posé où on les porte, s'il y en a un. Sans `de` : il les a déjà dans les bras. */
 type LieuDeCoupe = { de: Stock; chevalet?: ExterieurPose } | { de?: undefined; chevalet: ExterieurPose };
 const chevaletsPoses = memoire<readonly ExterieurPose[]>();
-/** Les chevalets de sciage montés, où l'on peut aller. Presque toujours aucun : tout se passe alors comme avant qu'ils existent. */
-const chevalets = (m: Monde): readonly ExterieurPose[] => {
+/** Les chevalets de sciage montés, où peut aller l'un de ceux-là. Presque toujours aucun : tout se passe alors comme avant qu'ils existent. */
+const chevalets = (m: Monde, qui: (p: Personne) => boolean = (p) => p.statut === 'joueur' || (p.statut !== 'libre' && p.autonome)): readonly ExterieurPose[] => {
   const l = chevaletsPoses([m.etat.exterieurs, m.etat.simulation?.faits], () => m.etat.exterieurs.filter((e) => e.type === CHEVALET.type && estFait(m.etat, e.id)));
-  return l.length ? l.filter((c) => !estInaccessible(m, c.id)) : l;
+  if (!l.length) return l;
+  const eux = m.sim.personnes.filter(qui);
+  return l.filter((c) => { const la = { x: c.x - Math.sin(c.angle) * CHEVALET.devant, y: c.y + Math.cos(c.angle) * CHEVALET.devant, portee: 1 }; return !estInaccessible(m, c.id) && eux.some((p) => !horsDAtteinte(m, la, p)); });
 };
 const ecart = (a: Vec, b: Vec): number => Math.hypot(a.x - b.x, a.y - b.y);
 const plusProche = (l: readonly ExterieurPose[], p: Vec): ExterieurPose | undefined => l.reduce<ExterieurPose | undefined>((x, c) => (x && ecart(x, p) <= ecart(c, p) ? x : c), undefined);
 /** Ses bûches dans les bras, il va les scier : au chevalet le plus proche de lui. */
-const dansLesBras = (m: Monde, p: Personne | undefined): ExterieurPose | undefined => (p && quantite(p.porte, 'bois') >= SCIAGE.bois - 1e-6 ? plusProche(chevalets(m), p) : undefined);
+const dansLesBras = (m: Monde, p: Personne | undefined): ExterieurPose | undefined => (p && quantite(p.porte, 'bois') >= SCIAGE.bois - 1e-6 ? plusProche(chevalets(m, (q) => q.id === p.id), p) : undefined);
 /**
  * Un tas montré par le joueur : celui-là, et le chevalet le plus proche. Sinon, le chevalet qui a des bûches le plus près de lui : le choix ne
  * dépend pas de qui marche, il ne change donc pas en route. Sans chevalet, on scie au bord des bûches.
  */
-function lieuDeCoupe(m: Monde, p: Vec, touche?: Stock, garde = false): LieuDeCoupe | null {
+function lieuDeCoupe(m: Monde, p: Vec, touche?: Stock, garde = false, qui?: (p: Personne) => boolean): LieuDeCoupe | null {
   const de = sourceDe(m, 'bois', touche ?? p, SCIAGE.bois, garde);
   if (!de) return null;
   let mieux: LieuDeCoupe = { de };
   let d = Infinity;
-  for (const c of chevalets(m)) {
+  for (const c of chevalets(m, qui)) {
     const la = touche ? de : sourceDe(m, 'bois', c, SCIAGE.bois, garde)!;
     if (ecart(c, la) < d) [mieux, d] = [{ de: la, chevalet: c }, ecart(c, la)];
   }
@@ -462,7 +489,7 @@ export function buchesAPrendre(m: Monde, t: Travail, la: number, libre: number):
   return SCIAGE.bois * Math.max(1, Math.min(fois, Math.floor(la / SCIAGE.bois + 1e-6), Math.floor(libre / SCIAGE.bois + 1e-6)));
 }
 /** Le chevalet que nomme cet ordre, s'il est toujours là. */
-export const chevaletDe = (m: Monde, id: string | undefined): ExterieurPose | undefined => (id === undefined ? undefined : chevalets(m).find((c) => c.id === id));
+export const chevaletDe = (m: Monde, id: string | undefined, qui?: string): ExterieurPose | undefined => (id === undefined ? undefined : chevalets(m, qui === undefined ? undefined : (p) => p.id === qui).find((c) => c.id === id));
 
 /** « Scie six planches » : l'ordre tient tout entier dans sa clé, « q:qui/faites/voulues », ou « * » tant qu'il y a du bois. */
 export interface OrdreDeScier { qui: string; faites: number; voulues: number | null }
@@ -481,7 +508,7 @@ const boisPromis = (m: Monde): number => m.sim.chantiers.reduce((s, c) => {
 /** Pourquoi l'on ne scie pas sur ordre ; null si l'on peut. Le feu d'abord, puis les chantiers. */
 export function refusDeScier(m: Monde, qui: Personne, de?: string): string | null {
   if (dansLesBras(m, qui)) return null;
-  const p = chevaletDe(m, de) ?? stockDe(m, de) ?? qui;
+  const p = chevaletDe(m, de, qui.id) ?? stockDe(m, de) ?? qui;
   if (feuDAbord(m)) return 'Le bois qui reste est gardé pour ton feu : abats un arbre.';
   if (!sourceDe(m, 'bois', p, SCIAGE.bois)) return 'Il faut deux bûches pour scier des planches : abats un arbre.';
   return horsDesFeux(m, 'bois') - boisPromis(m) < SCIAGE.bois - 1e-6 ? 'Le bois qui reste est promis à tes chantiers : abats un arbre.' : null;
@@ -491,10 +518,10 @@ function sciageOrdonne(m: Monde, cle: string, o: OrdreDeScier): Travail | null {
   const p = m.sim.personnes.find((x) => x.id === o.qui);
   if (!p) return null;
   const id = p.ordres.find((x) => x.cle === cle)?.de;
-  const c = chevaletDe(m, id);
+  const c = chevaletDe(m, id, p.id);
   const bras = dansLesBras(m, p);
   const du = c && !bras ? sourceDe(m, 'bois', c, SCIAGE.bois) : null;
-  const ou = bras ? { chevalet: c ?? bras } : du ? { de: du, chevalet: c! } : lieuDeCoupe(m, p, stockDe(m, id));
+  const ou = bras ? { chevalet: c ?? bras } : du ? { de: du, chevalet: c! } : lieuDeCoupe(m, p, stockDe(m, id), false, (x) => x.id === p.id);
   return ou && unSciage(m, cle, 2, ou, o.voulues === null ? Infinity : Math.ceil((o.voulues - o.faites) / planchesParSciage(m.sim) - 1e-6));
 }
 /** L'araire que l'on fabrique, près du bois. */
@@ -769,6 +796,8 @@ export function raisonBlocage(m: Monde, t: Travail, sauf?: string): string | nul
   const chantier = t.cle[0] === 'c' || t.cle[0] === 'a' ? m.sim.chantiers.find((x) => x.id === t.cle.slice(2)) : undefined;
   const serre = chantier && sansAbord(m.etat, chantier);
   if (serre) return serre;
+  const ferme = lieuFerme(m, t, sauf);
+  if (ferme) return ferme;
   if (estInaccessible(m, t.cle)) return PHRASES_MOTIF[m.sim.motifs?.[t.cle] ?? 'murs'];
   if (deNature(t)) return blocageNature(m, m.sim.taches.find((x) => `t:${x.id}` === t.cle));
   if (m.sim.outils) {
@@ -818,7 +847,7 @@ export function raisonBlocage(m: Monde, t: Travail, sauf?: string): string | nul
     if (t.genre === 'apporter_graines') return grainesGardees(m, m.sim.parcelles.find((x) => x.id === t.cle.slice(2))!) > 0 && sourceDe(m, 'graines_plants', t) ? `Tes graines sont gardées pour les légumes : fais-en ramasser d’autres pour ${m.sim.cuisine ? 'le reste' : 'le blé'}.` : 'Pas assez de graines pour semer : fais-en ramasser.';
     const s = stockDe(m, t.cle.slice(2));
     const r = s && entrees(s.contenu)[0]?.[0];
-    return r ? phraseSansPlace(m.etat, m.sim.stocks, r) : null;
+    return r ? reserveFermee(m, r, s) ?? phraseSansPlace(m.etat, m.sim.stocks, r) : null;
   }
   if (t.genre === 'glaner') {
     const r = Object.keys(m.sim.taches.find((x) => `t:${x.id}` === t.cle)!.produit)[0] as IdGlanage;
@@ -1077,7 +1106,9 @@ export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolea
   notes.sort((a, b) => b.note - a.note || (a.t.cle < b.t.cle ? -1 : 1));
   // Un enfant n'aide que trois heures par jour, et chacun selon son âge.
   if (p.vie && petitAide(m, p) && !heureDAider(m.heure)) return null;
-  const peutFaire = (t: Travail): boolean => (!t.fabrique || veutFabriquer(m.sim, p)) && (t.pour === undefined || t.pour === p.id) && auTravail(m, t.cle, p.id) < t.ensemble && !raisonBlocage(m, t, p.id);
+  // Un tas qui ne se range nulle part : `raisonBlocage` dirait pourquoi, mais seul le joueur a besoin de la phrase. Chacun la recalculait pour chaque tas, 190 000 fois par jour à trente personnes.
+  const nullePart = (t: Travail): boolean => t.genre === 'ranger' && !t.transport && t.cle[0] === 'g';
+  const peutFaire = (t: Travail): boolean => !nullePart(t) && (!t.fabrique || veutFabriquer(m.sim, p)) && (t.pour === undefined || t.pour === p.id) && auTravail(m, t.cle, p.id) < t.ensemble && !raisonBlocage(m, t, p.id);
   const mieux = notes.find(({ t }) => peutFaire(t))?.t ?? null;
   // Une demi-heure pour mettre son lit en place : aucun champ n'en souffre, sauf la moisson de qui n'a plus rien à manger.
   const lit = mieux?.presse && !(faim && nourrit(mieux)) ? notes.find(({ t }) => t.couche && peutFaire(t))?.t : undefined;

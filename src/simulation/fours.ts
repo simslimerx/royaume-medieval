@@ -344,7 +344,8 @@ const trie = (m: Monde, r: RecetteFour, e: Pose): number => {
   return x.startsWith('minerai_') ? matiereTriee(m, 'parc_minerai', e) : x === 'argile' || x === 'sable' ? matiereTriee(m, 'tas_sable', e) : x === 'marbre' || x === 'calcaire' ? matiereTriee(m, 'tas_pierres', e) : 0;
 };
 
-const poste = (e: Pose): But => ({ x: e.x, y: e.y, portee: e.rayon + 0.95 });
+/** Où l'on se tient pour y travailler, et pour y déposer. */
+export const poste = (e: Pose): But => ({ x: e.x, y: e.y, portee: e.rayon + 0.95 });
 /** Le geste : celui du four, ou celui de l'atelier. */
 const gesteDe = (r: RecetteFour): 'fondre' | 'ouvrager' => (ATELIERS[r.atelier].mots ? 'ouvrager' : 'fondre');
 /** Charger, allumer, surveiller, sortir, dégrossir… dans leur état du moment ; null : plus rien à y faire. */
@@ -494,6 +495,8 @@ export function abordDuFour(m: Monde, fourneeId: string): But | null {
   const e = f && objetDe(m, f.objetId);
   return e ? poste(e) : null;
 }
+/** Le type de l'atelier où elle se fait ; absent : ce n'est pas une fournée. */
+export const atelierDe = (m: Monde, fourneeId: string): string | undefined => { const f = fourneeDe(m, fourneeId); return f && objetDe(m, f.objetId)?.type; };
 /** Cette fournée s'est lancée toute seule : elle laisse ce que le joueur garde dans un entrepôt. */
 export const seLanceSeule = (m: Monde, fourneeId: string | undefined): boolean => fourneeId !== undefined && !!m.sim.fours && ((f) => !!f?.auto || !!f?.seule)(fourneeDe(m, fourneeId));
 /** Dépose cette quantité : jamais plus que `placeAuFour`. Elle est déjà retirée des bras. */
