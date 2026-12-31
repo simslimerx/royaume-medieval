@@ -3380,7 +3380,8 @@ async function pendantQuIlMonte(o, ou) {
       'Construire, une liste': () => { s.ouvrirConstruire('maison'); s.construire.ouvrirCase(s.construire.sections().find((x) => x.id === 'maison').cases[0]); },
       Menu: () => s.ouvrir('menu'),
       'la carte du pays': () => s.ouvrir('carte'),
-      'ce qu’il peut faire': () => s.ouvrir('recolte'),
+      // Sans personne de choisi, cette fiche se referme d'elle-même.
+      'ses besoins': () => { s.changerOutil('agir'); s.recolte.ouvrirMenu({ personneId: 'joueur' }); s.ouvrir('recolte'); },
     };
     TIROIRS[quoi]();
     s.version++;
@@ -3394,9 +3395,9 @@ async function pendantQuIlMonte(o, ou) {
     const ecart = Math.max(0, ...vus.map(([b, r]) => { const q = b.getBoundingClientRect(); return Math.hypot(q.x - r.x, q.y - r.y); }));
     return { boutons: vus.length, anims: anims.length, ecart: Math.round(ecart), vise: c ? { x: c.x + c.width / 2, y: c.y + c.height / 2 } : null };
   }, [nom, vise]);
-  for (const nom of ['Construire, les cases', 'Construire, une liste', 'Menu', 'la carte du pays', 'ce qu’il peut faire']) {
+  for (const nom of ['Construire, les cases', 'Construire, une liste', 'Menu', 'la carte du pays', 'ses besoins']) {
     const e = await ouvrir(nom);
-    verifier(e.boutons && e.ecart <= 10, `${ou}, ${nom} : dessiné à dix pixels de sa place au plus pendant qu’il paraît (${JSON.stringify(e)})`);
+    verifier(e.boutons && e.anims && e.ecart <= 10, `${ou}, ${nom} : dessiné à dix pixels de sa place au plus pendant qu’il paraît (${JSON.stringify(e)})`);
   }
   const { vise } = await ouvrir('Construire, les cases', '.sections-k > [data-cle*="dormir"], .sections-k > button:nth-of-type(3)');
   const attendu = await lire(([p]) => document.elementFromPoint(p.x, p.y)?.closest('.sections-k > button')?.textContent ?? null, [vise]);
