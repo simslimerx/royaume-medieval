@@ -150,7 +150,8 @@ describe('la chaîne entière, avec les réglages d’une partie neuve de joueur
     // Ce sont bien les réglages du joueur : bâtir au mètre y est éteint.
     expect([s0.ouvrages, !!s0.richesse, !!s0.soif, !!s0.fours, !!s0.cuisine, !!s0.metiersNouveaux, !!s0.outils]).toEqual([undefined, true, true, true, true, true, true]);
     let e = auJour(auRang(e0, 4, 17), 5);
-    for (const [r, q] of [['graines_plants', 44], ['bois', 120], ['planches', 40], ['pierre', 20], ['fer', 6], ['outils', 6]] as const) e = donner(e, r, q, { x: c.x, y: c.y + 2 });
+    // Six pains par jour ne suffisent pas tout à fait à quatre personnes : le reste est là d'avance, sinon l'une d'elles meurt de faim avant la vendange.
+    for (const [r, q] of [['graines_plants', 44], ['pain', 60], ['bois', 120], ['planches', 40], ['pierre', 20], ['fer', 6], ['outils', 6]] as const) e = donner(e, r, q, { x: c.x, y: c.y + 2 });
     for (const m of ['jardinier', 'charpentier', 'vigneron'] as const) e = engager(e, m, { x: c.x + 1, y: c.y });
     e = avecSim(e, { personnes: e.simulation!.personnes.map((p) => (p.contrat ? { ...p, contrat: { ...p.contrat, abrite: 1e9 } } : p)) });
     e = ok(M.creerTraceObjet(e, { type: 'rang_vigne', points: [{ x: f.o.x + 1, y: f.o.y + 6 }, { x: f.o.x + 18, y: f.o.y + 6 }] })).etat;
