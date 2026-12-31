@@ -102,4 +102,32 @@ describe('un pays reste toujours ouvrable', () => {
     await vi.advanceTimersByTimeAsync(PREMIER * 100);
     expect(garder).toHaveBeenCalledTimes(3);
   });
+  it('une copie est datée de l’instant où l’état est pris, même si elle s’écrit plus tard', async () => {
+    vi.useFakeTimers();
+    let ecrire = (): void => {};
+    vi.stubGlobal('requestIdleCallback', (f: () => void) => { ecrire = f; });
+    const sante = { images: 0, fautes: 0 };
+    const s = creerSecours([{ ...supportMemoire(), nom: 'indexedDB' } as Support]);
+    const arreter = veiller(() => ({ ...sante }), () => sain, async (e, date) => { await s.garder('p1', e, date); });
+    sante.images = 300;
+    vi.advanceTimersByTime(PREMIER);
+    const prise = Date.now();
+    vi.advanceTimersByTime(900);
+    vi.useRealTimers();
+    ecrire();
+    await vi.waitFor(async () => expect((await s.lire('p1'))?.date).toBe(prise));
+    arreter();
+    vi.unstubAllGlobals();
+  });
+});
+
+it('la copie de secours ne garde ni la pause de Construire, ni un tracé pas encore bâti', () => {
+  const t = telephone();
+  t.s.partie.reglerVitesse(1);
+  t.s.changerOutil('batir');
+  expect(t.s.partie.etat.horloge.vitesse).toBe(0);
+  t.murs([[4, 4], [8, 4]]);
+  expect(t.s.partie.enTrace).toBe(true);
+  expect(t.s.partie.aRanger.horloge.vitesse).toBe(1);
+  expect(t.s.partie.aRanger.enceintes ?? []).toHaveLength(0);
 });
