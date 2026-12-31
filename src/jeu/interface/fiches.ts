@@ -9,7 +9,7 @@ import { nombre, quantiteEnClair } from '../../economie';
 import { battantDe, estAMoi, estHalle } from '../../modele';
 import type { Cible } from '../contrat';
 import {
-  type ActionRecolte, type CibleRecolte, type CibleSol, type Champ, type Demande, type VueChantier, type VueStock, type Gens, type IdCulture, type IdOutil, type IdQualite, ABRIS, collets, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, alternatives, allerA, arreterJoueur, annulerOrdres, annulerTache, annulerTerrassement, babillard, besoinsActifs, caravane, ceQuOnDoit, cuisineDuJour, culturesActives, lireSel, direLeVin, lireRang, reserveDe, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
+  type ActionRecolte, type CibleRecolte, type CibleSol, type Champ, type Demande, type VueChantier, type VueStock, type Gens, type IdCulture, type IdOutil, type IdQualite, ABRIS, collets, BABILLARD, BOUQUETS, ID_JOUEUR, MARCHAND, actionsSur, alertes, alternatives, allerA, arreterJoueur, annulerOrdres, annulerTache, annulerTerrassement, babillard, besoinsActifs, caravane, ceQuOnDoit, cuisineDuJour, culturesActives, lireSel, lireVitres, direLeVin, lireRang, reserveDe, engager, lireCommerce, payer, champs, changerCulture, chantierDe,
   estCouverte, devisChantier, donnerCeQuiManque, etapeMaison, faitOuvrage, feux, gens, inventaire, jaugeDeSoif, joursDeNourriture, ordonner, ouvrageDuJoueur, peutDeplacerMaison, prioriser, stockDeLObjet, stocks, supprimerChamp, trousse, verbeOuvrage, voyageDuJoueur,
   ageAffiche, lireMal, lirePierre, peutPlaire, PIERRE, lireEstime,
 } from './lectures';
@@ -273,10 +273,19 @@ function ficheChantier(etat: EtatJeu, c: VueChantier, nom: string, { ici, ouvert
 }
 
 /** Une maison finie : son toit, et y aller. */
+/** Ce que ses vitres apportent à une maison, ou ce qu'elles y apporteraient. */
+function infosVitres(etat: EtatJeu, id: string): InfoFiche[] {
+  const v = lireVitres(etat, id);
+  if (!v) return [];
+  const { fenetres: n, vitrees: k } = v;
+  if (!k) return [{ texte: 'Sans vitre. Une fenêtre faite avec du verre garde la chaleur.' }];
+  return [{ texte: k === n ? `${n > 1 ? `${n} fenêtres, toutes vitrées` : 'Fenêtre vitrée'} : le froid entre moins vite, on s’y réveille mieux, et le village t’en estime un peu plus.` : `${k} fenêtre${k > 1 ? 's' : ''} vitrée${k > 1 ? 's' : ''} sur ${n} : le froid entre un peu moins vite. Toutes vitrées, le village t’en estimerait plus.` }];
+}
 function ficheMaison(etat: EtatJeu, id: string, { ici, ouvert }: Touche): Fiche {
   const etable = infosEtable(etat, id);
   const h = etat.maisons.find((m) => m.id === id);
-  return { titre: etable?.titre ?? (h?.pieces.length && h.pieces.every((p) => estHalle(h, p.id)) ? 'Halle' : 'Maison'), details: null, ...(etable && { infos: etable.infos, resume: etable.infos.map((i) => i.texte).join(' ') }), lignes: [...lignesToit(etat, id), ...(etable?.lignes ?? []), ...lignesQuantites(lieuTouche(etat, { maisonId: id }, lieuDuStockId)), TOIT(ouvert), ...(ici ? [{ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee' as const, ordre: (e: EtatJeu) => allerA(e, ici) }] : [])] };
+  const infos = [...(etable?.infos ?? []), ...infosVitres(etat, id)];
+  return { titre: etable?.titre ?? (h?.pieces.length && h.pieces.every((p) => estHalle(h, p.id)) ? 'Halle' : 'Maison'), details: null, ...(infos.length && { infos, resume: infos.map((i) => i.texte).join(' ') }), lignes: [...lignesToit(etat, id), ...(etable?.lignes ?? []), ...lignesQuantites(lieuTouche(etat, { maisonId: id }, lieuDuStockId)), TOIT(ouvert), ...(ici ? [{ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee' as const, ordre: (e: EtatJeu) => allerA(e, ici) }] : [])] };
 }
 
 // ───────────────────────────── Un champ ─────────────────────────────

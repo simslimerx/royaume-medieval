@@ -5,7 +5,8 @@ import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu, MeublePose } from '../jeu/contrat';
 import { pieceSous, poseMonde, tailleMeuble } from '../modele';
 import type { Vec } from '../rendu/contrat';
-import { aSesOuvertures, estFait, meubleDe } from './bati';
+import type { PlanMaison } from '../modele/plan';
+import { batiMaisonDe, estFait, meubleDe } from './bati';
 import type { Activite, Personne, Stock } from './contrat';
 import { FROIDEUR_FEU } from './donnees/besoins';
 import { BAIN, BAINS, BEAUTE, BIJOUX_CHEZ_SOI, BOIS_SEC, ETUDE, LITS, LIVRES, SAISIE, type FicheTapis, SEL, TABLE, TAPIS, TAPIS_MIN, TRIES, VEILLEE, VITRES } from './donnees/roles';
@@ -247,20 +248,39 @@ export const attraitDesMeubles = (m: Pick<Monde, 'etat' | 'sim'>): number => 1 +
 
 // ───────────── Les vitres ─────────────
 
-/** Ce modèle de fenêtre a-t-il du verre ? D'après sa recette. */
-export const estVitree = (style: string | undefined): boolean => (RECETTES_OUVERTURES[style ?? OUVERTURES_PAR_DEFAUT.fenetre]?.materiaux.verre ?? 0) > 0;
+/** Ce modèle de fenêtre demande-t-il du verre ? D'après sa recette. */
+export const estVitree = (style: string): boolean => (RECETTES_OUVERTURES[style]?.materiaux.verre ?? 0) > 0;
 let vitrees: { maisons: unknown; batis: unknown; r: ReadonlyMap<string, number> } | null = null;
-/** Part des fenêtres vitrées de chaque maison qui en a, une fois posées. Gardé tant que rien ne se bâtit. */
+/**
+ * Combien de fenêtres de cette maison ont vraiment leurs vitres : du modèle voulu, bâties, et dont le devis a pris du verre. Ne comptent pas celles qui furent bâties sans
+ * matériaux, au début d'une partie (`offerts`), ni celles d'avant les modèles, sans `style` : elles restent ordinaires.
+ */
+function nombreVitrees(etat: EtatJeu, h: PlanMaison): number {
+  const l = h.ouvertures.filter((o) => o.type === 'fenetre');
+  const b = batiMaisonDe(etat, h.id);
+  let n = 0;
+  for (const style of new Set(l.flatMap((o) => (o.style !== undefined && estVitree(o.style) ? [o.style] : [])))) {
+    const voulues = l.filter((o) => o.style === style).length;
+    if (!etat.simulation?.batis) { n += voulues; continue; }
+    const cle = `fenetres/fenetre/${style}`;
+    const anciennes = style === OUVERTURES_PAR_DEFAUT.fenetre ? l.filter((o) => o.style === undefined).length : 0;
+    n += Math.max(0, Math.min(voulues, Math.floor((b?.postes[cle] ?? 0) - (b?.offerts?.[cle] ?? 0) - anciennes + 1e-6)));
+  }
+  return n;
+}
+/** Part des fenêtres vitrées de chaque maison qui en a. Gardé tant que rien ne se bâtit. */
 export function vitresDe(etat: EtatJeu): ReadonlyMap<string, number> {
   const batis = etat.simulation?.batis;
   if (vitrees && vitrees.maisons === etat.maisons && vitrees.batis === batis) return vitrees.r;
-  const r = new Map(etat.maisons.flatMap((h): [string, number][] => {
-    const l = h.ouvertures.filter((o) => o.type === 'fenetre');
-    const n = l.filter((o) => estVitree(o.style)).length;
-    return n && aSesOuvertures(etat, h, 'fenetre') ? [[h.id, n / l.length]] : [];
-  }));
+  const r = new Map(etat.maisons.flatMap((h): [string, number][] => { const n = nombreVitrees(etat, h); return n ? [[h.id, n / h.ouvertures.filter((o) => o.type === 'fenetre').length]] : []; }));
   vitrees = { maisons: etat.maisons, batis, r };
   return r;
+}
+/** Pour l'écran : les fenêtres de cette maison, et combien sont vitrées. Null : aucune fenêtre, ou les rôles sont éteints. */
+export function lireVitres(etat: EtatJeu, maisonId: string): { fenetres: number; vitrees: number } | null {
+  const h = etat.maisons.find((x) => x.id === maisonId);
+  const fenetres = h?.ouvertures.filter((o) => o.type === 'fenetre').length ?? 0;
+  return h && fenetres && etat.simulation?.roles ? { fenetres, vitrees: nombreVitrees(etat, h) } : null;
 }
 const vitree = (m: Pick<Monde, 'etat' | 'sim'>, maisonId: string | undefined): number => (m.sim.roles && maisonId !== undefined ? vitresDe(m.etat).get(maisonId) ?? 0 : 0);
 /** Ce que laissent passer les murs de cette maison sans feu, et ce que rend son feu, par rapport à la même sans une vitre. */

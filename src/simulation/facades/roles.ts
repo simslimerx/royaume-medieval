@@ -8,7 +8,7 @@ import * as roles from '../roles';
 import * as tenue from '../tenue';
 import { HABITS, type IdHabit } from '../donnees/habits';
 
-export { activerRoles } from '../roles';
+export { activerRoles, estVitree } from '../roles';
 export type { EtatRoles } from '../roles-etat';
 export { type VueHabits, enlever, mettreSurLui } from '../habits';
 export { COIFFES, HABITS, type IdCoiffe, type IdHabit, type IdPorte, MANTEAU, PLACES, PORTABLES, type Place } from '../donnees/habits';
@@ -23,5 +23,7 @@ export const lirePlaces = sure('lirePlaces', () => (etat: EtatJeu, id: string): 
 export const lireTresor = sure('lireTresor', () => (etat: EtatJeu): { abri: number; pieces: number } | null => { const m = etat.simulation?.roles ? lire(etat) : null; return m && { abri: roles.piecesALAbri(m), pieces: Math.floor(m.sim.pieces) }; }, (): null => null);
 /** Ce que le sel change à ce saloir ou à ce tonneau, en une phrase ; null : ce n'en est pas un. */
 export const lireSel = sure('lireSel', () => (etat: EtatJeu, objetId: string): string | null => { const m = etat.simulation?.roles ? lire(etat) : null; return m && roles.direSel(m, objetId); }, (): null => null);
+/** Les fenêtres de cette maison, et combien ont vraiment leurs vitres ; null : aucune fenêtre, ou ces règles n'existent pas dans ce pays. */
+export const lireVitres = sure('lireVitres', () => roles.lireVitres, (): null => null);
 /** Les croûtes de sel du bord de mer, pour le dessin. */
 export const croutesDeSel = sure('croutesDeSel', () => lieux.croutesDeSel, (): never[] => []);
