@@ -60,7 +60,10 @@ describe('une question ouverte, six heures passent', () => {
     f.bouton('oui/commander/bronze')!.click();
     expect(texte(f.etat())).toBe(texte(ok(S.commanderOuvrage(avant, { objetId: p.ou['four_fondeur']!.id, recette: 'bronze', combien: 1 })).etat));
     expect(f.bouton('oui/commander/bronze')).toBeUndefined();
-    expect(S.lireFours(f.etat())!.fours.find((x) => x.objetId === p.ou['four_fondeur']!.id)).toMatchObject({ fournee: { recette: 'bronze' }, file: [] });
+    // Donnée une seule fois : elle part, ou elle attend le cuivre que quelqu'un range à cette minute-là (tout est dans ses bras) ; dans les deux heures, elle est partie.
+    const four = (e: EtatJeu) => S.lireFours(e)!.fours.find((x) => x.objetId === p.ou['four_fondeur']!.id)!;
+    expect([...(four(f.etat()).fournee ? [four(f.etat()).fournee!.recette] : []), ...four(f.etat()).file.map((o) => o.recette)]).toEqual(['bronze']);
+    expect(four(S.avancer(f.etat(), 2))).toMatchObject({ fournee: { recette: 'bronze' }, file: [] });
   });
   it('« Les deux », de même', async () => {
     const e = paysDAteliers({ metiers: ['fondeur', 'tisserand'] });
