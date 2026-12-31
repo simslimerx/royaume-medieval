@@ -37,6 +37,16 @@ export function creerLonge(a: Vec, b: Vec, o: { longueur?: number; graine?: numb
   }, { emprise: { x0: x[0]!, y0: y[0]!, x1: x[1]!, y1: y[1]! }, graine: o.graine ?? 1, neige: false, ...(o.piquet !== false && { ombre: (ctx, env) => ombreVolume(ctx, rectangle(b.x, b.y, 0.08, 0.08), 0.75, env) }) })];
 }
 
+/** Corde d'une bête que l'on mène : lâche en deçà de cette longueur (m), tendue au-delà. */
+const MOU_MENEE = 1.25;
+/** De la main qui la tient, en (0, 0), à l'anneau du licol, en (d, 0) : un seul trait, un peu courbe tant qu'il est lâche. */
+export function dessinerCordeMenee(ctx: CanvasRenderingContext2D, d: number, graine = 1): void {
+  const creux = Math.sqrt(Math.max(0, MOU_MENEE ** 2 - d * d)) * 0.24 * Math.min(1, d / 0.4) * (hacher(graine, 3) < 0.5 ? -1 : 1);
+  const ligne = courbe([{ x: 0, y: 0 }, { x: d * 0.3, y: creux * 0.8 }, { x: d * 0.62, y: creux }, { x: d, y: 0 }], 8);
+  filet(ctx, ligne, PALETTE.encre, 0.058);
+  filet(ctx, ligne, CORDE, 0.034);
+}
+
 /** Où s'attache la longe : l'anneau du licol, dans le monde. */
 export function licolDe(espece: EspeceBete, ou: PositionAnimal): Vec {
   const l = REPERES[espece].licol * (1 + 0.055 * ou.pose.broute);
