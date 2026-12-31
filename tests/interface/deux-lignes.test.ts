@@ -39,10 +39,10 @@ describe('les quatre plus utiles', () => {
   const vus = (l: LigneFiche[]): string => [...lesPremieres(l, sansMarque)].sort((a, b) => l.findIndex((x) => x.id === a) - l.findIndex((x) => x.id === b)).join();
   const l = (...ids: string[]): LigneFiche[] => ids.map((id) => ligne({ id }));
   it('jusqu’à cinq actions, toutes', () => expect(vus(l('a', 'b', 'c', 'd', 'e'))).toBe('a,b,c,d,e'));
-  it('un ouvrier : un travail, son eau, chaque jour, salaire ; ce qu’on lui doit passe avant', () => {
-    const gens = l('montrer', 'soif', 'confier', 'carriere', 'lecons', 'trousse', 'travaux', 'salaire', 'renvoyer');
-    expect(vus(gens)).toBe('montrer,soif,travaux,salaire');
-    expect(vus([ligne({ id: 'payer' }), ...gens])).toBe('payer,montrer,soif,travaux');
+  it('un ouvrier : un travail, son lit, chaque jour, salaire ; ce qu’on lui doit passe avant', () => {
+    const gens = l('montrer', 'son-lit', 'soif', 'confier', 'carriere', 'lecons', 'trousse', 'travaux', 'salaire', 'renvoyer');
+    expect(vus(gens)).toBe('montrer,son-lit,travaux,salaire');
+    expect(vus([ligne({ id: 'payer' }), ...gens])).toBe('payer,montrer,son-lit,travaux');
   });
   it('ce qui se fait déjà et le choix en place d’abord ; ce qui est refusé, puis ce qui défait, en dernier ; l’ordre reste celui du menu', () => {
     const a = [...l('supprimer', 'a', 'b'), ligne({ id: 'non', sorte: 'refusee' }), ...l('c', 'd', 'e'), ligne({ id: 'fait', sorte: 'demandee', bouton: 'Arrêter' })];
