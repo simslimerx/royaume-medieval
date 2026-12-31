@@ -8068,7 +8068,7 @@ async function installer(vue) {
   const parcelle = (await f()).terre.parcelle;
   await t.toucher(await o.m(parcelle.x + 0.6, parcelle.y + parcelle.h - 0.6));
   await page.waitForSelector('.carte-famille:visible', { timeout: 8000 });
-  verifier(/\d+ m² Louée/.test(await carte()) && /(Loyer|Loyer\/an) Donner Suivre Toit Nommer$/.test(await carte()) && /Contents|Ça va|Malheureux/.test(await carte()) && / j( \+)? Vivres/.test(await carte()), `la fiche de ces voisins (${await carte()})`);
+  verifier(/\d+ m² Louée/.test(await carte()) && /(Loyer|Loyer\/an) Donner Suivre Toit Nommer Leur maison Sans nom$/.test(await carte()) && /Contents|Ça va|Malheureux/.test(await carte()) && / j( \+)? Vivres/.test(await carte()), `la fiche de ces voisins (${await carte()})`);
   await photo('leur-carte');
   await taper(o, '.carte-famille [data-cle="toit"]');
   await o.attendre(4000);
