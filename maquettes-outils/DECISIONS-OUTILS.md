@@ -20,5 +20,6 @@ Il l'avait demandé « dans sa fiche, ses travaux ».
 
 ## Où on en est
 - Fait : le point 4 (`src/simulation/outils-attente.ts`).
-- À construire, après accord sur les questions : les points 1 à 3, « garder N », et l'affichage.
+- À construire par la session « Atelier d'idées », avec qui le créateur a décidé des détails : les points 1 à 3, « garder N », et l'affichage. Ses décisions à elle passent avant ce cahier.
 - Écarté : la hache qui change de mains à la fin d'une planche ou d'un arbre.
+- Pour rejouer le défaut : `maquettes-outils/reproduction-une-hache.ts.txt`.
