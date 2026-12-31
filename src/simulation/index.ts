@@ -85,7 +85,7 @@ export { CULTURES_PLUS_TARD, type Difficulte, ORDRE_CULTURES, TOUTES_CULTURES } 
 export { type IdRecette, PALIERS, type Palier, RECETTES_CUISINE } from './donnees/cuisine';
 export type { DenreeRangee, LieuReserves, LigneRangement, SePerd, VueFournee, VueReserve } from './rangement';
 export { type LieuGarde, MEUBLES_A_AJOUTER } from './donnees/rangement';
-export { cultureConseillee, cuisineDuJour, cultures, derniereCulture, fournee, perteSiChange, ouEstRangee, recettes, repasDe, reserveDe, reserves, secheresse, seGate, tableRangement } from './lectures';
+export { cultureConseillee, cuisineDuJour, cultures, derniereCulture, fournee, lireConserves, perteSiChange, ouEstRangee, recettes, repasDe, reserveDe, reserves, secheresse, seGate, tableRangement } from './lectures';
 // Pêche, collets et usure douce (`nature.ts`), éteints par défaut.
 export { activerPeche, type Berge } from './peche';
 export { type AReparer, type PalierToit, type VueFeuDeToit, type VueTempete, type VueToit, activerUsure } from './usure';
@@ -108,6 +108,7 @@ export { lecons, outilTenu, outils, tailleOutil, trousse } from './lectures';
 export * from './facades/niveaux';
 export * from './facades/etages';
 export * from './facades/fours';
+export * from './facades/conserves';
 export * from './facades/soif';
 export * from './facades/metiers';
 export * from './facades/sentiers';

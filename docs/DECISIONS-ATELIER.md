@@ -21,7 +21,10 @@ Un meuble tissé, pris à la chasse, acheté ou fait à un atelier attend « en 
 
 Un meuble gris, que l'on ne sait pas faire depuis Construire (tapisserie, trophées), redevient choisissable dès qu'il y en a un en réserve. Annulé ou enlevé, il retourne en réserve : il n'est jamais démoli (`Fait.sorti`, `src/simulation`).
 
+## Le fumoir et le séchoir
+
+« La même fenêtre » que les autres ateliers : « À fumer », « À sécher », « Commander », la file, « Toujours en garder ». Leur règle ne change pas : on prend ce qu'il y a à moins de 40 mètres, le résultat reste sur place, et la fenêtre le dit dans la ligne dépliée. Le code : `src/jeu/interface/conserves.ts` traduit, `src/simulation/conserves.ts` tient la file.
+
 ## Reste à faire
 
-- Le fumoir et le séchoir : la même fenêtre (« À fumer », « À sécher »), sans toucher à leur règle.
 - Dans Construire, ce qui se fait à un atelier se lit dans la liste de sa case : « Se fait à l'atelier », sans prix, bouton gris.

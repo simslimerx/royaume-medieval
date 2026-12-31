@@ -95,6 +95,9 @@ export const lireSel = sure('lireSel', S.lireSel, null);
 export const reserveDe = sure('reserveDe', S.reserveDe, null);
 export const seGate = sure('seGate', S.seGate, []);
 export const fournee = sure('fournee', S.fournee, null);
+export const lireConserves = sure('lireConserves', S.lireConserves, null);
+export const [commanderConserve, oublierConserve, presserConserve, avancerConserve] = [sure('commanderConserve', S.commanderConserve, REFUS), sure('oublierConserve', S.oublierConserve, REFUS), sure('presserConserve', S.presserConserve, REFUS), sure('avancerConserve', S.avancerConserve, REFUS)];
+export type { Conserve, OffreConserve, VueConserves } from '../../simulation';
 /** Les lits qu'il faut, et ceux que l'on a sous la montagne. */
 export const comptesDeLits = sure('comptesDeLits', S.comptesDeLits, { voulus: 0, roche: 0 });
 export const peche = sure('peche', S.peche, null);
