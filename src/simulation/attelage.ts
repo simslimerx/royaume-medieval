@@ -944,6 +944,11 @@ export const fabriquerEquipement = (etat: EtatJeu, quoi: keyof typeof EQUIPEMENT
     return undefined;
   });
 type Achat = keyof typeof ACHATS.prix;
+/** Payé au marchand : ces pièces entrent dans sa bourse, et il a d'autant plus de quoi t'acheter ce jour-là. */
+function payerLeMarchand(m: Monde, vendeur: Personne, prix: number): void {
+  m.sim.pieces -= prix;
+  remplacer(m.sim.personnes, { ...vendeur, etal: { ...vendeur.etal!, bourse: vendeur.etal!.bourse + prix } });
+}
 /** Pourquoi on ne peut pas l'acheter aujourd'hui ; null : on le peut. Autant de bêtes qu'on peut en loger et en nourrir. */
 function refusAchat(m: Monde, quoi: Achat): string | null {
   const a = m.sim.attelage;
@@ -970,7 +975,7 @@ export const acheterBete = (etat: EtatJeu, espece: EspeceBete): ResultatTache =>
     const chez = m.sim.attelage!.betes[0]?.piquet;
     // Son piquet près des autres, mais pas au même endroit.
     const piquet = (chez && dehorsPres(m, { x: chez.x + 3 * m.sim.attelage!.betes.length, y: chez.y })) || b.piquet;
-    m.sim.pieces -= ACHATS.prix[espece];
+    payerLeMarchand(m, vendeur, ACHATS.prix[espece]);
     ecrireAttelage(m, { betes: [...m.sim.attelage!.betes, { ...b, piquet: { x: piquet.x, y: piquet.y }, demande: true }] });
     return undefined;
   });
@@ -981,7 +986,7 @@ export const acheterCharrette = (etat: EtatJeu): ResultatTache =>
     if (raison) return { raison };
     const vendeur = m.sim.personnes.find((p) => p.etal?.etape === 'tenir')!;
     const la = dehorsPres(m, { x: vendeur.x + 4, y: vendeur.y + 2 }) ?? vendeur;
-    m.sim.pieces -= ACHATS.prix.charrette;
+    payerLeMarchand(m, vendeur, ACHATS.prix.charrette);
     ecrireAttelage(m, { charrettes: [...m.sim.attelage!.charrettes, { id: nouvelId(m, 'charrette'), x: la.x, y: la.y, angle: -Math.PI / 2 }] });
     return undefined;
   });
