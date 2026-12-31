@@ -5305,7 +5305,22 @@ async function atelier(vue) {
       await toucherAtelier(o, 'deux/bronze');
       verifier(/les faire d’abord/.test(await o.carte()) && /Commander les deux \?/.test(await o.carte()) && !(await la('four_fondeur')).cours, 'on demande « Oui »');
       await photo('avec-oui');
+      // La question reste ouverte, le temps court six heures (à l'ordinateur, avec Espace) : « Oui » donne l'ordre maintenant, et ne défait rien.
+      const instant = () => lire(() => { const { simulation: x } = window.jeu.session.partie.etat; return { pas: x.pas, laine: x.stocks.reduce((n, q) => n + (q.contenu.laine ?? 0), 0), etain: x.stocks.reduce((n, q) => n + (q.contenu.etain ?? 0), 0), fait: JSON.stringify(x.bilan.fabrique) }; });
+      const depart = await instant();
+      if (o.ordi) await page.keyboard.press('Space');
+      else await lire(() => window.jeu.session.partie.reglerVitesse(1));
+      await lire(() => { const { partie } = window.jeu.session; if (partie.etat.horloge.vitesse > 0) partie.reglerVitesse(3); });
+      await page.waitForFunction((n) => window.jeu.session.partie.etat.simulation.pas >= n, depart.pas + 360, { timeout: 120000 });
+      if (o.ordi) await page.keyboard.press('Space');
+      else await lire(() => window.jeu.session.partie.reglerVitesse(0));
+      await o.attendre(300);
+      verifier(await lire(() => window.jeu.session.partie.etat.horloge.vitesse === 0), 'le temps est arrêté');
+      verifier(await page.locator('.atelier [data-cle="oui/deux/bronze"]').isVisible(), 'la question est toujours là');
+      const juste = await instant();
       await toucherAtelier(o, 'oui/deux/bronze');
+      const ensuite = await instant();
+      verifier(JSON.stringify(ensuite) === JSON.stringify(juste) && juste.pas >= depart.pas + 360, `« Oui » ne défait rien (${JSON.stringify([depart, juste, ensuite])})`);
       const x = await la('four_fondeur');
       verifier((x.cours ?? x.file[0])?.recette === 'cuivre' && x.file.at(-1)?.recette === 'bronze' && /Après le cuivre/.test(await o.carte()), `le cuivre, puis le bronze (${JSON.stringify(x)})`);
       await photo('avec-les-deux');
@@ -5351,7 +5366,7 @@ async function gabarit(vue) {
     const forme = () => lire(() => {
       const f = document.querySelector('.atelier');
       const g = f.getBoundingClientRect().left;
-      const ici = (e) => [...e.querySelectorAll('canvas, .nom-atelier, .nom-atelier > *, [data-idee], .geste-r')].map((y) => `${y.dataset.idee ?? y.className.split(' ')[0]}@${y.closest('.mats-atelier, .infos-atelier') ? '' : Math.round(y.getBoundingClientRect().left - g)}`);
+      const ici = (e) => [...e.querySelectorAll('canvas, .nom-atelier, .nom-atelier > *, [data-idee], .geste-r')].map((y) => `${y.dataset.idee ?? (y.localName === 'canvas' ? 'image' : y.className.split(' ')[0])}@${y.closest('.mats-atelier, .infos-atelier') ? '' : Math.round(y.getBoundingClientRect().left - g)}`);
       const sansDoubles = (l) => l.filter((y, i) => y !== l[i - 1]).join(' ');
       return [f.querySelector('.tete-atelier'), f.querySelector('.cours-atelier'), f.querySelector('.chose-atelier')].map((e) => sansDoubles(ici(e))).join(' | ');
     });
