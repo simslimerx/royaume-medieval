@@ -1,3 +1,4 @@
+import { estPrise, estPrive, peutSeServir } from './terres';
 import type { IdRessource } from '../donnees/ressources';
 import { memeEndroit } from './designation';
 import { idDuPied } from './lieux';
@@ -173,7 +174,7 @@ export function reservePour(m: Monde, r: IdRessource, q: number, p: Vec): Stock 
   const garde = fabriquePourGarder(m, r);
   for (const { i, contenance, attrait, detour = 0 } of gardiens(m, r)) {
     const s = m.sim.stocks[i]!;
-    const e = Math.hypot(s.x - p.x, s.y - p.y) * attrait + detour + (garde && !lieuDuStockId(m.etat, s.id) ? HORS_ENTREPOT : 0);
+    const e = Math.hypot(s.x - p.x, s.y - p.y) * attrait + detour + (garde && !lieuDuStockId(m.etat, s.id) ? HORS_ENTREPOT : 0) + (m.sim.terres && estPrive(m, s) ? HORS_ENTREPOT : 0);
     if (!(e < d)) continue;
     const place = contenance === 'compter' ? placePour(m.etat, s, r) : sansCouper(r, Math.max(0, contenance - total(s.contenu) - (m.sim.elevage ? placeGardee(m, s, r) : 0)));
     if (place < Math.min(0.5, q) || estInaccessible(m, s.id) || (m.sim.entrepots && placeReglee(m, s, r, place) < Math.min(0.5, q)) || stockHorsDAtteinte(m, s, p)) continue;
@@ -209,10 +210,12 @@ export function sourceDe(m: Monde, r: IdRessource, p: Vec, assez?: number, garde
   let mieux: Stock | null = null;
   let d = Infinity;
   for (const s of assez === undefined || assez > 0 ? stocksAvec(m, r) : m.sim.stocks) {
+    // Ce qui est à lui seul, ou à quelqu'un, ne sert à l'ouvrage de tous que s'il n'y a rien d'autre.
+    const prive = m.sim.terres && estPrive(m, s, r) ? HORS_ENTREPOT : 0;
     if (s.genre === 'foyer' || quantite(s.contenu, r) < (assez ?? 0.01) || (assez !== undefined && s.etage !== undefined) || estInaccessible(m, s.id)) continue;
-    if (Math.hypot(s.x - p.x, s.y - p.y) >= d || (s.genre === 'sol' && !tasAtteignable(m, s))) continue;
+    if (Math.hypot(s.x - p.x, s.y - p.y) + prive >= d || (s.genre === 'sol' && !tasAtteignable(m, s)) || (m.sim.terres && estPrise(m, s))) continue;
     if (garde && horsDeLaGarde(m, s, r) < (assez ?? 0.01) - 1e-6) continue;
-    const e = Math.hypot(s.x - p.x, s.y - p.y);
+    const e = Math.hypot(s.x - p.x, s.y - p.y) + prive;
     if (e < d) [mieux, d] = [s, e];
   }
   return mieux;
@@ -813,6 +816,15 @@ function plutot(m: Monde, id: string, metier: IdMetier): string {
   const autre = nom ? NOMS_SIMPLES[nom] : c?.genre === 'meuble' && c.type ? faisable(m.etat, { genre: 'meuble', type: c.type }).alternative?.nom : undefined;
   return autre ? `seul, choisis plutôt ${autre}` : avoirLeMetier(m.etat, metier);
 }
+/** Il n'a pas le droit de se servir là : la réserve où il prendrait, l'atelier où il travaillerait. Ce qu'on lui a confié dans une zone à lui ouvre l'endroit. */
+function refusDuLieu(m: Monde, t: Travail, qui: string): string | null {
+  const p = m.sim.personnes.find((x) => x.id === qui);
+  if (!p || p.statut === 'joueur' || p.consignes.some((c) => c.zone && repondA(t, c))) return null;
+  const de = stockDe(m, t.transport?.de ?? t.source);
+  if (de && !peutSeServir(m, p, de, t.transport?.ressource ?? (t.genre === 'scier' ? 'bois' : undefined))) return 'Ces affaires ne sont pas dans une zone commune : tes employés n’y touchent pas.';
+  const atelier = t.cle[0] === 'd' || t.cle[0] === 'u' || t.cle[0] === 'x' || (t.chevalet && t.cle[0] === 'q');
+  return atelier && !peutSeServir(m, p, { x: t.x, y: t.y }) ? 'Cet atelier n’est pas dans une zone commune : tes employés ne peuvent pas s’en servir.' : null;
+}
 /** Pourquoi un travail n'avance pas : une phrase pour le joueur, ou null s'il peut se faire. `sauf` : la personne qui demande. `outil` : faux, sans regarder s'il lui en manque un. */
 export function raisonBlocage(m: Monde, t: Travail, sauf?: string, outil = true): string | null {
   // Selon l'âge de celui qui le ferait, une fois que les âges comptent.
@@ -824,6 +836,8 @@ export function raisonBlocage(m: Monde, t: Travail, sauf?: string, outil = true)
   const chantier = t.cle[0] === 'c' || t.cle[0] === 'a' ? m.sim.chantiers.find((x) => x.id === t.cle.slice(2)) : undefined;
   const serre = chantier && sansAbord(m.etat, chantier);
   if (serre) return serre;
+  const pasALui = m.sim.terres && sauf !== undefined ? refusDuLieu(m, t, sauf) : null;
+  if (pasALui) return pasALui;
   const ferme = lieuFerme(m, t, sauf);
   if (ferme) return ferme;
   if (estInaccessible(m, t.cle)) return PHRASES_MOTIF[m.sim.motifs?.[t.cle] ?? 'murs'];

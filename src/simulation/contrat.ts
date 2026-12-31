@@ -142,6 +142,8 @@ export interface Ordre {
   attend?: number;
 }
 
+/** Une zone peinte sur la terre du joueur (`zones.ts`) : commune, à une personne, à louer ou à vendre. `cases` : des rangées [y, début, fin…], comme `ZoneDeTravail`. */
+export interface Terre { id: string; sorte: 'commune' | 'personnelle' | 'louer' | 'vendre'; cases: readonly (readonly number[])[]; a?: string; prix?: number; famille?: string; leurMaison?: true }
 /** Ce qu'un employé parti avait à faire chaque jour. */
 export interface ListeLaissee { id: string; nom: string; consignes: readonly Consigne[]; /** Pas de son départ. */ depuis: number }
 /**
@@ -927,6 +929,8 @@ export interface Simulation {
   rangeSeul?: false;
   /** Le personnage du joueur ne prend plus de lui-même le travail qui attend : champs, chantiers, coupes (`reglerTravailAuto`). Absent : il le prend. */
   travailSeul?: false;
+  /** À qui sont les choses (`terres.ts`) : les zones peintes par le joueur. `maison` : sa première maison est déjà sortie du commun. Absent : tout est à tous. */
+  terres?: { readonly liste: readonly Terre[]; readonly maison?: true };
   /** Les listes de travaux de ceux qui sont partis, à donner à un autre (`listes-laissees.ts`). Absent : aucune. */
   listesLaissees?: readonly ListeLaissee[];
   /** Ceux de ses gens qui ne vont pas, d'eux-mêmes, ramasser dehors le bois mort, les pierres et la paille qui manquent (`collecte.ts`). Absent : tous y vont. */

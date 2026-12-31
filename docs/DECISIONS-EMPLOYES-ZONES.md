@@ -26,6 +26,7 @@ Maquettes (privées, à lui) : « Les travaux des employés » et « Les zones e
 
 - Chacun garde le sien et ne le prête pas. S'il lui en manque un, il le taille en bois : deux bûches, même parmi les 10 gardées ; s'il n'y en a pas, il part en ramasser. Un outil à la fois.
 - « Je la donne moi-même ou je peux définir quel rang chaque employé peut avoir » : la qualité permise se règle par employé, bois seulement au départ ; le joueur peut aussi donner un outil précis.
+- Ses employés laissent toujours au joueur un outil de chaque sorte (« Oui, c'est parfait »).
 - L'alerte « il faut mieux que du bois » attend qu'un travail exige vraiment du fer.
 
 ## Le transporteur
@@ -73,5 +74,4 @@ Elle réunit : le sommaire par employé et ses couleurs ; Travaux (zone peinte, 
 - Étape 2 (page Gens) : construite. Couleurs, Outils, copier une liste, `listes-laissees.ts`.
 - Étape 3 (zones de travail) : construite. `zone-peinte.ts`, `zone-de-travail.ts`, `dictee.ts` (peindre, carte des zones).
 - Étapes 4 à 6 : à brancher. Les règles pures existent (`zones.ts`, `zones-formes.ts`, `rachat.ts`, `replanter.ts`).
-- Proposé, pas encore confirmé par lui : ses employés laissent toujours au joueur un outil de chaque sorte.
 - À la toute fin, une seule fois : refaire les empreintes (`*-identite.test.ts`, `socle-chapitre-4`, `chapitre-4-allume`), après avoir prouvé que seules les règles voulues les changent.

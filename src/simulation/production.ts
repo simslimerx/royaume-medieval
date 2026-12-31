@@ -1,3 +1,4 @@
+import { estPrive } from './terres';
 import { METIERS } from '../donnees/metiers';
 import { type IdRessource, RESSOURCES } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
@@ -191,6 +192,8 @@ export function dispoDe(m: Monde, dejaPris = false): (x: IdRessource) => number 
   return (x) => {
     voulus ??= Object.fromEntries(manqueEnTout(vue(m)).map((l) => [l.ressource, l.voulu]));
     let n = horsDesFeux(m, x) - quantite(voulus!, x) - promisAuxFournees(x);
+    // Ce qui n'est qu'au joueur, ou à quelqu'un, ne se transforme pas.
+    if (m.sim.terres) for (const s of stocksAvec(m, x)) if (s.genre !== 'foyer' && estPrive(m, s, x)) n -= quantite(s.contenu, x);
     // Une matière première gardée l'est tout de suite, même si elle n'est pas encore rangée : elle ne se refabrique pas.
     for (const { l, e } of entrepotsRegles(m)) { const g = e.regles[x]?.garder; if (g) n -= seFabrique(x) ? Math.min(g, enStock(m, l, x)) : g; }
     if (x === 'bois') n -= Math.max(BUCHES_GARDEES, froideur(m) >= FROIDEUR_FEU && m.sim.stocks.some((s) => s.genre === 'foyer') ? OUVRAGES.boisDuFeu : 0);

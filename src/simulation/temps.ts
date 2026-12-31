@@ -1,3 +1,4 @@
+import { tenirTerres } from './terres';
 import { DUREE_JOUR_S, type EtatJeu } from '../jeu/contrat';
 import { ALLURES, auMatin } from '../modele/horloge';
 import { accorderPlantations, pousser } from './champs';
@@ -107,6 +108,7 @@ function unPas(m: Monde): void {
   if (m.sim.meteo) passerMeteo(m);
   oublierArrosages(m);
   if (!m.sim.seulement) tenirCuisine(m);
+  tenirTerres(m);
   vieillirPistes(m);
   regarnir(m);
   passerLEau(m);

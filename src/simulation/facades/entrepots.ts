@@ -14,3 +14,6 @@ export { travauxIci } from '../lectures';
 export type { ZoneDeTravail } from '../contrat';
 export { donnerListeLaissee } from '../listes-laissees';
 export type { ListeLaissee } from '../contrat';
+export { type DemandeDeTerre, activerTerres, effacerTerre, lesZones, peindreTerre } from '../terres';
+export type { Terre } from '../contrat';
+export { type SorteZone, type Zone, zoneDe } from '../zones';

@@ -50,6 +50,8 @@ export const ATELIERS_BRANCHES: boolean = FOURS_BRANCHES && reste('ateliers');
 /** La chasse : les bêtes se touchent, et la page « Chasse » : `#eteins=chasse`. */
 export const CHASSE_BRANCHEE: boolean = reste('chasse');
 
+/** À qui sont les choses : les zones commune, personnelle, à louer et à vendre. `#eteins=terres`. */
+export const TERRES_BRANCHEES: boolean = reste('terres');
 /** La pluie, l'orage, le vent, la neige et la gelée : `#eteins=meteo`. Ce qui s'en voit se règle dans le Menu (`ciel.ts`). */
 export const METEO_BRANCHEE: boolean = reste('meteo');
 

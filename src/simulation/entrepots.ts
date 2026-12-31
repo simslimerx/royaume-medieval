@@ -1,3 +1,4 @@
+import { estPrise, peutSeServir } from './terres';
 import { type IdRessource, RESSOURCES } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
 import { pieceSous } from '../modele';
@@ -269,6 +270,10 @@ export function libreDans(m: Monde, s: Stock, r: IdRessource, sauf?: string): { 
   const rien = { q: 0, rang: 2 as Rang };
   const la = quantite(s.contenu, r);
   if (s.genre === 'foyer' || s.charrette) return rien;
+  if (m.sim.terres) {
+    const p = sauf === undefined ? undefined : m.sim.personnes.find((x) => x.id === sauf);
+    if (p ? !peutSeServir(m, p, s, r) : estPrise(m, s)) return rien;
+  }
   if (s.genre === 'sol') return { q: s.baluchon && tientDansLeSac(r) ? 0 : partLibre(m, s, r, sauf), rang: 1 };
   const l = lieuDuStockId(m.etat, s.id);
   // Une auge, un fumoir, la caravane : ce qu'il y a là y reste. Un ornement aussi. Le poisson une fois fumé, lui, s'emporte.

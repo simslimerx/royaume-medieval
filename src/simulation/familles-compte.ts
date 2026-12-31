@@ -1,3 +1,5 @@
+import { contientCase } from '../modele/masque';
+import { lesZones } from './terres';
 import { JOURS_ANNEE, JOURS_SAISON } from '../carte/contrat';
 import { MEUBLES } from '../donnees/meubles';
 import type { IdMetier } from '../donnees/metiers';
@@ -56,8 +58,10 @@ export interface LieuCommun { id: string; type: string; x: number; y: number; qu
 export function lieuxCommunsDe(etat: EtatJeu): LieuCommun[] {
   const v = etat.simulation?.familles?.village;
   const declares = etat.simulation?.cuisine?.communs ?? [];
-  if (!v?.zones?.length && !declares.length) return [];
-  const zones = (v?.zones ?? []).map((z) => ({ ...z, dans: (p: Vec): boolean => p.x >= z.x && p.x < z.x + z.l && p.y >= z.y && p.y < z.y + z.h }));
+  const communes = lesZones(etat)?.filter((z) => z.sorte === 'commune');
+  if (!v?.zones?.length && !declares.length && !communes?.length) return [];
+  // Les zones peintes ont pris la place des rectangles d'avant (`terres.ts`).
+  const zones: { dans(p: Vec): boolean }[] = communes ? communes.map((z) => ({ dans: (p) => contientCase(z.masque, Math.floor(p.x), Math.floor(p.y)) })) : (v?.zones ?? []).map((z) => ({ dans: (p) => p.x >= z.x && p.x < z.x + z.l && p.y >= z.y && p.y < z.y + z.h }));
   const faits = [...etat.exterieurs, ...etat.meubles.filter((m) => Object.hasOwn(PARTAGES, m.type)).map((m) => { const p = poseMonde(etat, m); return { id: m.id, type: m.type, x: p.x, y: p.y }; })].filter((x) => Object.hasOwn(PARTAGES, x.type) && estFait(etat, x.id));
   return lieuxCommuns(faits, [], declares).concat(faits.filter((x) => !declares.includes(x.id) && zones.some((z) => z.dans(x))))
     .map((x) => ({ id: x.id, type: x.type, x: x.x, y: x.y, quoi: PARTAGES[x.type]!, etat: v?.communs?.[x.id] ?? 1 })).sort((a, b) => (a.id < b.id ? -1 : 1));

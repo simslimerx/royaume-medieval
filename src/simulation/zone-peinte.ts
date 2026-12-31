@@ -22,9 +22,9 @@ export function zonePeinte(cases: readonly CasePeinte[]): ZoneDeTravail | null {
   return entourer(lignes);
 }
 /** Le rond qui contient ces rangées. */
-function entourer(lignes: readonly (readonly number[])[]): ZoneDeTravail | null {
+function entourer(lignes: readonly (readonly number[])[], max = ZONE_PEINTE.max): ZoneDeTravail | null {
   const n = lignes.reduce((s, l) => s + nombreDeLaRangee(l), 0);
-  if (!n || n > ZONE_PEINTE.max) return null;
+  if (!n || n > max) return null;
   const [y0, y1] = [lignes[0]![0]!, lignes.at(-1)![0]! + 1];
   const [x0, x1] = [Math.min(...lignes.map((l) => l[1]!)), Math.max(...lignes.map((l) => l.at(-1)!))];
   return { x: (x0 + x1) / 2, y: (y0 + y1) / 2, rayon: Math.hypot(x1 - x0, y1 - y0) / 2, cases: lignes };
@@ -42,7 +42,7 @@ export function dansLaZone(z: ZoneDeTravail, p: Vec): boolean {
   return false;
 }
 /** Relit une sauvegarde ; rien de lisible : pas de cases, et la zone est son rond. */
-export function relireCases(v: unknown): ZoneDeTravail | null {
+export function relireCases(v: unknown, max?: number): ZoneDeTravail | null {
   if (!Array.isArray(v) || !v.length) return null;
   let avant = -1;
   for (const l of v as unknown[]) {
@@ -50,5 +50,5 @@ export function relireCases(v: unknown): ZoneDeTravail | null {
     for (let i = 2; i < l.length; i++) if (l[i] <= (i === 2 ? l[1] : l[i - 1])) return null;
     avant = l[0] as number;
   }
-  return entourer(v as number[][]);
+  return entourer(v as number[][], max);
 }

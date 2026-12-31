@@ -1,3 +1,4 @@
+import { peutSeServir } from './terres';
 import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu, MeublePose } from '../jeu/contrat';
 import { MEUBLES } from '../donnees/meubles';
@@ -432,6 +433,7 @@ function feuPour(m: Monde, de: { x: number; y: number }): Stock | null {
   return mieux;
 }
 const aCuire = (s: Stock): boolean => entrees(s.contenu).some(([r]) => rationsUnite(r, true) > rationsUnite(r, false));
+const PAS_A_LUI = 1e6;
 /** Où manger : ce qu'on porte, sinon la réserve de nourriture la plus proche ; et le feu où cuisiner, s'il y en a un. */
 function repas(m: Monde, p: Personne, voyage = false): Activite | null {
   // Les réserves sont au joueur : les autres familles auront les leurs (étape 4).
@@ -445,7 +447,8 @@ function repas(m: Monde, p: Personne, voyage = false): Activite | null {
   let d = Infinity;
   const part = partDuLait(m, p);
   for (const s of m.sim.stocks) {
-    const e = Math.hypot(s.x - p.x, s.y - p.y);
+    // Ce qui n'est pas à lui compte comme très loin : il n'y mange que s'il n'a rien d'autre. Un besoin ne tue personne parce qu'une zone est mal peinte.
+    const e = Math.hypot(s.x - p.x, s.y - p.y) + (m.sim.terres && !peutSeServir(m, p, s) ? PAS_A_LUI : 0);
     // La distance d'abord : c'est ce qui se lit le plus vite.
     if (!(e < d) || s.genre === 'foyer' || !entrees(s.contenu).some(([r]) => estNourriture(r)) || passeSonTour(m, p, s) || herbesPendues(m, s)) continue;
     const f = aCuire(s) ? feuPour(m, s) : null;
