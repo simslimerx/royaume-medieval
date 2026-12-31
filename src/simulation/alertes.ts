@@ -45,6 +45,7 @@ import { alertesLignee } from './lignee-lire';
 import type { IdOutil } from './donnees/outils';
 import { alertesOutils, raisonOutil } from './outils';
 import { horsDesFeux } from './stocks';
+import { lieuFerme } from './atteindre';
 import { type Travail, estInaccessible, nomCulture, nombreOutils, raisonBlocage, tousLesTravaux, travailDe } from './travaux';
 import { ID_JOUEUR } from './donnees/depart';
 import { enAttente } from './ordres';
@@ -365,7 +366,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
 /** Un feu que l'on ne peut pas garnir : ce qu'il en reste, et la vraie cause. Plus une bûche ailleurs ; du bois, mais nul ne peut le prendre ; ou nul chemin jusqu'au feu. */
 function feuEnCourt(m: NonNullable<ReturnType<typeof lire>>, t: Travail): Court {
   const reste = m.sim.stocks.find((s) => `b:${s.id}` === t.cle)?.contenu.bois ?? 0;
-  return { titre: reste > 0.01 ? 'Le feu s’éteint' : 'Le feu est éteint', etat: estInaccessible(m, t.cle) ? 'Aucun chemin' : horsDesFeux(m, 'bois') > 0.01 ? 'Bois hors d’atteinte' : 'Plus de bois' };
+  return { titre: reste > 0.01 ? 'Le feu s’éteint' : 'Le feu est éteint', etat: estInaccessible(m, t.cle) || lieuFerme(m, t) ? 'Aucun chemin' : horsDesFeux(m, 'bois') > 0.01 ? 'Bois hors d’atteinte' : 'Plus de bois' };
 }
 /** Triche : plus personne ici n'a faim, soif, sommeil ni froid. Rien de ce qui les annonce n'a donc à se dire. */
 const nulBesoin = (m: NonNullable<ReturnType<typeof lire>>): boolean => !!m.sim.triche?.allumee && m.sim.personnes.every((p) => p.statut === 'libre' || sansBesoins(m.sim, p));

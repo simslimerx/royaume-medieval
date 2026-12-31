@@ -535,6 +535,62 @@ export function lieuClos(g: Grille, k: number, passe: (porte: Porte) => boolean,
   const r = estClos(g, new Set([k]), AUCUN, { passe, gues: !!facons.gues, enjambe: !!facons.enjambe });
   return r.clos ? new Set(r.vues.liste) : null;
 }
+/** Les cases d'où l'on s'arrête devant ce but, les mêmes que la recherche de chemin. */
+export function casesDuBut(g: Grille, but: But): number[] {
+  if (but.cases) return [...but.cases];
+  const l: number[] = [];
+  const r = Math.ceil(but.portee) + 1;
+  for (let y = Math.floor(but.y) - r; y <= Math.floor(but.y) + r; y++) for (let x = Math.floor(but.x) - r; x <= Math.floor(but.x) + r; x++) if (coutCase(g, x, y) && arrive(g, pointCase(g, x, y), but)) l.push(y * g.cote + x);
+  return l;
+}
+/** D'où part quelqu'un qui se tient là ; null : les pieds dans l'eau, ou nulle part où marcher. */
+export function caseDeDepart(g: Grille, p: Vec): number | null {
+  if (gueEn(g, p) || surGlaceFondue(g, p)) return null;
+  const c = caseVisible(g, p, 1) ?? caseVisible(g, p, 3);
+  return c && c.y * g.cote + c.x;
+}
+/**
+ * Va-t-on d'un but jusqu'à cette case ? On part du but, droit vers elle, sans chercher le meilleur chemin : dans un pays ouvert, quelques dizaines de cases. `clos` : on en a
+ * fait tout le tour sans la trouver, et `vues` est ce lieu clos, si grand soit-il jusqu'à `max` cases. `loin` : on n'en sait rien.
+ */
+export function relier(g: Grille, buts: readonly number[], vers: number, { passe, gues }: { passe: (porte: Porte) => boolean; gues: boolean }, max = GRAND_CLOS.max): { etat: 'relie' | 'clos' | 'loin'; vues: ReadonlySet<number> } {
+  const { cote } = g;
+  const liens = liensDe(g);
+  const suite: Suite = { passe, gues, enjambe: false };
+  const [xv, yv] = [vers % cote, Math.floor(vers / cote)];
+  const vues = new Set<number>();
+  // Des seaux par distance à la case voulue : le plus proche d'abord.
+  const seaux: number[][] = [];
+  let bas = 0;
+  let trouvee = false;
+  const voir = (k: number): void => {
+    if (vues.has(k)) return;
+    vues.add(k);
+    if (k === vers) trouvee = true;
+    const x = k % cote;
+    const d = Math.max(Math.abs(x - xv), Math.abs((k - x) / cote - yv));
+    (seaux[d] ??= []).push(k);
+    if (d < bas) bas = d;
+  };
+  bas = Infinity;
+  for (const k of buts) voir(k);
+  while (!trouvee) {
+    while (bas < seaux.length && !seaux[bas]?.length) bas++;
+    if (!(bas < seaux.length)) return { etat: 'clos', vues };
+    if (vues.size > max) return { etat: 'loin', vues };
+    const k = seaux[bas]!.pop()!;
+    const x = k % cote;
+    const y = (k - x) / cote;
+    const genes = pasDepuis(g, x, y);
+    for (let d = 0; d < 8; d++) {
+      const [dx, dy] = PAS[d]!;
+      if (((genes >> (2 * d)) & 3) >= CLOTURE || !coutCase(g, x + dx, y + dy) || (dx && dy && (!coutCase(g, x + dx, y) || !coutCase(g, x, y + dy)))) continue;
+      voir((y + dy) * cote + x + dx);
+    }
+    for (const l of liens.get(k) ?? []) if (emprunte(l, suite)) voir(l.vers);
+  }
+  return { etat: 'relie', vues };
+}
 const AU_LARGE = { clos: false, cases: 0, vues: { liste: [] } } as const;
 const larges = new WeakMap<Grille, Map<number, readonly number[] | null>>();
 /**
