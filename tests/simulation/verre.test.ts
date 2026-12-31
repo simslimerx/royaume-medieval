@@ -78,17 +78,16 @@ describe('le four de verrier', () => {
     const fini = jusqua(ok(S.reglerEntrepot(e, `objet/${e.exterieurs.at(-1)!.id}`, 'bouteilles', 16)).etat, (x) => fait(x, 'bouteilles') > 0);
     expect(fait(fini, 'bouteilles')).toBe(16);
   });
-  it('il se bâtit sans chaux, au même prix ; celui d’avant, commencé ou bâti, garde sa recette : rien n’est redemandé ni perdu', () => {
-    const neuve = RECETTES_EXTERIEUR['four_verrier']!.materiaux;
-    const avant: Contenu = { pierre: 10, briques: 20, chaux: 4, fer: 1 };
+  it.each([['four_verrier', { pierre: 10, briques: 20, chaux: 4, fer: 1 }], ['four_banal', { pierre: 18, briques: 14, chaux: 4 }]] as [string, Contenu][])('%s : il se bâtit sans chaux, au même prix ; celui d’avant, commencé ou bâti, garde sa recette : rien n’est redemandé ni perdu', (type, avant) => {
+    const neuve = RECETTES_EXTERIEUR[type]!.materiaux;
     const prix = (c: Contenu): number => (Object.entries(c) as [IdRessource, number][]).reduce((n, [r, q]) => n + q * coutRessource(r), 0);
     expect([neuve.chaux, prix(neuve)]).toEqual([undefined, prix(avant)]);
-    for (const [ancien, voulu] of [[false, neuve], [true, avant]] as const) {
+    for (const [ancien, voulu] of [['neuf', neuve], ['en chantier', avant], ['bâti', avant]] as const) {
       let e = lieu(['macon', 'charpentier'], { pierre: 30, briques: 40, chaux: 6, fer: 3 });
-      e = S.avancer(ok(M.poserExterieur(e, { type: 'four_verrier', point: p(30, 30) })).etat, 1);
+      e = S.avancer(ok(M.poserExterieur(e, { type, point: p(30, 30) })).etat, 1);
       const { id } = e.exterieurs.at(-1)!;
       // Une partie d'essai de l'ancienne recette ne dit pas à quel tarif il est posé.
-      if (ancien) e = avecSim(e, { chantiers: e.simulation!.chantiers.map(({ tarif: _t, ...c }) => c) });
+      if (ancien === 'en chantier') e = avecSim(e, { chantiers: e.simulation!.chantiers.map(({ tarif: _t, ...c }) => c) });
       const avantBatir = e.simulation!.bilan.utilise;
       for (let h = 0; h < 24 * 14 && !S.estFait(e, id); h += 6) {
         e = S.avancer(e, 6);
@@ -98,7 +97,8 @@ describe('le four de verrier', () => {
         e = r.etat;
       }
       expect(S.estFait(e, id)).toBe(true);
-      for (const r of ['pierre', 'briques', 'chaux', 'fer'] as const) expect((e.simulation!.bilan.utilise[r] ?? 0) - (avantBatir[r] ?? 0), `${ancien} ${r}`).toBeCloseTo(voulu[r] ?? 0, 4);
+      for (const r of ['pierre', 'briques', 'chaux', 'fer'] as const) if (ancien !== 'bâti') expect((e.simulation!.bilan.utilise[r] ?? 0) - (avantBatir[r] ?? 0), `${ancien} ${r}`).toBeCloseTo(voulu[r] ?? 0, 4);
+      if (ancien === 'bâti') e = avecSim(e, { faits: e.simulation!.faits!.map(({ tarif: _t, ...f }) => f) });
       // Démoli : la moitié de ce qui fut payé, et de rien d'autre.
       const rendu = e.simulation!.bilan.rendu;
       e = jours(ok(M.supprimerExterieur(e, id)).etat, 2);

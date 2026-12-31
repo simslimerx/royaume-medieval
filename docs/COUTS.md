@@ -1047,7 +1047,7 @@ Les objets marqués « le mètre » se tracent au doigt : leur coût est celui d
 | Étal de marché | 3 | 10 planches, 2 poignées de clous, 4 coupons de tissu, 2 pots de teinture, 2 jours de menuisier | 112 |
 | Four de potier | 3 | 8 blocs de pierre, 12 piles de briques, 6 planches, 4 jours de maçon | 161 |
 | Charrette | 3 | 16 planches, 3 poignées de clous, 4 barres de fer, 6 jours de charpentier | 185 |
-| Four du village | 3 | 18 blocs de pierre, 14 piles de briques, 4 sacs de chaux, 5 jours de maçon | 219 |
+| Four du village | 3 | 22 blocs de pierre, 17 piles de briques, 5 jours de maçon | 219 |
 | Four de verrier | 3 | 14 blocs de pierre, 23 piles de briques, 1 barre de fer, 6 jours de maçon | 259 |
 | Dépôt de bois massif | 3 | 24 bûches, 44 planches, 8 poignées de clous, 7 jours de charpentier | 296 |
 | Grenier sur pilotis | 3 | 20 bûches, 30 planches, 8 blocs de pierre, 20 bottes de paille, 6 poignées de clous, 10 jours de charpentier | 331 |

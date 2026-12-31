@@ -113,6 +113,14 @@ describe('les productions du chapitre 6, sur un pays où manque un gisement', ()
     expect(l.flatMap(([id, r]) => ids(r.materiaux).filter((x) => !partout(x)).map((x) => `${id} : ${x}`))).toEqual([]);
     expect([partout('chaux'), partout('calcaire')]).toEqual([false, false]);
   });
+  it('tout le catalogue : ce qui ne se fait pas sur un pays sans calcaire, sans grès, sans marbre ou sans rive ; rien de plus ne doit s’y ajouter', () => {
+    const manque = (r: IdRessource): string[] => RECETTES.filter((x) => x.materiaux[r]).map((x) => x.id);
+    const introuvables = [...new Set(RECETTES.flatMap((x) => ids(x.materiaux)))].filter((r) => !partout(r));
+    // La chaux : les murs, les sols et les ponts de pierre ou de brique, les fourneaux, les rangements de pierre et de marbre. Les fours du village et du verrier s'en passent.
+    expect(Object.fromEntries(introuvables.map((r) => [r, manque(r).length]))).toEqual({ chaux: 45, sable: 7, gres: 6, calcaire: 4, marbre: 1 });
+    expect(manque('chaux')).not.toEqual(expect.arrayContaining(['dehors/four_banal']));
+    expect(manque('chaux')).not.toEqual(expect.arrayContaining(['dehors/four_verrier']));
+  });
   it('faire : seul le sable manque, là où il n’y a pas de rive ; le marchand y vend le verre', () => {
     const NEUFS = new Set(['four_verrier', 'pressoir', 'petite_serre', 'grande_serre', 'table_couture', 'pupitre_copiste', 'etabli_orfevre', 'metier_tisser', 'metier_tapisserie']);
     const l = Object.entries(RECETTES_FOUR).filter(([, r]) => NEUFS.has(r.atelier));
