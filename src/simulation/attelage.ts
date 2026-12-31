@@ -862,11 +862,15 @@ export function soigner(m: Monde): void {
     ecrireAttelage(m, { betes: m.sim.attelage!.betes.map((x) => (x.id === b.id ? b : x)) });
   }
 }
+const foinGarde = (m: Monde): number => m.sim.stocks.reduce((s, x) => s + foinDans(x.contenu), 0);
+/** Bottes pour passer l'hiver, toutes ses bêtes ensemble. */
+const foinDHiver = (m: Monde): number => Math.ceil((m.sim.attelage?.betes ?? []).reduce((n, b) => n + BETES[b.espece].bottes, 0) * SOINS.hiver.jours);
+/** Bottes de paille à ramasser pour elles, du jour où le jeu en prévient jusqu'au printemps. */
+export const pailleDesBetes = (m: Monde): number => (m.jour % JOURS_ANNEE < SOINS.hiver.prevenir ? 0 : Math.max(0, Math.ceil((foinDHiver(m) - foinGarde(m)) / SOINS.paille - 1e-6)));
 /** Ce qu'il faut savoir de ses bêtes, bien avant qu'elles ne s'affaiblissent. */
 export function alertesBetes(m: Monde): { id: string; niveau: 'info' | 'attention'; phrase: string; ou: Vec }[] {
   const l: { id: string; niveau: 'info' | 'attention'; phrase: string; ou: Vec }[] = [];
-  const garde = m.sim.stocks.reduce((s, x) => s + foinDans(x.contenu), 0);
-  const besoin = Math.ceil((m.sim.attelage?.betes ?? []).reduce((n, b) => n + BETES[b.espece].bottes, 0) * SOINS.hiver.jours);
+  const [garde, besoin] = [foinGarde(m), foinDHiver(m)];
   const jour = m.jour % JOURS_ANNEE;
   for (const b of m.sim.attelage?.betes ?? []) {
     const [ou, dit] = [{ x: b.x, y: b.y }, maj(BETES[b.espece].dit)];

@@ -1,5 +1,6 @@
 import type { EtatJeu } from '../jeu/contrat';
 import { petitAide } from './ages';
+import { pailleDesBetes } from './attelage';
 import type { Personne } from './contrat';
 import { FROIDEUR_FEU } from './donnees/besoins';
 import { OUVRAGES } from './donnees/chantiers';
@@ -33,6 +34,7 @@ function manque(m: Monde, r: IdGlanage): number {
   const garder = quantitesManquantes(m).reduce((n, t) => n + (t.r === r ? t.garder - t.la : 0), 0);
   // Quand il fait froid, de quoi garnir le feu aussi : la même quantité que celle que le jeu met de côté pour lui (`dispoDe`).
   const feu = froideur(m) >= FROIDEUR_FEU && m.sim.stocks.some((s) => s.genre === 'foyer') ? OUVRAGES.boisDuFeu : 0;
+  if (r === 'paille') return Math.max(garder, pailleDesBetes(m));
   return Math.max(garder, r === 'bois' ? Math.max(BUCHES_GARDEES, feu) - horsDesFeux(m, 'bois') : 0);
 }
 /** Il y va de lui-même : que l'endroit soit hors d'atteinte ne regarde pas le joueur. */

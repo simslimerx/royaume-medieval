@@ -126,6 +126,14 @@ describe('collecter tout seul', () => {
     for (let i = 0; i < heures * 4; i++) { e = S.avancer(e, 1 / 4); for (const q of e.simulation!.personnes) { const t = e.simulation!.taches.find((x) => q.activite.cle === `t:${x.id}`); if (t) { expect(t.genre).toBe('glaner'); qui.add(q.id); } } }
     return qui;
   };
+  it('avant l’hiver, ils ramassent aussi de quoi nourrir ses bêtes', () => {
+    const e0 = ramassent(depart());
+    const nu = avecSim(e0, { stocks: e0.simulation!.stocks.map((s) => { const { paille: _p, fourrage: _f, ...c } = s.contenu; return { ...s, contenu: c }; }) });
+    expect(nu.simulation!.attelage!.betes.length).toBeGreaterThan(0);
+    const a = (jour: number): EtatJeu => ({ ...nu, horloge: { ...nu.horloge, jour: 48 + jour } });
+    const paille = (e: EtatJeu): boolean => { for (let i = 0; i < 24; i++) { e = S.avancer(e, 1 / 2); if (e.simulation!.taches.some((t) => t.genre === 'glaner' && t.pour && t.produit.paille)) return true; } return false; };
+    expect([paille(a(14)), paille(a(31))]).toEqual([false, true]);
+  });
   it('un endroit où l’on ne peut pas aller : il ramasse ailleurs, et le joueur n’en entend pas parler', () => {
     let e = sansBois();
     for (let i = 0; i < 12 && !e.simulation!.taches.some((t) => t.genre === 'glaner' && t.pour); i++) e = S.avancer(e, 1 / 2);
