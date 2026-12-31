@@ -1,3 +1,4 @@
+import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
 import type { Alerte } from './alertes';
 import type { Consigne, GenreTravail, Personne } from './contrat';
@@ -8,7 +9,7 @@ import type { Monde } from './monde';
 import { aPrendreIci } from './ordres';
 import { outilDuTravail, raisonOutil } from './outils';
 import { faisable } from './outils-a-soi';
-import { assezDeBois, planchesQuiManquent } from './production';
+import { assezDeBois, planchesQuiManquent, seFabrique } from './production';
 import { type Fait, type Pastille, couleurs } from './sommaire';
 import { type Travail, raisonBlocage, repondA, tousLesTravaux, travailDe } from './travaux';
 
@@ -57,9 +58,18 @@ export function sesTravaux(etat: EtatJeu, personneId: string): Pastille[] {
   const p = m?.sim.personnes.find((x) => x.id === personneId);
   return m && p ? pastilles(m, p) : [];
 }
+/** Des choses à garder qui se fabriquent, des employés, et pas un travail confié à personne : rien ne se fera. Surtout les parties d'avant, où ils fabriquaient sans qu'on le demande. */
+function rienDeConfie(m: Monde): boolean {
+  const gens = m.sim.personnes.filter((p) => p.statut === 'solde');
+  return gens.length > 0 && !gens.some((p) => p.consignes.length || p.consignesEnAttente) && !m.sim.fabrication && !!m.sim.entrepots?.some((e) => (Object.keys(e.regles) as IdRessource[]).some((r) => e.regles[r]!.garder && seFabrique(r)));
+}
+export const LISTES_A_DONNER = 'Tes employés ne scient et ne fabriquent plus sans qu’on le leur demande. Donne à chacun ses travaux : Royaume, Gens, sa fiche, « Travaux ».';
+/** À dire à l'ouverture d'une partie ; null : rien à dire. */
+export const direLesListes = (etat: EtatJeu): string | null => { const m = lire(etat); return m && !m.sim.seulement && rienDeConfie(m) ? LISTES_A_DONNER : null; };
 /** Un travail confié que rien ni personne ne débloquera : on le dit, une fois par raison. `deja` : les raisons qu'une autre alerte dit déjà. */
 export function alertesDesListes(m: Monde, deja: ReadonlySet<string>): Alerte[] {
   const dites = new Set(deja);
+  if (rienDeConfie(m)) return [{ id: 'listes', niveau: 'attention', phrase: LISTES_A_DONNER }];
   return m.sim.personnes.flatMap((p): Alerte[] => {
     if (p.statut !== 'solde') return [];
     const mal = pastilles(m, p).find((x) => x.couleur === 'rouge');

@@ -92,7 +92,7 @@ describe('rien ne se crée ni ne disparaît : les productions du chapitre 6', ()
       return h.chance(0.6) ? tenter(x, M.creerTraceObjet(x, { type: 'rang_vigne', points: [p(20, y), p(h.entier(24, 38), y)] })) : x;
     });
     expect(bilan(e, 'utilise', 'graines_plants')).toBeGreaterThan(0);
-    expect(bilan(e, 'utilise', 'graines_plants')).toBeCloseTo(2 * bilan(e, 'utilise', 'bois'), 5);
+    expect(bilan(e, 'utilise', 'graines_plants')).toBeCloseTo(2 * (bilan(e, 'utilise', 'bois') - 2 * bilan(e, 'fabrique', 'outils')), 5);
   });
 
   it.each([1, 2])('le riz : semé, moissonné, porté, rangé, mangé, et ses champs coupés en route (graine %i)', (graine) => {

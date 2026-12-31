@@ -31,7 +31,7 @@ import { apprendre, etiqueterTout, lireDisposition, marquer } from './pastilles'
 import { creerPastille } from './pastille';
 import { depiler, empiler } from './retour';
 import { creerFicheCiel } from './ciel';
-import { echanger, lireCommerce, lireLettre, nourritureApres } from './lectures';
+import { direLesListes, echanger, lireCommerce, lireLettre, nourritureApres } from './lectures';
 import { type EcranRoyaume, type PageRoyaume, type SujetGens, type VueLettre, creerBande, creerPageRoyaume, creerVueLettre } from './royaume';
 import { type NomTiroir, Session } from './session';
 import { maisonEnPieces } from './caravane';
@@ -980,6 +980,9 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   // Un bandeau, et non une bulle : elle passerait pendant que le pays paraît.
   if (lireTrace(dehors.cle).length) annoncer('Tu avais un tracé en cours, sans « Bâtir » : il n’a pas été gardé.');
   ecrireTrace(dehors.cle, []);
+  // Une partie d'avant : ses employés fabriquaient sans qu'on le demande.
+  const listes = direLesListes(partie.etat);
+  if (listes) annoncer(listes);
 
   // La colonne d'abord : sa place compte dans le premier cadrage.
   bureau.rafraichir();

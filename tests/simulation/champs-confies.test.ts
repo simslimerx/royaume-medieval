@@ -174,34 +174,15 @@ describe('être chargé d’un champ n’est pas y être', { timeout: 240_000 },
     const o = e.simulation!.outils!;
     return { ...e, simulation: { ...e.simulation!, outils: { ...o, liste: [...o.liste.filter((x) => x.outil !== outil), { id: 'seul', outil, qualite: 'fer', usure: 0, reparations: 0 }] } } };
   };
-  it('avec une seule pelle et deux champs, le personnage ne prend pas l’outil que l’ouvrier a posé pour manger', () => {
+  it('avec une seule pelle et deux champs : elle reste au personnage, et l’ouvrier se taille la sienne', () => {
     let e = unSeul(village(10, 10, 2, { consignes: [] }), 'pelle');
     const c = e.simulation!.parcelles[0]!.cases[0]!;
     e = ok(S.creerChamp(e, rect(c.x, c.y + 11, 10, 6), 'legumes')).etat;
-    // Un champ entamé se finit avant que l'autre ne commence : jamais deux champs à moitié bêchés plus de trois heures.
-    let deux = 0;
-    suivre(e, 24 * 4, (x) => { if (x.simulation!.parcelles.every((p) => p.phase === 'friche' && p.fait > 0.5)) deux++; });
-    expect(deux).toBeLessThan(180);
-  });
-  it('l’outil d’un ouvrier parti se chauffer, ou manger au loin, ne reste pas sans emploi ; une hache non plus', () => {
-    const pause = (outil: 'pelle' | 'hache', genre: 'se_chauffer' | 'manger', plusLoin = 0): string | undefined => {
-      let e = unSeul(village(10, 10, 1, { arbres: outil === 'hache' ? 6 : 0, consignes: [outil === 'hache' ? { travaux: ['abattre'] } : CHAMPS] }), outil);
-      const c = e.simulation!.parcelles[0]!.cases[0]!;
-      e = outil === 'pelle' ? ok(S.creerChamp(e, rect(c.x, c.y + 11, 10, 6), 'legumes')).etat : { ...e, simulation: { ...e.simulation!, parcelles: [] } };
-      e = suivre(e, 24, (x) => lui(x, 'ouvrier-1').activite.etape === 'faire' && lui(x, 'ouvrier-1').activite.genre === 'travailler');
-      const a = lui(e, 'ouvrier-1');
-      const { cle } = a.activite;
-      const sorte = outil === 'pelle' ? 'becher' : 'abattre';
-      e = changer(e, J, { x: a.x + 3, y: a.y, chemin: [], activite: { genre: 'oisif', etape: 'faire' } });
-      e = changer(e, 'ouvrier-1', { x: a.x + plusLoin, poste: { cle: `${cle}/${sorte}`, role: '0' }, chemin: [], ordres: [], activite: { genre, etape: 'faire', reste: 0.4 } });
-      const m = ouvrir(e);
-      return choisirTravail(m, m.sim.personnes.find((p) => p.id === J)!, (t) => t.cle !== cle && t.genre === sorte)?.genre;
-    };
-    expect(pause('pelle', 'manger')).toBeUndefined();
-    expect(pause('pelle', 'manger', 90)).toBe('becher');
-    expect(pause('pelle', 'se_chauffer')).toBe('becher');
-    expect(pause('hache', 'manger')).toBe('abattre');
-    expect(pause('hache', 'se_chauffer')).toBe('abattre');
+    e = suivre(e, 24 * 4, () => undefined);
+    const pelles = e.simulation!.outils!.liste.filter((x) => x.outil === 'pelle');
+    expect(pelles.filter((x) => x.a === undefined).map((x) => x.id)).toEqual(['seul']);
+    expect(pelles.length).toBeGreaterThan(1);
+    expect(new Set(pelles.map((x) => x.a)).size).toBe(pelles.length);
   });
   it('un ouvrier qui garde le lit n’est pas attendu', () => {
     const e = village(5, 3, 1, { consignes: [{ travaux: ['becher'] }] });

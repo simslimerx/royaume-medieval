@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { IdMetier } from '../../src/donnees/metiers';
 import { RECETTES_EXTERIEUR, RECETTES_OUVERTURES, TRANSFORMATIONS } from '../../src/donnees/recettes';
 import type { IdRessource } from '../../src/donnees/ressources';
-import { domaine, engagerA, epandre, sansSouci, vider } from '../../src/jeu/banc/entrepots';
+import { domaine, engagerA, epandre, quiProduisent, sansSouci, vider } from '../../src/jeu/banc/entrepots';
 import { type P, avecSim, batiTout, donner } from '../../src/jeu/banc/ferme';
 import { coutRessource } from '../../src/economie';
 import type { EtatJeu } from '../../src/jeu/contrat';
@@ -74,7 +74,7 @@ describe('le four de verrier', () => {
     expect([four(garde).fournee, S.quantiteDe(garde, 'charbon')]).toEqual([undefined, 6]);
   });
   it('« garder 16 bouteilles ici » : il les souffle pour cela', () => {
-    const e = lieu(['verrier', 'transporteur'], { sable: 6, charbon: 4 }, ['aire_depot']);
+    const e = quiProduisent(lieu(['verrier', 'transporteur'], { sable: 6, charbon: 4 }, ['aire_depot']));
     const fini = jusqua(ok(S.reglerEntrepot(e, `objet/${e.exterieurs.at(-1)!.id}`, 'bouteilles', 16)).etat, (x) => fait(x, 'bouteilles') > 0);
     expect(fait(fini, 'bouteilles')).toBe(16);
   });

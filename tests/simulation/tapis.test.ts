@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { TRANSFORMATIONS } from '../../src/donnees/recettes';
 import type { IdRessource } from '../../src/donnees/ressources';
 import type { EtatJeu } from '../../src/jeu/contrat';
-import { engagerA } from '../../src/jeu/banc/entrepots';
+import { engagerA, quiProduisent } from '../../src/jeu/banc/entrepots';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { attendues, quittees } from '../../src/simulation/commerce';
@@ -41,7 +41,7 @@ describe('tisser des tapis', () => {
     }
   });
   it('un tisserand tisse sa toile comme avant : jamais un tapis sans un ordre ; mais une quantité à garder le lui demande', () => {
-    const riche = avec(engagerA(e0, 'tisserand', { x: c.x + 2.5, y: c.y + 7 }), { laine: 13, tissu: 9, teinture: 3 });
+    const riche = avec(quiProduisent(engagerA(e0, 'tisserand', { x: c.x + 2.5, y: c.y + 7 })), { laine: 13, tissu: 9, teinture: 3 });
     const libre = S.avancer(riche, 72);
     expect(tisse(libre)).toBe(0);
     expect(libre.simulation!.bilan.fabrique.tissu).toBe(4);

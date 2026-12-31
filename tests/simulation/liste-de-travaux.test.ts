@@ -110,6 +110,14 @@ describe('dix bûches restent, et chaque travail dit où il en est', () => {
   });
 });
 
+it('des planches à garder et rien de confié : le jeu le dit à l’ouverture, jusqu’au premier travail donné', () => {
+  const e = depart();
+  expect(S.direLesListes(e)).toMatch(/Donne à chacun ses travaux/);
+  expect(S.alertes(e).filter((a) => a.id === 'listes')).toHaveLength(1);
+  expect(S.direLesListes(confier(e, COLIN, ['scier']))).toBeNull();
+  expect(S.direLesListes(ok(S.reglerFabrication(e, COLIN, true)).etat)).toBeNull();
+  expect(S.direLesListes(ok(S.reglerEntrepot(e, HALLE, 'planches', 0)).etat)).toBeNull();
+});
 describe('collecter tout seul', () => {
   const sansBois = (): EtatJeu => { const e = depart(); return avecSim(e, { stocks: e.simulation!.stocks.map((s) => { const { bois: _b, ...c } = s.contenu; return { ...s, contenu: c }; }) }); };
   const glane = (e: EtatJeu, heures: number): ReadonlySet<string> => {

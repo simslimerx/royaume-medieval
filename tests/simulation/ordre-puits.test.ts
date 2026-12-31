@@ -21,7 +21,8 @@ function pays(gens: number, pioches: number): { e: EtatJeu; case_: (k: number) =
     personnes: [...e.simulation!.personnes, ...Array.from({ length: gens - 1 }, (_, i) => ({ ...joueur(e), id: `ami-${i}`, nom: `ami${i}`, statut: 'solde' as const }))],
   });
   e = S.avancer(miner(e, { creusees: galerie(l, 1, 6), filons: [{ bloc: blocDe(l.case_(6)), etage: -1, ressource: 'minerai_fer', reste: 2000 }] }), 24);
-  expect(e.simulation!.outils!.liste.filter((x) => x.outil === 'pioche')).toHaveLength(pioches);
+  // On part avec tant de pioches ; ceux à qui il en manque une se la taillent (`outils-a-soi.ts`).
+  expect(e.simulation!.outils!.liste.filter((x) => x.outil === 'pioche').length).toBeGreaterThanOrEqual(pioches);
   expect(reste(e), 'le filon est entamé').toBeLessThan(2000);
   return { e, case_: l.case_ };
 }

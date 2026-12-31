@@ -217,21 +217,19 @@ describe('à l’ouvrage', () => {
     expect(t(bati)).toMatchObject({ x: d.x + 16, y: d.y + 16, heures: REPARER_OUTIL.meule });
     expect(REPARER_OUTIL.meule * 2).toBe(REPARER_OUTIL.heures);
   });
-  it('à deux pour une hache : la phrase le dit, une alerte propose d’en tailler une, et personne ne s’en taille', () => {
+  it('à deux pour une hache : celle-ci reste au joueur, l’autre se taille la sienne en bois', () => {
     const base = avecOutils(allume(nouvelle(1)), cinq());
     const moi = base.simulation!.personnes[0]!;
     let e = avecSim(base, { personnes: [moi, { ...moi, id: 'compagnon', nom: 'Aubin', statut: 'solde', ordres: [], consignes: [] }] });
     e = designerProche(e, 'arbre', 'abattre').e;
     for (const s of proches(e, 'arbre', 6).slice(1)) { const x = S.designer(rallier(e, s), { genre: 'abattre', sauvageId: s.id }); if (x.ok) e = x.etat; }
-    let dit = false;
+    expect(S.trousse(e, 'compagnon').find((x) => x.outil === 'hache')?.raison).toBe('Il lui manque une hache : il s’en taille une en bois.');
     for (let i = 0; i < 48; i++) {
       e = S.avancer(e, 0.5);
       const haches = reg(e).liste.filter((o) => o.outil === 'hache').length;
       expect(S.gens(e).filter((g) => g.travail === 'abattre' && g.outil).length).toBeLessThanOrEqual(haches);
-      dit ||= S.trousse(e, 'compagnon').some((x) => x.raison === 'La hache est déjà prise.');
     }
-    expect(dit).toBe(true);
-    expect(reg(e).liste.filter((o) => o.outil === 'hache').map((o) => o.qualite)).toEqual(['fer']);
+    expect(reg(e).liste.filter((o) => o.outil === 'hache').map((o) => [o.qualite, o.a])).toEqual([['fer', undefined], ['bois', 'compagnon']]);
     daccord(e);
   });
   it('le premier outil de métal s’annonce, un jour, avec ce qu’il change', () => {
