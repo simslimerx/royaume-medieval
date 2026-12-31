@@ -1,3 +1,4 @@
+import { lieuFerme } from './atteindre';
 import { interditParLAge } from './ages';
 import { estFemme } from './embauche';
 import { COTE_DEPART, JOURS_ANNEE } from '../carte/contrat';
@@ -268,7 +269,13 @@ function traduire(m: Monde, p: Personne, d: Demande): Omit<Ordre, 'id' | 'donneP
     case 'afficher': return !travailDe(m, `v:${d.babillardId}`) ? { raison: 'Aucune feuille n’attend sur ce panneau.' } : responsable(m, d.babillardId) !== p.id ? { raison: `Ce panneau est confié à ${m.sim.personnes.find((x) => x.id === responsable(m, d.babillardId))!.nom}.` } : { genre: 'travailler', cle: `v:${d.babillardId}` };
     case 'reprendre': return d.cle.startsWith('d:') && (d.cle === `d:soif/boire/${p.id}` || d.cle === `d:soif/plein/${p.id}` || travailDe(m, d.cle)) ? { genre: 'travailler', cle: d.cle } : { raison: 'Ce travail est fini, ou ne peut plus se faire.' };
     case 'chasser': case 'equiper': case 'dresser': return ordreDeChasse(m, p, d);
-    case 'cueillir': return travailDe(m, `f:${d.exterieurId}`) ? { genre: 'travailler', cle: `f:${d.exterieurId}` } : { raison: 'Il n’y a pas de fruits à cueillir sur cet arbre pour le moment.' };
+    case 'cueillir': {
+      const t = travailDe(m, `f:${d.exterieurId}`);
+      if (!t) return { raison: 'Il n’y a pas de fruits à cueillir sur cet arbre pour le moment.' };
+      // Enfermé, on le dit tout de suite : l'ordre attendrait sans un mot.
+      const ferme = lieuFerme(m, t, p.id);
+      return ferme ? { raison: ferme } : { genre: 'travailler', cle: t.cle };
+    }
     case 'conduire': case 'charger': case 'decharger': {
       const vers = d.genre === 'decharger' ? d.vers : undefined;
       const raison = refusDeConduire(m, p, d.genre, d.point, vers, d.charretteId);
