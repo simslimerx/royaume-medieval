@@ -53,6 +53,14 @@ export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void):
   const dessin = (ou: string, r: IdRessource): HTMLElement => image(`${ou}/${r}`, () => imageRessource(peintre, r));
   /** Ce qui sort de l'atelier : une matière, ou un meuble tel qu'on le verra. */
   const produit = (ou: string, x: { ressource: IdRessource; meuble?: string }): HTMLElement => { const e = x.meuble === undefined ? undefined : entreeMeuble(x.meuble); return e ? image(`${ou}/${x.meuble}`, () => vignette(peintre, e)) : dessin(ou, x.ressource); };
+  /** « image ×4 » : ce qui en sort, sous son image. Le nom entier se lit dans la ligne dépliée, et se dit à la voix. Le toucher déplie la ligne, comme son nom. */
+  const donne = (ou: string, x: ChoseVue['sort'], nom: HTMLElement): HTMLElement => {
+    const e = h('span', 'donne-atelier', produit(ou, x), h('b', '', `×${nombre(x.quantite)}`));
+    e.setAttribute('role', 'img');
+    e.setAttribute('aria-label', direSortie(x));
+    e.addEventListener('click', () => nom.click());
+    return e;
+  };
   const tete1 = (ou: string, q: QuiVue | null): Element => {
     const g = q && gens(s.partie.etat).find((x) => x.id === q.id);
     return g ? image(`${ou}/${g.id}`, () => portrait(peintre, g.id, g.nom, g.personne)) : idee('artisan', 'nul-atelier');
@@ -97,8 +105,8 @@ export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void):
 
   // ───────────── Les morceaux ─────────────
   const direMatiere = (m: MatiereVue, n: number): string => `${quantiteEnClair(m.ressource, m.faut * n)}, tu en as ${nombre(m.a)}`;
-  /** « 2 » en vert ; « 1 / 2 » en pâle, quand il en manque. */
-  const compte = (m: MatiereVue, n: number): (Node | string)[] => (m.a >= m.faut * n ? [nombre(m.faut * n)] : [nombre(m.a), h('small', '', `\u00a0/\u00a0${nombre(m.faut * n)}`)]);
+  /** À côté de son image : « ×2 » en vert ; « 1 / 2 » en pâle, quand il en manque. */
+  const compte = (m: MatiereVue, n: number): (Node | string)[] => (m.a >= m.faut * n ? [`×${nombre(m.faut * n)}`] : [nombre(m.a), h('small', '', `\u00a0/\u00a0${nombre(m.faut * n)}`)]);
   const matieres = (ou: string, l: readonly MatiereVue[]): HTMLElement => h('span', 'mats-atelier', ...l.map((m) => {
     const e = h('span', m.a >= m.faut ? 'oui' : 'non', dessin(ou, m.ressource), ...compte(m, 1));
     e.setAttribute('role', 'img');
@@ -143,29 +151,23 @@ export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void):
   function ligne(c: ChoseVue): HTMLElement[] {
     const ouverte = plis.choisi(SEUL) === c.recette;
     const assez = assezPour(c, 1);
-    const nom = bouton('nom-atelier', () => { plis.choisir(SEUL, c.recette); [combien, parle] = [1, null]; peindre(true); if (plis.choisi(SEUL)) montrer('.detail-atelier'); }, titre(c.nom, c.sort), matieres(`ligne/${c.recette}`, c.matieres), infos(c.temps, c.par, !!c.qui));
+    const nom = bouton('nom-atelier', () => { plis.choisir(SEUL, c.recette); [combien, parle] = [1, null]; peindre(true); if (plis.choisi(SEUL)) montrer('.detail-atelier'); }, h('b', '', nouer(c.nom)), matieres(`ligne/${c.recette}`, c.matieres), infos(c.temps, c.par, !!c.qui));
     nom.dataset.cle = `chose/${c.recette}`;
     nom.setAttribute('aria-expanded', String(ouverte));
     const d = ouverte ? null : demande(c, 1, `commander/${c.recette}`, false);
-    return [h('div', `ligne-r chose-atelier${assez || ouverte ? '' : ' pale-atelier'}`, produit(`chose/${c.recette}`, c.sort), nom, d?.bouton ?? null), ...(d?.question ?? []), ...(ouverte ? [detail(c)] : [])];
+    return [h('div', `ligne-r chose-atelier${assez || ouverte ? '' : ' pale-atelier'}`, donne(`chose/${c.recette}`, c.sort, nom), nom, d?.bouton ?? null), ...(d?.question ?? []), ...(ouverte ? [detail(c)] : [])];
   }
   const petits = (...l: (BoutonStandard | null)[]): HTMLElement => h('div', 'petits-atelier', ...l.map((b) => b && std.bouton(b)));
-  /** « Fer ×4 » : le nom, et ce que cela donne. */
-  function titre(nom: string, sort: ChoseVue['sort']): HTMLElement {
-    const n = h('span', 'donne-atelier', `×${nombre(sort.quantite)}`);
-    n.setAttribute('aria-label', `donne ${direSortie(sort)}`);
-    return h('b', '', nouer(nom), n);
-  }
   /** Rien en cours : la même place, la même forme. */
   const libre = (): HTMLElement => h('div', 'ligne-r cours-atelier', idee('travail', 'nul-atelier'), h('p', '', h('b', '', 'Rien en cours'), h('span', 'doux', 'Choisis dessous ce qu’il faut faire')));
   const message = (i: Idee, gras: string, sous: string): HTMLElement => cadre(h('div', `ligne-r message-atelier${i === 'manque' ? ' mal-r' : ''}`, idee(i, 'nul-atelier'), h('p', '', h('b', i === 'manque' ? 'manque-r' : '', insecables(gras)), sous ? h('span', 'doux', insecables(sous)) : null)));
   function ouvrage(o: OuvrageVue): HTMLElement[] {
     const la = plis.choisi('ouvrage') === 'cours';
-    const nom = bouton('nom-atelier', () => { plis.choisir('ouvrage', 'cours'); peindre(true); }, titre(o.nom, o.sort), info(o.mal ? 'manque' : o.avance ? 'travail' : 'attente', o.etat, `etat-atelier${o.mal ? ' manque-r' : ''}`), std.jauge(o.part), infos(o.temps, o.par, o.par !== 'Personne'));
+    const nom = bouton('nom-atelier', () => { plis.choisir('ouvrage', 'cours'); peindre(true); }, h('b', '', nouer(o.nom)), info(o.mal ? 'manque' : o.avance ? 'travail' : 'attente', o.etat, `etat-atelier${o.mal ? ' manque-r' : ''}`), std.jauge(o.part), infos(o.temps, o.par, o.par !== 'Personne'));
     nom.dataset.cle = 'ouvrage/cours';
     nom.setAttribute('aria-expanded', String(la));
     const { id: f } = o;
-    return [h('div', 'ligne-r cours-atelier', produit('cours', o.sort), nom), ...(la ? [
+    return [h('div', 'ligne-r cours-atelier', donne('cours', o.sort, nom), nom), ...(la ? [
       ...(o.matieres.length ? [h('p', 'sous-atelier', 'Déjà apporté : ', matieres('apporte', o.matieres))] : []),
       petits({ texte: 'M’en occuper', cle: 'cours/mener', dit: 'M’en occuper maintenant', clair: true, inactif: !o.mener, faire: () => void faire(menerFournee(etat(), f), 'Tu t’en occupes.') },
         { texte: o.presse ? 'Prioritaire' : 'Priorité', cle: 'cours/priorite', dit: o.presse ? 'Retirer la priorité' : 'Mettre en priorité, avant ses autres travaux', clair: true, faire: () => void faire(prioriser(etat(), o), o.presse ? 'Ce n’est plus une priorité.' : 'Ce sera fait avant les autres travaux.') },
@@ -178,7 +180,7 @@ export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void):
     const nom = bouton('nom-atelier', () => { plis.choisir('ouvrage', cle); peindre(true); }, h('b', '', nouer(`${x.nom}${x.fois > 1 ? `, ${x.fois} fois` : ''}`)), h('span', 'doux', 'À son tour'));
     nom.dataset.cle = cle;
     nom.setAttribute('aria-expanded', String(la));
-    return [h('div', 'ligne-r', produit('suite', x.sort), nom), ...(la ? [petits({ texte: 'Oublier', cle: `${cle}/oublier`, dit: `Oublier : ${x.nom}`, clair: true, faire: () => void faire(oublierSuite(etat(), v.ouvrage!.id), 'C’est oublié.') })] : [])];
+    return [h('div', 'ligne-r', donne('suite', x.sort, nom), nom), ...(la ? [petits({ texte: 'Oublier', cle: `${cle}/oublier`, dit: `Oublier : ${x.nom}`, clair: true, faire: () => void faire(oublierSuite(etat(), v.ouvrage!.id), 'C’est oublié.') })] : [])];
   }
   const cadre = (...l: HTMLElement[]): HTMLElement => h('div', 'cadre-r', ...l);
   function dedans(v: VueAtelier): (HTMLElement | null)[] {

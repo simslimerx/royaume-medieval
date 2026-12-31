@@ -30,18 +30,19 @@
 .mats-atelier .oui, .cases-atelier b { font-weight: 700; color: #3f6d2c; }
 :root[data-moment='nuit'] :is(.mats-atelier .oui, .cases-atelier b) { color: #a9c97e; }
 .mats-atelier .non small { font-size: inherit; font-weight: 700; color: var(--accent); }
-:is(.mats-atelier, .cases-atelier) .non .image-res, .pale-atelier > :is(.image-res, .vignette) { opacity: 0.5; filter: grayscale(0.7); }
+:is(.mats-atelier, .cases-atelier) .non .image-res, .pale-atelier > .donne-atelier > canvas { opacity: 0.5; filter: grayscale(0.7); }
 /* Une idée, une icône : la durée, l'artisan, le travail, l'attente, le manque, garder. */
 .infos-atelier { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12.5px; line-height: 1.2; color: var(--encre-douce); }
 :is(.infos-atelier > span, .etat-atelier) { display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; line-height: 1.2; }
 .infos-atelier > .non { opacity: 0.75; }
 .idee-atelier { flex: none; display: grid; place-items: center; }
 .idee-atelier > .icone { width: 15px; height: 15px; }
-.donne-atelier { margin-left: 5px; font-weight: 400; color: var(--encre-douce); }
+.donne-atelier { flex: none; display: grid; justify-items: center; gap: 1px; min-width: 34px; font-size: 12.5px; line-height: 1.1; cursor: pointer; }
+.donne-atelier > b { white-space: nowrap; }
 .pale-atelier b { color: var(--encre-douce); }
 #jeu .atelier .ligne-r > .geste-r { width: 90px; }
 
-#jeu .atelier .ligne-r > .vignette { width: 28px; height: 28px; margin: 0; }
+#jeu .atelier .donne-atelier > canvas { width: 30px; height: 30px; margin: 0; }
 
 /* ── Dépliée ── */
 .detail-atelier { padding: 2px 0 8px; }
