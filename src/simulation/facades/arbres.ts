@@ -4,9 +4,12 @@ import { ageDe, arbresDates, croissanceDe } from '../../modele/croissance';
 import { parIdentifiant } from '../../modele/index-spatial';
 import { boisPlante } from '../designation';
 import { FRUITIERS } from '../donnees/travaux';
+import { cleArbre, refusArroserArbre } from '../arbres-eau';
 import { entameDe } from '../entames';
+import { lire } from '../lecture';
 import { sure } from '../lectures';
 
+export { arbreDeLaCle } from '../arbres-eau';
 export interface VueArbrePlante {
   /** « Jeune plant ». */
   taille: string;
@@ -31,4 +34,10 @@ export const jeunesArbres = sure('jeunesArbres', () => (etat: EtatJeu): readonly
   const c = e && croissanceDe(etat, id);
   return c ? [{ id, x: e.x, y: e.y, couronne: c.couronne, branches: c.branches ?? 0, sec: !!c.sec }] : [];
 }), (): never[] => []);
+/** « Arroser » dans le petit menu d'un arbre : la clé de l'ordre. Null : la ligne n'a pas lieu d'être (arbre du pays, d'avant, ou tombé). */
+export const ordreDArroser = sure('ordreDArroser', () => (etat: EtatJeu, id: string): { cle: string; soif: boolean } | null => {
+  const m = lire(etat);
+  const refus = m ? refusArroserArbre(m, id) : undefined;
+  return refus === undefined ? null : { cle: cleArbre(id), soif: refus === null };
+}, (): null => null);
 export interface JeuneVu { id: string; x: number; y: number; couronne: number; branches: number; sec: boolean }

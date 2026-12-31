@@ -6,7 +6,7 @@ import type { Saison } from '../../carte/contrat';
 import type { EtatJeu } from '../contrat';
 import { type Fiche, type InfoFiche, type LigneFiche, proposer } from './fiches';
 import {
-  type Alerte, ID_JOUEUR, type IdCulture, alertesDeSoif, annulerOrdres, donnerManteau, lireManteau, annulerPuits, boireMaintenant, rentrerParLeGue, champs, creuserPuitsDeFortune, cuisineDuJour, cultures, derniereCulture, estCouverte, estFemme, faireCruche, faireOutre, fournee, gens, imposerPlat, jaugeDeSoif,
+  arbreDeLaCle, type Alerte, ID_JOUEUR, type IdCulture, alertesDeSoif, annulerOrdres, donnerManteau, lireManteau, annulerPuits, boireMaintenant, rentrerParLeGue, champs, creuserPuitsDeFortune, cuisineDuJour, cultures, derniereCulture, estCouverte, estFemme, faireCruche, faireOutre, fournee, gens, imposerPlat, jaugeDeSoif,
   lireSoif, nommerCuisinier, ordonner, recettes, remplirCruche, remplirOutre, repasDe, secheresse, seGate,
 } from './lectures';
 import { CRUCHES } from '../../simulation/donnees/soif';
@@ -298,7 +298,7 @@ export function offresVivres(etat: EtatJeu): Offre[] {
   const liste: Offre[] = offresSoif(etat);
   if (s?.enCours && s.champs.length) {
     const c = s.champs.find((x) => x.eau && ordonner(etat, ID_JOUEUR, { genre: 'arroser', parcelleId: x.parcelleId }).ok);
-    const deja = etat.simulation?.personnes.find((p) => p.id === ID_JOUEUR)?.ordres.some((o) => o.cle?.startsWith('w:'));
+    const deja = etat.simulation?.personnes.find((p) => p.id === ID_JOUEUR)?.ordres.some((o) => o.cle?.startsWith('w:') && arbreDeLaCle(o.cle) === undefined);
     if (c && !deja) liste.push({ cle: 'secheresse', texte: s.phrase, bouton: 'Arroser', dit: 'Ton personnage va arroser.', ordre: (e) => ordonner(e, ID_JOUEUR, { genre: 'arroser', parcelleId: c.parcelleId }) });
   }
   return liste;

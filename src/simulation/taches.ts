@@ -14,6 +14,7 @@ import { type ResultatDetaille, echec } from '../modele/resultat';
 import type { Vec } from '../rendu/contrat';
 import { attenteDuChamp, autreCulture, retourner, enRangs, enSaison, attenteDuDegel, milieuDe, semable, nouvelleParcelle, solMoyen, trierChamp, supprimerParcelle } from './champs';
 import type { Consigne, Contenu, GenreTache, GenreTravail, IdCulture, Ordre, Personne, Priorite, Simulation, Stock } from './contrat';
+import { cleArbre, refusArroserArbre } from './arbres-eau';
 import { laisserLArbre } from './entames';
 import { BALUCHON, BUCHES_EN_PLUS, HABILETES_DEPART, ID_JOUEUR, NOM_JOUEUR, PIECES_DEPART } from './donnees/depart';
 import { REPIT } from './donnees/besoins';
@@ -174,6 +175,8 @@ export type Demande =
   | { genre: 'champ'; parcelleId: string; risque?: true }
   /** Pendant une période sèche. */
   | { genre: 'arroser'; parcelleId: string }
+  /** Un jeune arbre qui a soif, puis ses voisins jusqu'au fond du seau. */
+  | { genre: 'arroser_arbre'; exterieurId: string }
   /** Tout ce qui est par terre et a une place quelque part : il y va jusqu'au dernier tas. */
   | { genre: 'ranger' }
   /** Scier des planches, sans attendre qu'un chantier en demande. `quantite` absente : tant qu'il y a du bois. `de` : le tas de bûches ou le bûcher touché. */
@@ -231,6 +234,10 @@ function traduire(m: Monde, p: Personne, d: Demande): Omit<Ordre, 'id' | 'donneP
       const c = m.sim.parcelles.find((x) => x.id === d.parcelleId);
       const raison = c ? refusArroser(m, c) : 'Ce champ n’existe plus.';
       return raison ? { raison } : { genre: 'travailler', cle: `w:${d.parcelleId}` };
+    }
+    case 'arroser_arbre': {
+      const raison = refusArroserArbre(m, d.exterieurId);
+      return raison === null ? { genre: 'travailler', cle: cleArbre(d.exterieurId) } : { raison: raison ?? 'Cet arbre n’a pas besoin de toi pour boire.' };
     }
     case 'ranger': return tasARanger(m, p) ? { genre: 'travailler', cle: TOUT_RANGER } : { raison: 'Il n’y a rien à ranger, ou plus de place : pose une réserve de plus.' };
     case 'scier': {

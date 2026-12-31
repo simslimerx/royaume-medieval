@@ -20,7 +20,7 @@ import { auMetre, avoirLeMetier, manquePour, attenteDePose, faisable, obstacleDe
 import { alternatives } from './alternatives';
 import { deToutesParts, tasAtteignable } from './tas';
 import { EQUIPEMENTS } from './donnees/attelage';
-import { ARROSER_LES_ARBRES, arrosageDesArbres } from './arbres-eau';
+import { ARROSER_LES_ARBRES, arrosageDUnArbre, arrosageDesArbres, arroseDesArbres } from './arbres-eau';
 import { boisAVenir, donnerSonBois, entameDe, oublierLArbre } from './entames';
 import { aRamener, beteDe, ecrireAttelage } from './attelage';
 import { blocageTerre, ouvrerTerre, travailTerre, travauxTerre } from './terrassement';
@@ -634,7 +634,7 @@ export function travailDe(m: Monde, cle: string | undefined): Travail | null {
     case 'y': return travailLegende(m);
     case 'v': return affichage(m, id);
     case 'u': return travailCuisine(m, id);
-    case 'w': return cle === ARROSER_LES_ARBRES ? arrosageDesArbres(m) : arrosage(m, id);
+    case 'w': return cle === ARROSER_LES_ARBRES ? arrosageDesArbres(m) : arroseDesArbres(cle) ? arrosageDUnArbre(m, cle) : arrosage(m, id);
     case 'x': return travailConserver(m, id);
     case 'l': return lecture(m, id);
     case 'e': return travailTerre(m, id);
@@ -790,7 +790,7 @@ export function raisonBlocage(m: Monde, t: Travail, sauf?: string): string | nul
   if (t.cle[0] === 'u') return raisonCuisine(m, t.cle.slice(2));
   if (t.genre === 'conserver') return refusConserver(m, t.cle.slice(2));
   // N'y sont que les arbres qui ont soif et de l'eau à portée.
-  if (t.cle === ARROSER_LES_ARBRES) return null;
+  if (arroseDesArbres(t.cle)) return null;
   if (t.genre === 'arroser') return refusArroser(m, m.sim.parcelles.find((x) => x.id === t.cle.slice(2))!);
   if (t.cle[0] === 'h' && m.sim.attelage?.ouvrage?.quoi === 'charrette' && !m.sim.personnes.some((p) => p.statut !== 'libre' && (sauf === undefined || p.id === sauf) && p.metiers.charron !== undefined)) return 'Il faut un charron pour cette charrette.';
   if (t.cle[0] === 'h' || t.cle[0] === 'z') return null;
@@ -1064,6 +1064,8 @@ export const champACeder = (m: Monde, p: Personne): Travail | null => {
   // Un outil que le joueur tient à ce champ sera rendu : ce n'est pas un obstacle.
   return auTravail(m, t.cle, p.id) - 1 < t.ensemble && !(p.vie && interditParLAge(m, p, t)) && !raisonBlocage(m, t, j.id) ? t : null;
 };
+/** Un champ à arroser : ni les arbres, ni un feu à éteindre. */
+export const champAArroser = (t: Travail): boolean => t.genre === 'arroser' && t.cle[0] === 'w' && !arroseDesArbres(t.cle);
 export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolean): Travail | null {
   const siens = m.sim.personnes.filter((q) => q.statut !== 'libre').length;
   // Seul, il suit son idée ; à plusieurs, le premier libre court au champ dont la saison des semis se ferme.
@@ -1091,7 +1093,9 @@ export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolea
   const lit = mieux?.presse && !(faim && nourrit(mieux)) ? notes.find(({ t }) => t.couche && peutFaire(t))?.t : undefined;
   // Un filon dure des semaines : il attend l'ouvrage que le joueur a demandé, sans quoi son puits ne se creuserait jamais.
   const commande = mieux?.genre === 'extraire' ? notes.find(({ t }) => avantLeFilon(m, p, t, mieux) && peutFaire(t))?.t : undefined;
-  return lit ?? commande ?? mieux;
+  // Un champ assoiffé peut perdre de sa récolte, un arbre seulement du temps : le champ d'abord, si loin qu'il soit.
+  const champ = mieux?.cle === ARROSER_LES_ARBRES ? notes.find(({ t }) => champAArroser(t) && peutFaire(t))?.t : undefined;
+  return lit ?? commande ?? champ ?? mieux;
 }
 const poidsDe = (m: Monde, t: Travail): number => POIDS_IMPORTANCE[m.sim.importances[t.genre] ?? 2] * POIDS_IMPORTANCE[t.priorite];
 /**

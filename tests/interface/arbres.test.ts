@@ -4,6 +4,7 @@ import { CROISSANCE } from '../../src/donnees/croissance';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { ADULTE_DANS, UN_SEAU, direArbre } from '../../src/jeu/interface/arbres';
 import { detailDe, modelesDe } from '../../src/jeu/interface/construire/modeles';
+import { lireFile } from '../../src/jeu/interface/file';
 import { ficheDe } from '../../src/jeu/interface/fiches';
 import { allumer } from '../../src/jeu/interface/morceaux';
 import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
@@ -52,12 +53,31 @@ describe('la fiche de l’arbre', () => {
       const { e: x } = plante('pommier', jours);
       return direArbre({ ...x, simulation: { ...x.simulation!, jeunes: [{ id: 'arbre', mouille: 290 * 1440, retard: 0, ...eau }] } }, 'arbre')!;
     };
-    expect(soif(130, {})).toEqual(['Jeune arbre', 'Il a soif : il grandit moins vite', UN_SEAU]);
+    expect(soif(130, {})).toEqual(['Jeune arbre', 'Il a soif : il grandit moins vite']);
     expect(UN_SEAU).toBe(`Un seau arrose ${CROISSANCE.soif.arbresParSeau} jeunes arbres`);
     expect(soif(130, { mouille: 291 * 1440, sec: 6 })).toEqual(['Jeune arbre', 'Il a manqué d’eau : pas de fruits cette année']);
     expect(soif(130, { mouille: 291 * 1440, sec: 5 })).toEqual(['Jeune arbre']);
     // Trop petit, il n'en aurait pas porté de toute façon.
     expect(soif(48, { mouille: 291 * 1440, sec: 6 })).toEqual(['Jeune plant', 'Pas encore de fruits']);
+  });
+  it('« Arroser » vient en premier quand il a soif, grisé avec sa raison sinon, et jamais sur un arbre d’avant', () => {
+    const lignes = (jours: number | null, jeunes?: object[]) => { const { e: x } = plante('pommier', jours); return ficheDe({ ...x, simulation: { ...x.simulation!, ...(jeunes && { jeunes: jeunes as never }) } }, { exterieurId: 'arbre' })!.lignes; };
+    const { e: x } = plante('pommier', 130);
+    const puits = { id: 'eau', type: 'puits', modele: 0, graine: 1, x: o.x - 6, y: o.y, angle: 0 };
+    const sec: EtatJeu = { ...x, exterieurs: [...x.exterieurs, puits], simulation: { ...x.simulation!, faits: [...x.simulation!.faits!, { id: 'eau', genre: 'exterieur', type: 'puits', x: puits.x, y: puits.y, qualite: 1 }], jeunes: [{ id: 'arbre', mouille: 289 * 1440, retard: 0 }] } };
+    const l = ficheDe(sec, { exterieurId: 'arbre' })!.lignes;
+    expect(l[0]).toMatchObject({ id: 'arroser', nom: 'Arroser', sorte: 'proposee', sous: UN_SEAU });
+    // Montrer ce travail à quelqu'un marche comme pour les autres lignes.
+    expect(l[0]!.demande).toEqual({ genre: 'arroser_arbre', exterieurId: 'arbre' });
+    const demande = l[0]!.ordre!(sec);
+    if (!demande.ok) throw new Error(demande.raison);
+    expect(ficheDe(demande.etat, { exterieurId: 'arbre' })!.lignes.find((y) => y.id === 'arroser')).toMatchObject({ sorte: 'demandee', bouton: 'Arrêter' });
+    expect(JSON.stringify(lireFile(demande.etat))).toContain('Arroser : pommier');
+    const grise = lignes(130, [{ id: 'arbre', mouille: 291 * 1440, retard: 0 }]);
+    expect(grise.at(-1)).toMatchObject({ id: 'arroser', sorte: 'refusee' });
+    expect(net(grise.at(-1)!.detail)).toMatch(/^La terre est encore humide/);
+    expect(lignes(400).at(-1)).toMatchObject({ id: 'arroser', sorte: 'refusee', detail: 'Il est adulte : il n’a plus besoin d’eau.' });
+    expect(lignes(null).some((y) => y.id === 'arroser')).toBe(false);
   });
   it('ne dit rien de neuf d’un arbre planté avant', () => {
     const f = lire('chene', null);

@@ -56,6 +56,8 @@ export const CROISSANCE = {
     sansFruits: 1.5,
     /** Un seau plein arrose tant de jeunes arbres. */
     arbresParSeau: 6,
+    /** Sur ordre : après l'arbre demandé, ce qui reste du seau va aux assoiffés à moins de tant de mètres. */
+    voisins: 20,
     /** Heures pour verser l'eau à un arbre. */
     heures: 0.08,
     /** Une personne de plus à l'arrosage pour chaque lot de tant d'arbres assoiffés, et jamais plus que cela. */

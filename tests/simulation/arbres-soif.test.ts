@@ -6,8 +6,9 @@ import { allumer } from '../../src/jeu/interface/morceaux';
 import * as M from '../../src/modele';
 import { ageDe, croissanceAu, croissanceDe, mouiller } from '../../src/modele/croissance';
 import * as S from '../../src/simulation';
-import type { JeuneEau, Personne } from '../../src/simulation/contrat';
+import type { JeuneEau, Parcelle, Personne } from '../../src/simulation/contrat';
 import { actionsSur } from '../../src/simulation';
+import { periodesSeches } from '../../src/simulation/eau';
 import { brancher, nouvelle, ok } from './joueur';
 import { verifierComptes } from './verifier';
 
@@ -148,6 +149,116 @@ describe('arroser', () => {
     const grand = S.avancer(relu.etat, 6);
     // L'heure, additionnée, n'a pas les mêmes décimales.
     expect({ ...petits, horloge: null }).toEqual({ ...grand, horloge: null });
+  });
+});
+
+describe('l’ordre « Arroser »', () => {
+  const N = S0.arbresParSeau;
+  const ordonner = (e: EtatJeu, id: string, qui = S.ID_JOUEUR): EtatJeu => ok(S.ordonner(e, qui, { genre: 'arroser_arbre', exterieurId: id })).etat;
+  const refus = (e: EtatJeu, id = 'a0'): string => { const r = S.ordonner(e, S.ID_JOUEUR, { genre: 'arroser_arbre', exterieurId: id }); return r.ok ? '' : r.raison; };
+  const ordres = (e: EtatJeu, id = S.ID_JOUEUR) => e.simulation!.personnes.find((p) => p.id === id)!.ordres;
+  const cles = (e: EtatJeu, heures: number, fini: (e: EtatJeu) => boolean): { e: EtatJeu; premier?: string } => {
+    let premier: string | undefined;
+    for (let k = 0; k < heures * 30 && !fini(e); k++) { e = S.avancer(e, 1 / 30); premier ??= e.simulation!.jeunes!.find((j) => j.mouille > (JOUR + 2) * 1440)?.id; }
+    return { e, ...(premier !== undefined && { premier }) };
+  };
+  it('case décochée et sans employé : l’arbre demandé d’abord, puis ses voisins, un seul seau, et c’est fini', () => {
+    const e = ordonner(ok(S.reglerTravailAuto(verger(N + 3), false)).etat, 'a5');
+    const r = cles(e, 14, (x) => !ordres(x).length);
+    expect(r.premier).toBe('a5');
+    expect(boivent(r.e)).toBe(N);
+    expect(ordres(r.e)).toHaveLength(0);
+    // Il ne retourne pas au puits de lui-même.
+    expect(boivent(S.avancer(r.e, 5))).toBe(N);
+    verifierComptes(r.e);
+  });
+  it('les voisins sont tout près : un arbre loin de là attend', () => {
+    const e = verger(3);
+    const loin = { ...e, exterieurs: e.exterieurs.map((x) => (x.id === 'a2' ? { ...x, y: x.y + S0.voisins + 6 } : x)), simulation: { ...e.simulation!, travailSeul: false as const, faits: e.simulation!.faits!.map((f) => (f.id === 'a2' ? { ...f, y: f.y + S0.voisins + 6 } : f)) } };
+    const r = cles(ordonner(loin, 'a0'), 10, (x) => !ordres(x).length);
+    expect(eau(r.e, 'a1')!.mouille).toBeGreaterThan((JOUR + 2) * 1440);
+    expect(eau(r.e, 'a2')!.mouille).toBe(JOUR * 1440);
+  });
+  it('se confie à l’un de ses gens', () => {
+    const e = verger(2, { gens: 1 });
+    const tranquille = { ...e, simulation: { ...e.simulation!, travailSeul: false as const, personnes: e.simulation!.personnes.map((p) => (p.statut === 'solde' ? { ...p, autonome: false } : p)) } };
+    const r = vivre(ordonner(tranquille, 'a1', 'g0'), 8, (x) => boivent(x) === 2);
+    expect([...vivre(ordonner(tranquille, 'a1', 'g0'), 8).e.simulation!.jeunes!].every((j) => j.mouille > (JOUR + 2) * 1440)).toBe(true);
+    expect(boivent(r.e)).toBe(2);
+  });
+  it('refuse avec sa raison', () => {
+    expect(refus(verger(1, { eau: { mouille: (JOUR + 1) * 1440 } }))).toMatch(/La terre est encore humide/);
+    expect(refus(verger(1, { age: 400 }))).toMatch(/adulte : il n’a plus besoin d’eau/);
+    expect(refus(verger(1, { jour: 90 }))).toMatch(/L’hiver, il dort/);
+    expect(refus(base, 'rien')).not.toBe('');
+    expect(S.ordreDArroser(verger(1), 'a0')).toEqual({ cle: 'w:arbre/a0', soif: true });
+    // Un arbre d'avant, sans date : pas de ligne du tout.
+    const v = verger(1);
+    expect(S.ordreDArroser({ ...v, simulation: { ...v.simulation!, faits: v.simulation!.faits!.map(({ plante: _p, ...f }) => f) } }, 'a0')).toBeNull();
+    expect(S.ordreDArroser(ok(M.supprimerExterieur(v, 'a0')).etat, 'a0')).toBeNull();
+  });
+  it('même promis à la hache, si le joueur le demande ; il s’enregistre et se reprend', () => {
+    const e = ordonner(ok(S.reglerTravailAuto(ok(S.designer(verger(1), { genre: 'abattre', exterieurId: 'a0' })).etat, false)).etat, 'a0');
+    const relu = ok(M.deserialiser(M.serialiser(S.avancer(e, 0.5))));
+    expect(relu.reparations).toEqual([]);
+    expect(cles(relu.etat, 8, (x) => !ordres(x).length).premier).toBe('a0');
+  });
+  it('la pluie arrive avant lui : l’ordre s’oublie sans reproche', () => {
+    const e = S.avancer(ordonner(verger(1, { loin: 30 }), 'a0'), 0.2);
+    const mouille = { ...e, simulation: { ...e.simulation!, jeunes: [{ id: 'a0', mouille: (JOUR + 5) * 1440, retard: 0 }] } };
+    const r = S.avancer(mouille, 0.1);
+    expect(ordres(r)).toHaveLength(0);
+    expect(r.simulation!.personnes[0]!.refus).toBeUndefined();
+  });
+});
+
+describe('un champ et des arbres assoiffés en même temps', () => {
+  /** Un champ de choux qui a soif, plus loin du puits que les arbres, pendant une vraie période sèche. */
+  function deux(gens: number, n: number): { e: EtatJeu; jour: number } {
+    const graine = M.carteDe(base)!.graine;
+    const p = [1, 2, 3, 4, 5].flatMap((a) => periodesSeches(graine, a)).find((x) => x.fin - x.debut >= 4)!;
+    const e = verger(n, { gens, jour: p.debut, age: 40 });
+    const a = e.exterieurs.find((x) => x.id === 'a0')!;
+    const cases = Array.from({ length: 80 }, (_, i) => ({ x: a.x - 10 + (i % 10), y: a.y + 22 + Math.floor(i / 10) }));
+    const champ: Parcelle = { id: 'choux', culture: 'choux', priorite: 2, cases, x: a.x - 5, y: a.y + 26, surface: 80, sol: 1, phase: 'pousse', depuis: 0, fait: 0, graines: 0, croissance: 0.3, herbes: 0, soin: 1, soif: 0.95 };
+    return { e: { ...e, simulation: { ...e.simulation!, parcelles: [champ] } }, jour: p.debut };
+  }
+  it('le champ passe d’abord, même plus loin ; les arbres ensuite', () => {
+    const { e, jour } = deux(1, 12);
+    // Le personnage à part, pour ne suivre que l'employé.
+    let x: EtatJeu = { ...e, simulation: { ...e.simulation!, travailSeul: false } };
+    const suite: string[] = [];
+    for (let k = 0; k < 30 * 14; k++) { x = S.avancer(x, 1 / 30); const c = x.simulation!.personnes[1]!.activite.cle; if (c?.startsWith('w:') && suite.at(-1) !== c) suite.push(c); }
+    expect(suite[0]).toBe('w:choux');
+    expect(suite).toContain(CLE);
+    expect(x.simulation!.parcelles[0]!.arrose).toBeGreaterThan(jour);
+  });
+  it('déjà parti aux arbres, il finit son seau puis va au champ', () => {
+    const { e } = deux(1, 12);
+    const { parcelles } = e.simulation!;
+    let x = vivre({ ...e, simulation: { ...e.simulation!, parcelles: [] } }, 6, (y) => (y.simulation!.personnes[1]!.activite.reste ?? 0) > 1).e;
+    x = { ...x, simulation: { ...x.simulation!, parcelles } };
+    const suite: string[] = [];
+    for (let k = 0; k < 30 * 12; k++) { x = S.avancer(x, 1 / 30); const c = x.simulation!.personnes[1]!.activite.cle; if (c?.startsWith('w:') && suite.at(-1) !== c) suite.push(c); }
+    expect(suite.slice(0, 2)).toEqual([CLE, 'w:choux']);
+  });
+  it('avec ou sans arbres à arroser, le champ ne perd rien de plus ; seul, le joueur envoie toujours son personnage au champ', () => {
+    const jouer = (gens: number, arbres: boolean): Parcelle => {
+      const { e } = deux(gens, 30);
+      let x: EtatJeu = arbres ? e : { ...e, simulation: { ...e.simulation!, jeunes: e.simulation!.jeunes!.map((j) => ({ ...j, mouille: 1e8 })) } };
+      for (let k = 0; k < 4; k++) x = S.avancer(x, 24);
+      return x.simulation!.parcelles[0]!;
+    };
+    for (const gens of [0, 1]) {
+      const [avec, sans] = [jouer(gens, true), jouer(gens, false)];
+      if (process.env['MESURE']) console.log(`MESURE ${gens} employé : soin avec arbres ${avec.soin.toFixed(3)}, sans ${sans.soin.toFixed(3)}, pousse ${avec.croissance.toFixed(3)} / ${sans.croissance.toFixed(3)}`);
+      expect(avec.soin, `${gens}`).toBeGreaterThanOrEqual(sans.soin - 0.01);
+      expect(avec.croissance, `${gens}`).toBeGreaterThanOrEqual(sans.croissance - 0.01);
+    }
+    // Seul, il est parti aux arbres de lui-même : l'ordre du champ l'en sort aussitôt.
+    const parti = vivre(deux(0, 30).e, 6, (y) => quiArrose(y).length > 0 && (y.simulation!.personnes[0]!.activite.reste ?? 0) > 1).e;
+    const ordonne = S.avancer(ok(S.ordonner(parti, S.ID_JOUEUR, { genre: 'arroser', parcelleId: 'choux' })).etat, 0.1);
+    expect(ordonne.simulation!.personnes[0]!.activite.cle).toBe('w:choux');
   });
 });
 

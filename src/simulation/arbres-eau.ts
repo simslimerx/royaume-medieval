@@ -6,6 +6,7 @@ import { parIdentifiant } from '../modele/index-spatial';
 import type { Vec } from '../rendu/contrat';
 import type { Motif } from './chemin';
 import type { JeuneEau, Personne } from './contrat';
+import { EAU } from './donnees/eau';
 import { type PointDEau, pointDEau } from './eau';
 import { entameDe } from './entames';
 import { effetsDuTemps } from './meteo';
@@ -18,9 +19,14 @@ import type { Travail } from './travaux';
  * `src/donnees/croissance.ts`. Un seul travail pour tous : le jeu ne parle jamais d'un groupe d'arbres.
  */
 
-/** Le travail d'arroser, unique, et l'arbre que l'on n'a pas pu atteindre (`inaccessibles`). */
+/** Le travail que les gens prennent d'eux-mêmes, unique. */
 export const ARROSER_LES_ARBRES = 'w:arbres';
-export const cleArbre = (id: string): string => `w:arbre/${id}`;
+/** L'ordre d'arroser cet arbre-là. La même clé dit, dans `inaccessibles`, que l'on n'a pas pu l'atteindre. */
+const UN_ARBRE = 'w:arbre/';
+export const cleArbre = (id: string): string => UN_ARBRE + id;
+/** L'arbre d'une telle clé ; undefined : elle parle d'autre chose. */
+export const arbreDeLaCle = (cle: string | undefined): string | undefined => (cle?.startsWith(UN_ARBRE) ? cle.slice(UN_ARBRE.length) : undefined);
+export const arroseDesArbres = (cle: string | undefined): boolean => cle === ARROSER_LES_ARBRES || arbreDeLaCle(cle) !== undefined;
 
 function ecrire(m: Monde, jeunes: readonly JeuneEau[]): void {
   m.sim.jeunes = jeunes;
@@ -82,6 +88,28 @@ export const arbresAssoiffes = (m: Monde): readonly ExterieurPose[] => {
     });
   });
 };
+/** Pourquoi on ne peut pas arroser cet arbre, en une phrase ; null : on le peut. Undefined : la question ne se pose pas (arbre du pays, d'avant, tombé, ou sans cultures ni météo). */
+export function refusArroserArbre(m: Monde, id: string): string | null | undefined {
+  const e = parIdentifiant(m.etat.exterieurs).get(id);
+  const plante = planteLe(m.etat, id);
+  if (!e || plante === undefined || !m.sim.cuisine || !m.sim.meteo || entameDe(m.sim, { exterieurId: id })) return undefined;
+  const c = croissanceDe(m.etat, id);
+  if (!c) return 'Il est adulte : il n’a plus besoin d’eau.';
+  if (m.climat.saison === CROISSANCE.repos) return 'L’hiver, il dort : il n’a pas besoin d’eau.';
+  if (!c.soif) return 'La terre est encore humide : il n’a pas besoin d’eau.';
+  return eauDe(m, e) ? null : `L’eau est trop loin pour l’arroser : bâtis un puits à moins de ${EAU.loin} m de lui.`;
+}
+/** Les assoiffés tout près de l'arbre demandé : ce qui reste du seau est pour eux. */
+const voisinsDe = (m: Monde, id: string): readonly ExterieurPose[] => {
+  const e = parIdentifiant(m.etat.exterieurs).get(id);
+  return e ? arbresAssoiffes(m).filter((x) => x.id !== id && Math.hypot(x.x - e.x, x.y - e.y) <= CROISSANCE.soif.voisins) : [];
+};
+/** L'ordre « Arroser » : cet arbre, puis ses voisins jusqu'au fond du seau. Null : c'est fini, ou il n'a pas soif. */
+export function arrosageDUnArbre(m: Monde, cle: string): Travail | null {
+  const id = arbreDeLaCle(cle)!;
+  const e = refusArroserArbre(m, id) === null ? parIdentifiant(m.etat.exterieurs).get(id) : m.sim.personnes.some((p) => p.activite.cle === cle && (p.activite.reste ?? 0) > RIEN) ? voisinsDe(m, id)[0] : undefined;
+  return e ? { cle, genre: 'arroser', priorite: 3, x: e.x, y: e.y, portee: PORTEE, heures: 0, fait: 0, ensemble: 1 } : null;
+}
 /** Un seul travail, quel que soit leur nombre ; null : aucun n'a soif. */
 export function arrosageDesArbres(m: Monde): Travail | null {
   const l = arbresAssoiffes(m);
@@ -91,10 +119,11 @@ export function arrosageDesArbres(m: Monde): Travail | null {
   // Sans durée : la soif d'autres arbres s'y ajoute en route, une part faite ne voudrait rien dire.
   return { cle: ARROSER_LES_ARBRES, genre: 'arroser', priorite: 2, x: e.x, y: e.y, portee: PORTEE, heures: 0, fait: 0, ensemble: Math.min(personnes, Math.ceil(l.length / arbresParPersonne)) };
 }
-/** « les jeunes arbres », ou « le pommier » s'il n'y en a qu'un. */
-export function jeunesNommes(m: Pick<Monde, 'etat' | 'sim'>): string {
+/** « les jeunes arbres », ou « le pommier » s'il n'y en a qu'un, ou si l'on a demandé celui-là. */
+export function jeunesNommes(m: Pick<Monde, 'etat' | 'sim'>, cle?: string): string {
   const la = parIdentifiant(m.etat.exterieurs);
-  const siens = (m.sim.jeunes ?? []).flatMap((j) => la.get(j.id) ?? []);
+  const demande = arbreDeLaCle(cle);
+  const siens = (demande !== undefined ? [demande] : (m.sim.jeunes ?? []).map((j) => j.id)).flatMap((id) => la.get(id) ?? []);
   const nom = siens.length === 1 && ficheExterieur(siens[0]!.type)?.nom.toLowerCase();
   return !nom ? 'les jeunes arbres' : /^[aeiouyéèêâîôû]/.test(nom) ? `l’${nom}` : `le ${nom}`;
 }
@@ -107,16 +136,19 @@ type Rejoindre = (p: Personne, but: Vec & { portee: number }) => { ou: 'la' | 'r
 /**
  * Une minute à arroser les arbres. `activite.vers` : l'arbre qu'il a choisi, le plus proche de lui que personne d'autre n'a pris ;
  * `activite.reste` : arbres que son seau peut encore arroser. Vide, il va le remplir avant d'aller plus loin. Null : c'est fini.
+ * Sur ordre (`cleArbre`), l'arbre demandé d'abord, puis ses voisins, un seul seau.
  */
-export function arroserLesArbres(m: Monde, p: Personne, force: number, rejoindre: Rejoindre, condamner: (id: string, motif?: Motif) => void): Personne | null {
+export function arroserLesArbres(m: Monde, p: Personne, force: number, rejoindre: Rejoindre, condamner: (id: string, motif?: Motif) => void): Personne | 'impossible' | null {
   const { vers, ...sansArbre } = p.activite;
-  const l = arbresAssoiffes(m);
+  const demande = arbreDeLaCle(p.activite.cle);
+  const voulu = demande !== undefined && refusArroserArbre(m, demande) === null ? parIdentifiant(m.etat.exterieurs).get(demande) : undefined;
+  const l = voulu ? [voulu] : demande !== undefined ? ((p.activite.reste ?? 0) > RIEN ? voisinsDe(m, demande) : []) : arbresAssoiffes(m);
   let e = l.find((x) => x.id === vers);
   if (!e) {
-    const pris = new Set(m.sim.personnes.flatMap((q) => (q.id !== p.id && q.activite.cle === ARROSER_LES_ARBRES && q.activite.vers !== undefined ? [q.activite.vers] : [])));
+    const pris = new Set(m.sim.personnes.flatMap((q) => (q.id !== p.id && arroseDesArbres(q.activite.cle) && q.activite.vers !== undefined ? [q.activite.vers] : [])));
     let d = Infinity;
     for (const x of l) {
-      const k = pris.has(x.id) ? Infinity : Math.hypot(x.x - p.x, x.y - p.y);
+      const k = x !== voulu && pris.has(x.id) ? Infinity : Math.hypot(x.x - p.x, x.y - p.y);
       if (k < d) [e, d] = [x, k];
     }
     if (!e) return null;
@@ -127,6 +159,8 @@ export function arroserLesArbres(m: Monde, p: Personne, force: number, rejoindre
   const r = rejoindre({ ...p, activite: a }, seau <= RIEN ? eauDe(m, e)! : { x: e.x, y: e.y, portee: PORTEE });
   if (r.ou === 'impossible') {
     condamner(e.id, r.motif);
+    // L'arbre demandé lui-même : l'appelant oublie l'ordre et dit pourquoi.
+    if (e === voulu) return 'impossible';
     return { ...p, chemin: [], activite: { ...sansArbre, etape: 'aller' } };
   }
   if (r.ou === 'route') return { ...r.p, activite: { ...a, etape: 'aller' } };
