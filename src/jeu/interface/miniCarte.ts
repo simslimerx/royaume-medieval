@@ -1,6 +1,7 @@
 import { lieuxDecouverts } from '../../modele';
 import { bouton, boutonIcone, h } from './dom';
 import { icone } from './icones';
+import { indiquerSuite } from './defilement';
 import { decouvertes } from './nature';
 import { marquer } from './pastilles';
 import type { Session } from './session';
@@ -21,6 +22,8 @@ export function creerMiniCarte(s: Session, nom: string | null, image: (cote: num
   canevas.setAttribute('aria-label', 'Carte du pays : touche un endroit pour le voir');
   const liste = h('div', 'liste');
   const corps = h('div', 'carte-pays', canevas, h('div', 'cote', marquer(boutonIcone('', 'maison', 'Maison', o.maison), 'cadrer.terrain', 'Revenir à la maison'), liste));
+  // Debout, la liste défile ; couché, c'est tout le panneau.
+  for (const el of [liste, corps]) indiquerSuite(el);
   canevas.addEventListener('click', (e) => {
     const r = canevas.getBoundingClientRect();
     const { largeur, hauteur } = s.partie.etat.terrain;

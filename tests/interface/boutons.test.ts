@@ -257,8 +257,11 @@ describe('le doigt tenu, en Agir', () => {
         const place = [p.x - z.x0, z.x1 - p.x].some((n) => n >= w + 16) || [p.y - z.y0, z.y1 - p.y].some((n) => n >= k + 40);
         const couvre = p.x > x && p.x < x + w && p.y > y && p.y < y + k;
         if (place) expect([l, h, i, j, couvre]).toEqual([l, h, i, j, false]);
-        // Couché, il peut monter sur la barre du haut ; jamais hors de l'écran, ni coupé.
-        expect([l, h, i, j, x >= z.x0 && x + w <= z.x1 && y >= 0 && y + k <= z.y1 && !t.s.roulette.suites.apres]).toEqual([l, h, i, j, true]);
+        // Il ne recouvre aucune barre, sauf s'il ne resterait pas la place d'y voir deux actions. Debout et sur ordinateur, ce menu-là est entier ; couché, sa liste défile.
+        const { tete, gestes, vue } = t.s.roulette.place;
+        const sansPlace = tete + gestes + 88 + 14 > z.y1 - z.y0;
+        expect(vue).toBeGreaterThanOrEqual(88);
+        expect([l, h, i, j, x >= z.x0 && x + w <= z.x1 && y >= (sansPlace ? 0 : z.y0) && y + k <= z.y1 && (l > h && h < 500 || !t.s.roulette.suites.apres)]).toEqual([l, h, i, j, true]);
         if (!couvre) continue;
         const [avant, g] = [t.s.partie.etat, t.s.roulette.geste(p)];
         g.bouger!({ x: p.x + 4, y: p.y + 5 });
