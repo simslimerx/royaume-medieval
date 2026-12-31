@@ -1,4 +1,5 @@
 import type { EtatJeu, PartieCarte } from '../contrat';
+import { pieceSous, poseMonde } from '../../modele';
 import { unir } from '../../modele/masque';
 
 /**
@@ -61,9 +62,11 @@ function refaireSur(de: unknown, vers: unknown, sur: unknown): unknown {
   }
   return suite;
 }
+/** Deux choses plus proches que cela (m) sont l'une sur l'autre. */
+const SERRE = 0.8;
 /**
  * Un geste parti de `base` se valide plus tard : le temps a couru, un arbre est tombé, une récolte est rentrée. Ce qu'il a changé, sur la partie telle
- * qu'elle est. Null : il a payé ou ordonné sur un état ancien, ou donné un nom qu'une autre chose a pris entre-temps ; c'est à refaire.
+ * qu'elle est. Null : il a payé ou ordonné sur un état ancien, ou donné un nom qu'une autre chose a pris entre-temps, ou mis une chose là où une autre vient d'arriver ; c'est à refaire.
  */
 export function rattraper(base: EtatJeu, voulu: EtatJeu, present: EtatJeu): EtatJeu | null {
   if (base === present) return voulu;
@@ -72,6 +75,13 @@ export function rattraper(base: EtatJeu, voulu: EtatJeu, present: EtatJeu): Etat
   const { horloge: _c, compteur = 0, ...vers } = voulu;
   const pris = (l: (e: EtatJeu) => readonly AvecId[]): boolean => { const [avant, la] = [new Set(l(base).map((x) => x.id)), new Set(l(present).map((x) => x.id))]; return l(voulu).some((x) => !avant.has(x.id) && la.has(x.id)); };
   if ([(e: EtatJeu) => e.maisons, (e: EtatJeu) => e.meubles, (e: EtatJeu) => e.exterieurs, (e: EtatJeu) => e.traces, (e: EtatJeu) => e.enceintes ?? []].some(pris)) return null;
+  // Ce que l'on pose ou déplace arrive là où quelque chose vient d'être mis : jamais l'un sur l'autre.
+  const lieux = (e: EtatJeu): (AvecId & { x: number; y: number })[] => [...e.exterieurs, ...e.meubles.map((m) => ({ id: m.id, ...poseMonde(e, m) }))];
+  const la = new Map(lieux(base).map((x) => [x.id, x]));
+  const venus = lieux(present).filter((x) => !la.has(x.id));
+  const maisonsVenues = present.maisons.filter((x) => !base.maisons.some((y) => y.id === x.id));
+  const bouges = venus.length || maisonsVenues.length ? lieux(voulu).filter((x) => { const y = la.get(x.id); return !y || y.x !== x.x || y.y !== x.y; }) : [];
+  if (bouges.some((x) => venus.some((y) => Math.hypot(x.x - y.x, x.y - y.y) < SERRE) || (maisonsVenues.length && maisonsVenues.some((h) => pieceSous(present, x)?.maison.id === h.id)))) return null;
   const suite = refaireSur(de, vers, present) as EtatJeu;
   const n = Math.max(compteur, present.compteur ?? 0);
   // Ce que l'on a découvert le reste.

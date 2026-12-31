@@ -1,3 +1,4 @@
+import { CHAMP } from '../../../simulation/donnees/travaux';
 import { moissonDe } from '../moissons';
 import { basseCour } from '../elevage';
 import { type FileJoueur, lireFile } from '../file';
@@ -13,7 +14,7 @@ import { estHalle, jourDe } from '../../../modele';
 import { meublesDeMaison, parIdentifiant } from '../../../modele/index-spatial';
 import type { Vec } from '../../../rendu/contrat';
 import type { Personne as Apparence } from '../../../rendu/personnages';
-import { type VueFilon, type VuePierre, jaugeDeSoif, lireEtages, lireFours, metierPour, BRUT_SANS_MINEUR, FILONS_MINE, METIERS_PIERRES, PIERRES, RECETTES_FOUR, ATELIERS, type Alerte, type AReparer, type Filon, attelage, detenteur, deblais, filons, terrassements, type VueOutils, type VuePeche, type VueToit, aReparer, etatToit, outils, peche, type LieuReserves, type NiveauAlerte, type SePerd, culturesActives, ordonner, comptesDeLits, familleDansMaison, reserves as lieuxDeReserve, seGate, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, besoinsActifs, champs, chantiers, devisChantier, disponible, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, manqueEnTout, pieces, recolteActive, stocks, tachesMarquees } from '../lectures';
+import { type VueFilon, type VuePierre, jaugeDeSoif, lireEtages, lireFours, metierPour, BRUT_SANS_MINEUR, FILONS_MINE, METIERS_PIERRES, PIERRES, RECETTES_FOUR, ATELIERS, type Alerte, type Champ, type AReparer, type Filon, attelage, detenteur, deblais, filons, terrassements, type VueOutils, type VuePeche, type VueToit, aReparer, etatToit, outils, peche, type LieuReserves, type NiveauAlerte, type SePerd, culturesActives, ordonner, comptesDeLits, familleDansMaison, reserves as lieuxDeReserve, seGate, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, besoinsActifs, champs, chantiers, devisChantier, disponible, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, manqueEnTout, pieces, recolteActive, stocks, tachesMarquees } from '../lectures';
 import type { EtatJeu } from '../../contrat';
 import { phaseDuChamp } from '../fiches';
 import { cran, lireFatigue } from '../fatigue';
@@ -148,6 +149,14 @@ export interface Ouvrage {
   raison?: string;
   ou: Vec;
 }
+/** Les champs, à part des travaux : ce qui pousse tranquillement n'attend personne. Celui qui a un travail à y faire, ou que le gel prendra, est dans `ouvrages`. */
+export interface ChampsDuJour {
+  /** Mûrs, à moissonner ; `alerte` : une alerte de la page parle déjà de celui-ci. */
+  murs: (Ouvrage & { alerte?: true })[];
+  poussent: Ouvrage[];
+  /** « 4 champs poussent : le premier sera mûr dans 5 jours » ; vide si rien ne pousse. */
+  phrase: string;
+}
 export type NomJauge = 'repas' | 'eau' | 'fatigue' | 'chaleur';
 export interface Habitant {
   id: string;
@@ -236,6 +245,7 @@ export interface VueRoyaume {
   /** Venu avec sa caravane : le récit de l'arrivée se relit. */
   arrivee: boolean;
   ouvrages: Ouvrage[];
+  champs: ChampsDuJour;
   logements: Logement[];
   /** Les lits qu'il faut à ceux que l'on loge : un couple partage un grand lit. */
   litsVoulus: number;
@@ -382,6 +392,30 @@ function logementsDe(etat: EtatJeu, enCours: ReadonlyMap<string, VueChantier>): 
   return [...maisons, ...abris];
 }
 
+const etouffe = (c: Champ): boolean => c.phase === 'pousse' && c.herbes >= CHAMP.gene;
+/** Il pousse, et rien ne le menace ni ne l'étouffe : il n'y a rien à y faire ni à en savoir, que le jour où il sera mûr. */
+const tranquille = (c: Champ): boolean => c.phase === 'pousse' && !c.perdu && !etouffe(c);
+function ouvrageDuChamp(etat: EtatJeu, c: Champ): Ouvrage {
+  const nom = c.exterieurId === undefined ? `Champ ${culturesActives(etat) ? deLa(c.nom) : c.culture === 'ble' ? 'de blé' : 'de légumes'}` : nomDe(etat, c.exterieurId);
+  const phase = phaseDuChamp(c).texte;
+  const avancement = c.phase === 'pousse' ? c.croissance : c.travail?.avancement;
+  return { id: c.id, nom, detail: [etouffe(c) && 'L’herbe l’étouffe : à désherber', phase, moissonDe(etat, c)?.court].filter(Boolean).join('. '), ou: { x: c.x, y: c.y }, ...(avancement !== undefined && { avancement: cran(avancement) }), ...(c.raison && { raison: c.raison }) };
+}
+/** `dites` : les alertes de la page, qui parlent déjà de certains champs. */
+export function champsDuJour(etat: EtatJeu, dites: readonly Pick<Alerte, 'id'>[]): ChampsDuJour {
+  const tous = champs(etat);
+  const poussent = tous.filter(tranquille).sort((a, b) => (a.mur ?? 0) - (b.mur ?? 0));
+  const potagers = poussent.filter((c) => c.exterieurId !== undefined).length;
+  const combien = [poussent.length - potagers && pluriel(poussent.length - potagers, 'champ'), potagers && pluriel(potagers, 'potager')].filter(Boolean).join(' et ');
+  const jours = Math.ceil((poussent[0]?.mur ?? 0) - MINI);
+  const seul = poussent.length === 1;
+  const quand = jours > 0 ? `${seul ? 'mûr' : 'le premier sera mûr'} dans ${pluriel(jours, 'jour')}` : seul ? 'presque mûr' : 'le premier est presque mûr';
+  return {
+    murs: tous.filter((c) => c.phase === 'mure').map((c) => ({ ...ouvrageDuChamp(etat, c), ...(dites.some((a) => a.id.endsWith(`:${c.id}`)) && { alerte: true as const }) })),
+    poussent: poussent.map((c) => ouvrageDuChamp(etat, c)),
+    phrase: poussent.length ? `${combien} ${seul ? 'pousse' : 'poussent'} : ${quand}` : '',
+  };
+}
 /** Un toit au-dessus de rien où dormir. */
 const hallesDe = (etat: EtatJeu): VueRoyaume['halles'] => etat.maisons.flatMap((h, i) => {
   if (!h.pieces.length || h.pieces.some((p) => !estHalle(h, p.id))) return [];
@@ -418,12 +452,7 @@ function ouvragesDe(etat: EtatJeu, cs: readonly VueChantier[]): Ouvrage[] {
       ...(manque.length ? { manque: `Il manque ${enumerer(manque.map((m) => m.texte))}` } : c.raison ? { raison: c.raison } : reste && !c.gens ? { raison: 'Les matériaux sont là : il reste à les apporter.' } : {}),
     };
   });
-  const cultiver = champs(etat).map((c): Ouvrage => {
-    const nom = c.exterieurId === undefined ? `Champ ${culturesActives(etat) ? deLa(c.nom) : c.culture === 'ble' ? 'de blé' : 'de légumes'}` : nomDe(etat, c.exterieurId);
-    const phase = phaseDuChamp(c).texte;
-    const avancement = c.phase === 'pousse' ? c.croissance : c.travail?.avancement;
-    return { id: c.id, nom, detail: [phase, moissonDe(etat, c)?.court].filter(Boolean).join('. '), ou: { x: c.x, y: c.y }, ...(avancement !== undefined && { avancement: cran(avancement) }), ...(c.raison && { raison: c.raison }) };
-  });
+  const cultiver = champs(etat).filter((c) => c.phase !== 'mure' && !tranquille(c)).map((c) => ouvrageDuChamp(etat, c));
   const terre = terrassements(etat).map((x): Ouvrage => ({ id: x.id, nom: x.nom, detail: `${x.fait} sur ${x.total} m²${bras(x.gens)}`, avancement: cran(x.fait / Math.max(1, x.total)), ou: x.ou, ...(x.raison && { raison: x.raison }) }));
   // Dix arbres désignés font une seule ligne.
   const parGenre = new Map<string, ReturnType<typeof tachesMarquees>>();
@@ -513,6 +542,6 @@ export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
     garde: culturesActives(etat) ? { lieux: lieuxDeReserve(etat), perd: seGate(etat), ranger: ordonner(etat, ID_JOUEUR, { genre: 'ranger' }).ok } : null,
     manques, aSavoir: dites.filter((a) => a.niveau === 'info'), reserves,
     rangements: rangees,
-    courrier: lireCourrier(etat), arrivee: !!etat.simulation?.caravane, ouvrages: ouvragesDe(etat, cs), logements, litsVoulus: lits.voulus, halles: hallesDe(etat),
+    courrier: lireCourrier(etat), arrivee: !!etat.simulation?.caravane, ouvrages: ouvragesDe(etat, cs), champs: champsDuJour(etat, prevenir), logements, litsVoulus: lits.voulus, halles: hallesDe(etat),
   };
 }

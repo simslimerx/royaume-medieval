@@ -6,6 +6,7 @@ import { menerVers } from '../../src/jeu/interface/construire/aFaire';
 import { lireLigne } from '../../src/jeu/interface/construire/ligne';
 import { modelesDe } from '../../src/jeu/interface/construire/modeles';
 import { RECENTS_MAX, SECTIONS, ajouterRecent, sectionsDe } from '../../src/jeu/interface/construire/sections';
+import { RUBRIQUES, RUBRIQUES_JARDIN } from '../../src/jeu/interface/meubler/rubriques';
 import { allumer } from '../../src/jeu/interface/morceaux';
 import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
 import { brancherCarte, carteDe, nouvellePartieCarte } from '../../src/modele';
@@ -29,10 +30,10 @@ const pays = (): ReturnType<typeof telephone> => {
 const ligne = (t: ReturnType<typeof pays>): string => { const l = lireLigne(t.s); return l ? [l.nom, ...l.morceaux.map((m) => m.texte)].join(' ').replace(/\s/g, ' ') : ''; };
 
 describe('les sections', () => {
-  it('au plus dix-sept, dans l’ordre ; aucune vide, et chaque case a au moins un modèle', () => {
+  it('au plus dix-huit, dans l’ordre ; aucune vide, et chaque case a au moins un modèle', () => {
     const t = pays();
     const l = sectionsDe(base);
-    expect(SECTIONS).toHaveLength(17);
+    expect(SECTIONS).toHaveLength(18);
     expect(l.map((x) => x.id)).toEqual(SECTIONS.filter((id) => l.some((x) => x.id === id)));
     for (const s of l) for (const c of s.cases) expect(modelesDe(t.s, c.quoi).length, `${s.nom}, ${c.nom}`).toBeGreaterThan(0);
     const cases = l.flatMap((s) => s.cases.map((c) => c.id));
@@ -205,5 +206,62 @@ describe('un ouvrage', () => {
     expect(contexte(t.s).actions[0]!.libelle).toBe('Effacer le tracé');
     contexte(t.s).actions[0]!.faire();
     expect([t.s.partie.etat.traces.length, t.pas()]).toEqual([base.traces.length, 0]);
+  });
+});
+
+describe('où l’on transforme', () => {
+  it('Établis dedans, Ateliers dehors, côte à côte ; Sciage et Fumoir dans Ateliers, la Serre dans Champs', () => {
+    const l = sectionsDe(pays().s.partie.etat);
+    const cases = (id: string): string[] => l.find((x) => x.id === id)!.cases.map((c) => c.nom);
+    const i = l.findIndex((x) => x.id === 'etablis');
+    expect([l[i]!.nom, l[i + 1]!.nom]).toEqual(['Établis', 'Ateliers']);
+    // Ce pays d'essai n'a pas encore tous les métiers : la liste entière se lit au rangement.
+    expect(cases('etablis')).toEqual(expect.arrayContaining(['Enclume', 'Meule à bras']));
+    expect(RUBRIQUES.find((r) => r.id === 'etablis')!.sortes.flatMap((x) => x.types).sort()).toEqual(['cuve_biere', 'egouttoir', 'enclume', 'metier_tapisserie', 'metier_tisser', 'meule_bras', 'moule_chandelles', 'rouet']);
+    expect(cases('ateliers')).toEqual(expect.arrayContaining(['Fours', 'Sciage', 'Fumoir']));
+    expect(RUBRIQUES_JARDIN.find((r) => r.id === 'champs')!.sortes.map((x) => x.nom)).toContain('Serre');
+    expect(cases('abris').sort()).toEqual(['Dépôts', 'Hutte', 'Réserves']);
+    expect(cases('travailler')).toEqual(['Bureau', 'Outils']);
+  });
+});
+
+describe('l’échelle des retours', () => {
+  type T = ReturnType<typeof pays>;
+  const ou = (t: T): string => (t.s.visite ? 'Agir' : t.s.lireAchat() ? 'question' : t.s.main || t.s.placement ? 'en main' : t.s.tiroir !== 'construire' ? 'petit menu' : t.s.construire.liste ? `liste ${t.s.construire.section}` : `sections ${t.s.construire.section}`);
+  const prendre = (t: T, section: Parameters<T['s']['ouvrirConstruire']>[0], id: string): void => {
+    t.s.ouvrirConstruire(section);
+    t.s.construire.ouvrirCase(t.s.construire.sections().find((x) => x.id === section)!.cases.find((c) => c.id === id)!);
+    t.choisir();
+  };
+  const terminer = (t: T): void => { contexte(t.s).actions.at(-1)!.faire(); };
+  const ETATS: [string, (t: T) => void, string[]][] = [
+    ['les sections', (t) => t.s.ouvrirConstruire('champs'), ['sections champs', 'Agir']],
+    ['une liste', (t) => { t.s.ouvrirConstruire('arbres'); t.s.construire.ouvrirCase(t.s.construire.sections().find((x) => x.id === 'arbres')!.cases[0]!); }, ['liste arbres', 'sections arbres', 'Agir']],
+    ['un objet en main, rien de posé', (t) => prendre(t, 'arbres', 'd-chene'), ['en main', 'liste arbres', 'sections arbres', 'Agir']],
+    ['un objet posé, le suivant en main', (t) => { prendre(t, 'arbres', 'd-chene'); t.batir(o.x, o.y); }, ['en main', 'sections arbres', 'Agir']],
+    ['un objet posé, puis Terminer', (t) => { prendre(t, 'arbres', 'd-chene'); t.batir(o.x, o.y); terminer(t); }, ['liste arbres', 'sections arbres', 'Agir']],
+    ['un petit tracé', (t) => { prendre(t, 'maison', 'k-mur'); t.toucher(o.x, o.y); t.toucher(o.x + 4, o.y); }, ['en main', 'liste maison', 'sections maison', 'Agir']],
+    ['une maison bâtie', (t) => { prendre(t, 'maison', 'k-mur'); for (const [x, y] of [[0, 0], [5, 0], [5, 4], [0, 4], [0, 0]]) t.toucher(o.x + x!, o.y + y!); t.s.trace.repondre(false); terminer(t); }, ['liste maison', 'sections maison', 'Agir']],
+    ['un petit menu', (t) => { prendre(t, 'arbres', 'd-chene'); t.batir(o.x, o.y); t.s.prendre(null); t.s.tiroir = null; t.s.selection.choisir({ genre: 'exterieur', exterieurId: t.s.partie.etat.exterieurs.at(-1)!.id }); }, ['petit menu', 'sections arbres', 'Agir']],
+  ];
+  it.each(ETATS)('%s', (_nom, preparer, echelle) => {
+    const t = pays();
+    preparer(t);
+    const vu = [ou(t)];
+    for (let i = 1; i < echelle.length; i++) { t.s.revenir(); vu.push(ou(t)); }
+    expect(vu).toEqual(echelle);
+  });
+  it('un gros tracé demande d’abord ; ce qui est bâti reste bâti', () => {
+    const t = pays();
+    prendre(t, 'maison', 'k-mur');
+    for (const [x, y] of [[0, 0], [5, 0], [5, 4], [0, 4]]) t.toucher(o.x + x!, o.y + y!);
+    t.s.revenir();
+    expect(ou(t)).toBe('question');
+    const u = pays();
+    prendre(u, 'arbres', 'd-chene');
+    u.batir(o.x, o.y);
+    const n = u.s.partie.etat.exterieurs.length;
+    u.s.revenir();
+    expect(u.s.partie.etat.exterieurs).toHaveLength(n);
   });
 });
