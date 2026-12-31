@@ -18,7 +18,7 @@ export function dessinerQuestion(q: QuestionCarte | null, oui: () => void): HTML
   b.setAttribute('aria-label', `Oui. ${insecables(`${q.titre} ${q.texte}`)}`);
   return [h('div', 'question-cran', h('b', '', insecables(q.titre)), h('span', 'sous-cran', insecables(q.texte)), b)];
 }
-/** « Acheter ce terrain ? », au-dessus des boutons du pinceau. Toucher ailleurs y renonce, sans perdre ce qui est peint. */
+/** « Acheter ce terrain ? », « Retirer ce tracé ? », au-dessus des boutons du pinceau. Toucher ailleurs y renonce, sans perdre ce qui est peint. */
 export function creerQuestionTerrain(s: Session): { element: HTMLElement; suivre(): void } {
   const element = h('div', 'question-carte question-terrain');
   element.hidden = true;
@@ -26,13 +26,16 @@ export function creerQuestionTerrain(s: Session): { element: HTMLElement; suivre
   let vu = '';
   // Les boutons du bas gardent leur effet : retoucher « Valider » retire aussi la question.
   document.addEventListener('pointerdown', (e) => {
-    if (vu && !(e.target as Element | null)?.closest?.('.question-terrain, .outils')) s.repondreAchat(false);
+    if (!vu || (e.target as Element | null)?.closest?.('.question-terrain, .outils')) return;
+    // On tient encore de quoi tracer : ce toucher ne fait que renoncer, il n'ajoute pas un coin.
+    if (s.construire.lireRetrait()) e.stopPropagation();
+    s.repondreAchat(false);
   }, true);
   return {
     element,
     suivre() {
       const q = s.lireAchat();
-      const cle = q ? q.texte : '';
+      const cle = q ? q.titre + q.texte : '';
       if (cle === vu) return;
       vu = cle;
       element.hidden = !q;

@@ -19,7 +19,7 @@ Un seul tiroir : « À faire » et la loupe, la rangée des sections, deux rang�
 
 Ce qui se trace, se peint ou se tire est un **brouillon** (`Partie.ouvrirBrouillon`, `confirmer`, `effacer` ; `../brouillon.ts`) : `partie.etat` le montre, mais le monde vit sans lui. Ni chantier, ni livraison, ni sauvegarde avant « Bâtir », même si le temps court. Seul `terminer()` confirme ; partir de toute autre façon l'efface, on le dit, et Refaire le rend d'un seul pas. `tests/interface/brouillon.test.ts` le vérifie pour chaque sorte de tracé : y ajouter toute sorte nouvelle.
 
-Le retour du téléphone et Échap quittent l'ouvrage en un geste, comme le bouton de gauche.
+Le retour du téléphone et Échap quittent l'ouvrage, comme le bouton de gauche. Un gros tracé (`grosTrace` : une pièce fermée, trois murs, vingt mètres de clôture ou vingt mètres carrés de sol) demande d'abord « Retirer ce tracé ? » ; Échap encore, ou toucher à côté, y renonce. Un Échap ne fait qu'une chose : celui qui dit non à la porte ne retire rien.
 
 ## Ajouter
 
@@ -37,7 +37,7 @@ Les niveaux ne se lisent pas ici : `../tiroirs/offre.ts` cache ce qui est trop h
 - Ce qui paie ou acquiert (`partie.engage`) n'est jamais un pas de tracé. Le pinceau du terrain n'ouvre pas de brouillon.
 - Ce qui n'attend pas (le bouton d'une alerte, une annonce, un visiteur) passe toujours, par `s.sansTrace(f)` : le tracé s'en va d'abord, et on le dit après.
 - Royaume, la bande des réserves et les alertes lisent `partie.monde` : un tracé n'est pas un travail en cours.
-- Le retour du téléphone et Échap font comme le bouton de gauche, en bas : « Effacer le tracé », ou « Retour ». Le tracé s'en va d'un geste, Refaire le rend.
+- Le retour du téléphone et Échap font comme le bouton de gauche, en bas : « Effacer le tracé », ou « Retour », avec une question d'abord si le tracé est gros. Refaire le rend.
 - Un pas retiré garde sa marque : Refaire rouvre un brouillon, avec le même outil en main (`construire.reprendre`).
 - Une nouvelle commande que l'on peut lancer pendant un tracé s'ajoute à la table de `tests/interface/conservation.test.ts`.
 
@@ -46,3 +46,23 @@ Les niveaux ne se lisent pas ici : `../tiroirs/offre.ts` cache ce qui est trop h
 Le temps peut courir pendant que l'on tire un mur ou que l'on écrit sur une pancarte. `Partie.valider(nouveau, base)` reporte ce que le geste a changé depuis `base` sur la partie du moment (`rattraper`, dans `../brouillon.ts`) : un arbre tombé ne revient pas, l'heure ne recule pas. Sans `base`, elle se retrouve par l'heure que porte `nouveau`. Essais : `tests/interface/conservation.test.ts`, écran `pendant`.
 
 Le petit menu n'a pas de croix : toucher à côté, Échap ou le retour du téléphone le referment et rendent le tiroir ; l'herbe encore, et l'on est en Agir.
+
+## Glisser d'une section à l'autre
+
+Au doigt, glisser les cases de côté (40 px, plus de côté que de haut en bas) passe à la section voisine, dans l'ordre de la rangée (`tournerLesPages`, dans `../glissement.ts`). Quand il y a plus de cases que l'écran n'en montre, elles défilent d'abord, et la section change au bout. Dans une liste, glisser de gauche à droite rend les cases. Un glissement ne prend ni ne pose rien. Téléphone couché, une case ne part vers la carte que lorsque le doigt sort du tiroir. Écran : `glisser`.
+
+## L'échelle des retours
+
+Le retour du téléphone et Échap font la même chose. Essai : « l'échelle des retours », dans `tests/interface/construire.test.ts`.
+
+| Où l'on est | Où mène un retour |
+|---|---|
+| Les sections | En Agir |
+| La liste d'une case | Les sections |
+| Le « i » d'un modèle | La liste |
+| Un objet en main, rien de posé | La liste d'où il vient |
+| Un objet déjà posé, le suivant en main | Les sections ; ce qui est posé reste |
+| Un petit tracé | Retiré ; la liste d'où il vient |
+| Un gros tracé | « Retirer ce tracé ? » ; un retour encore y renonce |
+| « Ajouter une porte ici ? » | Non, et rien d'autre |
+| Un petit menu | Les sections |

@@ -16,7 +16,7 @@ export interface Carte {
 /** Appelé quand une carte est tirée vers la carte du jeu. */
 export type Extraire = (ev: PointerEvent, depart: { x: number; y: number }) => void;
 
-export function carte(o: { cle: string; nom: string; sous?: string; cout?: string; dessin: HTMLElement; choisir(): void; tirer?: Extraire }): Carte {
+export function carte(o: { cle: string; nom: string; sous?: string; cout?: string; dessin: HTMLElement; choisir(): void; tirer?: Extraire; /** À côté de la carte : le doigt est-il sorti du tiroir ? Dedans, il fait tourner les pages. */ sorti?(x: number): boolean }): Carte {
   const etat = o.cout === undefined ? null : h('span', 'dispo');
   const element = bouton('carte', () => {
     if (!tiree) o.choisir();
@@ -36,7 +36,9 @@ export function carte(o: { cle: string; nom: string; sous?: string; cout?: strin
     if (!depart || !o.tirer) return;
     const [dx, dy] = [e.clientX - depart.x, e.clientY - depart.y];
     // Vers la carte du jeu : en haut en portrait, à gauche en paysage. L'autre sens fait défiler l'étagère.
-    const [vers, travers] = matchMedia('(orientation: landscape)').matches ? [-dx, dy] : [-dy, dx];
+    const couche = matchMedia('(orientation: landscape)').matches;
+    const [vers, travers] = couche ? [-dx, dy] : [-dy, dx];
+    if (couche && e.pointerType !== 'mouse' && o.sorti && !o.sorti(e.clientX)) return;
     if (vers < 10 || vers < Math.abs(travers)) return;
     const d = depart;
     depart = null;
