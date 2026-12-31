@@ -101,11 +101,14 @@ function mainDe(o) {
       const c = b.getBoundingClientRect();
       const q = { x: c.x + c.width / 2, y: c.y + c.height / 2 };
       const e = document.elementFromPoint(q.x, q.y);
-      return { ...q, l: c.width, h: c.height, dessus: b.contains(e), par: e?.className };
+      // Une machine chargée fige un tiroir au milieu de son glissement : immobile n'est pas posé.
+      let glisse = false;
+      for (let x = b; x && !glisse; x = x.parentElement) glisse = x.getAnimations().some((k) => k.playState === 'running' && k.effect.getTiming().iterations !== Infinity);
+      return { ...q, l: c.width, h: c.height, dessus: b.contains(e), par: e?.className, glisse };
     }, [sel, texte]);
     let p = await trouver();
     // Le tiroir peut encore glisser, la barre changer : on attend que le bouton soit posé.
-    for (let k = 0; k < 25; k++) { await new Promise((f) => setTimeout(f, 70)); const q = await trouver(); if (p?.dessus && q && q.x === p.x && q.y === p.y) break; p = q; }
+    for (let k = 0; k < 25; k++) { await new Promise((f) => setTimeout(f, 70)); const q = await trouver(); if (p?.dessus && q && !q.glisse && q.x === p.x && q.y === p.y) break; p = q; }
     verifier(p && p.dessus && p.l >= 43.5 && p.h >= 43.5, `« ${texte ?? sel} » se touche (${JSON.stringify(p)}, ${JSON.stringify(await ou())})`);
     await o.toucher(p);
     await attendre(140);
