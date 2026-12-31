@@ -442,7 +442,9 @@ function repas(m: Monde, p: Personne, voyage = false): Activite | null {
     // La distance d'abord : c'est ce qui se lit le plus vite.
     if (!(e < d) || s.genre === 'foyer' || !entrees(s.contenu).some(([r]) => estNourriture(r)) || passeSonTour(m, p, s) || herbesPendues(m, s)) continue;
     const f = aCuire(s) ? feuPour(m, s) : null;
-    if (rationsDe(sansLait(s.contenu, part), !!f) >= RATIONS_MIN_REPAS) [mieux, feu, d] = [s, f, e];
+    // La marche jusqu'au feu compte : sans elle, de la farine un pas plus près que le pain envoyait cuire à l'autre bout de la cour.
+    const total = f ? e + Math.hypot(f.x - s.x, f.y - s.y) : e;
+    if (total < d && rationsDe(sansLait(s.contenu, part), !!f) >= RATIONS_MIN_REPAS) [mieux, feu, d] = [s, f, total];
   }
   return mieux && { genre: 'manger', etape: 'aller', de: mieux.id, ...(feu && { vers: feu.id }) };
 }
