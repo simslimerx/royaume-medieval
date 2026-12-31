@@ -150,7 +150,7 @@ export function sceneReference(recu: EtatJeu, opaciteToit: (maisonId: string) =>
     const { gens: vus, fils } = lancer(coucher(etat, tous), lignesTendues(etat), 0);
     const train = attelage(etat, tous);
     const jour = (etat.horloge.jour ?? 0) + etat.horloge.heure / 24;
-    for (const f of [...(train ? figuresAttelage(train, chariot?.graine ?? 5, 0, ETAPES[situer(jour).a]!) : []), ...fils]) {
+    for (const f of [...(train ? figuresAttelage(train, chariot?.graine ?? 5, 0, ETAPES[situer(jour).a]!, [], vus) : []), ...fils]) {
       if (!loin(f.x, f.y, f.demi * 1.5)) objets.push(placer({ couche: 'exterieurBas', dessiner: (ctx, env) => { ctx.save(); f.peindre(ctx, env); ctx.restore(); } }, f.x, f.y, f.angle));
     }
     for (const g of vus.map((q) => (q.maisonId !== undefined && !estCouverte(etat, q.maisonId) ? { ...q, lieu: 'dehors' as const } : q))) {
