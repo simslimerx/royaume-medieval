@@ -77,6 +77,24 @@ describe('rien ne se crée ni ne disparaît : les productions du chapitre 6', ()
     expect(bilan(e, 'utilise', 'graines_plants')).toBeGreaterThan(0);
   });
 
+  it.each([1, 2, 3])('planter la vigne : rangs tracés, arrachés en plein chantier ou une fois en terre, puis rendus comme par Refaire (graine %i)', (graine) => {
+    const a = creerAlea(1400 + graine);
+    let e = lieu(a.entier(20, 60), [], ['jardinier', 'transporteur']);
+    e = epandre(epandre(e, 'graines_plants', 120, p(16, 16), 30), 'bois', 60, p(16, 25), 20);
+    let retires: EtatJeu['traces'][number][] = [];
+    const rangs = (x: EtatJeu) => x.traces.filter((t) => t.type === 'rang_vigne');
+    e = jouer(e, a, 'planter la vigne', graine, 14, (x, h) => {
+      const [t] = rangs(x);
+      if (t && h.chance(0.3)) { retires = [t]; return ok(M.supprimerTrace(x, t.id)).etat; }
+      // Aussitôt, il est encore en terre ; plus tard, il se replante et se paie.
+      if (retires.length && h.chance(0.5)) { const y = { ...x, traces: [...x.traces, ...retires.filter((r) => !x.traces.some((q) => q.id === r.id))] }; retires = []; return y; }
+      const y = 24 + 2 * h.entier(0, 4);
+      return h.chance(0.6) ? tenter(x, M.creerTraceObjet(x, { type: 'rang_vigne', points: [p(20, y), p(h.entier(24, 38), y)] })) : x;
+    });
+    expect(bilan(e, 'utilise', 'graines_plants')).toBeGreaterThan(0);
+    expect(bilan(e, 'utilise', 'graines_plants')).toBeCloseTo(2 * bilan(e, 'utilise', 'bois'), 5);
+  });
+
   it.each([1, 2])('le riz : semé, moissonné, porté, rangé, mangé, et ses champs coupés en route (graine %i)', (graine) => {
     const a = creerAlea(1300 + graine);
     let e = lieu(16, ['aire_depot'], ['paysan', 'transporteur', 'cuisinier']);
