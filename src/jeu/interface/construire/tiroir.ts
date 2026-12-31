@@ -24,6 +24,7 @@ import { lireAFaire } from './aFaire';
 import { dessinTerrain } from './dessins';
 import { type Detail, type Modele, compterModeles, detailDe, modelesDe, motDe, viseDe } from './modeles';
 import { type Case, type IdSection, type Section, nomSection } from './sections';
+import { cleTenue, rendreLeClavier } from '../tenirClavier';
 import './construire.css';
 
 /**
@@ -318,7 +319,7 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
     const neuve = !signature;
     signature = cle;
     const avant = liste.querySelector('.lignes-k')?.scrollTop ?? 0;
-    const focus = liste.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.cle : undefined;
+    const tenue = cleTenue(liste);
     const c = k.liste!.case ?? null;
     peintre.oublier(liste);
     liste.setAttribute('role', 'group');
@@ -367,7 +368,7 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
     };
     voir();
     if (neuve) requestAnimationFrame(voir);
-    if (focus) [...liste.querySelectorAll<HTMLElement>('button')].find((b) => b.dataset.cle === focus)?.focus({ preventScroll: true });
+    rendreLeClavier(liste, tenue);
   }
   // De gauche à droite : du « i » à la liste, de la liste aux cases ou au petit menu.
   glisserDeCote(liste, {

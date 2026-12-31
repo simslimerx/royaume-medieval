@@ -1,12 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
+import { batiTout } from '../../src/jeu/banc/ferme';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { contexte } from '../../src/jeu/interface/actions';
 import { allumer } from '../../src/jeu/interface/morceaux';
 import { lireBande, lireRoyaume } from '../../src/jeu/interface/royaume/donnees';
 import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
-import { boiteTerrain, brancherCarte, carteDe, nouvellePartieCarte, surfaceTerrain } from '../../src/modele';
-import { ID_JOUEUR, acheterTerrain, alertes, avancer, commencer, ordonner, lireRang, reglerImportance } from '../../src/simulation';
+import { boiteTerrain, brancherCarte, carteDe, nouvellePartieCarte, supprimerExterieur, surfaceTerrain } from '../../src/modele';
+import { ID_JOUEUR, acheterTerrain, alertes, avancer, commencer, lireRang, ordonner, reglerImportance } from '../../src/simulation';
 import { remedier } from '../../src/jeu/interface/vivres';
 import { lireInstantane } from '../../src/jeu/interface/magasin';
 import { telephone } from './outils';
@@ -347,5 +348,120 @@ describe('au hasard', () => {
       // Ce que l'on voit et ce qui vit ont la même bourse et la même terre.
       expect([t.s.partie.etat.simulation!.pieces, surfaceTerrain(t.s.partie.etat)], `pas ${i}`).toEqual([e.simulation!.pieces, surfaceTerrain(relue(t))]);
     }
+  }, 60000);
+});
+
+describe('le temps court pendant un geste, ou pendant qu’une question attend', () => {
+  /** Une pancarte, un lit, et un chêne planté que le personnage va abattre. */
+  let vivant: EtatJeu;
+  let arbre: string;
+  beforeAll(() => {
+    const t = telephone(base);
+    voir(t, o);
+    arbre = base.exterieurs.at(-1)!.id;
+    t.s.placer({ genre: 'exterieur', type: 'panneau', modele: 0 });
+    t.batir(o.x + 9, o.y + 1);
+    t.s.finirEcriture(true);
+    t.s.placer({ genre: 'meuble', type: 'lit_bois', modele: 0 });
+    t.batir(o.x + 2, o.y + 2);
+    t.s.prendre(null);
+    let e = avancer(batiTout(t.s.partie.etat), 1);
+    expect(e.simulation!.chantiers).toHaveLength(0);
+    // Au petit matin, pour qu'il s'y mette.
+    while (Math.abs(e.horloge.heure - 6) > 0.6) e = avancer(e, 0.5);
+    const r = ordonner(e, ID_JOUEUR, { genre: 'abattre', exterieurId: arbre });
+    if (!r.ok) throw new Error(r.raison);
+    vivant = r.etat;
+  }, 60000);
+  const minutes = (e: EtatJeu): number => (e.horloge.jour ?? 0) * 1440 + e.horloge.heure * 60;
+  /** L'arbre tombe, le bois rentre, il mange : puis quatre heures encore. */
+  const courir = (t: Tel): void => {
+    t.s.partie.reglerVitesse(5);
+    const debut = minutes(t.s.partie.etat);
+    const debout = (): boolean => t.s.partie.etat.exterieurs.some((x) => x.id === arbre);
+    for (let reste = 60 * 4; reste > 0 && minutes(t.s.partie.etat) - debut < 60 * 96;) {
+      const m = minutes(t.s.partie.etat);
+      t.s.avancer(1);
+      t.s.partie.avancer(1);
+      if (!debout()) reste -= minutes(t.s.partie.etat) - m;
+    }
+    expect(t.s.partie.etat.exterieurs.some((x) => x.id === arbre)).toBe(false);
+  };
+  const pancarte = (t: Tel): { genre: 'exterieur'; exterieurId: string } => ({ genre: 'exterieur', exterieurId: t.s.partie.etat.exterieurs.find((x) => x.type === 'panneau')!.id });
+  const choisirPancarte = (t: Tel): void => { voir(t, o); t.s.ouvrirConstruire('decorer'); t.s.tiroir = null; t.s.selection.choisir(pancarte(t)); };
+  const tenir = (t: Tel, a: [number, number], b: [number, number]): (() => void) => {
+    const [p, q] = [t.px(...a), t.px(...b)];
+    t.passer(1000);
+    t.gestes.poser(90, p.x, p.y);
+    for (let k = 1; k <= 6; k++) t.gestes.bouger(90, p.x + ((q.x - p.x) * k) / 6, p.y + ((q.y - p.y) * k) / 6);
+    return () => t.gestes.lever(90);
+  };
+  /** Ce que l'on commence ; et ce qui le valide. */
+  const GESTES: [string, (t: Tel) => () => void][] = [
+    ['écrire sur une pancarte', (t) => { choisirPancarte(t); t.s.ecrire(pancarte(t)); t.s.apercuTexte('Chez moi'); return () => t.s.finirEcriture(true); }],
+    ['tirer une pancarte', (t) => { choisirPancarte(t); bouton(t, 'entiere'); const lever = tenir(t, [o.x + 9, o.y + 1], [o.x + 10, o.y + 4]); return () => { lever(); bouton(t, 'batir'); }; }],
+    ['tirer un mur', (t) => { voir(t, o); laMaison(t); bouton(t, 'agrandir'); const lever = tenir(t, [o.x + 5, o.y + 2], [o.x + 8, o.y + 2]); return () => { lever(); bouton(t, 'batir'); }; }],
+    ['peindre un sol', (t) => { voir(t, o); t.s.prendreSol('gravier'); const lever = tenir(t, [o.x + 9, o.y + 5], [o.x + 13, o.y + 5]); return () => { lever(); bouton(t, 'batir'); }; }],
+    ['tracer un mur', (t) => { voir(t, o); t.s.ouvrirConstruire('maison'); t.s.prendreMur(); t.toucher(o.x, o.y + 8); const lever = tenir(t, [o.x + 3, o.y + 8], [o.x + 5, o.y + 8]); return () => { lever(); bouton(t, 'batir'); }; }],
+    ['tracer un rang de vigne', (t) => { t.s.placer({ genre: 'trace', type: 'rang_vigne', modele: 0 }); voir(t, { x: o.x - 14, y: o.y }); t.toucher(o.x - 14, o.y); const lever = tenir(t, [o.x - 10, o.y], [o.x - 8, o.y]); return () => { lever(); bouton(t, 'batir'); }; }],
+    ['placer un arbre', (t) => { voir(t, o); t.s.placer({ genre: 'exterieur', type: 'pommier', modele: 0 }); t.s.placement!.viser({ x: o.x + 9, y: o.y + 6 }); return () => { t.s.batirIci(); t.s.prendre(null); }; }],
+    ['copier une pancarte', (t) => { choisirPancarte(t); bouton(t, 'dupliquer'); t.s.placement!.viser({ x: o.x + 11, y: o.y + 1 }); return () => t.s.batirIci(); }],
+    ['enlever une pancarte', (t) => { choisirPancarte(t); return () => bouton(t, 'supprimer'); }],
+    ['enlever un lit', (t) => { voir(t, o); t.s.ouvrirConstruire('dormir'); t.s.tiroir = null; t.s.selection.choisir({ genre: 'meuble', meubleId: t.s.partie.etat.meubles[0]!.id }); return () => bouton(t, 'supprimer'); }],
+    ['une commande préparée d’avance', (t) => { const r = supprimerExterieur(t.s.partie.etat, pancarte(t).exterieurId); return () => { t.s.appliquer(r); }; }],
+    ['« Démolir cette maison ? », Oui', (t) => { voir(t, o); laMaison(t); bouton(t, 'supprimer'); expect(t.s.construire.question).not.toBeNull(); return () => t.s.construire.repondre(); }],
+    ['« Démolir cette maison ? », Démolir encore', (t) => { voir(t, o); laMaison(t); bouton(t, 'supprimer'); return () => bouton(t, 'supprimer'); }],
+    ['« Démolir cette maison ? », Retour', (t) => { voir(t, o); laMaison(t); bouton(t, 'supprimer'); return () => void t.s.revenir(); }],
+    ['« Démolir ce mur ? », Oui', (t) => { voir(t, o); t.s.changerOutil('batir'); t.toucher(o.x + 1, o.y + 4); bouton(t, 'supprimer'); expect(t.s.construire.question?.titre).toMatch(/mur/); return () => t.s.construire.repondre(); }],
+    ['« Démolir ce mur ? », toucher à côté', (t) => { voir(t, o); t.s.changerOutil('batir'); t.toucher(o.x + 1, o.y + 4); bouton(t, 'supprimer'); return () => t.toucher(o.x + 12, o.y + 13); }],
+    ['« Acheter ce terrain ? », Oui', (t) => { peindre(t, 'agrandir', 5, 12); bouton(t, 'valider-zone'); return () => { if (!t.s.lireAchat()) bouton(t, 'valider-zone'); t.s.repondreAchat(true); }; }],
+    ['« Acheter ce terrain ? », Non', (t) => { peindre(t, 'agrandir', 5, 12); bouton(t, 'valider-zone'); return () => t.s.repondreAchat(false); }],
+    ['Creuser, Acheter, Oui', (t) => { peindre(t, 'creuser', 5, 12); bouton(t, 'acheter-creuser'); return () => { if (!t.s.lireAchat()) bouton(t, 'acheter-creuser'); t.s.repondreAchat(true); }; }],
+  ];
+  it.each(GESTES)('%s : rien de défait, rien de doublé, l’heure ne recule pas', (_nom, commencer) => {
+    const [t, jumelle] = [telephone(vivant), telephone(vivant)];
+    // La jumelle fait tout le geste après coup : le résultat doit être le même.
+    const valider = commencer(t);
+    for (const x of [t, jumelle]) courir(x);
+    const [heure, avant] = [minutes(t.s.partie.etat), JSON.stringify(monde(t).simulation!.stocks)];
+    valider();
+    commencer(jumelle)();
+    expect(minutes(t.s.partie.etat)).toBe(heure);
+    expect(t.s.partie.etat.exterieurs.some((x) => x.id === arbre)).toBe(false);
+    expect(JSON.stringify(monde(t).simulation!.stocks)).toBe(avant);
+    expect(monde(t)).toEqual(monde(jumelle));
+    for (let i = 0; i < 3; i++) for (const geste of ['annuler', 'refaire'] as const) {
+      for (const x of [t, jumelle]) x.s[geste]();
+      expect(monde(t), `${geste} ${i}`).toEqual(monde(jumelle));
+      expect(monde(t).exterieurs.some((x) => x.id === arbre)).toBe(false);
+    }
+  }, 60000);
+});
+
+describe('un long séjour en Construire, le temps relancé', () => {
+  it.each([['sans tracé', false], ['un tracé en attente', true]] as const)('%s, en hiver : cinq jours durant, il boit, mange, dort et se chauffe de lui-même, comme si l’on n’y était pas', (_nom, trace) => {
+    const f = telephone(base);
+    voir(f, o);
+    f.s.placer({ genre: 'meuble', type: 'foyer', modele: 0 });
+    f.batir(o.x + 1.5, o.y + 1.5);
+    const chaud = batiTout(f.s.partie.etat);
+    const depart: EtatJeu = { ...chaud, horloge: { ...chaud.horloge, jour: 40, heure: 9 }, simulation: { ...chaud.simulation!, pas: 40 * 1440 + 540, personnes: chaud.simulation!.personnes.map((p) => ({ ...p, besoins: { ...p.besoins, froid: 0.8 } })) } };
+    // Il a froid, et un feu l'attend chez lui.
+    const [t, jumelle] = [telephone(depart), telephone(depart)];
+    if (trace) tracer(t);
+    else t.s.ouvrirConstruire('maison');
+    jumelle.s.changerOutil('agir');
+    const fait = new Set<string>();
+    for (const x of [t, jumelle]) {
+      x.s.partie.reglerVitesse(5);
+      const h = (): number => (x.s.partie.etat.horloge.jour ?? 0) * 24 + x.s.partie.etat.horloge.heure;
+      for (const debut = h(); h() - debut < 120;) {
+        x.s.partie.avancer(0.2);
+        if (x === t) fait.add(x.s.partie.etat.simulation!.personnes[0]!.activite.genre);
+      }
+    }
+    expect([t.s.outil, t.s.partie.enTrace]).toEqual(['batir', trace]);
+    expect([...fait]).toEqual(expect.arrayContaining(['manger', 'boire', 'dormir', 'se_chauffer']));
+    expect(t.s.partie.etat.simulation).toEqual(jumelle.s.partie.etat.simulation);
   }, 60000);
 });
