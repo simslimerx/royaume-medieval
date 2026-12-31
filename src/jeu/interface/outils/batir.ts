@@ -34,11 +34,7 @@ export const batir: Outil = {
     const [c] = quoiSous(etat, p, { tolerance: 0, genres: ['piece'], toitsOuverts: s.toitsOuverts(), preferer: cible });
     return c?.genre === 'piece' ? { ...c, pieceId: c.pieceId.split('~')[0]! } : null;
   },
-  toucher(s, ecran) {
-    const c = batir.viser(s, ecran);
-    s.selection.choisir(c);
-    if (c?.genre === 'ouverture') s.ouvrir('ouverture');
-  },
+  toucher: (s, ecran) => s.selection.choisir(batir.viser(s, ecran)),
 
   saisir(s, depart) {
     const p = s.camera.versMonde(depart);

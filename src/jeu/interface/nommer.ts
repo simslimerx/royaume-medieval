@@ -1,6 +1,7 @@
 import type { Vec } from '../../rendu/contrat';
 import { type Boite, boite } from '../../rendu/formes';
 import type { EtatJeu } from '../contrat';
+import { reporter } from './brouillon';
 import { PANCARTE_SIMPLE, aPorteeDuLieu, lieuDe, lieuDeLaPancarte, lieuxPossibles, nommerLieu, nomsPerdus, pancarteDuLieu, rattacherPancarte } from './lectures';
 import { boutonDuLieu, cibleDuLieu, contoursDuLieu, pres } from './lieux';
 import type { Choisie } from './selection';
@@ -18,9 +19,6 @@ export interface QuestionLieu {
   sinon?(): void;
 }
 
-/** Rien n'a changé dans le pays, l'heure mise à part. */
-const memePays = (a: EtatJeu, b: EtatJeu): boolean => a === b || [...new Set([...Object.keys(a), ...Object.keys(b)])].every((k) => k === 'horloge' || a[k as keyof EtatJeu] === b[k as keyof EtatJeu]);
-
 /** « Le nom « La Grande Halle » sera effacé ». */
 export const direPerte = (noms: readonly string[]): string => { const l = noms.map((n) => `« ${n} »`).join(' et '); return noms.length > 1 ? `Les noms ${l} seront effacés` : `Le nom ${l} sera effacé`; };
 
@@ -35,7 +33,6 @@ export class Nommer {
   question: QuestionLieu | null = null;
   /** La pancarte que l'on vient de poser depuis Construire : « Valider » donnera son texte comme nom à ce lieu. */
   private neuve: { id: string; cle: string } | null = null;
-  private accepte = false;
   /** Le bouton que l'on vise dans « Cette pancarte est pour… » : son lieu s'entoure seul. */
   private vise: number | null = null;
 
@@ -172,27 +169,38 @@ export class Nommer {
   }
 
   // ───────────── Effacer ─────────────
+  // Comme les autres questions du jeu, celles-ci laissent courir le temps : « Oui » refait le geste sur le pays du moment, jamais sur celui de la question.
 
-  /** Le pays quand la question s'est posée : « Oui » applique un geste calculé sur lui. */
-  private pays: EtatJeu | null = null;
-  /** « Oui » est attendu : le temps s'arrête (`Session.avancer`), sinon « Oui » ramènerait le pays à l'instant de la question. */
-  get attend(): boolean {
-    return !!this.question?.efface;
+  /** Le geste en cours, tel qu'on le referait. */
+  private geste: (() => void) | null = null;
+  /** Ce que le joueur vient d'accepter de perdre : la phrase de la question. */
+  private accepte: string | null = null;
+  /** Fait ce geste. S'il doit attendre « Oui », c'est lui que l'on refera. */
+  avec(faire: () => void): void {
+    const { geste } = this;
+    this.geste = faire;
+    try { faire(); } finally { this.geste = geste; }
   }
-  /** Le pays a changé quand même (une commande, un raccourci) : le geste retenu ne vaut plus, il est à refaire. */
-  revoir(): void {
-    if (this.attend && this.pays && !memePays(this.pays, this.etat)) this.oublier();
+  /** Fait ce geste, cette perte acceptée. Si le pays a changé et qu'il en coûte d'autres noms, on redemande. */
+  accepter(perte: string | null, faire: () => void): void {
+    const { accepte } = this;
+    this.accepte = perte;
+    try { this.avec(faire); } finally { this.accepte = accepte; }
   }
-  /** La question s'en va, et rien ne s'applique : on a pris un autre outil, ou ouvert une page par-dessus. */
-  oublier(): void {
-    if (!this.attend) return;
-    this.question = this.pays = this.ensuite = null;
-    this.retenu = false;
-    this.s.version++;
+  /** Ce que cette commande ferait perdre, pour l'ajouter à une question déjà posée ; null : rien. */
+  perte(r: { ok: true; etat: EtatJeu } | { ok: false }): { phrase: string; perte: string } | null {
+    const noms = r.ok ? nomsPerdus(this.etat, r.etat).map((x) => x.nom) : [];
+    if (!noms.length) return null;
+    return { perte: direPerte(noms), phrase: noms.length > 1 ? `Les noms ${noms.map((n) => `« ${n} »`).join(' et ')} seront perdus.` : `Son nom, « ${noms[0]} », sera perdu.` };
   }
   /** Ce geste effacerait un nom : la question d'abord. Vrai : le geste attend « Oui ». Le redemander la retire. */
   perdrait(avant: EtatJeu, apres: EtatJeu): boolean {
     return (this.retenu = this.effacerait(avant, apres));
+  }
+  /** Ce que l'on a tracé, une fois bâti, effacerait un nom : la question se pose à « Bâtir », et le tracé attend. */
+  perdraitTrace(batir: () => void): boolean {
+    const { partie } = this.s;
+    return partie.enTrace && this.effacerait(partie.monde, partie.etat, () => { if (partie.enTrace) batir(); });
   }
   /** Le dernier geste attend « Oui », ou l'on vient d'y renoncer : rien n'a changé. Il ne vaut que pour ce geste : `aRetenu` le lit et l'oublie. */
   retenu = false;
@@ -202,13 +210,25 @@ export class Nommer {
     this.retenu = false;
     return retenu;
   }
-  private effacerait(avant: EtatJeu, apres: EtatJeu): boolean {
-    if (this.accepte) return false;
+  /** Où en était l'historique quand la question s'est posée. */
+  private pas = 0;
+  /** Un autre geste a passé, ou l'on a défait le tracé : la question ne vaut plus. */
+  revoir(): void {
+    if (this.question?.efface && this.pas !== this.s.partie.pas) this.oublier();
+  }
+  /** La question s'en va, et rien ne s'applique : on a pris un autre outil, ou ouvert une page par-dessus. */
+  oublier(): void {
+    this.retenu = false;
+    if (!this.question?.efface) return;
+    this.question = null;
+    this.s.version++;
+  }
+  private effacerait(avant: EtatJeu, apres: EtatJeu, batir?: () => void): boolean {
     const perdus = nomsPerdus(avant, apres);
     const [p] = perdus;
-    // Un autre geste a passé : la question d'avant ne vaut plus.
-    if (!p) { if (this.question?.efface) this.question = null; return false; }
+    if (!p) { this.oublier(); return false; }
     const texte = direPerte(perdus.map((x) => x.nom));
+    if (texte === this.accepte) return false;
     const ou = (e: EtatJeu): Vec | undefined => e.exterieurs.find((x) => x.id === p.id);
     const [la, ici] = [ou(avant), ou(apres)];
     // Le bâtiment ou l'atelier lui-même n'est plus là ; couvert par une halle, ou réuni à un autre, il est encore debout.
@@ -216,34 +236,38 @@ export class Nommer {
     const demoli = p.disparu && /^(maison|objet)\//.test(p.cle) && ![...apres.maisons, ...(apres.enceintes ?? []), ...apres.exterieurs].some((x) => x.id === objet);
     // La pancarte s'en va, on l'éloigne, ou c'est le lieu qui se retire : une clôture ôtée, un chemin sur le bord du champ.
     const [titre, fait] = demoli ? ['Démolir ce lieu ?', 'Lieu démoli, nom effacé.'] : p.disparu ? ['Effacer ce nom ?', 'Nom effacé.'] : p.partie ? ['Enlever la pancarte ?', 'Pancarte enlevée.'] : la && ici && (la.x !== ici.x || la.y !== ici.y) ? ['Éloigner la pancarte ?', 'Pancarte éloignée.'] : ['Séparer la pancarte de ce lieu ?', 'La pancarte n’est plus à ce lieu.'];
-    if (this.question?.texte === texte) { this.question = null; this.s.version++; return true; }
-    this.ensuite = null;
-    this.pays = this.etat;
-    this.question = {
-      titre, texte, efface: true,
-      choix: [{ mot: 'Oui', voix: `Oui : ${titre.replace(' ?', '').toLowerCase()}. ${texte}`, faire: () => {
-        this.accepte = true;
-        try { this.s.partie.valider(apres, avant); } finally { this.accepte = false; }
-        this.s.selection.revalider(this.etat);
-        this.s.nouvelleAction();
-        this.s.avis(p.disparu || !p.nu ? fait : `${fait} On lit « ${p.nu} ».`, 'info', true);
-        this.ensuite?.();
-        this.ensuite = null;
-      } }],
+    const { s } = this;
+    const geste = batir ?? this.geste ?? (() => this.rejouer(avant, apres));
+    const faire = (): void => {
+      const de = this.etat;
+      this.accepter(texte, geste);
+      if (this.etat !== de && !this.question && !s.construire.question) s.avis(p.disparu || !p.nu ? fait : `${fait} On lit « ${p.nu} ».`, 'info', true);
     };
-    this.s.vibrer(12);
-    this.s.version++;
+    s.vibrer(12);
+    // Une chose choisie dans Construire : la question se pose dans son petit menu, comme « Démolir cette maison ? ».
+    if (!batir && s.construire.menuOuvert) s.construire.demander({ titre, texte, faire });
+    else this.poserQuestion(texte, { titre, texte, efface: true, choix: [{ mot: 'Oui', voix: `Oui : ${titre.replace(' ?', '').toLowerCase()}. ${texte}`, faire }] });
     return true;
   }
-  /** Ce que l'outil fera quand « Oui » aura appliqué son geste ; il le donne juste après s'être vu retenir. */
-  ensuite: (() => void) | null = null;
-  /** Une commande réunirait deux lieux nommés : la question d'abord, puis `oui`. Vrai : on attend la réponse. */
+  /** La même encore : on y renonce. */
+  private poserQuestion(texte: string, q: QuestionLieu): void {
+    this.question = this.question?.efface && this.question.texte === texte ? null : q;
+    this.pas = this.s.partie.pas;
+    this.s.version++;
+  }
+  /** Un geste dont on n'a que l'effet : ce qu'il changeait, refait sur le pays du moment. */
+  private rejouer(avant: EtatJeu, apres: EtatJeu): void {
+    const { s } = this;
+    if (apres.simulation !== avant.simulation && this.etat.simulation !== avant.simulation) return s.avis('Le pays a changé : refais ton geste.', 'limite', true);
+    s.partie.valider(reporter(avant, apres, this.etat));
+    s.selection.revalider(this.etat);
+  }
+  /** Une commande réunirait deux lieux nommés : la question d'abord, puis `oui`, la même commande. Vrai : on attend la réponse. */
   reunirait(noms: readonly string[], oui: () => void): boolean {
     if (!noms.length) return false;
     const texte = direPerte(noms);
-    if (this.question?.texte === texte) this.question = null;
-    else [this.pays, this.question] = [this.etat, { titre: 'Réunir ces champs ?', texte, efface: true, choix: [{ mot: 'Oui', voix: `Oui : réunir ces champs. ${texte}`, faire: oui }] }];
-    this.s.version++;
+    if (texte === this.accepte) return false;
+    this.poserQuestion(texte, { titre: 'Réunir ces champs ?', texte, efface: true, choix: [{ mot: 'Oui', voix: `Oui : réunir ces champs. ${texte}`, faire: () => this.accepter(texte, oui) }] });
     return true;
   }
   viser(i: number | null): void {
@@ -259,7 +283,6 @@ export class Nommer {
     this.question = null;
     this.vise = null;
     this.retenu = false;
-    if (i === null) this.ensuite = null;
     this.s.version++;
     if (i === null) question.sinon?.();
     else question.choix[i]?.faire();

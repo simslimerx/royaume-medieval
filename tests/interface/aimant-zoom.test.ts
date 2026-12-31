@@ -15,7 +15,7 @@ const avecMuret = (): Tel => {
   const t = telephone();
   t.s.hauteur = 'muret';
   t.murs([[5, 8], [15, 8]]);
-  t.s.prendre(null);
+  t.bati();
   return t;
 };
 const premierPoint = (t: Tel, x: number, y: number): Vec => {

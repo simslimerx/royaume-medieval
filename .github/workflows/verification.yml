@@ -59,7 +59,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        vue: [portrait, paysage, ordinateur, village, murs, personnage, chantier, lettre, commerce, caravane, familles, emporter, entretien, chercher, batir, etages, alertes, tailles, dispositions, sols, recolte, champ, gens, secours, apparence, carte, cultures, terre, foyer, rangs, soif, elevage, troupeaux, chasse, collets, meteo, ateliers, entrepots, mafamille, installer, impots, marche, prets, cartes, lieux]
+        vue: [portrait, paysage, ordinateur, village, murs, personnage, chantier, lettre, commerce, caravane, familles, emporter, entretien, chercher, batir, etages, alertes, tailles, dispositions, sols, recolte, champ, gens, secours, apparence, carte, cultures, terre, foyer, rangs, soif, elevage, troupeaux, chasse, collets, meteo, ateliers, entrepots, mafamille, installer, impots, marche, prets, cartes, barreordi, lieux]
     steps:
       - uses: actions/checkout@v7
         with:

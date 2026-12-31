@@ -11,6 +11,13 @@ export function creerQuestionLieu(s: Session): { element: HTMLElement; suivre():
   element.hidden = true;
   element.setAttribute('role', 'dialog');
   let vue: unknown = null;
+  /** À « Bâtir », la ligne du prix reste lisible : la question se tient au-dessus. */
+  const auDessusDuPrix = (): void => {
+    const [prix, jeu] = [element.parentElement?.querySelector<HTMLElement>('.ligne-prix-k'), element.parentElement];
+    const r = !s.bureau && prix?.offsetParent ? prix.getBoundingClientRect() : null;
+    const bas = r?.height && jeu ? `${Math.round(jeu.getBoundingClientRect().bottom - r.top + 8)}px` : '';
+    if (element.style.bottom !== bas) element.style.bottom = bas;
+  };
   document.addEventListener('pointerdown', (e) => {
     const la = e.target as Element | null;
     // Les boutons du bas gardent leur effet : retoucher « Supprimer » retire la question.
@@ -20,6 +27,7 @@ export function creerQuestionLieu(s: Session): { element: HTMLElement; suivre():
     element,
     suivre() {
       const q = s.nommer.question;
+      if (q) auDessusDuPrix();
       if (q === vue) return;
       vue = q;
       element.hidden = !q;

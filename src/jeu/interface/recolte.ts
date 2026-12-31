@@ -142,8 +142,9 @@ export class Recolte {
     const { offre } = this;
     if (!offre) return;
     // La bulle d'avant n'a plus lieu d'être : sinon la confirmation ne se dirait pas.
-    if (oui) this.s.nouvelleAction();
-    if (oui && offre.ordre && this.appliquer(offre.ordre(this.etat)) && offre.dit && !this.s.message) this.s.avis(offre.dit);
+    const { ordre } = offre;
+    if (oui && ordre) this.s.sansTrace(() => { if (this.appliquer(ordre(this.etat)) && offre.dit && !this.s.message) this.s.avis(offre.dit); });
+    else if (oui) this.s.nouvelleAction();
     // Ce qui se lit dans une page ne se redit pas tant que cela dure.
     this.remises.set(offre.cle, offre.page ? Infinity : this.heure);
     this.offre = null;
@@ -333,6 +334,14 @@ export class Recolte {
     if (creuxSous(etat, p)) return permis({ point: p });
     // La berge se touche ; un pré ou un sous-bois demande un appui long, car toucher le sol y envoie le personnage.
     return actionsSur(etat, { point: p }).some((a) => a.id === 'argile' || a.id === 'pecher') ? { point: p } : null;
+  }
+  /** Construire : le champ ou le pré sous ce point. */
+  champSous(p: Vec): { parcelleId: string } | { preId: string } | null {
+    if (!this.active) return null;
+    const [x, y] = [Math.floor(p.x), Math.floor(p.y)];
+    const champ = this.etat.simulation!.parcelles.find((q) => q.exterieurId === undefined && q.cases.some((k) => k.x === x && k.y === y));
+    const pre = champ ? null : preSous(this.etat, p);
+    return champ ? { parcelleId: champ.id } : pre ? { preId: pre } : null;
   }
   /** Appui long sur un sol nu : ce qu'on peut y ramasser. */
   sol(p: Vec): CibleAgir | null {
@@ -533,7 +542,7 @@ export class Recolte {
     const occupe = !this.s.visite || !!this.s.ecriture || !!this.s.dictee.enCours || !!this.s.tiroir;
     if (c?.la && !c.raison) occupe ? this.s.avis('Ton personnage est arrivé chez le marchand.') : this.s.ouvrirRoyaume('Commerce');
   }
-  /** Un seul buisson, depuis l'onglet Terrain. */
+  /** Un seul buisson, depuis Construire. */
   marquerBuisson(sauvageId: string): void {
     if (this.appliquer(designer(this.etat, { genre: 'debroussailler', sauvageId }))) this.s.avis('Ton personnage ira le couper.');
   }
@@ -580,6 +589,7 @@ export class Recolte {
   }
   /** Applique un ordre : la vie des gens, donc aucun pas d'annulation. */
   appliquer(r: Rendu): boolean {
+    if (this.s.traceDabord()) return false;
     if (!r.ok) {
       this.s.avis(r.raison, 'limite', true);
       return false;
@@ -593,7 +603,9 @@ export class Recolte {
 
   /** Contours de la chose dont la carte est ouverte. */
   contours(): Vec[][] {
-    const c = this.ouverte;
+    return this.contoursDe(this.ouverte);
+  }
+  contoursDe(c: CibleAgir | null = this.cible): Vec[][] {
     const { etat } = this;
     const rond = (x: number, y: number, r: number): Vec[] => Array.from({ length: 24 }, (_, i) => ({ x: x + Math.cos((i * Math.PI) / 12) * r, y: y + Math.sin((i * Math.PI) / 12) * r }));
     if (!c) return [];
@@ -655,7 +667,9 @@ export class Recolte {
     this.heure += dt;
     this.presenterSuite(dt);
     if (this.vise > 0 && (this.vise -= dt) <= 0) this.s.version++;
-    const { s, etat } = this;
+    const { s } = this;
+    // Ce que l'on trace n'est pas encore un ouvrage : ni la file, ni les alertes n'en parlent.
+    const etat = s.partie.monde;
     if (this.pointage && s.outil !== 'agir') this.pointage = null;
     if ((this.attente -= dt) > 0 || !this.active) return;
     this.attente = LIRE;
@@ -714,7 +728,7 @@ export class Recolte {
   repondreTard(semer: boolean): void {
     const { tard } = this;
     if (!tard) return;
-    if (semer) this.appliquer(semerQuandMeme(this.etat, tard.parcelleId));
+    if (semer) this.s.sansTrace(() => void this.appliquer(semerQuandMeme(this.etat, tard.parcelleId)));
     else this.laisses.add(tard.parcelleId);
     this.tard = null;
     this.prochainTard = 0;

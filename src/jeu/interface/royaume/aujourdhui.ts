@@ -39,7 +39,7 @@ export function creerAujourdhui(o: Outils, page: () => VueRoyaume | null, niveau
     const bouton = (cle: string, dit: string, faire: () => void): HTMLElement => std.bouton({ texte: l.bouton, cle, dit, clair, faire });
     if (l.geste !== 'alerte' && mener) {
       const [vers, dit] = l.geste === 'ramasser' ? ['agir', BAIES] as const : l.geste === 'loger' ? ['dormir', undefined] as const : [l.geste, undefined] as const;
-      return bouton(`jour/${l.geste}/${m.id}`, `${l.bouton} : ${l.titre ?? m.phrase}`, () => mener(vers, dit));
+      return bouton(`jour/${l.geste}/${m.id}`, `${l.bouton} : ${l.titre ?? m.phrase}`, () => mener(vers, dit, l.type));
     }
     // Avant les niveaux, ces pages n'existent pas : le bouton montre alors la première.
     if (l.vers && (niveaux || l.vers === 'Gens')) return bouton(`jour/${l.vers}/${m.id}`, `Voir : ${l.titre ?? m.phrase}`, () => o.aller(l.vers!));

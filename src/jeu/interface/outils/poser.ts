@@ -4,7 +4,7 @@ import { meublerDemeure, versLEau } from '../lectures';
 import { ficheExterieur } from '../../../donnees/exterieur';
 import { MEUBLES } from '../../../donnees/meubles';
 import {
-  aimanterContours, aimanterMeuble, changerMateriauMur, changerMur, changerToit, contoursPlan, empriseObjet, lieuSous, memeCible, mursSous, pieceSous, porteUnTexte, poserExterieur, poserMeuble, poserOuvertureAuPoint, poserPlan,
+  type ResultatDetaille, aimanterContours, aimanterMeuble, changerMateriauMur, dupliquerExterieur, dupliquerMaison, dupliquerMeuble, dupliquerTrace, changerMur, changerToit, contoursPlan, empriseObjet, lieuSous, memeCible, mursSous, pieceSous, porteUnTexte, poserExterieur, poserMeuble, poserOuvertureAuPoint, poserPlan,
   quoiSous, tailleMeuble,
 } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
@@ -14,7 +14,9 @@ import type { Session } from '../session';
 import { pieceToutePrete } from '../caravane';
 import { planComplet } from '../devis';
 import { gesteSol, toucherSol } from './brosse';
-import { deplacer } from './deplacer';
+import { decales, deplacer, essaiDeplacer } from './deplacer';
+import { angleDe, appliquerRotation } from './tourner';
+import { type Choisie, enChoisie } from '../selection';
 import { estMural } from './mural';
 import { cadreMeuble } from './poignees';
 import { Suivi } from './suivi';
@@ -55,12 +57,13 @@ function surPosee(s: Session, ecran: Vec): boolean {
   return quoiSous(etat, p, { tolerance: s.camera.metres(cible.genre === 'ouverture' ? 30 : 18), genres: [cible.genre], preferer: cible }).some((c) => memeCible(c, cible));
 }
 
-type Posable = Exclude<Main, { genre: 'materiau' | 'mur' | 'sol' | 'trace' }>;
+export type Posable = Exclude<Main, { genre: 'materiau' | 'mur' | 'sol' | 'trace' | 'pont' }>;
 
 /** Ce que l'on dit du moulin à eau pendant qu'on le pose ou qu'on le pousse. */
 export const ROUE = { oui: 'La roue est dans l’eau.', non: 'La roue ne touche pas l’eau : approche le moulin d’une rivière ou d’un canal, il se tournera tout seul.' } as const;
 function essai(s: Session, base: EtatJeu, m: Posable, p: Vec): Essai | null {
   switch (m.genre) {
+    case 'copie': return essaiCopie(s, base, m, p);
     case 'meuble': {
       const a = aimanterMeuble(base, m, p, m.angle ?? 0, { aimant: s.aimant, distance: 0.4 });
       const t = tailleMeuble(m);
@@ -92,17 +95,56 @@ function essai(s: Session, base: EtatJeu, m: Posable, p: Vec): Essai | null {
   }
 }
 
+/** Le milieu de ce que la chose couvre, murs libres compris (m). */
+export function milieuDe(s: Session, etat: EtatJeu, c: Choisie): Vec | null {
+  const b = s.boiteDe(c, etat);
+  return b && { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 };
+}
+/** La même chose, à côté d'elle (`d` absent) ou décalée de `d`. */
+export function dupliquer(etat: EtatJeu, c: Choisie, d?: Vec): ResultatDetaille {
+  switch (c.genre) {
+    case 'meuble': return dupliquerMeuble(etat, c.meubleId, d);
+    case 'exterieur': return dupliquerExterieur(etat, c.exterieurId, d);
+    case 'trace': return dupliquerTrace(etat, c.traceId, d);
+    case 'maison': case 'piece': return dupliquerMaison(etat, c.maisonId, d);
+    case 'ouverture': return { ok: false, raison: 'Une porte ne se copie pas.' };
+  }
+}
+/** Ce qui vient de naître. Des murs libres se rendent par leur identifiant, pas par une cible. */
+export function nouvelle(r: ResultatDetaille & { maisonId?: string }): Choisie | null {
+  return !r.ok ? null : r.cible ? enChoisie(r.cible) : r.maisonId !== undefined ? { genre: 'maison', maisonId: r.maisonId } : null;
+}
+/** La chose naît là où l'on vise, tournée comme on l'a voulu, puis l'aimant la redresse. Tout se fait sur un état à côté : la partie n'en sait rien. */
+function essaiCopie(s: Session, base: EtatJeu, m: Extract<Main, { genre: 'copie' }>, p: Vec): Essai | null {
+  const milieu = milieuDe(s, base, m.de);
+  if (!milieu) return null;
+  const d = { x: p.x - milieu.x, y: p.y - milieu.y };
+  const fantomes = decales(base, m.de, d);
+  let r = dupliquer(base, m.de, d);
+  const c = nouvelle(r);
+  if (r.ok && c && m.angle) {
+    r = appliquerRotation(r.etat, c, angleDe(r.etat, c), m.angle);
+    if (r.ok && r.bloque) r = { ok: false, raison: 'Pas la place de la tourner ici.' };
+  }
+  if (!r.ok || !c) return { r, fantomes };
+  if (!s.aimant) return { r: { ...r, cible: c }, fantomes };
+  const a = essaiDeplacer(s, r.etat, c, { x: 0, y: 0 }, true);
+  return a?.r.ok && !a.r.bloque ? { ...a, r: { ...a.r, cible: c }, fantomes } : { r: { ...r, cible: c }, fantomes };
+}
+
 /** Une demeure creusée dans la roche se meuble comme une maison, mais ce sont ses propres règles qui le disent. */
 function meubler(base: EtatJeu, x: Parameters<typeof poserMeuble>[1]): ReturnType<typeof poserMeuble> {
   return demeureSous(base, x.point) ? meublerDemeure(base, x) : poserMeuble(base, x);
 }
 
-function poseur(s: Session, m: Posable): Suivi {
+export function poseur(s: Session, m: Posable): Suivi {
   const base = s.partie.etat;
   return new Suivi(s, base, (doigt) => essai(s, base, m, s.camera.versMonde(doigt)), {
     creation: true,
     apres(r) {
       if (!r) return;
+      // La copie est faite : elle reste choisie.
+      if (m.genre === 'copie') return s.prendre(null);
       if (m.genre === 'plan') {
         s.prendre(null);
         return s.passerEnMaison();
@@ -119,6 +161,8 @@ const surUnMur = (s: Session, p: Vec): boolean => mursSous(s.partie.etat, p, { t
 export function gestePoser(s: Session, m: Main, depart: Vec): GesteOutil | null {
   if (m.genre === 'sol') return gesteSol(s, depart);
   if (enChaine(m)) return s.trace.geste(depart);
+  if (m.genre === 'pont') return s.pont?.geste(depart) ?? null;
+  if (s.placement) return s.placement.geste(depart, s.duTiroirAuDoigt);
   // Ce qu'on vient de poser s'ajuste tout de suite, sans lâcher l'objet.
   if (surPosee(s, depart)) return deplacer(s, s.selection.cible!, depart);
   if (m.genre === 'ouverture') return surUnMur(s, s.camera.versMonde(depart)) ? poseur(s, m) : null;
@@ -136,6 +180,14 @@ export function toucherAvec(s: Session, m: Main, ecran: Vec): boolean {
   }
   if (enChaine(m)) {
     s.trace.toucher(ecran);
+    return true;
+  }
+  if (m.genre === 'pont') {
+    s.pont?.toucher(p);
+    return true;
+  }
+  if (s.placement) {
+    s.placement.viser(p);
     return true;
   }
   if (estEnSerie(m) && surPosee(s, ecran)) {

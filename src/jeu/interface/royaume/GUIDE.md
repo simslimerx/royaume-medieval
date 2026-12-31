@@ -28,6 +28,8 @@ page.reculer() || fermerRoyaume();         // Échap et retour du téléphone
 - Tant que `besoinsActifs(etat)` est faux (`vue.vit`), ni jauges, ni santé, ni lits à compter.
 - Le temps continue quand la page est ouverte (décision du créateur) : ne pas le mettre en pause.
 
+- **Sur ordinateur** (`s.bureau`, `../bureau.ts`, `../styles/bureau.css` ; au clavier et à la souris, fenêtre d'au moins 800 sur 500), la page est un panneau à gauche de la colonne des cinq boutons, et la carte reste vivante à côté : les rubriques sont en haut, leur bulle s'ouvre dessous. Une page a donc 780 pixels de large (1060 sur un très grand écran), pas toute la fenêtre. Ce qui ouvre un tiroir ou Construire la referme.
+
 ## Gens et Commerce (branchés dans `../application.ts`)
 
 ```ts
@@ -79,7 +81,7 @@ return std.page('maisons-r', std.aFaire(lignes), std.colonnes([std.section('Mais
   ```
   `cout` : le prix du moment, en pièces ; il s'écrit tout seul. `sansRetour: true` : demande toujours. La clé de « Oui » est `oui/` suivi de celle du bouton. `empeche: true` : la question se lit, mais « Oui » est gris, et la page dit pourquoi dessous (« Trop loin pour t’entendre »). Sous une petite case : `faire: () => bouton.click(), dessous: question`. Une question à la fois ; retoucher le bouton, toucher ailleurs, Échap ou changer de page l'annule. Hors de Royaume (petits menus de la carte) : la même règle avec `fautDemander({ cout, sansRetour })` et `direCout(cout)`, de `../demander.ts`.
 - Les petites cartes de la carte du pays (une famille, une maison laissée, une rencontre) ont une seule forme : `../carteGens.ts`, styles dans `../styles/cartes.css`. Une carte donne sa `VueCarte` (nom, ligne dessous, phrase pour la voix, `corps`) et compose `encadre` (ce qui est demandé, deux boutons), `rangee`, `cases`, `gestes`, `plis` ; `carte.question(q, non, oui)` pose « Demander Oui » dans le cadre rouge, à la place de ce qui l'a posée. Pas de croix : on touche à côté, ou le portrait (pas le nom) ; une autre famille touchée prend la place d'un seul toucher ; Échap et le retour du téléphone ferment aussi, et la voix a son bouton « Fermer » (`.fermer-voix`).
-- `std.voir(cle, quoi, ou)` : le petit bouton « Voir ». `o.montrer(cle, ou)` : la même chose, sans bouton. `o.mener('dormir', phrase)` : ferme la page et ouvre Construire au bon tiroir (`Destination`) ; absent hors du jeu, donc à vérifier.
+- `std.voir(cle, quoi, ou)` : le petit bouton « Voir ». `o.montrer(cle, ou)` : la même chose, sans bouton. `o.mener('dormir', phrase, type)` : ferme la page et ouvre Construire à la bonne section (`Destination`), et sur ce modèle si `type` est donné ; absent hors du jeu, donc à vérifier.
 - `sous` peut être `{ court, entier }` : le court se lit, l'entier est pour la voix. Un portrait, une image ou une icône en tête de ligne fait 28 pixels sans rien ajouter.
 - `prise` : une case que l'on coche (une garantie dans Prêts) ; avec `faire`, elle dit si elle est prise.
 - `pastille` : un petit nombre rouge sur le coin d'une case (« 10 » dans le panier). `o.aller('Familles')` : passer à une autre page. `o.versMarchand()` : le personnage va voir le marchand, et Commerce se rouvre quand il arrive.

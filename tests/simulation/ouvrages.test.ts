@@ -5,6 +5,8 @@ import { peindreChemin } from '../../src/modele/dallage';
 import * as S from '../../src/simulation';
 import { OUVRAGES } from '../../src/simulation/donnees/chantiers';
 import { coutEn, grilleDe, voieLibre } from '../../src/simulation/grille';
+import { lireLigne } from '../../src/jeu/interface/construire/ligne';
+import { telephone } from '../interface/outils';
 import { avec, brancher, ok, refus } from './joueur';
 import { verifierComptes, verifierPas } from './verifier';
 
@@ -219,8 +221,18 @@ describe('un pont', () => {
     e = { ...e, carte: { ...e.carte!, possede: { ...e.carte!.possede, lignes } } };
     const s = e.simulation!;
     e = { ...e, simulation: { ...s, personnes: [{ ...s.personnes[0]!, x: a.x - 1, y: a.y }], stocks: [{ ...s.stocks[0]!, x: a.x - 2, y: a.y }] } };
+    // Le prix annoncé par « Pont » est ce qui sera pris, le sol de ses deux bouts compris.
+    const t = telephone(e);
+    t.s.prendrePont('bois');
+    for (const p of [a, b]) t.s.pont!.toucher(p);
+    const dit = Object.fromEntries(lireLigne(t.s)!.morceaux.flatMap((x) => (x.ressource ? [[x.ressource, Number(x.texte.replace(/\s/g, ''))]] : [])));
+    t.s.batirIci();
+    const tout = (x: EtatJeu, r: string): number => [...x.simulation!.stocks.map((q) => q.contenu), ...x.simulation!.personnes.map((q) => q.porte)].reduce((n, c) => n + ((c as Record<string, number>)[r] ?? 0), 0);
+    const fini = jusqua(t.s.partie.etat, sansChantier, 60);
+    expect(sansChantier(fini)).toBe(true);
+    for (const r of ['bois', 'planches', 'clous']) expect(dit[r], r).toBe(Math.ceil(tout(e, r) - tout(fini, r) - 1e-6));
     const trace = ok(peindreChemin(e, a, b, 1.5, 'terre_battue'));
-    expect(trace.avis).toMatch(/pont est bâti/);
+    expect(trace.avis).toMatch(/pont passera/);
     e = trace.etat;
     expect(e.ponts).toHaveLength(1);
     const milieu = { x: (e.ponts![0]!.a.x + e.ponts![0]!.b.x) / 2, y: a.y };

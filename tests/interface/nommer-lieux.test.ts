@@ -6,6 +6,7 @@ import { type Lieux, carre, lieux } from '../../src/jeu/banc/lieux';
 import { batiTout } from '../../src/jeu/banc/ferme';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { creerCarteFamille } from '../../src/jeu/interface/carteFamille';
+import { petitMenu } from '../../src/jeu/interface/actions';
 import { avisDuNom, avecLieu, texteDuChamp } from '../../src/jeu/interface/lieux';
 import { ficheMinerale } from '../../src/jeu/interface/fours';
 import { ficheDe } from '../../src/jeu/interface/fiches';
@@ -185,22 +186,68 @@ describe('la pancarte elle-même', () => {
     j.s.nommer.repondre(0);
     expect(j.etat().maisons.some((x) => x.id === h.id)).toBe(false);
   });
-  it('tracer une halle par-dessus un four nommé : le dernier mur attend « Oui », et la halle se ferme', () => {
-    for (const oui of [false, true]) {
+  const tracerHalle = (j: ReturnType<typeof jeu>): void => {
+    j.s.camera.recadrer({ x0: L.o.x + 40, y0: L.o.y + 1, x1: L.o.x + 53, y1: L.o.y + 14 }, { anime: false });
+    j.s.changerOnglet('batir');
+    j.s.prendreMur();
+    j.s.hauteur = 'poteaux';
+    j.murs([[43, 4], [50, 4], [50, 11], [43, 11], [43, 4]].map(([x, y]) => [L.o.x + x!, L.o.y + y!] as [number, number]));
+  };
+  it('tracer une halle par-dessus un four nommé : rien pendant le tracé, la question à « Bâtir » ; retirer le tracé ne demande rien', () => {
+    for (const fin of ['oui', 'non', 'retirer'] as const) {
       const j = jeu(planter(L.e, 'four', 'Le Four Banal').e);
-      j.s.camera.recadrer({ x0: L.o.x + 40, y0: L.o.y + 1, x1: L.o.x + 53, y1: L.o.y + 14 }, { anime: false });
-      j.s.changerOnglet('batir');
-      j.s.prendreMur();
-      j.s.hauteur = 'poteaux';
       const n = j.etat().maisons.length;
-      j.murs([[43, 4], [50, 4], [50, 11], [43, 11], [43, 4]].map(([x, y]) => [L.o.x + x!, L.o.y + y!] as [number, number]));
+      tracerHalle(j);
+      expect([j.s.nommer.question, j.s.partie.enTrace, S.nomDonne(j.s.partie.monde, L.four)], 'un tracé ne demande rien').toEqual([null, true, 'Le Four Banal']);
+      if (fin === 'retirer') {
+        j.s.construire.renoncer();
+        expect([j.s.nommer.question, j.etat().maisons.length, j.nom('four')]).toEqual([null, n, 'Le Four Banal']);
+        continue;
+      }
+      j.s.construire.terminer();
       expect(j.s.nommer.question).toMatchObject({ titre: 'Effacer ce nom ?', texte: 'Le nom « Le Four Banal » sera effacé' });
-      j.s.nommer.repondre(oui ? 0 : null);
-      expect([j.etat().maisons.length, j.nom('four')]).toEqual(oui ? [n + 1, undefined] : [n, 'Le Four Banal']);
+      expect(j.s.partie.enTrace, 'le tracé attend').toBe(true);
+      j.s.nommer.repondre(fin === 'oui' ? 0 : null);
+      expect([j.s.partie.monde.maisons.length, S.nomDonne(j.s.partie.monde, L.four), j.s.partie.enTrace]).toEqual(fin === 'oui' ? [n + 1, undefined, false] : [n, 'Le Four Banal', true]);
+      if (fin === 'non') continue;
+      // Annuler rend la halle ouverte, et le nom avec.
+      j.s.annuler();
+      expect(j.nom('four')).toBe('Le Four Banal');
     }
+  });
+  it('démolir une maison nommée : une seule question, celle de Construire, qui dit aussi le nom perdu', () => {
+    const j = jeu(planter(L.e, 'halle1', 'La Grande Halle').e);
+    const h = j.etat().maisons.find((x) => cleMaison(x.id) === L.halle1)!;
+    j.s.ouvrirConstruire('maison');
+    j.s.tiroir = null;
+    j.s.selection.choisir({ genre: 'maison', maisonId: h.id });
+    const demolir = (): void => j.s.nommer.avec(() => petitMenu(j.s)!.actions.find((x) => x.id === 'supprimer')!.faire());
+    demolir();
+    expect(j.s.construire.question!.titre).toBe('Démolir cette maison ?');
+    expect(j.s.construire.question!.texte).toMatch(/moitié de ses matériaux.* Son nom, « La Grande Halle », sera perdu\.$/);
+    expect(j.s.nommer.question).toBeNull();
+    j.s.construire.repondre();
+    expect([j.s.construire.question, j.s.nommer.question, j.etat().maisons.some((x) => x.id === h.id)]).toEqual([null, null, false]);
+  });
+  it('enlever la pancarte depuis Construire : la question est dans le petit menu, et « Oui » y ramène au tiroir', () => {
+    const { e, id } = planter(L.e, 'halle1', 'La Grande Halle');
+    const j = jeu(e);
+    j.s.ouvrirConstruire('village');
+    j.s.tiroir = null;
+    j.s.selection.choisir({ genre: 'exterieur', exterieurId: id });
+    const enlever = (): void => j.s.nommer.avec(() => petitMenu(j.s)!.actions.find((x) => x.id === 'supprimer')!.faire());
+    enlever();
+    expect([j.s.construire.question?.titre, j.s.nommer.question]).toEqual(['Enlever la pancarte ?', null]);
+    enlever();
+    expect([j.s.construire.question, j.nom('halle1')], 'redemander y renonce').toEqual([null, 'La Grande Halle']);
+    enlever();
+    j.s.construire.repondre();
+    expect([j.s.construire.question, j.nom('halle1'), j.s.tiroir, j.s.message?.texte]).toEqual([null, undefined, 'construire', 'Pancarte enlevée. On lit « Halle ».']);
   });
   describe('le temps relancé pendant que la question attend : rien n’est défait, rien n’est doublé', () => {
     type Jeu = ReturnType<typeof jeu>;
+    /** Sans l'heure affichée ni le compteur d'identifiants. */
+    const nu = ({ horloge: _h, compteur: _c, ...e }: EtatJeu) => e;
     const okEtat = (r: { ok: true; etat: EtatJeu } | { ok: false; raison: string }): EtatJeu => { if (!r.ok) throw new Error(r.raison); return r.etat; };
     const pancarte = (e: EtatJeu): string => S.pancarteDuLieu(e, L.halle1)!;
     const nommee = (): EtatJeu => planter(L.e, 'halle1', 'La Grande Halle').e;
@@ -222,13 +269,7 @@ describe('la pancarte elle-même', () => {
       ['enlever la pancarte', nommee, (j) => void j.s.appliquer(supprimerExterieur(j.etat(), pancarte(j.etat())))],
       ['l’éloigner', nommee, (j) => void j.s.appliquer(deplacerExterieur(j.etat(), pancarte(j.etat()), p(24, 9)))],
       ['démolir', nommee, (j) => void j.s.appliquer(supprimerMaison(j.etat(), halle(j.etat())))],
-      ['couvrir un four d’une halle', () => planter(L.e, 'four', 'Le Four Banal').e, (j) => {
-        j.s.camera.recadrer({ x0: L.o.x + 40, y0: L.o.y + 1, x1: L.o.x + 53, y1: L.o.y + 14 }, { anime: false });
-        j.s.changerOnglet('batir');
-        j.s.prendreMur();
-        j.s.hauteur = 'poteaux';
-        j.murs([[43, 4], [50, 4], [50, 11], [43, 11], [43, 4]].map(([x, y]) => [L.o.x + x!, L.o.y + y!] as [number, number]));
-      }],
+      ['couvrir un four d’une halle', () => planter(L.e, 'four', 'Le Four Banal').e, (j) => { if (!j.s.partie.enTrace) tracerHalle(j); j.s.construire.terminer(); }],
       ['réunir deux enclos', clos, (j) => {
         const e = j.etat();
         j.s.partie.valider({ ...e, traces: e.traces.map((t, i) => (i === e.traces.length - 1 ? t : { ...t, ferme: false, trace: [p(46, 24), p(34, 24), p(34, 36), p(46, 36)], portails: undefined })) } as unknown as EtatJeu);
@@ -243,36 +284,48 @@ describe('la pancarte elle-même', () => {
         j.s.validerPinceau();
       }],
     ];
+    /** Un arbre que quelqu'un abat pendant ce temps. */
+    const auTravail = (e: EtatJeu): EtatJeu => {
+      const f = batiTout(okEtat(poserExterieur(e, { type: 'pommier', point: p(26, 9) })));
+      return okEtat(S.designer(f, { genre: 'abattre', exterieurId: f.exterieurs.at(-1)!.id }, 1));
+    };
     /** Le joueur relance le temps, et attend : combien d'heures ont passé. */
     const attendre = (j: Jeu, heures = 6): number => {
-      const { pas } = j.etat().simulation!;
-      const passees = (): number => (j.etat().simulation!.pas - pas) / 60;
+      const pas = (): number => j.s.partie.monde.simulation!.pas;
+      const de = pas();
       j.s.partie.reglerVitesse(5);
-      for (let i = 0; i < 4000 && passees() < heures; i++) j.s.avancer(0.1);
+      for (let i = 0; i < 4000 && pas() - de < heures * 60; i++) j.s.avancer(0.1);
       j.s.partie.reglerVitesse(0);
-      return passees();
+      return (pas() - de) / 60;
     };
     for (const [quoi, depart, geste] of GESTES) it(quoi, () => {
-      const [avant, attend, jumelle] = [depart(), jeu(depart()), jeu(depart())];
-      expect(attendre(jeu(avant)), 'sans question, six heures passent').toBeGreaterThanOrEqual(6);
-      for (const j of [attend, jumelle]) { j.s.partie.reglerVitesse(0); geste(j); expect(j.s.nommer.question?.efface, quoi).toBe(true); }
-      const pendant = attend.etat();
-      attendre(attend);
-      // Le pays n'a pas bougé d'ici la réponse : « Oui » s'applique au pays tel qu'il est.
-      expect({ ...attend.etat(), horloge: 0 }).toEqual({ ...pendant, horloge: 0 });
-      expect(attend.etat().horloge.heure).toBe(pendant.horloge.heure);
-      for (const j of [attend, jumelle]) j.s.nommer.repondre(0);
-      expect(attend.etat()).toEqual(jumelle.etat());
-      expect(attendre(attend), 'le temps repart après la réponse').toBeGreaterThanOrEqual(6);
+      // Le jeu mesure ce que lui coûte une minute : ici, rien, pour que deux parties vivent au même pas.
+      const horloge = vi.spyOn(performance, 'now').mockReturnValue(0);
+      const e = auTravail(depart());
+      const [attend, apres, non, temoin] = [jeu(e), jeu(e), jeu(e), jeu(e)];
+      for (const j of [attend, apres, non, temoin]) j.s.partie.reglerVitesse(0);
+      for (const j of [attend, non]) { geste(j); expect(j.s.nommer.question?.efface, quoi).toBe(true); }
+      const de = attend.s.partie.monde;
+      // Jusqu'à ce que l'arbre soit débité ; les autres vivent autant.
+      let heures = 6;
+      for (attendre(temoin); heures < 240 && temoin.etat().exterieurs.some((q) => q.type === 'pommier'); heures += 6) attendre(temoin);
+      for (const j of [attend, apres, non]) for (let h = 0; h < heures; h += 6) attendre(j);
+      expect(attend.s.partie.monde.simulation!.pas).toBe(temoin.etat().simulation!.pas);
+      expect(attend.s.partie.monde.simulation).toEqual(temoin.etat().simulation);
+      // L'arbre est tombé pendant l'attente : il n'est plus là, et son bois y est.
+      const [bois, arbres] = [(x: EtatJeu): number => x.simulation!.stocks.reduce((n, s) => n + (s.contenu.bois ?? 0), 0), (x: EtatJeu): number => x.exterieurs.filter((q) => q.type === 'pommier').length];
+      expect([arbres(de), arbres(attend.etat()), bois(attend.etat()) > bois(de)]).toEqual([1, 0, true]);
+      // « Oui » : comme si le geste s'était fait à cet instant, sur ce pays-là.
+      geste(apres);
+      for (const j of [attend, apres]) { j.s.nommer.repondre(0); expect(j.s.nommer.question, quoi).toBeNull(); }
+      expect(nu(attend.etat())).toEqual(nu(apres.etat()));
+      expect(attend.etat().simulation!.pas).toBe(temoin.etat().simulation!.pas);
+      expect([arbres(attend.etat()), bois(attend.etat())]).toEqual([0, bois(temoin.etat())]);
       // « Non » : comme si l'on n'avait rien demandé.
-      const non = jeu(avant);
-      non.s.partie.reglerVitesse(0);
-      geste(non);
-      const la = non.etat();
-      attendre(non);
       non.s.nommer.repondre(null);
-      expect({ ...non.etat(), horloge: 0 }).toEqual({ ...la, horloge: 0 });
-      expect(attendre(non)).toBeGreaterThanOrEqual(6);
+      if (non.s.partie.enBrouillon) non.s.construire.renoncer();
+      expect(nu(non.etat())).toEqual(nu(temoin.etat()));
+      horloge.mockRestore();
     });
     const SORTIES: [string, (j: Jeu, geste: (j: Jeu) => void) => void][] = [
       ['« Oui »', (j) => j.s.nommer.repondre(0)],
@@ -281,15 +334,15 @@ describe('la pancarte elle-même', () => {
       ['le même geste, redemandé', (j, geste) => geste(j)],
       ['un autre outil', (j) => j.s.changerOutil('regarder')],
       ['Royaume', (j) => j.s.nommer.oublier()],
-      ['le pays a changé', (j) => j.s.partie.vivre(S.avancer(j.etat(), 1))],
+      ['un autre geste', (j) => void j.s.appliquer(poserExterieur(j.etat(), { type: 'pancarte_piquet', modele: 0, point: p(26, 12), angle: 0 }))],
     ];
     const TRACER: [string, (j: Jeu) => void, number][] = [
       ['un mur', (j) => j.s.prendreMur(), 3], ['une clôture', (j) => j.s.prendre({ genre: 'trace', type: 'cloture_piquets', modele: 0 }), 5], ['un sol', (j) => j.s.prendreSol('gravier'), 7],
     ];
     for (const [quoi, depart, geste] of GESTES) it(`${quoi} : quelle que soit la sortie, on trace ensuite un mur, une clôture, un sol`, () => {
       for (const [sortie, sortir] of SORTIES) {
-        // Redemander : le dernier coin de la halle, ou valider la même zone peinte.
-        const encore = quoi.startsWith('couvrir') ? (x: Jeu) => x.murs([[L.o.x + 43, L.o.y + 4]]) : quoi.endsWith('champs') ? (x: Jeu) => x.s.validerPinceau() : geste;
+        // Redemander : « Bâtir » encore, ou valider la même zone peinte.
+        const encore = quoi.startsWith('couvrir') ? (x: Jeu) => x.s.construire.terminer() : quoi.endsWith('champs') ? (x: Jeu) => x.s.validerPinceau() : geste;
         const j = jeu(depart());
         j.s.partie.reglerVitesse(0);
         geste(j);
@@ -306,17 +359,6 @@ describe('la pancarte elle-même', () => {
           expect(j.etat() !== la, `${sortie}, ${trait}`).toBe(true);
           expect(j.s.partie.peutAnnuler).toBe(true);
         }
-      }
-    });
-    it('si le pays change quand même (une autre commande, un autre outil), la question s’efface et rien ne s’applique', () => {
-      for (const autre of [(j: Jeu) => j.s.partie.vivre(S.avancer(j.etat(), 6)), (j: Jeu) => j.s.changerOutil('regarder')]) {
-        const j = jeu(nommee());
-        j.s.appliquer(supprimerExterieur(j.etat(), pancarte(j.etat())));
-        autre(j);
-        const la = j.etat();
-        expect(j.s.nommer.question).toBeNull();
-        j.s.nommer.repondre(0);
-        expect(j.etat()).toBe(la);
       }
     });
   });

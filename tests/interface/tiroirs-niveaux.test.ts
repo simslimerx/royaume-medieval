@@ -17,6 +17,8 @@ import { NIVEAUX_OBJETS } from '../../src/simulation/donnees/niveaux-objets';
 import { meublesDuMarchand } from '../../src/simulation/mobilier';
 import { ouvrir } from '../../src/simulation/monde';
 import { tracerPiece } from '../modele/outils';
+import { modelesDe } from '../../src/jeu/interface/construire/modeles';
+import { MAISON } from '../../src/jeu/interface/construire/sections';
 import { telephone } from './outils';
 
 let eteint: EtatJeu;
@@ -92,35 +94,35 @@ describe('ce qui manquait à l’échelle', () => {
     expect(offre(pose, { source: 'meuble', id: 'trone' })).toEqual({ visible: true, permis: false });
     expect(ouvertesAuNiveau(30).map((o) => o.id)).not.toContain('meuble/trone');
   });
-  it('« Dupliquer » ne sert pas à copier plus riche que son niveau', () => {
+  it('« Copier » ne sert pas à copier plus riche que son niveau', () => {
     const avec = (e: EtatJeu): EtatJeu => ({ ...e, meubles: [...e.meubles, { id: 'x1', type: 'baldaquin', modele: 0, x: 3, y: 3, angle: 0 }, { id: 'x2', type: 'souche', modele: 0, x: 6, y: 3, angle: 0 }], exterieurs: [...e.exterieurs, { id: 'x3', type: 'fontaine', modele: 0, x: 12, y: 3, angle: 0 }], traces: [...e.traces, { id: 'x4', type: 'grille_fer', modele: 0, trace: [{ x: 0, y: 20 }, { x: 5, y: 20 }] }] } as EtatJeu);
-    const copie = (e: EtatJeu, cible: Cible): boolean => { const t = telephone(avec(e)); t.s.selection.choisir(cible); return contexte(t.s).actions.some((a) => a.id === 'dupliquer'); };
+    const copie = (e: EtatJeu, cible: Cible): boolean => { const t = telephone(avec(e)); t.s.changerOutil('jardin'); t.s.selection.choisir(cible); return contexte(t.s).actions.some((a) => a.id === 'dupliquer'); };
     const cibles: Cible[] = [{ genre: 'meuble', meubleId: 'x1' }, { genre: 'meuble', meubleId: 'x2' }, { genre: 'exterieur', exterieurId: 'x3' }, { genre: 'trace', traceId: 'x4' }];
     expect(cibles.map((c) => copie(au(1), c))).toEqual([false, true, false, false]);
     expect(cibles.map((c) => copie(au(30), c))).toEqual([true, true, true, true]);
     expect(cibles.map((c) => copie(eteint, c))).toEqual([true, true, true, true]);
   });
-  it('« Rebâtir la même ailleurs » non plus : des murs de pierre attendent le niveau 6', () => {
+  it('« Copier » une maison non plus : des murs de pierre attendent le niveau 6', () => {
     const { depart: d } = carteDe(base)!;
     const avec = (e: EtatJeu, mur: string): EtatJeu => { const r = tracerPiece(e, { x: d.x + 24, y: d.y + 12 }, { x: d.x + 29, y: d.y + 16 }, { mur, toit: 'chaume', sol: 'bois' }); if (!r.ok) throw new Error(r.raison); return r.etat; };
-    const copie = (e: EtatJeu): boolean => { const t = telephone(e); t.s.selection.choisir({ genre: 'maison', maisonId: e.maisons[0]!.id }); return contexte(t.s).actions.some((a) => a.id === 'dupliquer'); };
+    const copie = (e: EtatJeu): boolean => { const t = telephone(e); t.s.changerOutil('batir'); t.s.selection.choisir({ genre: 'maison', maisonId: e.maisons[0]!.id }); return contexte(t.s).actions.some((a) => a.id === 'dupliquer'); };
     expect([copie(avec(au(1), 'bois')), copie(avec(au(5), 'pierre')), copie(avec(au(6), 'pierre')), copie(avec(eteint, 'pierre'))]).toEqual([true, false, true, true]);
   });
 });
 
 describe('la loupe, le catalogue et le marchand suivent la même règle', () => {
   it('la loupe ne trouve rien de plus que les tiroirs', () => {
-    for (const [outil, rubriques] of [['batir', Object.values(RUBRIQUES_BATIR)], ['meubler', RUBRIQUES], ['jardin', RUBRIQUES_JARDIN]] as const) {
-      const t = telephone(au(1));
-      if (outil === 'batir') t.s.changerOutil('batir'); else t.s.changerOnglet(outil);
-      const l = aChercher(t.s);
-      const vus = new Set(l.flatMap((x) => (x.quoi.quoi === 'entree' ? [cleOffre(x.quoi.e)] : [])));
-      expect(vus).toEqual(new Set(rubriques.flatMap((r) => sortesOffertes(au(1), r).flatMap((s) => versionsOffertes(au(1), s).map(cleOffre)))));
-      expect(chercher(l, { batir: 'marbre', meubler: 'baldaquin', jardin: 'fontaine' }[outil])).toEqual([]);
-    }
+    const t = telephone(au(1));
+    const l = aChercher(t.s);
+    const vus = new Set(l.flatMap((x) => (x.quoi.quoi === 'entree' ? [cleOffre(x.quoi.e)] : [])));
+    expect(vus).toEqual(new Set(TOUTES.flatMap((r) => sortesOffertes(au(1), r).flatMap((s) => versionsOffertes(au(1), s).map(cleOffre)))));
+    for (const mot of ['marbre', 'baldaquin', 'fontaine']) expect(chercher(l, mot).filter((x) => x.quoi.quoi === 'entree' && x.quoi.e.id.startsWith(mot)), mot).toEqual([]);
+    // Les sections du tiroir ne montrent, elles non plus, que ce qui est permis.
+    const cases = t.s.construire.sections().flatMap((s) => s.cases).flatMap((c) => modelesDe(t.s, c.quoi)).flatMap((m) => (m.entree && !m.acquis ? [m.entree] : []));
+    for (const e of cases) expect(offre(au(1), e).permis, e.cle).toBe(true);
   });
   it('un plan tout fait trop riche ne se montre pas', () => {
-    const plans = (e: EtatJeu) => { const t = telephone(e); t.s.changerOutil('batir'); return aChercher(t.s).flatMap((x) => (x.quoi.quoi === 'plan' ? [x.quoi.plan.id] : [])); };
+    const plans = (e: EtatJeu) => modelesDe(telephone(e).s, MAISON.quoi).map((m) => m.plan!.id);
     expect(plans(eteint)).toContain('tour_octogonale');
     expect(plans(au(1))).not.toContain('tour_octogonale');
     expect(plans(au(1))).toContain('chaumiere_simple');
@@ -154,7 +156,8 @@ describe('ce que l’on a déjà', () => {
     expect(lireMeublePose(e, 'essai')).toMatchObject({ plusRiches: [], tues: true, amelioration: null });
     const t = telephone(e);
     t.s.changerOnglet('meubler');
-    expect(chercher(aChercher(t.s), 'baldaquin').map((x) => x.quoi.quoi)).toEqual(['sorte']);
+    const lit = t.s.construire.sections().find((x) => x.id === 'dormir')!.cases.find((c) => c.id === 'lit')!;
+    expect(modelesDe(t.s, lit.quoi).find((m) => m.entree!.id === 'baldaquin')!.acquis).toBe(true);
   });
   it('un meuble simple ne propose que ce qui est à portée', () => {
     // Le lit en bois est du niveau 10 : on le voit, et on le pose, à partir du 7.

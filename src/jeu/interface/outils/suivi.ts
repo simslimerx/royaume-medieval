@@ -40,6 +40,10 @@ export class Suivi implements GesteOutil {
     this.defile = o.defile ?? true;
   }
 
+  /** Vrai si lever le doigt maintenant changerait quelque chose. */
+  get reussi(): boolean {
+    return !!this.retenu && this.retenu.etat !== this.base;
+  }
   bouger(doigt: Vec): void {
     const e = this.calcul(doigt);
     if (e) this.montrer({ ...e, r: refuserCreux(this.base, e.r) });
@@ -77,7 +81,8 @@ export class Suivi implements GesteOutil {
     const { s, retenu, dernier } = this;
     s.guides = { marques: [] };
     if (retenu && retenu.etat !== this.base) {
-      s.partie.valider(retenu.etat, this.base);
+      // Il effacerait le nom d'un lieu : rien n'est posé tant que l'on n'a pas dit « Oui ».
+      if (!s.partie.valider(retenu.etat, this.base) && s.nommer.aRetenu()) return;
       if (retenu.cible && !this.o.garder) s.selection.choisir(enChoisie(retenu.cible));
       // Un plan de murs libres : le modèle rend son identifiant, pas une cible.
       else if (this.o.creation && retenu.maisonId) s.selection.choisir({ genre: 'maison', maisonId: retenu.maisonId });

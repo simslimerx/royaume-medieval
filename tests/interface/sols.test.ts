@@ -23,9 +23,9 @@ const outil = (t = telephone()) => {
 };
 
 describe('peindre dehors', () => {
-  it('l’outil ouvre son tiroir ; un trait peint, montre sa surface, et fait un seul pas', () => {
+  it('un trait peint montre sa surface, et fait un seul pas', () => {
     const t = outil();
-    expect([t.s.main, t.s.tiroir]).toEqual([{ genre: 'sol' }, 'outilSol']);
+    expect([t.s.main, t.s.tiroir]).toEqual([{ genre: 'sol' }, null]);
     t.glisser([[4, 5], [9, 5], [9, 9]], () => {
       t.s.avancer(0.05);
       expect(t.s.brosse.devis!.surface).toBeGreaterThan(8);
@@ -64,6 +64,7 @@ describe('peindre dehors', () => {
     const t = telephone();
     t.s.hauteur = 'muret';
     t.murs([[5, 6], [11, 6], [11, 11], [5, 11], [5, 6]]);
+    t.bati();
     outil(t);
     faire(t, 'remplir');
     t.toucher(8, 8);
@@ -137,16 +138,18 @@ describe('poteaux', () => {
     const t = halle();
     expect([t.s.message?.texte, t.s.trace.questions.length]).toEqual(['Ta halle est couverte.', 0]);
     expect(etat(t).maisons[0]!.pieces[0]!.sol).toBe(SANS_SOL);
-    t.s.prendre(null);
+    t.bati();
     t.toucher(8, 8);
     expect(contexte(t.s).titre).toBe('Halle');
     expect(contexte(t.s).actions.map((a) => a.id)).not.toContain('porte');
   });
   it('dessous, on pose et on peint comme dehors ; un arbre n’y va pas', () => {
     const t = halle();
+    t.bati();
     outil(t);
     tache(t, 8, 8);
     expect(sol(t, 8, 8)).toBe('gravier');
+    t.bati();
     t.s.changerOutil('jardin');
     t.s.prendre({ genre: 'exterieur', type: 'etal', modele: 0 });
     t.toucher(10, 9);
@@ -161,11 +164,11 @@ describe('poteaux', () => {
     t.s.hauteur = 'poteaux';
     t.murs([[6, 11], [6, 13], [11, 13], [11, 11]]);
     expect([t.s.message?.texte, etat(t).maisons.length, t.s.trace.questions.length]).toEqual(['Cet abri est couvert.', 1, 0]);
-    t.s.prendre(null);
+    t.bati();
     t.toucher(8.5, 13);
-    expect(contexte(t.s).titre).toBe('Poteaux, 5 m');
+    expect(contexte(t.s)).toMatchObject({ titre: 'Poteaux', sous: '5 m' });
     faire(t, 'en-plein');
-    expect(contexte(t.s).titre).toBe('Mur, 5 m');
+    expect(contexte(t.s)).toMatchObject({ titre: 'Murs de bois', sous: '5 m' });
     faire(t, 'en-poteaux');
     t.s.passerEnMaison();
     t.s.selection.choisir({ genre: 'maison', maisonId: etat(t).maisons[0]!.id });

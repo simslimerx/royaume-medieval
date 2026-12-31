@@ -1,4 +1,5 @@
 import type { Vec } from '../../rendu/contrat';
+import type { Boite } from '../../rendu/formes';
 import type { IdRessource } from '../../donnees/ressources';
 import { ICONE_EQUIPEMENT } from './chasse';
 import { lesPremieres, sousLigne } from './deuxLignes';
@@ -6,6 +7,7 @@ import { type Fiche, type LigneFiche, PAUSE } from './fiches';
 import type { IdEquipement } from './lectures';
 import type { NomIcone } from './icones';
 import type { Materiau } from './materiaux';
+import { autourDe, poserACote } from './bureau';
 import { nouer } from './mode';
 import type { GesteOutil } from './outils/types';
 import type { Session } from './session';
@@ -432,10 +434,21 @@ export class Roulette {
     const cote = [ecart, ECART.serre].flatMap((e) => [a.x + e, a.x - e - l]).find((x) => x >= z.x0 + 6 && x + l <= z.x1 - 6);
     const [dessus, dessous] = [a.y - ecart - h, a.y + ecart];
     const y = reste ? this.place.y : cote !== undefined ? a.y - h / 2 : dessus >= bas ? dessus : dessous <= haut ? dessous : a.y - y0 >= z.y1 - a.y ? bas : haut;
+    if (this.s.bureau && !reste) {
+      // Sur ordinateur : à côté de la chose elle-même, jamais dessus ni hors de l'écran.
+      const p = poserACote(autourDe(a, this.chose()), l, h, { ...z, y0 });
+      this.place = { ...p, l, h, tete, suite, vue, gestes, champ };
+      return this.montrerVisee();
+    }
     this.place = { x: reste ? this.place.x : (cote ?? borner(a.x - l / 2, z.x0 + 6, z.x1 - 6 - l)), y: borner(y, bas, haut), l, h, tete, suite, vue, gestes, champ };
     this.montrerVisee();
   }
 
+  /** La chose dont on parle, à l'écran (px). */
+  private chose(): Boite | null {
+    const l = this.s.recolte.contoursDe().flat().map((p) => this.s.camera.versEcran(p));
+    return l.length ? { x0: Math.min(...l.map((p) => p.x)), y0: Math.min(...l.map((p) => p.y)), x1: Math.max(...l.map((p) => p.x)), y1: Math.max(...l.map((p) => p.y)) } : null;
+  }
   private get defilMax(): number {
     return Math.max(0, this.debut(this.hauts.length) - this.place.vue);
   }

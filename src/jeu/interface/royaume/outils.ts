@@ -18,7 +18,7 @@ type Zone = NonNullable<Consigne['zone']>;
 /** Choisir un coin sur la carte : la page se ferme, puis revient. */
 export type Zoner = (travaux: Consigne['travaux'], depuis: Zone | undefined, rendre: (z: Zone | null) => void) => void;
 
-/** Où mène un bouton de Royaume : la page se ferme et le jeu s'ouvre là. `dormir`, `ranger` : Construire, Meubler ; `abris`, `champs`, `clotures`, `village` : Construire, Jardin ; `batir` : Construire, Bâtir ; `commun` : on trace une zone commune ; `agir` : le mode Agir. */
+/** Où mène un bouton de Royaume : la page se ferme et le jeu s'ouvre là. `dormir`, `ranger`, `abris`, `champs`, `clotures`, `village` : cette section de Construire, et la case de ce que l'on conseille ; `batir` : les murs ; `commun` : on trace une zone commune ; `agir` : le mode Agir. */
 export type Destination = 'dormir' | 'ranger' | 'abris' | 'champs' | 'clotures' | 'village' | 'batir' | 'commun' | 'agir';
 
 /** Ce que la page prête à ses rubriques. */
@@ -26,7 +26,7 @@ export interface Outils {
   /** Titres, lignes, petits boutons, cases et rangées du standard (`GUIDE.md`). */
   readonly std: Standard;
   /** Ferme la page et ouvre le jeu au bon endroit, avec une phrase s'il en faut une. Absent : on ne mène nulle part d'ici. */
-  mener?(ou: Destination, dit?: string): void;
+  mener?(ou: Destination, dit?: string, type?: string): void;
   /** Passe à une autre page de Royaume. */
   aller(vers: EcranRoyaume, sujet?: SujetGens): void;
   /** Ferme la page, une pancarte en main pour ce lieu (sa clé). Absent : on ne pose rien d'ici. */

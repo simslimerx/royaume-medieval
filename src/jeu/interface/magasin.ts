@@ -6,6 +6,7 @@ import {
 } from '../../modele';
 import { unir } from '../../modele/masque';
 import { avancerPartie, oublierNoms, rendreNoms, suivreNumeros } from './lectures';
+import { reporter } from './brouillon';
 import { Souffle, minutesEntre } from './souffle';
 
 /** L'état de la partie, son historique et sa sauvegarde : la seule source de vérité de l'interface. */
@@ -17,6 +18,14 @@ export interface Rangement {
 
 export class Partie {
   private h: Historique;
+  /**
+   * Un tracé que « Bâtir » n'a pas encore commandé : le monde vit sans lui. `pas` et `passe` : où en est l'historique du monde ; ce qui vient après
+   * est du tracé. `base` : le monde au premier pas du tracé, d'où il se compte. Les gens, les réserves, les pièces et la terre que l'on possède ne
+   * sont jamais du tracé : `etat` et `monde` ont toujours les mêmes.
+   */
+  private brouillon: { monde: EtatJeu; pas: number; passe: Historique['passe']; base: EtatJeu } | null = null;
+  /** Pour chaque pas que Refaire peut rendre : le monde d'où comptait ce tracé, ou null si c'était bâti. Un tracé ne revient qu'en tracé. */
+  private aRefaire: readonly (EtatJeu | null)[] = [];
   /** Augmente à chaque changement autre que l'heure qui passe. */
   version = 0;
   plans: readonly PlanPersonnel[] = [];
@@ -52,6 +61,63 @@ export class Partie {
     return !maisons.length && !enceintes.length && !dallages.length && !meubles.length && !siens.length && !traces.length;
   }
 
+  // ───────────── Un tracé en cours ─────────────
+
+  /** À partir d'ici, ce qui se trace n'est qu'un aperçu : rien n'est commandé, livré ni payé avant `confirmer`. */
+  ouvrirBrouillon(): void {
+    this.effacer();
+    this.brouillon = { monde: this.etat, pas: this.pas, passe: this.h.passe, base: this.etat };
+  }
+  /** La partie sans ce que l'on trace : ce que lisent Royaume, les réserves et les alertes, car un tracé n'est pas un travail en cours. */
+  get monde(): EtatJeu {
+    return this.brouillon?.monde ?? this.etat;
+  }
+  /** Un tracé peut-il commencer, ou est-il commencé ? */
+  get enBrouillon(): boolean {
+    return !!this.brouillon;
+  }
+  /** Y a-t-il quelque chose de tracé, et pas encore bâti ? */
+  get enTrace(): boolean {
+    return !!this.brouillon && this.pas > this.brouillon.pas;
+  }
+  /** Ce que Refaire rendrait est-il un tracé qui n'a jamais été bâti ? */
+  get refaitUnTrace(): boolean {
+    return !!this.aRefaire[0];
+  }
+  /** « Bâtir » : le tracé entre dans la partie, tel qu'on le voit. */
+  confirmer(): void {
+    const { brouillon: b } = this;
+    if (!b) return;
+    this.brouillon = null;
+    this.h = passerLeTemps(this.h, tenirLesNoms(b.monde, this.etat));
+    this.changer();
+  }
+  /** Tout ce qui n'est pas bâti s'en va : la partie est exactement celle que l'on aurait eue sans rien tracer. Refaire rend le tracé, d'un seul pas, toujours à bâtir. Vrai s'il y en avait un. */
+  effacer(): boolean {
+    const { brouillon: b, h, enTrace } = this;
+    if (!b) return false;
+    this.brouillon = null;
+    if (h.present === b.monde) return false;
+    this.h = { ...h, present: this.duMonde(b.monde, b.monde), passe: b.passe, futur: enTrace ? [h.present] : h.futur, geste: null };
+    if (enTrace) this.aRefaire = [b.base];
+    this.pas = b.pas;
+    this.changer();
+    return enTrace;
+  }
+  /** `etat`, avec ce qui n'appartient qu'au monde ; les identifiants déjà donnés à un tracé ne resservent pas, même s'il est retiré. */
+  private duMonde(etat: EtatJeu, monde: EtatJeu): EtatJeu {
+    const compteur = Math.max(etat.compteur ?? 0, this.h.present.compteur ?? 0);
+    const suite = { ...etat, horloge: monde.horloge, ...(compteur && { compteur }) } as Record<string, unknown>;
+    for (const k of ['simulation', 'portes', 'volets'] as const) if (monde[k] === undefined) delete suite[k]; else suite[k] = monde[k];
+    return suite as unknown as EtatJeu;
+  }
+  /** Ce que `f` change dans ce que l'on voit et qui n'est pas du tracé (une porte, un ordre, l'heure) vaut aussi pour le monde. */
+  private vraiment(f: () => void): void {
+    const de = this.h.present;
+    f();
+    if (this.brouillon) this.brouillon.monde = reporter(de, this.h.present, this.brouillon.monde);
+  }
+
   ecouter(f: () => void): void {
     this.abonnes.push(f);
   }
@@ -59,6 +125,7 @@ export class Partie {
   /**
    * Enregistre le résultat d'une action : UN pas d'annulation. Rien si l'état n'a pas changé. Vrai si un pas est né.
    * `base` : l'état d'où un geste est parti ; ce que la vie du jeu a changé depuis (portes, volets, gens) est gardé.
+   * Ce qui paie ou acquiert n'est jamais du tracé : fait sur le monde si rien n'est tracé, refusé sinon.
    */
   valider(nouveau: EtatJeu, base?: EtatJeu): boolean {
     const avant = this.h;
@@ -66,15 +133,33 @@ export class Partie {
     const etat = mettreEnMurs(nouveau);
     if (!this.permis(base ?? avant.present, etat)) return false;
     // L'heure a pu avancer pendant le geste : c'est la nôtre qui compte.
-    // Ce que l'on enlève ne fait pas changer le numéro des autres.
-    if (etat !== avant.present) this.h = pousser(avant, oublierNoms(avant.present, suivreNumeros(avant.present, { ...etat, ...(base && base !== avant.present && vecuDepuis(etat, base, avant.present)), horloge: avant.present.horloge })));
+    if (etat !== avant.present) {
+      const suite = { ...etat, ...(base && base !== avant.present && vecuDepuis(etat, base, avant.present)), horloge: avant.present.horloge };
+      // Un tracé ne change rien aux noms des lieux avant « Bâtir ».
+      this.h = pousser(avant, this.brouillon ? suite : tenirLesNoms(avant.present, suite));
+    }
     if (this.h.passe === avant.passe) {
       this.h = avant;
       return false;
     }
+    const b = this.brouillon;
+    if (b && this.engage(avant.present, this.h.present)) {
+      this.h = avant;
+      if (this.enTrace) return false;
+      let fait = false;
+      this.pourDeBon(() => { fait = this.valider(nouveau, base); });
+      return fait;
+    }
+    if (b && this.pas === b.pas) b.base = avant.present;
+    this.aRefaire = [];
     this.gestes++;
+    this.pas++;
     this.changer();
     return true;
+  }
+  /** De `avant` à `apres`, a-t-on payé, acquis ou ordonné quelque chose ? */
+  engage(avant: EtatJeu, apres: EtatJeu): boolean {
+    return apres.simulation !== avant.simulation || apres.carte?.possede !== avant.carte?.possede;
   }
   /** Ce geste est-il permis ? La session y refuse ce qui toucherait à la terre d'une famille, et le dit. */
   permis: (avant: EtatJeu, apres: EtatJeu) => boolean = () => true;
@@ -83,8 +168,21 @@ export class Partie {
   /** Applique et sauvegarde ce qui n'est pas de la construction (ouvrir une porte, la barrer) : « Annuler » n'y touche pas. */
   vivre(etat: EtatJeu): void {
     if (etat === this.etat) return;
-    this.h = passerLeTemps(this.h, { ...etat, horloge: this.etat.horloge });
+    this.vraiment(() => { this.h = passerLeTemps(this.h, { ...etat, horloge: this.etat.horloge }); });
     this.changer();
+  }
+  /** Un ordre donné hors de la carte : il porte sur le monde, qui ne sait rien de ce que l'on trace. */
+  ordonner<R extends { ok: true; etat: EtatJeu } | { ok: false }>(commande: (etat: EtatJeu) => R): R {
+    const b = this.brouillon;
+    const r = commande(this.monde);
+    if (!r.ok) return r;
+    if (b) {
+      const de = b.monde;
+      b.monde = { ...r.etat, horloge: de.horloge };
+      this.h = passerLeTemps(this.h, this.duMonde(reporter(de, b.monde, this.etat), b.monde));
+      this.changer();
+    } else this.vivre(r.etat);
+    return r;
   }
   /** Terres achetées depuis l'ouverture : annuler l'achat rend le bon et les pièces, refaire les reprend. */
   private readonly achats = new Map<unknown, { avant: unknown; offerts: number; pieces: number }>();
@@ -95,7 +193,6 @@ export class Partie {
     const [offerts, pieces] = [a.simulation.terrainOffert - b.simulation.terrainOffert, a.simulation.pieces - b.simulation.pieces];
     if (offerts || pieces) this.achats.set(b.carte?.possede, { avant: a.carte?.possede, offerts, pieces });
   }
-  /** L'historique ne touche pas à la vie des gens, donc ni au bon ni aux pièces : on remet les comptes d'accord avec le terrain. */
   private solder(de: EtatJeu): void {
     const { etat } = this;
     const [p, q] = [de.carte?.possede, etat.carte?.possede];
@@ -106,23 +203,53 @@ export class Partie {
     const { simulation } = etat;
     this.h = passerLeTemps(this.h, { ...etat, simulation: { ...simulation, terrainOffert: simulation.terrainOffert + signe * achat.offerts, pieces: simulation.pieces + signe * achat.pieces } });
   }
+  /** Où l'on en est dans l'historique : un geste avance d'un pas, Annuler recule d'un. */
+  pas = 0;
+  /** Défait tout ce qui a été fait depuis ce pas ; Refaire peut le ramener. */
+  revenirA(pas: number): void {
+    while (this.pas > pas && this.peutAnnuler) this.annuler();
+  }
   annuler(): void {
     if (!this.peutAnnuler) return;
+    const b = this.brouillon;
+    // Rien n'est tracé : c'est ce qui était déjà bâti que l'on défait, pour de bon.
+    if (b && this.pas <= b.pas) return this.pourDeBon(() => this.annuler());
     const { etat } = this;
     const cible = this.h.passe.at(-1);
+    this.pas--;
     this.h = annuler(this.h);
-    this.rendre(etat, cible);
-    this.solder(etat);
+    this.aRefaire = [b ? b.base : null, ...this.aRefaire];
+    if (b) this.h = passerLeTemps(this.h, this.pas === b.pas ? this.duMonde(b.monde, b.monde) : this.duMonde(reporter(b.base, this.etat, b.monde), b.monde));
+    else {
+      this.rendre(etat, cible);
+      this.solder(etat);
+    }
     this.changer();
   }
   refaire(): void {
     if (!this.peutRefaire) return;
-    const { etat } = this;
-    const [cible] = this.h.futur;
-    this.h = refaire(this.h);
-    this.rendre(etat, cible);
-    this.solder(etat);
+    const base = this.aRefaire[0] ?? null;
+    // Un tracé jamais bâti revient à bâtir.
+    if (base && !this.brouillon) this.ouvrirBrouillon();
+    const b = this.brouillon;
+    if (b && !base) return this.pourDeBon(() => this.refaire());
+    const { etat, h } = this;
+    if (b && this.pas === b.pas) b.base = b.monde;
+    this.pas++;
+    this.h = refaire(h);
+    this.aRefaire = this.aRefaire.slice(1);
+    if (b && base) this.h = passerLeTemps(this.h, this.duMonde(reporter(base, h.futur[0]!, b.monde), b.monde));
+    else {
+      this.rendre(etat, h.futur[0]);
+      this.solder(etat);
+    }
     this.changer();
+  }
+  /** Le tracé est vide : ce geste porte sur le monde, puis l'on peut tracer de nouveau. */
+  private pourDeBon(f: () => void): void {
+    this.effacer();
+    f();
+    this.ouvrirBrouillon();
   }
 
   /** Le nom d'un lieu suit sa pancarte dans l'historique : il part et revient avec elle. */
@@ -132,22 +259,28 @@ export class Partie {
 
   /** Remplace toute la partie (chargement, nouveau terrain) ; l’historique repart de zéro. */
   remplacer(etat: EtatJeu): void {
+    this.brouillon = null;
+    this.aRefaire = [];
     this.h = creerHistorique(mettreEnMurs(etat));
     this.changer();
   }
 
   /** Le temps passe, et les gens marchent : ni pas d'annulation, ni sauvegarde. */
   avancer(dt: number): void {
-    const de = this.h.present;
+    const { brouillon: b } = this;
+    // Le monde vit sans le tracé ; ce qu'il a changé se voit, et le tracé reste par-dessus.
+    const de = b ? { ...b.monde, ...(b.monde.compteur !== undefined && { compteur: Math.max(b.monde.compteur, this.h.present.compteur ?? 0) }) } : this.h.present;
     const { vitesse } = de.horloge;
     const debut = performance.now();
-    this.h = passerLeTemps(this.h, avancerPartie(de, this.souffle.tenir(dt, vitesse)));
+    const suite = avancerPartie(de, this.souffle.tenir(dt, vitesse));
+    this.h = passerLeTemps(this.h, b ? reporter(de, suite, this.h.present) : suite);
+    if (b) b.monde = suite;
     this.souffle.noter(minutesEntre(de.horloge, this.h.present.horloge), performance.now() - debut);
   }
   private readonly souffle = new Souffle();
   reglerHeure(heure: number): void {
     const r = reglerHeure(this.etat, heure);
-    if (r.ok) this.h = pousser(this.h, r.etat);
+    this.vraiment(() => { if (r.ok) this.h = pousser(this.h, r.etat); });
     this.changer();
   }
   /** La construction met le temps en pause ; `null` hors de la construction. */
@@ -182,7 +315,7 @@ export class Partie {
   }
   private poserVitesse(v: number): void {
     const r = reglerVitesse(this.etat, v);
-    if (r.ok) this.h = pousser(this.h, r.etat);
+    this.vraiment(() => { if (r.ok) this.h = pousser(this.h, r.etat); });
     this.changer();
   }
 
@@ -212,9 +345,10 @@ export class Partie {
     this.sauver();
     for (const f of this.abonnes) f();
   }
-  /** Ce qui s'enregistre : la pause de la construction ne doit pas survivre à la page. */
+  /** Ce qui s'enregistre : ni la pause de la construction, ni un tracé qui n'est pas bâti ne survivent à la page. */
   private get aRanger(): EtatJeu {
-    const { etat, suspension: p } = this;
+    const { suspension: p } = this;
+    const etat = this.monde;
     return p && !p.relancee ? { ...etat, horloge: { ...etat.horloge, vitesse: p.avant } } : etat;
   }
   sauver(): void {
@@ -230,6 +364,7 @@ export class Partie {
 
   /** Reprend une partie copiée : un pas d'annulation, et les plans s'ajoutent à ceux du joueur. */
   reprendreCopie(lu: { etat: EtatJeu; plans: readonly PlanPersonnel[] | null }): void {
+    this.effacer();
     const { compteur = 0 } = this.etat;
     this.valider({ ...lu.etat, compteur: Math.max(compteur, lu.etat.compteur ?? 0) });
     this.reglerHeure(lu.etat.horloge.heure);
@@ -244,6 +379,8 @@ export class Partie {
   }
 }
 
+/** Ce que l'on enlève ne fait pas changer le numéro des autres lieux, et un lieu qui s'en va emporte son nom. */
+const tenirLesNoms = (avant: EtatJeu, apres: EtatJeu): EtatJeu => oublierNoms(avant, suivreNumeros(avant, apres));
 const VECU = ['portes', 'volets', 'simulation'] as const;
 /** Ce que la vie du jeu a changé entre `base` et `present`, et que le geste (`etat`) n'a pas touché lui-même. */
 function vecuDepuis(etat: EtatJeu, base: EtatJeu, present: EtatJeu): Partial<EtatJeu> {

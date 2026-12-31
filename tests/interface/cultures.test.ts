@@ -15,6 +15,9 @@ import { rationsDe } from '../../src/simulation/stocks';
 import { bouches, enJours, moissonAvec, moissonDe, moissonSur, moissonType, pertesDe } from '../../src/jeu/interface/moissons';
 import { champs } from '../../src/simulation';
 import { periodesSeches } from '../../src/simulation/eau';
+import { lireLigne } from '../../src/jeu/interface/construire/ligne';
+import { modelesDe } from '../../src/jeu/interface/construire/modeles';
+import { CHAMP } from '../../src/jeu/interface/construire/sections';
 import { telephone } from './outils';
 
 let eteint: EtatJeu;
@@ -36,33 +39,29 @@ const pays = (e = base): Tel => {
 };
 
 describe('Que semer ?', () => {
-  it('éteint, rien ne change : deux cultures, pas de menu', () => {
+  const lignes = (t: Tel) => modelesDe(t.s, CHAMP.quoi);
+  it('éteint, rien ne change : deux cultures', () => {
     const t = pays(eteint);
     t.s.choisirChamp();
-    expect([t.s.roulette.ouverte, t.s.pinceau.culture]).toEqual([false, 'legumes']);
-    expect(contexte(t.s).actions.map((a) => a.id)).toEqual(expect.arrayContaining(['legumes', 'ble']));
+    expect(lignes(t).map((m) => m.culture)).toEqual(['legumes', 'ble']);
+    t.choisir('culture/ble');
+    expect([t.s.outil, t.s.pinceau.travail, t.s.pinceau.culture]).toEqual(['terrain', 'champ', 'ble']);
   });
-  it('le menu s’ouvre à chaque champ, les faciles d’abord ; la dernière choisie est visée', () => {
+  it('la liste s’ouvre à chaque champ, les faciles d’abord', () => {
     const t = pays();
     t.s.choisirChamp();
-    const { roulette: r } = t.s;
-    expect(r.titre).toBe('Que semer ?');
-    const lignes = r.tous.filter((c) => c.ou === 'ligne' && !c.reste);
-    // Douze choix : quatre, puis « Le reste ».
-    expect(r.crans.filter((c) => c.ou === 'ligne').map((c) => c.id).at(-1)).toBe('+reste');
-    expect(r.crans.filter((c) => c.ou === 'ligne')).toHaveLength(5);
+    expect(t.s.construire.liste!.case!.id).toBe('champ');
     // Les onze cultures, puis le pré à foin.
-    expect(lignes).toHaveLength(12);
-    expect(lignes.at(-1)).toMatchObject({ id: 'semer-pre' });
-    expect(lignes[0]).toMatchObject({ id: 'semer-raves', saisons: ['printemps', 'ete', 'automne'] });
-    expect(lignes.find((c) => c.id === 'semer-ble')).toMatchObject({ pale: true, sorte: 'proposee', sous: expect.stringMatching(/à plusieurs$/i) });
-    expect(lignes.find((c) => c.id === 'semer-lin')).toMatchObject({ sorte: 'refusee' });
-    r.lancer('semer-choux');
+    const l = lignes(t);
+    expect(l).toHaveLength(12);
+    expect(l.at(-1)!.cle).toBe('travail/pre');
+    expect(l[0]!.cle).toBe('culture/raves');
+    expect(l.find((m) => m.culture === 'ble')!.dispo).toMatchObject({ mot: expect.stringMatching(/plusieurs$/i), ton: 'manque' });
+    expect(l.find((m) => m.culture === 'lin')!.acquis).toBe(true);
+    t.choisir('culture/choux');
     expect([t.s.outil, t.s.pinceau.travail, t.s.pinceau.culture]).toEqual(['terrain', 'champ', 'choux']);
-    expect(contexte(t.s).actions.map((a) => a.libelle)).toContain('Choux');
+    expect([lireLigne(t.s)!.nom, contexte(t.s).actions.at(-1)!.libelle]).toEqual(['Choux', 'Semer']);
     expect(t.s.recolte.semer(cases().map((c) => ({ ...c, lieu: '' })), 'choux')).toBe(true);
-    t.s.choisirChamp();
-    expect(r.visee?.id).toBe('semer-choux');
   });
   it('changer un champ : tout de suite si rien n’y pousse, après une question sinon', () => {
     let e = faire(creerChamp(base, cases(), 'raves'));
