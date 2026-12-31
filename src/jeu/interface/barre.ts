@@ -39,6 +39,8 @@ export interface Barres {
   /** La seule barre d'actions : celle de tous les jours, ou les actions de l'ouvrage en cours, toujours à la même place. */
   outils: HTMLElement;
   annonces: HTMLElement;
+  /** Les cinq modes, pour la colonne de l'ordinateur (`bureau.ts`). */
+  modes(): Action[];
   /** À appeler quand quelque chose a changé. */
   rafraichir(): void;
   /** À chaque image : l'heure et la bulle, seulement si leur texte change. */
@@ -84,20 +86,18 @@ export function creerBarres(s: Session, commandes: Commandes, mode: () => ModeDe
 
   const passer = (id: string, libelle: string, ic: NomIcone, actif?: boolean): Action => ({ id, libelle, icone: ic, commande: id, faire: () => commandes[id]!(), ...(actif !== undefined && { actif }) });
   const retour: Action = { id: 'retour', libelle: 'Retour', icone: 'croix', commande: 'echapper', faire: () => s.revenir() };
+  const lesModes = (): Action[] => [
+    passer('outil.regarder', 'Regarder', 'regarder', s.outil === 'regarder' && !s.tiroir), ...(s.surLaCarte ? [passer('outil.agir', 'Agir', 'agir', s.outil === 'agir' && s.tiroir !== 'menu')] : []),
+    passer('construire', 'Construire', 'construire', !s.visite && s.tiroir !== 'menu' && s.tiroir !== 'carte'),
+    ...(s.surLaCarte ? [passer('royaume', 'Royaume', 'royaume')] : []), passer('menu', 'Menu', 'menu', s.tiroir === 'menu'),
+  ];
   /** Ce que la barre montre en ce moment : la barre de tous les jours, ou ce qui se fait de l'ouvrage en cours. */
   const etage = (): { cle: string; titre: string; actions: Action[] } => {
     // On trace la terre d'une famille, ou la zone commune : rien d'autre ne se fait en même temps.
     if (s.familles.trace) return { cle: 'actions', titre: '', actions: [retour, ...s.familles.actions()] };
     const ouvrage = barreOutil(s);
     if (ouvrage) return { cle: 'actions', titre: contexte(s).titre, actions: ouvrage };
-    return {
-      cle: 'principale', titre: '',
-      actions: [
-        passer('outil.regarder', 'Regarder', 'regarder', s.outil === 'regarder' && !s.tiroir), ...(s.surLaCarte ? [passer('outil.agir', 'Agir', 'agir', s.outil === 'agir' && s.tiroir !== 'menu')] : []),
-        passer('construire', 'Construire', 'construire', !s.visite && s.tiroir !== 'menu' && s.tiroir !== 'carte'),
-        ...(s.surLaCarte ? [passer('royaume', 'Royaume', 'royaume')] : []), passer('menu', 'Menu', 'menu', s.tiroir === 'menu'),
-      ],
-    };
+    return { cle: 'principale', titre: '', actions: lesModes() };
   };
   let signature = '';
   let etageVu = '';
@@ -173,7 +173,7 @@ export function creerBarres(s: Session, commandes: Commandes, mode: () => ModeDe
   let solVu = -1;
   let dit: string | null = '';
   return {
-    haut, vitesse, outils, annonces,
+    haut, vitesse, outils, annonces, modes: lesModes,
     rafraichir() {
       const v = s.partie.etat.horloge.vitesse;
       // Une pause voulue par le jeu se distingue d'une pause voulue par le joueur.

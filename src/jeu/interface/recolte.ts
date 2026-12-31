@@ -599,7 +599,9 @@ export class Recolte {
 
   /** Contours de la chose dont la carte est ouverte. */
   contours(): Vec[][] {
-    const c = this.ouverte;
+    return this.contoursDe(this.ouverte);
+  }
+  contoursDe(c: CibleAgir | null = this.cible): Vec[][] {
     const { etat } = this;
     const rond = (x: number, y: number, r: number): Vec[] => Array.from({ length: 24 }, (_, i) => ({ x: x + Math.cos((i * Math.PI) / 12) * r, y: y + Math.sin((i * Math.PI) / 12) * r }));
     if (!c) return [];

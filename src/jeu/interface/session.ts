@@ -307,6 +307,10 @@ export class Session implements EcouteurGestes {
   lue: Cible | null = null;
   /** Le joueur se sert d'une souris : elle a le double-clic, là où le doigt a l'appui long. */
   souris = false;
+  /** Présentation de l'ordinateur (`bureau.ts`) : colonne à droite, panneaux à côté, fenêtres au clic. */
+  bureau = false;
+  /** Où l'on a cliqué quelqu'un ou quelque chose (m) : sa petite carte se pose à côté. */
+  ancre: Vec | null = null;
   /** Garde une maison dans les plans du joueur : demande son nom, donc fourni par la page. */
   garderPlan: (maisonId: string) => void = () => {};
   /** Augmente quand un bouton ou un tiroir doit être revu. */
@@ -932,11 +936,17 @@ export class Session implements EcouteurGestes {
       this.main = null;
     }
     // Toucher à côté du petit menu le referme, et rien d'autre.
-    if (this.roulette.ouverte) return this.roulette.fermer();
+    if (this.roulette.ouverte) {
+      this.roulette.fermer();
+      // Sur ordinateur, le premier clic d'un double clic a ouvert la fenêtre : le second modifie la chose, comme avant.
+      if (double && this.bureau && this.visite) this.modifier(ecran);
+      return;
+    }
     if (this.fileOuverte) return this.montrerFile(false);
     if (this.recolte.pointage) return this.recolte.pointer(this.camera.versMonde(ecran));
     if (this.dictee.zone) return this.dictee.toucher(ecran);
     const p = this.camera.versMonde(ecran);
+    this.ancre = p;
     if (this.toucherACote(p)) return;
     if (this.visite && this.toucherEtage(p)) return;
     if (this.visite && (!this.tiroir || this.tiroir === 'recolte') && !this.familles.carte && this.maFamille.carte === null && this.ouvrirRepere(ecran, false)) return;
@@ -971,6 +981,8 @@ export class Session implements EcouteurGestes {
       if (chose && (!this.tiroir || this.tiroir === 'recolte')) {
         this.lue = null;
         this.tiroir = null;
+        // Sur ordinateur, un clic simple ouvre sa fenêtre ; un four garde sa fiche entière, dans le panneau.
+        if (this.bureau && !this.recolte.aSaFiche(chose) && this.derouler(ecran)) return;
         return this.recolte.nommer(chose, p);
       }
       // Un tiroir ouvert : ce toucher ne fait que le refermer.
@@ -1092,7 +1104,7 @@ export class Session implements EcouteurGestes {
     if (vers !== null) {
       r.choisir(vers);
       this.vibrer(8);
-    } else if (chose && recolte.aNommer(chose)) recolte.nommer(chose, p);
+    } else if (chose && recolte.aNommer(chose)) { if (!this.bureau || !recolte.derouler(chose, p, this.camera.versEcran(p), false)) recolte.nommer(chose, p); }
     else if (this.outil === 'agir') this.allerDessous(p);
     return true;
   }
@@ -1159,6 +1171,13 @@ export class Session implements EcouteurGestes {
   derouler(ecran: Vec): boolean {
     this.nouvelleAction();
     const p = this.camera.versMonde(ecran);
+    this.ancre = p;
+    // Sur ordinateur, quelqu'un d'une famille : la même petite carte qu'au clic simple.
+    const voisin = this.bureau && !this.tiroir && !this.dictee.qui ? this.familles.passantSous(p) : null;
+    if (voisin) {
+      this.familles.ouvrir(voisin.famille!);
+      return true;
+    }
     if (this.etages.sous(p)) {
       const c = this.recolte.active ? this.recolte.sous(p, PORTEE_VISITE) : null;
       if (c && this.recolte.derouler(c, p, ecran, false)) return true;
@@ -1663,11 +1682,25 @@ export class Session implements EcouteurGestes {
     res.push(...this.dictee.marques(), ...this.familles.marques());
     for (const points of rondsDesCollets(this)) res.push({ style: 'fantome', points, ferme: true });
     for (const points of this.recolte.contours()) res.push({ style: 'selection', points, ferme: true });
+    if (this.bureau) for (const points of this.entoures(etat)) res.push({ style: 'selection', points, ferme: true });
     if (this.outil === 'terrain' && this.pinceau.ici) res.push({ style: 'aimant', points: rondPinceau(this.pinceau), ferme: true });
     res.push(...this.guides.marques);
     return res;
   }
 
+  /** Sur ordinateur, tout ce qui a une fenêtre ouverte reste entouré : ici, ce que `recolte.contours` ne couvre pas (un voisin, sa maison, une porte). */
+  private entoures(etat: EtatJeu): Vec[][] {
+    const { ancre, familles, maFamille, recolte } = this;
+    const rond = (p: Vec | null, r: number): Vec[][] => (p ? [Array.from({ length: 24 }, (_, i) => ({ x: p.x + Math.cos((i * Math.PI) / 12) * r, y: p.y + Math.sin((i * Math.PI) / 12) * r }))] : []);
+    const qui = maFamille.carte ?? (familles.carte && familles.clique);
+    if (qui) return rond(recolte.ouEst(qui) ?? ancre, 0.6);
+    if (familles.carte) {
+      const m = ancre && pieceSous(etat, ancre)?.maison;
+      return m ? contourMaison(m) : rond(ancre, 0.8);
+    }
+    const c = this.roulette.ouverte ? recolte.ouverte : null;
+    return c && ('battantId' in c || 'chose' in c) && !recolte.contours().length ? rond(ancre, 0.7) : [];
+  }
   /** Une pancarte choisie montre d'un petit trait le mur de sa maison ; une maison choisie éclaire ses pancartes : elles bougent ensemble. */
   private liens(etat: EtatJeu, cible: Cible): Marque[] {
     if (cible.genre === 'maison' || cible.genre === 'piece') {

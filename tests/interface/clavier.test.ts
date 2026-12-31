@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { type Appui, RACCOURCIS, nomTouche, toucheDe } from '../../src/jeu/interface/clavier';
 import { creerCommandes } from '../../src/jeu/interface/commandes';
 import { Clavier } from '../../src/jeu/interface/ecouteClavier';
 import { readFileSync, readdirSync } from 'node:fs';
+import { reglerBureau } from '../../src/jeu/interface/bureau';
 import { DetecteurMode, auClicDroit, modeProbable, selonMode } from '../../src/jeu/interface/mode';
 import { prises, vuePrise } from '../../src/jeu/interface/outils/poignees';
 import { Rouleau } from '../../src/jeu/interface/souris';
@@ -75,6 +76,22 @@ describe('mode de jeu', () => {
     expect(selonMode(p, 'clavier')).toBe('Chêne en main\u00a0: clique pour planter.');
     expect(selonMode('Touche un mur pour y poser une porte.', 'clavier')).toBe('Clique sur un mur pour y poser une porte.');
     expect(selonMode('Garde le doigt posé et glisse pour tracer.', 'clavier')).not.toMatch(/doigt/);
+  });
+  it('dans la présentation d’ordinateur, un clic simple suffit, sauf sur l’herbe, une porte, une maison ou une galerie', () => {
+    vi.stubGlobal('document', { documentElement: { classList: { toggle() {} } } });
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    reglerBureau('clavier');
+    const dire = (t: string): string => selonMode(t, 'clavier');
+    expect(dire('Tiens le doigt sur un arbre pour choisir quoi faire.')).toBe('Clique sur un arbre pour choisir quoi faire.');
+    expect(dire('Tiens de nouveau le doigt sur l’arbre.')).toBe('Clique de nouveau sur l’arbre.');
+    expect(dire('En Agir, tiens le doigt dessus, puis « Les cases ».')).toMatch(/^En Agir, clique dessus, puis/);
+    expect(dire('pêche à la ligne en tenant le doigt sur la berge')).toBe('pêche à la ligne en cliquant sur la berge');
+    expect(dire('pose un collet en tenant le doigt sur des herbes hautes')).toBe('pose un collet d’un clic droit sur des herbes hautes');
+    expect(dire('En Agir, tiens le doigt sur l’herbe dedans.')).toBe('En Agir, fais un clic droit sur l’herbe dedans.');
+    expect(selonMode('Tiens le doigt sur un arbre.', 'doigt')).toBe('Tiens le doigt sur un arbre.');
+    reglerBureau(null);
+    vi.unstubAllGlobals();
+    expect(dire('Tiens le doigt sur un arbre.')).toBe('Fais un clic droit sur un arbre.');
   });
   it('« tiens le doigt » devient un clic droit, partout où ce conseil est écrit', () => {
     expect(selonMode('Touche le sol pour l’y envoyer. Tiens le doigt sur un arbre pour choisir quoi faire.', 'clavier')).toBe('Clique sur le sol pour l’y envoyer. Fais un clic droit sur un arbre pour choisir quoi faire.');

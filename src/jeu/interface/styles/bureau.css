@@ -1,0 +1,63 @@
+/* L'ordinateur (`bureau.ts`) : une petite colonne de cinq boutons posée au bord droit, et les panneaux qui s'ouvrent à sa gauche. Tout est sous `.bureau` : le téléphone, debout ou couché, ne lit rien d'ici. */
+/* La colonne : 10 pixels du bord, 92 de large ; les panneaux commencent 8 pixels plus loin. */
+.bureau { --colonne: 110px; }
+.bureau #jeu .modes { display: block; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); width: 92px; background: var(--carte); border: 1px solid var(--trait); border-radius: 14px; box-shadow: 0 2px 10px rgb(20 10 5 / 0.28); overflow: hidden; }
+.bureau #jeu .modes .rangee { flex-direction: column; height: auto; gap: 2px; padding: 4px; overflow: visible; }
+.bureau #jeu .modes .rangee .bi { flex: 0 0 auto; width: 100%; height: 60px; min-height: 0; margin: 0; }
+
+/* ── Le panneau : Construire, le Menu, la carte du pays, une fiche ── */
+.bureau #jeu .bas { left: auto; right: var(--colonne); top: 58px; bottom: auto; flex-direction: column; width: 344px; max-height: calc(100% - 68px); border: 1px solid var(--trait); border-radius: 14px; background: var(--fond); box-shadow: 0 6px 22px rgb(20 10 5 / 0.34); overflow: hidden; pointer-events: auto; animation: paraitre 0.16s ease-out; }
+.bureau #jeu .bas.vide { display: none; }
+.bureau #jeu .bas:has(> .tiroir:not([hidden]) .menu) { width: 380px; }
+.bureau #jeu .bas > * { flex: none; width: auto; }
+@keyframes paraitre { from { opacity: 0; transform: translateY(6px); } }
+.bureau #jeu .bas > .tiroir { flex: 0 1 auto; min-height: 0; height: auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
+.bureau #jeu .prise { display: none; }
+.bureau #jeu .bas .tete { height: 46px; min-height: 0; }
+/* Le tiroir de Construire a ici son nom et sa croix, comme les autres panneaux ; ses cases descendent et défilent dans le cadre. */
+.bureau.bureau #jeu .bas > .tiroir > .tete { min-height: 0; height: 46px; padding: 0 0 0 16px; }
+.bureau #jeu .bas > .tiroir > .tete::before { content: none; }
+.bureau #jeu .bas > .tiroir > .tete h2 { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+.bureau #jeu .bas > .tiroir > .tete > .fermer { display: grid; }
+.bureau #jeu .construire { flex: 0 1 auto; height: auto; }
+/* Un ouvrage en cours : sa ligne du prix, puis ce qui s'en fait, trois boutons par rangée. */
+.bureau #jeu .bas > .pied-jeu { position: static; display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; }
+.bureau #jeu .bas > .tiroir:not([hidden]) + .pied-jeu { display: none; }
+.bureau #jeu .ligne-prix-k { position: static; flex: none; flex-wrap: wrap; gap: 2px 10px; width: auto; max-width: none; padding: 10px 14px 0; border-radius: 0; background: none; box-shadow: none; transform: none; }
+.bureau #jeu .bas .outils { flex: 0 1 auto; display: flex; flex-direction: column; width: auto; min-height: 0; border: 0; background: none; overflow: hidden; }
+.bureau #jeu .bas .outils .titre { position: static; flex: none; display: block; max-width: none; padding: 9px 14px 0; background: none; font-size: 16px; transform: none; text-align: left; white-space: normal; }
+.bureau #jeu .bas .outils .titre[hidden] { display: none; }
+.bureau #jeu .bas .outils > .rangee { flex: 0 1 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; gap: 6px; width: 100%; height: auto; padding: 10px; overflow: hidden auto; }
+.bureau #jeu .bas .outils > .rangee .bi { width: auto; height: 62px; min-width: 0; min-height: 0; margin: 0; border: 1px solid var(--trait); background: var(--carte); }
+.bureau #jeu .bas .outils > .rangee .bi[aria-pressed='true'] { background: var(--actif); }
+.bureau #jeu .bas .outils > .rangee .bi.terminer:not(:disabled) { border-color: transparent; background: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .bureau #jeu .bas { animation: none; } }
+
+/* ── Royaume, l'Aide et le catalogue : un panneau, la carte à côté ── */
+.bureau #jeu .plein:is(.royaume, .aide, .catalogue):not([hidden]) { z-index: 2; inset: 58px var(--colonne) auto auto; width: min(780px, calc(100% - var(--colonne) - 10px)); height: min(700px, calc(100% - 68px)); padding: 0; border: 1px solid var(--trait); border-radius: 14px; box-shadow: 0 6px 26px rgb(20 10 5 / 0.4); overflow: hidden; animation: paraitre 0.16s ease-out; }
+.bureau #jeu .plein:is(.royaume, .aide, .catalogue) > header { height: 44px; min-height: 44px; padding-block: 0; }
+.bureau #jeu .plein:is(.royaume, .aide, .catalogue) > header .retour { min-height: 44px; }
+.bureau #jeu .plein:is(.royaume, .aide, .catalogue) > .contenu { padding: 8px 12px 14px; }
+.bureau #jeu .catalogue > header .recherche input { height: 34px; }
+.bureau #jeu .royaume:not([hidden]) { grid-template: 'tete' auto 'onglets' auto 'reponse' auto 'contenu' minmax(0, 1fr) / minmax(0, 1fr); }
+.bureau #jeu .royaume > .onglets { flex-direction: row; justify-content: flex-start; width: auto; gap: 2px; padding: 4px; border: 0; border-bottom: 1px solid var(--trait); overflow: visible; }
+.bureau #jeu .royaume > .onglets .bi { flex: 1 1 0; flex-direction: row; gap: 7px; width: auto; min-width: 0; max-width: 132px; height: 44px; min-height: 0; }
+.bureau #jeu .royaume > .onglets .bi .icone { width: 21px; height: 21px; }
+.bureau #jeu .royaume > .onglets .bi span { font-size: 13px; white-space: nowrap; }
+.bureau #jeu .cases-std { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.bureau .bulle-r.dessous > .pointe-bulle { transform: rotate(-135deg); }
+/* Fenêtre plus étroite : la page passe sous les jauges et leur message. */
+@media (max-width: 1240px) { .bureau #jeu .plein:is(.royaume, .aide, .catalogue):not([hidden]) { top: 102px; height: calc(100% - 112px); } }
+@media (min-width: 1700px) { .bureau #jeu .plein:is(.royaume, .aide, .catalogue):not([hidden]) { width: 1060px; height: min(820px, calc(100% - 68px)); } .bureau #jeu .royaume .cases-std:not(.deux-std *) { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .bureau #jeu .plein { animation: none; } }
+
+/* ── Ce qui se rangeait contre l'ancienne barre ── */
+.bureau #jeu .haut { right: 0; }
+/* Ce que l'on tient en main se dit dans la barre du haut, à gauche du panneau ouvert. */
+.bureau #jeu .haut > .espace { padding-right: max(6px, calc(var(--cote, 0px) - 220px)); }
+.bureau #jeu .annonces { z-index: 3; }
+.bureau #jeu .invite { right: calc(var(--colonne) + 4px); }
+.bureau #jeu .moi { right: 10px; }
+.bureau #jeu .etages { right: var(--colonne); top: auto; bottom: 10px; max-height: calc(100% - 120px); }
+.bureau #jeu .question-terrain { right: max(var(--colonne), calc(var(--cote, 0px) + 8px)); }
+.bureau #jeu :is(.carte-famille, .carte-rencontre, .carte-gens) { right: calc(var(--colonne) + 8px); }
