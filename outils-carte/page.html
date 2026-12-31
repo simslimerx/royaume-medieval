@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Carte des fabrications</title>
+<meta name="claude:search" content="Carte interactive des chaînes de production du jeu Royaume médiéval : matières brutes, ateliers, matières fabriquées et ouvrages finis. On touche une chose pour allumer sa chaîne et lire les totaux, on cherche, on filtre par famille et par niveau. Habillage parchemin, images du jeu. Aussi : arbre de fabrication, schéma des recettes.">
+<style>
+:root { color-scheme: light; --fond: #efe0bb; --carte: #f8eed3; --encre: #2a1a16; --douce: #5b3d2f; --accent: #963a26; --trait: #b99a6b; --entete: #2b2118; --entete-texte: #f3e6c8; --or: #e8b93c; --aval: #24587a; --serif: 'Palatino Linotype', Palatino, 'Book Antiqua', 'Iowan Old Style', Georgia, 'Noto Serif', serif; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; margin: 0; }
+body { display: flex; flex-direction: column; overflow: hidden; background: var(--fond); color: var(--encre); font: 15px/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; padding: 0; }
+:focus-visible { outline: 3px solid var(--aval); outline-offset: 1px; }
+[hidden] { display: none !important; }
+h1, h2, h3, p, ul { margin: 0; padding: 0; } ul { list-style: none; }
+
+header { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; padding: 0 12px; background: var(--entete); color: var(--entete-texte); }
+h1 { font: 700 18px/44px var(--serif); color: var(--or); white-space: nowrap; }
+nav { display: flex; flex: 1; max-width: 420px; }
+nav button { flex: 1; min-height: 44px; padding: 0 8px; border-bottom: 3px solid transparent; font-weight: 600; font-size: 14.5px; white-space: nowrap; }
+nav [aria-pressed=true] { border-color: var(--or); color: #fff6e0; }
+nav [aria-pressed=false] { opacity: .8; }
+
+.barre { flex: none; position: relative; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--trait); background: var(--fond); }
+.barre input[type=search] { flex: 1; min-height: 44px; max-width: 300px; padding: 0 12px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); font-size: 16px; }
+.b { min-height: 44px; padding: 0 14px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); font-weight: 600; font-size: 14px; }
+.b.fort { border-color: var(--accent); background: var(--accent); color: #fff6e0; }
+#resultats { position: absolute; left: 12px; top: 100%; z-index: 9; width: min(360px, calc(100% - 24px)); max-height: min(60vh, 420px); overflow: auto; border: 1px solid var(--trait); border-radius: 0 0 12px 12px; background: var(--carte); box-shadow: 0 8px 20px #2a1a1640; }
+.rang { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 4px 10px; border-bottom: 1px solid #b99a6b66; text-align: left; line-height: 1.25; }
+.rang small, .petit { display: block; color: var(--douce); font-size: 13px; line-height: 1.3; }
+.rang[aria-current=true] { background: #e9d6a6; }
+.rang > span { flex: 1; }
+i.im { flex: none; display: block; width: 36px; height: 36px; border-radius: 7px; background-repeat: no-repeat; }
+
+#filtres { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.familles { display: flex; flex-wrap: wrap; gap: 6px; }
+.familles button { min-height: 44px; padding: 0 12px; border: 1px solid var(--trait); border-radius: 22px; background: var(--carte); font-size: 14px; font-weight: 600; }
+.familles [aria-pressed=true] { border-color: var(--encre); background: var(--encre); color: var(--carte); }
+.niveau { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+input[type=range] { width: 130px; height: 44px; accent-color: var(--accent); }
+.inter { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; font-weight: 600; line-height: 1.2; cursor: pointer; }
+.inter input { appearance: none; flex: none; position: relative; width: 44px; height: 26px; margin: 0; border: 1px solid var(--douce); border-radius: 13px; background: var(--fond); cursor: pointer; }
+.inter input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--douce); }
+.inter input:checked { background: var(--accent); border-color: var(--accent); } .inter input:checked::after { left: 21px; background: #fff6e0; }
+
+main { flex: 1; position: relative; min-height: 0; }
+#vue-carte { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.toile { flex: 1; position: relative; min-height: 0; overflow: hidden; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; } canvas.tire { cursor: grabbing; }
+.zoom { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; } .zoom .b { min-width: 44px; padding: 0 12px; box-shadow: 0 2px 6px #2a1a1630; }
+
+#fiche { flex: none; position: relative; max-height: 47%; overflow: auto; border-top: 2px solid var(--encre); background: var(--carte); overscroll-behavior: contain; }
+#fiche.replie .corps { display: none; }
+.tete { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 12px; background: var(--carte); }
+.tete > span { flex: 1; } .tete b, .tete h2 { display: block; font: 700 18px/1.15 var(--serif); }
+.tete .b { padding: 0 11px; } .rond { flex: none; width: 44px; height: 44px; font-size: 20px; }
+.corps { display: grid; gap: 12px 26px; padding: 2px 12px 14px; }
+h3 { margin-bottom: 4px; font: 700 15px/1.3 var(--serif); }
+.puces { display: flex; flex-wrap: wrap; gap: 6px; }
+.puce { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 3px 10px 3px 4px; border: 1px solid var(--trait); border-radius: 10px; background: var(--fond); font-size: 14px; line-height: 1.2; text-align: left; } .puce .im { width: 32px; height: 32px; }
+.facon { display: block; width: 100%; margin-bottom: 6px; padding: 8px 10px; border: 1px solid var(--trait); border-radius: 10px; text-align: left; line-height: 1.35; min-height: 44px; }
+button.facon[aria-pressed=true] { border-color: var(--encre); box-shadow: inset 0 0 0 1px var(--encre); background: var(--fond); }
+.etiq { display: inline-block; padding: 1px 7px; border-radius: 6px; background: var(--or); color: var(--encre); font: 600 12.5px/1.5 system-ui, sans-serif; vertical-align: 2px; } .etiq.pro { border: 1px dashed var(--encre); background: none; }
+.legende { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 8px 12px; font-size: 13.5px; line-height: 1.35; } .legende span { display: inline-flex; align-items: center; gap: 6px; }
+.legende i { flex: none; width: 16px; height: 16px; border: 2px solid var(--encre); border-radius: 50%; } .legende .main { border-style: dashed; } .legende .carre { border-width: 1px; border-radius: 4px; border-color: var(--trait); background: var(--carte); } .legende .am, .legende .av { height: 0; width: 22px; border-width: 2px 0 0; border-radius: 0; border-color: var(--accent); } .legende .av { border-color: var(--aval); } .legende .six { border: 0; background: var(--or); width: 11px; height: 11px; }
+
+#vue-chaine, #vue-savoir { position: absolute; inset: 0; overflow: auto; }
+.liste h3 { padding: 12px 10px 4px; color: var(--accent); }
+.ouvrage { padding: 12px 12px 40px; max-width: 860px; }
+.ouvrage h2, #vue-savoir h2 { font: 700 24px/1.15 var(--serif); }
+.combien { display: flex; align-items: center; gap: 6px; margin: 10px 0; font-weight: 600; } .combien input { width: 74px; min-height: 44px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); text-align: center; font-size: 16px; } .combien .b { width: 44px; padding: 0; font-size: 18px; }
+.total { padding: 10px; margin-bottom: 14px; border: 2px solid var(--accent); border-radius: 12px; background: var(--carte); display: grid; gap: 8px; }
+.arbre ul { margin-left: 17px; padding-left: 11px; border-left: 2px solid var(--trait); }
+.noeud { position: relative; display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; }
+.arbre ul .noeud::before { content: ''; position: absolute; left: -11px; top: 26px; width: 9px; border-top: 2px solid var(--trait); }
+.noeud > button { flex: none; width: 44px; height: 44px; } .noeud > button .im { width: 42px; height: 42px; border: 1px solid var(--trait); background-color: var(--carte); }
+.noeud > div { flex: 1; padding-top: 2px; } .noeud b { line-height: 1.25; } .brut > div b::after { content: ' (matière brute)'; font-weight: 400; color: var(--douce); font-size: 13px; }
+.noeud select { width: 100%; max-width: 340px; min-height: 44px; margin-top: 4px; padding: 0 8px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); font-size: 14px; }
+
+.savoir { max-width: 1180px; margin: 0 auto; padding: 14px 12px 40px; }
+.comptes { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; margin: 12px 0 20px; } .comptes li { padding: 8px 10px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); font-size: 13px; line-height: 1.25; } .comptes b { display: block; font: 700 25px/1.1 var(--serif); color: var(--accent); }
+.dec { columns: 1; } .dec section { break-inside: avoid; margin-bottom: 14px; padding: 12px; border: 1px solid var(--trait); border-radius: 12px; background: var(--carte); } .dec h3 { font-size: 18px; } .dec .rang { padding-inline: 0; } .dec .rang:last-child { border: 0; }
+.jauge { display: block; height: 6px; margin-top: 4px; border-radius: 3px; background: #b99a6b55; } .jauge i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+
+@media (max-width: 899px) {
+  h1 { display: none; } header { padding: 0; } nav { max-width: none; } nav button { flex: 1 1 auto; padding: 0 5px; font-size: 14px; }
+  #filtres { position: absolute; left: 0; right: 0; top: 100%; z-index: 8; padding: 10px 12px; border-bottom: 2px solid var(--encre); background: var(--fond); max-height: calc(100vh - 110px); overflow: auto; box-shadow: 0 10px 18px #2a1a1640; } #filtres:not(.ouvert) { display: none; }
+  .barre input[type=search] { max-width: none; }
+  html { scrollbar-width: none; } #fiche, #vue-chaine, #vue-savoir, #resultats, #filtres { scrollbar-width: none; }
+  .choisi .liste { display: none; } #vue-chaine:not(.choisi) .ouvrage { display: none; }
+}
+@media (min-width: 900px) {
+  #bouton-filtres, #autre { display: none; }
+  .barre { align-items: flex-start; } .barre input[type=search] { flex: 0 0 220px; } #filtres { flex: 1; }
+  #vue-chaine { display: grid; grid-template-columns: 330px 1fr; overflow: hidden; } .liste, .ouvrage { overflow: auto; } .liste { border-right: 1px solid var(--trait); background: var(--carte); }
+  .ouvrage { padding-left: 24px; max-width: none; } .corps { grid-template-columns: repeat(3, minmax(0, 1fr)); } .corps .large { grid-column: span 2; } #fiche { max-height: 40%; }
+  .dec { columns: 2; column-gap: 16px; }
+}
+@media (max-width: 899px) and (max-height: 480px) {
+  header { flex-wrap: nowrap; } #vue-carte { flex-direction: row; } #fiche { width: 46%; max-height: none; border-top: 0; border-left: 2px solid var(--encre); } #fiche.vide { width: 30%; } #filtres { max-height: calc(100vh - 100px); }
+  header, .barre { padding-block: 0; } .barre { padding-block: 3px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Carte des fabrications</h1>
+  <nav aria-label="Vues"><button data-vue="carte">La carte</button><button data-vue="chaine">Une chaîne</button><button data-vue="savoir">Ce qu’elle révèle</button></nav>
+</header>
+<div class="barre" id="barre">
+  <input type="search" id="chercher" placeholder="Chercher" aria-label="Chercher une chose ou un atelier" autocomplete="off">
+  <button class="b" id="bouton-filtres" aria-expanded="false">Filtres</button>
+  <div id="filtres">
+    <div class="familles" id="familles" role="group" aria-label="Famille"></div>
+    <label class="niveau">Jusqu’au niveau <output id="niveau-dit">30</output><input type="range" id="niveau" min="1" max="30" value="30"></label>
+    <label class="inter"><input type="checkbox" id="ch6" checked>Chapitre 6 (pas encore en ligne)</label>
+    <label class="inter"><input type="checkbox" id="idees">Idées de composants (pas décidé)</label>
+  </div>
+  <div id="resultats" hidden></div>
+</div>
+<main>
+  <section id="vue-carte" aria-label="La carte">
+    <div class="toile"><canvas id="toile" role="img" aria-label="Le schéma des fabrications. La vue « Une chaîne » donne la même chose en texte."></canvas>
+      <div class="zoom"><button class="b" id="tout-voir">Tout voir</button><button class="b" id="moins" aria-label="Réduire">−</button><button class="b" id="plus" aria-label="Agrandir">+</button></div></div>
+    <div id="fiche" aria-live="polite"></div>
+  </section>
+  <section id="vue-chaine" aria-label="Une chaîne" hidden><div class="liste" id="liste"></div><div class="ouvrage" id="ouvrage"></div></section>
+  <section id="vue-savoir" aria-label="Ce que la carte révèle" hidden></section>
+</main>
+<img id="planche" alt="" hidden src="PLANCHE">
+<script type="application/json" id="donnees">"DONNEES"</script>
+<script>
+{
+/*CALCUL*/
+/*APPLI*/
+}
+</script>
+</body>
+</html>
