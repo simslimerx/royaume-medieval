@@ -119,7 +119,8 @@ it('des planches à garder et rien de confié : le jeu le dit à l’ouverture, 
   expect(S.direLesListes(ok(S.reglerEntrepot(e, HALLE, 'planches', 0)).etat)).toBeNull();
 });
 describe('collecter tout seul', () => {
-  const sansBois = (): EtatJeu => { const e = depart(); return avecSim(e, { stocks: e.simulation!.stocks.map((s) => { const { bois: _b, ...c } = s.contenu; return { ...s, contenu: c }; }) }); };
+  const ramassent = (e: EtatJeu): EtatJeu => avecSim(e, { collecte: undefined });
+  const sansBois = (): EtatJeu => { const e = ramassent(depart()); return avecSim(e, { stocks: e.simulation!.stocks.map((s) => { const { bois: _b, ...c } = s.contenu; return { ...s, contenu: c }; }) }); };
   const glane = (e: EtatJeu, heures: number): ReadonlySet<string> => {
     const qui = new Set<string>();
     for (let i = 0; i < heures * 4; i++) { e = S.avancer(e, 1 / 4); for (const q of e.simulation!.personnes) { const t = e.simulation!.taches.find((x) => q.activite.cle === `t:${x.id}`); if (t) { expect(t.genre).toBe('glaner'); qui.add(q.id); } } }
@@ -133,6 +134,6 @@ describe('collecter tout seul', () => {
     expect(glane(e, 12).size).toBe(0);
     const lu = M.deserialiser(M.serialiser(e));
     expect(lu.ok && lu.etat.simulation!.collecte).toEqual({ non: [COLIN, AUBIN] });
-    expect(glane(depart(), 12).size).toBe(0);
+    expect(glane(ramassent(depart()), 12).size).toBe(0);
   });
 });

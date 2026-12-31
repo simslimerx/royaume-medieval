@@ -92,7 +92,7 @@ describe('la chaîne remonte toute seule', () => {
     for (const r of ['sel', 'clous', 'fourrures', 'marbre_poli', 'fil', 'cuir'] as const) expect(RESSOURCES_DE_CASE).toContain(r);
   });
   it('minerai → cuivre et étain → bronze, avec du charbon que l’on fait d’abord', () => {
-    let e = lieu({ gens: ['fondeur', 'charbonnier'], dehors: ['four_fondeur', 'meule_charbon', 'four_fondeur'], terre: { minerai_cuivre: 32, minerai_etain: 16, bois: 40 } });
+    let e = lieu({ gens: ['fondeur', 'charbonnier'], dehors: ['four_fondeur', 'meule_charbon', 'four_fondeur'], terre: { minerai_cuivre: 32, minerai_etain: 16, bois: 50 } });
     e = regler(e, 'bronze', 10);
     e = jusqua(e, (x) => la(x, 'bronze') >= 10 - 1e-6, 25);
     expect([fait(e, 'cuivre'), fait(e, 'etain'), fait(e, 'bronze')]).toEqual([8, 4, 10]);

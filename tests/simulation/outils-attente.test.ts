@@ -27,7 +27,7 @@ function depart(outils: readonly IdOutil[] = TOUS): { e: EtatJeu; aire: string; 
   e = batiTout(ok(M.poserExterieur(e, { type: 'aire_couverte', point: p(24, 22) })).etat);
   const id = e.exterieurs.at(-1)!.id;
   e = outiller(ok(S.activerOutils(e)).etat, outils);
-  for (const [r, q] of [['bois', 12], ['planches', 4]] as const) e = garnir(e, id, r, q);
+  for (const [r, q] of [['bois', 30], ['planches', 4]] as const) e = garnir(e, id, r, q);
   if (outils.length) e = garnir(e, D.caisse, 'outils', outils.length);
   const c = p(24, 22);
   const loin = (s: { x: number; y: number }): number => Math.hypot(s.x - c.x, s.y - c.y);

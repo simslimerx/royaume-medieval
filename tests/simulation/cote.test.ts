@@ -63,7 +63,7 @@ const COMPTE: Readonly<Record<string, string>> = {
   'familles-marche.ts lireAuVillage': 'affichage ; la vente passe par `aVendre`', 'alertes.ts feuEnCourt': 'le bois, jamais mis de côté', 'depots.ts choixDeCase': 'choix d’une case, ne prend rien', 'garde-manger.ts total': 'ce qui se mange',
   'montagne.ts tailleEnCours': 'la pierre taillée, qu’aucun atelier ne demande', 'soif.ts libre': 'la pierre et le bois du puits', 'soif.ts creuserDeSoiMeme': 'la pierre et le bois du puits',
   'travaux.ts semailles': 'les graines, jamais mises de côté', 'travaux.ts feuDAbord': 'le bois, jamais mis de côté', 'travaux.ts sciage': 'les planches, qu’aucun atelier ne demande', 'travaux.ts buchesAPrendre': 'le bois', 'travaux.ts refusDeScier': 'le bois', 'travaux.ts nombreOutils': 'les outils',
-  'travaux.ts raisonBlocage': 'la phrase, avec `laissePour`',
+  'travaux.ts raisonBlocage': 'la phrase, avec `laissePour`', 'collecte.ts manque': 'le bois, jamais mis de côté',
   'village.ts cadeauDe': '`enAvons` est `libreDe`',
   'fours.ts chaleurLibre': 'le charbon, jamais mis de côté',
   'bijoux.ts bijouxLibres': 'les bijoux finis, qu’aucun atelier ne demande', 'bijoux.ts lireBijoux': 'les bijoux finis', 'bijoux.ts prendreUnBijou': 'les bijoux finis',
