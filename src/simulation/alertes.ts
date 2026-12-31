@@ -11,7 +11,7 @@ import { A_BOUT, SANTE } from './donnees/besoins';
 import { CHAMP } from './donnees/travaux';
 import { cultureVivriere } from './cultures';
 import { TOUTES_CULTURES } from './donnees/cultures';
-import { arbreDeLaCle, arbresAssoiffes, cleArbre, jeunesNommes } from './arbres-eau';
+import { arbreDeLaCle, arbresAccessibles, cleArbre, jeunesNommes } from './arbres-eau';
 import { secheresseDe } from './eau';
 import { alerteEntrepots } from './entrepots';
 import { alerteRangement, alerteToutRanger, estGardee } from './rangement';
@@ -317,7 +317,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
     dit('secheresse', sec.enCours ? 'attention' : 'info', sec.phrase, champ && { ou: { x: champ.x, y: champ.y } });
   }
   // Rien de grave, ils poussent seulement moins vite : à savoir, quand personne ne le fera sans que le joueur le demande.
-  const secs = vit && !m.sim.personnes.some((p) => p.statut === 'solde' || p.ordres.some((o) => arbreDeLaCle(o.cle) !== undefined)) ? arbresAssoiffes(m) : [];
+  const secs = vit && !m.sim.personnes.some((p) => p.statut === 'solde' || p.ordres.some((o) => arbreDeLaCle(o.cle) !== undefined)) ? arbresAccessibles(m) : [];
   if (secs.length) dit('arbres_soif', 'info', secs.length > 1 ? `${secs.length} jeunes arbres ont soif et grandissent moins vite : tiens le doigt sur l’un d’eux pour l’arroser.` : `${majuscule(jeunesNommes(m, cleArbre(secs[0]!.id)))} a soif et grandit moins vite : tiens le doigt dessus pour l’arroser.`, { ou: { x: secs[0]!.x, y: secs[0]!.y } });
   const pilles = new Map(pillages(etat).map((x) => [x.parcelleId, x]));
   for (const p of m.sim.parcelles) {

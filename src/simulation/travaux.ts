@@ -21,7 +21,7 @@ import { alternatives } from './alternatives';
 import { direFerme, horsDAtteinte, lieuFerme, nomDuStock, stockHorsDAtteinte } from './atteindre';
 import { deToutesParts, tasAtteignable } from './tas';
 import { EQUIPEMENTS } from './donnees/attelage';
-import { ARROSER_LES_ARBRES, arrosageDUnArbre, arrosageDesArbres, arroseDesArbres } from './arbres-eau';
+import { ARROSER_LES_ARBRES, arrosageDUnArbre, arrosageDesArbres, arroseDesArbres, blocageArbres } from './arbres-eau';
 import { boisAVenir, donnerSonBois, entameDe, oublierLArbre } from './entames';
 import { aRamener, beteDe, ecrireAttelage } from './attelage';
 import { blocageTerre, ouvrerTerre, travailTerre, travauxTerre } from './terrassement';
@@ -817,8 +817,8 @@ export function raisonBlocage(m: Monde, t: Travail, sauf?: string): string | nul
   if (t.cle[0] === 'd') return blocageDuLot(m, t, sauf);
   if (t.cle[0] === 'u') return raisonCuisine(m, t.cle.slice(2));
   if (t.genre === 'conserver') return refusConserver(m, t.cle.slice(2));
-  // N'y sont que les arbres qui ont soif et de l'eau à portée.
-  if (arroseDesArbres(t.cle)) return null;
+  // N'y sont que les arbres qui ont soif et de l'eau à portée ; reste à savoir si celui-ci peut y aller.
+  if (arroseDesArbres(t.cle)) return blocageArbres(m, t, sauf);
   if (t.genre === 'arroser') return refusArroser(m, m.sim.parcelles.find((x) => x.id === t.cle.slice(2))!);
   if (t.cle[0] === 'h' && m.sim.attelage?.ouvrage?.quoi === 'charrette' && !m.sim.personnes.some((p) => p.statut !== 'libre' && (sauf === undefined || p.id === sauf) && p.metiers.charron !== undefined)) return 'Il faut un charron pour cette charrette.';
   if (t.cle[0] === 'h' || t.cle[0] === 'z') return null;

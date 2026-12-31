@@ -6,6 +6,7 @@ import { parIdentifiant } from '../modele/index-spatial';
 import type { Vec } from '../rendu/contrat';
 import type { Motif } from './chemin';
 import type { JeuneEau, Personne } from './contrat';
+import { direFerme, horsDAtteinte } from './atteindre';
 import { EAU } from './donnees/eau';
 import { type PointDEau, pointDEau } from './eau';
 import { entameDe } from './entames';
@@ -101,8 +102,26 @@ export const arbresAssoiffes = (m: Monde): readonly ExterieurPose[] => {
     });
   });
 };
-/** Pourquoi on ne peut pas arroser cet arbre, en une phrase ; null : on le peut. Undefined : la question ne se pose pas (arbre du pays, d'avant, tombé, ou sans cultures ni météo). */
-export function refusArroserArbre(m: Monde, id: string): string | null | undefined {
+// ───────────── Peut-on y aller ? ─────────────
+
+/** De quelle distance on verse (m) : le pied tient déjà la place de l'adulte. */
+const PORTEE = 1.3;
+/** Pourquoi cette personne n'ira pas jusqu'à cet arbre ; null : elle y va. Chaque arbre est son propre lieu : un arbre enfermé n'empêche pas d'arroser les autres. */
+const arbreFerme = (m: Monde, e: Vec, p: Personne): ReturnType<typeof horsDAtteinte> => horsDAtteinte(m, { x: e.x, y: e.y, portee: PORTEE }, p);
+/** L'eau de cet arbre que cette personne peut rejoindre, la plus proche de lui. */
+function eauPour(m: Monde, e: ExterieurPose, p: Personne): PointDEau | null {
+  const q = eauDe(m, e);
+  return !q || !horsDAtteinte(m, q, p) ? q : pointDEau(m, e, EAU.loin, (x) => !oublie(m, cleEau(x)) && !horsDAtteinte(m, x, p));
+}
+const peutArroser = (m: Monde, e: ExterieurPose, p: Personne): boolean => !arbreFerme(m, e, p) && eauPour(m, e, p) !== null;
+/** Le travail de tous a-t-il au moins un arbre pour cette personne ? */
+export const unArbrePour = (m: Monde, p: Personne): boolean => arbresAssoiffes(m).some((e) => peutArroser(m, e, p));
+
+/** Les assoiffés que le personnage du joueur pourrait arroser lui-même. */
+export const arbresAccessibles = (m: Monde): readonly ExterieurPose[] => { const p = m.sim.personnes.find((x) => x.statut === 'joueur'); return p ? arbresAssoiffes(m).filter((e) => peutArroser(m, e, p)) : []; };
+
+/** Pourquoi on ne peut pas arroser cet arbre, en une phrase ; null : on le peut. Undefined : la question ne se pose pas (arbre du pays, d'avant, tombé, ou sans cultures ni météo). `p` : s'il est à la portée de cette personne. */
+export function refusArroserArbre(m: Monde, id: string, p?: Personne): string | null | undefined {
   const e = parIdentifiant(m.etat.exterieurs).get(id);
   const plante = planteLe(m.etat, id);
   if (!e || plante === undefined || !m.sim.cuisine || !m.sim.meteo || entameDe(m.sim, { exterieurId: id })) return undefined;
@@ -110,7 +129,13 @@ export function refusArroserArbre(m: Monde, id: string): string | null | undefin
   if (!c) return 'Il est adulte : il n’a plus besoin d’eau.';
   if (m.climat.saison === CROISSANCE.repos) return 'L’hiver, il dort : il n’a pas besoin d’eau.';
   if (!c.soif) return 'La terre est encore humide : il n’a pas besoin d’eau.';
-  if (eauDe(m, e)) return oublie(m, cleArbre(id)) ? 'Cet arbre est hors d’atteinte : ouvre un passage jusqu’à lui.' : null;
+  if (eauDe(m, e)) {
+    if (oublie(m, cleArbre(id))) return 'Cet arbre est hors d’atteinte : ouvre un passage jusqu’à lui.';
+    const ferme = p && arbreFerme(m, e, p);
+    if (ferme) return direFerme({ nom: 'cet arbre' }, ferme);
+    const sec = p && !eauPour(m, e, p) && horsDAtteinte(m, eauDe(m, e)!, p);
+    return sec ? direFerme({ nom: 'l’eau', feminin: true }, sec) : null;
+  }
   return pointDEau(m, e) ? 'L’eau est hors d’atteinte : ouvre un passage jusqu’à elle.' : `L’eau est trop loin pour l’arroser : bâtis un puits à moins de ${EAU.loin} m de lui.`;
 }
 /** Les assoiffés tout près de l'arbre demandé : ce qui reste du seau est pour eux. */
@@ -124,10 +149,20 @@ export function arrosageDUnArbre(m: Monde, cle: string): Travail | null {
   const e = refusArroserArbre(m, id) === null ? parIdentifiant(m.etat.exterieurs).get(id) : m.sim.personnes.some((p) => p.activite.cle === cle && (p.activite.reste ?? 0) > RIEN) ? voisinsDe(m, id)[0] : undefined;
   return e ? { cle, genre: 'arroser', priorite: 3, x: e.x, y: e.y, portee: PORTEE, heures: 0, fait: 0, ensemble: 1 } : null;
 }
-/** Un seul travail, quel que soit leur nombre ; null : aucun n'a soif. */
+/** Pourquoi cette personne ne peut pas s'y mettre, en une phrase ; null : elle y va. */
+export function blocageArbres(m: Monde, t: Pick<Travail, 'cle'>, qui?: string): string | null {
+  const p = qui === undefined ? undefined : m.sim.personnes.find((x) => x.id === qui);
+  if (!p) return null;
+  const id = arbreDeLaCle(t.cle);
+  if (id === undefined) return unArbrePour(m, p) ? null : 'Aucun arbre assoiffé ne se rejoint à pied : ouvre un passage.';
+  // Déjà arrosé, il en est à ses voisins.
+  return refusArroserArbre(m, id) === null ? (refusArroserArbre(m, id, p) ?? null) : null;
+}
+/** Un seul travail, quel que soit leur nombre ; null : aucun n'a soif, ou aucun de ses gens ne peut en rejoindre un. */
 export function arrosageDesArbres(m: Monde): Travail | null {
   const l = arbresAssoiffes(m);
-  const e = l[0];
+  const gens = l.length ? m.sim.personnes.filter((p) => p.statut === 'solde') : [];
+  const e = l.find((x) => gens.some((p) => peutArroser(m, x, p)));
   if (!e) return null;
   const { arbresParPersonne, personnes } = CROISSANCE.soif;
   // Sans durée : la soif d'autres arbres s'y ajoute en route, une part faite ne voudrait rien dire.
@@ -144,8 +179,6 @@ export function jeunesNommes(m: Pick<Monde, 'etat' | 'sim'>, cle?: string): stri
 
 // ───────────── Arroser ─────────────
 
-/** De quelle distance on verse (m) : le pied tient déjà la place de l'adulte. */
-const PORTEE = 1.3;
 type Rejoindre = (p: Personne, but: Vec & { portee: number }) => { ou: 'la' | 'route' | 'impossible'; p: Personne; motif?: Motif };
 /**
  * Une minute à arroser les arbres. `activite.vers` : l'arbre qu'il a choisi, le plus proche de lui que personne d'autre n'a pris ;
@@ -160,10 +193,16 @@ export function arroserLesArbres(m: Monde, p: Personne, force: number, rejoindre
   let e = l.find((x) => x.id === vers);
   if (!e) {
     const pris = new Set(m.sim.personnes.flatMap((q) => (q.id !== p.id && arroseDesArbres(q.activite.cle) && q.activite.vers !== undefined ? [q.activite.vers] : [])));
-    let d = Infinity;
-    for (const x of l) {
-      const k = x !== voulu && pris.has(x.id) ? Infinity : Math.hypot(x.x - p.x, x.y - p.y);
-      if (k < d) [e, d] = [x, k];
+    const plein = (p.activite.reste ?? 0) > RIEN;
+    // Du plus proche au plus loin, le premier où il peut aller, et son eau avec s'il doit la chercher.
+    for (const non = new Set<ExterieurPose>(); ; non.add(e)) {
+      e = undefined;
+      let d = Infinity;
+      for (const x of l) {
+        const k = non.has(x) || (x !== voulu && pris.has(x.id)) ? Infinity : Math.hypot(x.x - p.x, x.y - p.y);
+        if (k < d) [e, d] = [x, k];
+      }
+      if (!e || e === voulu || (plein ? !arbreFerme(m, e, p) : peutArroser(m, e, p))) break;
     }
     if (!e) return null;
     p = { ...p, chemin: [] };
@@ -176,7 +215,7 @@ export function arroserLesArbres(m: Monde, p: Personne, force: number, rejoindre
   }
   const a = { ...sansArbre, vers: e.id };
   const seau = a.reste ?? 0;
-  const eau = seau <= RIEN ? eauDe(m, e)! : null;
+  const eau = seau <= RIEN ? (eauPour(m, e, p) ?? eauDe(m, e)!) : null;
   const r = rejoindre({ ...p, activite: a }, eau ?? { x: e.x, y: e.y, portee: PORTEE });
   if (r.ou === 'impossible') {
     condamner(eau ? cleEau(eau) : cleArbre(e.id), r.motif);

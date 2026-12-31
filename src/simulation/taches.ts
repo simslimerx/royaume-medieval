@@ -236,7 +236,7 @@ function traduire(m: Monde, p: Personne, d: Demande): Omit<Ordre, 'id' | 'donneP
       return raison ? { raison } : { genre: 'travailler', cle: `w:${d.parcelleId}` };
     }
     case 'arroser_arbre': {
-      const raison = refusArroserArbre(m, d.exterieurId);
+      const raison = refusArroserArbre(m, d.exterieurId, p);
       return raison === null ? { genre: 'travailler', cle: cleArbre(d.exterieurId) } : { raison: raison ?? 'Cet arbre n’a pas besoin de toi pour boire.' };
     }
     case 'ranger': return tasARanger(m, p) ? { genre: 'travailler', cle: TOUT_RANGER } : { raison: 'Il n’y a rien à ranger, ou plus de place : pose une réserve de plus.' };

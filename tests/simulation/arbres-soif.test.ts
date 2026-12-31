@@ -265,23 +265,47 @@ describe('hors d’atteinte à pied', () => {
       expect(autre.seaux).toBeLessThanOrEqual(Math.ceil(autre.arroses / S0.arbresParSeau) + S0.personnes);
     }
   });
-  it('douze arbres enfermés : pas un seau rempli pour rien', { timeout: 60_000 }, () => {
-    const e = verger(12, { gens: 1 });
+  const chez = (e: EtatJeu, dx: number): EtatJeu => { const a = e.exterieurs.find((x) => x.id === 'a0')!; return { ...e, simulation: { ...e.simulation!, personnes: e.simulation!.personnes.map((p, i) => ({ ...p, x: a.x + dx + i, y: a.y + 0.5 })) } }; };
+  it('douze arbres enfermés : pas une minute perdue, pas un seau rempli', { timeout: 60_000 }, () => {
+    const e = chez(verger(12, { gens: 1 }), -8);
     const a = e.exterieurs.find((x) => x.id === 'a0')!;
-    const r = jour(clore(e, a.x - 3, a.y - 3, a.x + 15, a.y + 11));
-    if (process.env['MESURE']) console.log(`MESURE arbres clos : ${JSON.stringify(r)}`);
-    expect(r).toMatchObject({ seaux: 0, arroses: 0 });
-    expect(r.minutes).toBeLessThan(24 * 12);
+    const clos = (x: EtatJeu): EtatJeu => clore(x, a.x - 3, a.y - 3, a.x + 15, a.y + 11);
+    const r = jour(clos(e));
+    // Enfermé avec eux, il ne le sait qu'en essayant : au plus quelques minutes par heure.
+    const dedans = jour(clos(chez(e, 2)));
+    if (process.env['MESURE']) console.log(`MESURE arbres clos : ${JSON.stringify(r)}, enfermé avec eux ${JSON.stringify(dedans)}`);
+    expect(r).toEqual({ minutes: 0, seaux: 0, arroses: 0 });
+    expect(dedans).toMatchObject({ seaux: 0, arroses: 0 });
+    expect(dedans.minutes).toBeLessThan(60);
   });
-  it('sur ordre : il renonce, dit pourquoi, et la ligne se grise', () => {
-    const e = verger(2);
+  it('un seul arbre enfermé, le premier de tous : les autres s’arrosent quand même', { timeout: 60_000 }, () => {
+    const e = chez(verger(6, { gens: 1 }), -8);
     const a = e.exterieurs.find((x) => x.id === 'a0')!;
-    const demander = (x: EtatJeu) => S.avancer(ok(S.ordonner(x, S.ID_JOUEUR, { genre: 'arroser_arbre', exterieurId: 'a0' })).etat, 0.5);
+    const r = vivre(clore(e, a.x - 1.9, a.y - 1.9, a.x + 1.9, a.y + 1.9), 14);
+    expect(eau(r.e, 'a0')!.mouille).toBe(JOUR * 1440);
+    expect(boivent(r.e)).toBe(5);
+  });
+  it('sur ordre : refusé d’avance avec sa raison et son remède, et ouvert dès qu’on ouvre', () => {
+    const e = chez(verger(2), -8);
+    const a = e.exterieurs.find((x) => x.id === 'a0')!;
     const raison = (x: EtatJeu): string => { const r = S.ordonner(x, S.ID_JOUEUR, { genre: 'arroser_arbre', exterieurId: 'a0' }); return r.ok ? '' : r.raison; };
-    const [eauClose, arbreClos] = [sansRive(() => demander(puitsClos(e))), demander(clore(e, a.x - 3, a.y - 3, a.x + 11, a.y + 5))];
-    for (const x of [eauClose, arbreClos]) { expect(x.simulation!.personnes[0]!.ordres).toHaveLength(0); expect(x.simulation!.personnes[0]!.refus?.phrase).toBeTruthy(); }
-    expect(sansRive(() => raison(eauClose))).toMatch(/L’eau est hors d’atteinte/);
-    expect(raison(arbreClos)).toMatch(/Cet arbre est hors d’atteinte/);
+    const arbreClos = clore(e, a.x - 3, a.y - 3, a.x + 11, a.y + 5);
+    expect(raison(e)).toBe('');
+    expect(sansRive(() => raison(puitsClos(chez(e, 8))))).toBe('L’eau est enfermée : pose un portail dans la clôture.');
+    expect(raison(arbreClos)).toBe('Cet arbre est enfermé : pose un portail dans la clôture.');
+    expect(S.ordreDArroser(arbreClos, 'a0')!.soif).toBe(false);
+    // On n'invite pas le joueur à arroser ce qu'il ne peut pas rejoindre.
+    expect(S.alertes(arbreClos).some((x) => x.id === 'arbres_soif')).toBe(false);
+    const { traces: _traces, ...reste } = arbreClos;
+    expect(raison({ ...reste, traces: e.traces })).toBe('');
+  });
+  it('fermé en route, l’ordre s’arrête et dit pourquoi', () => {
+    const e = chez(verger(2), -8);
+    const a = e.exterieurs.find((x) => x.id === 'a0')!;
+    const parti = S.avancer(ok(S.ordonner(e, S.ID_JOUEUR, { genre: 'arroser_arbre', exterieurId: 'a0' })).etat, 0.1);
+    const x = S.avancer(clore(parti, a.x - 3, a.y - 3, a.x + 11, a.y + 5), 4);
+    expect(x.simulation!.personnes[0]!.ordres).toHaveLength(0);
+    expect(x.simulation!.personnes[0]!.refus?.phrase).toBeTruthy();
   });
 });
 

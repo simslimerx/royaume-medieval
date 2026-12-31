@@ -41,7 +41,7 @@ export const jeunesArbres = sure('jeunesArbres', () => (etat: EtatJeu): readonly
 /** « Arroser » dans le petit menu d'un arbre : la clé de l'ordre. Null : la ligne n'a pas lieu d'être (arbre du pays, d'avant, ou tombé). */
 export const ordreDArroser = sure('ordreDArroser', () => (etat: EtatJeu, id: string): { cle: string; soif: boolean } | null => {
   const m = lire(etat);
-  const refus = m ? refusArroserArbre(m, id) : undefined;
+  const refus = m ? refusArroserArbre(m, id, m.sim.personnes.find((p) => p.statut === 'joueur')) : undefined;
   return refus === undefined ? null : { cle: cleArbre(id), soif: refus === null };
 }, (): null => null);
 /** Un arbre planté là prendra un jour le vent d'un moulin qui tourne aujourd'hui : à dire avant de le planter. */
