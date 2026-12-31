@@ -1,3 +1,4 @@
+import { ficheExterieur } from '../../donnees/exterieur';
 import { ficheTas } from './tas';
 import { effetsCiel } from './ciel';
 import { type GenreMur, type ResultatDetaille, basculerBattant, battantDe, boiteTerrain, changerTexte, contourCible, contourMaison, batiDe, contourMur, contourNature, debroussailler, lieuxDecouverts, maisonDe, maisonDePancarte, memeCible, memeTouche, mursSous, natureSous, pancartesDe, pieceSous, poseMonde, barrerPorte, debarrerPorte, deplacerMeuble, poserMeuble, supprimerExterieur, supprimerMaison, supprimerMeuble, casesPinceauSol, pontSous, poigneesMurs, portailSous, quoiSous, segmentsMur, versMonde } from '../../modele';
@@ -96,10 +97,12 @@ export interface Ecriture {
   retenu: EtatJeu | null;
 }
 
+/** Une plante n'attend pas six heures : elle s'en va tout de suite, et ne rend rien. */
+const PLANTES: ReadonlySet<string> = new Set(['arbre', 'vegetation', 'fleurs']);
 /** Une chose déjà bâtie vient-elle de disparaître du plan ? */
 function ote(avant: EtatJeu, apres: EtatJeu): boolean {
   const parti = (a: readonly { id: string }[], b: readonly { id: string }[]): string[] => (a === b ? [] : a.filter((x) => !b.some((y) => y.id === x.id)).map((x) => x.id));
-  return parti(avant.maisons, apres.maisons).some((id) => estCouverte(avant, avant.maisons.find((m) => m.id === id)!)) || [...parti(avant.meubles, apres.meubles), ...parti(avant.exterieurs, apres.exterieurs)].some((id) => estFait(avant, id));
+  return parti(avant.maisons, apres.maisons).some((id) => estCouverte(avant, avant.maisons.find((m) => m.id === id)!)) || [...parti(avant.meubles, apres.meubles), ...parti(avant.exterieurs, apres.exterieurs).filter((id) => !PLANTES.has(ficheExterieur(avant.exterieurs.find((e) => e.id === id)!.type)?.categorie ?? ''))].some((id) => estFait(avant, id));
 }
 
 /** Le doigt à moins de 40 px du bord de la zone libre fait défiler la carte. */
@@ -121,6 +124,9 @@ const ROCHE = 'Rien que de la roche ici. Tiens le doigt sur une galerie.';
  * Le chef de l'interface, sans aucun élément de page : reçoit les gestes, les confie à l'outil en cours,
  * et dit au moteur quoi afficher. Les barres et tiroirs lisent son état et appellent ses commandes.
  */
+/** Annuler ou Refaire, trop tard pour rendre l'ouvrage tel quel. */
+const A_REBATIR = 'Ce n’est plus là : touche Bâtir pour le remettre.';
+
 export class Session implements EcouteurGestes {
   outil: NomOutil = 'regarder';
   /** Le tiroir de Construire, et l'ouvrage en cours. */
@@ -890,10 +896,17 @@ export class Session implements EcouteurGestes {
     }
     if (enChaine(this.main) && this.trace.annuler()) return void this.version++;
     if (this.pont?.effacer()) return void this.version++;
+    // Rien avant : au clavier comme au bouton, qui est gris, il ne se passe rien. Le tracé rendu reste.
+    if (!this.partie.peutAnnuler) return;
+    const du = this.partie.annuleAPayer;
+    if (du) this.construire.rebatir(du);
     const avant = this.partie.etat;
     this.partie.annuler();
     // Ce qui reviendrait est maintenant chez une famille : on ne le remet pas.
-    if (!this.permis(avant, this.partie.etat)) this.partie.refaire();
+    if (!this.permis(avant, this.partie.etat)) return du ? this.construire.renoncer() : this.partie.refaire();
+    if (!du) return this.construire.rebati();
+    this.construire.aRebatir = this.partie.prixDuRendu() ?? du;
+    this.avis(A_REBATIR, 'info', true);
   }
   /** Chez une famille, on ne bâtit ni ne change rien. Faux : c'est refusé, et c'est dit. */
   permis(avant: EtatJeu, apres: EtatJeu): boolean {
@@ -909,10 +922,15 @@ export class Session implements EcouteurGestes {
     this.nouvelleAction();
     if (enChaine(this.main) && this.trace.refaire()) return void this.version++;
     if (!this.peutRefaire) return;
-    if (this.partie.refaitUnTrace) this.construire.reprendre();
+    const du = this.partie.refaitAPayer;
+    if (du) this.construire.rebatir(du);
+    else if (this.partie.refaitUnTrace) this.construire.reprendre();
     const avant = this.partie.etat;
     this.partie.refaire();
-    if (!this.permis(avant, this.partie.etat)) this.partie.annuler();
+    if (!this.permis(avant, this.partie.etat)) return du ? this.construire.renoncer() : this.partie.annuler();
+    if (!du) return this.construire.rebati();
+    this.construire.aRebatir = this.partie.prixDuRendu() ?? du;
+    this.avis(A_REBATIR, 'info', true);
   }
 
   private dejaDit = '';
@@ -1597,6 +1615,7 @@ export class Session implements EcouteurGestes {
   /** Fait avancer le temps, les animations et le défilement au bord. */
   avancer(dt: number): void {
     this.partie.avancer(dt);
+    this.construire.suivrePrix();
     // En marchant, on découvre : la brume se lève sans aucune commande.
     this.guetter();
     this.promeneur.suivre(dt);

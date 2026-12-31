@@ -3,7 +3,7 @@ import type { PlanTout } from '../../../modele';
 import { type Trouvable, aChercher, chercher } from '../chercher';
 import { indiquerSuite } from '../defilement';
 import { bouton, boutonIcone, h, presser } from '../dom';
-import { glisserDeCote, mouvementReduit, tournerLesPages } from '../glissement';
+import { glisserDeCote, mouvementReduit, arriver, tournerLesPages } from '../glissement';
 import { icone } from '../icones';
 import { peindreOuNeutre } from '../incidents';
 import { derniereCulture } from '../lectures';
@@ -243,7 +243,7 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
     grille.scrollLeft = montree === section.id && etagere ? etagere.scrollLeft : (defils.get(section.id) ?? 0);
     montree = section.id;
     // Venue du côté : elle arrive de là.
-    if (arrive && !mouvementReduit()) place.firstElementChild?.animate([{ transform: `translateX(${arrive * 60}px)`, opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 170, easing: 'ease-out' });
+    if (arrive) arriver(place.firstElementChild, arrive, 170, true);
     arrive = 0;
   }
   let arrive: -1 | 0 | 1 = 0;
@@ -255,7 +255,7 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
     permis: () => !s.cherche && !k.liste, voisin: (sens) => voisine(sens) !== undefined, suivre: pousser,
     revenir(dx) {
       pousser(0);
-      if (!mouvementReduit()) place.firstElementChild?.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 140, easing: 'ease-out' });
+      arriver(place.firstElementChild, dx, 140);
     },
     tourner(sens) {
       pousser(0);
