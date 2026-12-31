@@ -812,7 +812,7 @@ function versSaPlace(b: Pose3, la: Vec, minutes: number): Pose3 {
   return { x: b.x + u(angle).x * pas, y: b.y + u(angle).y * pas, angle };
 }
 /** Une cour encombrée : trois choses ou plus autour de là, tas à terre et objets posés. Un tas seul, un puits seul n'en font pas une. */
-function encombre(m: Monde, p: Vec): boolean {
+export function encombre(m: Monde, p: Vec): boolean {
   const r = PLACE.cour;
   let n = tasPres(m, p, r).length;
   if (n < PLACE.choses) for (const e of objetsAutour(m.etat, { x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r })) if (ficheExterieur(e.type)?.categorie !== 'arbre' && Math.hypot(e.x - p.x, e.y - p.y) < r + rayonGenant(e) && estFait(m.etat, e.id)) n++;
@@ -829,24 +829,43 @@ function surLaLigne(l: readonly Vec[], d: number): Vec {
   }
   return l[l.length - 1]!;
 }
-/** Ce qu'il lui reste à parcourir avant l'entrée de l'endroit encombré où il va, aussi loin que ce soit (décision du créateur : toujours hors de la cour) ; Infinity : rien ne l'empêche de suivre jusqu'au bout. */
-function jusquALArret(m: Monde, p: Personne, b: Bete, c: Charrette | undefined): number {
-  const l: Vec[] = [b, p, ...p.chemin];
-  const bout = longueurChemin(b, l.slice(1)) - TRAIN.menee[b.espece];
+/**
+ * Ce qu'il lui reste à parcourir sur `suite`, avant l'entrée de l'endroit encombré où il va, aussi loin que ce soit (décision du créateur : toujours hors de la cour) ;
+ * Infinity : rien ne l'empêche de suivre jusqu'au bout. Une petite place libre au milieu d'une cour ne compte pas : il faut `PLACE.large` sans rien d'encombré, ou tout depuis elle.
+ */
+function jusquALArret(m: Monde, suite: readonly Vec[], b: Bete, c: Charrette | undefined): number {
+  const l: Vec[] = [b, ...suite];
+  const bout = longueurChemin(b, suite) - TRAIN.menee[b.espece];
+  if (bout <= 0) return Infinity;
   const recul = TRAIN.pivot + TRAIN.brancards[b.espece];
   const sur = (d: number): Vec => { if (!c || d >= 0) return surLaLigne(l, Math.max(0, d)); const k = 1 + d / recul; return { x: c.x + (b.x - c.x) * k, y: c.y + (b.y - c.y) * k }; };
-  const libre = (d: number): boolean => attendLa(m, sur(d), b.id) && (!c || !tasSous(m, sur(d - recul), PLACE.caisse));
-  if (bout <= 0 || libre(bout)) return Infinity;
-  for (let d = Math.floor(bout / PLACE.pas) * PLACE.pas; d > 1e-6; d -= PLACE.pas) if (libre(d)) return d;
-  // Plus rien de libre devant : elle est à l'entrée, ou déjà dedans, et elle suit alors pour en sortir.
-  return attendLa(m, b, b.id) ? 0 : Infinity;
+  const libre = (d: number): boolean => placeDeBete(m, sur(d), b.id) && (!c || !tasSous(m, sur(d - recul), PLACE.caisse));
+  let [fin, bord] = [-1, -1];
+  for (let d = bout; ; d = d === bout ? Math.floor((bout - 1e-6) / PLACE.pas) * PLACE.pas : d - PLACE.pas) {
+    const ici = Math.max(0, d);
+    if (encombre(m, sur(ici))) fin = bord = -1;
+    else {
+      if (bord < 0) bord = ici;
+      if (fin < 0 && libre(ici)) fin = ici;
+      if (fin >= 0 && (ici < 1e-6 || bord - ici >= PLACE.large)) return fin === bout ? Infinity : fin;
+    }
+    // Plus rien de libre devant ni sous elle : elle est déjà dedans, et elle suit pour en sortir.
+    if (ici < 1e-6) return Infinity;
+  }
 }
 /** Ce qu'il fera à pied à un bout de ce trajet, la bête restée à l'entrée (m) : `de` le bout, puis la ligne qui en part. */
 function aPiedDepuis(m: Monde, de: Vec, l: readonly Vec[]): number {
   const ligne = [de, ...l];
   const total_ = longueurChemin(de, l);
-  for (let d = PLACE.longe; d < total_; d += 2 * PLACE.pas) if (attendLa(m, surLaLigne(ligne, d), '')) return d > PLACE.detendue ? d - PLACE.longe : 0;
-  return 0;
+  let [debut, bord] = [-1, -1];
+  for (let d = PLACE.longe; d < total_; d += 2 * PLACE.pas) {
+    const q = surLaLigne(ligne, d);
+    if (encombre(m, q)) { debut = bord = -1; continue; }
+    if (bord < 0) bord = d;
+    if (debut < 0 && placeDeBete(m, q)) debut = d;
+    if (debut >= 0 && d - bord >= PLACE.large) break;
+  }
+  return debut > PLACE.detendue ? debut - PLACE.longe : 0;
 }
 /**
  * `suivreMeneur`, et où elle s'arrête (décision du créateur) : pas de sol libre là où il va, elle attend à l'entrée, sur le dernier de son trajet, et il finit à pied. Elle ne
@@ -881,21 +900,37 @@ function decider(m: Monde, depuis: Personne, b: Bete, c: Charrette | undefined):
   decisions.set(depuis, { de, d });
   return d;
 }
+/** Ce trajet passe-t-il tout près d'elle dans ses `d` premiers mètres ? */
+function repasse(b: Vec, de: Vec, l: readonly Vec[], d: number): boolean {
+  for (const q of l) {
+    const n = Math.hypot(q.x - de.x, q.y - de.y);
+    const t = n > 0 ? Math.max(0, Math.min(1, d / n, ((b.x - de.x) * (q.x - de.x) + (b.y - de.y) * (q.y - de.y)) / (n * n))) : 0;
+    if (Math.hypot(de.x + (q.x - de.x) * t - b.x, de.y + (q.y - de.y) * t - b.y) < PLACE.cote) return true;
+    if ((d -= n) <= 0) return false;
+    de = q;
+  }
+  return false;
+}
 function decision(m: Monde, depuis: Personne, b: Bete, c: Charrette | undefined): Decision {
   const loin = Math.hypot(depuis.x - b.x, depuis.y - b.y);
   if (!depuis.chemin.length) return loin > PLACE.detendue || attendLa(m, b, b.id) ? { attend: true, jusque: 0 } : { jusque: Infinity };
   const fin = depuis.chemin[depuis.chemin.length - 1]!;
   // Restée un peu avant : elle attend s'il revient la prendre.
   if (loin > PLACE.detendue && Math.hypot(fin.x - b.x, fin.y - b.y) < 1.7) return { attend: true, jusque: 0 };
+  // Il fait demi-tour et repasse à côté d'elle : elle l'attend sur place, sans un pas dans la cour d'où il sort.
+  if (encombre(m, depuis) && repasse(b, depuis, depuis.chemin, 2 * loin + PLACE.longe)) return { attend: true, jusque: 0 };
   // Une clôture, un mur ou l'eau entre eux : elle ne coupe pas, elle passe où il est passé.
   if (!toutDroit(m, b, depuis)) {
     const t = chercherChemin(grille(m), b, { x: depuis.x, y: depuis.y, portee: 0.8 }, () => true, 0, { gues: true }, 3000);
     // Le plus loin qu'elle voit de ce chemin : visant le premier point, sous ses pieds, elle tournerait autour.
     const loins = (t.points ?? []).filter((q) => Math.hypot(q.x - b.x, q.y - b.y) > 0.15);
     const par = [...loins].reverse().find((q) => toutDroit(m, b, q)) ?? loins[0];
-    return par ? { par, jusque: Infinity } : { attend: true, jusque: 0 };
+    if (!par) return { attend: true, jusque: 0 };
+    // Là aussi, elle s'arrête à l'entrée de la cour.
+    const d = jusquALArret(m, [...loins.slice(loins.indexOf(par)), depuis, ...depuis.chemin], b, c);
+    return d <= PLACE.pas ? { attend: true, jusque: 0 } : { par: surLaLigne([b, par], Math.min(d, Math.hypot(par.x - b.x, par.y - b.y))), jusque: Infinity };
   }
-  const jusque = jusquALArret(m, depuis, b, c);
+  const jusque = jusquALArret(m, [depuis, ...depuis.chemin], b, c);
   return jusque <= PLACE.pas ? { attend: true, jusque: 0 } : { jusque };
 }
 /** Restée un peu avant, elle attend qu'il revienne : il va la reprendre avant de repartir, sans quoi elle le rejoindrait à travers une clôture. Où elle est ; null : il la tient. */

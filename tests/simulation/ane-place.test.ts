@@ -4,7 +4,7 @@ import { avecSim, batiTout, batirPiece, donner, engager } from '../../src/jeu/ba
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
-import { detacher, placeDeBete, rangerLesBetes } from '../../src/simulation/attelage';
+import { detacher, encombre, placeDeBete, rangerLesBetes } from '../../src/simulation/attelage';
 import { chercherChemin } from '../../src/simulation/chemin';
 import { rejoindre } from '../../src/simulation/gens';
 import { avecPortails } from '../../src/modele/portails';
@@ -149,6 +149,34 @@ describe('l’âne et les tas', () => {
     };
     expect(plusLoin(seul, 12)).toBeLessThan(PLACE.detendue);
     expect(plusLoin(cour, 30)).toBeGreaterThan(3);
+  });
+  it('une cour serrée où tout se range : pas une minute dedans, même s’il y a une petite place libre au milieu', () => {
+    for (const graine of [1, 5]) {
+      const d = domaine({ graine });
+      const p = (x: number, y: number): P => ({ x: d.o.x + x, y: d.o.y + y });
+      let e = ok(S.activerAttelage(d.e)).etat;
+      for (let i = 0; i < 12; i++) { const r = M.poserExterieur(e, { type: 'bucher', point: p(3 + (i % 3) * 3, 11 + Math.floor(i / 3) * 2.6) }); if (r.ok) e = r.etat; }
+      for (const [type, x, y] of [['tas_pierres', 12, 12], ['tas_pierres', 12, 16]] as const) { const r = M.poserExterieur(e, { type, point: p(x, y) }); if (r.ok) e = r.etat; }
+      e = batiTout(e);
+      for (let i = 0; i < 12; i++) e = donner(e, 'bois', 60, p(28 + (i % 3) * 5, 14 + (i >> 2) * 6));
+      e = engager(donner(e, 'pain', 400, p(9, 9)), 'transporteur', p(12, 22));
+      const { id } = e.simulation!.attelage!.betes[0]!;
+      e = avecSim(e, { personnes: e.simulation!.personnes.map((q) => (q.vocation === 'transporteur' ? { ...q, confie: { bete: id } } : q)) });
+      let [menes, attend] = [0, 0];
+      for (let i = 0; i < 3 * 1440; i++) {
+        e = S.avancer(e, 1 / 60);
+        const b = e.simulation!.attelage!.betes[0]!;
+        const lui = e.simulation!.personnes.find((q) => q.mene?.bete === id && q.id === b.meneur);
+        if (!lui) continue;
+        menes++;
+        if (Math.hypot(lui.x - b.x, lui.y - b.y) > PLACE.detendue) attend++;
+        // Près des bûchers seulement : au loin, des tas de bois se touchent aussi.
+        if (b.x < p(16, 0).x) expect(encombre(ouvrir(e), b), `pays ${graine}, minute ${i}`).toBe(false);
+      }
+      expect(menes).toBeGreaterThan(500);
+      expect(attend).toBeGreaterThan(100);
+      verifierComptes(e);
+    }
   });
   it('la charrette aussi : menée à un tas, elle s’arrête avant, sans saut', () => {
     const { e: e0, p } = transport(1, false);
