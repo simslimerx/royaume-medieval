@@ -334,3 +334,8 @@
 .cadran { flex: none; }
 /* La fiche du temps s'ouvre juste sous l'heure. */
 .fiche-ciel { top: calc(50px + env(safe-area-inset-top)); }
+
+/* Un bouton qui se tient (`tenir.ts`) : il se remplit le temps de l'appui ; ni menu du navigateur, ni texte choisi sous le doigt. */
+.se-tient { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: manipulation; background-repeat: no-repeat; background-size: 0 100%; }
+.se-tient.tenu { background-image: linear-gradient(color-mix(in srgb, var(--trait) 45%, transparent) 0 0); animation: tenir 480ms linear forwards; }
+@keyframes tenir { from, 25% { background-size: 0 100%; } to { background-size: 100% 100%; } }
