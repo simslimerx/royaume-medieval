@@ -10,7 +10,7 @@ import { type MeubleAVendre, meublesAVendre, meublesDuMarchand } from './mobilie
 import { outilsAVendre, vendreOutils } from './outils';
 import { aFiler, champDans } from './champs';
 import { manqueEnTout } from './chantiers';
-import { ATTENDUES, PRODUITES_ICI, COFFRE, COFFRE_ATTENDU, COFFRE_METAL, COFFRE_RARE, HALTE, MARCHAND } from './donnees/commerce';
+import { APPORTE_AVEC, ATTENDUES, PRODUITES_ICI, COFFRE, COFFRE_ATTENDU, COFFRE_METAL, COFFRE_RARE, HALTE, MARCHAND } from './donnees/commerce';
 import { ID_JOUEUR } from './donnees/depart';
 import { IDS_HABITS } from './donnees/habits';
 import { COUPLE, ELEVAGE, type EspeceElevage } from './donnees/elevage';
@@ -146,7 +146,7 @@ function charger(m: Monde, jour: number): Contenu {
 const offertes = (m: Monde, c: Contenu): Contenu => {
   if (!m.sim.richesse) return c;
   const etat = vue(m);
-  return Object.fromEntries(entrees(c).filter(([r]) => estOffert(etat, `matiere/${r}`).permis));
+  return Object.fromEntries(entrees(c).filter(([r]) => estOffert(etat, APPORTE_AVEC[r] ?? `matiere/${r}`).permis));
 };
 
 // ───────────── Sa journée ─────────────

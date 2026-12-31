@@ -2,7 +2,7 @@ import type { Sol } from '../../carte/contrat';
 
 /** La vie d'un rang de vigne (`treilles.ts`), au mètre. Une campagne va du premier jour de l'hiver au dernier de l'automne. Aucune logique ici. */
 export const VIGNE = {
-  /** Paniers de raisin par mètre et par an, sur une terre ordinaire. Seize mètres font tourner un pressoir une fois. */
+  /** Paniers de raisin par mètre et par an, sur une terre ordinaire. Il en faut dix-huit pour presser chaque année (`metresPourPresser`). */
   paniers: 1,
   /** Mètres à planter pour presser chaque année, sur une terre ordinaire : un peu plus que les seize paniers d'une cuvée, car il s'en perd pendant qu'on vendange. Se dit partout où l'on plante. */
   metresPourPresser: 18,

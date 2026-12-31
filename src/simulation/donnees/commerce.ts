@@ -58,9 +58,12 @@ export const COFFRE_METAL: readonly (readonly [IdRessource, number])[] = [['outi
 /**
  * Ce que personne ne fait au pays, en plus de ses `sortes` choses : une fois par saison chacun, l'un à son premier passage, l'autre au second.
  * Fours allumés seulement (`activerFours`) ; et, avec les trente niveaux, seulement à qui peut s'en servir (bois précieux : dès le niveau 16, deux avant que l'écrin à gemmes se montre). Le
- * bois précieux fait l'écrin et les beaux meubles ; le cuir, les soufflets du four de fondeur et du grand four.
+ * bois précieux fait l'écrin et les beaux meubles ; le cuir, les soufflets du four de fondeur et du grand four. La chaux, dès le niveau du four de verrier : un pays sur trois
+ * n'a pas de calcaire, et ne pourrait pas en bâtir un seul ; il y en a pour deux fours.
  */
-export const COFFRE_RARE: readonly (readonly [IdRessource, number])[] = [['bois_precieux', 6], ['cuir', 4]];
+export const COFFRE_RARE: readonly (readonly [IdRessource, number])[] = [['bois_precieux', 6], ['cuir', 4], ['chaux', 8]];
+/** Ce qu'il n'apporte qu'à qui peut poser cet objet. Les autres suivent `matiere/…` (`NIVEAUX_OBJETS`). */
+export const APPORTE_AVEC: Readonly<Partial<Record<IdRessource, string>>> = { chaux: 'dehors/four_verrier' };
 
 /**
  * Ce dont un métier attend son chapitre (berger, verrier, apiculteur…), et que rien d'autre ne donne. Le marchand en apporte `attendues` sortes à

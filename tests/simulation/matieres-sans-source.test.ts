@@ -99,6 +99,29 @@ describe('tout ce que demande le jeu entier se trouve quelque part', () => {
   });
 });
 
+describe('les productions du chapitre 6, sur un pays où manque un gisement', () => {
+  // Ce que tous les pays ont : une montagne et ses étages (toute mine), de la terre humide, des champs, des bêtes, le marchand. Ce que certains n'ont pas : le calcaire, le marbre, le grès, et une rive.
+  const PARTOUT = new Set<IdRessource>([
+    ...ids(GLANAGE).filter((r) => r !== 'sable' && r !== 'sel'), ...Object.values(TOUTES_CULTURES).flatMap((c) => ids(c.recolte)), ...Object.values(FICHES_GIBIER).flatMap((f) => ids(f.donne)), ...FILONS_MINE.map((f) => f.ressource),
+    ...[...COFFRE, ...COFFRE_METAL, ...COFFRE_RARE, ...COFFRE_ATTENDU].map(([r]) => r), 'planches', 'pierre_taillee', 'lin', 'raisin',
+  ]);
+  /** Se trouve-t-il sans calcaire, sans marbre, sans grès et sans rive ? */
+  const partout = (r: IdRessource, vus: readonly IdRessource[] = []): boolean =>
+    PARTOUT.has(r) || (!vus.includes(r) && [...Object.values(RECETTES_FOUR).filter((x) => x.produit.ressource === r).map((x) => ids(x.materiaux)), ...Object.entries(PIERRES).filter(([x]) => x === r).map(([, x]) => [x.brute])].some((l) => l.every((x) => partout(x, [...vus, r]))));
+  it('bâtir : tout se trouve partout, la chaux chez le marchand s’il n’y a pas de calcaire', () => {
+    const l = [...(['four_verrier', 'pressoir', 'petite_serre', 'grande_serre', 'rang_vigne'] as const).map((x) => [x, R.RECETTES_EXTERIEUR[x]!] as const), ...(['table_couture', 'pupitre_copiste', 'etabli_orfevre', 'metier_tisser', 'metier_tapisserie', 'bibliotheque', 'tapis_noue', 'tapis_haute_laine', 'tapis_apparat'] as const).map((x) => [x, R.RECETTES_MEUBLES[x]!] as const)];
+    expect(l.flatMap(([id, r]) => ids(r.materiaux).filter((x) => !partout(x)).map((x) => `${id} : ${x}`))).toEqual([]);
+    expect(S.ouTrouver({ simulation: { fours: {} } }, 'chaux')).toBe('cuis du calcaire dans une meule à briques, ou attends le marchand : il en apporte une fois par saison');
+  });
+  it('faire : seul le sable manque, là où il n’y a pas de rive ; le marchand y vend le verre', () => {
+    const NEUFS = new Set(['four_verrier', 'pressoir', 'petite_serre', 'grande_serre', 'table_couture', 'pupitre_copiste', 'etabli_orfevre', 'metier_tisser', 'metier_tapisserie']);
+    const l = Object.entries(RECETTES_FOUR).filter(([, r]) => NEUFS.has(r.atelier));
+    expect(l.length).toBeGreaterThan(25);
+    expect(l.flatMap(([id, r]) => ids(r.materiaux).filter((x) => !partout(x)).map((x) => `${id} : ${x}`)).sort()).toEqual(['bouteilles : sable', 'verre : sable']);
+    expect(PARTOUT.has('verre')).toBe(true);
+  });
+});
+
 describe('le marchand les apporte de temps en temps', () => {
   let passages: number[] = [];
   beforeAll(() => { passages = Array.from({ length: 480 }, (_, j) => j).filter((j) => S.prochainPassage(j).dans === 0); });
