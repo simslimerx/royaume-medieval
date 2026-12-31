@@ -12,7 +12,7 @@ import { ANCIEN, GARDE_AU_PLUS } from '../../src/simulation/fours';
 import type { OuvrageEnFile } from '../../src/simulation/fours-etat';
 import { fermer, ouvrir } from '../../src/simulation/monde';
 import { prelever, recetteTenue } from '../../src/simulation/peche';
-import { donner } from './ferme';
+import { batiTout, donner } from './ferme';
 import { avecAccueil, jours, ok } from './joueur';
 import { verifierComptes } from './verifier';
 
@@ -104,7 +104,9 @@ it('au marchand : ce qui est mis de côté ne se propose pas, et ne se vend pas'
   expect(propose(e)).toBe(8);
   const garde = acier({ ...e, exterieurs: [...e.exterieurs, { ...e.exterieurs[0]!, id: 'ailleurs', type: 'four_fondeur', x: g.x + 30, y: g.y + 30 }] }, { fer: 6 });
   expect(propose(garde)).toBe(2);
-  expect(raison(S.echanger(garde, { fer: 3 }, {}))).toMatch(COTE);
+  expect(S.lireCommerce(garde)!.gardes).toEqual(['Ces 6 barres de fer sont mises de côté pour : acier. Pour les vendre, oublie l’ouvrage.']);
+  expect(S.lireCommerce(e)).not.toHaveProperty('gardes');
+  expect(raison(S.echanger(garde, { fer: 3 }, {}))).toMatch(/^Ces 6 barres de fer sont mises de côté pour : acier\./);
   expect(enTout(ok(S.echanger(garde, { fer: 2 }, {})).etat, 'fer')).toBe(6);
 });
 
@@ -191,5 +193,38 @@ describe('le plus ancien finit par être servi', () => {
     const e = acier(p.e, { fer: 4 }, p.ou['four_fondeur']!.id);
     expect(misDeCote({ sim: S.avancer(e, 24 * GARDE_AU_PLUS - 2).simulation! as never }, 'fer')).toBe(4);
     expect(misDeCote({ sim: S.avancer(e, 24 * GARDE_AU_PLUS + 2).simulation! as never }, 'fer')).toBe(0);
+  });
+});
+
+describe('un atelier que personne ne peut rejoindre', () => {
+  /** Une clôture sans portail tout autour du four. */
+  const clore = (e: EtatJeu, c: { x: number; y: number }, r = 2.6): EtatJeu => batiTout(ok(M.creerTraceObjet(e, { type: 'muret_pierre', points: ([[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]] as const).map(([x, y]) => ({ x: c.x + x * r, y: c.y + y * r })) }) as S.ResultatTache).etat);
+  const RAISON = /^Ton four de fondeur est enfermé : pose un portail|^Le four de fondeur est enfermé : pose un portail|four.*enfermé/;
+  it('sa file ne commence rien, rend ce qui était de côté, dit pourquoi ; le passage ouvert, elle repart', () => {
+    const p = paysDAteliers({ metiers: ['fondeur', 'forgeron', 'transporteur'], matieres: { fer: 4, minerai_fer: 24, charbon_bois: 90, bois: 80 } });
+    const four = p.ou['four_fondeur']!;
+    const avant = ok(S.commanderAvecDabord(p.e, { objetId: four.id, recette: 'acier' })).etat;
+    // Commandé, rien encore d'apporté, puis enfermé : la fournée du composant n'a pas commencé.
+    const file = [...avant.simulation!.fours!.file!].filter((o) => o.recette === 'acier' || !avant.simulation!.fours!.fournees.some((f) => f.commande === o.id));
+    const e0: EtatJeu = { ...avant, simulation: { ...avant.simulation!, fours: { ...avant.simulation!.fours!, fournees: [], file: file.some((o) => o.recette === 'fer') ? file : [{ id: 'ouvrage-800', objetId: four.id, recette: 'fer', combien: 1, afin: file[0]!.id }, ...file] } } };
+    expect(misDeCote({ sim: e0.simulation! as never }, 'fer')).toBe(4);
+    const e = S.avancer(clore(e0, four), 5);
+    expect(misDeCote({ sim: e.simulation! as never }, 'fer')).toBe(0);
+    expect(e.simulation!.fours!.fournees.filter((f) => f.objetId === four.id)).toEqual([]);
+    const v = S.lireFours(e)!.fours.find((f) => f.objetId === four.id)!;
+    expect(v.mal).toMatch(RAISON);
+    expect(v.file.length).toBeGreaterThan(0);
+    for (const o of v.file) expect(o).toMatchObject({ attend: 'chemin', phrase: 'Attend : un chemin' });
+    expect(S.alertes(e).filter((a) => a.id.startsWith('four_ferme:')).map((a) => a.phrase)).toEqual([v.mal]);
+    // On n'y commande plus rien, et la raison est la même.
+    expect(raison(S.commanderOuvrage(e, { objetId: four.id, recette: 'fer' }))).toBe(v.mal);
+    expect(raison(S.commanderAvecDabord(e, { objetId: four.id, recette: 'acier' }))).toBe(v.mal);
+    // Les clous, eux, se font avec le fer rendu.
+    const clous = S.avancer(ok(S.commanderOuvrage(e, { objetId: p.ou['enclume']!.id, recette: 'clous' })).etat, 48);
+    expect(clous.simulation!.bilan.fabrique.clous ?? 0).toBeGreaterThan(0);
+    const ouvert = ok(M.supprimerTrace(e, e.traces.at(-1)!.id) as S.ResultatTache).etat;
+    const r = S.avancer(batiTout(ouvert), 24 * 8);
+    expect(r.simulation!.bilan.fabrique.fer ?? 0).toBeGreaterThan(0);
+    verifierComptes(r);
   });
 });

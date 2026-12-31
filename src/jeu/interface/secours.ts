@@ -7,7 +7,8 @@ import { desserrer, serrer } from './compression';
  * plus, on y revient. Rien ici ne lève d'erreur : au pire, il n'y a pas de copie.
  */
 export interface Secours {
-  garder(id: string, etat: EtatJeu): Promise<boolean>;
+  /** `date` : quand cet état a été pris, et non quand il s'écrit. */
+  garder(id: string, etat: EtatJeu, date?: number): Promise<boolean>;
   lire(id: string): Promise<{ etat: EtatJeu; date: number } | null>;
   oublier(id: string): Promise<void>;
 }
@@ -18,9 +19,9 @@ const POIDS_MAX = 400_000;
 export function creerSecours(supports: readonly Support[]): Secours {
   const vrais = supports.filter((s) => s.nom !== 'memoire');
   return {
-    async garder(id, etat) {
+    async garder(id, etat, date = Date.now()) {
       try {
-        const texte = JSON.stringify({ date: Date.now(), partie: await serrer(serialiser(etat)) });
+        const texte = JSON.stringify({ date, partie: await serrer(serialiser(etat)) });
         for (const s of vrais) {
           if (s.nom === 'localStorage' && texte.length > POIDS_MAX) continue;
           try {
@@ -74,7 +75,7 @@ const BATI = ['maisons', 'enceintes', 'meubles', 'exterieurs', 'traces', 'dallag
  * Garde une copie tant que tout va bien : des images se dessinent, et aucune faute depuis le contrôle d'avant. L'état est pris tel qu'il
  * est à cet instant, puis rangé quand la page a un moment. Rend de quoi arrêter.
  */
-export function veiller(sante: () => { images: number; fautes: number }, lire: () => EtatJeu, garder: (etat: EtatJeu) => Promise<void>): () => void {
+export function veiller(sante: () => { images: number; fautes: number }, lire: () => EtatJeu, garder: (etat: EtatJeu, date: number) => Promise<void>): () => void {
   let avant = sante();
   let garde: EtatJeu | null = null;
   let libre = 0;
@@ -88,12 +89,13 @@ export function veiller(sante: () => { images: number; fautes: number }, lire: (
     const du = !garde || Math.abs(heureDe(etat) - heureDe(garde)) >= HEURES || BATI.some((k) => etat[k] !== garde![k]);
     if (sain && du && performance.now() >= libre) {
       garde = etat;
+      const date = Date.now();
       // Jusqu'à la fin de l'écriture, on n'en commence pas d'autre.
       libre = Infinity;
       quandLibre(() => {
         if (fini) return;
         const debut = performance.now();
-        void garder(etat).catch(() => {}).then(() => { libre = performance.now() + (performance.now() - debut) * REPOS; });
+        void garder(etat, date).catch(() => {}).then(() => { libre = performance.now() + (performance.now() - debut) * REPOS; });
       });
     }
     minuteur = setTimeout(controler, sain ? ENSUITE : PREMIER);

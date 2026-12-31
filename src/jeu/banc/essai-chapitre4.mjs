@@ -476,6 +476,8 @@ const scenes = {
       const nus = { ...trois, simulation: { ...trois.simulation, sentiers: { cases: [], jour: [] } } };
       // Combien de points du sol changent, entre la même vue avec et sans sentiers.
       await voir(vide(nus), milieu, 22, null); await o.attendre(1200);
+      // Le jeu en pause, plus rien ne se dessine : le sentier doit paraître quand même.
+      for (let [im, de, n] = [m.image, performance.now(), 0]; performance.now() - de < 3000 && n < 150; n++) { await o.attendre(200); if (m.image !== im) [im, de] = [m.image, performance.now()]; }
       const avant = o.lire();
       await voir(vide(trois), milieu, 22, secours ? 'sentiers-secours' : 'sentiers-trois'); await o.attendre(1500);
       const { n, pire } = o.comparer(avant, o.lire());

@@ -47,6 +47,20 @@ describe('les gens', () => {
     suivre(f, [passant(60)]);
     expect(f.vus).toHaveLength(0);
   });
+  it('quelqu’un paraît ou s’en va, jeu en pause : c’est à montrer tant que l’écran ne l’a pas été, même si des images sont sautées', () => {
+    const f = new Foule(outils);
+    const debout = passant(5, { dessin: { angle: 0, pose: 'debout', phase: 0.1 } });
+    const autre = passant(8, { id: 'autre', dessin: { angle: 0, pose: 'debout', phase: 0.1 } });
+    suivre(f, [debout, autre]);
+    f.anime = false;
+    suivre(f, [debout]);
+    // Le moteur n'a pas dessiné cette image-là : la suivante doit encore le demander.
+    for (let i = 0; i < 5; i++) suivre(f, [debout]);
+    expect(f.anime).toBe(true);
+    f.anime = false;
+    suivre(f, [debout]);
+    expect(f.anime).toBe(false);
+  });
   it('de loin, il garde une taille lisible, et la place à repeindre grandit avec lui', () => {
     const f = new Foule(outils);
     suivre(f, [passant(5)], 40);

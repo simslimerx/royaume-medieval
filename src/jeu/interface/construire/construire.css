@@ -70,6 +70,11 @@
 .varie-k > .vignette { height: 100%; margin: 0; border-radius: 0; }
 .prix-k.prix-k { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 5px; margin: 0; }
 .prix-k > .case-std { min-height: 40px; padding-block: 2px; }
+/* Ce qui manque à un ouvrage, ici et dans Réserves : ce que l'on a, en rouge ; ce qu'il faut, pâle. */
+:is(.prix-k > .manque-std, .ouvrage-std.manque-std) { border-color: var(--manque); }
+:is(.prix-k > .manque-std, .ouvrage-std.manque-std) .compte-std { color: var(--manque); }
+:is(.prix-k > .manque-std, .ouvrage-std.manque-std) .compte-std small { color: var(--encre-douce); }
+:is(.prix-k > .manque-std, .ouvrage-std.manque-std) .jauge-r i { background: var(--manque); }
 .prix-k.serre-k { grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); }
 .serre-k > .case-std > :is(canvas, .icone) { width: 24px; height: 24px; }
 .serre-k > .case-std b { font-size: 13.5px; }
@@ -166,6 +171,8 @@
 .ligne-prix-k i { display: inline-flex; align-items: center; gap: 3px; font-style: normal; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ligne-prix-k i:not(:has(canvas, img)) { white-space: normal; }
 .ligne-prix-k i.manque { color: var(--accent); font-weight: 700; }
+.ligne-prix-k i.manque > b { color: var(--manque); }
+.ligne-prix-k i.manque > small { margin-left: -3px; font-size: inherit; font-weight: 600; color: var(--encre-douce); }
 .ligne-prix-k i.bon { color: #3f6a26; font-weight: 700; }
 :root[data-moment='nuit'] .ligne-prix-k i.bon { color: #a9c67c; }
 .ligne-prix-k .image-res { width: 22px; height: 22px; }

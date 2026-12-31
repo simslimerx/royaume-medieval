@@ -38,8 +38,8 @@ export function materiauxDe(etat: EtatJeu, c: Pick<VueChantier, 'id' | 'materiau
 export const compte = (m: Materiau): string => `${nombre(m.sorte === 'place' ? m.requis : m.apporte)}/${nombre(m.requis)}`;
 /** Pour une case du petit menu : « 29 » et « 40 » ; le nombre seul quand tout est là. */
 export const enCase = (m: Materiau): { la: string; sur?: string } => (m.sorte === 'place' ? { la: nombre(m.requis) } : { la: nombre(m.apporte), sur: nombre(m.requis) });
-/** Vert, orange, rouge. */
-export const tonDe = (m: Materiau): 'bon' | 'attente' | 'manque' => (m.sorte === 'place' ? 'bon' : m.sorte === 'absent' ? 'manque' : 'attente');
+/** Vert ; orange, on en a assez de côté ; rouge, il en manque. */
+export const tonDe = (m: Materiau): 'bon' | 'attente' | 'manque' => (m.sorte === 'place' ? 'bon' : m.sorte === 'absent' || m.manque ? 'manque' : 'attente');
 /** Ce que l'on en dit, en deux mots. */
 export const direMateriau = (m: Materiau): string => (m.sorte === 'place' ? 'sur place' : m.manque ? `il en manque ${nombre(m.manque)}` : m.sorte === 'route' ? 'en route' : 'en réserve');
 /** Une ligne par matériau, pour « Détails ». */

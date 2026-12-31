@@ -1282,13 +1282,19 @@ export const ATTACHES = {
   renes: { x: 0.92, y: 0.1 },
   /** Debout au flanc gauche, au début de `monter_en_selle`. */
   flanc: { x: 0, y: -0.52 },
-  /** Bout libre de la longe de `mener_bete` : le licol de la bête, qui suit derrière. */
+  /** Où est le licol de la bête que mène `mener_bete`, quand elle suit droit derrière. La corde se dessine à part, de la main au vrai licol (`mainDroite`, `src/jeu/moteur/attelages.ts`). */
   longe: { x: -0.86, y: 0.3 },
   /** Poignées de l'araire (± y). */
   mancherons: { x: 0.48, y: 0.21 },
   /** Mains sur le barreau de l'échelle ; le mur est vers +x. */
   barreau: { x: 0.39, y: 0.16 },
 } as const;
+
+/** Sa main droite, en mètres pour une taille de 1, dans le repère de la personne : elle tient la corde d'une bête. */
+export function mainDroite(pose: Pose, phase = 0): { x: number; y: number } {
+  const s = squelette(pose, phase);
+  return { x: s.ox + s.dx, y: s.oy + s.dy };
+}
 
 /** À mi-chemin de deux attitudes : `k` = 0 donne `a`, 1 donne `b`. */
 export function melangerSquelettes(a: Squelette, b: Squelette, k: number): Squelette {

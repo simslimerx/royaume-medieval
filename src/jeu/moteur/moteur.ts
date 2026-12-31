@@ -721,7 +721,7 @@ export class MoteurGl implements MoteurJeu {
     const pleut = tombe || this.tombait;
     if (tombe) this.ciel.allegement.noter(ecart, this.chrono.periode, t);
     const tout = this.aRedessiner(vu, heure, camera, affichage, t);
-    if (!tout && !(pleut && t - this.dessineA >= this.ciel.pas) && !(foule?.marche && t - this.dessineA >= (pleut ? PAS_PLUIE : PAS_MARCHE)) && !(foule?.anime && t - this.dessineA >= (foule.travaille ? CADENCE_REPOS.geste : CADENCE_REPOS.vivant)) && !(this.rodage?.length && t - this.dessineA >= 30)) {
+    if (!tout && !(pleut && t - this.dessineA >= this.ciel.pas) && !(foule?.marche && t - this.dessineA >= (pleut ? PAS_PLUIE : PAS_MARCHE)) && !(foule?.anime && t - this.dessineA >= (foule.travaille ? CADENCE_REPOS.geste : CADENCE_REPOS.vivant)) && !(this.rodage?.length && t - this.dessineA >= 30) && !(this.sentiersNeufs(etat) && t - this.dessineA >= CADENCE_REPOS.vivant)) {
       if (this.rangeSeul) this.rangerDAvance(t);
       this.ombresAuCalme(t);
       return;
@@ -926,6 +926,7 @@ export class MoteurGl implements MoteurJeu {
     if (this.changement) this.montrerEtage(t, true);
     this.compose = null;
     this.entierA = t;
+    if (this.foule) this.foule.anime = false;
     this.cam = camera;
     this.zone = zoneVisible(camera, this.largeur, this.hauteur);
     if (Math.abs(camera.echelle - this.echelleAvant) > 1e-6) {
@@ -3334,7 +3335,7 @@ export class MoteurGl implements MoteurJeu {
     if ((train !== null) !== this.betes) [this.betes, this.aRefaire] = [train !== null, true];
     const caravane = etat.simulation.caravane;
     this.graineChariot = (caravane && etat.exterieurs.find((e) => e.id === caravane.objetId)?.graine) ?? this.graineChariot;
-    const figures = [...(train ? figuresAttelage(train, this.graineChariot, tempsS, monde.dominante, this.cachesPres(etat, train.betes)) : []), ...this.vie.appuis, ...fils, ...charrettesDesFamilles(etat).flatMap((c) => figuresCharretteFamille(c, tempsS, monde.dominante))].filter((q) => estDecouvert(etat, q.x, q.y) && (!this.fouille.allumee || !this.fouille.cache(q, vu)));
+    const figures = [...(train ? figuresAttelage(train, this.graineChariot, tempsS, monde.dominante, this.cachesPres(etat, train.betes), this.passants) : []), ...this.vie.appuis, ...fils, ...charrettesDesFamilles(etat).flatMap((c) => figuresCharretteFamille(c, tempsS, monde.dominante))].filter((q) => estDecouvert(etat, q.x, q.y) && (!this.fouille.allumee || !this.fouille.cache(q, vu)));
     this.foule ??= new Foule(this.outils);
     const avant = this.foule.tenus;
     const zone = zoneVisible(camera, this.largeur, this.hauteur);
@@ -3764,9 +3765,15 @@ export class MoteurGl implements MoteurJeu {
   }
 
   /** Sentiers dans l'herbe et pas dans la neige : leurs tuiles, puis les seuls coins de blocs où une trace a changé. */
+  /** Les sentiers de la dernière image. En pause, si rien ne vit à l'écran, eux seuls peuvent demander de redessiner : ils ont changé, ou leurs tuiles ne sont pas toutes peintes. */
+  private sentiersVus: unknown;
+  private sentiersNeufs(etat: EtatJeu): boolean {
+    return etat.horloge.vitesse === 0 && this.monde?.cible !== 'loin' && (etat.simulation?.sentiers !== this.sentiersVus || !!this.empreintes?.reste);
+  }
   private suivreTraces(etat: EtatJeu, t: number): void {
     const { monde, jeu } = this;
     if (!monde || !jeu || !etat.simulation || t - this.tracesA < (this.empreintes?.reste ? 30 : 120)) return;
+    this.sentiersVus = etat.simulation.sentiers;
     const { climat, cle } = monde.dominante;
     // Sous la montagne, on ne voit pas l'herbe.
     const sol = this.etageMontre < -1 ? null : solFoule(etat);
