@@ -47,7 +47,7 @@ Les essais sont dans `tests/interface/` ; « écran » veut dire une vue de `scr
 
 | Avant | Maintenant | Joué par |
 | --- | --- | --- |
-| Six rubriques de meubles | Sept sections : Dormir, Manger, Ranger (avec Dépôts et Réserves), Cuisiner, Décorer, Animaux (le râtelier à foin), et Établis (les bureaux, le soufflet, ce qui se fabrique dans une pièce : rouet, enclume, métiers…) | `contenus` |
+| Six rubriques de meubles | Sept sections : Dormir, Manger, Ranger (avec Dépôts et Réserves), Cuisiner, Décorer, Animaux (basse-cour, abreuvoir, ruche, râtelier à foin, familiers), et Établis (les bureaux, le soufflet, ce qui se fabrique dans une pièce : rouet, enclume, métiers…) | `contenus` |
 | Sept rubriques du dehors | La Hutte dans Maison ; Ateliers (avec Sciage et Fumoir), Champs (avec la Serre et la Vigne), Arbres, Fleurs, Clôtures, Village ; chaque objet une fois et une seule | `contenus` |
 | Une carte par sorte, ses versions dans un petit menu | Une case par sorte, ses modèles dans une liste | écran `batir` |
 | Possible, ce qui manque, « Caravane : 1 », « Déjà à toi » | À droite de chaque ligne | écran `batir`, `caravane` |

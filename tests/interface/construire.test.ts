@@ -6,7 +6,7 @@ import { contexte } from '../../src/jeu/interface/actions';
 import { menerVers } from '../../src/jeu/interface/construire/aFaire';
 import { lireLigne } from '../../src/jeu/interface/construire/ligne';
 import { modelesDe } from '../../src/jeu/interface/construire/modeles';
-import { RECENTS_MAX, SECTIONS, ajouterRecent, outilDe, sectionsDe } from '../../src/jeu/interface/construire/sections';
+import { RECENTS_MAX, SECTIONS, ajouterRecent, sectionsDe } from '../../src/jeu/interface/construire/sections';
 import { RUBRIQUES, RUBRIQUES_JARDIN } from '../../src/jeu/interface/meubler/rubriques';
 import { allumer } from '../../src/jeu/interface/morceaux';
 import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
@@ -231,16 +231,16 @@ describe('où l’on transforme', () => {
     expect(l.some((x) => x.nom === 'Travailler')).toBe(false);
     expect(cases('etablis')).toEqual(expect.arrayContaining(['Bureau', 'Enclume', 'Soufflet de forge']));
     expect(cases('ranger')).toContain('Râtelier à outils');
-    // Au niveau de ce pays, le râtelier à foin n'est pas encore offert : la section, vide, ne se montre pas ; cinq niveaux plus loin, si.
-    expect(l.some((x) => x.id === 'betes')).toBe(false);
-    const plusHaut = sectionsDe(avecSim(base, { richesse: { ...base.simulation!.richesse!, niveau: 8, rang: 2 } }));
-    expect(plusHaut.find((x) => x.id === 'betes')).toMatchObject({ nom: 'Animaux', cases: [{ nom: 'Râtelier à foin' }] });
-    expect(outilDe('betes')).toBe('meubler');
+    // Les bêtes : dehors d'abord, puis l'étable et la maison ; plus rien d'elles dans Champs ni Décorer.
+    const riche = sectionsDe(avecSim(base, { richesse: { ...base.simulation!.richesse!, niveau: 12, rang: 3 } }));
+    expect(riche.find((x) => x.id === 'betes')).toMatchObject({ nom: 'Animaux' });
+    expect(riche.find((x) => x.id === 'betes')!.cases.map((c) => c.id)).toEqual(['d-basse-cour', 'd-abreuvoir', 'd-ruche', expect.stringMatching(/^(animaux|ratelier_foin)$/), expect.stringMatching(/^(animaux|ratelier_foin)$/)]);
+    expect(riche.filter((x) => x.id === 'champs' || x.id === 'decorer').flatMap((x) => x.cases.map((c) => c.id)).filter((x) => /ruche|basse-cour|abreuvoir|animaux/.test(x))).toEqual([]);
   });
 });
 
 describe('un objet du dehors, dans une section du dedans', () => {
-  it.each([['maison', 'd-hutte_branches'], ['ranger', 'd-depots'], ['ranger', 'd-reserves']] as const)('%s, %s : l’outil du dehors en main, le temps court, et l’on revient à la section', (section, id) => {
+  it.each([['maison', 'd-hutte_branches'], ['ranger', 'd-depots'], ['ranger', 'd-reserves'], ['betes', 'd-basse-cour'], ['betes', 'd-abreuvoir'], ['betes', 'd-ruche']] as const)('%s, %s : l’outil du dehors en main, le temps court, et l’on revient à la section', (section, id) => {
     const t = pays();
     t.s.partie.reglerVitesse(1);
     t.s.ouvrirConstruire(section);
@@ -253,8 +253,21 @@ describe('un objet du dehors, dans une section du dedans', () => {
     t.s.revenir();
     expect([t.s.tiroir, t.s.construire.section, t.s.construire.liste]).toEqual(['construire', section, null]);
   });
+  it.each([['ratelier_foin', 'ratelier_foin'], ['animaux', 'chat']] as const)('Animaux, %s : un meuble, dans une section du dehors ; l’outil des meubles en main, et l’on revient à Animaux', (id, type) => {
+    const riche = avecSim(base, { richesse: { ...base.simulation!.richesse!, niveau: 12, rang: 3 } });
+    const t = telephone(riche);
+    t.s.ouvrirConstruire('betes');
+    expect(t.s.outil).toBe('jardin');
+    t.s.construire.ouvrirCase(t.s.construire.sections().find((x) => x.id === 'betes')!.cases.find((c) => c.id === id)!);
+    t.choisir(`meuble/${type}`);
+    expect([t.s.outil, t.s.main?.genre]).toEqual(['meubler', 'meuble']);
+    t.s.revenir();
+    expect([t.s.tiroir, t.s.construire.section, t.s.construire.liste?.case?.id]).toEqual(['construire', 'betes', id]);
+  });
   it('« Poser » de Royaume mène à la bonne case', () => {
     const t = pays();
+    menerVers(t.s, 'betes', 'poulailler');
+    expect([t.s.construire.section, t.s.construire.liste?.case?.id]).toEqual(['betes', 'd-basse-cour']);
     menerVers(t.s, 'abris', 'bucher');
     expect([t.s.construire.section, t.s.construire.liste?.case?.id]).toEqual(['ranger', 'd-reserves']);
     menerVers(t.s, 'abris');
