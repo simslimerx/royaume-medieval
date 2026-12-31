@@ -10,7 +10,7 @@ import { commencerRecolte, gens } from '../../src/simulation';
 import { telephone } from './outils';
 
 const ZONE = { x0: 0, y0: 50, x1: 1256, y1: 768 };
-const ZERO = { catalogue() {}, aide() {}, royaume() {}, diagnostic() {}, heure() {}, pointeur: () => null, fermerCouche: () => false, abandonnerGeste: () => false };
+const ZERO = { catalogue() {}, aide() {}, royaume() {}, diagnostic() {}, heure() {}, pointeur: () => null, fermerCouche: () => false, abandonnerGeste: () => false, repondre: () => false, alerte() {} };
 
 describe('la fenêtre d’une chose, à côté d’elle', () => {
   it('se met à droite, ou à gauche quand la colonne est trop près', () => {
@@ -96,18 +96,18 @@ describe('à l’ordinateur', () => {
     t.c['construire']!();
     expect([t.s.outil, t.s.tiroir]).toEqual(['agir', null]);
   });
-  it('Royaume ouvert à côté : 1, 9, 2, 7 et M répondent ; pas dans un champ, ni sous une question, ni les autres touches', () => {
+  it('Royaume ouvert à côté : V, E, C, R et M répondent ; pas dans un champ, ni sous une question, ni ce qui bâtit', () => {
     const t = poste();
     const faits: string[] = [];
     const clavier = new Clavier(t.s, new Proxy({}, { get: (_, id) => () => void faits.push(String(id)) }) as ReturnType<typeof creerCommandes>);
     const touche = (code: string, key: string, plus = {}) => clavier.appuyer({ code, key, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false }, { champ: false, commande: null, couche: true, panneau: true, ...plus });
-    const cinq = [['Digit1', '1'], ['Digit9', '9'], ['Digit2', '2'], ['Digit7', '7'], ['KeyM', 'm']] as const;
+    const cinq = [['KeyV', 'v'], ['KeyE', 'e'], ['KeyC', 'c'], ['KeyR', 'r'], ['KeyM', 'm']] as const;
     expect(cinq.map(([c, k]) => touche(c, k))).toEqual([true, true, true, true, true]);
     expect(faits).toEqual(['outil.regarder', 'outil.agir', 'construire', 'royaume', 'menu']);
     faits.length = 0;
     for (const [c, k] of cinq) expect(touche(c, k, { champ: true })).toBe(false);
-    for (const [c, k] of cinq.filter(([c]) => c !== 'Digit7')) expect(touche(c, k, { panneau: false })).toBe(false);
-    expect([touche('KeyB', 'b'), touche('KeyA', 'q')]).toEqual([false, false]);
+    for (const [c, k] of cinq.filter(([c]) => c !== 'KeyR')) expect(touche(c, k, { panneau: false })).toBe(false);
+    expect([touche('KeyB', 'b'), touche('Delete', 'Delete'), touche('Enter', 'Enter')]).toEqual([false, false, false]);
     expect(faits).toEqual([]);
   });
   it('ce qui a une fenêtre ouverte reste entouré, puis ne l’est plus', () => {

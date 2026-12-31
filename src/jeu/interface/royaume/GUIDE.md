@@ -40,6 +40,7 @@ page.ouvrir(etat, 'Gens', { ecran: 'travaux' | 'salaire' | 'renvoyer' | 'avis', 
 ```
 - `page.reculer()` quitte aussi un écran intérieur (travaux, salaire, avis) : ne rien changer à Échap ni au retour du téléphone.
 - Les champs de nombre arrêtent leurs touches : les raccourcis du jeu ne se déclenchent pas pendant la saisie.
+- **Touches** : une seule table, `RACCOURCIS` (`../clavier.ts`), sert à l'écoute (`../ecouteClavier.ts`), aux pastilles et infobulles (`../pastilles.ts`) et à l'Aide. Une touche nouvelle s'ajoute là, jamais dans une écoute à part. `ou: 'royaume'` : les flèches qui tournent les pages ; `partout` : ce qui répond encore quand un panneau est ouvert à côté de la carte (le temps, les modes, la carte ; rien qui bâtisse, paie ou enlève). Devant une question « Oui », Entrée répond oui et Échap non (`questionVue`, `../application.ts`) ; Entrée gardée enfoncée n'appuie qu'une fois. Lettres lues par ce qu'elles écrivent, déplacements et chiffres par leur place : A, D, Q, S, W et Z ne servent qu'à bouger la carte, pour que AZERTY et QWERTY marchent tous les deux.
 - `passants` : tous les `libre`, dont le journalier et le marchand ; ceux qui cherchent du travail (`candidat`) sont montrés à part.
 - En Agir, les mêmes choses se touchent sur la carte : `../fiches.ts` (`ficheOuvrier`, `ficheMarchand`, `ficheBabillard`) ; `fichePour` adresse la carte d'un arbre ou d'un chantier à quelqu'un d'autre.
 - La couleur d'un babillard ne se choisit pas encore : il faut une `teinte` sur les objets du dehors.

@@ -1,4 +1,4 @@
-import { type Disposition, toucheDe } from './clavier';
+import { type Appui, type Disposition, apprise, probable, toucheDe } from './clavier';
 import type { ModeDeJeu } from './mode';
 
 /** Pastilles de touche et infobulles des boutons : montrées au clavier, absentes au doigt. */
@@ -34,11 +34,18 @@ export function etiqueterTout(racine: ParentNode, m: ModeDeJeu): void {
   for (const b of racine.querySelectorAll<HTMLElement>('[data-commande]')) etiqueter(b);
 }
 
-/** Demande au navigateur ce qui est gravé sur les touches ; à défaut, on montre la disposition française. */
+/** Une lettre vient d'être écrite : si elle n'est pas là où on la croyait, les pastilles changent de disposition. */
+export function apprendre(e: Appui): boolean {
+  const d = disposition && apprise(e, disposition);
+  if (d) disposition = d;
+  return !!d;
+}
+
+/** Demande au navigateur ce qui est gravé sur les touches ; à défaut (Firefox, Safari), on le devine d'après sa langue, puis d'après ce que le joueur écrit. */
 export async function lireDisposition(): Promise<void> {
+  disposition ??= probable(navigator.language ?? '');
   try {
-    disposition = (await (navigator as Navigator & { keyboard?: { getLayoutMap?(): Promise<Disposition> } }).keyboard?.getLayoutMap?.()) ?? null;
-  } catch {
-    disposition = null;
-  }
+    const lue = await (navigator as Navigator & { keyboard?: { getLayoutMap?(): Promise<Disposition> } }).keyboard?.getLayoutMap?.();
+    if (lue?.get('KeyW')) disposition = lue;
+  } catch { /* refusé dans un cadre isolé : on garde ce que l'on a deviné */ }
 }

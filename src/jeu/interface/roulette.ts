@@ -508,6 +508,11 @@ export class Roulette {
     };
   }
 
+  /** Entrée : l'action visée ; si elle vient de poser une question, c'est « Oui ». */
+  valider(): void {
+    const { question: q, visee } = this;
+    this.lancer(q && visee?.id === q.id ? OUI : visee?.id);
+  }
   /** Lance l'action visée, ou celle-ci. */
   lancer(id = this.visee?.id): void {
     const c = this.tous_.find((x) => x.id === id);
