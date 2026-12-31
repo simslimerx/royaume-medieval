@@ -6815,7 +6815,7 @@ async function etages(vue) {
   await photo('meule');
   await commanderAtelier(o, 'Charbon de bois');
   await attendre(500);
-  verifier(/Charbon de bois\s*×\d+ On apporte les matières/.test(await o.carte()), `la fournée est lancée (${await o.carte()})`);
+  verifier(/×\d+\s*Charbon de bois\s*On apporte les matières/.test(await o.carte()), `la fournée est lancée (${await o.carte()})`);
   await photo('meule-lancee');
   await lire(() => window.jeu.session.ouvrir(null));
   await ouvrir('bas_fourneau');
@@ -6843,7 +6843,7 @@ async function etages(vue) {
   verifier(await jusqua(24 * 12, etape('bas_fourneau', "f?.etape === 'cuire'")), 'le bas fourneau est au feu');
   await lire(() => window.jeu.session.partie.reglerVitesse(0));
   await ouvrir('bas_fourneau');
-  verifier(/Fer\s*×\d+ Se fait tout seul (un jour|\d+ h)/.test(await o.carte()), `il cuit (${await o.carte()})`);
+  verifier(/×\d+\s*Fer\s*Se fait tout seul (un jour|\d+ h)/.test(await o.carte()), `il cuit (${await o.carte()})`);
   await photo('bas-fourneau-au-feu');
   await lire(() => window.jeu.session.ouvrir(null));
   verifier(await jusqua(24 * 6, etape('bas_fourneau', '!f')), 'la fournée est sortie');

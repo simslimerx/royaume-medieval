@@ -65,10 +65,20 @@ describe.each(TOUS_LES_ATELIERS)('%s', (type) => {
     const lignes = avec(corps, 'chose-atelier');
     expect(lignes).toHaveLength(v.sections.flatMap((s) => s.choses).length);
     for (const l of lignes) {
-      expect(enfants(l).map((y) => y.balise)).toEqual(['canvas', 'button', 'button']);
+      expect(enfants(l).map((y) => y.balise)).toEqual(['span', 'button', 'button']);
       expect(enfants(enfants(l)[1]!).map((y) => classe(y))).toEqual(['', 'mats-atelier', 'infos-atelier']);
       expect(idees(l)).toEqual(['duree', 'artisan']);
-      expect(avec(l, 'donne-atelier')[0]!.textContent).toMatch(/^×\d/);
+      // « image ×4 », sans nom : la voix, elle, dit « 4 barres de fer ».
+      const donne = avec(l, 'donne-atelier')[0]!;
+      expect(enfants(donne).map((y) => y.balise)).toEqual(['canvas', 'b']);
+      expect(donne.textContent).toMatch(/^×[\d\u202f]+$/);
+      expect(donne.getAttribute('aria-label')).toMatch(/^\S+ \S/);
+      // Les matières de même, ou « 0 / 16 » quand il en manque.
+      for (const m of enfants(avec(l, 'mats-atelier')[0]!)) {
+        expect(enfants(m)[0]!.balise).toBe('canvas');
+        expect(m.textContent).toMatch(classe(m) === 'oui' ? /^×[\d\u202f]+$/ : /^[\d\u202f]+\u00a0\/\u00a0[\d\u202f]+$/);
+        expect(m.getAttribute('aria-label')).toMatch(/, tu en as \d/);
+      }
       expect(enfants(l)[2]!.textContent).toBe('Commander');
     }
     const repos = enfants(corps).filter((y) => y.balise === 'div').map((y) => forme(y)).join('|');
