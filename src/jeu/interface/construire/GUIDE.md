@@ -27,6 +27,8 @@ Le retour du téléphone et Échap quittent l'ouvrage, comme le bouton de gauche
 - Une section : `NOMS` dans `sections.ts`, son icône dans `tiroir.ts`.
 - Un bouton de Royaume qui mène ici : `o.mener(section, phrase, type)` ; `type` ouvre la liste sur ce modèle.
 
+Une matière qui manque à un ouvrage : le nombre que l'on a en rouge (`--manque`, le même de jour et de nuit), ce qu'il faut pâle : « **12** / 35 ». Partout : petit menu et « Détails » d'un chantier, prix du tiroir et de la ligne au-dessus de la barre, fiche d'un modèle, Réserves. C'est une exception demandée par le créateur, le rouge étant sinon pour ce qui est grave. Jamais la couleur seule : la jauge reste, et la voix dit « il en manque 23 ». Ni les ateliers (« 0 / 16 » pâle), ni Commerce.
+
 Les niveaux ne se lisent pas ici : `../tiroirs/offre.ts` cache ce qui est trop haut. Les prix viennent toujours de `../devis.ts`.
 
 ## Le brouillon : ce qui est tracé n'est pas encore dans la partie

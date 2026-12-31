@@ -156,9 +156,9 @@
 .cases-crans .long, .cases-crans .long small { font-size: 10.5px; letter-spacing: -0.02em; }
 .cases-crans em { font-size: 11px; font-style: normal; line-height: 1; color: var(--encre-douce); }
 .cases-crans .jauge-recolte { width: 82%; height: 4px; margin: 1px 0 0; }
-.cases-crans > .manque { border-color: var(--accent); }
-.cases-crans > .manque :is(b, small) { color: var(--accent); }
-.cases-crans > .manque .jauge-recolte i { background: var(--accent); }
+.cases-crans > .manque { border-color: var(--manque); }
+.cases-crans > .manque b { color: var(--manque); }
+.cases-crans > .manque .jauge-recolte i { background: var(--manque); }
 .cases-crans.serre { grid-auto-rows: 34px; }
 .cases-crans.serre > span { flex-direction: row; }
 .cases-crans.serre canvas { width: 18px; height: 18px; }
@@ -222,13 +222,12 @@
 .tete-crans > p > span { font-size: 11px; line-height: 13px; color: var(--encre-douce); }
 .tete-crans > p > span.plie { white-space: normal; }
 .tete-crans > p > span:empty { display: none; }
-/* Les matériaux d'un chantier : vert sur place, orange à apporter, rouge introuvable. */
+/* Les matériaux d'un chantier : vert sur place, orange à apporter, rouge s'il en manque. */
 .info-fiche.info-fiche > b.bon { color: #3f6a26; }
 .info-fiche.info-fiche > b.attente { color: #96560a; }
-.info-fiche.info-fiche > b.manque { color: #b3261e; }
+.info-fiche.info-fiche > b.manque { color: var(--manque); }
 :root[data-moment='nuit'] .info-fiche.info-fiche > b.bon { color: #a9c67c; }
 :root[data-moment='nuit'] .info-fiche.info-fiche > b.attente { color: #e5aa55; }
-:root[data-moment='nuit'] .info-fiche.info-fiche > b.manque { color: #f0897a; }
 .cran { position: relative; display: flex; align-items: center; box-sizing: border-box; }
 /* Ce que l'on apporte dans sa caravane. */
 .charge { grid-column: 1 / -1; padding: 8px 10px; border: 1px solid var(--trait); border-radius: 12px; background: var(--carte); pointer-events: auto; }

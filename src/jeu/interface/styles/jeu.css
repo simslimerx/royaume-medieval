@@ -7,6 +7,9 @@
 @import './carte.css';
 @import './cartes.css';
 @import './bureau.css';
+/* Une matière qui manque à un ouvrage : ce que l'on en a, en rouge à toute heure (la nuit, `--accent` est orange). */
+:root { --manque: #b3261e; }
+:root[data-moment='nuit'] { --manque: #ff7466; }
 
 /* Le jour et la nuit du jeu se fondent doucement dans l'interface. */
 :root { transition-duration: 1.2s; --serif: 'Palatino Linotype', Palatino, 'Book Antiqua', 'Iowan Old Style', Georgia, 'Noto Serif', serif; --verre: color-mix(in srgb, var(--carte) 90%, transparent); }
