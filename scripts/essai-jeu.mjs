@@ -87,7 +87,7 @@ function mainDe(o) {
   const ou = () => lire(() => {
     const { session: s } = window.jeu;
     const visible = (x) => !!document.querySelector(x)?.offsetParent;
-    return { visite: s.visite, tiroir: s.tiroir, section: s.construire.section, liste: s.construire.liste ? (s.construire.liste.change ? 'change' : 'case') : null, infos: s.construire.infos !== null, place: !!s.placement?.ou, etage: document.querySelector('.outils').dataset.etage, barre: visible('.outils .rangee'), menu: visible('.modif-k'), trace: !!s.familles.trace };
+    return { visite: s.visite, tiroir: s.tiroir, section: s.construire.section, liste: s.construire.liste ? (s.construire.liste.change ? 'change' : 'case') : null, infos: s.construire.infos !== null, place: !!s.placement?.ou, etage: document.querySelector('.outils').dataset.etage, barre: [...document.querySelectorAll('.outils .rangee')].some((e) => e.offsetParent), menu: visible('.modif-k'), trace: !!s.familles.trace };
   });
   /** Un bouton que l'on voit, posé, que rien ne couvre et assez grand pour le doigt ; `texte` : ce qu'il porte. */
   const clic = async (sel, texte) => {
