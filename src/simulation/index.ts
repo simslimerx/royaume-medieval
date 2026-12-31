@@ -41,7 +41,6 @@ export { brancherPortes } from './portes';
 export { activerOuvrages, activerVisiteurs, visiteursActifs } from './taches';
 export { type ActionRoche, type Filon, type TriRoche, type VueRoche, activerMontagne, annulerCreusement, casesGalerie, creuser, meublerDemeure, reglerTaille, trierRoche } from './montagne';
 export { type OffreLegende, type VueLegendes, activerLegendes, annulerCommandeLegende, batirFourLegende, commanderLegende } from './legendes';
-export { TRAVAUX_ROCHE } from './donnees/embauche';
 export { type MeubleAVendre, type MeubleEnReserve, conclureMarche, acheterMeuble, activerMobilier, niveauDuMarchand, peutRanger, rangerMeuble, ressortirMeuble, richesseDe, vendreMeuble } from './mobilier';
 export { type OuvrageAuMetre, devisAuMetre } from './chantiers';
 export { type Troncon } from './ouvrages';
@@ -97,7 +96,6 @@ export { activerTerrassement, annulerTerrassement, effacerTerrassement, ponterCa
 export type { EauProche, EauxCreusees } from './terre';
 export type { CaseCanal, CaseTerre, GenreTerre, ProjetTerre, Terrassement } from './terrassement-etat';
 export { TERRASSEMENT } from './donnees/terrassement';
-export { TRAVAUX_TERRE } from './donnees/embauche';
 export { creuseSous, deblais, devisTerrassement, eauLaPlusProche, eauxCreusees, estEau, peuplement, roulable, terrassements, terreEn } from './lectures';
 // De vrais outils (`outils.ts`), éteints par défaut.
 export { type VueSesOutils, type FamilleOutil, type OffreOutil, type VueOutil, type VueOutils, type VueTaille, activerOutils, annulerCommandeOutil, commanderOutil, donnerOutil, qualitePermise, recollerOutils, reglerQualite, reparerOutil, taillerOutilDeBois } from './outils';

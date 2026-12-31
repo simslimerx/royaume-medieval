@@ -41,11 +41,9 @@ export const ZONE_PEINTE = { max: 6000 };
 /** Avis au plus sur un panneau. */
 export const AVIS_MAX = 12;
 /** Ce que l'on peut confier à quelqu'un, par ordre permanent ou par avis, dans l'ordre où le proposer. */
-export const TRAVAUX_A_CONFIER: readonly GenreTravail[] = ['abattre', 'enlever_rocher', 'becher', 'semer', 'apporter_graines', 'desherber', 'recolter', 'cueillir', 'batir', 'apporter_materiaux', 'ranger', 'garnir_feu', 'glaner', 'debroussailler', 'arracher_souche', 'scier', 'conserver', 'ouvrager', 'fondre', 'trier', 'cuisiner', 'forger_outil'];
-/** À y ajouter quand on creuse la montagne (`activerMontagne`). */
-export const TRAVAUX_ROCHE: readonly GenreTravail[] = ['creuser', 'prospecter', 'tailler'];
-/** À y ajouter quand on creuse la terre (`activerTerrassement`). */
-export const TRAVAUX_TERRE: readonly GenreTravail[] = ['creuser_terre', 'remblayer'];
+export const TRAVAUX_A_CONFIER: readonly GenreTravail[] = ['abattre', 'enlever_rocher', 'becher', 'semer', 'apporter_graines', 'desherber', 'recolter', 'cueillir', 'batir', 'apporter_materiaux', 'ranger', 'garnir_feu', 'glaner', 'debroussailler', 'arracher_souche', 'scier', 'conserver', 'ouvrager', 'fondre', 'trier', 'cuisiner', 'forger_outil',
+  'arroser', 'pailler', 'fumer_champ', 'soigner', 'tondre', 'faucher_foin', 'botteler', 'recolter_ruche', 'tailler_vigne', 'vendanger', 'puiser', 'reparer', 'entretenir_outil', 'poser',
+  'creuser', 'extraire', 'prospecter', 'tailler', 'creuser_terre', 'remblayer'];
 /** Des bouquets tout prêts, pour l'écran. */
 export const BOUQUETS: readonly { id: string; nom: string; travaux: readonly GenreTravail[] }[] = [
   { id: 'bois', nom: 'Couper du bois', travaux: ['abattre', 'ranger'] },
@@ -56,4 +54,11 @@ export const BOUQUETS: readonly { id: string; nom: string; travaux: readonly Gen
   { id: 'chantiers', nom: 'Bâtir', travaux: ['batir', 'apporter_materiaux', 'poser'] },
   { id: 'pierre', nom: 'Casser des rochers', travaux: ['enlever_rocher', 'ranger'] },
   { id: 'feux', nom: 'Garnir le feu et ranger', travaux: ['garnir_feu', 'ranger'] },
+  { id: 'soins', nom: 'Soigner les champs', travaux: ['arroser', 'pailler', 'fumer_champ'] },
+  { id: 'betes', nom: 'S’occuper des bêtes', travaux: ['soigner', 'tondre'] },
+  { id: 'foin', nom: 'Faire le foin', travaux: ['faucher_foin', 'botteler'] },
+  { id: 'vigne', nom: 'Tenir la vigne', travaux: ['tailler_vigne', 'vendanger'] },
+  { id: 'mine', nom: 'Travailler à la mine', travaux: ['creuser', 'extraire', 'prospecter', 'tailler'] },
+  { id: 'terre', nom: 'Creuser et remblayer', travaux: ['creuser_terre', 'remblayer'] },
+  { id: 'entretien', nom: 'Réparer', travaux: ['reparer', 'entretenir_outil'] },
 ];

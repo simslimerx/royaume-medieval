@@ -137,3 +137,10 @@ describe('collecter tout seul', () => {
     expect(glane(ramassent(depart()), 12).size).toBe(0);
   });
 });
+it('tout ce qu’on propose de confier existe vraiment dans ce pays', () => {
+  const e = depart();
+  const la = S.travauxAConfier(e);
+  expect(la).toEqual(expect.arrayContaining(['abattre', 'scier', 'cuisiner', 'creuser_terre', 'reparer']));
+  expect(la.includes('tailler_vigne')).toBe(e.traces.some((t) => t.type === 'rang_vigne'));
+  for (const b of S.BOUQUETS) for (const t of b.travaux) expect(S.TRAVAUX_A_CONFIER, b.id).toContain(t);
+});

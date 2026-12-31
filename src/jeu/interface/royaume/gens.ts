@@ -1,6 +1,6 @@
 import { de } from '../../../economie/elision';
 import { nomDePage } from './rubriques';
-import { donnerListeLaissee, type ZoneDeTravail, NOM_QUALITE, OUTILS_VRAIS, donnerOutil, reglerQualite, nombreDeCases, sesOutils as lireSesOutils, travauxIci, BABILLARD, BOUQUETS, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, type VuePlaces, TRAVAUX_A_CONFIER, allerA, donnerConsignes, engager, lirePlaces, nommerIntendant, ordonner, payer, preparerAvis, rappelerBras, reglerAutonomie, reglerCollecte, reglerFabrication, reglerSalaire, renvoyer, retirerAvis } from '../lectures';
+import { donnerListeLaissee, type ZoneDeTravail, NOM_QUALITE, OUTILS_VRAIS, donnerOutil, reglerQualite, nombreDeCases, sesOutils as lireSesOutils, travauxAConfier, travauxIci, BABILLARD, BOUQUETS, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, type VuePlaces, TRAVAUX_A_CONFIER, allerA, donnerConsignes, engager, lirePlaces, nommerIntendant, ordonner, payer, preparerAvis, rappelerBras, reglerAutonomie, reglerCollecte, reglerFabrication, reglerSalaire, renvoyer, retirerAvis } from '../lectures';
 import { METIERS } from '../../../donnees/metiers';
 import type { EtatJeu } from '../../contrat';
 import { bouton, h, presser } from '../dom';
@@ -33,6 +33,8 @@ type Ecran = { genre: 'liste' } | { genre: 'travaux'; id: string; liste: Consign
 /** Sous un travail de la barre déroulante : une ligne, jamais deux (demande du créateur). Absent : son nom suffit. Par bouquet, puis par travail. */
 export const PRECISION: Readonly<Record<string, string>> = {
   bois: 'Abat des arbres et range les bûches', champs: 'Bêche, sème, désherbe et récolte', ateliers: 'Fours, tissage, fumoir, pierres', chantiers: 'Apporte les matériaux et construit', pierre: 'Casse des rochers, range les pierres', feux: 'Met du bois au feu et range',
+  soins: 'Arrose, protège du gel, met le fumier', betes: 'Nourrit, soigne et tond', foin: 'Fauche les prés et fait les bottes', vigne: 'Taille en hiver, vendange en automne', mine: 'Creuse, sonde et exploite les filons', terre: 'Fossés, canaux et remblais', entretien: 'Les toits, les clôtures et les outils',
+  arroser: 'Les champs et les jeunes arbres', pailler: 'Protège du gel', fumer_champ: 'Le fumier nourrit la terre', puiser: 'Remplit les cruches et les outres', prospecter: 'Cherche les filons', extraire: 'Sort le minerai', tailler: 'Des blocs pour bâtir',
   planches: 'Deux bûches donnent des planches', cuisine: 'Prépare les repas de tout le monde',
   apporter_graines: 'Les porte au champ avant de semer', cueillir: 'Les fruits de tes arbres', apporter_materiaux: 'Sans construire', ranger: 'Ce qui traîne par terre', glaner: 'Branches, pierres et paille par terre', debroussailler: 'Enlève les buissons',
   conserver: 'Le poisson et les herbes', ouvrager: 'Tissage, cuir, chandelles', fondre: 'Pain, métaux, briques, charbon', trier: 'Pour les bijoux', forger_outil: 'Les outils que tu commandes',
@@ -296,6 +298,7 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
     const petit = (cle: string, nom: string, dire: string, faire: () => void, inactif = false): HTMLElement => { const b = bout(cle, `petit-r ${nom}`, '', faire, inactif); b.append(icone(nom === 'oter' ? 'croix' : 'retour')); b.setAttribute('aria-label', dire); return b; };
     const ajouter = (t: readonly GenreTravail[]): void => { const { neuve, ...r } = e; aller({ ...r, liste: [...e.liste, { travaux: t, ...(neuve && { zone: neuve }) }] }); };
     const placer = (i: number, zone?: Consigne['zone']): Consigne[] => e.liste.map((c, j) => { if (j !== i) return c; const { zone: _avant, ...reste } = c; return zone ? { ...reste, zone } : reste; });
+    const confiables = new Set(lu ? travauxAConfier(lu) : TRAVAUX_A_CONFIER);
     /** La zone d'abord : une fois peinte, seuls les travaux possibles à cet endroit se proposent. */
     const dAbord = (): void => o.zoner!(TRAVAUX_A_CONFIER, undefined, (z) => { const r = { ...e }; delete r.neuve; aller(z ? { ...r, neuve: z } : r); });
     const ici = e.neuve && lu ? new Set(travauxIci(lu, e.neuve)) : null;
@@ -323,8 +326,8 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
           h('div', 'partout-std', std.bouton({ texte: 'Repeindre', cle: 'neuve/repeindre', dit: 'Repeindre cette zone', clair: true, faire: () => o.zoner!(TRAVAUX_A_CONFIER, e.neuve, (z) => aller(z ? { ...e, neuve: z } : e)) }), std.bouton({ texte: 'Annuler', cle: 'neuve/annuler', dit: 'Laisser cette zone', clair: true, faire: () => { const { neuve: _n, ...r } = e; aller(r); } }))))
         : h('section', '', h('h2', '', 'Ajouter'), o.zoner ? h('div', 'cadre-r', std.ligne({ titre: 'Peindre une zone', sous: { court: 'Puis choisir son travail', entier: 'Peins l’endroit sur la carte : seuls les travaux possibles là se proposent ensuite.' }, boutons: [std.bouton({ texte: 'Peindre', cle: 'zone-dabord', dit: `Peindre une zone pour ${x.nom}`, faire: dAbord })] })) : null,
           deroulante('partout', 'Ou choisir un travail, partout', [
-            ...BOUQUETS.filter((g) => !e.liste.some((c) => !c.zone && direTravaux(c.travaux) === direTravaux(g.travaux))).map((g) => ({ cle: `plus/${g.id}`, nom: g.nom, travaux: g.travaux })),
-            ...TRAVAUX_A_CONFIER.filter((t) => !BOUQUETS.some((g) => g.travaux.length === 1 && g.travaux[0] === t) && !e.liste.some((c) => !c.zone && c.travaux.length === 1 && c.travaux[0] === t)).map((t) => ({ cle: `seul/${t}`, nom: TRAVAUX[t].nom, travaux: [t] })),
+            ...BOUQUETS.filter((g) => g.travaux.some((t) => confiables.has(t)) && !e.liste.some((c) => !c.zone && direTravaux(c.travaux) === direTravaux(g.travaux))).map((g) => ({ cle: `plus/${g.id}`, nom: g.nom, travaux: g.travaux })),
+            ...[...confiables].filter((t) => !BOUQUETS.some((g) => g.travaux.length === 1 && g.travaux[0] === t) && !e.liste.some((c) => !c.zone && c.travaux.length === 1 && c.travaux[0] === t)).map((t) => ({ cle: `seul/${t}`, nom: TRAVAUX[t].nom, travaux: [t] })),
           ])),
       ...((autres) => (autres.length ? [h('div', 'copier-std', std.rangees([{ cle: 'copier-liste', titre: 'Copier une liste', dedans: () => autres.map((y) => std.ligne({ titre: `La liste ${de(y.nom)}`, sous: y.consignes.map((c, i) => (i ? enPhrase(direConsigne(c)) : direConsigne(c))).join(', puis '),
         boutons: [std.bouton({ texte: 'Copier', cle: `copier/${y.id}`, dit: `Copier la liste ${de(y.nom)}, à la suite`, clair: true, faire: () => { std.plis.basculer('copier-liste'); aller({ ...e, liste: [...e.liste, ...y.consignes] }); } })] })) }]))] : []))(vue!.ouvriers.filter((y) => y.id !== x.id && y.consignes.length)),
@@ -346,7 +349,7 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
     const puce = (cle: string, nom: string, t: readonly GenreTravail[]): HTMLElement => { const b = bout(cle, 'puce-r', nom, () => aller({ ...e, travaux: t })); presser(b, memes(t)); return b; };
     const reglage = (nom: string, choisir: HTMLElement): HTMLElement => h('div', 'reglage-std', h('b', '', nom), choisir);
     return dedans('Nouvel avis', std.colonnes([
-      h('section', '', h('h2', '', 'Quel travail ?'), choix(BOUQUETS.map((b) => puce(`avis-plus/${b.id}`, b.nom, b.travaux)), () => TRAVAUX_A_CONFIER.map((t) => puce(`avis-seul/${t}`, TRAVAUX[t].nom, [t])), !!e.travaux && !BOUQUETS.some((b) => memes(b.travaux)))),
+      h('section', '', h('h2', '', 'Quel travail ?'), choix(BOUQUETS.filter((b) => !lu || b.travaux.some((t) => travauxAConfier(lu!).includes(t))).map((b) => puce(`avis-plus/${b.id}`, b.nom, b.travaux)), () => (lu ? travauxAConfier(lu) : TRAVAUX_A_CONFIER).map((t) => puce(`avis-seul/${t}`, TRAVAUX[t].nom, [t])), !!e.travaux && !BOUQUETS.some((b) => memes(b.travaux)))),
     ], [
       std.section('Comment ?', [
         reglage('Combien de fois', segments('permanent', 'Combien de fois ?', [[false, 'Une fois'], [true, 'Chaque jour']], e.permanent, (x) => { e.permanent = x; })),

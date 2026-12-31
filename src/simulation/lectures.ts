@@ -1,3 +1,4 @@
+import { TRAVAUX_A_CONFIER } from './donnees/embauche';
 import * as zonesDeTravail from './zone-de-travail';
 import * as listes from './ses-travaux';
 import type { EtatJeu } from '../jeu/contrat';
@@ -73,6 +74,7 @@ const zero = (): number => 0;
 
 export const alertes = sure('alertes', () => alerte.alertes, vide);
 export const direLesListes = sure('direLesListes', () => listes.direLesListes, nul);
+export const travauxAConfier = sure('travauxAConfier', () => zonesDeTravail.travauxAConfier, () => TRAVAUX_A_CONFIER);
 export const travauxIci = sure('travauxIci', () => zonesDeTravail.travauxIci, vide);
 export const sesTravaux = sure('sesTravaux', () => listes.sesTravaux, vide);
 export const avantHiver = sure('avantHiver', () => hiver.avantHiver, nul);

@@ -8,6 +8,8 @@ import { CHEVALET } from './donnees/chantiers';
 import { ateliersPoses } from './fours';
 import { lire } from './lecture';
 import { quantite } from './monde';
+import { TRAVAUX_A_CONFIER } from './donnees/embauche';
+import { tousLesTravaux } from './travaux';
 import { dansLaZone } from './zone-peinte';
 
 const CHAMPS: readonly GenreTravail[] = ['becher', 'semer', 'apporter_graines', 'desherber', 'recolter'];
@@ -31,5 +33,20 @@ export function travauxIci(etat: EtatJeu, z: ZoneDeTravail): GenreTravail[] {
   }
   if (etat.exterieurs.some((e) => e.type === CHEVALET.type && la(e) && estFait(etat, e.id))) r.add('scier');
   if (m.sim.fours) for (const e of ateliersPoses(m)) if (la(e)) r.add('ouvrager').add('fondre');
+  // Et tout ce qui y attend déjà : les bêtes, la mine, un fossé, une ruche.
+  const confiables = new Set(TRAVAUX_A_CONFIER);
+  for (const t of tousLesTravaux(m)) if (confiables.has(t.genre) && la(t)) r.add(t.genre);
   return [...r];
+}
+/** Ce qu'on peut confier dans ce pays-ci : ni la mine sans montagne ouverte, ni la vigne sans un rang, ni les bêtes sans enclos. */
+export function travauxAConfier(etat: EtatJeu): readonly GenreTravail[] {
+  const s = etat.simulation;
+  const vigne = etat.traces.some((t) => t.type === 'rang_vigne');
+  const sans = new Set<GenreTravail>([
+    ...(s?.elevage?.enclos.length ? [] : (['soigner', 'tondre'] as const)), ...(s?.elevage ? [] : (['faucher_foin', 'botteler', 'fumer_champ'] as const)),
+    ...(etat.exterieurs.some((e) => e.type === 'ruche') || (s?.elevage as { ruches?: readonly unknown[] } | undefined)?.ruches?.length ? [] : (['recolter_ruche'] as const)),
+    ...(vigne ? [] : (['tailler_vigne', 'vendanger'] as const)), ...(s?.montagne ? [] : (['creuser', 'extraire', 'prospecter', 'tailler'] as const)),
+    ...(s?.soif ? [] : (['puiser'] as const)), ...(s?.meteo ? [] : (['pailler'] as const)), ...(s?.outils ? [] : (['entretenir_outil', 'forger_outil'] as const)), ...(s?.cuisine ? [] : (['cuisiner', 'conserver', 'arroser'] as const)), ...(s?.fours ? [] : (['ouvrager', 'fondre', 'trier'] as const)),
+  ]);
+  return TRAVAUX_A_CONFIER.filter((g) => !sans.has(g));
 }
