@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Composants des ateliers</title>
-<meta name="claude:search" content="Maquette interactive d’un jeu de gestion médiéval, en français. Deux téléphones côte à côte : à gauche l’atelier d’aujourd’hui, à droite trois propositions (A, B, C) où des pièces se font puis se reprennent. On touche, on commande, on fait passer les heures, puis on revoit toutes ses réponses dans « Mes choix » et on les copie.">
+<meta name="claude:search" content="Maquette interactive d’un jeu de gestion médiéval, en français. Deux téléphones côte à côte : à gauche l’atelier d’aujourd’hui, à droite trois propositions (A, B, C) où des pièces se font puis se reprennent. On touche, on commande, on fait passer les heures, puis on relit les choix retenus : la version A.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 :root{color-scheme:light;--nuit:#2a1d18;--or:#ffd866;--sol:#cfd8b4;--encre:#221813;--papier:#fbf3dc;--brique:#96311f}
@@ -49,7 +49,7 @@ fieldset{border:0;border-top:1px solid #b9a684;margin:0;padding:14px 0 8px}legen
 .bande ul{margin:0;padding-left:20px;max-width:76ch}.bande li{margin-bottom:8px}
 .note{font-size:14.5px;max-width:76ch}
 .abc em{display:table;margin:3px auto 0;font-style:normal;font-size:11.5px;background:var(--or);color:var(--nuit);border-radius:5px;padding:0 5px}.abc [aria-pressed=true] em{background:var(--nuit);color:var(--or)}
-.pourquoi{margin:-2px 0 6px 34px;font-size:15px}
+.retenu{border-top:1px solid #b9a684;padding:11px 0}.retenu b,.retenu span{display:block}.mc p{margin:3px 0 4px;font-size:16px}.mc b{font-size:15px;line-height:1.25}
 body{padding-bottom:76px}
 #vers-choix{position:fixed;z-index:20;left:50%;bottom:10px;transform:translateX(-50%);min-height:52px;width:min(calc(100vw - 24px),420px);border:2px solid var(--papier);border-radius:14px;background:var(--brique);color:#fff;font-size:17px;box-shadow:0 4px 14px #0006}
 #compte{margin-left:9px;font-size:15px}
@@ -68,7 +68,7 @@ body{padding-bottom:76px}
 <header class="regie">
   <h1>Des pièces à fabriquer, puis à reprendre&nbsp;?</h1>
   <div class="abc" role="group" aria-label="Version proposée à droite">
-    <button type="button" data-v="A"><b>A</b>Les bijoux seulement</button><button type="button" data-v="B"><b>B</b>Bijoux et beaux meubles</button><button type="button" data-v="C"><b>C</b>Les matériaux de base<em>Recommandé</em></button>
+    <button type="button" data-v="A"><b>A</b>Les bijoux seulement<em>Retenue</em></button><button type="button" data-v="B"><b>B</b>Bijoux et beaux meubles</button><button type="button" data-v="C"><b>C</b>Les matériaux de base</button>
   </div>
   <div class="choix">
     <label>Situation<select id="cas"><option value="tout">J’ai tout ce qu’il faut</option><option value="manque">Il manque un composant</option><option value="trois">Je commande 3 colliers</option><option value="sans">Sans artisan</option><option value="debut">Début de partie</option></select></label>
@@ -83,7 +83,7 @@ body{padding-bottom:76px}
   </div>
   <div class="dit" id="dit" aria-live="polite"></div>
   <section class="bande blanc"><h2>Ce que chaque version change</h2><div class="trois" id="trois"></div></section>
-  <section class="bande"><h2>À toi de choisir</h2><p>Ma réponse est déjà cochée partout. Change ce que tu veux&nbsp;: tout se retrouve dans «&nbsp;Mes choix&nbsp;».</p><form id="questions"></form>
+  <section class="bande"><h2>Ce que tu as choisi</h2><p>C’est noté, et cela ne bouge plus. Tu peux encore essayer A, B et C au-dessus. Si tu changes d’avis, dis-le dans la conversation.</p><div id="questions"></div>
   </section>
   <section class="bande blanc"><h2>Ce que j’ai trouvé dans le jeu</h2>
     <ul>
@@ -92,7 +92,7 @@ body{padding-bottom:76px}
       <li><b>Il n’y a pas d’établi de menuisier.</b> Un meuble se bâtit à sa place. La version B demande donc un nouvel objet, et une nouvelle façon de faire cinq meubles.</li>
       <li><b>Le chevalet de sciage existe</b>, avec un petit menu. La version C lui donne la même fenêtre qu’aux ateliers&nbsp;; tu avais décidé qu’il garderait son petit menu.</li>
       <li><b>Le bloc de pierre taillée ne se commande pas du doigt.</b> Il se taille quand un chantier en demande, ou quand tu en gardes dans Réserves.</li>
-      <li>Tu avais aussi écrit «&nbsp;pas de monture pour l’instant&nbsp;»&nbsp;: choisir A ou B change cette décision.</li>
+      <li>Tu avais aussi écrit «&nbsp;pas de monture pour l’instant&nbsp;»&nbsp;: ton choix de la version A change cela, pour les bijoux.</li>
     </ul>
     <p class="note">À gauche, la fenêtre d’atelier est celle que tu as choisie&nbsp;: elle est construite, pas encore en ligne. Les gens et les nombres sont un exemple, au niveau 25. Un ouvrage au-dessus de ce niveau est caché, comme dans le jeu. Chaque bijou et chaque meuble prend en tout les mêmes matières et le même temps des deux côtés. Les images de la monture, de la chaîne, du cercle, du panneau, du pied et de la ferrure sont neuves, faites pour cette maquette. L’établi de menuisier emprunte l’image de la table de couture, et le banc de taille n’a pas encore la sienne.</p>
   </section>
@@ -2616,13 +2616,15 @@ const Q = [
   ['main', 'Scier et tailler sans atelier ?', ['Toujours possible, comme aujourd’hui', 'Seulement à l’atelier'], 'Au début, on n’a pas encore d’atelier : il faut pouvoir bâtir quand même.'],
 ];
 const fin = (s) => s.replace(/ ([?:;!»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
-let E = { v: 'C', cas: 'tout', lieu: 'bijoux', r: {}, loupe: null };
-const CLE = 'maquette-composants-1';
+let E = { v: 'A', cas: 'tout', lieu: 'bijoux', loupe: null };
+const CLE = 'maquette-composants-2';
 try { const g = JSON.parse(localStorage.getItem(CLE) || 'null'); if (g && V[g.v] && LIEUX[g.lieu]) E = { ...E, ...g, loupe: null }; } catch { /* sans mémoire, la page marche */ }
 const garder = () => { try { localStorage.setItem(CLE, JSON.stringify(E)); } catch { /* idem */ } };
 
 $('#trois').innerHTML = Object.entries(V).map(([k, x]) => `<div data-k="${k}"><h3><i>${k}</i>${x.nom}</h3><dl><dt>Pour toi</dt><dd>${x.change}</dd><dt>Ce que ça coûte</dt><dd>${x.cout}</dd><dt>Où ça se voit</dt><dd>${x.ou}</dd><dt>S’il en manque</dt><dd>${x.manque}</dd><dt>Dans Réserves</dt><dd>${x.reserve}</dd><dt>Quand</dt><dd>${x.niveau}</dd></dl><button type="button" data-v="${k}">Voir ${k}</button></div>`).map(fin).join('');
-$('#questions').innerHTML = Q.map(([id, t, l, pq]) => `<fieldset><legend>${fin(t)}</legend>${l.map((x, i) => `<label class="option"><input type="radio" name="${id}" id="${id}-${i}" value="${i}"><span>${fin(x)}${i ? '' : ' <em>Recommandé</em>'}</span></label>${i ? '' : `<p class="pourquoi">${fin(pq)}</p>`}`).join('')}</fieldset>`).join('');
+// Les réponses du créateur, retenues : on ne les change plus ici.
+const RETENU = { version: 1, seul: 0, garder: 0, marchand: 0, anciennes: 0, main: 0 };
+$('#questions').innerHTML = Q.map(([id, t, l]) => `<div class="retenu"><b>${fin(t)}</b><span>${fin(l[RETENU[id]])}</span></div>`).join('');
 
 // Les deux téléphones : de petites pages, faites ici même, sans rien aller chercher.
 const donnees = $('#donnees').textContent, css = $('#css-jeu').textContent, js = $('#js-ecran').textContent;
@@ -2660,31 +2662,14 @@ $('#passer').addEventListener('click', () => { dire('avant', { heures: 5 }); dir
 $('#refaire').addEventListener('click', () => montrer('tout'));
 $$('.loupe').forEach((b) => b.addEventListener('click', () => { const c = b.closest('.tel').dataset.cote; E.loupe = E.loupe ? null : c; tailler(); $('#tels').scrollIntoView({ block: 'start' }); }));
 addEventListener('resize', tailler);
-// Une seule vérité, E.r : absent, la réponse recommandée (0) tient ; présent, c'est le créateur qui l'a choisie.
-$('#mc-liste').innerHTML = Q.map(([id, t, l]) => `<div class="mc"><div><label for="mc-${id}">${fin(t)}</label><em data-m="${id}"></em></div><select id="mc-${id}" data-q="${id}">${l.map((x, i) => `<option value="${i}">${fin(x)}</option>`).join('')}</select></div>`).join('');
-const rep = (id) => E.r[id] ?? 0;
-function choix() {
-  for (const [id] of Q) {
-    $(`#${id}-${rep(id)}`).checked = true; $(`#mc-${id}`).value = rep(id);
-    const m = $(`[data-m="${id}"]`), mien = E.r[id] !== undefined;
-    m.textContent = !mien ? 'Recommandé' : 'Ton choix'; m.classList.toggle('mien', mien);
-  }
-  const n = Q.filter(([id]) => E.r[id] !== undefined).length;
-  $('#compte').textContent = n ? `${n} sur ${Q.length} choisi${n > 1 ? 's' : ''}` : `${Q.length} recommandés`;
-  $('#copie').hidden = true; $('#copie-dit').textContent = '';
-  garder();
-}
-for (const [id, , l] of Q) if (!(E.r[id] >= 0 && E.r[id] < l.length)) delete E.r[id];
-// « click » et non « change » : retoucher la réponse déjà cochée, c'est la choisir.
-$('#questions').addEventListener('click', (e) => { if (e.target.matches('input')) { E.r[e.target.name] = Number(e.target.value); choix(); } });
-$('#questions').addEventListener('submit', (e) => e.preventDefault());
-$('#mc-liste').addEventListener('change', (e) => { E.r[e.target.dataset.q] = Number(e.target.value); choix(); });
+$('#mc-liste').innerHTML = Q.map(([id, t, l]) => `<div class="mc"><div><b>${fin(t)}</b><em>Retenu</em></div><p>${fin(l[RETENU[id]])}</p></div>`).join('');
+$('#compte').textContent = `${Q.length} retenus`;
 const panneau = (la) => { $('#mes-choix').hidden = !la; document.body.style.overflow = la ? 'hidden' : ''; (la ? $('#mc-retour') : $('#vers-choix')).focus(); };
 $('#vers-choix').addEventListener('click', () => panneau(true));
 $('#mc-retour').addEventListener('click', () => panneau(false));
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#mes-choix').hidden) panneau(false); });
 $('#copier').addEventListener('click', async () => {
-  const texte = ['Composants des ateliers, mes choix', ...Q.map(([id, t, l]) => `- ${t} → ${l[rep(id)]}${E.r[id] === undefined ? ' (recommandé)' : ''}`)].join('\n');
+  const texte = ['Composants des ateliers, mes choix', ...Q.map(([id, t, l]) => `- ${t} → ${l[RETENU[id]]}`)].join('\n');
   const z = $('#copie'); z.value = texte; z.hidden = false;
   let ok = false;
   try { await navigator.clipboard.writeText(texte); ok = true; } catch { z.focus(); z.select(); try { ok = document.execCommand('copy'); } catch { ok = false; } }
@@ -2692,7 +2677,7 @@ $('#copier').addEventListener('click', async () => {
   $('#copie-dit').textContent = ok ? 'C’est copié : colle-le dans la conversation.' : 'Appuie longtemps sur le texte pour le copier.';
   if (!ok) z.scrollIntoView({ block: 'nearest' });
 });
-choix(); tailler(); montrer();
+tailler(); montrer();
 }
 </script>
 </body>
