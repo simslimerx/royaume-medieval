@@ -496,7 +496,7 @@ describe('les minéraux dans la page Réserves', () => {
     // D'où tout cela vient vraiment : la mine, les meules et les fours, plus les ateliers des prix.
     const dou = (id: string): string | undefined => parRubrique([], true, true).flatMap((g) => g.lignes).find((l) => l.id === id)?.ou;
     expect(Object.fromEntries(['briques', 'tuiles', 'chaux', 'charbon_bois', 'bronze', 'acier', 'cuivre', 'or', 'charbon', 'minerai_fer', 'minerai_plomb', 'diamant', 'bois', 'marbre'].map((x) => [x, dou(x)]))).toEqual({
-      briques: 'Meule à briques', tuiles: 'Meule à briques', chaux: 'Meule à briques, ou achetée au marchand ambulant', charbon_bois: 'Meule à charbon', bronze: 'Four de fondeur', acier: 'Four de fondeur',
+      briques: 'Meule à briques', tuiles: 'Meule à briques', chaux: 'Meule à briques', charbon_bois: 'Meule à charbon', bronze: 'Four de fondeur', acier: 'Four de fondeur',
       cuivre: 'Minerai de cuivre fondu · Bas fourneau ou four de fondeur', or: 'Minerai d’or fondu · Four de fondeur', charbon: 'Mine, dès le premier étage', minerai_fer: 'Mine, dès le premier étage',
       minerai_plomb: 'Mine, dès l’étage −2 · Mineur', diamant: 'Diamant brut, à dégrossir · Orfèvre', bois: 'Forêt · Bûcheron', marbre: 'Montagne · Carrier',
     });

@@ -611,7 +611,8 @@ export const RECETTES_EXTERIEUR: Readonly<Record<string, RecetteExterieur>> = {
   banc_polisseur: { par: 'objet', materiaux: { pierre_taillee: 6, planches: 8, fer: 2 }, jours: 3, metier: 'tailleur_pierre' },
   pressoir: { par: 'objet', materiaux: { planches: 14, bois: 6, pierre: 6, fer: 2 }, jours: 4, metier: 'charpentier' },
   four_potier: { par: 'objet', materiaux: { pierre: 8, briques: 12, planches: 6 }, jours: 4, metier: 'macon' },
-  four_verrier: { par: 'objet', materiaux: { pierre: 10, briques: 20, chaux: 4, fer: 1 }, jours: 6, metier: 'macon' },
+  // Sans chaux (décision du créateur) : un pays sur trois n'a pas de calcaire. Pierre et briques en plus, au même prix.
+  four_verrier: { par: 'objet', materiaux: { pierre: 14, briques: 23, fer: 1 }, jours: 6, metier: 'macon' },
   moulin_eau: { par: 'objet', materiaux: { pierre: 50, planches: 50, clous: 10, fer: 6 }, jours: 24, metier: 'charpentier' },
   moulin_vent: { par: 'objet', materiaux: { pierre: 40, planches: 60, clous: 12, fer: 6, tissu: 10 }, jours: 26, metier: 'charpentier' },
   puits_fortune: { par: 'objet', materiaux: { pierre: 20, bois: 6 }, jours: 2.5, metier: 'paysan' },

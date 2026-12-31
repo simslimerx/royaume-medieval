@@ -108,10 +108,10 @@ describe('les productions du chapitre 6, sur un pays où manque un gisement', ()
   /** Se trouve-t-il sans calcaire, sans marbre, sans grès et sans rive ? */
   const partout = (r: IdRessource, vus: readonly IdRessource[] = []): boolean =>
     PARTOUT.has(r) || (!vus.includes(r) && [...Object.values(RECETTES_FOUR).filter((x) => x.produit.ressource === r).map((x) => ids(x.materiaux)), ...Object.entries(PIERRES).filter(([x]) => x === r).map(([, x]) => [x.brute])].some((l) => l.every((x) => partout(x, [...vus, r]))));
-  it('bâtir : tout se trouve partout, la chaux chez le marchand s’il n’y a pas de calcaire', () => {
+  it('bâtir : tout se trouve partout, et rien ne demande de chaux ni de calcaire', () => {
     const l = [...(['four_verrier', 'pressoir', 'petite_serre', 'grande_serre', 'rang_vigne'] as const).map((x) => [x, R.RECETTES_EXTERIEUR[x]!] as const), ...(['table_couture', 'pupitre_copiste', 'etabli_orfevre', 'metier_tisser', 'metier_tapisserie', 'bibliotheque', 'tapis_noue', 'tapis_haute_laine', 'tapis_apparat'] as const).map((x) => [x, R.RECETTES_MEUBLES[x]!] as const)];
     expect(l.flatMap(([id, r]) => ids(r.materiaux).filter((x) => !partout(x)).map((x) => `${id} : ${x}`))).toEqual([]);
-    expect(S.ouTrouver({ simulation: { fours: {} } }, 'chaux')).toBe('cuis du calcaire dans une meule à briques, ou attends le marchand : il en apporte une fois par saison');
+    expect([partout('chaux'), partout('calcaire')]).toEqual([false, false]);
   });
   it('faire : seul le sable manque, là où il n’y a pas de rive ; le marchand y vend le verre', () => {
     const NEUFS = new Set(['four_verrier', 'pressoir', 'petite_serre', 'grande_serre', 'table_couture', 'pupitre_copiste', 'etabli_orfevre', 'metier_tisser', 'metier_tapisserie']);

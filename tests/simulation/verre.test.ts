@@ -1,9 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { IdMetier } from '../../src/donnees/metiers';
-import { RECETTES_OUVERTURES, TRANSFORMATIONS } from '../../src/donnees/recettes';
+import { RECETTES_EXTERIEUR, RECETTES_OUVERTURES, TRANSFORMATIONS } from '../../src/donnees/recettes';
 import type { IdRessource } from '../../src/donnees/ressources';
 import { domaine, engagerA, epandre, sansSouci, vider } from '../../src/jeu/banc/entrepots';
 import { type P, avecSim, batiTout, donner } from '../../src/jeu/banc/ferme';
+import { coutRessource } from '../../src/economie';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { ficheDe } from '../../src/jeu/interface/fiches';
 import { ficheFour } from '../../src/jeu/interface/fours';
@@ -75,6 +76,33 @@ describe('le four de verrier', () => {
     const e = lieu(['verrier', 'transporteur'], { sable: 6, charbon: 4 }, ['aire_depot']);
     const fini = jusqua(ok(S.reglerEntrepot(e, `objet/${e.exterieurs.at(-1)!.id}`, 'bouteilles', 16)).etat, (x) => fait(x, 'bouteilles') > 0);
     expect(fait(fini, 'bouteilles')).toBe(16);
+  });
+  it('il se bâtit sans chaux, au même prix ; celui d’avant, commencé ou bâti, garde sa recette : rien n’est redemandé ni perdu', () => {
+    const neuve = RECETTES_EXTERIEUR['four_verrier']!.materiaux;
+    const avant: Contenu = { pierre: 10, briques: 20, chaux: 4, fer: 1 };
+    const prix = (c: Contenu): number => (Object.entries(c) as [IdRessource, number][]).reduce((n, [r, q]) => n + q * coutRessource(r), 0);
+    expect([neuve.chaux, prix(neuve)]).toEqual([undefined, prix(avant)]);
+    for (const [ancien, voulu] of [[false, neuve], [true, avant]] as const) {
+      let e = lieu(['macon', 'charpentier'], { pierre: 30, briques: 40, chaux: 6, fer: 3 });
+      e = S.avancer(ok(M.poserExterieur(e, { type: 'four_verrier', point: p(30, 30) })).etat, 1);
+      const { id } = e.exterieurs.at(-1)!;
+      // Une partie d'essai de l'ancienne recette ne dit pas à quel tarif il est posé.
+      if (ancien) e = avecSim(e, { chantiers: e.simulation!.chantiers.map(({ tarif: _t, ...c }) => c) });
+      const avantBatir = e.simulation!.bilan.utilise;
+      for (let h = 0; h < 24 * 14 && !S.estFait(e, id); h += 6) {
+        e = S.avancer(e, 6);
+        verifierComptes(e);
+        const r = M.deserialiser(M.serialiser(e));
+        if (!r.ok) throw new Error(r.raison);
+        e = r.etat;
+      }
+      expect(S.estFait(e, id)).toBe(true);
+      for (const r of ['pierre', 'briques', 'chaux', 'fer'] as const) expect((e.simulation!.bilan.utilise[r] ?? 0) - (avantBatir[r] ?? 0), `${ancien} ${r}`).toBeCloseTo(voulu[r] ?? 0, 4);
+      // Démoli : la moitié de ce qui fut payé, et de rien d'autre.
+      const rendu = e.simulation!.bilan.rendu;
+      e = jours(ok(M.supprimerExterieur(e, id)).etat, 2);
+      for (const r of ['pierre', 'briques', 'chaux'] as const) expect((e.simulation!.bilan.rendu[r] ?? 0) - (rendu[r] ?? 0), `${ancien} ${r}`).toBeCloseTo((voulu[r] ?? 0) / 2, 4);
+    }
   });
   it('à quatre mètres d’un toit ; renoncer rend tout ; la fiche se lit', () => {
     const f = avec();

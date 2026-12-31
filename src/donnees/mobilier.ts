@@ -609,7 +609,7 @@ export const MOBILIER = {
     hauteur: 1.5,
     seul: true,
     modeles: [{ nom: 'Brique rouge, banc à droite' }, { nom: 'Brique ocre, banc à gauche' }],
-    notice: 'Neuf seaux de sable et du charbon y donnent six plaques de verre, pour les fenêtres et les serres. On y souffle aussi des bouteilles. À poser à quatre mètres des maisons. Sa chaux se cuit avec du calcaire, dans une meule à briques ; le marchand en apporte aussi, une fois par saison.',
+    notice: 'Neuf seaux de sable et du charbon y donnent six plaques de verre, pour les fenêtres et les serres. On y souffle aussi des bouteilles. À poser à quatre mètres des maisons.',
   },
   pressoir: {
     nom: 'Pressoir',

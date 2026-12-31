@@ -296,7 +296,6 @@ export function origineMinerale(id: IdRessource): string | undefined {
   const pierre = Object.entries(PIERRES).find(([x]) => x === id)?.[1];
   if (pierre) return `${RESSOURCES[pierre.brute].nom}, à dégrossir · ${majuscule(METIERS[METIERS_PIERRES[0]!].nom)}`;
   if (id === 'cuir') return `${ATELIERS.cuve_tanneur.nom}, ou acheté au marchand ambulant`;
-  if (id === 'chaux') return `${ATELIERS.meule_briques.nom}, ou achetée au marchand ambulant`;
   if (ATTENDUES.has(id) || COFFRE_RARE.some(([r]) => r === id)) return 'Acheté au marchand ambulant';
   const recettes = Object.values(RECETTES_FOUR).filter((r) => r.produit.ressource === id);
   if (!recettes.length) return undefined;

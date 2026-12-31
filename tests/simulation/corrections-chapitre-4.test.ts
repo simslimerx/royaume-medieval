@@ -58,14 +58,14 @@ describe('tout ce que demande le chapitre 4 se trouve quelque part', () => {
     expect(recettes.flatMap(([id, c]) => ids(c).filter((r) => !sources.has(r)).map((r) => `${id} : ${r}`))).toEqual([]);
     expect(OUTRE.recettes.some((c) => ids(c).every((r) => sources.has(r)))).toBe(true);
   });
-  it('bois précieux, cuir et chaux : une fois par saison chacun, sans rien ôter aux autres marchandises', () => {
+  it('bois précieux et cuir : une fois par saison chacun, sans rien ôter aux autres marchandises', () => {
     const passages = Array.from({ length: 480 }, (_, j) => j).filter((j) => S.prochainPassage(j).dans === 0);
     expect(passages).toHaveLength(60);
     const premiers = new Set<number>();
     for (const graine of [1, 7, 42, 138]) for (let i = 0; i < passages.length; i += 2) {
       const deux = [passages[i]!, passages[i + 1]!].map((j) => marchandises(graine, j, false, true));
       for (const [r, q] of COFFRE_RARE) expect(deux.map((c) => c[r] ?? 0).sort((x, y) => x - y), `${graine}/${passages[i]}/${r}`).toEqual([0, q]);
-      expect(deux.map((c) => Object.keys(c).length).sort((x, y) => x - y)).toEqual([MARCHAND.sortes + 1, MARCHAND.sortes + 2]);
+      for (const c of deux) expect(Object.keys(c)).toHaveLength(MARCHAND.sortes + 1);
       premiers.add(deux[0]!['bois_precieux'] ? 0 : 1);
     }
     expect(premiers.size).toBe(2);
@@ -95,9 +95,6 @@ describe('tout ce que demande le chapitre 4 se trouve quelque part', () => {
     expect(visibleAuNiveau('ecrin_gemmes', 17)).toBe(false);
     expect(visibleAuNiveau('ecrin_gemmes', 18)).toBe(true);
     expect(niveauObjet('matiere/bois_precieux')! - 3).toBeLessThanOrEqual(18);
-    // La chaux : dès que l'on peut poser un four de verrier, le niveau 6, et pas avant ; un four en demande quatre sacs.
-    expect([apporte(5).has('chaux'), apporte(6).has('chaux')]).toEqual([false, true]);
-    expect(COFFRE_RARE.find(([r]) => r === 'chaux')![1]).toBeGreaterThanOrEqual(RECETTES_EXTERIEUR['four_verrier']!.materiaux.chaux!);
     const [bas, haut] = [apporte(3), apporte(18)];
     expect(bas).toContain('cuir');
     expect(bas).not.toContain('bois_precieux');
