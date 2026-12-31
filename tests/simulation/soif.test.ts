@@ -11,6 +11,7 @@ import { eauLaPlusProche } from '../../src/simulation/terre';
 import { type Annee, brancher, depart, jouer, maladroit, ok, passif, pret, refus } from './joueur';
 import { tracerPiece } from '../modele/outils';
 import { verifierComptes } from './verifier';
+import { A_BOUT } from '../../src/simulation/donnees/besoins';
 
 brancher();
 const moi = (e: EtatJeu): Personne => e.simulation!.personnes.find((p) => p.id === S.ID_JOUEUR)!;
@@ -189,19 +190,21 @@ describe('loin de toute eau', () => {
     let e: EtatJeu = { ...plein, simulation: { ...plein.simulation!, stocks: plein.simulation!.stocks.map((s) => ({ ...s, contenu: { pain: 10 } })) } };
     const jours: Record<string, number> = {};
     const noter = (k: string, vrai: boolean): void => { if (vrai) jours[k] ??= Math.round((e.simulation!.pas / 1440) * 10) / 10; };
-    for (let i = 0; i < 24 * 20 && !jours['zero']; i++) {
+    for (let i = 0; i < 24 * 20 && !jours['plancher']; i++) {
       // Nourri et reposé : la soif seule.
       e = S.avancer(e, 1);
       e = changer(e, { besoins: { faim: 0, sommeil: 0, froid: 0, repos: 0, soif: moi(e).besoins.soif ?? 0 } });
       noter('alerte', !!alerte(e, `soif:${S.ID_JOUEUR}`));
       noter('gene', moi(e).besoins.soif! > 0.7);
       noter('sante', moi(e).sante < 1);
-      noter('zero', moi(e).sante <= 0);
+      noter('plancher', moi(e).sante <= A_BOUT.plancher);
     }
     expect(jours['alerte']).toBeLessThan(jours['gene']!);
     expect(jours['gene']).toBeLessThan(jours['sante']!);
     expect(jours['sante']).toBeGreaterThan(1.5);
-    expect(jours['zero']! - jours['sante']!).toBeGreaterThan(11);
+    // Jamais à zéro (décision du créateur) : au plancher, il garde le lit.
+    expect(jours['plancher']! - jours['sante']!).toBeGreaterThan(11);
+    expect(moi(e).sante).toBe(A_BOUT.plancher);
     expect(alerte(e, `soif:${S.ID_JOUEUR}`)).toMatchObject({ niveau: 'grave', remede: { genre: 'puits' } });
     expect(e.simulation!.personnes.some((p) => p.id === S.ID_JOUEUR)).toBe(true);
     const base = { ...moi(e), sante: 1 };

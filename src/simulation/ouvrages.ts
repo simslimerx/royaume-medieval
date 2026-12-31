@@ -21,6 +21,7 @@ import { caseLibre, caseVisible, coince, coutEn, grilleDe, peutEtreRelie } from 
 import { MINUTES_JOUR, type Monde, RIEN, changer, entrees, noter, publier, quantite, remplacer, retirer, ajouterA, mettre } from './monde';
 import { poserASol } from './stocks';
 import { type Morceau, SUFFIXE_MURS, type Voulu, entier, familleDe, manquants, memePlace, morceau, mursVoulus, ouvrageDe, partDe, plagesCouvertes, plagesNues, pontVoulu, traceVoulue, voulusDe } from './troncons';
+import { etaitLa } from './pieces-otees';
 
 /**
  * Bâtir au mètre : murs libres, clôtures et haies, portails, ponts, sols peints. Tant que `simulation.ouvrages` est absent, tout cela est
@@ -588,7 +589,7 @@ function rouvrir(m: Monde, h: PlanMaison): void {
   for (const x of manquants(mursVoulus(h), bouts)) {
     const [famille, genre, materiau] = x.cle.split('/') as [string, string, string];
     const cles = famille === 'mur' ? ETAPES_MUR.map((e) => `${e}/mur/${materiau}`) : [famille === 'porte' ? `portes/porte/${genre}` : `fenetres/fenetre/${genre}`];
-    if (genre === 'muret') continue;
+    if (genre === 'muret' || !etaitLa(h, b, milieu(x))) continue;
     const derniere = cles[cles.length - 1]!;
     const part = genre === 'poteaux' && famille === 'mur' ? PART_POTEAUX : 1;
     const n = Math.min(x.quantite, ((l.postes[derniere] ?? 0) - (plan.get(derniere)?.quantite ?? 0)) / part);
@@ -604,6 +605,7 @@ function rouvrir(m: Monde, h: PlanMaison): void {
   ecrire(m, { bouts });
   ranger(m, l);
 }
+const milieu = (x: { a: Vec; b: Vec }): Vec => ({ x: (x.a.x + x.b.x) / 2, y: (x.a.y + x.b.y) / 2 });
 const partAB = (x: { a: Vec; b: Vec }, p: number, q: number): { a: Vec; b: Vec } => {
   const { a, b } = partDe({ a: x.a, b: x.b }, [p, q]);
   return { a, b };
@@ -626,11 +628,10 @@ function refermer(m: Monde, h: PlanMaison): void {
       const n = Math.min(quantiteDuBout(b) * part, (plan.get(derniere)?.quantite ?? 0) - (l.postes[derniere] ?? 0));
       if (n < 0.01) { garde.push(b); continue; }
       pris = true;
+      // Le mur entier passe à la maison : ce qu'elle a en trop servira à la pièce d'à côté, ou sera démoli et rendu, jamais oublié.
       for (const k of cles) {
-        const q = Math.min(n, Math.max(0, (plan.get(k)?.quantite ?? 0) - (l.postes[k] ?? 0)));
-        if (q <= 0) continue;
-        ajouter(l.postes, k, q);
-        if (b.offert) ajouter(l.offerts, k, q);
+        ajouter(l.postes, k, quantiteDuBout(b) * part);
+        if (b.offert) ajouter(l.offerts, k, quantiteDuBout(b) * part);
       }
     }
     if (pris) [bouts, change] = [garde, true];

@@ -378,7 +378,18 @@ describe('enfermé par une clôture basse, sans portail', () => {
     expect(e.simulation!.personnes[0]!.besoins.faim).toBeLessThan(0.3);
     expect(e.simulation!.personnes).toEqual(suite.simulation!.personnes);
   });
-  it('une palissade, elle, le retient', () => {
-    expect(S.avancer(enclos('palissade'), 6).simulation!.personnes[0]!.besoins.faim).toBeGreaterThan(0.6);
+  it('une palissade ne s’enjambe pas : il doit l’ouvrir et la refermer, une heure d’ouvrage', () => {
+    let e = enclos('palissade');
+    const { traces } = e;
+    let ouvre = 0;
+    for (let m = 0; m < 6 * 60; m++) {
+      e = S.avancer(e, 1 / 60);
+      const p = e.simulation!.personnes[0]!;
+      expect(p.enjambe).toBeUndefined();
+      if (p.activite.genre === 'se_frayer' && p.activite.etape === 'faire') ouvre++;
+    }
+    expect(ouvre).toBeGreaterThanOrEqual(59);
+    expect(e.traces).toBe(traces);
+    expect(e.simulation!.personnes[0]!.besoins.faim).toBeLessThan(0.4);
   });
 });
