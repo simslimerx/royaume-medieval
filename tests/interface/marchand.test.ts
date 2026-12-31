@@ -110,26 +110,34 @@ describe('traiter avec le marchand', { timeout: 60_000 }, () => {
     expect(m.pages).toEqual([]);
     expect(moi(m.etat()).refus?.phrase).toBe('Aucun chemin pour sortir : il faut une porte ou un passage.');
   });
-  it.each([1, 15])('page ouverte jusqu’au soir, %i minutes de jeu d’un coup : il ne repart pas, même à midi ; elle se ferme, il reprend', (pas) => {
-    const m = menu(a(6, 4));
+  it.each([1, 5])('page ouverte jusqu’au soir, à ×%i : il ne repart pas, même à midi ; elle se ferme, il reprend', (vitesse) => {
+    // De quoi le faire partir : un champ à bêcher plus loin, et un petit creux avant midi.
+    let e = a(6, 4);
+    const p = moi(e);
+    for (let k = 15; k < 60 && !e.simulation!.parcelles.length; k++) { const r = S.creerChamp(e, Array.from({ length: 80 }, (_, i) => ({ x: Math.floor(p.x) + k - 40 + (i % 10), y: Math.floor(p.y) + 14 + Math.floor(i / 10) })), 'legumes'); if (r.ok) e = r.etat; }
+    expect(e.simulation!.parcelles).toHaveLength(1);
+    e = { ...e, simulation: { ...e.simulation!, personnes: e.simulation!.personnes.map((q) => (q.id === J ? { ...q, besoins: { ...q.besoins, faim: 0.2 } } : q)) } };
+    const m = menu(e);
     let page = false;
     m.t.s.pageOuverte = () => page;
+    // La page s'ouvre à l'arrivée, et reste ouverte.
+    m.t.s.ouvrirRoyaume = () => { page = true; };
     m.t.s.recolte.faire('marchand');
-    m.minutes(40);
-    expect(m.pages).toEqual(['Commerce']);
-    page = true;
-    const sorti: string[] = [];
-    while (m.etat().horloge.heure < 16.5) {
-      m.t.s.partie.vivre(S.avancer(m.etat(), pas / 60));
-      m.t.s.partie.reglerHeure?.((m.etat().horloge.heure + pas / 60) % 24);
-      m.t.s.avancer(0.6);
-      const c = S.lireCommerce(m.etat())!;
-      if (c.raison) sorti.push(`${m.etat().horloge.heure.toFixed(1)} ${moi(m.etat()).activite.genre}`);
+    for (let i = 0; i < 40 && !page; i++) m.minutes(1);
+    expect(page).toBe(true);
+    // Le vrai temps du jeu, image par image : c'est lui qui décide quand l'écran retient le personnage.
+    m.t.s.partie.reglerVitesse(vitesse);
+    const [debut, sorti] = [m.etat().horloge.heure, [] as string[]];
+    expect(debut).toBeLessThan(12);
+    for (let i = 0; i < 4000 && m.etat().horloge.heure < 16.5; i++) {
+      m.t.s.avancer(0.1);
+      if (S.lireCommerce(m.etat())!.raison) sorti.push(`${m.etat().horloge.heure.toFixed(1)} ${moi(m.etat()).activite.genre}`);
     }
+    expect(m.etat().horloge.heure).toBeGreaterThanOrEqual(16.5);
     expect(sorti).toEqual([]);
-    page = false;
     m.t.s.partie.vivre(S.finirLaHalte(m.etat()));
-    m.minutes(5);
+    page = false;
+    for (let i = 0; i < 60 && moi(m.etat()).activite.halte; i++) m.t.s.avancer(0.1);
     expect(moi(m.etat()).activite.halte).toBeUndefined();
   });
   it('il reste devant l’étal pendant que l’on choisit, puis reprend quand la page se ferme', () => {
