@@ -125,8 +125,8 @@ describe('toujours en garder', () => {
     expect(garde(e).empeche).toMatch(/tant qu’Aubin attend tes ordres/);
     expect(garde(seul.e).empeche).toMatch(/Fabriquer ce qui manque/);
     expect(garde(garni.e).empeche).toBe('Ce travail n’est pas dans la liste d’Aubin : ajoute-le dans Gens');
-    const aubin = garni.e.simulation!.personnes.find((q) => q.nom === 'Aubin')!.id;
-    const [confie, seulement] = [ok(S.donnerConsignes(garni.e, aubin, [{ travaux: ['ouvrager'] }])).etat, ok(S.reglerFabrication(garni.e, aubin, true)).etat];
+    const aubin = garni.e.simulation!.personnes.find((q) => q.vocation === 'tisserand')!.id;
+    const [confie, seulement] = [{ ...garni.e, simulation: { ...garni.e.simulation!, personnes: garni.e.simulation!.personnes.map((q) => (q.id === aubin ? { ...q, consignes: [{ travaux: ['ouvrager' as const] }] } : q)) } }, ok(S.reglerFabrication(garni.e, aubin, true)).etat];
     for (const e of [confie, seulement]) expect(garde(e).empeche).toBeUndefined();
   });
   it('n’est pas proposé pour une tapisserie', () => {
