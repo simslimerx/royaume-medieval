@@ -6,6 +6,7 @@ import { enCase, lireMateriau } from './materiaux';
 import { type Cran, type Ecrit, RESTE } from './roulette';
 import { SAISONS } from './vivres';
 import { imageCulture, imageDe, imageRessource } from './royaume/images';
+import { ignorerLeClicDuDoigtLeve } from './construire/rebond';
 import type { Session } from './session';
 
 /** Ce qu'il faut mesurer comme l'écran l'écrira : les mêmes tailles que dans `carte.css`. */
@@ -68,6 +69,7 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
     r.tourner(Math.sign(e.deltaY));
   }, { passive: false });
   element.addEventListener('contextmenu', (e) => e.preventDefault());
+  const parait = ignorerLeClicDuDoigtLeve(element);
 
   const faire = (c: Cran): HTMLElement => {
     const nom = h('b', '');
@@ -101,6 +103,7 @@ export function creerRouleau(s: Session, peintre: Peintre): { element: HTMLEleme
     suivre() {
       if (r.version === vu) return;
       vu = r.version;
+      if (element.hidden && r.ouverte) parait();
       element.hidden = !r.ouverte;
       if (!r.ouverte) {
         signature = '';

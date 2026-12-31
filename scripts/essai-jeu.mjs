@@ -3,6 +3,7 @@
  *   npm run essai                       captures dans $ESSAI_SORTIE ou captures/jeu
  *   npm run essai -- --sortie=dossier --vue=portrait --mesure
  *   npm run essai -- --vue=troupeaux --ecran=paysage      une vue, sur un seul écran
+ *   ESSAI_MESURES=1 npm run essai -- --vue=ouvertures     dit aussi combien chaque porte et fenêtre à venir se détache
  *   npm run essai -- --vue=murs --dist=dossier            sans reconstruire : le jeu déjà bâti dans ce dossier
  * Échoue si l'état obtenu n'est pas le bon, si un bouton est caché, ou à la moindre erreur console.
  */
@@ -3521,6 +3522,145 @@ async function chantier(vue) {
   verifier((await o.garde()) === range, 'tout est retrouvé');
   await o.contexte.close();
   console.log(`On bâtit, on meuble et on dort chez soi (${vue}).`);
+}
+
+// ───────────── Où seront les portes et les fenêtres d'un chantier ─────────────
+
+let ouvreurs = null;
+/** Trois maisons arrêtées à chaque étape, puis une rallonge (`src/jeu/banc/ouvertures.ts`). */
+async function preparerOuvertures() {
+  if (ouvreurs) return ouvreurs;
+  const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  const [M, c, O] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/jeu/banc/ouvertures.ts'].map((x) => v.ssrLoadModule(x)));
+  M.brancherCarte(c.generateur, c.climatPour);
+  const d = O.maisonsEnChantier();
+  ouvreurs = { d, texte: JSON.stringify({ nom: 'Clairval', partie: M.serialiser(d.etats.trace) }), baies: Object.fromEntries(Object.entries(d.etats).map(([k, e]) => [k, e.maisons.flatMap(O.aOuvrir)])) };
+  await v.close();
+  return ouvreurs;
+}
+/** Du tracé au toit, chaque porte et chaque fenêtre à venir se distingue de son mur, et l'une de l'autre : de jour, le soir, la nuit, sous la neige, de près et de loin. */
+async function ouvertures(vue) {
+  const { d, texte, baies } = await preparerOuvertures();
+  const o = await paysNeuf(vue, 'ouvertures', undefined, texte);
+  const { page, lire, photo } = o;
+  const ECART = 20;
+  let moindre = [Infinity, ''];
+  await page.addStyleTag({ content: 'body.sans-barres * { visibility: hidden !important; transition: none !important; } body.sans-barres canvas.scene { visibility: visible !important; }' });
+  const montrer = async (etat, heure, jour, ou, demi) => {
+    const e = d.etats[etat];
+    await lire(([maisons, simulation, h, j]) => { const { session: s } = window.jeu; const x = s.partie.etat; s.partie.remplacer({ ...x, maisons, simulation: { ...simulation, pas: j * 1440 + Math.round(h * 60) }, horloge: { ...x.horloge, jour: j, heure: h, vitesse: 0 } }); s.version++; }, [e.maisons, e.simulation, heure, jour]);
+    await o.autour(d[ou], demi);
+  };
+  // Sans les barres ni les bulles : un message qui passe cacherait une fenêtre.
+  const image = async () => {
+    await lire(() => document.body.classList.add('sans-barres'));
+    const b = (await page.screenshot()).toString('base64');
+    await lire(() => document.body.classList.remove('sans-barres'));
+    return b;
+  };
+  /** Ce qui change d'une image à l'autre dans chacun de ces rectangles du monde : écart moyen des couleurs. Hors de l'écran : ignoré. */
+  const comparer = (l, a0, b0) => lire(async ([rects, ...images]) => {
+    const [a, b] = await Promise.all(images.map(async (data) => {
+      const m = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+      const c = new OffscreenCanvas(m.width, m.height).getContext('2d');
+      c.drawImage(m, 0, 0);
+      return { k: m.width / innerWidth, d: c.getImageData(0, 0, m.width, m.height) };
+    }));
+    return rects.flatMap(({ type, f }) => {
+      let somme = 0;
+      for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) {
+        const [u, w] = [(i + 0.5) / 16, (j + 0.5) / 16];
+        const q = window.jeu.session.camera.versEcran({ x: f[0].x + (f[1].x - f[0].x) * u + (f[3].x - f[0].x) * w, y: f[0].y + (f[1].y - f[0].y) * u + (f[3].y - f[0].y) * w });
+        if (q.x < 2 || q.y < 2 || q.x > innerWidth - 2 || q.y > innerHeight - 2) return [];
+        const p = (Math.round(q.y * a.k) * a.d.width + Math.round(q.x * a.k)) * 4;
+        somme += Math.hypot(...[0, 1, 2].map((n) => a.d.data[p + n] - b.d.data[p + n]));
+      }
+      return [{ type, ecart: somme / 256 }];
+    });
+  }, [l, a0, b0]);
+  const regarder = async (nom, etat, heure, jour, ou, demi) => {
+    await montrer(etat, heure, jour, ou, demi);
+    await photo(nom);
+    // La même scène, puis la même encore sans une seule ouverture : ce qui change là où une porte ou une fenêtre s'annonce, c'est ce que l'on voit d'elle.
+    const avec = await image();
+    await lire(() => { const { session: s } = window.jeu; const x = s.partie.etat; s.partie.remplacer({ ...x, maisons: x.maisons.map((m) => ({ ...m, ouvertures: [] })) }); s.version++; });
+    await o.attendre(250);
+    await o.t.net(`${nom}, sans ouvertures`);
+    const sans = await image();
+    const murs = !['trace', 'fondations'].includes(etat);
+    const liste = baies[etat].filter((q) => !q.dedans && (ou !== 'annexe' || (q.x > d.annexe.x - 0.8 && q.x < d.annexe.x + 3))).flatMap((q) => ((murs ? q.terre : q.piquets) ? [{ type: q.type, f: murs ? q.terre : q.piquets }] : []));
+    const vues = await comparer(liste, avec, sans);
+    for (const t of ['porte', 'fenetre']) {
+      const l = vues.filter((q) => q.type === t);
+      verifier(l.length, `${nom} : une ${t} au moins est à l’écran`);
+      const e2 = Math.min(...l.map((q) => q.ecart));
+      if (process.env.ESSAI_MESURES) console.log(nom, t, l.map((q) => q.ecart.toFixed(0)).join(' '));
+      // De loin, avant les murs, la ficelle d'une fenêtre ne se lit plus : le créateur l'a choisi ainsi, la menuiserie prend le relais.
+      if (t === 'fenetre' && demi === loin && ['trace', 'fondations'].includes(etat)) continue;
+      if (e2 < moindre[0]) moindre = [e2, nom];
+      verifier(e2 > ECART, `${nom} : ${t === 'porte' ? 'la porte' : 'la fenêtre'} à venir se voit (${e2.toFixed(1)}, il faut plus de ${ECART})`);
+    }
+  };
+  const [pres, loin] = [6, 13];
+  for (const etat of ['trace', 'murs_bas', 'murs_finis', 'toit']) for (const ou of ['bois', 'pierre']) await regarder(`${etat}-${ou}-jour`, etat, 13, 20, ou, pres);
+  for (const etat of ['trace', 'fondations', 'murs_debut', 'murs_finis', 'charpente']) await regarder(`${etat}-soir-de-loin`, etat, 19.8, 20, 'milieu', loin);
+  for (const etat of ['trace', 'murs_finis']) { await regarder(`${etat}-nuit`, etat, 23, 20, 'deux', pres); await regarder(`${etat}-neige`, etat, 13, 46, 'pierre', pres); }
+  await regarder('murs_finis-neige-soir', 'murs_finis', 19.8, 46, 'bois', pres);
+  await regarder('annexe-soir', 'annexe_murs', 19.8, 20, 'annexe', pres);
+  // Changer de modèle en plein chantier : ce qui est à terre suit.
+  await montrer('murs_bas', 13, 20, 'bois', pres);
+  await o.t.net('avant de changer de modèle');
+  const avant = await image();
+  await montrer('modeles_changes', 13, 20, 'bois', pres);
+  await photo('modeles-changes');
+  const change = await comparer(baies.modeles_changes.filter((q) => q.terre && !q.dedans).map((q) => ({ type: q.type, f: q.terre })), avant, await image());
+  for (const t of ['porte', 'fenetre']) verifier(Math.max(...change.filter((q) => q.type === t).map((q) => q.ecart)) > 40, `le modèle changé se voit à terre (${JSON.stringify(change)})`);
+  // Le temps passe, l'heure tourne : tant que l'ouvrage n'avance pas, le chantier n'est pas repeint.
+  await lire(() => {
+    window.peints = [];
+    const envoyer = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (m, ...reste) { try { const t = JSON.stringify(m, (k, v) => (k === 'carte' ? undefined : v)); if (t?.includes('"genre":"chantier"')) window.peints.push(t.slice(0, 80)); } catch { /* sans intérêt */ } return envoyer.call(this, m, ...reste); };
+    window.jeu.session.partie.reglerVitesse(1);
+  });
+  await o.attendre(4000);
+  const repeints = await lire(() => { window.jeu.session.partie.reglerVitesse(0); return window.peints.length; });
+  verifier(repeints === 0, `le chantier ne se repeint pas tout seul (${repeints} fois en 4 secondes)`);
+  await montrer('murs_finis', 13, 20, 'bois', pres);
+  await o.t.net('une étape de plus');
+  verifier((await lire(() => window.peints.length)) > 0, 'une étape de plus le repeint');
+  // Le petit menu dit ce qu'il reste à poser, sous l'étape ; plus rien une fois tout posé.
+  for (const [etat, ou, attendu] of [['murs_finis', 'bois', '1 porte et 3 fenêtres à poser'], ['fenetres', 'bois', '2 fenêtres à poser'], ['sols', 'bois', ''], ['annexe_murs', 'annexe', '1 porte et 1 fenêtre à poser']]) {
+    await montrer(etat, 13, 20, ou, pres);
+    if ((await lire(() => window.jeu.session.outil)) !== 'agir') await o.t.bouton('Agir', '.outils');
+    await o.autour(d[ou], pres);
+    await o.t.derouler(await o.m(d[ou].x, d[ou].y));
+    const menu = (await o.t.crans()).replace(/\s+/g, ' ');
+    verifier(/Étape \d+ sur 10/.test(menu) && (attendu ? menu.includes(attendu) : !/à poser/.test(menu)), `petit menu, ${etat} : « ${attendu} » (${menu})`);
+    await photo(`menu-${etat}`);
+    await o.t.aCote();
+  }
+  // Le vrai parcours : la maison se trace dans Construire, et ce n'est qu'un brouillon tant qu'on n'a pas touché « Bâtir ».
+  await montrer('trace', 13, 20, 'bois', pres);
+  const la = { x: d.pierre.x + 1, y: d.pierre.y + 9.5 };
+  const coins = [[-3, -2], [3, -2], [3, 2], [-3, 2], [-3, -2]].map(([x, y]) => ({ x: la.x + x, y: la.y + y }));
+  await o.autour(la, pres);
+  await o.t.main.section('maison');
+  await o.autour(la, pres);
+  await o.t.main.matiere('Mur');
+  const maisons = async () => (await o.t.etat()).maisons.length;
+  const combien = await maisons();
+  for (const p of coins) await o.t.toucher(await o.m(p.x, p.y));
+  verifier((await maisons()) === combien + 1, 'la maison est tracée');
+  await photo('brouillon-porte-proposee');
+  await o.t.bouton('Ajouter', '.outils');
+  await o.attendre(600);
+  verifier(await lire(() => window.jeu.session.partie.enTrace), 'elle attend « Bâtir »');
+  await photo('brouillon');
+  await o.t.main.finir();
+  await o.attendre(900);
+  await photo('batir-touche');
+  await o.contexte.close();
+  console.log(`Du tracé au toit, on voit où seront les portes et les fenêtres (${vue} ; plus petit écart de couleur : ${moindre[0].toFixed(0)}, ${moindre[1]}).`);
 }
 
 /** Cultiver : tracer, semer, voir pousser, protéger des oiseaux, moissonner. */
@@ -8645,7 +8785,7 @@ async function collets(vue) {
   console.log(`Les collets : repères au pré, sous un arbre, de loin, la nuit, sous la neige ; les ronds ; Enlever, Relever, Remettre (${vue}).`);
 }
 
-const SPECIALES = ['barreordi', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
+const SPECIALES = ['barreordi', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'sols', 'personnage', 'recolte', 'chantier', 'ouvertures', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
 let echec = null;
 try {
   for (const vue of SPECIALES.includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
@@ -8669,7 +8809,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await personnage(v);
   if (!options.vue || options.vue === 'recolte') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['mafamille', maFamille], ['barreordi', barreOrdi], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo]]) if (!options.vue || options.vue === nom) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
+  for (const [nom, jouer] of [['mafamille', maFamille], ['barreordi', barreOrdi], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo]]) if (!options.vue || options.vue === nom || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
   if (!options.vue || options.vue === 'cartes') await cartesGens();
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();
   if (options.vue === 'tailles') await petitsEcrans();
