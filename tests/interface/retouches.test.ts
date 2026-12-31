@@ -26,8 +26,8 @@ const maison = () => {
 const libres = () => {
   const t = telephone();
   t.murs([[6, 13], [11, 13], [11, 9], [6, 9]]);
-  faire(t, 'terminer');
-  faire(t, 'terminer');
+  t.s.terminer();
+  t.s.terminer();
   return t;
 };
 const coins = (t: Tel, i = 0) => {
@@ -40,7 +40,7 @@ describe('un mur libre', () => {
     const t = libres();
     t.toucher(8.5, 13);
     expect(t.s.selection.partie?.genre).toBe('pan');
-    expect(contexte(t.s).titre).toBe('Mur, 5 m');
+    expect(contexte(t.s)).toMatchObject({ titre: 'Murs de bois', sous: '5 m' });
     faire(t, 'supprimer');
     expect(etat(t).enceintes![0]!.murs).toHaveLength(2);
     t.toucher(11, 11);
@@ -78,13 +78,19 @@ describe('un mur libre', () => {
   it('se bouge, se tourne, se copie et se garde comme plan, d’un bloc', () => {
     const t = libres();
     t.toucher(8.5, 13);
+    faire(t, 'tous-murs');
+    expect(contexte(t.s).titre).toBe('Murs libres');
     faire(t, 'entiere');
-    expect([contexte(t.s).titre, t.s.maisonEntiere]).toEqual(['Murs libres', true]);
+    expect(t.s.maisonEntiere).toBe(true);
     t.glisser([[8.5, 11], [8.5, 14.02]]);
     expect(coins(t).every(([, y]) => y! >= 12 - 1e-6)).toBe(true);
     faire(t, 'tourner');
     expect(Math.abs(etat(t).enceintes![0]!.angle)).toBeGreaterThan(1.5);
+    faire(t, 'batir');
+    t.s.selection.choisir({ genre: 'maison', maisonId: etat(t).enceintes![0]!.id });
     faire(t, 'dupliquer');
+    expect(etat(t).enceintes).toHaveLength(1);
+    faire(t, 'batir');
     expect(etat(t).enceintes).toHaveLength(2);
     expect(t.s.selection.cible).toEqual({ genre: 'maison', maisonId: etat(t).enceintes![1]!.id });
     expect(t.s.partie.enregistrerPlan(etat(t).enceintes![0]!.id, 'Cour')).toBeNull();
@@ -141,7 +147,9 @@ describe('un mur de maison', () => {
     t.toucher(11, 9);
     faire(t, 'supprimer');
     expect(t.s.message?.texte).toBe('Cette maison n’est plus fermée.');
-    expect(t.s.selection.cible).toEqual({ genre: 'maison', maisonId: id });
+    // Le tiroir revient ; la maison, touchée, dit qu'elle est ouverte.
+    expect([t.s.selection.cible, t.s.tiroir]).toEqual([null, 'construire']);
+    t.s.selection.choisir({ genre: 'maison', maisonId: id });
     expect(contexte(t.s).titre).toBe('Maison ouverte');
     // Repartir d'un coin choisi.
     t.toucher(11, 7);
@@ -156,7 +164,7 @@ describe('un mur de maison', () => {
     const t = maison();
     t.murs([[8.5, 7], [8.5, 11]]);
     faire(t, 'sans-porte');
-    faire(t, 'terminer');
+    t.s.terminer();
     t.toucher(8.5, 9);
     faire(t, 'supprimer');
     expect(etat(t).maisons[0]!.salles).toHaveLength(1);
@@ -180,6 +188,7 @@ describe('portes, fenêtres et passages', () => {
     const t = maison();
     t.toucher(8.5, 11);
     faire(t, type);
+    t.choisir();
     return t;
   };
   const o = (t: Tel) => [...etat(t).maisons, ...(etat(t).enceintes ?? [])][0]!.ouvertures[0]!;
@@ -234,12 +243,11 @@ describe('portes, fenêtres et passages', () => {
     const t = telephone();
     t.s.hauteur = 'muret';
     t.murs([[6, 9], [11, 9], [11, 13], [6, 13], [6, 9]]);
-    faire(t, 'terminer');
-    faire(t, 'porte');
-    faire(t, 'passage');
+    t.s.terminer();
+    t.s.prendre({ genre: 'ouverture', type: 'porte', libre: true });
     t.toucher(8.5, 9);
     expect(etat(t).enceintes![0]!.ouvertures).toMatchObject([{ type: 'porte', libre: true }]);
-    faire(t, 'fenetre');
+    t.s.prendre({ genre: 'ouverture', type: 'fenetre' });
     t.toucher(8.5, 13);
     expect(etat(t).enceintes![0]!.ouvertures).toHaveLength(1);
     expect(t.s.message?.ton).toBe('limite');
@@ -250,9 +258,10 @@ it('un muret reçoit un portillon, sans changer la porte des maisons', () => {
   const t = telephone();
   t.s.hauteur = 'muret';
   t.murs([[6, 9], [11, 9], [11, 13], [6, 13], [6, 9]]);
-  t.s.prendre(null);
+  t.bati();
   t.toucher(8.5, 9);
   faire(t, 'porte');
+  t.choisir();
   expect(etat(t).enceintes![0]!.ouvertures[0]!.style).toBe('portillon_lattes');
   expect(contexte(t.s).titre).toMatch(/^Portillon de lattes/);
   expect(t.s.styles.porte).toBe('porte_planches');
@@ -303,7 +312,7 @@ describe('courbes à main levée', () => {
     t.glisser([[4, 13], [9, 13]]);
     t.glisser([[4, 16], [9, 16]]);
     expect(etat(t).traces).toHaveLength(2);
-    faire(t, 'terminer');
+    t.s.terminer();
     t.glisser([[14, 14], [14.25, 14.1]]);
     expect([etat(t).traces.length, t.s.trace.coins]).toEqual([2, 1]);
   });

@@ -159,6 +159,9 @@ Versions : aucune pour l’instant.
 - **Gestion passive :** déléguer à un intendant, puis régner depuis son château.
 - **Embellissements de prestige** pour les meubles royaux.
 - **La chasse d'apparat**, reportée du chapitre 5 : meute, faucon, chasse à courre, garenne.
+- **La teinture se fabrique**, au lieu de venir seulement du marchand ; elle sert aussi à **peindre les meubles et les maisons**, avec des textures.
+- **Le métier de transporteur :** porter d'un entrepôt à l'autre et livrer les matières aux ateliers (à préciser avec le créateur).
+- **Reportés du chapitre 6 :** le marché et la taxe, les villes voisines, les bateaux, les étages et les caves, les quartiers, les festivals, les animations.
 - **Difficultés :** dettes et faillite, familles mécontentes qui partent, hiver rude, incendie, mauvaise récolte. Le jeu prévient toujours assez tôt et explique la cause.
 - **La partie continue ensuite sans fin.**
 

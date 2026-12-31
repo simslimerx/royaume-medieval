@@ -1,3 +1,4 @@
+import { enBureau } from '../bureau';
 import { indiquerSuite } from '../defilement';
 import { bouton, h } from '../dom';
 import { icone } from '../icones';
@@ -6,17 +7,14 @@ import { icone } from '../icones';
 export interface Tiroir {
   element: HTMLElement;
   /** Montre ce contenu, ou referme. */
-  montrer(contenu: { titre: string; corps: HTMLElement } | null, loupe?: boolean): void;
+  montrer(contenu: { titre: string; corps: HTMLElement } | null): void;
 }
 
-/** `chercher` : ce que fait la loupe, à côté de la croix ; elle ne paraît que si `montrer` la demande. */
-export function creerTiroir(fermer: () => void, chercher: () => void): Tiroir {
+export function creerTiroir(fermer: () => void): Tiroir {
   const titre = h('h2');
   const croix = bouton('fermer', fermer, icone('croix'));
   croix.setAttribute('aria-label', 'Fermer');
-  const loupe = bouton('loupe', chercher, icone('loupe'));
-  loupe.setAttribute('aria-label', 'Chercher');
-  const tete = h('div', 'tete', h('span', 'prise'), titre, loupe, croix);
+  const tete = h('div', 'tete', h('span', 'prise'), titre, croix);
   const place = h('div', 'place');
   indiquerSuite(place);
   const element = h('section', 'tiroir', tete, place);
@@ -24,7 +22,8 @@ export function creerTiroir(fermer: () => void, chercher: () => void): Tiroir {
 
   let depart: { x: number; y: number } | null = null;
   tete.addEventListener('pointerdown', (e) => {
-    if ((e.target as Element).closest('button')) return;
+    // Sur ordinateur, le panneau est posé à côté de la colonne : il se ferme par sa croix, il ne se tire pas.
+    if (enBureau() || (e.target as Element).closest('button')) return;
     depart = { x: e.clientX, y: e.clientY };
     try { tete.setPointerCapture(e.pointerId); } catch { /* doigt déjà levé */ }
   });
@@ -46,10 +45,8 @@ export function creerTiroir(fermer: () => void, chercher: () => void): Tiroir {
 
   return {
     element,
-    montrer(contenu, avecLoupe = false) {
+    montrer(contenu) {
       element.hidden = !contenu;
-      loupe.hidden = !avecLoupe;
-      element.classList.toggle('cherchable', avecLoupe);
       if (!contenu) return;
       titre.textContent = contenu.titre;
       if (place.firstElementChild !== contenu.corps) {

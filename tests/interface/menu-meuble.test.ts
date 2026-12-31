@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { MEUBLES } from '../../src/donnees/meubles';
 import { contexte } from '../../src/jeu/interface/actions';
 import { utiliteDe } from '../../src/jeu/interface/utilite';
@@ -16,21 +16,33 @@ const avecTable = () => {
   t.s.terminer();
   t.s.ouvrir(null);
   t.s.selection.choisir(null);
-  const menu = { ouvrir: vi.fn(), reculer: vi.fn(() => false), fermer: vi.fn(), ouvert: false };
-  t.s.menuMeuble = menu;
-  return { t, menu, id: t.s.partie.etat.meubles[0]!.id };
+  return { t, id: t.s.partie.etat.meubles[0]!.id };
 };
 
 describe('un meuble déjà posé', () => {
-  it('toucher ouvre son petit menu, tirer le déplace sans rien ouvrir', () => {
-    const { t, menu, id } = avecTable();
+  it('toucher ouvre son petit menu ; le tirer le déplace', () => {
+    const { t, id } = avecTable();
     t.toucher(9, 9.5);
-    expect(menu.ouvrir).toHaveBeenCalledWith(id, expect.anything());
-    menu.ouvrir.mockClear();
+    expect(t.s.selection.cible).toEqual({ genre: 'meuble', meubleId: id });
+    expect(contexte(t.s).actions.map((a) => a.libelle)).toEqual(['Déplacer', 'Modèle', 'Copier', 'Enlever']);
     t.glisser([[9, 9.5], [9.5, 9.5]]);
-    expect(menu.ouvrir).not.toHaveBeenCalled();
-    expect(contexte(t.s).actions.map((a) => a.libelle)).toEqual(['Actions', 'Tourner', 'Dupliquer', 'Enlever']);
-    expect(contexte(t.s).actions.find((a) => a.id === 'dupliquer')!.second).toBe(true);
+    expect(poseMonde(t.s.partie.etat, t.s.partie.etat.meubles[0]!).x).toBeCloseTo(9.5, 1);
+  });
+  it('Déplacer : « Annuler » le remet où il était, « Poser » le garde', () => {
+    for (const garder of [true, false]) {
+      const { t, id } = avecTable();
+      const x = (): number => poseMonde(t.s.partie.etat, t.s.partie.etat.meubles[0]!).x;
+      t.toucher(9, 9.5);
+      const faire = (a: string) => contexte(t.s).actions.find((y) => y.id === a)!.faire();
+      faire('entiere');
+      expect(contexte(t.s).actions.map((a) => [a.id, !!a.inactif])).toEqual([['annuler-ouvrage', false], ['tourner', false], ['batir', true]]);
+      t.toucher(10, 9.5);
+      expect(x()).toBeCloseTo(10, 1);
+      faire(garder ? 'batir' : 'annuler-ouvrage');
+      expect(x()).toBeCloseTo(garder ? 10 : 9, 1);
+      // Annulé, son petit menu est toujours là.
+      expect(t.s.selection.cible).toEqual(garder ? null : { genre: 'meuble', meubleId: id });
+    }
   });
   it('un plus riche prend sa place et son angle, en un seul pas d’annulation', () => {
     const { t, id } = avecTable();

@@ -3,7 +3,7 @@ import { aChercher, chercher } from '../../src/jeu/interface/chercher';
 import { lireSorte } from '../../src/jeu/interface/meubler/donnees';
 import { creerExemple } from '../../src/jeu/interface/meubler/exemple';
 import { PORTILLON, RUBRIQUES_BATIR, prixNeuf, sorte, sorteBatir, sorteDuMeuble, sortesDe, utiliteBatir, versionsDe } from '../../src/jeu/interface/meubler/rubriques';
-import { choisirMateriau, entrees } from '../../src/jeu/interface/tiroirs/contenus';
+import { entrees } from '../../src/jeu/interface/tiroirs/contenus';
 import { typeDuStyle } from '../../src/modele';
 import { telephone } from './outils';
 
@@ -54,17 +54,21 @@ describe('la loupe dans Bâtir', () => {
   t.s.changerOutil('batir');
   const l = aChercher(t.s);
   it('trouve un mur et un sol, par la sorte ou par le nom entier', () => {
-    expect(chercher(l, 'pierre').filter((x) => x.quoi.quoi === 'sorte').map((x) => x.rubrique).sort()).toEqual(['Murs', 'Sols', 'Toits']);
-    expect(chercher(l, 'colombages')[0]).toMatchObject({ rubrique: 'Murs', quoi: { quoi: 'entree' } });
-    expect(chercher(l, 'parquet cire')[0]).toMatchObject({ nom: 'Parquet ciré', rubrique: 'Sols' });
+    expect(chercher(l, 'pierre').filter((x) => x.sorte?.batir).map((x) => x.sorte?.batir)).toEqual(expect.arrayContaining(['mur', 'sol', 'toit']));
+    expect(chercher(l, 'colombages')[0]).toMatchObject({ rubrique: 'Maison', quoi: { quoi: 'entree', case: { nom: 'Mur' } } });
+    expect(chercher(l, 'parquet cire')[0]).toMatchObject({ nom: 'Parquet ciré', rubrique: 'Maison' });
     expect(new Set(l.map((x) => x.cle)).size).toBe(l.length);
   });
   it('toutes les fiches d’avant s’y trouvent par leur nom', () => {
     for (const e of entrees.filter((x) => ['sol', 'mur', 'toit', 'ouverture'].includes(x.source))) expect(chercher(l, e.nom).some((x) => x.cle === `${e.source}/${e.id}` || (x.sorte?.batir === e.source && x.sorte.types.includes(e.id))), e.nom).toBe(true);
   });
-  it('choisir change ce qui est choisi, comme avant', () => {
+  it('Murs, Sol et Toit du petit menu changent ce qui est choisi, avec le prix de toute la chose', () => {
     t.piece(6, 7, 11, 11);
-    for (const [source, id] of [['mur', 'colombages'], ['sol', 'parquet'], ['toit', 'ardoise']] as const) choisirMateriau(t.s, versionsDe(sorteBatir(source, id)!).find((e) => e.id === id)!);
+    for (const [quoi, id] of [['mur', 'colombages'], ['sol', 'parquet'], ['toit', 'ardoise']] as const) {
+      t.s.construire.changer(quoi);
+      expect(t.s.construire.liste!.change!.mot).toBe('Changer');
+      t.choisir(`${quoi}/${id}`);
+    }
     const [m] = t.s.partie.etat.maisons;
     expect([m!.toit, m!.pieces[0]!.sol, m!.pieces[0]!.mur]).toEqual(['ardoise', 'parquet', 'colombages']);
   });
