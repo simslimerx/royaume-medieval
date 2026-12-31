@@ -1,3 +1,5 @@
+import { direMorceau } from '../../src/jeu/interface/construire/vueLigne';
+import { besoin } from '../../src/jeu/interface/outils/pinceau';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
 import type { IdRessource } from '../../src/donnees/ressources';
@@ -31,11 +33,17 @@ describe('les matériaux d’un chantier', () => {
   it('sur place, en réserve, en partie seulement, ou nulle part', () => {
     const c = chantier(['pierre', 20, 20], ['bois', 2, 6], ['planches', 0, 5], ['paille', 1, 4]);
     expect(lire(avec({ bois: 9, planches: 2 }), c)).toEqual([
-      ['20/20', 'sur place', 'bon', 0], ['2/6', 'en réserve', 'attente', 0], ['0/5', 'il en manque 3', 'attente', 3], ['1/4', 'il en manque 3', 'manque', 3],
+      ['20/20', 'sur place', 'bon', 0], ['2/6', 'en réserve', 'attente', 0], ['0/5', 'il en manque 3', 'manque', 3], ['1/4', 'il en manque 3', 'manque', 3],
     ]);
   });
   it('la voix dit le compte entier, et ce qui manque', () => {
     expect(materiauxDe(avec({ bois: 9 }), chantier(['pierre', 20, 20], ['bois', 2, 6], ['fer', 0, 1])).map(lireMateriau)).toEqual(['Pierre : 20, sur place', 'Bois : 2 sur 6, en réserve', 'Fer : 0 sur 1, il en manque 1']);
+  });
+  it('la ligne au-dessus de la barre aussi dit ce que l’on a, ce qu’il faut et ce qui manque', () => {
+    const m = besoin(avec({ bois: 12 }), 'bois', 35);
+    expect(m).toMatchObject({ texte: '12\u00a0/\u00a035', ton: 'manque', la: 12, faut: 35 });
+    expect(direMorceau(m)).toBe('Bois : 12 sur 35, il en manque 23');
+    expect(besoin(avec({ bois: 40 }), 'bois', 35)).toEqual({ texte: '35', ressource: 'bois' });
   });
   it('en route dès que quelqu’un s’en charge pour ce chantier, pas pour un autre', () => {
     const porter = (cle: string): Partial<Personne> => ({ porte: { pierre: 4 }, activite: { genre: 'porter', etape: 'livrer', cle, ressource: 'pierre' } });
