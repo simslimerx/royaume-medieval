@@ -55,6 +55,8 @@ Le découpage en heures est une proposition. Les cinq meubles de B : armoire, bu
 5. Peut-on encore faire d'un trait ? (conseil : non, sauf ce qui est déjà commencé ou commandé)
 6. Scier et tailler sans atelier ? (conseil : toujours possible)
 
+Dans la page, la réponse conseillée est déjà cochée ; « Mes choix » réunit tout et dit ce que le créateur a choisi lui-même. Une réponse marquée « (recommandé) » dans le texte copié n’a pas été touchée.
+
 Réponses : aucune pour le moment.
 
 ## Ce qui toucherait les règles et les sauvegardes
