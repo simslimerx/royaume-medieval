@@ -172,6 +172,8 @@ const dansLOrdre = (m: Monde, g: OutilDuGeste): readonly OutilReel[] => {
 };
 /** Le registre est immuable : son classement se garde avec lui. */
 const ordresParListe = new WeakMap<readonly OutilReel[], Map<string, readonly OutilReel[]>>();
+/** De la plus simple à la plus belle. */
+const ORDRE_QUALITES = Object.keys(QUALITES) as readonly IdQualite[];
 /** La meilleure qualité qu'elle prend d'elle-même dans ce qui n'est à personne. */
 export const qualitePermise = (m: Monde, id: string): IdQualite => etat(m).permis?.[id] ?? 'bois';
 /**
@@ -185,8 +187,8 @@ function aPortee(m: Monde, p: Personne, g: OutilDuGeste): readonly OutilReel[] {
   const siens = l.filter((o) => o.a === p.id);
   if (siens.length) return siens;
   const libres = l.filter((o) => o.a === undefined);
-  const rang = QUALITES[qualitePermise(m, p.id)].rang;
-  return (l.some((o) => o.a === ID_JOUEUR) ? libres : libres.slice(1)).filter((o) => QUALITES[o.qualite].rang <= rang);
+  const jusqua = ORDRE_QUALITES.indexOf(qualitePermise(m, p.id));
+  return (l.some((o) => o.a === ID_JOUEUR) ? libres : libres.slice(1)).filter((o) => ORDRE_QUALITES.indexOf(o.qualite) <= jusqua);
 }
 /** L'outil que cette personne prend pour ce travail. Null : à mains nues, ou elle n'en a pas. */
 export function outilPour(m: Monde, p: Personne, t: Pick<Travail, 'cle' | 'genre'>): OutilReel | null {
@@ -433,7 +435,9 @@ export const donnerOutil = (etat0: EtatJeu, id: string, personneId?: string): Re
     if (!o) return { raison: 'Cet outil n’est plus là.' };
     if (personneId !== undefined && !m.sim.personnes.some((p) => p.id === personneId && p.statut !== 'libre')) return { raison: 'Cette personne ne travaille pas pour toi.' };
     const { a: _a, ...reste } = o;
-    ecrire(m, { liste: etat(m).liste.map((x) => (x === o ? { ...reste, ...(personneId !== undefined && { a: personneId }) } : x)) });
+    // Celui de la même sorte qu'il avait déjà, il le rend.
+    const rend = (x: OutilReel): OutilReel => { if (personneId === undefined || x.a !== personneId || x.outil !== o.outil) return x; const { a: _sien, ...y } = x; return y; };
+    ecrire(m, { liste: etat(m).liste.map((x) => (x === o ? { ...reste, ...(personneId !== undefined && { a: personneId }) } : rend(x))) });
     return undefined;
   });
 /** La meilleure qualité qu'elle prend d'elle-même. */
@@ -620,6 +624,25 @@ export function trousse(recu: EtatJeu, personneId: string): { outil: IdOutil; no
     const o = tenu?.outil === outil ? tenu : raison ? null : outilPour(m, p, essai);
     return { outil, nom: o ? nomOutil(o) : OUTILS_VRAIS[outil].nom, ...(o ? { prend: vue(o) } : raison && { raison }), ...(o && o === tenu && { enMain: true as const }) };
   });
+}
+export interface VueSesOutils {
+  siens: readonly VueOutil[];
+  /** La meilleure qualité qu'il prend de lui-même. */
+  jusqua: IdQualite;
+  /** À personne : `prendra` dit s'il le prendrait de lui-même, le jour où il en a besoin. */
+  libres: readonly (VueOutil & { prendra: boolean })[];
+}
+/** « Ses outils », dans sa fiche ; null : éteint, ou ce n'est pas un de ses gens. */
+export function sesOutils(recu: EtatJeu, personneId: string): VueSesOutils | null {
+  const m = lire(recu);
+  const p = m?.sim.personnes.find((x) => x.id === personneId);
+  if (!m?.sim.outils || p?.statut !== 'solde') return null;
+  const { liste } = etat(m);
+  const range = (l: readonly OutilReel[]): OutilReel[] => [...l].sort((a, b) => IDS_OUTILS.indexOf(a.outil) - IDS_OUTILS.indexOf(b.outil) || valeur(b) - valeur(a));
+  return {
+    siens: range(liste.filter((o) => o.a === p.id)).map((o) => vue(o)), jusqua: qualitePermise(m, p.id),
+    libres: range(liste.filter((o) => o.a === undefined)).map((o) => ({ ...vue(o), prendra: aPortee(m, p, { outil: o.outil, requis: true }).includes(o) })),
+  };
 }
 /** L'outil qu'elle tient pour le geste en cours ; null : aucun. */
 export function outilTenu(recu: EtatJeu, personneId: string): VueOutil | null {

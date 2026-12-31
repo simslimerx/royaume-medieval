@@ -20,6 +20,9 @@
 .faits-std dt { color: var(--encre-douce); }
 .faits-std dd { margin: 0; font-weight: 600; }
 
+/* ── Ses outils ────────────────────────────────────────── */
+.royaume .outils-std h3 { margin: 0; padding: 8px 0 3px; font: 600 13px var(--sans, inherit); color: var(--encre-douce); }
+
 /* ── Ses travaux : la couleur du numéro, et sa phrase ──── */
 .suivi-std { margin-top: 9px; padding-top: 7px; border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
 .suivi-std > .doux { margin: 0 0 4px; font-size: 12.5px; }

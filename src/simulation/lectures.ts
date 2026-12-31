@@ -131,6 +131,7 @@ export const trousse = sure('trousse', () => outil.trousse, vide);
 export const tailleOutil = sure('tailleOutil', () => outil.tailleOutil, nul);
 /** Les leçons que l'on peut recevoir aujourd'hui. */
 export const lecons = sure('lecons', () => lecon.lecons, vide);
+export const sesOutils = sure('sesOutils', () => outil.sesOutils, nul);
 export const outilTenu = sure('outilTenu', () => outil.outilTenu, nul);
 /** L'âne, le cheval et la charrette (`activerAttelage`) ; null : éteint. */
 export const attelage = sure('attelage', () => lecture.attelage, nul);

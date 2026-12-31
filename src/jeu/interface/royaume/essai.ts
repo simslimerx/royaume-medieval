@@ -3,7 +3,7 @@ import { habiller } from '../../../catalogue/moment';
 import { creerPeintre } from '../../../catalogue/peintre';
 import { climatDe, etatInitial } from '../../../modele';
 import { METIERS_BRANCHES, NIVEAUX_BRANCHES } from '../ajouts';
-import { activerMetiers, activerNiveaux, avancer, avoirDe, echanger, lireCommerce, lettres, lireLettre, nourritureApres } from '../lectures';
+import { activerMetiers, activerNiveaux, activerOutils, avancer, avoirDe, echanger, lireCommerce, lettres, lireLettre, nourritureApres } from '../lectures';
 import { texteDate, texteHeure } from '../barre';
 import { bouton, boutonIcone, h } from '../dom';
 import { incidents } from '../incidents';
@@ -13,7 +13,7 @@ import { type EcranRoyaume, creerBande, creerPageRoyaume, creerVueLettre } from 
 
 /**
  * Essai hors du jeu. `npm run dev`, puis /src/jeu/interface/royaume/essai.html
- *   ?exemple=debut, campement (par défaut), hameau, village ou atelier   &marchand=la (à son étal)   &nuit=1   &page=Réserves   &construire=1 (Annuler et Refaire)   &lettre=1 (ouverte)   &recit=1 (l'arrivée)   &bon=0 à 400 (ce qu'il en reste)   &vivre=1 (une minute par image)
+ *   ?exemple=debut, campement (par défaut), hameau, village ou atelier   &marchand=la (à son étal)   &nuit=1   &page=Réserves   &construire=1 (Annuler et Refaire)   &lettre=1 (ouverte)   &recit=1 (l'arrivée)   &outils=1 (comptés un à un)   &bon=0 à 400 (ce qu'il en reste)   &vivre=1 (une minute par image)
  *   #allume=niveaux,metiers : les cinq rubriques et la liste des métiers   &avoir=9200 (juste assez de pièces pour valoir tant, une heure plus tard)   &messager=1 (la lettre du rang suivant est là)   &mineraux=1 (les quatre rangements, garnis)   &avant=9200 (l'avoir d'abord, pour essayer une baisse)
  */
 const adresse = new URLSearchParams(location.search);
@@ -42,6 +42,7 @@ if (adresse.has('messager')) {
 }
 if (adresse.has('mineraux')) etat = avecMineraux(etat);
 const peintre = creerPeintre(nuit, (m) => console.error(m));
+if (adresse.has('outils')) { const r = activerOutils(etat); if (r.ok) etat = r.etat; }
 
 let montre: { x: number; y: number } | null = null;
 const page = creerPageRoyaume(peintre, { ferme: () => page.fermer(), montrer: (ou) => { montre = ou; }, lire: (id) => void lettre.ouvrir(etat, id),

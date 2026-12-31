@@ -100,11 +100,11 @@ export { TERRASSEMENT } from './donnees/terrassement';
 export { TRAVAUX_TERRE } from './donnees/embauche';
 export { creuseSous, deblais, devisTerrassement, eauLaPlusProche, eauxCreusees, estEau, peuplement, roulable, terrassements, terreEn } from './lectures';
 // De vrais outils (`outils.ts`), éteints par défaut.
-export { type FamilleOutil, type OffreOutil, type VueOutil, type VueOutils, type VueTaille, activerOutils, annulerCommandeOutil, commanderOutil, donnerOutil, qualitePermise, recollerOutils, reglerQualite, reparerOutil, taillerOutilDeBois } from './outils';
+export { type VueSesOutils, type FamilleOutil, type OffreOutil, type VueOutil, type VueOutils, type VueTaille, activerOutils, annulerCommandeOutil, commanderOutil, donnerOutil, qualitePermise, recollerOutils, reglerQualite, reparerOutil, taillerOutilDeBois } from './outils';
 export { type OffreLecon, prendreLecon } from './lecons';
 export { LECON } from './donnees/lecons';
 export { FACONS as FACONS_OUTILS, IDS_OUTILS, type IdOutil, type IdQualite, NOM_QUALITE, OBJETS_A_PART, OUTILS_VRAIS, OUTIL_DU_GESTE, QUALITES as QUALITES_OUTILS } from './donnees/outils';
-export { lecons, outilTenu, outils, tailleOutil, trousse } from './lectures';
+export { lecons, outilTenu, outils, sesOutils, tailleOutil, trousse } from './lectures';
 // Premier lot du chapitre 4, éteint par défaut. Chaque morceau tient sa façade et y ajoute ce qu'il montre : ce fichier ne change plus.
 export * from './facades/niveaux';
 export * from './facades/etages';

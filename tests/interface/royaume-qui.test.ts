@@ -326,7 +326,7 @@ describe('la page Mes gens', () => {
     expect(p.texte()).toMatch(/Colin dort dehors Il partira dans 3 jours Loger Aubin n’est pas payé Tu lui dois 8 pièces Payer/);
     expect(['joueur', 'colin', 'aubin'].map((id) => vu(p.cle(`gens-fiche/${id}`)!).replace(/^(\S+, \S+) (.*)/, '$1 | $2')).slice(1)).toEqual(['Colin, paysan | Dort dehors', 'Aubin, bûcheron | Pas payé']);
     p.toucher('gens-fiche/perrin');
-    expect(p.texte()).toMatch(/Salaire 3 pièces par jour\. Payé jusqu’à demain Dort Maison 1 Chaque jour Les travaux simples Travaux Salaire Renvoyer Voir/);
+    expect(p.texte()).toMatch(/Salaire 3 pièces par jour\. Payé jusqu’à demain Dort Maison 1 Chaque jour Les travaux simples Travaux Outils Salaire Renvoyer Voir/);
     p.toucher('gens-fiche/joueur');
     expect(p.cle('travaux/perrin')).toBeUndefined();
     expect(p.contenu().tous().filter((e) => e.className === 'fiche-std')).toHaveLength(1);

@@ -91,3 +91,17 @@ function unArbre(): { id: string; x: number; y: number } {
   const loin = (q: { x: number; y: number }): number => Math.hypot(q.x - c.x, q.y - c.y);
   return M.blocsVisibles(D.e, { x0: c.x - 45, y0: c.y - 45, x1: c.x + 45, y1: c.y + 45 }).flatMap(({ bx, by }) => M.sauvagesDuBloc(D.e, bx, by)).filter((s) => s.sorte === 'arbre' && M.constructible(M.carteDe(D.e)!, Math.floor(s.x), Math.floor(s.y))).sort((q, r) => loin(q) - loin(r))[0]!;
 }
+
+describe('« Ses outils », dans sa fiche', () => {
+  it('les siens, jusqu’où il se sert, et ce qui est libre', () => {
+    const e = ok(S.donnerOutil(depart([['hache', 'fer'], ['hache', 'bois'], ['hache', 'bois'], ['pelle', 'bois']]), 'essai-1', COLIN)).etat;
+    const v = S.sesOutils(e, COLIN)!;
+    expect([v.siens.map((o) => o.id), v.jusqua, v.libres.map((o) => o.id).sort()]).toEqual([['essai-1'], 'bois', ['essai-0', 'essai-2', 'essai-3']]);
+    // Une seule pelle : elle reste au joueur.
+    expect(S.sesOutils(e, AUBIN)!.libres.filter((o) => o.prendra).map((o) => o.id)).toEqual(['essai-2']);
+  });
+  it('en recevoir un autre de la même sorte : il rend le premier', () => {
+    const e = ok(S.donnerOutil(ok(S.donnerOutil(depart([['hache', 'fer'], ['hache', 'bois']]), 'essai-1', COLIN)).etat, 'essai-0', COLIN)).etat;
+    expect(haches(e)).toEqual([COLIN, undefined]);
+  });
+});

@@ -1,6 +1,6 @@
 import { de } from '../../../economie/elision';
 import { nomDePage } from './rubriques';
-import { BABILLARD, BOUQUETS, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, type VuePlaces, TRAVAUX_A_CONFIER, allerA, donnerConsignes, engager, lirePlaces, nommerIntendant, ordonner, payer, preparerAvis, rappelerBras, reglerAutonomie, reglerCollecte, reglerFabrication, reglerSalaire, renvoyer, retirerAvis } from '../lectures';
+import { NOM_QUALITE, OUTILS_VRAIS, donnerOutil, reglerQualite, sesOutils as lireSesOutils, BABILLARD, BOUQUETS, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, type VuePlaces, TRAVAUX_A_CONFIER, allerA, donnerConsignes, engager, lirePlaces, nommerIntendant, ordonner, payer, preparerAvis, rappelerBras, reglerAutonomie, reglerCollecte, reglerFabrication, reglerSalaire, renvoyer, retirerAvis } from '../lectures';
 import { METIERS } from '../../../donnees/metiers';
 import type { EtatJeu } from '../../contrat';
 import { bouton, h, presser } from '../dom';
@@ -148,10 +148,20 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
   };
   const partir = (x: Ouvrier): ReturnType<typeof std.demanderOui> => std.demanderOui({ question: `Renvoyer ${x.nom} ?`, sous: `${majuscule(il(x))} pose ce qu’${il(x)} porte et s’en va${x.du ? `. Tu lui paies ses ${nombre(x.du)} pièces` : ''}`, sansRetour: true, empeche: !x.aPortee,
     bouton: { texte: 'Renvoyer', cle: `renvoyer/${x.id}`, dit: `Renvoyer ${x.nom}`, clair: true, faire: () => void o.agir((s) => renvoyer(s, x.id), `${x.nom} s’en va.`) } });
+  /** « Ses outils » : les siens, jusqu'où il se sert seul, et ce qu'on peut lui donner. */
+  function sesOutils(x: Ouvrier): HTMLElement | null {
+    const v = lu && lireSesOutils(lu, x.id);
+    if (!v) return null;
+    return h('div', 'sous-gestes outils-std',
+      h('h3', '', 'Ses outils'), ...(v.siens.length ? v.siens.map((q) => std.ligne({ titre: q.nom, sous: q.phrase, boutons: [std.bouton({ texte: 'Reprendre', cle: `reprendre/${q.id}`, dit: `Reprendre : ${q.nom}`, clair: true, faire: () => void o.agir((s) => donnerOutil(s, q.id), `${q.nom} : à qui en a besoin.`) })] })) : [h('p', 'doux', `Aucun encore. ${majuscule(il(x))} s’en taille un en bois quand ${il(x)} en a besoin.`)]),
+      h('h3', '', `${majuscule(il(x))} prend seul${x.femme ? 'e' : ''} un outil libre, jusqu’à`), segments(`qualite/${x.id}`, 'La meilleure qualité', (['bois', 'fer', 'bronze', 'acier'] as const).map((q) => [q, NOM_QUALITE[q]] as const), v.jusqua, (q) => void o.agir((s) => reglerQualite(s, x.id, q), `C’est dit à ${x.nom}.`)),
+      ...(v.libres.length ? [h('h3', '', 'Libres'), ...v.libres.map((q) => std.ligne({ titre: q.nom, sous: q.prendra ? `${majuscule(il(x))} le prendra au besoin`.replace('le prendra', OUTILS_VRAIS[q.outil].feminin ? 'la prendra' : 'le prendra') : q.phrase, boutons: [std.bouton({ texte: 'Lui donner', cle: `donner/${x.id}/${q.id}`, dit: `Donner à ${x.nom} : ${q.nom}`, clair: true, faire: () => void o.agir((s) => donnerOutil(s, q.id, x.id), `${q.nom} : c’est à ${x.nom} maintenant.`) })] }))] : []));
+  }
   const refermer = (cle: string): void => { if (std.plis.choisi(GESTE) === cle) std.plis.choisir(GESTE, cle); };
   function sousGestes(x: Ouvrier): HTMLElement | null {
     const cle = std.plis.choisi(GESTE);
     if (cle === `habiller/${x.id}` && porte?.id === x.id) return h('div', 'sous-gestes', habiller(porte, { groupe: `places/${x.id}`, toi: false, gages: lu ? bijouxEnGage(lu) : [] }));
+    if (cle === `outils/${x.id}`) return sesOutils(x);
     if (cle === `salaire/${x.id}`) {
       const n = reglages.get(x.id) ?? x.salaire;
       return h('div', 'sous-gestes', h('div', 'paie-std', o.compteur({ cle: `regler/${x.id}`, nom: `Salaire ${de(x.nom)}`, valeur: n, min: 0, max: SALAIRE_MAX, regler: (v) => { reglages.set(x.id, v); o.peindre(); } }),
@@ -171,7 +181,7 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
     // La question du renvoi referme le salaire.
     const renvoi = !x.proche && o.peutAgir ? partir(x) : null;
     const paie = x.du && !x.proche && o.peutAgir ? lePayer(x, 'payer') : null;
-    if (renvoi?.question.length) for (const g of ['salaire', 'habiller']) refermer(`${g}/${x.id}`);
+    if (renvoi?.question.length) for (const g of ['salaire', 'habiller', 'outils']) refermer(`${g}/${x.id}`);
     const habit = porte?.id === p.id ? porte.places.find((l) => l.place === 'habit')?.porte : undefined;
     const jour = x.consignes.length ? x.consignes.map((c, i) => (i ? enPhrase(direConsigne(c)) : direConsigne(c))).join(', puis ') : 'Les travaux simples';
     return [
@@ -180,6 +190,7 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
       sesTravaux(x),
       qui.gestes(...(o.peutAgir ? [
         std.bouton({ texte: 'Travaux', cle: `travaux/${x.id}`, dit: `Les travaux ${de(x.nom)}`, clair: true, faire: () => aller({ genre: 'travaux', id: x.id, liste: [...x.consignes], autonome: x.autonome }) }),
+        lu && lireSesOutils(lu, x.id) ? std.bouton({ texte: 'Outils', cle: `outils/${x.id}`, dit: `Les outils ${de(x.nom)}`, clair: true, ouvert: std.plis.choisi(GESTE) === `outils/${x.id}`, faire() { std.oublierQuestion(`outils/${x.id}`); std.plis.choisir(GESTE, `outils/${x.id}`); o.peindre(); } }) : null,
         x.prete ? std.bouton({ texte: 'Rappeler', cle: `rappeler/${x.id}`, dit: `Rappeler ${x.nom} de chez les ${x.prete.chez}`, clair: true, faire: () => void o.agir(rappelerBras) }) : null,
         x.attend ? std.bouton({ texte: 'Dire', cle: `prevenir/${x.id}`, dit: `Aller dire ses ordres à ${x.nom}`, faire: () => void o.agir((e) => ordonner(e, ID_JOUEUR, { genre: 'prevenir', personneId: x.id }), `Ton personnage va parler à ${x.nom}.`) }) : null,
         ...(x.proche ? [] : [paie?.bouton ?? pousser(x), renvoi!.bouton]),

@@ -314,6 +314,8 @@ describe('ce que chacun change', () => {
       const e = ok(S.activerOutils(nouvelle(1))).etat;
       const s = e.simulation!;
       const m = monde(allume(avecAubin(avecSim(e, { outils: { ...s.outils!, liste: s.outils!.liste.map((o) => ({ ...o, qualite })) } }), x, { [x]: 1 })));
+      // Chacun travaille avec le sien.
+      m.sim.outils = { ...m.sim.outils!, liste: m.sim.outils!.liste.map((o) => ({ ...o, a: m.sim.personnes.at(-1)!.id })) };
       const t = travail('q:1', 'scier');
       const outil = m.sim.outils!.liste.find((o) => o.outil === 'hache')!;
       // Une minute d'usure, comme `userVraiOutil`.
