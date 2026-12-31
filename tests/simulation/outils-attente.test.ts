@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { avecSim, batiTout } from '../../src/jeu/banc/ferme';
-import { domaine, engagerA, epandre, garnir, sansSouci, vider } from '../../src/jeu/banc/entrepots';
+import { domaine, engagerA, epandre, garnir, quiProduisent, sansSouci, vider } from '../../src/jeu/banc/entrepots';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import type { IdOutil } from '../../src/simulation/donnees/outils';
@@ -37,6 +37,7 @@ function depart(outils: readonly IdOutil[] = TOUS): { e: EtatJeu; aire: string; 
   const [x0, y0] = [Math.floor(arbres[0]!.x) - 16, Math.floor(arbres[0]!.y) - 16];
   const bosquet = M.agrandirTerrain(e, Array.from({ length: 33 * 33 }, (_, i) => ({ x: x0 + (i % 33), y: y0 + Math.floor(i / 33) })).filter((c) => !M.estAMoi(e, c.x, c.y)));
   if (bosquet.ok) e = bosquet.etat;
+  e = quiProduisent(e);
   return { e, aire: `objet/${id}`, arbres: arbres.map((a) => a.id), pied: arbres[0]! };
 }
 const garder = (e: EtatJeu, aire: string, n = 60): EtatJeu => ok(S.reglerEntrepot(e, aire, 'planches', n)).etat;

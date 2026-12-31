@@ -85,15 +85,18 @@ function amontDe(r: IdRessource): ReadonlySet<IdRessource> {
 
 // ───────────── Qui s'y met ─────────────
 
-/** « Fabriquer ce qui manque aux entrepôts » : coché pour les ouvriers tant qu'on ne l'ôte pas, décoché pour le personnage du joueur tant qu'on ne le demande pas. */
-export const veutFabriquer = (sim: Monde['sim'] | NonNullable<EtatJeu['simulation']>, p: Pick<Personne, 'id' | 'statut'>): boolean => (p.statut === 'joueur' ? sim.fabrication?.joueur === true : p.statut === 'libre' ? false : !sim.fabrication?.sauf?.includes(p.id));
-const bras = (m: Monde): Personne[] => m.sim.personnes.filter((p) => p.autonome && veutFabriquer(m.sim, p) && !petitAide(m, p));
+/** « Produire tout seul » : non pour tout le monde, tant qu'on ne le demande pas (décision du créateur). */
+export const veutFabriquer = (sim: Monde['sim'] | NonNullable<EtatJeu['simulation']>, p: Pick<Personne, 'id' | 'statut'>): boolean => (p.statut === 'joueur' ? sim.fabrication?.joueur === true : p.statut === 'libre' ? false : sim.fabrication?.oui?.includes(p.id) === true);
+/** Ce travail est dans sa liste (Gens, sa fiche, Travaux) : on le lui a confié, il le fait sans qu'on ait coché « Produire tout seul ». */
+export const chargeDe = (p: Pick<Personne, 'consignes'>, genre: Voie['genre'] | 'scier'): boolean => p.consignes.some((c) => c.travaux.includes(genre));
+/** S'y met-il de lui-même ? Parce que c'est dans sa liste, ou parce qu'il produit tout seul. */
+export const produit = (m: Monde, p: Personne, genre: Voie['genre'] | 'scier'): boolean => p.statut !== 'libre' && !petitAide(m, p) && (chargeDe(p, genre) || (p.autonome && veutFabriquer(m.sim, p)));
 const connait = (p: Personne, metiers: readonly string[]): boolean => metiers.some((x) => p.metiers[x as keyof Personne['metiers']] !== undefined);
 const metiersDe = (v: Voie): readonly (keyof typeof METIERS)[] => (v.recette ? v.recette.metiers : v.sorte === 'taille' ? ['tailleur_pierre'] : v.sorte === 'tri' ? METIERS_PIERRES : []);
 /** Ceux qui peuvent s'y mettre, le plus habile d'abord. Un atelier veut quelqu'un du métier ; le joueur qui l'a coché s'en passe, sauf au grand four. La scie et le fumoir sont à tout le monde. */
 function mains(m: Monde, v: Voie): Personne[] {
   const metiers = metiersDe(v);
-  const l = bras(m).filter((p) => !metiers.length || connait(p, metiers) || (p.statut === 'joueur' && v.sorte === 'four' && !v.recette!.metierObligatoire));
+  const l = m.sim.personnes.filter((p) => produit(m, p, v.genre)).filter((p) => !metiers.length || connait(p, metiers) || (p.statut === 'joueur' && v.sorte === 'four' && !v.recette!.metierObligatoire));
   const don = (p: Personne): number => Math.max(0, ...metiers.map((x) => p.metiers[x] ?? 0)) + (metiers.includes(p.vocation) ? 1 : 0);
   return l.sort((a, b) => don(b) - don(a));
 }
@@ -104,11 +107,11 @@ export const reglerFabrication = (etat: EtatJeu, personneId: string, actif: bool
   commander(etat, (m) => {
     const p = m.sim.personnes.find((x) => x.id === personneId);
     if (!p || p.statut === 'libre') return { raison: 'Cette personne ne travaille pas pour toi.' };
-    const { joueur, sauf = [] } = m.sim.fabrication ?? {};
+    const { joueur, oui = [] } = m.sim.fabrication ?? {};
     const moi = p.statut === 'joueur' ? actif || undefined : joueur;
-    const l = sauf.filter((id) => id !== personneId && m.sim.personnes.some((x) => x.id === id));
-    if (p.statut !== 'joueur' && !actif) l.push(personneId);
-    m.sim.fabrication = moi || l.length ? { ...(moi && { joueur: true as const }), ...(l.length && { sauf: l }) } : undefined;
+    const l = oui.filter((id) => id !== personneId && m.sim.personnes.some((x) => x.id === id));
+    if (p.statut !== 'joueur' && actif) l.push(personneId);
+    m.sim.fabrication = moi || l.length ? { ...(moi && { joueur: true as const }), ...(l.length && { oui: l }) } : undefined;
     return undefined;
   });
 
@@ -401,8 +404,8 @@ function sansPersonne(m: Monde, v: Voie): string {
   const metiers = metiersDe(v);
   const un = metiers.length ? METIERS[metiers[0]!].nom : null;
   const quoi = AVEC_ARTICLE[v.produit];
-  const refuse = m.sim.personnes.find((p) => p.statut !== 'libre' && p.statut !== 'joueur' && !veutFabriquer(m.sim, p) && (!metiers.length || connait(p, metiers)));
-  if (refuse) return `${refuse.nom} saurait faire ${quoi}, mais tu lui as dit de ne pas fabriquer pour les entrepôts.`;
+  const refuse = m.sim.personnes.find((p) => p.statut !== 'libre' && p.statut !== 'joueur' && !petitAide(m, p) && !produit(m, p, v.genre) && (!metiers.length || connait(p, metiers)));
+  if (refuse) return `${refuse.nom} saurait faire ${quoi} : ajoute « ${TRAVAUX[v.genre].nom} » à ses travaux, dans Gens.`;
   const joueur = m.sim.personnes.find((p) => p.statut === 'joueur');
   const seul = !!joueur && !veutFabriquer(m.sim, joueur) && (!metiers.length || connait(joueur, metiers) || (v.sorte === 'four' && !v.recette!.metierObligatoire));
   return `Personne pour faire ${quoi} : engage ${un ? `un ${un}` : 'quelqu’un'}${seul ? ', ou coche « Fabriquer ce qui manque aux entrepôts » dans « Ce que je fais »' : ''}.`;

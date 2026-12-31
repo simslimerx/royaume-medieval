@@ -51,9 +51,9 @@ export function relireEntrepots(v: unknown, ressources: object): readonly Entrep
   });
   return l.length ? l : undefined;
 }
-/** Qui fabrique ce qui manque (`simulation.fabrication`). Rien de lisible : absent. */
-export function relireFabrication(v: unknown): { joueur?: true; sauf?: readonly string[] } | undefined {
+/** Qui fabrique de lui-même (`simulation.fabrication`). Rien de lisible : absent. Les parties d'avant nommaient ceux qui ne le faisaient pas (`sauf`) : ceux-là non plus, plus personne ne le fait sans qu'on le demande. */
+export function relireFabrication(v: unknown): { joueur?: true; oui?: readonly string[] } | undefined {
   if (!estObjet(v)) return undefined;
-  const sauf = Array.isArray(v['sauf']) ? [...new Set(v['sauf'].filter(texte))] : [];
-  return v['joueur'] === true || sauf.length ? { ...(v['joueur'] === true && { joueur: true as const }), ...(sauf.length && { sauf }) } : undefined;
+  const oui = Array.isArray(v['oui']) ? [...new Set(v['oui'].filter(texte))] : [];
+  return v['joueur'] === true || oui.length ? { ...(v['joueur'] === true && { joueur: true as const }), ...(oui.length && { oui }) } : undefined;
 }

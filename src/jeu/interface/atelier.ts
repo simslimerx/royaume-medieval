@@ -5,6 +5,7 @@ import { type IdRessource, RESSOURCES } from '../../donnees/ressources';
 import { coutRessource, nombre, quantiteEnClair } from '../../economie';
 import type { EtatJeu } from '../contrat';
 import { type IdAtelier, type LigneFour, type OffreFour, type VueFour, BABILLARD, ID_JOUEUR, RECETTES_FOUR, FILE_FOUR, annulerFournee, attrait, commanderAvecDabord, commanderOuvrage, estFait, finirAvecCelleCi, inventaire, lireDabord, lireEntrepot, lireEntrepots, lireFours, menerFournee, metierPour, ouTrouver, oublierOuvrage, reglerEntrepot, reglerFournee, rendementDe, veutFabriquer } from './lectures';
+import { gesteDe } from '../../simulation/fours';
 import { seFabrique } from '../../simulation/production';
 import { heuresPour } from './temps';
 import { offreCle } from './tiroirs/offre';
@@ -357,9 +358,9 @@ export function lireGarde(etat: EtatJeu, v: Pick<VueAtelier, 'objetId' | 'ou' | 
     if (ligne?.phrase && !ligne.attente && !ligne.enRoute && !ligne.tenue) phrase = ligne.phrase;
     break;
   }
-  const bras = sim.personnes.filter((p) => p.autonome && veutFabriquer(etat, p.id) && (connait(p, r.metiers) || (p.id === ID_JOUEUR && !r.metierObligatoire)));
+  const bras = sim.personnes.filter((p) => ((p.autonome && veutFabriquer(etat, p.id)) || p.consignes.some((q) => q.travaux.includes(gesteDe(r)))) && (connait(p, r.metiers) || (p.id === ID_JOUEUR && !r.metierObligatoire)));
   const empeche = v.seul && !v.seul.actif ? `Rien ne s’en fera tant ${VOYELLE.test(v.seul.nom) ? 'qu’' : 'que '}${v.seul.nom} attend tes ordres`
-    : !bras.length ? (!c.qui ? `Il faudra ${un(r.metiers[0]!)}` : c.qui.toi ? 'Pour t’y mettre de toi-même, allume « Fabriquer ce qui manque » dans « Ce que je fais »' : `${c.qui.nom} ne fabrique pas pour tes réserves : règle-le dans sa fiche`) : phrase?.replace(/\.$/, '');
+    : !bras.length ? (!c.qui ? `Il faudra ${un(r.metiers[0]!)}` : c.qui.toi ? 'Pour t’y mettre de toi-même, allume « Fabriquer ce qui manque » dans « Ce que je fais »' : `Ce travail n’est pas dans la liste ${deNu(c.qui.nom)} : ajoute-le dans Gens`) : phrase?.replace(/\.$/, '');
   return { ressource, la: Math.floor((inventaire(etat)[ressource] ?? 0) + PETIT), garder: lieux.reduce((n, l) => n + garde(l.id), 0), lieux: regles.length, ici, pas: Math.max(1, Math.round(c.sort.quantite)), ...(empeche && { empeche }) };
 }
 /** Un cran de plus ou de moins, dans le rangement le plus proche : les autres ne bougent pas. */

@@ -3,7 +3,7 @@ import type { IdMetier } from '../../src/donnees/metiers';
 import type { IdRessource } from '../../src/donnees/ressources';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { type P, avecSim, batiTout, donner } from '../../src/jeu/banc/ferme';
-import { domaine, engagerA, epandre, sansSouci, vider } from '../../src/jeu/banc/entrepots';
+import { domaine, engagerA, epandre, quiProduisent, sansSouci, vider } from '../../src/jeu/banc/entrepots';
 import { RESSOURCES_DE_CASE } from '../../src/donnees/cases';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
@@ -33,7 +33,7 @@ function lieu({ gens = [], dehors = [], dedans = [], terre = {}, jour = 60 }: De
   // Logés comme il faut : ils ne s'en vont pas au bout de quelques jours.
   e = avecSim(e, { personnes: e.simulation!.personnes.map((q) => (q.contrat ? { ...q, contrat: { ...q.contrat, abrite: 1e9 } } : q)) });
   (Object.entries(terre) as [IdRessource, number][]).forEach(([r, q], i) => { e = epandre(e, r, q, p(16, 14 + i * 3), 24); });
-  return e;
+  return gens.length ? quiProduisent(e) : e;
 }
 const regler = (e: EtatJeu, r: IdRessource, n: number, cle = HALLE): EtatJeu => ok(S.reglerEntrepot(e, cle, r, n)).etat;
 const la = (e: EtatJeu, r: IdRessource, cle = HALLE): number => { const f = S.lireEntrepot(e, cle)!; return [...f.lignes, ...f.autres].find((l) => l.ressource === r)?.quantite ?? 0; };
@@ -181,7 +181,7 @@ describe('qui s’y met', () => {
     const e = ok(S.reglerFabrication(regler(lieu({ gens: ['tuilier'], dehors: ['meule_briques'], terre: { argile: 24, bois: 40 } }), 'briques', 12), 'ouvrier-0', true)).etat;
     const plus = S.avancer(ok(S.reglerFabrication(e, S.ID_JOUEUR, true)).etat, 2);
     const lu = M.deserialiser(M.serialiser(plus));
-    expect(lu.ok && lu.etat.simulation!.fabrication).toEqual({ joueur: true });
+    expect(lu.ok && lu.etat.simulation!.fabrication).toEqual({ joueur: true, oui: ['ouvrier-0'] });
     expect(lu.ok && lu.etat.simulation!.fours!.fournees[0]!.auto).toBe(true);
   });
 });

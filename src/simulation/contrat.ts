@@ -920,8 +920,8 @@ export interface Simulation {
   rangeSeul?: false;
   /** Le personnage du joueur ne prend plus de lui-même le travail qui attend : champs, chantiers, coupes (`reglerTravailAuto`). Absent : il le prend. */
   travailSeul?: false;
-  /** Qui fabrique ce qui manque aux entrepôts (`reglerFabrication`) : le personnage du joueur s'il l'a coché, et tous ses gens `sauf` ceux-là. Absent : tous ses gens, pas lui. */
-  fabrication?: { readonly joueur?: true; readonly sauf?: readonly string[] };
+  /** Qui fabrique ce qui manque aux entrepôts sans qu'on le lui ait confié (`reglerFabrication`) : le personnage du joueur s'il l'a coché, et ceux de ses gens que nomme `oui`. Absent : personne. Un travail de la liste de quelqu'un n'en dépend pas (`chargeDe`). */
+  fabrication?: { readonly joueur?: true; readonly oui?: readonly string[] };
   /** La triche, pour essayer (`triche-etat.ts`). Absente : on n'y a jamais touché dans ce pays. */
   triche?: EtatTriche;
   /** RÉGLAGE (`activerAttelage`). Présent : l'âne et la charrette travaillent. */

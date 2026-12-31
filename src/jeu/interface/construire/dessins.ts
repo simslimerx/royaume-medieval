@@ -5,6 +5,7 @@ import { entreesDe } from '../../../catalogue/index';
 import { dessinerVignette } from '../../../catalogue/vignette';
 import { h } from '../dom';
 import { peindreOuNeutre } from '../incidents';
+import { sceneDeZone } from './scenesZones';
 
 /** Les images de Terrain et de Zones, composées avec l'herbe, l'eau, la forêt et la roche du jeu. */
 export type DessinTerrain = 'agrandir' | 'rendre' | 'commun' | 'perso' | 'louer' | 'vendre' | 'debroussailler' | 'creuser' | 'remblayer' | 'galerie' | 'carriere' | 'salle' | 'pont_bois' | 'pont_pierre';
@@ -84,76 +85,6 @@ function entree(g: G, porte: boolean): void {
   g.lineWidth = 1.6;
   for (const x of [43, 50, 57]) { g.beginPath(); g.moveTo(x, 46); g.lineTo(x, 88); g.stroke(); }
 }
-/** Une maisonnette vue d'en haut : son faîte, ses deux pans, son ombre. */
-function maisonnette(g: G, x: number, y: number, l: number, ht: number, toit: HTMLCanvasElement): void {
-  g.fillStyle = 'rgb(20 14 40 / 0.35)';
-  g.fillRect(x + 4, y + 5, l, ht);
-  // Le haut de l'image du toit, sur les deux pans : le bas en montre le bord.
-  for (const dy of [0, ht / 2]) g.drawImage(toit, 45, 48, 90, (45 * ht) / l, x, y + dy, l, ht / 2);
-  g.fillStyle = 'rgb(20 10 0 / 0.2)';
-  g.fillRect(x, y + ht / 2, l, ht / 2);
-  g.lineWidth = 2;
-  g.strokeStyle = '#2a1a16';
-  g.strokeRect(x, y, l, ht);
-  g.beginPath();
-  g.moveTo(x, y + ht / 2);
-  g.lineTo(x + l, y + ht / 2);
-  g.lineWidth = 3;
-  g.stroke();
-}
-/** Des pièces, l'une sur l'autre. */
-function pieces(g: G, x: number, y: number, n: number): void {
-  for (let i = 0; i < n; i++) {
-    const [px, py] = [x + (i % 3) * 9 - (i > 2 ? -4.5 : 0), y - Math.floor(i / 3) * 8];
-    g.beginPath();
-    g.arc(px, py, 6.5, 0, 7);
-    g.fillStyle = '#e8b93c';
-    g.fill();
-    g.lineWidth = 1.6;
-    g.strokeStyle = '#5a3a10';
-    g.stroke();
-    g.beginPath();
-    g.arc(px, py, 3.6, 0, 7);
-    g.lineWidth = 1;
-    g.stroke();
-  }
-}
-/** Celui à qui c'est, vu d'en haut : les épaules et la tête. */
-function quelquUn(g: G, x: number, y: number): void {
-  g.lineWidth = 2;
-  g.strokeStyle = '#2a1a16';
-  for (const [dy, rx, ry, c] of [[2, 11, 7, '#7a3fa0'], [0, 6, 6, '#6b4426']] as const) {
-    g.beginPath();
-    g.ellipse(x, y + dy, rx, ry, 0, 0, 7);
-    g.fillStyle = c;
-    g.fill();
-    g.stroke();
-  }
-}
-/** La nuit tombe sur ce qui est dessiné à la main, comme sur les images du jeu. */
-function assombrir(g: G, nuit: boolean): void {
-  if (!nuit) return;
-  g.fillStyle = 'rgb(28 26 62 / 0.45)';
-  g.fillRect(17, 21, 66, 36);
-  g.fillRect(45, 57, 10, 22);
-}
-/** Une pancarte plantée, avec ce qu'elle demande : `n` pièces. */
-function pancarte(g: G, n: number): void {
-  g.fillStyle = 'rgb(20 14 40 / 0.35)';
-  g.fillRect(24, 74, 58, 6);
-  g.lineWidth = 2;
-  g.strokeStyle = '#2a1a16';
-  g.fillStyle = '#6d4526';
-  g.fillRect(46, 50, 8, 28);
-  g.strokeRect(46, 50, 8, 28);
-  g.fillStyle = '#c4935a';
-  g.fillRect(18, 22, 64, 34);
-  g.strokeRect(18, 22, 64, 34);
-  g.lineWidth = 1;
-  g.strokeStyle = 'rgb(70 40 15 / 0.55)';
-  for (const y of [33, 45]) { g.beginPath(); g.moveTo(19, y); g.lineTo(81, y); g.stroke(); }
-  pieces(g, n > 1 ? 41 : 50, n > 3 ? 44 : 39, n);
-}
 function peindre(g: G, quoi: DessinTerrain, nuit: boolean): void {
   const tout = (cle: string, modele = 0): void => g.drawImage(morceau(cle, modele, nuit), 0, 0, N, N);
   /** De la roche vue de près. */
@@ -167,9 +98,9 @@ function peindre(g: G, quoi: DessinTerrain, nuit: boolean): void {
       limite(g, 9, 28, 48, 58);
       if (quoi === 'agrandir') limite(g, 57, 28, 34, 58, true);
       return signe(g, 74, 57, quoi === 'agrandir');
-    case 'commun': tout('puits'); return limite(g, 7, 7, 86, 86, true);
-    case 'perso': tout('terrain-sol-plaine'); maisonnette(g, 26, 20, 50, 40, morceau('toit-chaume', 0, nuit)); quelquUn(g, 51, 76); return limite(g, 7, 7, 86, 86, true);
-    case 'louer': case 'vendre': tout('terrain-sol-plaine'); pancarte(g, quoi === 'louer' ? 1 : 5); assombrir(g, nuit); return limite(g, 7, 7, 86, 86, true);
+    case 'commun': case 'perso': case 'louer': case 'vendre':
+      g.drawImage(sceneDeZone(quoi === 'commun' ? 'commune' : quoi === 'perso' ? 'personnelle' : quoi, nuit), 0, 0, N, N);
+      return limite(g, 7, 7, 86, 86, true);
     case 'creuser': tout('terrain-sol-plaine'); return creux(g, morceau('terrain-eau-lac', 0, nuit));
     case 'remblayer': tout('terrain-sol-plaine'); return creux(g, morceau('sol-terre_battue', 0, nuit));
     case 'debroussailler':

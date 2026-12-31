@@ -51,6 +51,8 @@ export function engagerA(e: EtatJeu, vocation: IdMetier, p: P, i = 0): EtatJeu {
   const q = { ...nouvellePersonne({ id: `ouvrier-${i}`, nom: NOMS[i % NOMS.length]!, statut: 'solde', vocation, metiers: { [vocation]: 1 }, x: p.x, y: p.y }), contrat: { salaire: 0, payeJusqua: 1e9, depuis: 0, abrite: 0 } };
   return avecSim(e, { personnes: [...e.simulation!.personnes, q] });
 }
+/** « Produire tout seul », pour tous ses gens : l'essai porte sur ce qu'ils fabriquent, pas sur qui le leur a demandé. */
+export const quiProduisent = (e: EtatJeu): EtatJeu => avecSim(e, { fabrication: { ...e.simulation!.fabrication, oui: e.simulation!.personnes.filter((q) => q.statut === 'solde').map((q) => q.id) } });
 /** De quoi vivre sans rien demander : l'essai ne porte que sur ce que l'on porte. Le joueur attend, l'âne reste à son piquet. */
 export const sansSouci = (e: EtatJeu, ane = false): EtatJeu => {
   const r = S.reglerTriche(e, { allumee: true, sansBesoins: true, gensSansBesoins: true });

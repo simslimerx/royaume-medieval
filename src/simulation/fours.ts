@@ -595,7 +595,7 @@ const trie = (m: Monde, r: RecetteFour, e: Pose): number => {
 /** Où l'on se tient pour y travailler, et pour y déposer. */
 export const poste = (e: Pose): But => ({ x: e.x, y: e.y, portee: e.rayon + 0.95 });
 /** Le geste : celui du four, ou celui de l'atelier. */
-const gesteDe = (r: RecetteFour): 'fondre' | 'ouvrager' => (ATELIERS[r.atelier].mots ? 'ouvrager' : 'fondre');
+export const gesteDe = (r: RecetteFour): 'fondre' | 'ouvrager' => (ATELIERS[r.atelier].mots ? 'ouvrager' : 'fondre');
 /** Charger, allumer, surveiller, sortir, dégrossir… dans leur état du moment ; null : plus rien à y faire. */
 export function travailFour(m: Monde, id: string): Travail | null {
   if (id === TRI) return travailTri(m);
@@ -604,7 +604,7 @@ export function travailFour(m: Monde, id: string): Travail | null {
   const e = f && objetDe(m, f.objetId);
   if (!f || !r || !e || !estFait(m.etat, e.id)) return null;
   const cle = cleDe(id);
-  const base = { cle, priorite: f.priorite, ...poste(e), ...(f.auto && { fabrique: true as const }) };
+  const base = { cle, priorite: f.priorite, ...poste(e), ...(f.auto && { fabrique: true as const, ouvrage: gesteDe(r) }) };
   if (f.etape === 'charger' && !estPleine(r, f)) {
     const transport = aPorter(m, r, f, e);
     return { ...base, genre: 'apporter_materiaux', heures: 0, fait: 0, ensemble: TRAVAUX.apporter_materiaux.ensemble, ...(transport && { transport }) };

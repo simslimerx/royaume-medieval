@@ -51,6 +51,7 @@ Règles pures : `src/simulation/zones.ts`. Tiroir Construire, Zones, version A :
 
 - **Expliquer les zones** : pas de guide, mais « une petite bulle à côté de la zone, qu'est-ce que c'est, pourquoi, comment » (le petit « i » qui existe déjà dans le tiroir de Construire).
 - **Pas d'équipes** d'employés.
+- **Images du tiroir** (planche des vingt scènes) : Commune, Le feu du soir (2) ; Personnelle, Le banc devant chez soi (4) ; À louer, La remise des clés (1) ; À vendre, La terre bornée (4).
 
 ## LA PRÉSENTATION FINALE, AVANT LA MISE EN LIGNE
 

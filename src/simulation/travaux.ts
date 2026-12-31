@@ -63,7 +63,7 @@ import { blocageChasse, chasseSurOrdre, ouvrerChasse, travailChasse, travauxChas
 import { feuAEteindre } from './usure';
 import { attendLeBeau, blocageMeteo, ouvrerMeteo, travailMeteo, travauxMeteo } from './meteo';
 import { entrepotQuiManque, horsDeLaGarde, lieuDuStockId, placeReglee, travailEntrepot } from './entrepots';
-import { fabriquePourGarder, fumageVoulu, sciageVoulu, tailleVoulue, veutFabriquer } from './production';
+import { fabriquePourGarder, fumageVoulu, produit, sciageVoulu, tailleVoulue, veutFabriquer } from './production';
 import { maisonsPrises } from './familles-union';
 import { heureDAider, interditParLAge, petitAide } from './ages';
 import { partLibre } from './ramassage';
@@ -114,6 +114,8 @@ export interface Travail {
   chevalet?: { id: string; /** Les bûches à y porter ; absent : il les a dans les bras. */ bois?: string; /** Combien de fois scier, au plus, avec ce qu'il emporte. */ fois: number };
   /** Pour garnir un entrepôt, sans que personne ne l'ait demandé (`production.ts`) : seulement qui veut bien (`veutFabriquer`). */
   fabrique?: true;
+  /** Une fournée lancée ainsi : le travail qu'elle est dans une liste. Y porter la matière en fait partie. */
+  ouvrage?: 'fondre' | 'ouvrager';
   /** Réservé à cette personne. */
   pour?: string;
   /** Vers où il se tourne en travaillant ; absent : vers `x`, `y`. */
@@ -467,7 +469,7 @@ function sciagePourGarder(m: Monde): Travail | null {
   // Les bûches qu'il porte ne sont plus dans les réserves : il finit ce qu'il a commencé.
   if (la) return { ...unSciage(m, SCIAGE_VOULU, 2, { chevalet: la }), fabrique: true };
   if (!sciageVoulu(m) || sciage(m)) return null;
-  const ou = lieuDeCoupe(m, m.sim.personnes[0]!, undefined, true, (p) => p.statut !== 'libre' && p.autonome && veutFabriquer(m.sim, p));
+  const ou = lieuDeCoupe(m, m.sim.personnes[0]!, undefined, true, (p) => produit(m, p, 'scier'));
   return ou && { ...unSciage(m, SCIAGE_VOULU, 2, ou), fabrique: true };
 }
 /** Deux bûches au chevalet : la même façon, qu'un chantier les demande ou que le joueur l'ordonne. Une planche commencée se finit pour l'un ou pour l'autre. */
@@ -942,7 +944,7 @@ export function champDAbord(m: Monde, p: Personne): Travail | null {
 }
 /** Un travail répond-il à un ordre permanent ? */
 export const repondA = (t: Travail, c: Consigne): boolean =>
-  c.travaux.includes(t.genre) && (!c.zone || Math.hypot(t.x - c.zone.x, t.y - c.zone.y) <= c.zone.rayon) && (c.parcelleId === undefined || t.cle === `p:${c.parcelleId}` || t.cle === `s:${c.parcelleId}`);
+  (c.travaux.includes(t.genre) || (t.ouvrage !== undefined && c.travaux.includes(t.ouvrage))) && (!c.zone || Math.hypot(t.x - c.zone.x, t.y - c.zone.y) <= c.zone.rayon) && (c.parcelleId === undefined || t.cle === `p:${c.parcelleId}` || t.cle === `s:${c.parcelleId}`);
 /** Ranger attend que le personnage du joueur n'ait plus rien à faire (`rangerAuRepos`), sauf les vivres qu'il rentrait déjà entre deux travaux : les œufs, et tous sans le réglage des cultures. Jamais ce qui est promis. */
 const rangeEnPassant = (m: Monde, p: Personne, { cle, transport: r }: Travail): boolean => {
   const s = m.sim.rangeSeul !== false && r && estNourriture(r.ressource) ? stockDe(m, cle.slice(2)) : undefined;
@@ -1137,7 +1139,7 @@ export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolea
   if (p.vie && petitAide(m, p) && !heureDAider(m.heure)) return null;
   // Un tas qui ne se range nulle part : `raisonBlocage` dirait pourquoi, mais seul le joueur a besoin de la phrase. Chacun la recalculait pour chaque tas, 190 000 fois par jour à trente personnes.
   const nullePart = (t: Travail): boolean => t.genre === 'ranger' && !t.transport && t.cle[0] === 'g';
-  const peutFaire = (t: Travail): boolean => !nullePart(t) && (!t.fabrique || veutFabriquer(m.sim, p)) && (t.pour === undefined || t.pour === p.id) && auTravail(m, t.cle, p.id) < t.ensemble && !raisonBlocage(m, t, p.id);
+  const peutFaire = (t: Travail): boolean => !nullePart(t) && prendDeLuiMeme(m, p, t) && (t.pour === undefined || t.pour === p.id) && auTravail(m, t.cle, p.id) < t.ensemble && !raisonBlocage(m, t, p.id);
   const mieux = notes.find(({ t }) => peutFaire(t))?.t ?? null;
   // Une demi-heure pour mettre son lit en place : aucun champ n'en souffre, sauf la moisson de qui n'a plus rien à manger.
   const lit = mieux?.presse && !(faim && nourrit(mieux)) ? notes.find(({ t }) => t.couche && peutFaire(t))?.t : undefined;
@@ -1147,6 +1149,12 @@ export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolea
   const champ = mieux?.cle === ARROSER_LES_ARBRES ? notes.find(({ t }) => champAArroser(t) && peutFaire(t))?.t : undefined;
   return lit ?? commande ?? champ ?? mieux;
 }
+/**
+ * Transformer une ressource ne se fait que si on le lui a confié, ou s'il produit tout seul : ce qui garnit un entrepôt, et les planches d'un
+ * chantier. Celles-ci, le personnage du joueur les scie quand même : le chantier est le sien.
+ */
+const prendDeLuiMeme = (m: Monde, p: Personne, t: Travail): boolean =>
+  !(t.fabrique || (t.cle === 'q:1' && p.statut !== 'joueur')) || (p.autonome && veutFabriquer(m.sim, p)) || p.consignes.some((c) => repondA(t, c));
 const poidsDe = (m: Monde, t: Travail): number => POIDS_IMPORTANCE[m.sim.importances[t.genre] ?? 2] * POIDS_IMPORTANCE[t.priorite];
 /**
  * L'ouvrage demandé qui passe avant un filon que l'on exploite de soi-même : tout ce qui se fait à la pioche (puits, galerie, rocher), et, pour le
