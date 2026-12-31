@@ -119,6 +119,7 @@ export * from './facades/noms-lieux';
 export { groupeDe, lireChasse, lireGibier, prisesDuGibier, scenesDeChasse } from './lectures';
 export * from './facades/meteo';
 export * from './facades/roles';
+export * from './facades/arbres';
 export { lireEntrepot, lireEntrepots, promisA } from './lectures';
 export * from './facades/familles';
 export * from './facades/prets';

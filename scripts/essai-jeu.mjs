@@ -3438,6 +3438,8 @@ async function pendant(vue) {
   await t.bouton('Agir', '.outils');
   verifier(await o.passer(24 * 20, () => !window.jeu.session.partie.etat.simulation.chantiers.length), 'tout est posé');
   verifier(await lire(() => ['chene', 'panneau', 'pommier'].every((x) => window.jeu.session.partie.etat.exterieurs.some((e) => e.type === x))), 'le chêne, la pancarte et le pommier sont là');
+  // Planté à l'instant, il ne donnerait aucune bûche (`src/donnees/croissance.ts`) : le chêne est là depuis longtemps, adulte.
+  await lire(() => { const { partie } = window.jeu.session; const e = partie.etat; const id = e.exterieurs.find((x) => x.type === 'chene').id; partie.vivre({ ...e, simulation: { ...e.simulation, faits: e.simulation.faits.map(({ plante, ...f }) => (f.id === id || plante === undefined ? f : { ...f, plante })) } }); });
   const lu = () => lire(() => { const { exterieurs, horloge: h, simulation: s } = window.jeu.session.partie.etat; return { types: exterieurs.map((e) => e.type), minute: (h.jour ?? 0) * 1440 + h.heure * 60, pas: s.pas, recolte: s.bilan.recolte.bois ?? 0 }; });
   await lire(() => { const { partie } = window.jeu.session; partie.reglerHeure(7); });
   await autour({ x: d.x + 17, y: d.y + 14 }, 6);
@@ -3808,7 +3810,7 @@ async function longe(vue) {
         const [j, b, c] = [this.vus.find((v) => v.id === 'joueur'), this.vus.find((v) => v.id.startsWith('bete/')), this.vus.find((v) => v.id.startsWith('corde/'))];
         const g = a[0].find((q) => q.id === 'joueur');
         const m = window.jeu.session.partie.etat.simulation.personnes[0].mene;
-        window.corde.derniere = { sans: window.corde.sans, menee: m?.avec === 'bat', pose: g?.dessin.pose, dir: g?.dessin.angle ?? 0, j: j && { x: j.x, y: j.y }, b: b && { x: b.x, y: b.y, a: b.angle + b.attitude.angle }, c: c && { x: c.x, y: c.y, a: c.angle + c.attitude.angle, l: Number(c.attitude.nom.split('|')[2]) } };
+        window.corde.derniere = { sans: window.corde.sans, menee: m?.avec === 'bat', pose: g?.dessin.pose, dir: g?.dessin.angle ?? 0, j: j && { x: j.x, y: j.y }, b: b && { x: b.x, y: b.y, a: b.angle + b.attitude.angle }, c: c && { x: c.x, y: c.y, a: c.angle + c.attitude.angle, l: (Number(c.attitude.nom.split('|')[2]) * c.figure.demi) / c.attitude.de.demi } };
         window.corde.vues.push(window.corde.derniere);
       };
     });

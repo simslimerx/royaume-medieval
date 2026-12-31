@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Empreintes } from '../../src/jeu/moteur/empreintes';
-import { Foule, type Passant } from '../../src/jeu/moteur/foule';
+import { type Figure, Foule, type Passant } from '../../src/jeu/moteur/foule';
 import type { Atelier3D } from '../../src/jeu/moteur/gl';
 import { coucher } from '../../src/jeu/moteur/dormeurs';
 import type { EtatJeu } from '../../src/jeu/contrat';
+import type { Env } from '../../src/rendu/contrat';
 
 vi.mock('../../src/rendu/nature/traces', async (vrai) => ({ ...(await vrai<object>()), milieuDuTerrain: () => () => ({ neige: 1, glace: 0 }) }));
 
@@ -60,6 +61,24 @@ describe('les gens', () => {
     f.anime = false;
     suivre(f, [debout]);
     expect(f.anime).toBe(false);
+  });
+  it('faute de temps, une corde montre son image d’avant, mais à sa vraie longueur : ses bouts ne quittent ni la main ni le licol', () => {
+    const f = new Foule(outils);
+    const corde = (long: number): Figure => ({ id: 'corde/b', x: 5, y: 5, angle: 0, demi: Math.max(1.08, long / 2 + 0.1), long, hauts: [0.7], cle: `corde|${long}`, peindre: () => {} });
+    const montrer = (q: Figure): number => { f.suivre([], vue, 40, 1, 0, 0, 0, { dx: 0.3, dy: 0.4 }, () => false, undefined, undefined, [q], {} as Env); const v = f.vus[0]!; return (v.figure!.demi / v.attitude.de!.demi) * v.attitude.de!.long!; };
+    // Le deuxième appel agrandit la réserve d'images, et repart de rien.
+    montrer(corde(0.75));
+    expect(montrer(corde(0.75))).toBeCloseTo(0.75);
+    const { attitude } = f.vus[0]!;
+    let t = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => (t += 50));
+    for (const long of [1.1, 0.4, 3]) {
+      expect(montrer(corde(long))).toBeCloseTo(long);
+      expect(f.vus[0]!.attitude).toBe(attitude);
+    }
+    vi.restoreAllMocks();
+    expect(montrer(corde(3))).toBeCloseTo(3);
+    expect(f.vus[0]!.attitude).not.toBe(attitude);
   });
   it('de loin, il garde une taille lisible, et la place à repeindre grandit avec lui', () => {
     const f = new Foule(outils);

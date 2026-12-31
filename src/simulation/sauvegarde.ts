@@ -32,7 +32,7 @@ import { relireEntrepots, relireFabrication } from './entrepots-etat';
 import { relireLieux } from './noms-lieux-etat';
 import { ETAPES_CHANTIER } from './donnees/chantiers';
 import type { Motif } from './chemin';
-import type { ArbreEntame, Attelage, Bete, Charrette, Mene, ContratOuvrier, Plainte, EndroitRamasse, PisteGens, TrajetFoule, Activite, Avis, BatiMaison, Bout, Caravane, MaisonMontee, CaseCreusee, FormeRoche, MeubleEtal, ProjetRoche, MeubleRange, SolBati, Cause, Chantier, Fait, IdEtape, Lettre, Consigne, Contenu, Fruitier, GenreActivite, GenreTache, GenreTravail, IdCulture, MarqueSol, Ordre, OrigineFriche, Parcelle, Personne, PhaseParcelle, Priorite, Simulation, Stock, Tache } from './contrat';
+import type { ArbreEntame, JeuneEau, Attelage, Bete, Charrette, Mene, ContratOuvrier, Plainte, EndroitRamasse, PisteGens, TrajetFoule, Activite, Avis, BatiMaison, Bout, Caravane, MaisonMontee, CaseCreusee, FormeRoche, MeubleEtal, ProjetRoche, MeubleRange, SolBati, Cause, Chantier, Fait, IdEtape, Lettre, Consigne, Contenu, Fruitier, GenreActivite, GenreTache, GenreTravail, IdCulture, MarqueSol, Ordre, OrigineFriche, Parcelle, Personne, PhaseParcelle, Priorite, Simulation, Stock, Tache } from './contrat';
 import { ID_JOUEUR } from './donnees/depart';
 import { relireNature } from './sauvegarde-nature';
 import { LOT_VIDE } from './donnees/caravane';
@@ -254,7 +254,7 @@ export function lireSimulation(v: unknown): Simulation | null {
   const faits = uniques(liste(v['faits']).flatMap((b): Fait[] => {
     const [id, type, f] = [texte(b['id']), texte(b['type']), finition(b['finition'])];
     if (!id || !type || !point(b)) return [];
-    return [{ id, genre: parmi(b['genre'], ['meuble', 'exterieur', 'trace'] as const, 'meuble'), type, x: b.x, y: b.y, ...(fini(b['mesure']) && { mesure: positif(b['mesure']) }), qualite: part(b['qualite'], 1), ...(f && { finition: f }), ...(b['tarif'] === 2 && { tarif: 2 as const }), ...(b['offert'] === true && { offert: true as const }), ...(fini(b['enTrop']) && { enTrop: positif(b['enTrop']) }) }];
+    return [{ id, genre: parmi(b['genre'], ['meuble', 'exterieur', 'trace'] as const, 'meuble'), type, x: b.x, y: b.y, ...(fini(b['mesure']) && { mesure: positif(b['mesure']) }), qualite: part(b['qualite'], 1), ...(f && { finition: f }), ...(b['tarif'] === 2 && { tarif: 2 as const }), ...(b['offert'] === true && { offert: true as const }), ...(fini(b['enTrop']) && { enTrop: positif(b['enTrop']) }), ...(fini(b['plante']) && { plante: positif(b['plante']) }) }];
   }));
   /** La maison qui tient debout pendant qu'on l'agrandit. Illisible : on l'oublie, et la maison se montre entière. */
   const debout = (x: unknown): PlanMaison | null => {
@@ -361,7 +361,11 @@ export function lireSimulation(v: unknown): Simulation | null {
   // Leur identifiant est celui de l'arbre.
   const entames = uniques(liste(v['entames']).flatMap((b): ArbreEntame[] => {
     const [id, heures, bois] = [texte(b['id']), positif(b['heures']), positif(b['bois'])];
-    return id && heures > 0 && bois > 0 ? [{ id, heures, fait: Math.min(positif(b['fait']), heures), bois, donne: Math.min(positif(b['donne']), bois) }] : [];
+    return id && heures > 0 && bois > 0 ? [{ id, heures, fait: Math.min(positif(b['fait']), heures), bois, donne: Math.min(positif(b['donne']), bois), ...(fini(b['tombe']) && { tombe: positif(b['tombe']) }) }] : [];
+  }));
+  const jeunes = uniques(liste(v['jeunes']).flatMap((b): JeuneEau[] => {
+    const id = texte(b['id']);
+    return id && fini(b['mouille']) ? [{ id, mouille: positif(b['mouille']), retard: positif(b['retard']), ...(fini(b['sec']) && { sec: Math.floor(positif(b['sec'])) }) }] : [];
   }));
   const lettres = lire<Lettre>(v['lettres'], (b, id) => ({ id, genre: parmi(b['genre'], ['bon_terrain', 'moisson', 'maison', 'rang'] as const, 'bon_terrain'), surface: positif(b['surface']), ...(b['genre'] === 'rang' && { rang: Math.max(2, Math.min(6, Math.floor(positif(b['rang'])))) }), ...(fini(b['recue']) && { recue: positif(b['recue']) }), ...(b['lue'] === true && { lue: true as const }) }));
   const outillage = estObjet(v['outillage']) ? v['outillage'] : {};
@@ -404,7 +408,7 @@ export function lireSimulation(v: unknown): Simulation | null {
     ...(point(v['tasDegage']) && { tasDegage: { pas: positif((v['tasDegage'] as unknown as Brut)['pas']), x: v['tasDegage'].x, y: v['tasDegage'].y } }),
     ...(estObjet(v['avancees']) && { avancees: Object.fromEntries(Object.entries(v['avancees']).flatMap(([k, x]) => (estObjet(x) && typeof x['ou'] === 'string' ? [[k, { ou: x['ou'], pas: positif(x['pas']) }]] : []))) }),
     ...(estObjet(v['motifs']) && { motifs: Object.fromEntries(Object.entries(v['motifs']).filter((x): x is [string, Motif] => MOTIFS.includes(x[1] as Motif))) }),
-    ...(entames.length > 0 && { entames }), ...(Array.isArray(v['ramasses']) && { ramasses }), ...(Array.isArray(v['pistes']) && { pistes }), ...(Array.isArray(v['trajets']) && { trajets }),
+    ...(entames.length > 0 && { entames }), ...(jeunes.length > 0 && { jeunes }), ...(Array.isArray(v['ramasses']) && { ramasses }), ...(Array.isArray(v['pistes']) && { pistes }), ...(Array.isArray(v['trajets']) && { trajets }),
     enleves: Array.isArray(v['enleves']) ? v['enleves'].filter((x): x is string => typeof x === 'string') : [],
     bilan: Object.fromEntries(CAUSES.map((c) => [c, contenu(bilan[c])])) as Record<Cause, Contenu>,
     numero: Math.max(entier(v['numero']), ...numeros, ...(relireEntrepots(v['entrepots'], RESSOURCES) ?? []).map((e) => entier(Number(/^entrepot-(\d+)$/.exec(e.id)?.[1] ?? 0)))),
