@@ -9731,6 +9731,113 @@ async function vitesseTenue(vue) {
   console.log(`Le bouton de la vitesse : toucher, tenir, reprendre (${vue}).`);
 }
 
+/** Ce qui paraît sous le doigt qui l'ouvre (ou reparaît quand une fenêtre se ferme) ne reçoit pas le « clic » de ce même toucher, même tard, comme sur un téléphone lent ; le toucher d'après, lui, compte. */
+async function doigtLeve(vue) {
+  // À la souris, le navigateur envoie le « clic » là où le bouton a été enfoncé : la carte.
+  if (vue === 'ordinateur') return;
+  const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  const [M, c, A] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/jeu/banc/ateliers.ts'].map((x) => v.ssrLoadModule(x)));
+  M.brancherCarte(c.generateur, c.climatPour);
+  const metiers = A.paysDAteliers({ metiers: ['boulanger', 'fondeur', 'forgeron', 'tisserand', 'tanneur'] });
+  const ateliers = JSON.stringify({ nom: 'Les ateliers', partie: M.serialiser({ ...metiers.e, horloge: { ...metiers.e.horloge, vitesse: 0 } }) });
+  await v.close();
+  const [ville, foyers] = [await preparerVillage(), await preparerFoyers()];
+  const BOUTON = 'button:not(:disabled), input, textarea, .portrait-tete';
+  const commencer = async (texte) => {
+    const o = await paysNeuf(vue, 'doigtleve', undefined, texte);
+    await o.lire((b) => {
+      const { session: s } = window.jeu;
+      s.partie.reglerVitesse(0);
+      s.recolte.attente = 1e9;
+      s.recolte.offre = s.recolte.visiteur = s.recolte.lettre = s.recolte.grave = null;
+      s.changerOutil('agir');
+      // La petite carte du coin est un dessin elle aussi : seule la grande compte.
+      window.cartes = () => { const l = []; for (let y = 4; y < innerHeight; y += 6) for (let x = 4; x < innerWidth; x += 6) { const e = document.elementFromPoint(x, y); l.push({ x, y, carte: !!e?.matches('canvas.scene'), b: e?.closest(b) ?? null }); } return l; };
+    }, BOUTON);
+    return o;
+  };
+  /**
+   * `avant` : remet l'écran comme avant ce toucher ; `chose` : ce que l'on touche (mètres), amené sous le doigt, sinon n'importe où ; `tenu` : l'appui long ;
+   * `pendant` : ce qui arrive le doigt posé. Chaque bouton qui paraît là où il y avait la carte est éprouvé.
+   */
+  const eprouver = async (o, nom, { avant, chose, tenu = false, pendant, fenetre }) => {
+    const mettre = async (q) => { await avant(); await o.attendre(300); if (chose) await o.lire(([a, b]) => { const { session: s } = window.jeu; s.camera.vue.echelle = 22; const x = s.camera.versEcran(a); s.camera.deplacer(b.x - x.x, b.y - x.y); s.version++; }, [chose, q]); await o.attendre(300); };
+    const geste = (q, clic) => o.lire(async ([p, t, ouvrir, avecClic, b]) => {
+      const dort = (ms) => new Promise((r) => setTimeout(r, ms));
+      const carte = document.elementFromPoint(p.x, p.y);
+      if (!carte?.matches('canvas.scene')) return { rate: 'la carte n’est pas sous le doigt' };
+      const avant = window.cartes();
+      const envoyer = (type, boutons) => carte.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: p.x, clientY: p.y, pointerId: 77, pointerType: 'touch', isPrimary: true, button: 0, buttons: boutons }));
+      envoyer('pointerdown', 1);
+      await dort(t ? 650 : 40);
+      if (ouvrir) window.jeu.session.ouvrirRoyaume(ouvrir);
+      if (ouvrir) await dort(300);
+      envoyer('pointerup', 0);
+      await dort(450);
+      if (!avecClic) { const vus = new Map(); window.cartes().forEach((q, i) => { if (avant[i].carte && q.b) (vus.get(q.b) ?? vus.set(q.b, []).get(q.b)).push({ x: q.x, y: q.y }); }); return { points: [...vus.values()].map((l) => l[Math.floor(l.length / 2)]) }; }
+      const e = document.elementFromPoint(p.x, p.y);
+      const vise = e?.closest(b);
+      if (!vise) return { rate: 'plus de bouton sous le doigt' };
+      let recu = false;
+      const noter = (x) => { recu = true; x.stopImmediatePropagation(); x.preventDefault(); };
+      vise.addEventListener('click', noter, { capture: true });
+      e.dispatchEvent(new PointerEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: p.x, clientY: p.y }));
+      const premier = recu;
+      // Un vrai toucher, ensuite, sur ce même bouton.
+      e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: p.x, clientY: p.y, pointerId: 78, pointerType: 'touch', isPrimary: true }));
+      e.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, clientX: p.x, clientY: p.y, pointerId: 78, pointerType: 'touch', isPrimary: true }));
+      recu = false;
+      e.dispatchEvent(new PointerEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: p.x, clientY: p.y }));
+      vise.removeEventListener('click', noter, { capture: true });
+      return { nom: (vise.getAttribute('aria-label') ?? vise.textContent ?? '').trim().slice(0, 40) || vise.className, premier, ensuite: recu };
+    }, [q, tenu, pendant ?? null, clic, BOUTON]);
+    const { width: l, height: h } = o.page.viewportSize();
+    const milieu = await o.lire(([x, y]) => { const { camera: { zone: z } } = window.jeu.session; const p = { x: Math.round((z.x0 + z.x1) / 2), y: Math.round((z.y0 + z.y1) / 2) }; return p.x > 0 && p.x < x && p.y > 0 && p.y < y ? p : { x: x / 2, y: y / 2 }; }, [l, h]);
+    await mettre(milieu);
+    const { points, rate } = await geste(milieu, false);
+    verifier(points, `${nom} : ${rate}`);
+    if (fenetre) verifier(await o.page.locator(fenetre).first().isVisible(), `${nom} : ça s’ouvre`);
+    const [vus, rates] = [[], []];
+    for (const q of points.slice(0, 8)) {
+      await mettre(q);
+      const r = await geste(q, true);
+      if (r.rate) { rates.push(`${r.rate} ${JSON.stringify(q)}`); continue; }
+      vus.push(r.nom);
+      verifier(!r.premier, `${nom} : le doigt levé ne touche pas « ${r.nom} »`);
+      verifier(r.ensuite, `${nom} : le toucher d’après, lui, touche « ${r.nom} »`);
+    }
+    verifier(vus.length, `${nom} : un bouton paraît sous le doigt, sans quoi cette épreuve ne prouve rien (${rates.join(' ; ')})`);
+    console.log(`  ${vue}, ${nom} : ${vus.length} boutons sous le doigt, aucun touché (${vus.join(' · ')})`);
+  };
+  const net = (o, plus) => async () => { await o.lire(() => { const { session: s } = window.jeu; document.querySelectorAll('.royaume .retour').forEach((b) => b.offsetParent && b.click()); s.roulette.fermer(); s.familles.fermer(); s.maFamille.fermer(); s.montrerFile(false); s.ouvrir(null); s.changerOutil('agir'); }); await plus?.(); };
+
+  let o = await commencer(ville.texte);
+  const terre = await o.lire(() => { const { session: s } = window.jeu; for (const f of s.partie.etat.simulation.familles.familles) for (let r = 0; r < 30; r += 1.5) for (let a = 0; a < 6.3; a += 0.5) { const q = { x: (f.x ?? f.maison.x) + Math.cos(a) * r, y: (f.y ?? f.maison.y) + Math.sin(a) * r }; if (s.familles.sous(q) && !s.familles.passantSous(q)) return q; } return null; });
+  verifier(terre, 'la terre d’une famille se touche');
+  await eprouver(o, 'la fiche d’une famille', { avant: net(o), chose: terre, fenetre: '.carte-famille' });
+  // Ce qui reparaît dessous n'est pas au même endroit debout et couché.
+  const ferme = vue === 'portrait' ? 'construire' : 'carte';
+  // De l'herbe nue : une chose bâtie ouvrirait son petit menu.
+  const herbe = await o.lire(() => { const { x, y } = window.jeu.session.promeneur.ou(); return { x: x - 7, y: y - 7 }; });
+  await eprouver(o, `« ${ferme} » qui se referme`, { chose: herbe, avant: net(o, () => o.lire((x) => { if (x === 'carte') window.jeu.session.ouvrir('carte'); else document.querySelector('.outils button[data-commande="construire"]').click(); }, ferme)) });
+  // En dernier : quitter une page de Royaume passe par le retour du téléphone, qui arrive un peu plus tard.
+  await eprouver(o, 'une page qui s’ouvre le doigt posé', { avant: net(o), tenu: true, pendant: 'Commerce', fenetre: '.royaume' });
+  await o.contexte.close();
+
+  o = await commencer(foyers.seul);
+  const alix = await o.lire(() => { const { session: s } = window.jeu; const g = s.partie.etat.simulation.personnes.find((x) => x.id === 'journalier-900'); s.maFamille.sous = (q) => (Math.hypot(g.x - q.x, g.y - q.y) < 2 ? g.id : null); return { x: g.x, y: g.y }; });
+  await eprouver(o, 'une rencontre', { avant: net(o), chose: alix, fenetre: '.carte-rencontre' });
+  await o.contexte.close();
+
+  o = await commencer(ateliers);
+  await o.lire((id) => { const { session: s } = window.jeu; if (!s.toits.has(id)) s.basculerToitDe(id); }, metiers.maison);
+  for (const tenu of [false, true]) await eprouver(o, `la fenêtre d’un atelier, ${tenu ? 'doigt tenu' : 'au toucher'}`, { avant: net(o), chose: metiers.ou.enclume, tenu, fenetre: '.atelier' });
+  // Ce qu'il fait : dehors, là où rien ne le cache.
+  const lui = await o.lire(() => window.jeu.session.promeneur.ou());
+  await eprouver(o, '« Moi », doigt tenu', { avant: net(o), chose: lui, tenu: true, fenetre: '.carte-file' });
+  await o.contexte.close();
+}
+
 /** Les deux petites cartes, famille et rencontre, dans tous leurs cas : rien ne déborde ni ne se coupe, 44 pixels sous le doigt, à quatre tailles, de jour et de nuit. */
 async function cartesGens() {
   const [ville, foyers, dette, arrivee] = [await preparerVillage(), await preparerFoyers(), await preparerPrets(), await preparerDomaine()];
@@ -10237,7 +10344,7 @@ async function espace() {
   console.log('Espace relance le temps après un clic, et n’appuie que sur ce que l’on a choisi au clavier.');
 }
 
-const SPECIALES = ['espace', 'rebatir', 'barreordi', 'touches', 'vitesse', 'champsdujour', 'fichemoi', 'defilantes', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'pendant', 'glisser', 'sols', 'personnage', 'recolte', 'chantier', 'ouvertures', 'longe', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'atelier', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
+const SPECIALES = ['espace', 'rebatir', 'barreordi', 'touches', 'vitesse', 'champsdujour', 'fichemoi', 'defilantes', 'doigtleve', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'pendant', 'glisser', 'sols', 'personnage', 'recolte', 'chantier', 'ouvertures', 'longe', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'atelier', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots'];
 let echec = null;
 try {
   for (const vue of SPECIALES.includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
@@ -10262,7 +10369,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) { await debutant(v); await personnage(v); }
   if (!options.vue || options.vue === 'recolte') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['mafamille', maFamille], ['pendant', pendant], ['barreordi', barreOrdi], ['touches', touchesOrdi], ['vitesse', vitesseTenue], ['champsdujour', champsDuJour], ['fichemoi', ficheMoi], ['defilantes', defilantes], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['longe', longe], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['atelier', atelier], ['atelier', gabarit], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['rebatir', rebatir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo]]) if (!options.vue || options.vue === nom || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
+  for (const [nom, jouer] of [['mafamille', maFamille], ['pendant', pendant], ['barreordi', barreOrdi], ['touches', touchesOrdi], ['vitesse', vitesseTenue], ['champsdujour', champsDuJour], ['fichemoi', ficheMoi], ['defilantes', defilantes], ['doigtleve', doigtLeve], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['longe', longe], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['atelier', atelier], ['atelier', gabarit], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['rebatir', rebatir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo]]) if (!options.vue || options.vue === nom || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await jouer(v);
   if (!options.vue || options.vue === 'espace') await espace();
   if (!options.vue || options.vue === 'cartes') await cartesGens();
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();
