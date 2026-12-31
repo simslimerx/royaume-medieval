@@ -5420,7 +5420,7 @@ async function atelier(vue) {
       await devant('four_fondeur');
       await ouvrirAtelier(o, pays.ou.four_fondeur);
       await commanderAtelier(o, 'Fer');
-      verifier(/En attente 1 Fer En attente d’un fondeur/.test(await o.carte()), `commandé d’avance (${await o.carte()})`);
+      verifier(/En attente 1 ×4 Fer En attente d’un fondeur/.test(await o.carte()), `commandé d’avance (${await o.carte()})`);
       await photo('sans-d-avance');
       // Et l'on en fait venir un : l'avis s'écrit d'ici, et se retire d'ici.
       await toucherAtelier(o, 'avis/clouer');
