@@ -9042,6 +9042,65 @@ async function lieux(vue) {
   await page.locator('.atelier .nom-lieu').fill('Le Four Banal');
   await enEntier('.atelier .champ-nom', 'le champ d’un atelier');
   await photo('atelier-champ');
+  // Sur un petit téléphone, clavier ouvert puis refermé : le champ et « Garder » restent entiers, et « Garder » garde.
+  if (vue === 'petit') {
+    const clavier = (h) => lire((q) => {
+      const v = window.visualViewport;
+      delete v.height;
+      document.querySelector('.faux-clavier')?.remove();
+      if (q) {
+        Object.defineProperty(v, 'height', { configurable: true, value: innerHeight - q });
+        const k = document.createElement('div');
+        k.className = 'faux-clavier';
+        // Pas tout à fait opaque : la photo du navigateur perdrait la carte derrière lui.
+        k.style.cssText = `position:fixed;left:0;right:0;bottom:0;height:${q}px;background:#c9cdd4;z-index:99;opacity:.98`;
+        document.body.append(k);
+      }
+      v.dispatchEvent(new Event('resize'));
+    }, h);
+    const voir = async (ou) => {
+      const r = await lire(() => {
+        const [champ, garde] = ['.atelier .nom-lieu', '.atelier .garder-nom'].map((x) => document.querySelector(x));
+        const [haut, bas] = [document.querySelector('.haut > *').getBoundingClientRect().bottom, window.visualViewport.height];
+        const entier = (e) => { const b = e.getBoundingClientRect(); return b.top >= haut - 1 && b.bottom <= bas + 0.5 && [[b.left + 6, b.top + 3], [b.right - 6, b.top + 3], [b.left + 6, b.bottom - 3], [b.right - 6, b.bottom - 3]].every(([x, y]) => document.elementFromPoint(x, y) === e); };
+        return { champ: entier(champ), garde: entier(garde), tiroir: Math.round(document.querySelector('.tiroir').getBoundingClientRect().height), max: document.querySelector('#jeu').style.getPropertyValue('--tiroir-max'), haut, bas, b: garde.getBoundingClientRect() };
+      });
+      verifier(r.champ && r.garde, `${ou} : le champ et « Garder » se voient et se touchent en entier (${JSON.stringify(r)})`);
+    };
+    const [nomDuFour, tailleAvant] = [() => nom(d.four), page.viewportSize()];
+    for (const [l, h] of [[320, 568], [320, 640], [360, 640], [360, 780]]) for (const touches of [260, 300]) {
+      const ou = `atelier dehors, ${l} × ${h}, clavier de ${touches}`;
+      await page.setViewportSize({ width: l, height: h });
+      await o.attendre(400);
+      if (!(await page.locator('.atelier .nom-lieu').isVisible())) { await page.locator('.tete-atelier .titre-lieu').tap(); await o.attendre(400); }
+      await voir(`${ou}, pas encore ouvert`);
+      await page.locator('.atelier .nom-lieu').tap();
+      await clavier(touches);
+      await o.attendre(300);
+      const dit = `Four ${l} ${h} ${touches}`;
+      await page.locator('.atelier .nom-lieu').fill('');
+      for (const c of dit) { await page.keyboard.type(c); await o.attendre(30); }
+      await o.attendre(500);
+      await voir(ou);
+      if (touches === 300) await photo(`atelier-clavier-${l}-${h}`);
+      // Un nom déjà pris : l'avis prend deux lignes de plus.
+      await page.locator('.atelier .nom-lieu').fill('Halle 1');
+      await o.attendre(300);
+      await voir(`${ou}, avec un avis`);
+      await page.locator('.atelier .nom-lieu').fill(dit);
+      await o.attendre(300);
+      if (touches === 260) { await lire(() => document.activeElement.blur()); await clavier(0); await o.attendre(500); await voir(`${ou}, refermé`); }
+      await page.locator('.atelier .garder-nom').tap();
+      await clavier(0);
+      await o.attendre(500);
+      verifier((await nomDuFour()) === dit, `${ou} : « Garder » garde le nom (${await nomDuFour()})`);
+    }
+    await page.setViewportSize(tailleAvant);
+    await o.attendre(400);
+    await page.locator('.tete-atelier .titre-lieu').tap();
+    await o.attendre(400);
+    await page.locator('.atelier .nom-lieu').fill('Le Four Banal');
+  }
   await page.locator('.atelier .nom-lieu').press('Enter');
   await o.attendre(600);
   verifier(/^Le Four Banal\s+Four du village/.test(await page.locator('.tete-atelier').innerText()), `nommé, dans sa fenêtre (${await page.locator('.tete-atelier').innerText()})`);

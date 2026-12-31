@@ -35,7 +35,8 @@ export function tiroirAtelier(s: Session, peintre: Peintre, ranger: () => void):
   let avis = '';
   const champ = creerChampNom(s, {
     change: (dit) => { avis = dit; peindre(true); }, garder: (cle, texte) => { if (s.nommer.garder(cle, texte)) peindre(true); }, fermer: () => { s.nommer.edition = null; peindre(true); },
-    carte: () => element.closest?.<HTMLElement>('.bas') ?? null,
+    // La fenêtre seule monte au-dessus du clavier : la page mesure la barre du bas, qui ne doit pas bouger (`application.ts`, `placeBarre`).
+    carte: () => element.closest?.<HTMLElement>('.tiroir') ?? null,
   });
   const element = h('div', 'atelier std-r hors-r', tete, corps, champ.element);
   const std = creerStandard({ peindre: () => peindre(true), voir: () => () => {} });

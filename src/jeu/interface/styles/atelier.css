@@ -14,6 +14,8 @@
 #jeu .tete-atelier .titre-lieu { font-size: 17px; }
 .corps-atelier[hidden] { display: none; }
 #jeu .atelier > .champ-nom { padding-inline: 0; }
+/* On écrit son nom : l'en-tête et le champ, rien à faire défiler ; la fenêtre les montre toujours en entier. */
+@media (orientation: portrait) { #jeu[data-tiroir='atelier'] .tiroir:has(.champ-nom:not([hidden])) { max-height: none; } }
 #jeu .corps-atelier > .poser-famille { margin-top: 8px; border: 1px solid var(--trait); }
 #jeu .tete-atelier h2 { margin: 0; font-size: 17px; line-height: 1.15; }
 .tete-atelier p { margin-top: 1px; font-size: 12.5px; line-height: 1.25; color: var(--encre-douce); }
