@@ -192,7 +192,7 @@ export class Construire {
   }
   /** Le tracé s'en va sans que l'on ait touché « Effacer le tracé » : on le dit, et comment le ravoir. */
   direRetire(): void {
-    this.s.avis('Ton tracé n’était pas bâti : il est retiré. Refaire, en haut, le rend.', 'info', true);
+    this.s.avis(`Ton tracé n’était pas bâti : il est retiré. ${this.s.visite ? 'Rouvre Construire, puis Refaire, pour le ravoir.' : 'Refaire, en haut, le rend.'}`, 'info', true);
   }
   /** Le retour du téléphone, ou Échap : on quitte l'ouvrage. */
   quitter(): void {
@@ -332,6 +332,8 @@ export class Construire {
     const { s, depuis } = this;
     s.arreterGeste();
     if (this.entame) this.noter(depuis);
+    // « Touche Bâtir », « Tracé de 6 m »… : c'est fait.
+    if (s.partie.enTrace) s.nouvelleAction();
     s.partie.confirmer();
     if (enSerie(s.main) || this.pris) return this.rendre();
     // « Trop tard pour semer », « C'est noté » : la phrase de ce que l'on vient de faire reste à lire.

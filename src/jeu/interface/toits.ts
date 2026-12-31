@@ -25,5 +25,7 @@ function retenir(nom: string): { lire(cle: string): readonly string[]; ecrire(cl
 }
 /** Maisons ouvertes en Regarder, retenues d'une visite à l'autre. */
 export const { lire: lireToits, ecrire: ecrireToits } = retenir('royaume-toits');
+/** Un tracé attendait « Bâtir » quand la page s'est fermée. */
+export const { lire: lireTrace, ecrire: ecrireTrace } = retenir('royaume-trace');
 /** Les dernières cases de Construire dont on s'est servi. */
 export const { lire: lireRecents, ecrire: ecrireRecents } = retenir('royaume-recents');

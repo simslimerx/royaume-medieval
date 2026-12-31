@@ -172,3 +172,5 @@
 @media (orientation: landscape) { .ligne-prix-k { left: auto; right: calc(100% + 10px); bottom: 10px; transform: none; max-width: min(520px, 60vw); } }
 .rangee .bi.terminer:disabled { background: color-mix(in srgb, var(--trait) 45%, var(--carte)); color: color-mix(in srgb, var(--encre) 50%, transparent); }
 :is(.sections-k, .case-k, .ligne-k, .info-k, .look-k, .retour-k, .fort-k, .case-m, .rond-k, .loupe-k):focus-visible { outline-offset: -2px; }
+/* La question « Oui », sur un téléphone couché : seul reste au-dessus le bouton qui l'a posée, et tout tient entre le bandeau et le prix. */
+@media (orientation: landscape) and (max-height: 480px) { .modif-k:has(> .question-cran) > .cases-m { display: block; } .modif-k:has(> .question-cran) > .cases-m > .case-m:not(.oter-k) { display: none; } .modif-k:has(> .question-cran) > .cases-m > .oter-k { width: 72px; } .modif-k > .question-cran > .oui-cran { margin-top: 4px; } }

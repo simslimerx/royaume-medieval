@@ -773,6 +773,17 @@ export class Session implements EcouteurGestes {
     if (b) this.camera.montrer(b);
   }
 
+  /** Ce qui n'attend pas (boire, rentrer, poser un foyer, répondre à une annonce) passe toujours : un tracé pas encore bâti s'en va d'abord, et on le dit après la réponse. */
+  sansTrace(f: () => void): void {
+    const { enTrace } = this.partie;
+    if (enTrace) this.changerOutil('agir');
+    this.nouvelleAction();
+    f();
+    if (!enTrace) return;
+    const dit = this.message?.texte;
+    this.construire.direRetire();
+    if (dit) this.avis(`${dit.replace(/([^.!?…])$/, '$1.')} ${this.message?.texte ?? ''}`, 'info', true);
+  }
   /** Un ordre, un achat, un réglage pendant qu'un tracé attend « Bâtir » : la simulation le prendrait pour bâti. Vrai si c'est refusé, et c'est dit. */
   traceDabord(): boolean {
     if (!this.partie.enTrace) return false;

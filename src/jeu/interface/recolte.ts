@@ -141,8 +141,9 @@ export class Recolte {
     const { offre } = this;
     if (!offre) return;
     // La bulle d'avant n'a plus lieu d'être : sinon la confirmation ne se dirait pas.
-    if (oui) this.s.nouvelleAction();
-    if (oui && offre.ordre && this.appliquer(offre.ordre(this.etat)) && offre.dit && !this.s.message) this.s.avis(offre.dit);
+    const { ordre } = offre;
+    if (oui && ordre) this.s.sansTrace(() => { if (this.appliquer(ordre(this.etat)) && offre.dit && !this.s.message) this.s.avis(offre.dit); });
+    else if (oui) this.s.nouvelleAction();
     // Ce qui se lit dans une page ne se redit pas tant que cela dure.
     this.remises.set(offre.cle, offre.page ? Infinity : this.heure);
     this.offre = null;
@@ -660,7 +661,9 @@ export class Recolte {
     this.heure += dt;
     this.presenterSuite(dt);
     if (this.vise > 0 && (this.vise -= dt) <= 0) this.s.version++;
-    const { s, etat } = this;
+    const { s } = this;
+    // Ce que l'on trace n'est pas encore un ouvrage : ni la file, ni les alertes n'en parlent.
+    const etat = s.partie.monde;
     if (this.pointage && s.outil !== 'agir') this.pointage = null;
     if ((this.attente -= dt) > 0 || !this.active) return;
     this.attente = LIRE;
@@ -719,7 +722,7 @@ export class Recolte {
   repondreTard(semer: boolean): void {
     const { tard } = this;
     if (!tard) return;
-    if (semer) this.appliquer(semerQuandMeme(this.etat, tard.parcelleId));
+    if (semer) this.s.sansTrace(() => void this.appliquer(semerQuandMeme(this.etat, tard.parcelleId)));
     else this.laisses.add(tard.parcelleId);
     this.tard = null;
     this.prochainTard = 0;

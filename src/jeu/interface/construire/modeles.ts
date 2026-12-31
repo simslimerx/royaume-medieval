@@ -76,9 +76,14 @@ export function prixMatiere(etat: EtatJeu, e: EntreeCatalogue, q = 1, fini = fal
 }
 /** Un sol peint dehors, une clôture, un pont : selon la simulation, tout à zéro tant que ces ouvrages sont gratuits. */
 export function prixAuMetre(etat: EtatJeu, o: Parameters<typeof devisAuMetre>[1], q: number, exact = false): Detail {
-  const d = devisAuMetre(etat, o, q);
-  const m = Object.fromEntries(d.materiaux.map((l) => [l.ressource, l.voulu])) as Quantites;
-  return { temps: d.materiaux.length || d.heures ? enTemps(d.jours) : 'Gratuit', lignes: enLignes(etat, m, exact) };
+  return prixEnsemble(etat, [[o, q]], exact);
+}
+/** Plusieurs ouvrages commandés d'un coup, arrondis une seule fois. */
+export function prixEnsemble(etat: EtatJeu, l: readonly (readonly [Parameters<typeof devisAuMetre>[1], number])[], exact = false): Detail {
+  const devis = l.map(([o, q]) => devisAuMetre(etat, o, q));
+  const m: { -readonly [K in keyof Quantites]: Quantites[K] } = {};
+  for (const x of devis.flatMap((d) => d.materiaux)) m[x.ressource] = (m[x.ressource] ?? 0) + x.voulu;
+  return { temps: devis.some((d) => d.materiaux.length || d.heures) ? enTemps(devis.reduce((n, d) => n + d.jours, 0)) : 'Gratuit', lignes: enLignes(etat, m, exact) };
 }
 
 const deFiche = (etat: EtatJeu, e: EntreeCatalogue): Modele => {

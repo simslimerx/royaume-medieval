@@ -68,6 +68,10 @@ export class Partie {
     this.effacer();
     this.brouillon = { monde: this.etat, pas: this.pas, passe: this.h.passe, base: this.etat };
   }
+  /** La partie sans ce que l'on trace : ce que lisent Royaume, les réserves et les alertes, car un tracé n'est pas un travail en cours. */
+  get monde(): EtatJeu {
+    return this.brouillon?.monde ?? this.etat;
+  }
   /** Un tracé peut-il commencer, ou est-il commencé ? */
   get enBrouillon(): boolean {
     return !!this.brouillon;
@@ -164,7 +168,7 @@ export class Partie {
   /** Un ordre donné hors de la carte : il porte sur le monde, qui ne sait rien de ce que l'on trace. */
   ordonner<R extends { ok: true; etat: EtatJeu } | { ok: false }>(commande: (etat: EtatJeu) => R): R {
     const b = this.brouillon;
-    const r = commande(b?.monde ?? this.etat);
+    const r = commande(this.monde);
     if (!r.ok) return r;
     if (b) {
       const de = b.monde;
@@ -326,7 +330,7 @@ export class Partie {
   /** Ce qui s'enregistre : ni la pause de la construction, ni un tracé qui n'est pas bâti ne survivent à la page. */
   private get aRanger(): EtatJeu {
     const { suspension: p } = this;
-    const etat = this.brouillon?.monde ?? this.etat;
+    const etat = this.monde;
     return p && !p.relancee ? { ...etat, horloge: { ...etat.horloge, vitesse: p.avant } } : etat;
   }
   sauver(): void {

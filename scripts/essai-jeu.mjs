@@ -2193,7 +2193,7 @@ async function sols(vue) {
   await t.bouton('Gomme', '.outils');
   await toucher(x0 - 3, y);
   await toucher(x1 + 3, y);
-  verifier((await ponts())[0]?.sol === 'terre_battue' && (await page.locator('.bulle').innerText()) === 'Un pont est bâti ici.', 'le sol peint d’une rive à l’autre fait encore un pont');
+  verifier((await ponts())[0]?.sol === 'terre_battue' && (await page.locator('.bulle').innerText()) === 'Un pont passera ici.', 'le sol peint d’une rive à l’autre fait encore un pont');
   await photo('pont-peint');
   // « Effacer le tracé », en bas, défait tout l'ouvrage : le pont d'avant est revenu ; on le touche, puis Enlever.
   await t.bouton('Effacer le tracé', '.outils');
@@ -3346,11 +3346,28 @@ async function chantier(vue) {
     await o.attendre(300);
     verifier((await t.etat()).maisons.length === 1 && await page.locator('.outils .terminer', { hasText: 'Bâtir' }).isEnabled(), 'Refaire rend un tracé à bâtir');
     await photo('trace-refait');
+    // Un tracé n'est pas un travail en cours : Royaume n'en dit rien.
+    await lire(() => window.jeu.session.ouvrirRoyaume('Aujourd’hui'));
+    await o.attendre(600);
+    verifier(!(await page.locator('.royaume [data-cle^="ouvrage/"]').count()), 'aucun tracé parmi les travaux en cours');
+    await photo('aujourdhui-pendant-un-trace');
+    await taper(o, '.royaume .retour');
+    await o.attendre(400);
+    verifier(await lire(() => window.jeu.session.partie.enTrace), 'le tracé est toujours là');
     await lire(() => window.jeu.session.partie.reglerVitesse(1));
     await o.passer(48);
     verifier((await reserve()) === avantTemps, 'deux jours après Refaire, rien n’est commandé');
     await t.main.clic('.outils .revenir');
     verifier(!(await t.etat()).maisons.length && !(await t.etat()).enceintes?.length, 'effacé de nouveau');
+    // La page fermée au milieu d'un tracé : il est perdu, et on le dit en revenant.
+    for (const [x, y] of coins.slice(0, 3)) { if (!(await lire(() => window.jeu.session.main))) { await t.main.section('maison'); await autour(centre, 6); await t.main.matiere('Mur'); } await t.toucher(await m(x, y)); }
+    await o.recharger();
+    verifier(/Tu avais un tracé en cours/.test((await page.locator('.bandeau').allInnerTexts()).join()), 'le tracé perdu se dit');
+    await photo('trace-perdu');
+    await page.locator('.bandeau button', { hasText: 'D’accord' }).click();
+    await autour(centre, 6);
+    await t.main.section('maison');
+    await t.main.matiere('Mur');
     await lire(() => window.jeu.session.partie.reglerVitesse(0));
     await t.main.section('maison');
     await autour(centre, 6);
@@ -3362,6 +3379,7 @@ async function chantier(vue) {
   verifier(/Cette maison : environ/.test(await o.bandeau()), `le prix reste une fois fermée (${await o.bandeau()})`);
   await t.bouton('Ajouter', '.outils');
   await t.main.finir();
+  verifier(!/touche Bâtir/.test(await lire(() => window.jeu.session.message?.texte ?? '')), 'bâtie, la bulle ne demande plus de toucher Bâtir');
   await t.main.section('maison');
   await t.toucher(await m(centre.x, centre.y));
   await o.attendre(300);
@@ -3372,9 +3390,16 @@ async function chantier(vue) {
   for (const [l, haut] of o.ordi ? [] : [[568, 320], [320, 568]]) {
     await page.setViewportSize({ width: l, height: haut });
     await o.attendre(500);
+    for (const quoi of ['maison', 'mur']) {
+    if (quoi === 'mur') { await autour(centre, 6); await t.toucher(await m((x0 + x1) / 2, y1)); await o.attendre(500); verifier(/^Murs? de /.test(await page.locator('.modif-k .tete-m b').first().innerText()), `le menu du mur (${await page.locator('.modif-k').innerText()})`); }
     const gene = await lire(() => { const m = document.querySelector('.modif-k').getBoundingClientRect(); return [...(m.top < 0 || m.left < 0 || m.right > innerWidth || m.bottom > innerHeight ? ['écran'] : []), ...['.consigne', '.ligne-prix-k'].filter((x) => { const e = document.querySelector(x); const r = e?.offsetParent && e.getBoundingClientRect(); return r && r.width && m.left < r.right && r.left < m.right && m.top < r.bottom && r.top < m.bottom; })]; });
-    await photo(`petit-menu-${l}x${haut}`);
-    verifier(!gene.length, `le petit menu à ${l} × ${haut} (${gene})`);
+    await photo(`petit-menu-${quoi}-${l}x${haut}`);
+    verifier(!gene.length, `le petit menu (${quoi}) à ${l} × ${haut} (${gene})`);
+    }
+    await t.main.section('maison');
+    await autour(centre, 6);
+    await t.toucher(await m(centre.x, centre.y));
+    await o.attendre(300);
   }
   await page.setViewportSize(taille);
   await o.attendre(400);
@@ -3420,6 +3445,31 @@ async function chantier(vue) {
   const place = await demande.locator('.oui-cran').evaluate((e) => { const r = e.getBoundingClientRect(); return r.height >= 32 && r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); });
   verifier(place, '« Oui » se voit et se touche');
   await photo('demolir-oui');
+  // La question ne couvre ni le bandeau ni le prix, même sur un petit écran, et même pour un mur.
+  if (!o.ordi) {
+    const avant = page.viewportSize();
+    for (const [l, haut] of [[568, 320], [320, 568]]) {
+      await page.setViewportSize({ width: l, height: haut });
+      for (const quoi of ['maison', 'mur']) {
+        await t.main.section('maison');
+        await autour(centre, 3);
+        await t.toucher(quoi === 'mur' ? await m(x0 + 1, y1) : await m(centre.x + 0.2, centre.y + 1));
+        for (const question of [false, true]) {
+          if (question) await t.main.agir('Démolir');
+          await o.attendre(400);
+          const gene = await lire(() => { const q = document.querySelector('.modif-k').getBoundingClientRect(); return [...(q.top < 0 || q.left < 0 || q.right > innerWidth || q.bottom > innerHeight ? ['écran'] : []), ...['.consigne', '.ligne-prix-k'].filter((x) => { const e = document.querySelector(x); const r = e?.offsetParent && e.getBoundingClientRect(); return r && r.width && q.left < r.right && r.left < q.right && q.top < r.bottom && r.top < q.bottom; })]; });
+          await photo(`${quoi}-${question ? 'oui' : 'menu'}-${l}x${haut}`);
+          verifier(!gene.length, `${quoi}, ${question ? 'avec la question, ' : ''}à ${l} × ${haut} (${gene})`);
+        }
+      }
+    }
+    await page.setViewportSize(avant);
+    await t.main.section('maison');
+    await autour(centre, 6);
+    await t.toucher(await m(centre.x, centre.y));
+    await t.main.agir('Démolir');
+    await o.attendre(300);
+  }
   await t.main.agir('Démolir');
   verifier(!(await demande.count()) && (await combien()) === 1, 'retoucher « Démolir » y renonce');
   await o.attendre(500);
@@ -5730,7 +5780,7 @@ async function secours(vue) {
 ALLUME.soif = 'soif,metiers';
 async function soif(vue) {
   const o = await paysNeuf(vue, 'soif');
-  const { page, t, lire, photo, autour } = o;
+  const { page, t, m, lire, photo, autour } = o;
   const poser = (quoi, arg) => lire(([code, a]) => { const { partie } = window.jeu.session; const present = new Function('e', 'a', `return (${code})(e, a);`)(partie.etat, a); partie.h = { ...partie.h, present }; window.jeu.session.version++; }, [quoi.toString(), arg]);
   const pause = (v) => lire((x) => window.jeu.session.partie.reglerVitesse(x), v);
   const moi = (plus) => poser((e, x) => ({ ...e, simulation: { ...e.simulation, personnes: e.simulation.personnes.map((p) => (p.id === 'joueur' ? { ...p, ...x, besoins: { ...p.besoins, ...x.besoins } } : p)) } }), plus);
@@ -5802,6 +5852,17 @@ async function soif(vue) {
   const p0 = await lui();
   await autour(p0, 5);
   await photo('signe');
+  // Un mur en cours de tracé n'empêche pas de boire.
+  await t.main.matiere('Mur');
+  await autour({ x: p0.x + 4, y: p0.y + 4 }, 5);
+  await t.toucher(await m(p0.x + 2, p0.y + 5));
+  await t.toucher(await m(p0.x + 6, p0.y + 5));
+  verifier(await lire(() => window.jeu.session.partie.enTrace), 'un tracé attend');
+  // En Construire, aucune annonce ne se montre ; « Agir », dans la barre du bas, n'y est pas non plus : on sort par le bouton de gauche.
+  await t.main.clic('.outils .revenir');
+  await t.bouton('Agir', '.outils');
+  await o.attendre(300);
+  verifier(await page.locator('.geste-alerte').isVisible(), 'l’alerte et son bouton reviennent aussitôt');
   await taper(o, '.geste-alerte');
   verifier(await lire(() => window.jeu.session.partie.etat.simulation.personnes[0].ordres[0]?.cle === 'd:soif/boire/joueur'), 'il va boire');
 

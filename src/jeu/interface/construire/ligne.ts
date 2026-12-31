@@ -15,7 +15,7 @@ import type { Morceau } from '../outils/pinceau';
 import type { Choisie } from '../selection';
 import type { Session } from '../session';
 import { nomCulture } from '../vivres';
-import { prixAuMetre } from './modeles';
+import { prixAuMetre, prixEnsemble } from './modeles';
 
 /** La ligne au-dessus de la barre, pendant qu'on place, peint, trace ou retouche : le nom, la mesure, le prix. Sans DOM. */
 export interface Ligne {
@@ -88,7 +88,9 @@ export function lireLigne(s: Session): Ligne | null {
     const nom = SOLS[s.pont.sol]?.nom ?? 'Pont';
     const l = s.pont.longueur;
     if (!s.pont.bon) return { nom: 'Pont', morceaux: [{ texte: s.pont.r && !s.pont.r.ok ? enBref(s.pont.r.raison) : s.pont.a ? 'Touche l’autre rive' : 'Glisse d’une rive à l’autre', ...(s.pont.r && !s.pont.r.ok && { ton: 'manque' as const }) }] };
-    const d = prixAuMetre(etat, { genre: 'pont', type: s.pont.sol, largeur: s.pont.largeur }, l);
+    // Le pont, et le sol peint à ses deux bouts.
+    const apercu = s.pont.r?.ok ? s.pont.r.etat : etat;
+    const d = prixEnsemble(etat, [[{ genre: 'pont', type: s.pont.sol, largeur: s.pont.largeur }, l], [{ genre: 'chemin', type: s.pont.sol }, peint(apercu, etat)]]);
     return { nom: `Pont, ${nom.toLowerCase()}`, morceaux: [{ texte: metres(l) }, ...(d.lignes.length ? enMorceaux(d.lignes) : [{ texte: 'Gratuit' }])] };
   }
   if (main?.genre === 'sol') {

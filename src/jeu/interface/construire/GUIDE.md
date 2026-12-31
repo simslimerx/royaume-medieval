@@ -35,5 +35,8 @@ Les niveaux ne se lisent pas ici : `../tiroirs/offre.ts` cache ce qui est trop h
 
 - La simulation ouvre un chantier pour tout ce que porte l'état qu'on lui donne. Un ordre ne se calcule donc jamais sur `etat` pendant un tracé : soit `partie.ordonner(commande)`, qui le donne au monde, soit `s.traceDabord()`, qui le refuse et le dit.
 - Ce qui paie ou acquiert (`partie.engage`) n'est jamais un pas de tracé. Le pinceau du terrain n'ouvre pas de brouillon.
+- Ce qui n'attend pas (le bouton d'une alerte, une annonce, un visiteur) passe toujours, par `s.sansTrace(f)` : le tracé s'en va d'abord, et on le dit après.
+- Royaume, la bande des réserves et les alertes lisent `partie.monde` : un tracé n'est pas un travail en cours.
+- Le retour du téléphone et Échap font comme le bouton de gauche, en bas : « Effacer le tracé », ou « Retour ». Le tracé s'en va d'un geste, Refaire le rend.
 - Un pas retiré garde sa marque : Refaire rouvre un brouillon, avec le même outil en main (`construire.reprendre`).
 - Une nouvelle commande que l'on peut lancer pendant un tracé s'ajoute à la table de `tests/interface/conservation.test.ts`.

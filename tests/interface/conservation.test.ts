@@ -3,9 +3,11 @@ import { climatPour, generateur } from '../../src/carte';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { contexte } from '../../src/jeu/interface/actions';
 import { allumer } from '../../src/jeu/interface/morceaux';
+import { lireBande, lireRoyaume } from '../../src/jeu/interface/royaume/donnees';
 import { sansCaravane } from '../../src/jeu/interface/royaume/exemple';
 import { boiteTerrain, brancherCarte, carteDe, nouvellePartieCarte, surfaceTerrain } from '../../src/modele';
-import { ID_JOUEUR, acheterTerrain, avancer, commencer, ordonner, reglerImportance } from '../../src/simulation';
+import { ID_JOUEUR, acheterTerrain, alertes, avancer, commencer, ordonner, reglerImportance } from '../../src/simulation';
+import { remedier } from '../../src/jeu/interface/vivres';
 import { lireInstantane } from '../../src/jeu/interface/magasin';
 import { telephone } from './outils';
 
@@ -153,6 +155,65 @@ describe('pendant qu’un tracé attend « Bâtir »', () => {
   };
   it.each(COMMANDES)('%s (%s) : rien de créé, rien de perdu', essai(() => base), 60000);
   it.each(DE_LA_CARAVANE)('la caravane, %s (%s) : rien de créé, rien de perdu', essai(() => avecCaravane), 60000);
+});
+
+describe('ce qui presse, pendant qu’un tracé attend', () => {
+  const [presse, ...autres] = [
+    ['Boire', (t: Tel) => { t.s.sansTrace(() => { if (t.s.recolte.appliquer(remedier(t.s.partie.etat, { genre: 'boire', nom: 'Boire' } as never))) t.s.avis('Boire d’abord.'); }); }],
+    ['Rentrer', (t: Tel) => { t.s.sansTrace(() => { if (t.s.recolte.appliquer(remedier(t.s.partie.etat, { genre: 'rentrer', nom: 'Rentrer' } as never))) t.s.avis('Il rentre manger.'); }); }],
+    ['Creuser', (t: Tel) => { t.s.sansTrace(() => { if (t.s.recolte.appliquer(remedier(t.s.partie.etat, { genre: 'puits', nom: 'Creuser' } as never))) t.s.avis('Le puits est tracé.'); }); }],
+    ['une annonce', (t: Tel) => { t.s.recolte.offre = { cle: 'x', texte: '', bouton: '', dit: 'C’est dit.', ordre: (e) => ordonner(e, ID_JOUEUR, { genre: 'aller', vers: { x: o.x + 10, y: o.y } }) }; t.s.recolte.repondreOffre(true); }],
+  ] as const;
+  it.each([presse!, ...autres])('%s passe : le tracé s’en va d’abord, on le dit, et la partie est celle d’un jeu sans tracé', (_nom, faire) => {
+    const t = telephone(base);
+    tracer(t);
+    const jumelle = telephone({ ...base, compteur: t.s.partie.etat.compteur! });
+    const avant = monde(t).simulation;
+    for (const x of [t, jumelle]) faire(x);
+    expect(monde(t).simulation).not.toEqual(avant);
+    expect(monde(t)).toEqual(monde(jumelle));
+    expect(t.s.partie.enTrace).toBe(false);
+    expect(t.s.message?.texte).toMatch(/^.+\. Ton tracé n’était pas bâti : il est retiré\. Rouvre Construire, puis Refaire/);
+    expect(jumelle.s.message?.texte).not.toMatch(/tracé n’était/);
+    t.s.ouvrirConstruire('maison');
+    t.s.refaire();
+    expect(t.s.partie.enTrace).toBe(true);
+  });
+  it('Poser un foyer : il est en main, le tracé est retiré', () => {
+    const t = telephone(base);
+    tracer(t);
+    t.s.sansTrace(() => t.s.prendreFoyer());
+    expect([t.s.partie.enTrace, t.s.main?.genre, !!t.s.placement]).toEqual([false, 'meuble', true]);
+    expect(t.s.message?.texte).toMatch(/il est retiré/);
+  });
+});
+
+describe('ce que l’on lit pendant un tracé', () => {
+  it.each([['maison', null], ['muret', 'muret']] as const)('%s : ni un travail en cours dans Royaume, ni une ligne de la file, ni une alerte', (_nom, hauteur) => {
+    const t = telephone(base);
+    voir(t, o);
+    const [avant, bande, dites] = [lireRoyaume(base), lireBande(base), alertes(base)];
+    t.s.ouvrirConstruire('maison');
+    t.s.hauteur = hauteur;
+    t.murs([[o.x, o.y + 8], [o.x + 5, o.y + 8], [o.x + 5, o.y + 12], [o.x, o.y + 12], [o.x, o.y + 8]]);
+    expect(lireRoyaume(t.s.partie.etat)!.ouvrages).not.toEqual(avant!.ouvrages);
+    const { monde: m } = t.s.partie;
+    expect(lireRoyaume(m)).toEqual(avant);
+    expect(lireBande(m)).toEqual(bande);
+    expect(alertes(m)).toEqual(dites);
+    t.s.avancer(2);
+    expect(t.s.recolte.travaux).toEqual([]);
+  });
+  it('« Bâtir » touché, la bulle ne dit plus de le toucher', () => {
+    const t = telephone(base);
+    voir(t, o);
+    t.s.ouvrirConstruire('maison');
+    t.murs([[o.x, o.y + 8], [o.x + 5, o.y + 8], [o.x + 5, o.y + 12], [o.x, o.y + 12], [o.x, o.y + 8]]);
+    expect(t.s.message?.texte).toMatch(/touche Bâtir/);
+    if (t.s.trace.questions.length) t.s.trace.repondre(false);
+    t.s.construire.terminer();
+    expect(t.s.message?.texte ?? '').not.toMatch(/Bâtir/);
+  });
 });
 
 describe('« Refaire » un tracé retiré', () => {

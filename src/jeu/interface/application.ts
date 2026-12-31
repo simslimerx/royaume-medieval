@@ -18,7 +18,7 @@ import { bouton, boutonIcone, h } from './dom';
 import { Clavier } from './ecouteClavier';
 import { creerEcriture } from './ecriture';
 import { ecarteesDe } from './ecartees';
-import { ecrireRecents, ecrireToits, lireRecents, lireToits } from './toits';
+import { ecrireRecents, ecrireToits, ecrireTrace, lireRecents, lireToits, lireTrace } from './toits';
 import { creerFluidite } from './fluidite';
 import { incidents, noterIncident } from './incidents';
 import { Gestes, brancher } from './gestes';
@@ -265,7 +265,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       commerce: { lire: lireCommerce, echanger, nourriture: nourritureApres },
     });
     if (!pageRoyaume.element.isConnected) racine.append(pageRoyaume.element);
-    pageRoyaume.ouvrir(s.partie.etat, onglet, sujet);
+    pageRoyaume.ouvrir(s.partie.monde, onglet, sujet);
     empiler(coucheRoyaume);
   };
 
@@ -309,14 +309,13 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     return vueLettre;
   };
   function ouvrirLettre(id: string): void {
-    if (parchemin().ouvrir(partie.etat, id)) empiler(coucheLettre);
+    if (parchemin().ouvrir(partie.monde, id)) empiler(coucheLettre);
   }
 
   // ── Le temps qu'il fait, sous l'heure
   const coucheCiel = { reculer: () => { ficheCiel?.fermer(); return true; } };
-  const ficheCiel = s.surLaCarte ? creerFicheCiel(() => partie.etat, (oui) => (oui ? empiler(coucheCiel) : depiler(coucheCiel)), (ordre, dit) => {
-    s.nouvelleAction();
-    if (s.recolte.appliquer(ordre(partie.etat)) && !s.message) s.avis(dit, 'info', true);
+  const ficheCiel = s.surLaCarte ? creerFicheCiel(() => partie.monde, (oui) => (oui ? empiler(coucheCiel) : depiler(coucheCiel)), (ordre, dit) => {
+    s.sansTrace(() => { if (s.recolte.appliquer(ordre(partie.etat)) && !s.message) s.avis(dit, 'info', true); });
   }) : null;
   if (ficheCiel) racine.addEventListener('pointerdown', (e) => { if (ficheCiel.ouverte() && !(e.target as Element).closest('.fiche-ciel, .heure')) ficheCiel.fermer(); }, { capture: true, signal });
 
@@ -400,6 +399,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     if (s.recolte.grave?.familleId) s.familles.ouvrir(s.recolte.grave.familleId);
   }, lettre: ouvrirLettre, visiteur(personneId, ou) {
     if (personneId.startsWith('ma-famille/')) return ouvrirRoyaume('Ma famille');
+    // On va lui répondre : sa réponse ne doit pas buter sur un tracé.
+    s.sansTrace(() => {});
     if (estDeFamille(personneId)) {
       s.familles.ouvrir(personneId);
       s.camera.approcher({ x0: ou.x - 4, y0: ou.y - 4, x1: ou.x + 4, y1: ou.y + 4 }, ECHELLE_VOIR);
@@ -650,6 +651,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   // Annuler et Refaire défont la construction : ils n'ont leur place qu'en Construire. Juste après un geste, Annuler reste un moment.
   let batis = partie.gestes;
   let annulerJusqua = 0;
+  /** Un tracé pas encore bâti ne s'enregistre pas : si la page se ferme là, on le dira en revenant. */
+  let enTrace = false;
   const montrerAnnuler = (): void => {
     const la = performance.now();
     if (partie.gestes !== batis) {
@@ -665,6 +668,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     if (!s.visite && annulerJusqua !== Infinity) annulerJusqua = 0;
   };
   const rafraichir = (): void => {
+    if (partie.enTrace !== enTrace) ecrireTrace(dehors.cle, (enTrace = partie.enTrace) ? ['oui'] : []);
     racine.dataset.outil = s.outil;
     if (s.main?.genre === 'mur') indiquerMur();
     else racine.querySelector('.indication')?.remove();
@@ -719,9 +723,9 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   const interfaceAJour = (): void => {
     if (bande) {
       const cachee = bande.element.hidden;
-      bande.suivre(s.partie.etat);
+      bande.suivre(s.partie.monde);
       if (bande.element.hidden !== cachee) s.version++;
-      pageRoyaume?.suivre(s.partie.etat);
+      pageRoyaume?.suivre(s.partie.monde);
     }
     if (s.version !== vue || s.selection.version !== vueSelection) {
       vue = s.version;
@@ -846,6 +850,9 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
       s.version++;
     };
   } else if (partie.caravaneRecue) s.avis('Une charrette t’attend près de toi : elle porte une maison en pièces, à monter où tu veux.', 'info', true);
+  // Un bandeau, et non une bulle : elle passerait pendant que le pays paraît.
+  if (lireTrace(dehors.cle).length) annoncer('Tu avais un tracé en cours, sans « Bâtir » : il n’a pas été gardé.');
+  ecrireTrace(dehors.cle, []);
 
   mesurer();
   const boucle = lancerBoucle(s, moteur, interfaceAJour, enPanne, calque.dessiner);

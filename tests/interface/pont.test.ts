@@ -38,7 +38,7 @@ it('au pinceau, d’une rive à l’autre : le pont est annoncé, bâti, puis go
     t.s.avancer(0.05);
     expect(consigneSol(t.s.brosse)).toMatch(/un pont$/);
   });
-  expect([t.s.message?.texte, t.s.partie.etat.ponts?.length, t.pas()]).toEqual(['Un pont est bâti ici.', 1, 1]);
+  expect([t.s.message?.texte, t.s.partie.etat.ponts?.length, t.pas()]).toEqual(['Un pont passera ici.', 1, 1]);
   t.s.choisirTravailSol('gommer');
   t.toucher(b.x1 + 8, y);
   expect(t.s.partie.etat.ponts).toBeUndefined();
@@ -50,7 +50,7 @@ it('de point en point aussi, et Annuler défait le trait', () => {
   const { t, b, y } = riverain(true);
   t.toucher(b.x1 - 8, y);
   t.toucher(b.x1 + 17, y);
-  expect([t.s.message?.texte, t.s.partie.etat.ponts?.length]).toEqual(['Un pont est bâti ici.', 1]);
+  expect([t.s.message?.texte, t.s.partie.etat.ponts?.length]).toEqual(['Un pont passera ici.', 1]);
   t.s.annuler();
   expect([t.s.partie.etat.ponts, t.s.partie.etat.dallages, t.s.trace.coins]).toEqual([undefined, undefined, 1]);
 });
@@ -59,7 +59,7 @@ it('un trait qui bâtit un pont puis finit sur l’eau annonce le pont, pas la r
   const { t, b, y } = riverain(true);
   // D'une rive à l'autre, puis retour au-dessus de la rivière.
   t.glisser([[b.x1 - 8, y], [b.x1 + 15, y], [b.x1 + 15, y + 4], [b.x1 + 8, y + 4]]);
-  expect([t.s.message?.texte, t.s.partie.etat.ponts?.length]).toEqual(['Un pont est bâti ici.', 1]);
+  expect([t.s.message?.texte, t.s.partie.etat.ponts?.length]).toEqual(['Un pont passera ici.', 1]);
 });
 
 it('Terrain, Pont : d’une rive à l’autre, il se montre, « Bâtir » le commande, Annuler l’enlève', () => {
