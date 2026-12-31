@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
+import { D_ATELIER } from '../../src/donnees/meubles';
 import { RECETTES_MEUBLES } from '../../src/donnees/recettes';
 import { type PaysAteliers, paysDAteliers } from '../../src/jeu/banc/ateliers';
 import type { EtatJeu } from '../../src/jeu/contrat';
@@ -8,7 +9,7 @@ import { brancherCarte } from '../../src/modele';
 import * as S from '../../src/simulation';
 import { IDS_RECETTES_FOUR, RECETTES_FOUR, meubleDAtelier } from '../../src/simulation/donnees/fours';
 import { donner } from './ferme';
-import { ok } from './joueur';
+import { ok, refus } from './joueur';
 import { verifierComptes } from './verifier';
 
 /**
@@ -96,5 +97,22 @@ describe('un chef-d’œuvre à son atelier', () => {
     expect(chantier(e)).toBe(false);
     expect(e.meubles.some((m) => m.id === n)).toBe(true);
     expect(lits(e)).toHaveLength(0);
+  });
+  it('la règle le refuse sur place : ni posé neuf, ni copié ; une fois fait, il se place', () => {
+    const dehors = { type: LIT, point: { x: p.o.x + 4, y: p.o.y + 5 }, angle: 0 };
+    const avant = ok(M.poserMeuble(plein, dehors) as M.ResultatDetaille).etat;
+    const n = avant.meubles.at(-1)!.id;
+    (D_ATELIER as Set<string>).add(LIT);
+    try {
+      expect(refus(M.poserMeuble(plein, dehors) as M.ResultatDetaille)).toMatch(/Cela se fait à un atelier/);
+      expect(refus(M.dupliquerMeuble(avant, n) as M.ResultatDetaille)).toMatch(/Cela se fait à un atelier/);
+      // Celui qui est déjà là se déplace encore.
+      expect(M.deplacerMeuble(avant, n, { x: p.o.x + 4.5, y: p.o.y + 5 }).ok).toBe(true);
+      const e = jours(commande(plein), 12, (x) => lits(x).length > 0);
+      expect(S.ressortirMeuble(e, lits(e)[0]!.id, dehors.point).ok).toBe(true);
+      // Sans règles, dans l'Atelier libre, tout se pose.
+      const { simulation: _s, ...libre } = plein;
+      expect(M.poserMeuble(libre, dehors).ok).toBe(true);
+    } finally { (D_ATELIER as Set<string>).delete(LIT); }
   });
 });

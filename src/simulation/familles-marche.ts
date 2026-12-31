@@ -1,5 +1,6 @@
 import { JOURS_ANNEE } from '../carte/contrat';
 import { D_ATELIER, MEUBLES, TROPHEES } from '../donnees/meubles';
+import { misDeCote } from './fours';
 import { METIERS } from '../donnees/metiers';
 import { type IdRessource, RESSOURCES } from '../donnees/ressources';
 import { RECETTES_MEUBLES } from '../donnees/recettes';
@@ -110,7 +111,7 @@ function moinsCher(m: Monde, f: Installee, r: IdRessource): { id: string; part: 
   return l.sort((a, b) => a.part - b.part || (a.id < b.id ? -1 : 1))[0] ?? null;
 }
 /** Ce que le joueur a de cette chose au-delà de ce qu'il garde. */
-const aVendre = (m: Pick<Monde, 'sim'>, r: IdRessource): number => Math.floor(enReserve(m, r) - (villageDe(m.sim.familles).etal?.[r]?.garde ?? 0) + 1e-6);
+const aVendre = (m: Pick<Monde, 'sim'>, r: IdRessource): number => Math.floor(enReserve(m, r) - misDeCote(m, r) - (villageDe(m.sim.familles).etal?.[r]?.garde ?? 0) + 1e-6);
 const enReserve = (m: Pick<Monde, 'sim'>, r: IdRessource): number => m.sim.stocks.reduce((s, x) => s + (x.genre === 'foyer' ? 0 : quantite(x.contenu, r)), 0);
 /** Ce qu'elle peut vendre sans avoir faim, au prix des choses. */
 const disponible = (m: Pick<Monde, 'sim'>, f: Installee): number => Math.max(0, f.compte.grenier + f.compte.cote - GARDE_VENTE * (nourritureDe(f, m.sim.pas) + besoinsDe(f)));

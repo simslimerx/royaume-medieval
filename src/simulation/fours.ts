@@ -150,7 +150,7 @@ const boisGarde = (m: Monde, f: Pick<Fournee, 'priorite'>): boolean => f.priorit
 function aPorter(m: Monde, r: RecetteFour, f: Fournee, ou: Vec): Travail['transport'] | undefined {
   const voulus: IdRessource[] = [...resteAMettre(r, f).map(([x]) => x), ...(resteAChauffer(r, f) > PETIT ? COMBUSTIBLES : [])];
   for (const ressource of voulus) {
-    if (ressource === 'bois' && boisGarde(m, f)) continue;
+    if ((ressource === 'bois' && boisGarde(m, f)) || laissePour(m, ressource, f.id) <= PETIT) continue;
     // D'abord ce que personne ne garde. Le reste, seulement si c'est le joueur qui a lancé la fournée.
     const de = sourceDe(m, ressource, ou, undefined, true) ?? (f.auto || f.seule ? null : sourceDe(m, ressource, ou));
     if (de) return { ressource, de: de.id, vers: f.id };
@@ -253,9 +253,33 @@ function avancerFile(m: Monde, objetId?: string): void {
 function commencer(m: Monde, o: OuvrageEnFile, aLaPlaceDe?: Fournee): void {
   const { acquis, ...nu } = o;
   const r = recetteDe(o.recette)!;
+  const siens = acquis && entrees(acquis).reduce<Contenu>((c, [x, q]) => { const n = Math.min(q, quantite(r.materiaux, x)); return n > PETIT ? changer(c, x, n) : c; }, {});
   const reste = acquis && entrees(acquis).reduce((c, [x, q]) => changer(c, x, -Math.min(q, quantite(r.materiaux, x))), acquis);
   ecrireFile(m, etat(m).file!.flatMap((x) => (x.id !== o.id ? [x] : x.combien > 1 ? [{ ...nu, ...(reste && !estVide(reste) && { acquis: reste }), combien: x.combien - 1 }] : [])));
-  ecrire(m, { fournees: [...etat(m).fournees.filter((f) => f.id !== aLaPlaceDe?.id), { id: nouvelId(m, 'fournee'), objetId: o.objetId, recette: o.recette, etape: 'charger', priorite: 2, apporte: {}, fait: 0, ...(o.pour !== undefined && { pour: o.pour }), ...(o.combien > 1 && { commande: o.id }), ...(o.afin !== undefined && { afin: o.afin }) }] });
+  ecrire(m, { fournees: [...etat(m).fournees.filter((f) => f.id !== aLaPlaceDe?.id), { id: nouvelId(m, 'fournee'), objetId: o.objetId, recette: o.recette, etape: 'charger', priorite: 2, apporte: {}, fait: 0, ...(o.pour !== undefined && { pour: o.pour }), ...(o.combien > 1 && { commande: o.id }), ...(o.afin !== undefined && { afin: o.afin }), ...(siens && !estVide(siens) && { acquis: siens }) }] });
+}
+/**
+ * Ce qui a été fait exprès pour un ouvrage (« les faire d'abord ») et l'attend encore dans les réserves. Un chantier, un autre atelier, un outil ou une vente
+ * au village n'y prennent pas. `pour` : la fournée qui y a droit. Zéro tant que personne ne s'en sert : rien ne change alors.
+ */
+export function misDeCote(m: Pick<Monde, 'sim'>, x: IdRessource, pour?: string): number {
+  const f = m.sim.fours;
+  if (!f) return 0;
+  let n = 0;
+  // Les tours suivants du même ouvrage : c'est à lui aussi. Un coupon gâté à terre se remplace par l'un des leurs.
+  const sien = pour === undefined ? undefined : f.fournees.find((y) => y.id === pour)?.commande;
+  for (const o of f.file ?? []) if (o.acquis && o.id !== sien) n += quantite(o.acquis, x);
+  for (const y of f.fournees) {
+    const q = y.acquis && y.etape === 'charger' && y.id !== pour ? quantite(y.acquis, x) : 0;
+    const r = q ? recetteDe(y.recette) : undefined;
+    if (r) n += Math.max(0, Math.min(q, quantite(r.materiaux, x) - quantite(y.apporte, x) - m.sim.personnes.reduce((s, p) => s + (p.activite.vers === y.id ? quantite(p.porte, x) : 0), 0)));
+  }
+  return n;
+}
+/** Ce qu'un porteur peut en prendre pour cet endroit-là ; sans limite quand rien n'est mis de côté. */
+export function laissePour(m: Pick<Monde, 'sim'>, x: IdRessource, pour?: string): number {
+  const n = misDeCote(m, x, pour);
+  return n ? Math.max(0, horsDesFeux(m, x) - n) : Infinity;
 }
 /** Un meuble tout fait attend sous le toit de l'atelier : y a-t-il la place ? */
 const sansPlace = (m: Monde, e: Pose, r: RecetteFour): boolean => r.meuble !== undefined && !placeSousCeToit(m, e.maisonId, r.meuble);
@@ -465,6 +489,7 @@ export const ouTrouver = (etat: { readonly simulation?: { readonly fours?: unkno
 /** Personne ici ne sait l'allumer ; null : si. */
 const fauteDeMetier = (m: Monde, r: RecetteFour, sauf?: string): string | null =>
   r.metierObligatoire && !siens(m).some((p) => (sauf === undefined || p.id === sauf) && sait(p, r.metiers)) ? `Il faut ${nommer(r.metiers)} pour allumer ce four : engage-en un, ou prends une leçon.` : null;
+export const GARDE_POUR_UN_AUTRE = 'Ce qui en reste est mis de côté pour un ouvrage d’atelier : oublie-le, ou attends.';
 /** La première chose qu'on ne trouve nulle part. */
 function phraseManque(m: Monde, r: RecetteFour, f: Fournee): string {
   const [matiere] = resteAMettre(r, f);
@@ -472,6 +497,7 @@ function phraseManque(m: Monde, r: RecetteFour, f: Fournee): string {
     const [x, q] = matiere;
     if (x === 'lait' && f.recette === 'fromage' && fromagerLa(m)) return phraseLait(m, q);
     if (x === 'bois' && enReserve(m, x) > PETIT && boisGarde(m, f)) return 'Le bois qui reste est gardé pour ton feu : abats un arbre, ou mets cette fournée en priorité.';
+    if (enReserve(m, x) > PETIT && laissePour(m, x, f.id) <= PETIT) return GARDE_POUR_UN_AUTRE;
     const ou = ATELIERS[r.atelier].mots ? ouTrouver(m.etat, x) : (D_OU_VIENT[x] ?? OU_TROUVER[x]);
     return `Il manque ${quantiteEnClair(x, Math.ceil(q - PETIT))} pour ${ATELIERS[r.atelier].mots ? ATELIERS[r.atelier].ton : 'cette fournée'}${ou ? ` : ${ou}` : ''}.`;
   }

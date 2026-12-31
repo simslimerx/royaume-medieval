@@ -50,7 +50,7 @@ import { blocageNature, deNature, ouvrerNature, travailNature } from './nature';
 import { acheverSonde, heuresDeTaille, tailleEnCours, taillerPierre } from './montagne';
 import { logementDe } from './roche';
 import { blocageEtage, etageDuChantier, ouvrerEtage, travailEtage, travauxEtages } from './etages';
-import { blocageFour, ouTrouver, ouvrerFour, travailFour, travauxFours } from './fours';
+import { GARDE_POUR_UN_AUTRE, blocageFour, laissePour, ouTrouver, ouvrerFour, travailFour, travauxFours } from './fours';
 import { blocageSoif, ouvrerSoif, travailSoif, travauxSoif } from './soif';
 import { blocageElevage, dElevageSurOrdre, ouvrerElevage, placeGardee, travailElevage, travauxElevage } from './elevage';
 import { blocageChasse, chasseSurOrdre, ouvrerChasse, travailChasse, travauxChasse } from './chasse';
@@ -376,7 +376,7 @@ function apport(m: Monde, id: string): Travail | null {
   if (!manque.length) return null;
   let t: Travail['transport'];
   for (const ressource of manque) {
-    if (ressource === 'bois' && boisDuFeu(m, c)) continue;
+    if ((ressource === 'bois' && boisDuFeu(m, c)) || laissePour(m, ressource, c.id) <= RIEN) continue;
     const de = sourceDe(m, ressource, c);
     if (!de) continue;
     t = { ressource, de: de.id, vers: c.id };
@@ -809,6 +809,7 @@ export function raisonBlocage(m: Monde, t: Travail, sauf?: string): string | nul
         const obstacle = obstacleDe(m.etat, besoinDe(m.etat, c)!);
         if (!obstacle) return c.priorite < 3 && feuDAbord(m) ? `Le bois qui reste est gardé pour ton feu : abats un arbre${ou}.` : `Il manque ${quantiteEnClair(r, Math.max(1, n ?? 1))} pour ce chantier : il les scie lui-même, ${planchesParSciage(m.sim)} dans deux bûches. Abats un arbre${ou}.`;
       }
+      if (horsDesFeux(m, r) > RIEN && laissePour(m, r, c.id) <= RIEN) return GARDE_POUR_UN_AUTRE;
       return `Il manque ${n ? quantiteEnClair(r, n) : AVEC_ARTICLE[r]} pour ce chantier : ${ouTrouver(m.etat, r) ?? 'personne ne sait encore en faire ici'}.`;
     }
     if (t.genre === 'garnir_feu') return horsDesFeux(m, 'bois') > 0.01 ? 'Le bois qui reste pour le feu est hors d’atteinte : ouvre un passage jusqu’à lui, ou fais abattre un arbre.' : 'Plus de bois pour le feu : fais abattre un arbre.';

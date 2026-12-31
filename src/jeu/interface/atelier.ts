@@ -36,8 +36,15 @@ export function dureeTravail(h: number): string {
 }
 /** Le temps qui passe, au feu ou dans la cuve : l'horloge, jour et nuit. */
 export const dureeAttente = (h: number): string => { const n = Math.max(1, Math.ceil(h - PETIT)); return n < 24 ? `${n} h` : n < 36 ? 'un jour' : `${Math.round(n / 24)} jours`; };
-/** « 8 h au four », « 4 jours d'attente ». */
-const direAttente = (f: Pick<VueFour, 'mots'>, h: number): string => { const ou = f.mots ? f.mots.attente ?? '' : 'Au feu'; return `${dureeAttente(h)} ${/^(Au|Dans)\b/.test(ou) ? petit(ou) : 'd’attente'}`; };
+/** Tout compris, de la première matière à la sortie : « 15 h », « un jour et demi », « 6 jours ». Une seule écriture pour tous les ateliers : dix heures d'ouvrage font un jour, vingt-quatre heures d'attente aussi. */
+export function dureeTotale(travail: number, attente: number): string {
+  if (travail < 20 && travail + attente < 24) return `${Math.max(1, Math.ceil(travail + attente - PETIT))} h`;
+  const demis = Math.max(2, Math.round((travail / 10 + attente / 24) * 2));
+  const j = Math.floor(demis / 2);
+  return `${j === 1 ? 'un jour' : `${j} jours`}${demis % 2 ? ' et demi' : ''}`;
+}
+/** « 3 h de travail, puis 12 h d'attente ». */
+const direDuree = (travail: number, attente: number): string => `${dureeTravail(travail)} de travail${attente ? `, puis ${dureeAttente(attente)} d’attente` : ''}`;
 
 // ───────────── Qui ─────────────
 
@@ -66,11 +73,13 @@ export interface ChoseVue {
   matieres: readonly MatiereVue[];
   qui: QuiVue | null;
   /** Ceux que l'on peut choisir, celui qui ira d'abord ; ce qu'il en tire, et en combien de temps. Trois au plus. */
-  mains: readonly (QuiVue & { temps: string; quantite: number })[];
-  /** « 7 h, puis 8 h au four ». */
+  mains: readonly (QuiVue & { temps: string; detail: string; quantite: number })[];
+  /** En tout : « 15 h ». */
   temps: string;
-  /** Le métier qu'il faut : « un orfèvre ». */
-  metier: string;
+  /** « 7 h de travail, puis 8 h d'attente ». */
+  detail: string;
+  /** « Toi », « Aubin », « un fondeur » : qui le fera, ou qui il faudrait. */
+  par: string;
   /** Pièces de matières, pour une. */
   valeur: number;
   /** Ce qui empêche de commander, en court ; absent : on peut. */
@@ -89,8 +98,14 @@ export interface OuvrageVue {
   sort: OffreFour['sort'];
   /** Combien de tours, celui-ci compris. */
   fois: number;
-  /** « Encore 6 h ». */
+  /** Où il en est : les mêmes mots pour tous les ateliers. */
   etat: string;
+  /** Quelqu'un y est ; sinon, il attend. */
+  avance: boolean;
+  /** Ce qu'il reste, en tout : « 6 h ». */
+  temps: string;
+  /** Qui s'en occupe, ou s'en occupera. */
+  par: string;
   /** Rien n'avance : `etat` se lit en rouge. */
   mal: boolean;
   part: number;
@@ -108,10 +123,12 @@ export interface SuiteVue { id: string; recette: string; nom: string; sort: Offr
 export interface SansVu { titre: string; sous: string; metier: IdMetier; sur: boolean; geste: 'clouer' | 'retirer' | 'poser' | null; avisId?: string }
 export interface VueAtelier {
   objetId: string;
+  /** Pour son image. */
+  type: string;
   nom: string;
   ou: { x: number; y: number };
   qui: QuiVue | null;
-  /** Sous le nom de l'atelier : « Aubin, orfèvre, attend tes ordres ». */
+  /** Sous le nom de l'atelier : « Aubin, orfèvre ». */
   dit: string;
   /** Il n'y a personne du métier. */
   sans: SansVu | null;
@@ -124,13 +141,12 @@ export interface VueAtelier {
   sections: readonly { titre: string; choses: readonly ChoseVue[] }[];
   /** Son interrupteur « travaille sans ordre » ; null : il n'en a pas, ou personne pour cela. */
   seul: { nom: string; actif: boolean } | null;
+  /** Sans interrupteur : pourquoi. */
+  pasSeul: string;
 }
 
-/** Le titre de sa seule section, ou de celles que `SECTIONS` ne range pas. */
-const TITRES: Readonly<Record<string, string>> = {
-  meule_charbon: 'À cuire', meule_briques: 'À cuire', bas_fourneau: 'À fondre', four_fondeur: 'À fondre', cuve_tanneur: 'À tanner', rouet: 'À filer', egouttoir: 'À égoutter', moule_chandelles: 'À couler', meule_bras: 'À moudre', moulin_eau: 'À moudre', moulin_vent: 'À moudre',
-  four_banal: 'À cuire', cuve_biere: 'À brasser', metier_tisser: 'Tissu', four_potier: 'À cuire', enclume: 'À forger', metier_tapisserie: 'À tisser', banc_polisseur: 'À polir', table_couture: 'Habits', etabli_orfevre: 'Bijoux', four_verrier: 'À souffler', pressoir: 'À presser', petite_serre: 'À cultiver', grande_serre: 'À cultiver', pupitre_copiste: 'À écrire',
-};
+/** Le titre de ce que `SECTIONS` ne range pas : le même pour tous les ateliers. */
+export const A_FAIRE = 'À faire';
 /** L'ordre des sections, et ce qu'elles rangent. Une recette que ce jeu n'a pas encore ne gêne pas. */
 const SECTIONS: readonly (readonly [string, readonly string[]])[] = [
   ['Alliages', ['bronze', 'acier']], ['Tapis', ['tapis', 'tapis_laine']],
@@ -155,14 +171,14 @@ const genre = (f: VueFour): 'ouvrager' | 'fondre' => (f.mots ? 'ouvrager' : 'fon
 export const direSortie = (s: OffreFour['sort'], n = 1): string => (s.meuble ? `${s.quantite * n} ${s.nom.toLowerCase()}` : quantiteEnClair(s.ressource, s.quantite * n));
 
 function choseDe(etat: EtatJeu, f: VueFour, o: OffreFour, r: Recette): ChoseVue {
-  const heures = (q?: QuiVue): string => dureeTravail(heuresPour(etat, { genre: genre(f), metier: q?.metier ?? r.metiers[0]! }, o.ouvrage, q?.id ?? ''));
+  const heures = (q?: QuiVue): number => heuresPour(etat, { genre: genre(f), metier: q?.metier ?? r.metiers[0]! }, o.ouvrage, q?.id ?? '');
   const l = ceuxQuiPeuvent(etat, r.metiers, !!r.metierObligatoire);
   // Trois au plus, et le joueur toujours parmi eux s'il peut.
-  const mains = l.filter((q, i) => i < 2 || q.toi || (i === 2 && !l.some((x) => x.toi))).slice(0, 3).map((q) => ({ ...q, temps: heures(q), quantite: rendementDe(o.recette, q.sait) }));
+  const mains = l.filter((q, i) => i < 2 || q.toi || (i === 2 && !l.some((x) => x.toi))).slice(0, 3).map((q) => ({ ...q, temps: dureeTotale(heures(q), o.cuisson), detail: direDuree(heures(q), o.cuisson), quantite: rendementDe(o.recette, q.sait) }));
   const qui = l[0] ?? null;
   const matieres = matieresDe(o);
   return {
-    recette: o.recette, nom: o.nom, sort: o.sort, matieres, qui, mains, metier: un(r.metiers[0]!), temps: `${heures(l[0])}${o.cuisson ? `, puis ${direAttente(f, o.cuisson)}` : ''}`,
+    recette: o.recette, nom: o.nom, sort: o.sort, matieres, qui, mains, temps: dureeTotale(heures(l[0]), o.cuisson), detail: direDuree(heures(l[0]), o.cuisson), par: qui?.nom ?? un(r.metiers[0]!),
     valeur: Math.round(matieres.reduce((n, m) => n + coutRessource(m.ressource) * m.faut, 0)), ...(f.mal && { empeche: f.mal }), ...((d) => d && { dabord: d })(!f.mal && matieres.filter((m) => m.a < m.faut).length === 1 ? dabordVu(etat, f.objetId, o.recette, 1) : null),
   };
 }
@@ -179,7 +195,7 @@ export function dabordVu(etat: EtatJeu, objetId: string, recette: string, n: num
   const quoi = quantiteEnClair(d.ressource, d.manque);
   return {
     phrase: `Il faut ${quoi} : ${d.manque > 1 ? 'les' : FEMININ.test(quoi) ? 'la' : 'le'} faire d’abord`, nom: `${d.nom}${d.fois > 1 ? `, ${d.fois} fois` : ''}`, fois: d.fois,
-    temps: `${dureeTravail(d.fois * heuresPour(etat, { genre: genre(f), metier: qui?.metier ?? r.metiers[0]! }, d.ouvrage, qui?.id ?? ''))} de plus`, valeur: Math.round(d.fois * matieresDe(o).reduce((k, m) => k + coutRessource(m.ressource) * m.faut, 0)),
+    temps: `${dureeTotale(d.fois * heuresPour(etat, { genre: genre(f), metier: qui?.metier ?? r.metiers[0]! }, d.ouvrage, qui?.id ?? ''), d.fois * o.cuisson)} de plus`, valeur: Math.round(d.fois * matieresDe(o).reduce((k, m) => k + coutRessource(m.ressource) * m.faut, 0)),
   };
 }
 /** « Les deux » : le composant, puis l'ouvrage. */
@@ -188,15 +204,20 @@ const PERSONNE = /personne/;
 function ouvrageDe(etat: EtatJeu, f: VueFour, q: VueFournee): OuvrageVue {
   const r = recetteDe(q.recette)!;
   const reste = matieresDe(q, true).filter((m) => m.a < m.faut);
-  const qui = q.personneId === undefined ? '' : `, par ${q.personneId === ID_JOUEUR ? 'toi' : etat.simulation!.personnes.find((p) => p.id === q.personneId)?.nom ?? 'quelqu’un'}`;
   const lui = quiFera(etat, r.metiers, false);
-  const heures = (): number => heuresPour(etat, { genre: genre(f), metier: lui?.metier ?? r.metiers[0]! }, r.ouvrage * (1 - q.avancement), q.personneId ?? lui?.id);
+  const travail = (h: number): number => heuresPour(etat, { genre: genre(f), metier: lui?.metier ?? r.metiers[0]! }, h, q.personneId ?? lui?.id);
+  const fait = 1 - q.avancement;
+  const temps = q.etape === 'charger' ? dureeTotale(travail(r.ouvrage * fait + r.visites * r.visite + r.sortir), r.cuisson) : q.etape === 'cuire' ? dureeTotale(0, q.heures ?? 0) : dureeTotale(travail(r.sortir * fait), 0);
   const seulAuFeu = q.etape === 'cuire' && PERSONNE.test(q.phrase);
-  const etatDit = q.raison ? q.raison
-    : q.etape === 'charger' ? (reste.length ? `On y porte ce qu’il faut${qui}` : qui ? `Encore ${dureeTravail(heures())}${qui}` : 'Tout est là : à son tour')
-    : q.etape === 'cuire' && q.heures && !seulAuFeu ? `Encore ${direAttente(f, q.heures)}${qui}` : `${q.phrase.replace(/\.$/, '')}${qui}`;
+  const par = q.personneId === undefined ? lui?.nom ?? 'Personne' : q.personneId === ID_JOUEUR ? 'Toi' : etat.simulation!.personnes.find((p) => p.id === q.personneId)?.nom ?? 'Quelqu’un';
+  const etatDit = q.raison ? q.raison.replace(/\.$/, '')
+    : seulAuFeu ? 'Personne ne le surveille'
+    : q.etape === 'charger' && reste.length ? 'On apporte les matières'
+    : q.personneId !== undefined ? 'Au travail'
+    : q.etape === 'charger' ? 'Tout est là, à son tour'
+    : q.etape === 'cuire' ? 'Se fait tout seul' : 'Fini, il reste à le sortir';
   return {
-    id: q.id, recette: q.recette, nom: q.nom, sort: q.sort, fois: q.fois, etat: etatDit, mal: !!q.raison || seulAuFeu, part: q.avancement, ...(q.afin && { afin: q.afin }), matieres: q.etape === 'charger' && reste.length ? matieresDe(q, true) : [],
+    id: q.id, recette: q.recette, nom: q.nom, sort: q.sort, fois: q.fois, etat: etatDit, avance: q.personneId !== undefined, temps, par, mal: !!q.raison || seulAuFeu, part: q.avancement, ...(q.afin && { afin: q.afin }), matieres: q.etape === 'charger' && reste.length ? matieresDe(q, true) : [],
     mener: q.personneId !== ID_JOUEUR && menerFournee(etat, q.id).ok, presse: q.priorite === 3, annulable: q.annulable,
   };
 }
@@ -243,14 +264,14 @@ export function lireAtelier(etat: EtatJeu, id: string): VueAtelier | null {
   const ouvrier = etat.simulation!.personnes.find((p) => p.statut === 'solde' && metiers.includes(p.vocation) && p.metiers[p.vocation] !== undefined);
   const { fournee: q } = f;
   return {
-    objetId: f.objetId, nom: f.nom, ou: { x: f.x, y: f.y }, qui,
-    dit: !qui ? 'Personne n’y travaille' : qui.toi ? (qui.sait ? `Toi, ${qui.titre}` : `Toi, à défaut d’${un(metier)}`) : `${qui.nom}, ${qui.titre}${q || f.file.length ? '' : f.seul === 'oui' ? ', travaille sans ordre' : ', attend tes ordres'}`,
+    objetId: f.objetId, type: f.type, nom: f.nom, ou: { x: f.x, y: f.y }, qui,
+    dit: !qui ? 'Personne' : qui.toi ? (qui.sait ? `Toi, ${qui.titre}` : `Toi, à défaut d’${un(metier)}`) : `${qui.nom}, ${qui.titre}`,
     sans: qui?.sait ? null : sansLui(etat, f, metier, oblige),
     probleme: f.mal ?? null, note: f.attend ?? null,
     ouvrage: q && recetteDe(q.recette) ? ouvrageDe(etat, f, q) : null,
     suite: f.file.map((o): SuiteVue => ({ id: o.id, recette: o.recette, nom: o.nom, sort: o.sort, fois: o.combien, etat: o.phrase, attend: o.attend !== 'tour', ...(o.afin && { afin: o.afin }), ...(o.pour !== undefined && { par: o.pour === ID_JOUEUR ? 'toi' : etat.simulation!.personnes.find((p) => p.id === o.pour)!.nom }) })),
-    sections: ['', ...SECTIONS.map(([titre]) => titre)].flatMap((titre) => { const x = rangees.get(titre); return x ? [{ titre: titre || (TITRES[f.type] ?? 'À faire'), choses: x }] : []; }),
-    seul: f.seul && ouvrier ? { nom: ouvrier.nom, actif: f.seul !== 'non' } : null,
+    sections: ['', ...SECTIONS.map(([titre]) => titre)].flatMap((titre) => { const x = rangees.get(titre); return x ? [{ titre: titre || A_FAIRE, choses: x }] : []; }),
+    seul: f.seul && ouvrier ? { nom: ouvrier.nom, actif: f.seul !== 'non' } : null, pasSeul: f.seul ? `Il faut ${un(metier)} à ta solde` : 'Ici, toujours sur ton ordre',
   };
 }
 
@@ -262,7 +283,7 @@ export const encorePossible = (v: Pick<VueAtelier, 'ouvrage' | 'suite'>, recette
 export const commander = (etat: EtatJeu, objetId: string, recette: string, n: number, pour?: string): Resultat => commanderOuvrage(etat, { objetId, recette, combien: n, ...(pour !== undefined && { pour }) });
 /** Ce que l'on répond, une fois commandé : où en est l'atelier après cet ordre. */
 export function direCommande(avant: VueAtelier, apres: VueAtelier, c: ChoseVue, n: number, pour?: string): string {
-  if (!c.qui) return `C’est noté : ${c.metier} s’y mettra en arrivant.`;
+  if (!c.qui) return `C’est noté : ${c.par} s’y mettra en arrivant.`;
   const parti = !avant.ouvrage && apres.ouvrage?.recette === c.recette;
   const reste = apres.suite.filter((x) => x.recette === c.recette).at(-1);
   if (!parti) return reste?.attend ? 'C’est noté : il attendra ce qui manque.' : (avant.ouvrage?.fois ?? 0) < (apres.ouvrage?.fois ?? 0) ? `Ce sera fait ${apres.ouvrage!.fois} fois en tout.` : 'C’est ajouté à la suite.';

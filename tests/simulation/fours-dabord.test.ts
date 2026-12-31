@@ -2,9 +2,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { type PaysAteliers, paysDAteliers } from '../../src/jeu/banc/ateliers';
+import * as M from '../../src/modele';
 import { brancherCarte } from '../../src/modele';
 import * as S from '../../src/simulation';
 import { IDS_RECETTES_FOUR, RECETTES_FOUR } from '../../src/simulation/donnees/fours';
+import type { Contenu } from '../../src/simulation/contrat';
+import { misDeCote } from '../../src/simulation/fours';
 import { verifierComptes } from './verifier';
 import { donner } from './ferme';
 import { ok, refus } from './joueur';
@@ -103,5 +106,39 @@ describe('« Les deux »', () => {
     let p = seul.e;
     for (const r of ['etain', 'plomb', 'argent', 'or', 'etain', 'plomb', 'argent', 'or']) p = ok(S.commanderOuvrage(p, { objetId: id('four_fondeur'), recette: r })).etat;
     expect(refus(S.commanderAvecDabord(p, { objetId: id('four_fondeur'), recette: 'acier' }))).toBe('La file est pleine : il faut deux lignes libres.');
+  });
+  it('ce qu’on a fait exprès est vraiment réservé : un chantier qui n’attend que du tissu n’y prend pas', () => {
+    const bras = paysDAteliers({ metiers: ['tisserand', 'menuisier', 'transporteur'], matieres: { laine: 40, teinture: 6, planches: 60, clous: 20, plumes: 10 } });
+    const pose = M.poserMeuble(bras.e, { type: 'lit_bois', point: { x: bras.o.x + 4, y: bras.o.y + 5 }, angle: 0 });
+    if (!pose.ok) throw new Error(pose.raison);
+    const n = pose.etat.meubles.at(-1)!.id;
+    const metier = bras.ou['metier_tisser']!.id;
+    const chantier = (x: EtatJeu): Contenu => x.simulation!.chantiers.find((c) => c.id === n)?.apporte ?? {};
+    // D'abord, tout ce qui n'est pas du tissu : il ne lui manque plus que cela.
+    let e = ok(S.reglerAtelier(pose.etat, metier, false)).etat;
+    e = jusqua(e, (x) => (chantier(x).planches ?? 0) >= 16 && (chantier(x).teinture ?? 0) >= 1, 24 * 6);
+    expect(chantier(e).tissu ?? 0).toBe(0);
+    // Trois tapis : neuf coupons, donc trois tours de tissu. Ils s'amassent sous les yeux du porteur.
+    e = ok(S.commanderAvecDabord(e, { objetId: metier, recette: 'tapis', combien: 3 })).etat;
+    const aPart = (x: EtatJeu): number => misDeCote({ sim: x.simulation! as never }, 'tissu');
+    let [plus, pris] = [0, 0];
+    for (let q = 0; q < 24 * 12 * 2 && fabrique(e, 'tapis') < 9; q++) {
+      e = S.avancer(e, 0.5);
+      plus = Math.max(plus, aPart(e));
+      if (aPart(e) > 0) pris = Math.max(pris, chantier(e).tissu ?? 0);
+    }
+    expect(plus).toBeGreaterThanOrEqual(8);
+    expect(pris).toBeLessThanOrEqual(3);
+    expect(fabrique(e, 'tapis')).toBe(9);
+    // Trois tours ont suffi : aucun coupon n'a manqué. Et plus rien n'est retenu.
+    expect([fabrique(e, 'tissu'), aPart(e)]).toEqual([12, 0]);
+    verifierComptes(e);
+  });
+  it('réservé ou non se relit après une sauvegarde', () => {
+    let e = deux(sages(garni.e), 'metier_tisser', 'tapis');
+    e = jusqua(e, (x) => [...(x.simulation!.fours!.file ?? []), ...x.simulation!.fours!.fournees].some((o) => o.acquis));
+    const r = M.deserialiser(M.serialiser(e));
+    if (!r.ok) throw new Error(r.raison);
+    expect(r.etat.simulation!.fours).toEqual(e.simulation!.fours);
   });
 });

@@ -5,6 +5,7 @@ import type { EtatJeu, Masque, MeublePose, SauvageChange } from '../jeu/contrat'
 import { type Case, carteDe, estAMoi, estDecouvert, lieuxDe, tailleMeuble } from '../modele';
 import { numeros } from '../modele/etat';
 import { type ResultatDetaille, echec } from '../modele/resultat';
+import { refusDAtelier } from '../modele/meubles';
 import { ajouterPlages, masqueVide, plagesDe } from '../modele/masque';
 import { rayonSauvage, sauvagesPres } from '../modele/monde';
 import type { Vec } from '../rendu/contrat';
@@ -342,6 +343,8 @@ export function meublerDemeure(etat: EtatJeu, demande: { type: string; point: Ve
   const ancien = demande.meubleId === undefined ? undefined : etat.meubles.find((f) => f.id === demande.meubleId);
   const type = ancien?.type ?? demande.type;
   if (!Object.hasOwn(MEUBLES, type)) return echec('Ce meuble n’existe pas.');
+  const refus = ancien ? null : refusDAtelier(etat, type);
+  if (refus) return echec(refus);
   const d = Number.isFinite(point.x) && Number.isFinite(point.y) ? demeureEn(etat, point) : undefined;
   if (!d) return echec('Il faut une salle creusée et finie.');
   const n = numeros(etat);

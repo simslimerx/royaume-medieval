@@ -12,7 +12,7 @@ import { MAITRE } from './donnees/legendes';
 import { COMMANDES_OUTILS_MAX, FACONS, FACONS_AUX_BARRES, FORGE, IDS_OUTILS, MEULE_AFFUTER, type IdObjetAPart, type IdOutil, type IdQualite, MIEUX, OBJETS_A_PART, OUTILS_VRAIS, OUTIL_DU_GESTE, OUTIL_ORDINAIRE, type OutilDuGeste, QUALITES, REPARER_OUTIL, USURE_PIOCHE } from './donnees/outils';
 import { PECHE } from './donnees/peche';
 import { HEURES_JOURNEE, TRAVAUX } from './donnees/travaux';
-import { combustiblePour } from './fours';
+import { combustiblePour, misDeCote } from './fours';
 import { lire } from './lecture';
 import { MINUTES_JOUR, type Monde, cachetDe, changer, entrees, fermer, memoire, noter, nouvelId, ouvrir, quantite, rangDe, remplacer, version } from './monde';
 import type { CommandeOutil, EtatOutils, OutilReel } from './outils-etat';
@@ -290,7 +290,7 @@ export function entretenirOutil(m: Monde, t: Travail, heures: number): boolean {
 // ───────────── Commander un outil (`j:`) ─────────────
 
 const enStock = (m: Monde, r: Parameters<typeof quantite>[1]): number => horsDesFeux(m, r);
-const manque = (m: Monde, materiaux: Quantites): string[] => entrees(materiaux).flatMap(([r, q]) => { const n = q - enStock(m, r); return n > 1e-6 ? [quantiteEnClair(r, Math.ceil(n - 1e-6))] : []; });
+const manque = (m: Monde, materiaux: Quantites): string[] => entrees(materiaux).flatMap(([r, q]) => { const n = q - Math.max(0, enStock(m, r) - misDeCote(m, r)); return n > 1e-6 ? [quantiteEnClair(r, Math.ceil(n - 1e-6))] : []; });
 const estLegende = (q: IdQualite): q is 'mithril' | 'runite' => QUALITES[q].rang === 4;
 /** Ce qu'un outil demande. Fours allumés : des barres, et le charbon de bois ou de la mine que l'on a. */
 function matieresDe(m: Monde, q: IdQualite): Quantites {

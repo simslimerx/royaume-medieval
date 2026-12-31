@@ -33,6 +33,8 @@ export interface Fournee {
   readonly commande?: string;
   /** Le composant d'un autre ouvrage de la file, qui attend ce qui en sortira : l'identifiant de cet autre. */
   readonly afin?: string;
+  /** Mis de côté pour elle : ce que son composant a donné. Personne d'autre n'y prend tant qu'elle n'est pas pleine. */
+  readonly acquis?: Contenu;
 }
 /** Un ouvrage commandé, qui attend son tour. Rien n'y est encore apporté : l'oublier ne rend rien, et il ne retient aucune matière. */
 export interface OuvrageEnFile {
@@ -82,7 +84,7 @@ export function relireFours(v: unknown): EtatFours | undefined {
       const { etape, priorite } = b;
       return [{
         id: b['id'], objetId: b['objetId'], recette: b['recette'], etape: etape === 'cuire' || etape === 'prete' ? etape : 'charger', priorite: priorite === 1 || priorite === 3 ? priorite : 2, apporte: contenu(b['apporte']), fait: positif(b['fait']),
-        ...(estNombre(b['allume']) && { allume: b['allume'] }), ...(estNombre(b['main']) && { main: b['main'] }), ...(positif(b['encore']) > 0 && { encore: Math.floor(positif(b['encore'])) }), ...(b['auto'] === true && { auto: true as const }), ...(b['seule'] === true && { seule: true as const }), ...(texte(b['pour']) && { pour: b['pour'] }), ...(texte(b['commande']) && { commande: b['commande'] }), ...(texte(b['afin']) && { afin: b['afin'] }),
+        ...(estNombre(b['allume']) && { allume: b['allume'] }), ...(estNombre(b['main']) && { main: b['main'] }), ...(positif(b['encore']) > 0 && { encore: Math.floor(positif(b['encore'])) }), ...(b['auto'] === true && { auto: true as const }), ...(b['seule'] === true && { seule: true as const }), ...(texte(b['pour']) && { pour: b['pour'] }), ...(texte(b['commande']) && { commande: b['commande'] }), ...((c) => Object.keys(c).length > 0 && { acquis: c })(contenu(b['acquis'])), ...(texte(b['afin']) && { afin: b['afin'] }),
       }];
     }),
     ...(arretees.length && { arretes: arretees }), ...(file.length && { file }),

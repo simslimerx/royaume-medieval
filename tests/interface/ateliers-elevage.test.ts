@@ -40,7 +40,7 @@ describe('la fiche d’un atelier', () => {
     expect(f.v).toMatchObject({ seul: null, sans: { titre: 'Une fileuse ferait mieux', sous: '10 pelotes de fil au lieu de 8, et plus vite' } });
     expect(f.c).toMatchObject({ temps: '9 h', sort: { quantite: 8 }, matieres: [{ a: 20 }] });
     const g = fil(ok(commander(garni, f.v.objetId, 'fil', 1) as { ok: true; etat: EtatJeu }).etat);
-    expect(g.v.ouvrage).toMatchObject({ nom: 'Fil de laine', etat: 'On y porte ce qu’il faut', mener: true, presse: false, annulable: true });
+    expect(g.v.ouvrage).toMatchObject({ nom: 'Fil de laine', etat: 'On apporte les matières', mener: true, presse: false, annulable: true });
     for (const x of [vide, f, g]) expect(JSON.stringify(x)).not.toMatch(/fournée|au feu|cuit\b|allum/i);
   });
   it('avec une fileuse à soi : elle s’y met seule, et l’on peut dire d’attendre', () => {
@@ -57,7 +57,7 @@ describe('la fiche d’un atelier', () => {
     const v = (x: EtatJeu): S.VueFour => S.lireFours(x)!.fours.find((f) => f.type === 'egouttoir')!;
     for (let h = 0; h < 72 && v(e).etat !== 'cuire'; h++) e = S.avancer(e, 1);
     expect(ouvrageDe(v(e))).toMatchObject({ atelier: 'cuire', contenu: 'fromage' });
-    expect(lireAtelier(e, id(e, 'egouttoir'))!.ouvrage).toMatchObject({ nom: 'Fromage', etat: expect.stringMatching(/^Encore .* d’attente/), annulable: false });
+    expect(lireAtelier(e, id(e, 'egouttoir'))!.ouvrage).toMatchObject({ nom: 'Fromage', etat: expect.stringMatching('Se fait tout seul'), annulable: false });
     expect(refus(S.annulerFournee(e, v(e).fournee!.id))).toBe('C’est commencé : il faut attendre la fin.');
   });
   it('enlevé pendant qu’on le garnit : ce qu’il contenait revient', () => {

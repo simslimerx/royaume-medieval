@@ -130,7 +130,7 @@ export function ressortirMeuble(etat: EtatJeu, id: string, point: Vec, angle = 0
   if (!r) return { ok: false, raison: 'Ce meuble n’est plus là.' };
   if (etat.meubles.some((x) => x.id === id)) return { ok: false, raison: 'On le porte déjà à sa place.' };
   const { type, graine, modele, teinte, l, h } = r;
-  const p = poserMeuble(etat, { type, point, angle, graine, modele, ...(teinte !== undefined && { teinte }), ...(l !== undefined && { l }), ...(h !== undefined && { h }) });
+  const p = poserMeuble(etat, { type, point, angle, graine, modele, range: true, ...(teinte !== undefined && { teinte }), ...(l !== undefined && { l }), ...(h !== undefined && { h }) });
   if (!p.ok) return p;
   return { ...p, etat: { ...p.etat, meubles: p.etat.meubles.map((x, i, t) => (i === t.length - 1 ? { ...x, id } : x)) }, cible: { genre: 'meuble', meubleId: id } };
 }
