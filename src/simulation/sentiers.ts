@@ -153,28 +153,35 @@ const lignes = new WeakMap<CasesFoulees, readonly SentierTrace[]>();
 /** Les huit voisines d'une case, en tournant. */
 const TOUR = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]] as const;
 const dessines = memoire<readonly SentierTrace[]>();
+/** Ce qui est bâti et couvre une trace, dans l'herbe comme dans la neige. Le même objet tant que l'on ne bâtit rien. */
+export interface BatiDessine { toits: readonly Toit[]; g: Grille }
+const batisVus = memoire<BatiDessine>();
+export function batiDessine(etat: EtatJeu): BatiDessine {
+  const sim = etat.simulation!;
+  // Une maison seulement tracée au sol : on y passe encore.
+  const traces = sim.chantiers.filter((c) => c.genre === 'maison' && c.etape === 'piquets').map((c) => c.id).join();
+  return batisVus([etat.carte, etat.maisons, etat.enceintes, etat.traces, sim.batis, sim.faits, sim.ouvrages, traces], () => ({ toits: contoursBatis(etat, new Set(traces.split(','))), g: grilleDe(etat) }));
+}
 /** Les sentiers dans l'herbe, en lignes. La même liste tant que la nuit n'est pas passée et que l'on ne bâtit rien ; vide, réglage éteint. */
 export function sentiersHerbe(etat: EtatJeu): readonly SentierTrace[] {
   const sim = etat.simulation;
   const cases = sim?.sentiers?.cases;
   if (!cases?.length) return AUCUN;
-  // Une maison seulement tracée au sol : on y passe encore.
-  const traces = sim!.chantiers.filter((c) => c.genre === 'maison' && c.etape === 'piquets').map((c) => c.id).join();
-  return dessines([cases, etat.carte, etat.maisons, etat.enceintes, etat.traces, sim!.batis, sim!.faits, sim!.ouvrages, traces], () => {
+  const bati = batiDessine(etat);
+  return dessines([cases, bati], () => {
     const { cote } = carteDe(etat)!;
-    const toits = contoursBatis(etat, new Set(traces.split(',')));
+    const { toits, g } = bati;
     const visibles = decouvertes(cases, toits, cote);
     let r = lignes.get(visibles);
     if (!r) lignes.set(visibles, (r = enLignes(visibles, cote)));
-    const g = grilleDe(etat);
     const seuils = [...liensDe(g).values()].flatMap((l) => l.flatMap((x) => (x.gue ? [] : [x.points[1]!])));
     const coupes = r.map((t) => couperAuxMurs(t, g, toits, seuils));
     return coupes.every((l, i) => l.length === 1 && l[0] === r![i]) ? r : coupes.flat();
   });
 }
-interface Toit { boite: ReturnType<typeof boiteMaison>; contours: readonly (readonly Vec[])[] }
+export interface Toit { boite: ReturnType<typeof boiteMaison>; contours: readonly (readonly Vec[])[] }
 const contoursBatis = (etat: EtatJeu, sauf: ReadonlySet<string>): Toit[] => batis(etat).filter((h) => h.pieces.length && !sauf.has(h.id)).map((h) => ({ boite: boiteMaison(h), contours: contoursMonde(h) }));
-const sous = (toits: readonly Toit[], p: Vec): boolean => toits.some(({ boite: b, contours }) => p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1 && contours.some((c) => contient(c, p)));
+export const sous = (toits: readonly Toit[], p: Vec): boolean => toits.some(({ boite: b, contours }) => p.x >= b.x0 && p.x <= b.x1 && p.y >= b.y0 && p.y <= b.y1 && contours.some((c) => contient(c, p)));
 /**
  * Une maison bâtie sur un sentier couvre l'herbe aussitôt, et le dessin n'attend pas la nuit qui l'oubliera (`vieillirSentiers`) : la vieille trace traversait la maison de part en
  * part. Rien ne change dans la partie, ni pour la marche, qui ignorait déjà ces cases. La liste reçue elle-même quand rien n'est couvert.

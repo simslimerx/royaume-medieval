@@ -286,3 +286,44 @@ describe('ce que l’on a bâti par-dessus', () => {
     expect(S.sentiersHerbe(loin)).toEqual(l);
   });
 });
+
+describe('dans la neige aussi', () => {
+  const a = (dx: number): { x: number; y: number } => ({ x: P.x + dx, y: P.y + 0.5 });
+  // Un seul long trait : ses deux bouts sont de part et d'autre de la maison.
+  const enneige = (e: EtatJeu): EtatJeu => ({ ...e, simulation: { ...e.simulation!, trajets: [{ id: 'essai', chemin: [a(0), a(20)], passages: 5, pas: e.simulation!.pas }], pistes: [{ id: 'p', qui: 'joueur', graine: 1, depart: 3, points: [{ ...a(0), pas: e.simulation!.pas }, { ...a(20), pas: e.simulation!.pas }] }] } });
+  const maison = (porte = false): EtatJeu => {
+    let x = ok(tracerPiece(enneige(E), { x: P.x + 8, y: P.y - 2 }, { x: P.x + 13, y: P.y + 3 })).etat;
+    if (porte) x = ok(M.poserOuvertureAuPoint(x, 'porte', { x: P.x + 8, y: P.y + 0.5 }, 1, undefined, 'porte_planches')).etat;
+    return pret(x);
+  };
+  it('rien de bâti : la trace telle quelle', () => {
+    const e = enneige(E);
+    const t = S.traces(e);
+    expect(t.sentiers.map((x) => x.chemin)).toEqual([[a(0), a(20)]]);
+    expect(t.sentiers[0]!.chemin).toBe(e.simulation!.trajets![0]!.chemin);
+    expect(t.pistes).toHaveLength(1);
+  });
+  it('une maison bâtie dessus : deux morceaux, rien dessous', () => {
+    for (const porte of [false, true]) {
+      const e = maison(porte);
+      const t = S.traces(e);
+      for (const l of [t.sentiers, t.pistes]) {
+        expect(l).toHaveLength(2);
+        const [g, d] = [l[0]!.chemin, l[1]!.chemin].map((c) => [c[0]!.x - P.x, c.at(-1)!.x - P.x]) as [number[], number[]];
+        expect(g[0]).toBe(0);
+        expect(g[1]).toBeGreaterThan(7);
+        expect(g[1]).toBeLessThanOrEqual(8);
+        expect(d[0]).toBeGreaterThanOrEqual(13);
+        expect(d[1]).toBe(20);
+      }
+      for (const q of t.pistes) expect(q.age).toHaveLength(q.chemin.length);
+      // Le pas continue de compter depuis le départ : pied gauche, pied droit.
+      expect(t.pistes[1]!.depart).toBeCloseTo(3 + t.pistes[1]!.chemin[0]!.x - P.x);
+      expect(e.simulation!.trajets).toEqual(enneige(E).simulation!.trajets);
+    }
+  });
+  it('une palissade la coupe', () => {
+    const e = pret({ ...enneige(E), traces: [{ id: 'trace-9003', type: 'palissade', modele: 0, graine: 3, ferme: false, trace: [{ x: P.x + 10, y: P.y - 5 }, { x: P.x + 10, y: P.y + 6 }] }] });
+    expect(S.traces(e).sentiers).toHaveLength(2);
+  });
+});
