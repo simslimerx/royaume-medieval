@@ -125,8 +125,10 @@ describe('l’âne et les tas', () => {
     verifierComptes(e);
   });
   it('une cour encombrée : elle attend à l’entrée, aussi loin qu’il faut ; un tas seul n’en fait pas une', () => {
-    const { e: e0, p } = transport(1, false);
-    const seul = donner(e0, 'pierre', 30, p(30, 29));
+    const { e: e1, p } = transport(1, false);
+    let e0 = e1;
+    for (const y of [19, 24]) e0 = batiTout(ok(M.poserExterieur(e0, { type: 'bucher', point: p(6, y) })).etat);
+    const seul = donner(e0, 'bois', 60, p(30, 29));
     // Trente-six tas de bois, serrés.
     let cour = e0;
     for (let i = 0; i < 36; i++) cour = donner(cour, 'bois', 3, p(26 + (i % 6) * 1.4, 25 + Math.floor(i / 6) * 1.4));
