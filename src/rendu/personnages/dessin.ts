@@ -782,8 +782,6 @@ function peindreAccessoires(c: Scene, dessus: boolean): void {
       // Une assise de mur, et le lit de mortier frais.
       for (const [y, l] of [[-0.29, 0.2], [0.27, 0.24]] as const) piece(b, plaque(0.5, y, 0.24, l), M.pierre, 0.6);
       piece(b, plaque(0.5, -0.01, 0.2, 0.31), M.mortier, 0.3, b.ep * 0.6);
-    } else if (pose === 'mener_bete') {
-      tige(b, [[s.dx + 0.05, s.dy - 0.01], [-0.4, 0.37 + 0.02 * Math.sin(6.283 * t)], [-0.69, 0.24]], 0.022, M.jute, { ep: b.ep * 0.7 });
     } else if (pose === 'cavalier' || (pose === 'monter_en_selle' && t > 0.86)) {
       for (const q of [-1, 1]) tige(b, [[q < 0 ? s.gx : s.dx, q < 0 ? s.gy : s.dy], [0.5, q * (0.075 + 0.012 * Math.sin(12.566 * t))], [0.735, q * 0.08]], 0.015, M.cuir, { ep: b.ep * 0.6 });
     } else if (pose === 'petrir') {

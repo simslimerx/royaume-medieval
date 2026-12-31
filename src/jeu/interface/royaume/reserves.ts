@@ -84,7 +84,7 @@ export function creerReserves(o: Outils, page: () => VueRoyaume | null, entrepot
     const la = lieux.flatMap((e) => e.contenu.filter((c) => c.id === l.id).map((c) => ({ e, c }))).sort((a, b) => b.c.quantite - a.c.quantite);
     const aucune = !l.quantite && !manqueDe(q);
     return {
-      cle: `reserve/${l.id}`, dessin: o.dessinRes('reserve', l.id), quantite: q, petit: l.nom, pale: aucune, dit: `${direQuantite(l.nom, q)}. ${aucune ? 'D’où cela vient' : 'Où elle se trouve'}`,
+      cle: `reserve/${l.id}`, dessin: o.dessinRes('reserve', l.id), quantite: q, petit: l.nom, classe: 'ouvrage-std', pale: aucune, dit: `${direQuantite(l.nom, q)}. ${aucune ? 'D’où cela vient' : 'Où elle se trouve'}`,
       detail: () => [
         ...[std.manque(q, 'Pour tes chantiers', [l.pour ? std.voir(`manque/${l.id}`, 'le chantier qui attend', l.pour) : null])].flatMap((x) => x ?? []),
         ...la.map(({ e, c }) => std.ligne({ titre: e.tas ? 'Tas par terre' : e.nom, sous: [e.batiment, duree(c)].filter(Boolean).join(', '), boutons: [h('b', 'total-std', c.quantite < 1 ? '< 1' : nombre(entier(c.quantite))), std.voir(`reserve/${l.id}/${e.id}`, nomEntier(e), e.ou)] })),
