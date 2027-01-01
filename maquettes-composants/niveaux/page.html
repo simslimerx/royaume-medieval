@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Montures et cercle d’or</title>
+<meta name="claude:search" content="Maquette interactive d’un jeu de gestion médiéval, en français. Deux téléphones côte à côte montrent l’établi d’orfèvre : à gauche tel qu’il est en ligne, à droite avec les montures. On choisit un niveau, on commande, on passe les heures, puis on coche ses réponses et on les copie.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{color-scheme:light;--nuit:#2a1d18;--or:#ffd866;--sol:#cfd8b4;--encre:#221813;--papier:#fbf3dc;--brique:#96311f;--trait:#b9a684}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;padding-bottom:78px;background:var(--sol);color:var(--encre);font:16px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+h1,h2,h3{font-family:Georgia,'Noto Serif',serif;line-height:1.15;margin:0}
+:focus-visible{outline:3px solid #b8860b;outline-offset:2px}
+.regie{background:var(--nuit);color:var(--papier);padding:12px max(12px,calc((100vw - 900px)/2))}
+.regie h1{font-size:22px;margin-bottom:8px}
+.regie button{min-height:44px;border:1px solid #7d675a;border-radius:9px;background:#402e26;color:var(--papier);font-weight:600;font-size:14px;line-height:1.15;padding:3px 4px}
+.rang{display:flex;gap:6px;margin-top:6px}.rang>*{flex:1 1 0}
+.rang b{display:block;font-size:18px}.rang span{font-size:12px;font-weight:400}
+.rang>p{flex:0 0 66px;margin:0;align-self:center;font-size:13px;color:#dccdb4}
+[aria-pressed=true]{background:var(--or)!important;color:var(--nuit)!important;border-color:var(--or)!important}
+.tels{display:flex;justify-content:center;gap:var(--g,8px);padding:12px 6px 6px;--k:.45}
+.tel{flex:none;width:calc(376px*var(--k))}
+.tel h2{font-size:clamp(15px,calc(24px*var(--k)),21px);text-align:center;margin-bottom:6px}
+.cadre{width:calc(376px*var(--k));height:calc(796px*var(--k));padding:calc(8px*var(--k));border-radius:calc(34px*var(--k));background:#14100d;overflow:hidden}
+.ecran{width:calc(360px*var(--k));height:calc(780px*var(--k));overflow:hidden;border-radius:calc(27px*var(--k))}
+iframe{display:block;border:0;width:360px;height:780px;transform:scale(var(--k));transform-origin:0 0;background:#6b8a34}
+.loupe{display:block;width:100%;min-height:44px;margin-top:7px;border:1px solid var(--nuit);border-radius:9px;background:var(--papier);font-weight:600;font-size:14.5px}
+.tels.seul .tel:not(.grand){display:none}
+.dit{max-width:760px;margin:0 auto;padding:4px 16px 18px}.dit p{margin:4px 0}
+.bande{padding:28px max(16px,calc((100vw - 1000px)/2))}.blanc{background:var(--papier)}
+.bande>h2{font-size:27px;margin-bottom:12px}.bande>p{max-width:70ch;margin:0 0 12px}
+.quatre{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+.quatre div{border-radius:12px;padding:12px;background:#f0e2bd}.quatre div.neuf{background:var(--or)}
+.quatre img{float:right;width:72px;height:72px;margin:0 0 4px 8px}.quatre h3{font-size:20px}.quatre p{margin:5px 0 0;font-size:15px;line-height:1.4}
+fieldset{border:0;border-top:1px solid var(--trait);margin:0;padding:14px 0 8px}legend{float:left;width:100%;font-weight:700;font-size:17.5px;margin-bottom:2px}legend+*{clear:both}
+.pourquoi{margin:0 0 4px;font-size:15px}
+.option{display:flex;align-items:center;gap:11px;min-height:44px;padding:4px 0;cursor:pointer}
+.option input{flex:none;width:23px;height:23px;margin:0;accent-color:var(--brique)}
+em{font-style:normal;font-weight:700;font-size:13px;background:var(--or);border-radius:6px;padding:1px 7px;white-space:nowrap}
+.bande ul{margin:0;padding-left:20px;max-width:74ch}.bande li{margin-bottom:8px}
+#vers{position:fixed;z-index:20;left:50%;bottom:10px;transform:translateX(-50%);min-height:52px;width:170px;border:2px solid var(--papier);border-radius:14px;background:var(--brique);color:#fff;font-weight:700;font-size:17px;box-shadow:0 4px 14px #0006}
+#choix{position:fixed;z-index:30;inset:0;overflow-y:auto;background:var(--papier);padding:12px max(16px,calc((100vw - 620px)/2)) 20px}
+#choix[hidden],#texte[hidden]{display:none}
+#choix header{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}#choix h2{font-size:25px}
+#retour{min-height:44px;padding:0 16px;border:1px solid var(--nuit);border-radius:9px;background:none;font-weight:600}
+.mc{padding:11px 0;border-top:1px solid var(--trait)}.mc b,.mc span{display:block}.mc b{font-size:15px}
+#copier{display:block;width:100%;min-height:52px;margin:12px 0 0;border:0;border-radius:10px;background:var(--brique);color:#fff;font-weight:700;font-size:17px}
+#copie{margin:8px 0;text-align:center}#texte{width:100%;min-height:200px;font:inherit;padding:10px;border:1px solid var(--nuit);border-radius:9px;background:#fff;color:var(--encre)}
+@media(max-width:480px){.rang>p{flex-basis:44px}#niveaux{flex-wrap:wrap}#niveaux p{display:none}#niveaux button{flex:1 1 17%;padding:3px 1px}.rang span{font-size:11.5px}.quatre{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.quatre img{float:none;display:block;margin:0 0 4px}}
+</style>
+</head>
+<body>
+<header class="regie">
+  <h1>Les montures, niveau par niveau</h1>
+  <div class="rang" role="group" aria-label="Ton niveau" id="niveaux"></div>
+  <div class="rang" role="group" aria-label="À droite" id="versions"><p>À droite</p><button type="button" data-v="un">1. Une par une</button><button type="button" data-v="toutes">2. Toutes dès le 19</button></div>
+  <div class="rang" role="group" aria-label="Situation" id="cas"><p>Tu as</p><button type="button" data-cas="tout">tout</button><button type="button" data-cas="montures">aucune monture</button><button type="button" data-cas="rien">ni monture ni pierre</button></div>
+  <div class="rang"><button type="button" id="bijou">Voir le bijou</button><button type="button" id="sections">Voir les montures</button><button type="button" id="passer">Passer 5 heures</button></div>
+</header>
+<main>
+  <div class="tels" id="tels">
+    <section class="tel" data-cote="avant"><h2>En ligne</h2><div class="cadre"><div class="ecran"><iframe title="Le téléphone : le jeu en ligne"></iframe></div></div><button type="button" class="loupe">Agrandir</button></section>
+    <section class="tel" data-cote="apres"><h2>Proposé</h2><div class="cadre"><div class="ecran"><iframe title="Le téléphone : ce que l’on propose"></iframe></div></div><button type="button" class="loupe">Agrandir</button></section>
+  </div>
+  <div class="dit" id="dit" aria-live="polite"></div>
+  <section class="bande blanc"><h2>Les quatre montures</h2><p>Tu as choisi la version A, et vu les trois premières. Le cercle d’or, tu ne l’avais pas encore vu.</p><div class="quatre" id="quatre"></div></section>
+  <section class="bande"><h2>À toi de choisir</h2><p>La réponse conseillée est déjà cochée. Ce que tu coches change le téléphone de droite.</p><div id="questions"></div></section>
+  <section class="bande blanc"><h2>Bon à savoir</h2><ul>
+    <li><b>Plus tôt que je ne l’avais dit.</b> La première page annonçait les niveaux 22, 23 et 25. Or le jeu laisse faire un objet trois niveaux en avance&nbsp;: ce sera donc 19, 20 et 22, puis 24 pour le cercle d’or.</li>
+    <li><b>Un bijou prend toujours autant de matières et de temps en tout.</b> Le bracelet à l’émeraude&nbsp;: deux cercles de 8 h, puis 14 h. Cela fait 30 h, comme aujourd’hui.</li>
+    <li><b>L’établi fait neuf pièces à la fois.</b> Sans cercle d’avance, tu commandes donc trois couronnes ou quatre bracelets d’un coup, pas plus. L’écran le dit.</li>
+    <li><b>Une ancienne partie ne perd rien.</b> Un bijou déjà commencé ou commandé se finit d’un trait.</li>
+    <li>L’orfèvre et les quantités sont un exemple. Le décor et la fenêtre de gauche viennent du vrai jeu&nbsp;; les quatre images de montures sont neuves.</li>
+  </ul></section>
+</main>
+<button type="button" id="vers" aria-haspopup="dialog">Mes choix</button>
+<section id="choix" role="dialog" aria-modal="true" aria-labelledby="mc" hidden><header><h2 id="mc">Mes choix</h2><button type="button" id="retour">Retour</button></header><div id="liste"></div><button type="button" id="copier">Copier mes choix</button><p id="copie" role="status"></p><textarea id="texte" readonly hidden aria-label="Mes choix, à copier"></textarea></section>
+<script type="application/json" id="donnees">/*DONNEES*/</script>
+<script type="text/plain" id="css-jeu">/*CSS*/</script>
+<script type="text/plain" id="js-ecran">/*ECRAN*/</script>
+<script>
+{
+const $ = (q) => document.querySelector(q), $$ = (q) => [...document.querySelectorAll(q)];
+const D = JSON.parse($('#donnees').textContent);
+const NIV = { 19: ['cercle d’argent', 'le diadème au lapis-lazuli'], 20: ['monture d’anneau', 'l’anneau au lapis-lazuli'], 22: ['chaîne d’or', 'le collier de lapis-lazuli'], 24: ['cercle d’or', 'le bracelet à l’émeraude'], 27: ['tous les bijoux', 'la couronne à l’émeraude'] };
+const NOMS = { cercle: 'Cercle d’or', jonc: 'Jonc d’or', bandeau: 'Bandeau d’or' };
+// Pour chaque question : la réponse conseillée d'abord, et pourquoi.
+/** Le cercle ouvert, provisoire : il sera refait avec les outils de dessin du jeu. */
+const CERCLE = { x_cercle: ['#fbe08a', '#d99e25', '#8a5a10'], x_cercle_ag: ['#f4f7fa', '#b9c4ce', '#66727e'] };
+const ouvert = ([a, b, c]) => 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><path fill="url(#g)" stroke="#2b1b12" stroke-width="2" fill-rule="evenodd" d="M30 11C14 11 4 19 4 29s10 19 26 19 26-9 26-19-10-18-26-18zm0 7c11 0 19 4 19 10s-8 12-19 12-19-6-19-12 8-10 19-10z"/><path d="M9 34c4 6 12 9 21 9s17-3 21-9" fill="none" stroke="${a}" stroke-width="1.8"/><circle cx="30" cy="43" r="8" fill="${b}" stroke="#2b1b12" stroke-width="2"/><circle cx="30" cy="43" r="4.300" fill="${c}" stroke="#2b1b12" stroke-width="1.200"/></svg>`);
+const OUVERTS = Object.fromEntries(Object.entries(CERCLE).map(([r, x]) => [r, ouvert(x)])), image = (r) => (E.dessin === 'ouvert' && OUVERTS[r]) || D.IMG[r];
+const Q = [
+  ['v', 'Quand les montures paraissent-elles ?', [['un', 'Une par une, avec le premier bijou qui s’en sert (niveaux 19, 20, 22 et 24)'], ['toutes', 'Toutes les quatre dès le niveau 19']], 'On ne voit jamais une pièce qui ne sert encore à rien.'],
+  ['cercle', 'Le même cercle d’or pour le bracelet, la couronne et le diadème ?', [['oui', 'Oui, un seul cercle pour les trois'], ['non', 'Non, pas de cercle d’or : ces trois bijoux restent d’un trait']], 'Une seule pièce à apprendre, et un cercle d’avance sert pour les trois.'],
+  ['nom', 'Comment s’appelle-t-il ?', [['cercle', 'Cercle d’or'], ['jonc', 'Jonc d’or'], ['bandeau', 'Bandeau d’or']], 'Il va avec le « cercle d’argent », que tu as déjà vu.'],
+  ['dessin', 'Quelle image, pour le cercle d’or et le cercle d’argent ?', [['ouvert', 'Un vrai cercle ouvert, avec la place de la pierre'], ['plein', 'Le dessin de la première page, plus plat']], 'En petit, le premier dessin ressemble à un œil.'],
+];
+let E = { niv: 24, cas: 'tout', vise: 'bijou', v: 'un', cercle: 'oui', nom: 'cercle', dessin: 'ouvert' }, loupe = null;
+const CLE = 'maquette-montures-1';
+try { const g = JSON.parse(localStorage.getItem(CLE) || 'null') ?? {}; for (const [k, , l] of Q) if (l.some(([x]) => x === g[k])) E[k] = g[k]; if (NIV[g.niv]) E.niv = g.niv; } catch { /* sans mémoire, la page marche */ }
+
+$('#niveaux').innerHTML = '<p>Niveau</p>' + Object.entries(NIV).map(([n, [t]]) => `<button type="button" data-n="${n}"><b>${n}</b><span>${t}</span></button>`).join('');
+$('#questions').innerHTML = Q.map(([k, t, l, p]) => `<fieldset><legend>${t.replace(' ?', '\u00a0?')}</legend><p class="pourquoi">${p}</p>${l.map(([x, d], i) => `<label class="option"><input type="radio" id="${k}-${x}" name="${k}" value="${x}"><span>${d.replace(' :', '\u00a0:')}${i ? '' : ' <em>Recommandé</em>'}</span></label>`).join('')}</fieldset>`).join('');
+const css = $('#css-jeu').textContent, js = $('#js-ecran').textContent, donnees = $('#donnees').textContent;
+const cadres = Object.fromEntries($$('.tel').map((t) => [t.dataset.cote, t.querySelector('iframe')]));
+const dire = (c, m) => cadres[c].contentWindow?.postMessage(m, '*'), regler = (c) => dire(c, { cfg: { ...E, img: { x_cercle: image('x_cercle'), x_cercle_ag: image('x_cercle_ag') } } });
+addEventListener('message', (e) => { const c = e.data?.pret; if (cadres[c] && e.source === cadres[c].contentWindow) regler(c); });
+for (const [c, f] of Object.entries(cadres)) f.srcdoc = `<!DOCTYPE html><html lang="fr" data-lance="oui" data-moment="jour" class="mode-doigt"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>${css}</style><body><script>window.DONNEES=${donnees};window.COTE="${c}"<\/script><script>${js}<\/script></body></html>`;
+
+function montrer(envoyer = true) {
+  for (const [q, k] of [['[data-n]', 'niv'], ['[data-v]', 'v'], ['[data-cas]', 'cas']]) $$(q).forEach((b) => b.setAttribute('aria-pressed', String(String(E[k]) === (b.dataset.n ?? b.dataset.v ?? b.dataset.cas))));
+  for (const [k] of Q) $(`#${k}-${E[k]}`).checked = true;
+  $('#bijou').setAttribute('aria-pressed', String(E.vise === 'bijou')); $('#sections').setAttribute('aria-pressed', String(E.vise !== 'bijou'));
+  const nom = NOMS[E.nom], non = E.cercle === 'non', tot = E.v === 'toutes', n = (x) => (tot ? 19 : x);
+  const droite = non && E.niv >= 24 ? 'sans cercle d’or, il se fait d’un trait, comme à gauche.' : E.cas === 'tout' ? 'la monture est déjà faite : il reste à l’assembler avec la pierre. C’est plus court.' : E.cas === 'montures' ? '« Les deux » commande la monture, puis le bijou.' : '« Le tout » commande la monture et la pierre, puis le bijou.';
+  const gauche = E.cas === 'rien' ? 'il attend une pierre, que l’on taille à terre, loin de l’établi.' : 'il se fait d’un trait, avec le métal et la pierre.';
+  $('#dit').innerHTML = (E.vise === 'bijou' ? `<p><b>Au niveau ${E.niv}, cherche ${NIV[E.niv][1]}.</b></p><p><b>À gauche</b>, ${gauche}</p><p><b>À droite</b>, ${droite}</p>` : `<p><b>À gauche</b>, rien après les bijoux.</p><p><b>À droite</b>, « Montures » puis « Pierres à tailler ». ${tot ? 'Toutes y sont, même celles qui ne servent pas encore.' : 'Seulement celles qui servent déjà.'}</p>`).replace(/ ([:»])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
+  $('#quatre').innerHTML = [['x_cercle_ag', 'Cercle d’argent', 19, '2 barres d’argent, 8 h', 'le diadème au lapis-lazuli'], ['x_monture', 'Monture d’anneau', 20, '1 pépite d’or, 8 h', 'l’anneau au lapis-lazuli'], ['x_chaine', 'Chaîne d’or', 22, '1 pépite d’or, 10 h', 'les colliers de lapis-lazuli (2) et à l’émeraude (1)'], ['x_cercle', nom, 24, '1 pépite d’or, 8 h', 'le bracelet à l’émeraude (2), la couronne (3) et le diadème au diamant (1)']]
+    .filter(([r]) => r !== 'x_cercle' || !non).map(([r, t, x, m, p]) => `<div${r === 'x_cercle' ? ' class="neuf"' : ''}><img alt="" src="${image(r)}"><h3>${t}</h3><p><b>Niveau ${n(x)}</b></p><p>${m}</p><p>Pour ${p}</p></div>`).join('');
+  $('#liste').innerHTML = Q.map(([k, t, l]) => { const i = l.findIndex(([x]) => x === E[k]); return `<div class="mc"><b>${t.replace(' ?', '\u00a0?')}</b><span>${l[i][1]}${i ? '' : ' <em>Recommandé</em>'}</span></div>`; }).join('');
+  if (envoyer) { regler('avant'); regler('apres'); }
+  try { localStorage.setItem(CLE, JSON.stringify(E)); } catch { /* idem */ }
+}
+function tailler() {
+  const w = document.documentElement.clientWidth, g = w < 700 ? 8 : 28, k = loupe ? Math.min(1, (w - 12) / 376) : Math.min(1, (w - 12 - g) / 2 / 376), t = $('#tels');
+  t.style.setProperty('--k', k); t.style.setProperty('--g', `${g}px`); t.classList.toggle('seul', !!loupe);
+  $$('.tel').forEach((x) => { const la = loupe === x.dataset.cote, b = x.querySelector('.loupe'); x.classList.toggle('grand', la); b.textContent = la ? 'Les deux' : 'Agrandir'; b.setAttribute('aria-label', la ? 'Revenir aux deux téléphones' : `Agrandir : ${x.querySelector('h2').textContent}`); });
+}
+$$('[data-n],[data-v],[data-cas]').forEach((b) => b.addEventListener('click', () => { const { n, v, cas } = b.dataset; if (n) E.niv = +n; if (v) { E.v = v; E.vise = 'montures'; if (v === 'toutes' && E.niv > 20) E.niv = 19; } if (cas) { E.cas = cas; E.vise = 'bijou'; } montrer(); }));
+$('#bijou').addEventListener('click', () => { E.vise = 'bijou'; montrer(); });
+$('#sections').addEventListener('click', () => { E.vise = 'montures'; montrer(); });
+$('#passer').addEventListener('click', () => { for (const c in cadres) dire(c, { heures: 5 }); });
+$('#questions').addEventListener('change', (e) => { E[e.target.name] = e.target.value; montrer(); });
+$$('.loupe').forEach((b) => b.addEventListener('click', () => { const c = b.closest('.tel').dataset.cote; loupe = loupe ? null : c; tailler(); $('#tels').scrollIntoView({ block: 'start' }); }));
+addEventListener('resize', tailler);
+const panneau = (la) => { $('#choix').hidden = !la; document.body.style.overflow = la ? 'hidden' : ''; $('#copie').textContent = ''; $('#texte').hidden = true; (la ? $('#retour') : $('#vers')).focus(); };
+$('#vers').addEventListener('click', () => panneau(true)); $('#retour').addEventListener('click', () => panneau(false));
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#choix').hidden) panneau(false); });
+$('#copier').addEventListener('click', async () => {
+  const z = $('#texte');
+  z.value = ['Montures et cercle d’or, mes choix', ...Q.map(([k, t, l]) => { const i = l.findIndex(([x]) => x === E[k]); return `- ${t} → ${l[i][1]}${i ? '' : ' (recommandé)'}`; })].join('\n'); z.hidden = false;
+  let ok = false;
+  try { await navigator.clipboard.writeText(z.value); ok = true; } catch { z.focus(); z.select(); try { ok = document.execCommand('copy'); } catch { ok = false; } }
+  z.hidden = ok; $('#copie').textContent = ok ? 'C’est copié : colle-le dans la conversation.' : 'Appuie longtemps sur le texte pour le copier.';
+});
+tailler(); montrer(false);
+}
+</script>
+</body>
+</html>

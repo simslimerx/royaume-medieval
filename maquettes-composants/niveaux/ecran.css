@@ -1,0 +1,6 @@
+/* Ce que la maquette ajoute au style du jeu. Les canevas du jeu sont ici des images fixes. */
+html,body{height:100%;margin:0;overflow:hidden}
+#jeu{height:100%}
+#bulle-m{position:absolute;z-index:30;left:50%;top:96px;transform:translateX(-50%);width:max-content;max-width:330px;margin:0;padding:9px 16px;border:1px solid var(--trait);border-radius:16px;background:var(--fond);color:var(--encre);box-shadow:0 4px 14px #0006;font-size:14.5px;line-height:1.3;text-align:center;pointer-events:none}
+#bulle-m[hidden]{display:none}
+.corps-atelier{padding-bottom:170px}
