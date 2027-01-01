@@ -1159,10 +1159,10 @@ export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolea
 /**
  * Transformer une ressource ne se fait que si on le lui a confié, ou s'il produit tout seul : ce qui garnit un entrepôt, et les planches d'un
  * chantier. Celles-ci, le personnage du joueur les scie quand même : le chantier est le sien. Couper un arbre non plus : « couper des arbres, ça, je
- * ne veux pas » (décision du créateur), même quand c'est un autre qui l'a choisi dans sa zone.
+ * ne veux pas » (décision du créateur), même quand c'est un autre qui l'a choisi dans sa zone. Fumer et sécher non plus, sauf si le joueur l'a commandé.
  */
 const prendDeLuiMeme = (m: Monde, p: Personne, t: Travail): boolean =>
-  !(t.fabrique || ((t.cle === 'q:1' || t.genre === 'abattre') && p.statut !== 'joueur')) || (p.autonome && veutFabriquer(m.sim, p)) || p.consignes.some((c) => repondA(t, c));
+  !(t.fabrique || ((t.cle === 'q:1' || t.genre === 'abattre' || (t.genre === 'conserver' && !ordreDuMoment(m, t.cle.slice(2)))) && p.statut !== 'joueur')) || (p.autonome && veutFabriquer(m.sim, p)) || p.consignes.some((c) => repondA(t, c));
 const poidsDe = (m: Monde, t: Travail): number => POIDS_IMPORTANCE[m.sim.importances[t.genre] ?? 2] * POIDS_IMPORTANCE[t.priorite];
 /**
  * L'ouvrage demandé qui passe avant un filon que l'on exploite de soi-même : tout ce qui se fait à la pioche (puits, galerie, rocher), et, pour le

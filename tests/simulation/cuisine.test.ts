@@ -262,7 +262,7 @@ describe('ranger, c’est garder', () => {
     const e = pret(ok(r).etat);
     return { e, id: [...e.meubles, ...e.exterieurs].find((x) => x.type === type)!.id };
   };
-  it('le fumoir : sur ordre pour le joueur, tout seul pour un ouvrier ; le poisson devient fumé, la viande y pend', { timeout: 60_000 }, () => {
+  it('le fumoir : sur ordre pour le joueur, dans sa liste pour un ouvrier ; le poisson devient fumé, la viande y pend', { timeout: 60_000 }, () => {
     const { e, id } = conserver('fumoir', { poisson: 3, viande: 2 });
     expect(S.fournee(e, id)).toMatchObject({ nom: 'Fumer', possible: true });
     expect(S.reserveDe(S.avancer(e, 5), id)!.occupe).toBe(0);
@@ -272,7 +272,10 @@ describe('ranger, c’est garder', () => {
     expect(refus(S.ordonner(f, S.ID_JOUEUR, { genre: 'conserver', objetId: id }))).toMatch(/ni viande ni poisson/);
     verifierComptes(f);
     const aide = conserver('fumoir', { poisson: 3, viande: 2 }, { seuls: 2 });
-    const g = S.avancer(aide.e, 8);
+    // Comme toute transformation : rien tant qu'on ne le lui a pas confié.
+    expect(S.stockDeLObjet(S.avancer(aide.e, 8), aide.id)!.contenu.poisson_fume ?? 0).toBe(0);
+    const confie = { ...aide.e, simulation: { ...aide.e.simulation!, personnes: aide.e.simulation!.personnes.map((q) => (q.statut === 'solde' ? { ...q, consignes: [{ travaux: ['conserver' as const] }] } : q)) } };
+    const g = S.avancer(confie, 8);
     expect(S.stockDeLObjet(g, aide.id)!.contenu.poisson_fume).toBeGreaterThan(2);
     verifierComptes(g);
     expect(lireSimulation(JSON.parse(JSON.stringify(g.simulation)))).toEqual(g.simulation);

@@ -78,6 +78,8 @@ function examinerZone(etat: EtatJeu, masque: Masque): Accueil {
   const maisonId = maisons[0]?.maison.id;
   const refus = maisonId === undefined ? null : refusLogement(etat, maisonId);
   if (refus) return { raison: refus };
+  // Il arriverait chez eux, et le joueur ne pourrait plus le reprendre.
+  if (maisonId !== undefined && sim.chantiers.some((c) => c.genre === 'meuble' && etat.meubles.some((x) => x.id === c.id && x.maisonId === maisonId))) return { raison: 'Un meuble n’y est pas encore posé : attends, ou enlève-le.' };
   // Ce qui est à toi ne se donne pas avec la terre : tu n'y aurais plus accès.
   if (sim.stocks.some((s) => s.genre !== 'foyer' && s.etage === undefined && dans(s) && entrees(s.contenu).some(([r, q]) => q > 0.01 && !estATous(s, r)))) return { raison: 'Tes affaires y sont encore : fais-les ranger ailleurs d’abord.' };
   if ([...(sim.parcelles ?? []), ...(sim.elevage?.pres ?? [])].some((p) => p.cases.some((c) => contientCase(masque, c.x, c.y)))) return { raison: 'Un de tes champs ou de tes prés est dedans : peins à côté.' };

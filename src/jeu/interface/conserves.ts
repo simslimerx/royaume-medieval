@@ -3,7 +3,7 @@ import { type IdRessource, RESSOURCES } from '../../donnees/ressources';
 import { coutRessource, nombre, quantiteEnClair } from '../../economie';
 import type { EtatJeu } from '../contrat';
 import { type ChoseVue, type OuvrageVue, type QuiVue, type SuiteVue, TITRES, type VueAtelier, ceuxQuiPeuvent, direDuree, dureeTotale, petit, sansLui, un } from './atelier';
-import { type Conserve, type OffreConserve, type VueConserves, ID_JOUEUR, estFait, lireConserves, metierPour, ordonner } from './lectures';
+import { type Conserve, type OffreConserve, type VueConserves, ID_JOUEUR, estFait, lireConserves, metierPour, ordonner, veutFabriquer } from './lectures';
 import { heuresPour } from './temps';
 
 /**
@@ -78,14 +78,16 @@ export function lireConservoir(etat: EtatJeu, id: string): VueAtelier | null {
     temps: dureeTotale(heuresPour(etat, { genre: 'conserver', metier }, c.heures * (1 - c.avancement), c.personneId ?? c.ordre?.pour ?? qui?.id), 0), par: nomDe(c.personneId) ?? nomDe(c.ordre?.pour) ?? qui?.nom ?? 'Personne', mal: false, part: c.avancement, matieres: [],
     mener: c.personneId !== ID_JOUEUR && menerConserve(etat, id).ok, presse: !!c.ordre?.presse, annulable: !!c.ordre,
   };
-  const gens = etat.simulation!.personnes.some((p) => p.statut === 'solde');
+  const aLui = etat.simulation!.personnes.filter((p) => p.statut === 'solde');
+  // Comme toute transformation : dans sa liste, ou « Produire tout seul ».
+  const gens = aLui.some((p) => (p.autonome && veutFabriquer(etat, p.id)) || p.consignes.some((c) => c.travaux.includes('conserver')));
   return {
     objetId: id, type: v.type, titre: TITRES[v.type]!, nom: v.nom, ou: { x: v.x, y: v.y }, qui,
     dit: !qui ? 'Personne' : qui.toi ? (qui.sait ? `Toi, ${qui.titre}` : `Toi, à défaut d’${un(metier)}`) : `${qui.nom}, ${qui.titre}`,
     sans: qui?.sait ? null : sansLui(etat, { offres: [] }, metier, false), probleme: null, note: null, ouvrage,
     suite: v.ordres.map((o): SuiteVue => ({ id: o.id, recette: `${CLE}${o.quoi}`, nom: SORTIES[o.quoi].nom, sort: sortie(o.quoi, combienDe(v.offres.find((x) => x.quoi === o.quoi)!)), fois: o.combien, etat: o.raison ? `Attend : ${petit(o.raison.replace(/\.$/, ''))}` : 'À son tour', attend: !!o.raison, ...(o.pour !== undefined && nomDe(o.pour) !== undefined && { par: petit(nomDe(o.pour)!) === 'toi' ? 'toi' : nomDe(o.pour)! }) })),
     sections: [{ titre: TITRES[v.type]!, choses: v.offres.map((o) => choseDe(etat, v, o, l)) }],
-    // Un ouvrier y vient toujours de lui-même ; le personnage du joueur, sur ordre.
-    seul: null, pasSeul: gens ? `${METIERS[metier].nom === 'saunier' ? 'Tes gens fument' : 'Tes gens sèchent'} d’eux-mêmes, toi sur ton ordre` : 'Ici, toujours sur ton ordre', ...(gens && { toujours: true as const }),
+    // Un ouvrier à qui c'est confié y vient de lui-même ; le personnage du joueur, sur ordre.
+    seul: null, pasSeul: gens ? `${METIERS[metier].nom === 'saunier' ? 'Tes gens fument' : 'Tes gens sèchent'} d’eux-mêmes, toi sur ton ordre` : aLui.length ? 'Sur ton ordre, ou dans la liste d’un employé' : 'Ici, toujours sur ton ordre', ...(gens && { toujours: true as const }),
   };
 }
