@@ -25,9 +25,19 @@ Trois morceaux : les maisons qui vieillissent et les ruines, le grenier, les ét
 - Dans quel ordre mettre tout ça en ligne ? Tout d’un coup.
 - Remarque : « Le modèle 5.si une maison a cote a une étage alors on voit son toit lorsque on monte. Chaque étage est optionnel et on peux le mettre nous meme et meme personnaliser les mur plancher. Mettre une étage plus petit alors l'autre parti on voit son toit. On peux mettre une balustrade avec les photo, je crois qu'on a un meuble deja pour cela et on met du sol dessus apres. Ceci créer une ombre en dessous lorsque on marche. Un sous sol peut etre aussi grand indéfiniment tant que cest confiner dans sa zone. »
 
+## Ses réponses après le tour 1 (fenêtres de choix)
+
+- « Jimagine que lorsque on va zoom sur la maison on va voir les étage apparaître ? » Le zoom : montrer les boutons des étages ; aucun toit ne s'ouvre tout seul.
+- « avec les photo » : oui, un balcon sur poteaux (plancher dessus, balustrade autour, ombre dessous). Il peut dépasser la maison, les poteaux le portent.
+- Le sous-sol : aussi grand qu'on veut sous son terrain, jamais sous la terre d'une famille ; les familles restent sous la leur.
+- Sa maison tombe en ruine : environ un quart des meubles et des réserves se perd, après plusieurs avertissements.
+- « Refait les nouvelles image en fonction de nos design. » : les images nouvelles se dessinent avec les pinceaux du jeu.
+
+- « Au niveau des escaliers et echelle. Si on met un echelle on peut monter direct entre les étages. Les escaliers eux ne peuvent etre superposer. » : une échelle traverse tous les étages au même endroit ; deux escaliers ne se posent jamais l'un au-dessus de l'autre.
+
 ## Pas décidé
 
-« avec les photo » (sans doute « les poteaux », à confirmer) ; ce que veut dire « sa zone » pour le sous-sol ; quelle maison voisine montre son toit ; quelle part des meubles et des réserves se perd ; qui entretient, et avec quoi ; ce que changent les états ; comment il est prévenu ; ce qu'on fait d'une ruine ; le coût d'un étage.
+Qui entretient, et avec quoi ; ce que changent les états ; comment il est prévenu ; ce qu'on fait d'une ruine ; le coût d'un étage ; combien d'étages au plus.
 
 ## La maquette
 

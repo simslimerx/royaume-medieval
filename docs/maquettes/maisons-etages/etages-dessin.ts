@@ -1,51 +1,39 @@
-import type { PlanMaison } from './modele/plan';
+import type { Ouverture, Piece, PlanMaison } from './modele/plan';
 import { contoursExterieurs, segmentsMur } from './modele/plan';
-import { PLANS, type PlanTout } from './donnees/plans';
+import { PLANS } from './donnees/plans';
 import type { ObjetScene, Vec } from './rendu/contrat';
+import { contourEncre, ligneEncre, polygoneEncre, TRAIT } from './rendu/encre';
 import { envPourHeure } from './rendu/env';
-import { aire, boite, decaler } from './rendu/formes';
+import { aire, boite, decaler, rectangle } from './rendu/formes';
 import { creerMaison } from './rendu/maison';
+import { dessinerPoteau } from './rendu/maison/murs';
+import { dessinerSol } from './rendu/maison/sols';
+import { materiauToit } from './rendu/maison/toit';
 import { creerMeuble } from './rendu/meubles';
+import { PALETTE, assombrir, eclaircir } from './rendu/palette';
 import { creerPersonnage } from './rendu/personnages';
 import { rendreScene } from './rendu/pipeline';
+import { dessinerPiedEchelle, dessinerPuitsMine } from './rendu/terrain/etages';
+import { ardoises, planches, tuiles } from './rendu/textures';
+import { biseau, eclairerPan, ombreContact, ombreInterne, ombreVolume } from './rendu/volume';
 
-/** MAQUETTE SEULEMENT. Les étages d'une maison, peints avec les vrais dessins du jeu, chacun sur son image. Rien ici n'est une règle. */
+/** MAQUETTE SEULEMENT. Les étages d'une maison, peints avec les pinceaux du jeu, chacun sur son image. Rien ici n'est une règle. */
 type Ctx = CanvasRenderingContext2D;
 export const PX = 56;
-/** Hauteur à l'écran d'un étage vu de face (m). */
-export const HAUTEUR = 0.85;
 const MARGE = 2;
-const ENCRE = '#2a1a16';
 const env = { ...envPourHeure(13), pxParM: PX };
+const [HAUT, GAUCHE, BAS] = [0, -Math.PI / 2, Math.PI];
 type Pose = [type: string, x: number, y: number, angle: number, plus?: { modele?: number; l?: number; h?: number }];
-interface Niveau { n: number; nom: string; sol: string; mur: string; meubles: Pose[]; gens?: [x: number, y: number, angle: number, role: 'tisserande' | 'boulanger'][]; grenier?: true; cave?: true }
-const [HAUT, DROITE, BAS, GAUCHE] = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
-interface Fiche { escalier: Vec; niveaux: Niveau[]; lucarnes: [number, number][] }
-/** Par plan : ce qu'il y a en haut et en bas. Une maison absente d'ici n'a que son rez-de-chaussée. */
-const FICHES: Record<string, Fiche> = {
-  maison_artisan: {
-    escalier: { x: 4.75, y: 1.1 }, lucarnes: [[5.9, 3.75], [7.6, 3.75], [5.2, 0.75]],
-    niveaux: [
-      { n: 2, nom: 'Le grenier', sol: 'bois', mur: 'bois', grenier: true, meubles: [['sacs_grain', 1, 1, 0], ['sacs_grain', 2, 0.95, 0.2], ['sacs_grain', 1.1, 1.9, 0.1], ['sechoir_herbes', 2.6, 3, 0], ['caisse', 6.4, 1, 0.1], ['caisse', 7.2, 1.1, 0], ['panier', 8, 2.3, 0], ['coffre', 7, 3.7, BAS], ['paillasse', 1.1, 5.7, 0], ['jarre', 3.1, 5.3, 0], ['panier', 3, 6.6, 0.4]] },
-      { n: 1, nom: 'L’étage', sol: 'bois', mur: 'colombages', meubles: [['lit_bois', 1.1, 1.4, HAUT], ['tapis', 2.6, 2.9, 0], ['coffre', 0.55, 3.5, GAUCHE], ['rouet', 3.2, 3.7, 0.1], ['lit_planches', 6.3, 1.25, HAUT], ['lit_planches', 7.6, 1.25, HAUT], ['coffre', 6.9, 4.05, BAS], ['tapis', 7.3, 2.9, 0, { modele: 1 }], ['table_bois', 2, 6, 0], ['chaise', 2, 6.75, BAS], ['bougie', 2.3, 6, 0.3], ['etagere', 0.45, 5.9, GAUCHE]], gens: [[2.5, 2.7, 1.1, 'tisserande']] },
-      { n: -1, nom: 'La cave', sol: 'pierre', mur: 'pierre', cave: true, meubles: [['tonneau', 0.8, 0.8, 0], ['tonneau', 1.6, 0.8, 0, { modele: 1 }], ['tonneau', 2.4, 0.8, 0], ['casier_vin', 0.55, 2.6, GAUCHE], ['jarre', 1.8, 3.9, 0], ['jarre', 2.4, 3.95, 0], ['caisse', 6.3, 0.8, 0], ['caisse', 7.1, 0.8, 0], ['cellier', 7.2, 4, BAS], ['lanterne', 3.2, 2.4, 0], ['tonneau', 0.8, 5.4, 0], ['tonneau', 0.8, 6.3, 0], ['lanterne', 2.6, 6, 0]], gens: [[2.6, 1.8, -1.3, 'boulanger']] },
-    ],
-  },
-  tour_octogonale: {
-    escalier: { x: 3.9, y: 2.2 }, lucarnes: [[2.6, 4.2]],
-    niveaux: [
-      { n: 2, nom: 'Le grenier', sol: 'bois', mur: 'bois', grenier: true, meubles: [['sacs_grain', 1.4, 2, 0], ['caisse', 2.4, 3.9, 0]] },
-      { n: 1, nom: 'L’étage', sol: 'bois', mur: 'pierre', meubles: [['lit_bois', 1.5, 2.5, HAUT], ['tapis', 2.9, 3.4, 0, { l: 1.6, h: 1.1 }], ['coffre', 2.6, 4.55, BAS]] },
-    ],
-  },
-};
-export const nomNiveau = (id: string, n: number): string => (n === 0 ? 'Le bas' : (FICHES[id]?.niveaux.find((x) => x.n === n)?.nom ?? ''));
+export interface Gout { taille: 'petit' | 'grand' | 'sans'; mur: string; sol: string; monte: 'echelle' | 'escalier' }
+export const GOUT: Gout = { taille: 'petit', mur: 'colombages', sol: 'bois', monte: 'echelle' };
 export interface Image { c: HTMLCanvasElement; x: number; y: number; l: number; h: number }
-export interface Batie { id: string; type: string; niveaux: number[]; etages: Map<number, Image>; sols: Map<number, Image>; signes: Record<string, Image>; toit: Image; /** Les murs des étages du dessous, pour `n` étages : l'étage regardé se pose au-dessus. */ relief(n: number): Image; escalier: Image | null; centre: Vec; boite: { x0: number; y0: number; x1: number; y1: number }; contour: Vec[] }
+export interface Batie { id: string; type: string; centre: Vec; /** Ce que l'on voit à chaque étage ; absent : elle n'a pas cet étage. */ vues: Map<number, Image>; /** Toit fermé : lucarnes, étage plus petit, balcon. */ ferme: Image; /** Le toit entier, pour qui n'a pas l'étage regardé. */ toit: Image }
 
+const v = (...p: [number, number][]): Vec[] => p.map(([x, y]) => ({ x, y }));
 const chemin = (c: Ctx, p: readonly Vec[]): void => { p.forEach((q, i) => (i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y))); c.closePath(); };
-/** Les maisons de la maquette ne sont jamais tournées. */
-function image(b: Batie['boite'], m: number, peindre: (c: Ctx) => void): Image {
+const dansContour = (p: readonly Vec[], x: number, y: number): boolean => { let d = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i]!.y > y !== p[j]!.y > y && x < ((p[j]!.x - p[i]!.x) * (y - p[i]!.y)) / (p[j]!.y - p[i]!.y) + p[i]!.x) d = !d; return d; };
+type Cadre = ReturnType<typeof boite>;
+function image(b: Cadre, m: number, peindre: (c: Ctx) => void): Image {
   const [x, y, l, h] = [b.x0 - m, b.y0 - m, b.x1 - b.x0 + 2 * m, b.y1 - b.y0 + 2 * m];
   const c = document.createElement('canvas');
   c.width = Math.ceil(l * PX); c.height = Math.ceil(h * PX);
@@ -55,136 +43,191 @@ function image(b: Batie['boite'], m: number, peindre: (c: Ctx) => void): Image {
   peindre(ctx);
   return { c, x, y, l, h };
 }
-function echelle(c: Ctx, p: Vec, haut: boolean, bas: boolean): void {
-  c.save(); c.translate(p.x, p.y);
-  if (bas) { c.fillStyle = '#1b110e'; c.strokeStyle = '#7a4d28'; c.lineWidth = 0.1; c.beginPath(); c.rect(-0.45, -0.6, 0.9, 1.2); c.fill(); c.stroke(); }
-  else { c.fillStyle = '#1a103055'; c.fillRect(-0.3, -0.55, 0.85, 1.25); }
-  for (const [e, t] of [[0.15, ENCRE], [0.09, haut ? '#d39a58' : '#a8733f']] as const) {
-    c.strokeStyle = t; c.lineWidth = e; c.beginPath();
-    for (const x of [-0.27, 0.27]) { c.moveTo(x, -0.62); c.lineTo(x, 0.62); }
-    for (let y = -0.45; y < 0.6; y += 0.22) { c.moveTo(-0.27, y); c.lineTo(0.27, y); }
-    c.stroke();
+const contourDe = (p: Pick<PlanMaison, 'x' | 'y' | 'pieces' | 'ouvertures'>): Vec[] => contoursExterieurs(segmentsMur(p as PlanMaison)).reduce((a, b) => (Math.abs(aire(b)) > Math.abs(aire(a)) ? b : a)).map((q) => ({ x: q.x + p.x, y: q.y + p.y }));
+/** Peint des objets du jeu, découpés au pied des murs (ou à l'égout). */
+function scene(c: Ctx, objets: readonly ObjetScene[], bord: readonly Vec[]): void {
+  const t = c.getTransform();
+  const [l, h] = [c.canvas.width, c.canvas.height];
+  c.save(); c.beginPath(); chemin(c, bord); c.clip();
+  rendreScene(c, objets, env, { cx: (l / 2 - t.e) / PX, cy: (h / 2 - t.f) / PX, echelle: PX, px: 0, py: 0, largeur: l, hauteur: h });
+  c.restore();
+}
+
+/** Un escalier de bois vu de dessus : les marches s'éclaircissent vers le haut. `angle` : vers où l'on monte. */
+function escalier(c: Ctx, x: number, y: number, angle: number, trou: boolean): void {
+  const [L, W, n] = [2.3, 0.95, 9];
+  c.save(); c.translate(x, y); c.rotate(angle);
+  const tout = rectangle(0, 0, L, W);
+  ombreContact(c, tout, 0.16, 0.5);
+  for (let i = 0; i < n; i++) {
+    const t = trou ? 1 - i / n : i / n;
+    const m = rectangle(-L / 2 + ((i + 0.5) * L) / n, 0, L / n, W);
+    planches(c, m, { angle: Math.PI / 2, teinte: trou ? assombrir(PALETTE.bois, 0.15 + 0.6 * (1 - i / n)) : eclaircir(PALETTE.bois, 0.05 + 0.25 * t), largeur: 0.3, longueur: 3, graine: i + 4 });
+    if (!trou || i > 2) biseau(c, m, 0.05, 0.8);
+    contourEncre(c, m, { ep: TRAIT.fin, graine: i });
+  }
+  if (trou) ombreInterne(c, tout, 0.25, 0.7);
+  for (const s of [-1, 1]) {
+    const r = rectangle(0, s * (W / 2), L + 0.1, 0.12);
+    planches(c, r, { angle: 0, teinte: PALETTE.boisClair, largeur: 0.14, longueur: 4, graine: 9 + s });
+    biseau(c, r, 0.035, 0.9); contourEncre(c, r, { ep: TRAIT.moyen, graine: s + 3 });
   }
   c.restore();
 }
 
-export function batir(plan: PlanMaison, type: string): Batie | null {
-  const f = FICHES[type];
-  const base: PlanTout | undefined = PLANS.find((p) => p.id === type);
-  if (!f || !base) return null;
-  const tours = contoursExterieurs(segmentsMur(plan));
-  const local = tours.reduce((a, b) => (Math.abs(aire(b)) > Math.abs(aire(a)) ? b : a));
-  const contour = local.map((p) => ({ x: p.x + plan.x, y: p.y + plan.y }));
-  const b = boite(contour);
-  const dehors = decaler(contour, 0.16);
-  const toit = decaler(contour, 0.5);
-  // Les ouvertures du vrai plan, sauf l'entrée ; rien en bas dans la cave.
-  const esc = { x: f.escalier.x + plan.x, y: f.escalier.y + plan.y };
-  const ids = new Map(plan.pieces.map((p, i) => [p, i] as const));
-  const dans = (x: number, y: number): string => {
-    for (const p of ids.keys()) { let d = false; const q = p.contour; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if (q[i]!.y > y !== q[j]!.y > y && x < ((q[j]!.x - q[i]!.x) * (y - q[i]!.y)) / (q[j]!.y - q[i]!.y) + q[i]!.x) d = !d; if (d) return p.id; }
-    return plan.pieces[0]!.id;
-  };
-  const scene = (v: Niveau, seul: boolean): ObjetScene[] => {
-    const meubles: Record<string, ObjetScene[]> = {};
-    if (!seul) v.meubles.forEach(([t, x, y, a, o], i) => (meubles[dans(x, y)] ??= []).push(...creerMeuble(t, x, y, a, { modele: 0, graine: i * 7 + 3, ...o })));
-    const { coins: _c, murs: _m, salles: _s, souvenirs: _v, dalles: _d, ...nu } = plan;
-    const p: PlanMaison = {
-      ...nu, graine: plan.graine + v.n * 31,
-      pieces: plan.pieces.map(({ id, contour: q }) => ({ id, contour: q, sol: v.sol, mur: v.mur })),
-      ouvertures: plan.ouvertures.filter((o) => (o.type === 'porte' ? !/porte_cloutee/.test(o.style ?? '') && type !== 'tour_octogonale' : !v.cave && !v.grenier)),
-    };
-    return [...creerMaison(p, { opaciteToit: 0, piecesEclairees: plan.pieces.map((q) => q.id), meubles }),
-      ...(seul ? [] : (v.gens ?? []).map(([x, y, angle, role], i) => creerPersonnage({ graine: 12 + i * 9, role }, { x: x + plan.x, y: y + plan.y, angle, pose: 'attendre' }, 'meuble')))];
-  };
-  const peindreNiveau = (v: Niveau, seul = false): Image => image(b, MARGE, (c) => {
-    c.save(); c.beginPath(); chemin(c, dehors); c.clip();
-    const vue = { cx: (b.x0 + b.x1) / 2, cy: (b.y0 + b.y1) / 2, echelle: PX, px: 0, py: 0, largeur: c.canvas.width, hauteur: c.canvas.height };
-    rendreScene(c, scene(v, seul), env, vue);
-    c.restore();
-    c.save(); c.beginPath(); chemin(c, dehors); c.clip();
-    if (v.grenier) {
-      // La pente du toit : sombre au bord, claire au milieu, et les chevrons par-dessus.
-      for (let i = 0; i < 9; i++) { c.beginPath(); c.rect(b.x0 - 1, b.y0 - 1, b.x1 - b.x0 + 2, b.y1 - b.y0 + 2); chemin(c, decaler(contour, -0.14 * i)); c.fillStyle = '#1a0f0a20'; c.fill('evenodd'); }
-      c.strokeStyle = '#5a3820cc'; c.lineWidth = 0.1;
-      for (let x = b.x0 + 0.7; x < b.x1; x += 1.3) { c.beginPath(); c.moveTo(x, b.y0); c.lineTo(x, b.y0 + 0.75); c.moveTo(x, b.y1); c.lineTo(x, b.y1 - 0.75); c.stroke(); }
-    }
-    if (v.cave) { c.fillStyle = '#100a1448'; c.fillRect(b.x0 - 1, b.y0 - 1, b.x1 - b.x0 + 2, b.y1 - b.y0 + 2); }
-    c.restore();
-    if (!seul) echelle(c, esc, f.niveaux.some((x) => x.n === v.n + 1) || v.n < 0, v.n > 0);
-  });
-  const niveaux = [...f.niveaux.map((x) => x.n), 0].sort((x, y) => y - x);
-  const dessus = niveaux.filter((n) => n > 0).length;
-  const reliefs = new Map<number, Image>();
-  const maison: Batie = {
-    id: plan.id, type, niveaux, centre: { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }, boite: b, contour: dehors,
-    etages: new Map(f.niveaux.map((v) => [v.n, peindreNiveau(v)])),
-    sols: new Map(),
-    escalier: image(b, MARGE, (c) => echelle(c, esc, true, niveaux.includes(-1))),
-    signes: {},
-    toit: image(b, MARGE, (c) => {
-      c.save(); c.beginPath(); chemin(c, toit); c.clip();
-      rendreScene(c, creerMaison(plan, { opaciteToit: 1 }), env, { cx: (b.x0 + b.x1) / 2, cy: (b.y0 + b.y1) / 2, echelle: PX, px: 0, py: 0, largeur: c.canvas.width, hauteur: c.canvas.height });
-      c.restore();
-    }),
-    relief: (k) => (reliefs.get(k) ?? reliefs.set(k, image(b, 3.4, (c) => { c.translate(0, -HAUTEUR * k); facade(c, dehors, k, 0); })).get(k)!),
-  };
-  // Le bas, pour les versions qui le montrent à part : les vrais meubles du plan.
-  const bas: Niveau = { n: 0, nom: 'Le bas', sol: plan.pieces[0]!.sol, mur: plan.pieces[0]!.mur, meubles: base.meubles.map((m): Pose => [m.type, m.x, m.y, m.angle, { modele: m.modele, ...(m.l && { l: m.l }), ...(m.h && { h: m.h }) }]) };
-  maison.etages.set(0, peindreNiveau(bas));
+/** Une lucarne : deux petits pans de la même couverture que le toit, leur ombre, et sa fenêtre. */
+function lucarne(c: Ctx, x: number, y: number, nord: boolean, toit: string, graine: number): void {
+  const m = materiauToit(toit);
+  const pan = m.texture === 'ardoise' ? ardoises : tuiles;
+  c.save(); c.translate(x, y);
+  const s = nord ? -1 : 1;
+  const q = (...p: [number, number][]): Vec[] => { const r = v(...p).map((a) => ({ x: a.x, y: a.y * s })); return nord ? r.reverse() : r; };
+  const entier = q([0, -0.95], [0.62, -0.35], [0.62, 0.5], [-0.62, 0.5], [-0.62, -0.35]);
+  ombreVolume(c, entier, 0.75, env);
+  const face = q([-0.48, 0.42], [0.48, 0.42], [0.48, 0.78], [-0.48, 0.78]);
+  planches(c, face, { angle: 0, teinte: PALETTE.boisClair, largeur: 0.18, longueur: 2, graine });
+  contourEncre(c, face, { ep: TRAIT.moyen, graine });
+  const vitre = q([-0.27, 0.54], [0.27, 0.54], [0.27, 0.71], [-0.27, 0.71]);
+  polygoneEncre(c, vitre, PALETTE.vitreEclairee, { ep: TRAIT.moyen, graine: graine + 1 });
+  ligneEncre(c, { x: 0, y: 0.54 * s }, { x: 0, y: 0.71 * s }, { ep: TRAIT.fin, graine });
+  for (const [p, a] of [[q([0, -0.95], [0, 0.5], [-0.62, 0.5], [-0.62, -0.35]), Math.PI], [q([0, -0.95], [0.62, -0.35], [0.62, 0.5], [0, 0.5]), 0]] as const) {
+    pan(c, p, { angle: a, teinte: m.teinte, graine: graine + Math.round(a), rang: 0.17, largeur: 0.16, usure: m.usure });
+    eclairerPan(c, p, a, 0.5);
+    contourEncre(c, p, { ep: TRAIT.moyen, graine: graine + 2 });
+  }
+  const faite = rectangle(0, -0.2 * s, 0.13, 1.45);
+  planches(c, faite, { angle: Math.PI / 2, teinte: m.texture === 'ardoise' ? PALETTE.pierreClaire : m.teinteClaire, largeur: 0.14, longueur: 0.3, graine });
+  biseau(c, faite, 0.04, 0.9); contourEncre(c, faite, { ep: TRAIT.fin, graine });
+  c.restore();
+}
 
-  // ── Ce qui dit, toit fermé, qu'elle a des étages ──
-  const ombre = (c: Ctx): void => {
-    const d = Math.hypot(env.ombre.dx, env.ombre.dy) || 1;
-    const long = 0.55 + 0.95 * dessus;
-    const [dx, dy] = [(env.ombre.dx / d) * long, (env.ombre.dy / d) * long];
-    const t = document.createElement('canvas'); t.width = c.canvas.width; t.height = c.canvas.height;
-    const k = t.getContext('2d')!; k.setTransform(c.getTransform()); k.fillStyle = '#1a1030';
-    for (let i = 0; i <= 40; i++) { k.save(); k.translate((dx * i) / 40, (dy * i) / 40); k.beginPath(); chemin(k, toit); k.fill(); k.restore(); }
-    k.globalCompositeOperation = 'destination-out'; k.beginPath(); chemin(k, toit); k.fill();
-    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 0.42; c.drawImage(t, 0, 0); c.restore();
-  };
-  const lucarne = (c: Ctx, x: number, y: number, nord: boolean): void => {
-    c.save(); c.translate(x + plan.x, y + plan.y); if (nord) c.scale(1, -1);
-    c.fillStyle = '#1a103050'; c.beginPath(); c.rect(-0.35, -0.5, 1.15, 1.25); c.fill();
-    c.strokeStyle = ENCRE; c.lineWidth = 0.06;
-    const [t1, t2] = type === 'tour_octogonale' ? ['#6f86a3', '#4f6582'] : ['#d5683f', '#a8432a'];
-    c.fillStyle = t1; c.beginPath(); chemin(c, [{ x: 0, y: -0.75 }, { x: 0, y: 0.5 }, { x: -0.5, y: 0.5 }, { x: -0.5, y: -0.25 }]); c.fill(); c.stroke();
-    c.fillStyle = t2; c.beginPath(); chemin(c, [{ x: 0, y: -0.75 }, { x: 0.5, y: -0.25 }, { x: 0.5, y: 0.5 }, { x: 0, y: 0.5 }]); c.fill(); c.stroke();
-    c.fillStyle = '#ead9b0'; c.beginPath(); c.rect(-0.42, 0.5, 0.84, 0.28); c.fill(); c.stroke();
-    c.fillStyle = '#ffd873'; c.beginPath(); c.rect(-0.24, 0.55, 0.48, 0.18); c.fill(); c.lineWidth = 0.035; c.stroke();
-    c.restore();
-  };
-  /** Le mur du bas de l'image, vu sous le toit : une bande par étage. */
-  const facade = (c: Ctx, bord = toit, bandes = dessus + 1, retrait = 0.35): void => {
-    const H = HAUTEUR * bandes;
-    const n = bord.length;
-    const [gauche, droite] = [Math.min(...bord.map((v) => v.x)), Math.max(...bord.map((v) => v.x))];
-    for (let i = 0; i < n; i++) {
-      let [p, q] = [bord[i]!, bord[(i + 1) % n]!];
-      if (p.x > q.x) [p, q] = [q, p];
-      if (q.x - p.x < 0.4) continue;
-      const milieu = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 + 0.05 };
-      let d = false; for (let u = 0, j = n - 1; u < n; j = u++) if (bord[u]!.y > milieu.y !== bord[j]!.y > milieu.y && milieu.x < ((bord[j]!.x - bord[u]!.x) * (milieu.y - bord[u]!.y)) / (bord[j]!.y - bord[u]!.y) + bord[u]!.x) d = !d;
-      if (d) continue;
-      const [a, z] = [{ x: p.x + (Math.abs(p.x - gauche) < 0.01 ? retrait : 0), y: p.y }, { x: q.x - (Math.abs(q.x - droite) < 0.01 ? retrait : 0), y: q.y }];
-      const pan = [a, z, { x: z.x, y: z.y + H }, { x: a.x, y: a.y + H }];
-      c.fillStyle = '#1a103055'; c.beginPath(); chemin(c, pan.map((v) => ({ x: v.x + 0.35, y: v.y + 0.25 }))); c.fill();
-      for (let e = 0; e < bandes; e++) {
-        const [y0, y1] = [(H * e) / bandes, (H * (e + 1)) / bandes];
-        c.fillStyle = e === bandes - 1 ? '#b9ad98' : '#ead9b0'; c.strokeStyle = ENCRE; c.lineWidth = 0.05;
-        c.beginPath(); chemin(c, [{ x: a.x, y: a.y + y0 }, { x: z.x, y: z.y + y0 }, { x: z.x, y: z.y + y1 }, { x: a.x, y: a.y + y1 }]); c.fill(); c.stroke();
-        const nb = Math.max(1, Math.floor((z.x - a.x) / 1.5));
-        for (let w = 0; w < nb; w++) {
-          const k = (w + 0.5) / nb; const [x, y] = [a.x + (z.x - a.x) * k, a.y + (z.y - a.y) * k + y0];
-          if (e < bandes - 1) { c.strokeStyle = '#6b4327'; c.lineWidth = 0.09; c.beginPath(); c.moveTo(x - 0.55, y + 0.04); c.lineTo(x - 0.55, y + (y1 - y0) - 0.04); c.stroke(); }
-          c.fillStyle = '#ffd873'; c.strokeStyle = ENCRE; c.lineWidth = 0.045; c.beginPath(); c.rect(x - 0.2, y + 0.2, 0.4, 0.42); c.fill(); c.stroke(); c.beginPath(); c.moveTo(x, y + 0.2); c.lineTo(x, y + 0.62); c.stroke();
-        }
-      }
+/** Le balcon : plancher, poteaux qui le portent, balustrade sur les côtés libres. */
+const BALCON = { x0: 4.15, y0: 4.6, x1: 8.9, y1: 6.9 };
+function balustrade(c: Ctx, a: Vec, b: Vec, graine: number): void {
+  const [L, angle] = [Math.hypot(b.x - a.x, b.y - a.y), Math.atan2(b.y - a.y, b.x - a.x)];
+  c.save(); c.translate((a.x + b.x) / 2, (a.y + b.y) / 2); c.rotate(angle);
+  const r = rectangle(0, 0, L, 0.13);
+  ombreVolume(c, rectangle(0, 0, L, 0.1), 0.7, env);
+  for (let x = -L / 2 + 0.24; x < L / 2 - 0.1; x += 0.24) { const f = rectangle(x, 0, 0.085, 0.24); planches(c, f, { angle: Math.PI / 2, teinte: PALETTE.bois, largeur: 0.1, longueur: 1, graine: graine + Math.round(x * 9) }); contourEncre(c, f, { ep: TRAIT.detail, graine }); }
+  planches(c, r, { angle: 0, teinte: PALETTE.boisClair, largeur: 0.15, longueur: 3, graine });
+  biseau(c, r, 0.04, 0.9); contourEncre(c, r, { ep: TRAIT.moyen, graine });
+  c.restore();
+}
+function balcon(c: Ctx, o: Vec): void {
+  const { x0, y0, x1, y1 } = BALCON;
+  const sol = v([x0, y0], [x1, y0], [x1, y1], [x0, y1]).map((p) => ({ x: p.x + o.x, y: p.y + o.y }));
+  ombreVolume(c, sol, 2.4, env);
+  dessinerSol(c, { id: 'balcon', contour: sol, sol: 'bois', mur: '' } as Piece, sol, 77, env);
+  contourEncre(c, sol, { ep: TRAIT.moyen, graine: 5 });
+  const [e, f] = [{ x: sol[1]!.x, y: sol[1]!.y }, sol[2]!];
+  balustrade(c, e, f, 11); balustrade(c, f, sol[3]!, 21);
+  for (const p of [e, f, sol[3]!, { x: (f.x + sol[3]!.x) / 2, y: f.y }]) dessinerPoteau(c, p, 0, 0.3, PALETTE.bois, Math.round(p.x * 7 + p.y));
+}
+/** Vu d'en bas : on passe dessous, à l'ombre, entre les poteaux. */
+function sousBalcon(c: Ctx, o: Vec): void {
+  const { x0, y0, x1, y1 } = BALCON;
+  const z = v([x0, y0], [x1, y0], [x1, y1], [x0, y1]).map((p) => ({ x: p.x + o.x, y: p.y + o.y }));
+  c.save(); c.globalAlpha = 0.5; c.fillStyle = PALETTE.ombre; c.filter = 'blur(3px)'; c.beginPath(); chemin(c, z.map((p) => ({ x: p.x + 0.15, y: p.y + 0.2 }))); c.fill(); c.restore();
+  contourEncre(c, z, { ep: TRAIT.fin, graine: 5, });
+  for (const p of [z[1]!, z[2]!, z[3]!, { x: (z[2]!.x + z[3]!.x) / 2, y: z[2]!.y }]) dessinerPoteau(c, p, 0, 0.3, PALETTE.bois, Math.round(p.x * 7 + p.y));
+  scene(c, [creerPersonnage({ graine: 31, role: 'berger' }, { x: o.x + 6.4, y: o.y + 5.8, angle: 0.4, pose: 'attendre' }, 'meuble')], z);
+}
+
+interface Niveau { pieces: Piece[]; ouvertures: Ouverture[]; meubles: Pose[]; gens?: [number, number, number, 'tisserande' | 'boulanger'][]; grenier?: true; cave?: true }
+const fen = (id: string, pieceId: string, cote: number, position: number): Ouverture => ({ id, type: 'fenetre', pieceId, cote, position, largeur: 0.9, style: 'fenetre_croisillons' });
+const porte = (id: string, pieceId: string, cote: number, position: number): Ouverture => ({ id, type: 'porte', pieceId, cote, position, largeur: 0.9, style: 'porte_planches' });
+/** L'échelle garde sa place d'un étage à l'autre ; chaque escalier a la sienne. */
+const ECHELLE = { x: 4.75, y: 1.15 };
+const VOLEES: Record<number, [x: number, y: number, angle: number]> = { [-1]: [3.2, 3.85, 0], 0: [4.05, 0.85, 0], 1: [1.5, 3.85, Math.PI] };
+
+export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
+  const artisan = type === 'maison_artisan';
+  const tour = type === 'tour_octogonale';
+  const o = { x: plan.x, y: plan.y };
+  const contour = contourDe(plan);
+  const b = boite(contour);
+  const egout = decaler(contour, 0.5);
+  const { coins: _c, murs: _m, salles: _s, souvenirs: _v, dalles: _d, ...nu } = plan;
+  const base = PLANS.find((p) => p.id === type)!;
+  const [salle, chambre, atelier] = [v([0, 0], [5.5, 0], [5.5, 4.5], [0, 4.5]), v([5.5, 0], [8, 0], [9, 1], [9, 4.5], [5.5, 4.5]), v([0, 4.5], [4, 4.5], [4, 7], [3, 8], [1, 8], [0, 7])];
+  const haut = g.taille === 'sans' ? [] : [[0, salle], [1, chambre], ...(g.taille === 'grand' ? [[2, atelier] as const] : [])] as const;
+  const pieces = (sol: string, mur: string): Piece[] => haut.map(([i, q]) => ({ id: `p${i}`, contour: q as Vec[], sol, mur }));
+  const grand = g.taille === 'grand';
+  const passages = [porte('a', 'p1', 4, 0.3), ...(grand ? [porte('b', 'p2', 0, 0.72)] : [])];
+  const niveaux = new Map<number, Niveau>();
+  const bas = (): Niveau => ({ pieces: plan.pieces.map(({ id, contour: q, sol, mur }) => ({ id, contour: q, sol, mur })), ouvertures: plan.ouvertures, meubles: base.meubles.map((m): Pose => [m.type, m.x, m.y, m.angle, { modele: m.modele, ...(m.l && { l: m.l }), ...(m.h && { h: m.h }) }]) });
+  niveaux.set(0, bas());
+  if (artisan && haut.length) {
+    niveaux.set(1, {
+      pieces: pieces(g.sol, g.mur), ouvertures: [...passages, fen('f1', 'p0', 0, 0.17), fen('f2', 'p0', 0, 0.6), fen('f3', 'p0', 3, 0.4), fen('f4', 'p1', 2, 0.4), fen('f5', 'p1', 0, 0.5), porte('balcon', 'p1', 3, 0.5)],
+      meubles: [['lit_bois', 1.1, 1.4, HAUT], ['tapis', 2.7, 2.2, 0], ['coffre', 0.55, 3.1, GAUCHE], ['lit_planches', 6.3, 1.25, HAUT], ['lit_planches', 7.6, 1.25, HAUT], ['tapis', 7.1, 2.9, 0, { modele: 1 }], ...(grand ? [['table_bois', 2, 6, 0], ['chaise', 2, 6.75, BAS], ['etagere', 0.45, 5.9, GAUCHE]] as Pose[] : [])], gens: [[2.9, 2.2, 1.1, 'tisserande']],
+    });
+    niveaux.set(2, { grenier: true, pieces: pieces('bois', 'bois'), ouvertures: passages, meubles: [['sacs_grain', 0.9, 0.9, 0], ['sacs_grain', 1.9, 0.9, 0.2], ['sacs_grain', 1, 1.8, 0.1], ['sechoir_herbes', 2.9, 2.3, 0], ['paillasse', 6.3, 1.4, 0], ['paillasse', 7.5, 1.5, 0], ['coffre', 7, 3.9, BAS], ['panier', 8.3, 2.7, 0]] });
+  }
+  if (tour) niveaux.set(1, { pieces: plan.pieces.map(({ id, contour: q }) => ({ id, contour: q, sol: 'bois', mur: 'pierre' })), ouvertures: plan.ouvertures.filter((x) => x.type === 'fenetre'), meubles: [['lit_bois', 1.5, 2.5, HAUT], ['tapis', 2.9, 3.4, 0, { l: 1.6, h: 1.1 }], ['coffre', 2.6, 4.55, BAS]] });
+  if (artisan) niveaux.set(-1, {
+    cave: true,
+    pieces: [{ id: 'c0', contour: salle, sol: 'pierre', mur: 'pierre' }, { id: 'c1', contour: chambre, sol: 'pierre', mur: 'pierre' }, { id: 'c2', contour: atelier, sol: 'terre_battue', mur: 'pierre' }, { id: 'c3', contour: v([4, 4.5], [9, 4.5], [9, 9.5], [4, 9.5]), sol: 'terre_battue', mur: 'pierre' }, { id: 'c4', contour: v([4, 9.5], [9, 9.5], [9, 14], [4, 14]), sol: 'terre_battue', mur: 'pierre' }].map((p) => (p.id === 'c2' ? { ...p, contour: v([0, 4.5], [4, 4.5], [4, 8], [0, 8]) } : p)),
+    ouvertures: [porte('a', 'c1', 4, 0.3), porte('b', 'c2', 0, 0.3), porte('c', 'c3', 0, 0.75), porte('d', 'c4', 0, 0.5)],
+    meubles: [['tonneau', 0.8, 0.8, 0], ['tonneau', 1.6, 0.8, 0, { modele: 1 }], ['tonneau', 2.4, 0.8, 0], ['casier_vin', 0.55, 2.4, GAUCHE], ['caisse', 6.3, 0.8, 0], ['caisse', 7.1, 0.8, 0], ['lanterne', 3, 2.2, 0], ['tonneau', 0.8, 5.4, 0], ['tonneau', 0.8, 6.3, 0], ['lanterne', 2.4, 6.4, 0], ['sacs_grain', 4.9, 8.7, 0], ['sacs_grain', 5.9, 8.7, 0.2], ['lanterne', 6.5, 6.6, 0], ['caisse', 8.3, 8.6, 0], ['jarre', 4.7, 13.3, 0], ['jarre', 5.3, 13.3, 0], ['lanterne', 6.5, 11.6, 0], ['coffre', 8.5, 12, -GAUCHE]], gens: [[2.6, 1.9, -1.3, 'boulanger']],
+  });
+
+  const monter = (c: Ctx, n: number): void => {
+    const [dessus, dessous] = [niveaux.has(n + 1), niveaux.has(n - 1)];
+    const e = artisan ? ECHELLE : { x: 3.9, y: 2.1 };
+    if (!artisan || g.monte === 'echelle') {
+      if (dessous) dessinerPuitsMine(c as never, o.x + e.x, o.y + e.y, { graine: 3 });
+      else if (dessus) dessinerPiedEchelle(c as never, o.x + e.x, o.y + e.y, { graine: 3 });
+      return;
     }
+    if (dessous) { const q = VOLEES[n - 1]!; escalier(c, o.x + q[0], o.y + q[1], q[2], true); }
+    if (dessus) { const q = VOLEES[n]!; escalier(c, o.x + q[0], o.y + q[1], q[2], false); }
   };
-  const signe = (...quoi: ((c: Ctx) => void)[]): Image => image(b, 3.4, (c) => quoi.forEach((q) => q(c)));
-  const lucarnes = (c: Ctx): void => f.lucarnes.forEach(([x, y]) => lucarne(c, x, y, y < 1));
-  maison.signes = { lucarnes: signe(ombre, lucarnes), ombre: signe(ombre), facade: signe((c) => facade(c)), pastille: signe() };
-  return maison;
+  const maison = (n: Niveau, toit: number, graine: number, avecMeubles = true): [ObjetScene[], Vec[]] => {
+    const p = { ...nu, graine: plan.graine + graine, pieces: n.pieces, ouvertures: n.ouvertures } as PlanMaison;
+    const meubles: Record<string, ObjetScene[]> = {};
+    if (avecMeubles) n.meubles.forEach(([t, x, y, a, q], i) => { const d = n.pieces.find((z) => dansContour(z.contour, x, y)); if (d) (meubles[d.id] ??= []).push(...creerMeuble(t, x, y, a, { modele: 0, graine: i * 7 + 3, ...q })); });
+    return [[...creerMaison(p, { opaciteToit: toit, piecesEclairees: n.pieces.map((q) => q.id), meubles }), ...(avecMeubles ? (n.gens ?? []).map(([x, y, angle, role], i) => creerPersonnage({ graine: 12 + i * 9, role }, { x: x + o.x, y: y + o.y, angle, pose: 'attendre' }, 'meuble')) : [])], contourDe(p)];
+  };
+  const toitEntier = (c: Ctx): void => scene(c, creerMaison(plan, { opaciteToit: 1 }), egout);
+  const petit = artisan && g.taille === 'petit';
+  const avecBalcon = artisan && g.taille !== 'sans';
+  const vues = new Map<number, Image>();
+  for (const [n, niveau] of niveaux) {
+    const cadre = niveau.cave ? { ...b, y1: o.y + 14 } : b;
+    vues.set(n, image(cadre, MARGE, (c) => {
+      const [objets, tour2] = maison(niveau, 0, n * 31);
+      // Plus bas que l'étage regardé : le toit de la partie plus basse, et le balcon.
+      if (n > 0) { if (petit) toitEntier(c); if (avecBalcon) balcon(c, o); ombreVolume(c, tour2, n > 1 ? 2.6 : 1.3, env); }
+      if (niveau.cave) { const terre = decaler(tour2, 0.5); ombreContact(c, terre, 0.3, 0.8); polygoneEncre(c, terre, '#3d2a1c', { ep: TRAIT.fort, graine: 8 }); ombreInterne(c, terre, 0.4, 0.8); }
+      const bord = decaler(tour2, 0.16);
+      scene(c, objets, bord);
+      if (niveau.grenier) {
+        c.save(); c.beginPath(); chemin(c, bord); c.clip();
+        // La pente du toit : on ne tient debout qu'au milieu. Les chevrons portent le toit que l'on a ôté.
+        ombreInterne(c, tour2, 1.15, 0.75);
+        const z = boite(tour2);
+        for (let x = z.x0 + 0.75, i = 0; x < z.x1; x += 1.3, i++) for (const y of [z.y0 + 0.45, o.y + 4.5 - 0.45]) { const s = rectangle(x, y, 0.16, 0.95); ombreContact(c, s, 0.06, 0.4); planches(c, s, { angle: Math.PI / 2, teinte: PALETTE.bois, largeur: 0.2, longueur: 3, graine: i }); biseau(c, s, 0.04, 0.8); contourEncre(c, s, { ep: TRAIT.fin, graine: i }); }
+        c.restore();
+      }
+      if (niveau.cave) { c.save(); c.beginPath(); chemin(c, bord); c.clip(); c.globalAlpha = 0.22; c.fillStyle = '#0d0814'; c.fillRect(b.x0 - 2, b.y0 - 2, 20, 20); c.restore(); }
+      monter(c, n);
+      if (n === 0 && avecBalcon) sousBalcon(c, o);
+    }));
+  }
+  const ferme = image(b, MARGE, (c) => {
+    if (avecBalcon) balcon(c, o);
+    if (petit || avecBalcon) toitEntier(c);
+    if (petit) {
+      const n = niveaux.get(1)!;
+      const [objets, t] = maison(n, 1, 0, false);
+      const bord = decaler(t, 0.5);
+      // L'ombre de l'étage sur le toit d'à côté, plus bas.
+      c.save(); c.beginPath(); chemin(c, egout); c.clip(); ombreVolume(c, bord, 1.6, env); c.restore();
+      scene(c, objets, bord);
+    }
+    if (avecBalcon) { lucarne(c, o.x + 5.1, o.y + 3.55, false, plan.toit, 3); lucarne(c, o.x + 7.2, o.y + 3.55, false, plan.toit, 8); lucarne(c, o.x + 4.6, o.y + 0.95, true, plan.toit, 12); }
+    if (tour) lucarne(c, o.x + 2.6, o.y + 4.15, false, plan.toit, 5);
+  });
+  return { id: plan.id, type, centre: { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }, vues, ferme, toit: image(b, MARGE, toitEntier) };
 }
