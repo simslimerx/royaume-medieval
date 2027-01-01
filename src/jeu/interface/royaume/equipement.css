@@ -57,9 +57,11 @@
 
 /* Les cases étroites : petit téléphone, ou téléphone couché, sur deux colonnes. */
 @media (max-width: 345px), (orientation: landscape) and (min-width: 640px) and (max-width: 899px) {
-  :is(.places-porte, .choix-porte, .equipement-r .cases-std) > .case-std { gap: 4px; padding-inline: 3px 2px; }
-  :is(.places-porte, .choix-porte, .equipement-r .cases-std) > .case-std > :is(canvas, .icone) { width: 23px; height: 23px; }
+  :is(.places-porte, .choix-porte, .equipement-r .cases-std, .outils-std .cases-std) > .case-std { gap: 4px; padding-inline: 3px 2px; }
+  :is(.places-porte, .choix-porte, .equipement-r .cases-std, .outils-std .cases-std) > .case-std > :is(canvas, .icone) { width: 23px; height: 23px; }
   :is(.places-porte, .choix-porte) > .case-std b { font-size: 12px; letter-spacing: -0.03em; }
+  .royaume .outils-std .cases-std > .case-std { gap: 4px; padding-inline: 3px 2px; }
+  .royaume .outils-std .cases-std > .case-std b { font-size: 12px; letter-spacing: -0.03em; }
   :is(.places-porte, .choix-porte) > .case-std em { font-size: 10.5px; letter-spacing: -0.025em; }
   .choix-porte > .case-std > canvas { width: 21px; height: 21px; }
   .choix-porte > .case-std b { font-size: 11.5px; letter-spacing: -0.04em; }

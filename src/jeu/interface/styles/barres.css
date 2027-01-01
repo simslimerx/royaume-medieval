@@ -341,6 +341,7 @@
 .reglage-accord[hidden] { display: none; }
 .reglage-accord { flex: 1 0 100%; }
 .encadre-gens > .reglage-accord { display: block; }
+.compteur-prix input.long-prix { width: 58px; }
 .ligne-accord { display: flex; align-items: center; gap: 8px; min-height: 32px; margin-top: 4px; }
 .ligne-accord > p { flex: 1; margin: 0; font-size: 12.5px; line-height: 1.25; }
 .ligne-accord > p > b { display: block; font-size: 14px; }

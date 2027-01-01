@@ -183,3 +183,5 @@ Troisième tour : « J'accepte : La page Travaux ; Un employé est parti ; Chang
 - Deuxième tour : « Je garde l'après » pour les neuf écrans revus ; « Je garde l'avant : rien ; Autre chose : rien ». Tout est accepté, donc réuni au chapitre 6.
 
 **Partie à cause des impôts (1er janvier)** : « sa maison se rachète-t-elle aussi à plein prix ? » Réponse : « Elle sera décrépitude et oui ». Construit : plein prix, et toujours en mauvais état (la moitié de son état ; son toit est à refaire une fois reprise). Les états dessinés de toute la maison viendront avec l'idée « maisons qui vieillissent ».
+
+**La ligne « Ne fait rien X % » de la fiche** : retirée avec son accord (premier tour des menus épurés, dont le texte disait : « « Libre 8 % » est déjà à côté de son nom, alors « Ne fait rien » s'en va »). « Libre X % » reste dans la liste. « Carte des zones » ne change pas.

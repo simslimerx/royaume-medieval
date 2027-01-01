@@ -8373,6 +8373,17 @@ async function vendreTerre(vue) {
   await o.attendre(500);
   verifier(/Racheter leur terre Conseillé : .*Chances : \d+ %/.test(await carte()), `le prix conseillé (${await carte()})`);
   await photo('racheter');
+  // Le doigt tenu fait défiler le prix, même si la petite carte ne se redessine pas dessous.
+  const prixDit = () => lire(() => Number(document.querySelector('.carte-famille [data-cle="prix/champ"]').value));
+  const tenuDe = await prixDit();
+  const moinsLa = await page.locator('.carte-famille [data-cle="prix/moins"]').boundingBox();
+  await page.mouse.move(moinsLa.x + moinsLa.width - 12, moinsLa.y + moinsLa.height / 2);
+  await page.mouse.down();
+  await o.attendre(1500);
+  const pendant = await prixDit();
+  await page.mouse.up();
+  await o.attendre(300);
+  verifier(pendant < tenuDe - 200 && Math.abs((await prixDit()) - pendant) <= 100, `le doigt tenu fait défiler le prix (${tenuDe}, ${pendant}, ${await prixDit()})`);
   await taper(o, '.carte-famille [data-cle="prix/moins"]');
   await o.attendre(300);
   await taper(o, '.carte-famille [data-cle="rachat/oui"]');
@@ -8478,7 +8489,7 @@ async function installer(vue) {
   await photo('zone-peinte');
   await t.bouton('Le loyer', '.dictee');
   await o.attendre(500);
-  verifier(/Loyer par an, payé dès que tu seras paysan libre\. Le jeu conseille \d+ pièces/.test(await dictee()), `le loyer conseillé (${await dictee()})`);
+  verifier(/Conseillé : \d+ pièces\. Payé dès paysan libre/.test(await dictee()), `le loyer conseillé (${await dictee()})`);
   const loyer = () => lire(() => window.jeu.session.dictee.terre.prix.valeur);
   const conseille = await loyer();
   await taper(o, '.dictee [data-cle="prix/plus"]');

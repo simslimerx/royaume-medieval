@@ -6,7 +6,22 @@ export interface ReglagePrix { nom: string; valeur: number; min: number; max: nu
 export const pasDuPrix = (n: number): number => (n < 50 ? 1 : n < 200 ? 5 : n < 1000 ? 10 : 50);
 export function creerCompteurPrix(): { element: HTMLElement; montrer(r: ReglagePrix): void } {
   let r: ReglagePrix | null = null;
-  const mettre = (n: number): void => { if (r) r.regler(Math.max(r.min, Math.min(r.max, Math.round(n)))); };
+  // Sous un doigt tenu, une petite carte ne se redessine pas : le compteur avance de lui-même, et `montrer` confirme après.
+  const mettre = (n: number): void => {
+    if (!r) return;
+    const valeur = Math.max(r.min, Math.min(r.max, Math.round(n)));
+    const { regler } = r;
+    r = { ...r, valeur };
+    ecrire();
+    regler(valeur);
+  };
+  const ecrire = (): void => {
+    if (!r) return;
+    champ.value = String(r.valeur);
+    champ.classList.toggle('long-prix', r.valeur > 9999);
+    borner(r);
+  };
+  const borner = (x: ReglagePrix): void => { moins.disabled = x.valeur <= x.min; plus.disabled = x.valeur >= x.max; };
   let attente = 0;
   const arreter = (): void => window.clearTimeout(attente);
   const pas = (sens: 1 | -1, signe: string, dit: string): HTMLButtonElement => {
@@ -32,12 +47,10 @@ export function creerCompteurPrix(): { element: HTMLElement; montrer(r: ReglageP
     element: h('div', 'compteur-prix', moins, champ, plus),
     montrer(x) {
       r = x;
-      if (document.activeElement !== champ || Number(champ.value) > x.max) champ.value = String(x.valeur);
+      if (document.activeElement !== champ || Number(champ.value) > x.max) ecrire(); else borner(x);
       champ.setAttribute('aria-label', x.nom);
       moins.setAttribute('aria-label', `${x.nom} : moins`);
       plus.setAttribute('aria-label', `${x.nom} : plus`);
-      moins.disabled = x.valeur <= x.min;
-      plus.disabled = x.valeur >= x.max;
     },
   };
 }
