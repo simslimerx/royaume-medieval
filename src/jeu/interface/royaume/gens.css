@@ -55,7 +55,7 @@
 .std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .compteur-r button:last-child { margin-right: -15px; padding: 0 15px 0 5px; }
 .std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .compteur-r input { position: relative; width: 44px; margin-inline: -5px; border: 0; background: linear-gradient(90deg, var(--trait) 1px, var(--carte) 1px 33px, var(--trait) 33px) center / 34px 30px no-repeat; font-size: 15px; }
 /* Une somme à quatre chiffres : racheter une terre. */
-.voisins-r .compteur-r.long-r input { width: 66px; background: linear-gradient(90deg, var(--trait) 1px, var(--carte) 1px 55px, var(--trait) 55px) center / 56px 30px no-repeat; }
+.voisins-r .compteur-r.offre-terre input { width: 66px; background: linear-gradient(90deg, var(--trait) 1px, var(--carte) 1px 55px, var(--trait) 55px) center / 56px 30px no-repeat; }
 .offre-std { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 8px; }
 .candidat-std + .candidat-std { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
 .candidat-std > .doux { padding-bottom: 7px; font-size: 12.5px; }

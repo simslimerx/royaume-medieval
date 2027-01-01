@@ -85,7 +85,7 @@ export function creerFamilles(o: Outils): Rubrique {
   };
   /** Ce que l'on offre pour chaque terre ; absent : le prix conseillé. */
   const offres = new Map<string, number>();
-  const long = (e: HTMLElement): HTMLElement => { e.classList.add('long-r'); return e; };
+  const long = (e: HTMLElement): HTMLElement => { e.classList.add('offre-terre'); return e; };
   /** Leur terre est vendue : la racheter, à son prix. */
   function racheter(f: VueFamille): HTMLElement[] {
     const { rachat: r } = f;
