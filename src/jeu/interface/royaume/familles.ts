@@ -1,6 +1,7 @@
+import { ACCORD, creerReglageAccord } from '../reglageAccord';
 import { h } from '../dom';
 import { icone } from '../icones';
-import { type VueFamille, type VueFamilles, type VueLaissee, aPayer, accepterFamille, appelerFamille, cleDeLeurMaison, donnerVivres, gens, lieuDe, lireFamilles, nomDonne, nomDuLieu, maisonsVides, offrirCadeau, pieces, racheterMaison, racheterTerre, refuserAide, refuserFamille, renvoyerFamille, reparerLeurToit } from '../lectures';
+import { type VueFamille, type VueFamilles, type VueLaissee, aPayer, accepterFamille, appelerFamille, chanceDeRachat, chanceDuLoyer, changerLoyer, cleDeLeurMaison, donnerVivres, gens, lieuDe, lireFamilles, nomDonne, nomDuLieu, maisonsVides, offreProposee, offrirCadeau, pieces, racheterMaison, racheterTerre, refuserAide, refuserFamille, renvoyerFamille, reparerLeurToit } from '../lectures';
 import { insecables } from '../mode';
 import type { EtatJeu } from '../../contrat';
 import type { Outils, Rubrique } from './outils';
@@ -58,20 +59,36 @@ export function creerFamilles(o: Outils): Rubrique {
     });
   }
 
+  /** Un compteur et sa jauge par famille et par chose à régler : les mêmes que sur leur petite carte. */
+  const reglages = new Map<string, ReturnType<typeof creerReglageAccord>>();
+  const reglage = (cle: string, r: Parameters<ReturnType<typeof creerReglageAccord>['montrer']>[0], part: number): HTMLElement => {
+    let x = reglages.get(cle);
+    if (!x) reglages.set(cle, (x = creerReglageAccord()));
+    x.montrer(r, [{ nom: ACCORD, part }]);
+    return x.element;
+  };
+
   // ── Qui voudrait venir
+  /** Ce que l'on va leur proposer, à la place de ce qu'ils demandent. */
+  const propositions = new Map<string, { zoneId?: string; prix?: number }>();
   function demande(f: VueFamille): HTMLElement {
     const voir = std.voir(`famille/${f.id}`, `les ${f.nom}`, f.ou);
     const { placer } = o;
     const refus = std.demanderOui({ question: `Refuser les ${f.nom} ?`, sous: f.fondateur ? `${f.fondateur} reste à ton service` : 'Ils reprennent la route aussitôt', sansRetour: true,
       bouton: { texte: 'Refuser', cle: `refuser/${f.id}`, dit: `Refuser les ${f.nom}`, clair: true, faire: () => void o.agir((e) => refuserFamille(e, f.id)) } });
-    const { offre } = f;
-    const prendre = offre && 'prix' in offre ? std.demanderOui({ question: 'Vendre cette terre ?', sous: `Pour ${enPieces(offre.prix)}. Elle ne sera plus à toi`, sansRetour: offre.sorte === 'vendre', bouton: { texte: 'Accepter', cle: `accepter/${f.id}`, dit: `Accepter : ${offre.phrase}`, faire: () => void o.agir((e) => accepterFamille(e, f.id)) } }) : null;
+    const voulu = propositions.get(f.id) ?? {};
+    const offre = f.offre && 'prix' in f.offre ? offreProposee(etat!, f.id, voulu) ?? f.offre : f.offre;
+    const o2 = offre && 'prix' in offre ? offre : null;
+    const regler = (p: { zoneId?: string; prix?: number }): void => { propositions.set(f.id, p); o.peindre(); };
+    const prendre = offre && 'prix' in offre ? std.demanderOui({ question: 'Vendre cette terre ?', sous: `Pour ${enPieces(offre.prix)}. S’ils acceptent, elle ne sera plus à toi`, sansRetour: offre.sorte === 'vendre', bouton: { texte: 'Proposer', cle: `accepter/${f.id}`, dit: `Proposer : ${offre.phrase}`, inactif: !offre.chance, faire: () => void o.agir((e) => accepterFamille(e, f.id, voulu)) } }) : null;
     const encore = f.reste === undefined ? 'en chemin' : `encore ${pluriel(f.reste, 'jour')}`;
     return h('div', 'candidat-std', std.ligne({ dessin: portrait('demande', f), titre: `Les ${f.nom}, ${f.metier.toLowerCase()}`, sous: { court: `${majuscule(f.fortune)}, ${pluriel(f.ames, 'âme')}, ${encore}`, entier: `${majuscule(f.fortune)}, ${pluriel(f.ames, 'âme')}. ${f.phrase}` },
       boutons: [prendre ? (o.peutAgir ? prendre.bouton : null) : placer && o.peutAgir ? std.bouton({ texte: offre ? 'Peindre' : 'Placer', cle: `placer/${f.id}`, dit: offre ? 'Peindre une zone à louer ou à vendre' : `Choisir où vivront les ${f.nom}`, faire: () => placer(f.id) }) : null] }),
       offre ? h('p', 'doux', insecables('raison' in offre ? offre.raison : offre.phrase)) : null,
+      o2 && o.peutAgir ? reglage(`offre/${f.id}`, { nom: o2.sorte === 'louer' ? 'Loyer par an' : 'Prix de vente', valeur: o2.prix, min: 1, max: Math.max(o2.prix, o2.max), regler: (n) => regler({ ...voulu, prix: n }) }, o2.chance) : null,
+      o2 ? h('p', o2.chance ? 'doux' : 'manque-r', insecables(o2.non ?? `Prix conseillé : ${enPieces(o2.conseille)}. S’ils refusent, ils s’en vont`)) : null,
       f.fondateur ? h('p', 'doux', insecables(`${f.fondateur} travaille pour toi : tu perds un ouvrier, tu gagnes un voisin.`)) : null,
-      h('div', 'offre-std', o.peutAgir ? refus.bouton : null, voir), ...refus.question, ...(prendre?.question ?? []));
+      h('div', 'offre-std', o.peutAgir ? refus.bouton : null, o2 && o2.zones.length > 1 && o.peutAgir ? std.bouton({ texte: 'Autre zone', cle: `autre-zone/${f.id}`, dit: `Proposer une autre zone aux ${f.nom} : ${o2.zones.length} peuvent leur aller`, clair: true, faire: () => regler({ zoneId: o2.zones[(o2.zones.indexOf(o2.zoneId) + 1) % o2.zones.length]! }) }) : null, voir), ...refus.question, ...(prendre?.question ?? []));
   }
 
   // ── Chacune, et sa fiche
@@ -85,7 +102,6 @@ export function creerFamilles(o: Outils): Rubrique {
   };
   /** Ce que l'on offre pour chaque terre ; absent : le prix conseillé. */
   const offres = new Map<string, number>();
-  const long = (e: HTMLElement): HTMLElement => { e.classList.add('offre-terre'); return e; };
   /** Leur terre est vendue : la racheter, à son prix. */
   function racheter(f: VueFamille): HTMLElement[] {
     const { rachat: r } = f;
@@ -93,10 +109,24 @@ export function creerFamilles(o: Outils): Rubrique {
     if (r.attendre) return [std.ligne({ titre: 'Racheter leur terre', sous: `Ils viennent de refuser : redemande dans ${pluriel(r.attendre, 'jour')}` })];
     const offre = offres.get(f.id) ?? r.conseille;
     const cout = aPayer(offre, r);
-    const { bouton, question } = std.demanderOui({ question: `Offrir ${enPieces(offre)} aux ${f.nom} ?`, cout, sous: 'S’ils acceptent, ils s’en vont', sansRetour: true, empeche: cout > pieces(etat),
+    const { bouton, question } = std.demanderOui({ question: `Offrir ${enPieces(offre)} aux ${f.nom} ?`, cout, sous: `S’ils acceptent, ils restent et te paient ${enPieces(r.loyer)} par an`, sansRetour: true, empeche: cout > pieces(etat),
       bouton: { texte: 'Offrir', cle: `racheter-terre/${f.id}`, dit: `Offrir ${enPieces(offre)} pour racheter leur terre`, clair: true, faire: () => void o.agir((e) => racheterTerre(e, f.id, offre)) } });
     return [std.ligne({ titre: 'Racheter leur terre', sous: `Prix conseillé : ${enPieces(r.conseille)}${r.du ? `. Ils te doivent ${nombre(r.du)} : tu paies ${nombre(cout)}` : ''}`, ...(cout > pieces(etat) && { note: 'Tu n’as pas assez de pièces' }) }),
-      h('div', 'offre-std', long(o.compteur({ cle: `rachat/${f.id}`, nom: 'Ton offre', valeur: offre, min: 1, max: 99999, regler: (n) => { offres.set(f.id, n); o.peindre(); } })), bouton), ...question];
+      reglage(`rachat/${f.id}`, { nom: 'Ton offre', valeur: offre, min: 1, max: Math.max(r.conseille * 2, 100), regler: (n) => { offres.set(f.id, n); o.peindre(); } }, chanceDeRachat(offre, r)),
+      h('div', 'offre-std', bouton), ...question];
+  }
+  /** Le loyer que l'on va leur demander ; absent : celui d'aujourd'hui. */
+  const loyers = new Map<string, number>();
+  function changer(f: VueFamille): HTMLElement[] {
+    const { bail: b } = f;
+    if (!b || !o.peutAgir) return [];
+    const loyer = loyers.get(f.id) ?? b.actuel;
+    const hausse = loyer > b.actuel;
+    const { bouton, question } = std.demanderOui({ question: `Demander ${enPieces(loyer)} par an ?`, sous: `Si les ${f.nom} refusent, ils s’en vont`, sansRetour: hausse,
+      bouton: { texte: 'Demander', cle: `changer-loyer/${f.id}`, dit: `Demander ${enPieces(loyer)} par an aux ${f.nom}`, clair: true, inactif: loyer === b.actuel, faire: () => { if (o.agir((e) => changerLoyer(e, f.id, loyer))) loyers.delete(f.id); } } });
+    return [std.ligne({ titre: 'Changer leur loyer', sous: b.monte ? 'Il a déjà monté cette saison : il ne peut que baisser' : `Aujourd’hui : ${enPieces(b.actuel)} par an. Une seule hausse par saison` }),
+      reglage(`loyer/${f.id}`, { nom: 'Loyer par an', valeur: loyer, min: 1, max: Math.max(b.actuel, b.monte ? b.actuel : b.max), regler: (n) => { loyers.set(f.id, n); o.peindre(); } }, chanceDuLoyer(b, loyer)),
+      h('div', 'offre-std', bouton), ...question];
   }
   function fiche(f: VueFamille): (HTMLElement | null)[] {
     const { compte: c, chantier: t } = f;
@@ -111,8 +141,8 @@ export function creerFamilles(o: Outils): Rubrique {
       qui.faits([
         ['Bourse', `${nombre(Math.round(f.bourse))} pièce${Math.round(f.bourse) > 1 ? 's' : ''}`],
         c ? ['Vivres', c.vivres > 60 ? 'Plus de 60 jours' : pluriel(c.vivres, 'jour'), c.vivres < 8] : null,
-        c?.commun ? ['Au commun', c.commun.repas ? `${c.commun.repas} repas` : 'Aucun repas pris'] : null,
-        c?.commun?.repas ? ['Pris en tout', `Vaut ${pluriel(Math.max(1, c.commun.valeur), 'pièce')}`] : null,
+        c?.commun ? ['Repas pris au commun', !c.commun.repas ? 'Aucun' : c.commun.jours < 1 ? 'Moins d’un jour' : pluriel(Math.round(c.commun.jours), 'jour')] : null,
+        c?.commun ? ['Pris dans tes réserves', c.commun.repas ? `${nombre(Math.max(1, c.commun.valeur))} pièce${c.commun.valeur > 1 ? 's' : ''}` : 'Rien'] : null,
         f.terre ? ['Terre', `${majuscule(prix!.replace(/^Terre /, ''))}${surface ? `, ${surface}` : ''}`] : null,
         f.terre && !/achet/.test(f.terre) ? ['Loyer', loyer(f)] : c?.du ? ['Te doivent', `Encore ${nombre(c.du)} pièces, sur leur terre`] : null,
         c?.argent.dette ? [c.argent.dette.a === 'toi' ? 'Prêt' : 'Dette', c.argent.dette.a === 'toi' ? `Te doivent ${nombre(c.argent.dette.du)} pièces` : `${nombre(c.argent.dette.du)} pièces au marchand`, true] : null,
@@ -125,7 +155,7 @@ export function creerFamilles(o: Outils): Rubrique {
         renvoi?.bouton ?? null,
         std.voir(`famille/${f.id}`, `les ${f.nom}`, f.ou)),
       c && o.peutAgir ? h('p', 'doux mot-std', insecables(sansPoint(c.cadeau.refus?.replace(/^Il te faut/, 'Pour leur offrir quelque chose, il te faut') ?? `Un cadeau à leur goût : ${c.cadeau.quoi}`))) : null,
-      ...racheter(f),
+      ...racheter(f), ...changer(f),
       renvoi?.question.length ? h('div', 'sous-gestes', ...renvoi.question) : null,
     ];
   }

@@ -253,7 +253,7 @@ describe('une famille', () => {
     const c = ouvrir(e, 'famille', premiere(e).id);
     c.toucher('infos');
     expect(c.texte()).toMatch(/Famille \d+ Leur bonheur 80 Leur argent \d+ Leurs goûts/);
-    expect(c.cles()).toEqual(['pli/famille', 'pli/bonheur', 'pli/argent', 'pli/gouts', 'offrir', 'renvoyer']);
+    expect(c.cles()).toEqual(['pli/famille', 'pli/bonheur', 'pli/argent', 'pli/gouts', 'offrir', 'changer-loyer', 'renvoyer']);
     c.toucher('pli/famille');
     expect(c.texte()).toMatch(/Famille \d+ \S+, \d+ ans/);
     c.toucher('pli/bonheur');

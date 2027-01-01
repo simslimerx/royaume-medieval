@@ -341,7 +341,12 @@ export const installerFamille = sure('installerFamille', S.installerFamille, REF
 export const accepterFamille = sure('accepterFamille', S.accepterFamille, REFUS);
 export const racheterTerre = sure('racheterTerre', S.racheterTerre, REFUS);
 export const essayerZone = sure('essayerZone', S.essayerZone, null as unknown as ReturnType<typeof S.essayerZone>);
-export const conseilPrix = sure('conseilPrix', S.conseilPrix, { conseille: 1, auPlus: 1 });
+export const conseilPrix = sure('conseilPrix', S.conseilPrix, { conseille: 1, auPlus: 1, plafond: 1 });
+export const changerLoyer = sure('changerLoyer', S.changerLoyer, REFUS);
+export const offreProposee = sure('offreProposee', S.offreProposee, null);
+export const chancesTemoins = sure('chancesTemoins', S.chancesTemoins, { modeste: 0, aisee: 0 });
+export const chanceDeRachat = sure('chanceDeRachat', S.chanceDeRachat, 0);
+export const chanceDuLoyer = sure('chanceDuLoyer', S.chanceDuLoyer, 0);
 export const accueilDe = sure('accueilDe', S.accueilDe, { raison: '' });
 export { aPayer } from '../../simulation';
 export type { OffreDeZone, VueRachat } from '../../simulation';

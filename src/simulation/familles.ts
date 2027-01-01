@@ -35,7 +35,7 @@ import { JOURS_VERSEMENT } from './donnees/impots';
 import { direDernier, enGrace, lieuxCommunsDe, tauxPour, tauxVoulus } from './familles-compte';
 import { enPanne } from './communs';
 import { type VueCompte, type VueLaissee, aReprendre, alertesVillage, lireCompte, lireLaissees, reprendre, tenirVillage } from './village';
-import { type OffreDeZone, type VueRachat, empieteSurUneZone, lireOffre, lireRachat, uneZonePour } from './louer-vendre';
+import { type OffreDeZone, type VueLoyer, type VueRachat, empieteSurUneZone, lireOffre, lireRachat, uneZonePour, vueLoyer } from './louer-vendre';
 import { ouFaireLesCourses } from './familles-marche';
 import { PAR_MINUTE, ageDe, etapeDeLeurMaison, gensDesFamilles, longueurDe, surLeTrajet } from './familles-vie';
 import { aUnePorte, batiDe, coutCase, pointCase } from './grille';
@@ -508,10 +508,14 @@ export const refuserFamille = (recu: EtatJeu, id: string): ResultatTache =>
   commander(recu, (m) => {
     const f = trouver(m, id);
     if (!f || (f.etape !== 'attend' && f.etape !== 'arrive')) return { raison: PARTIS };
-    if (f.fondateur) { renoncer(m, f); return { avis: `${f.membres[0]!.nom} reste à ton service.` }; }
-    changer(m, repartir(m, f.etape === 'arrive' ? enCours(m, f) : f));
-    return { avis: `Les ${f.nom} reprennent la route, sans rancune.` };
+    return refuser(m, f);
   });
+/** Ils s'en retournent ; un ouvrier reste à ton service. `pourquoi` : c'est eux qui n'ont pas voulu. */
+export function refuser(m: Monde, f: Famille, pourquoi?: string): { avis: string } {
+  if (f.fondateur) { renoncer(m, f); return { avis: pourquoi ? `${f.membres[0]!.nom} reste à ton service : ${pourquoi}.` : `${f.membres[0]!.nom} reste à ton service.` }; }
+  changer(m, repartir(m, f.etape === 'arrive' ? enCours(m, f) : f));
+  return { avis: pourquoi ? `Les ${f.nom} reprennent la route : ${pourquoi} pour eux.` : `Les ${f.nom} reprennent la route, sans rancune.` };
+}
 /** Encore en marche vers toi : on fait comme s'ils s'arrêtaient là où ils sont. */
 function enCours(m: Monde, f: Famille): Famille {
   let d = (m.sim.pas - f.trajet!.depuis) * PAR_MINUTE;
@@ -789,6 +793,8 @@ export interface VueFamille {
   offre?: OffreDeZone | { raison: string };
   /** Sa terre vendue peut se racheter. */
   rachat?: VueRachat;
+  /** Elle te loue sa terre ou sa maison : de quoi changer son loyer. */
+  bail?: VueLoyer;
 }
 export interface VueFamilles {
   /** Les maisons laissées, à racheter. */
@@ -843,7 +849,7 @@ const voir = (m: Monde, f: Famille): VueFamille => {
     ...(t && { terre: t.facon === 'maison' ? (t.vendue ? `Maison achetée${t.prix ? ` ${t.prix} pièces` : ''}` : 'Dans une maison à toi') : `${t.facon === 'loue' ? 'Terre louée' : `Terre achetée${t.prix ? ` ${t.prix} pièces` : ''}`}, ${surfaceDe(m.etat, f)} m²` }),
     ...(etape && c!.fait < c!.maison && { chantier: { numero: etape.rang + 1, nom: ETAPES_CHANTIER[etape.rang]!.nom, part: Math.min(1, c!.fait / c!.maison), jours } }),
     ...(t?.parcelle && { parcelle: t.parcelle }), ...((f.maison ?? t?.maisonId) !== undefined && { maisonId: t?.maisonId ?? f.maison!.id }), ...(compte && { compte }),
-    ...((o) => o && { offre: o })(lireOffre(m.etat, f)), ...((r) => r && { rachat: r })(lireRachat(m.etat, f)),
+    ...((o) => o && { offre: o })(lireOffre(m.etat, f)), ...((r) => r && { rachat: r })(lireRachat(m.etat, f)), ...((l) => l && { bail: l })(vueLoyer(m, f)),
   };
 };
 /** Tout ce que l'écran montre des familles. Null : réglage éteint. */

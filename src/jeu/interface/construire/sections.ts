@@ -66,8 +66,8 @@ export const MAISON: Case = { id: 'maison', nom: 'Maison', section: 'maison', qu
 export const MON_TERRAIN: Case = { id: 'mon-terrain', nom: 'Mon terrain', section: 'zones', quoi: { genre: 'mon-terrain' } };
 export const COMMUN: Case = { id: 'commun', nom: 'Zone commune', section: 'zones', quoi: { genre: 'commun' } };
 export const PERSO: Case = { id: 'perso', nom: 'Zone personnelle', section: 'zones', quoi: { genre: 'perso' } };
-export const LOUER: Case = { id: 'louer', nom: 'À louer', section: 'zones', quoi: { genre: 'a-prendre', zone: 'louer' } };
-export const VENDRE: Case = { id: 'vendre', nom: 'À vendre', section: 'zones', quoi: { genre: 'a-prendre', zone: 'vendre' } };
+export const LOUER: Case = { id: 'louer', nom: 'Zone à louer', section: 'zones', quoi: { genre: 'a-prendre', zone: 'louer' } };
+export const VENDRE: Case = { id: 'vendre', nom: 'Zone à vendre', section: 'zones', quoi: { genre: 'a-prendre', zone: 'vendre' } };
 export const PONT: Case = { id: 'pont', nom: 'Pont', section: 'terrain', quoi: { genre: 'pont' } };
 export const deSorte = (section: IdSection, s: Sorte): Case => ({ id: s.id, nom: s.nom, section, quoi: { genre: 'sorte', sorte: s } });
 

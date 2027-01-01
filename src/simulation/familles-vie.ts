@@ -431,7 +431,7 @@ const ROLES: Readonly<Partial<Record<IdMetier, readonly [homme: Role, femme: Rol
   charpentier: ['charpentier', 'charpentier'], macon: ['macon', 'macon'], meunier: ['meunier', 'meunier'], brasseur: ['tavernier', 'tavernier'], forgeron: ['forgeron', 'forgeron'],
 };
 /** Leur mise suit leur maison, et non la bourse du jour : on ne change pas d'habit à chaque marché. */
-const aisance = (f: Pick<Famille, 'bourse' | 'meubles' | 'compte'>): number => {
+export const aisance = (f: Pick<Famille, 'bourse' | 'meubles' | 'compte'>): number => {
   if (!f.compte) return f.bourse >= 220 ? 3 : f.bourse >= 120 ? 2 : 1;
   const l = (f.meubles ?? []).filter((x) => x.id.includes('/lit-') && x.type !== 'paillasse').length;
   return Math.min(3, 1 + (l >= 2 || (f.compte.achats?.length ?? 0) >= 2 ? 1 : 0) + ((f.compte.achats?.length ?? 0) >= 5 ? 1 : 0));

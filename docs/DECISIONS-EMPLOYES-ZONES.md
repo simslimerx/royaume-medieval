@@ -139,3 +139,13 @@ Ensuite : « tu pourras me proposer une nouvelle actualisation de la maquette av
 - Plusieurs zones libres : la famille choisit, le joueur accepte ou refuse.
 
 **Fait depuis (employés et listes)** : pastille rouge ; page Travaux serrée, sans « Partout », les m² à côté de « Dans sa zone » ; travaux par catégorie (huit, proposées : Bois et forêt, Champs et récoltes, Manger et boire, Bêtes, Ateliers et outils, Bâtir et réparer, Pierre et mine, Ranger et chauffer) ; métier manquant en gris dans sa catégorie, seulement si l'on a l'atelier ; copier remplace ; outils en tuiles ; liste d'un parti dans une barre déroulante (elle s'AJOUTE encore à celle de qui la reçoit : à lui confirmer) ; peindre en bas de l'écran ; carte des zones et bulle « i » serrées ; transit toujours. « Travaille » s'appelle « Lieu de travail ». Dehors (arbres, rochers, buissons, souches, branches, pêche, collets), choisir un travail fait peindre sa zone ; une ancienne liste sans zone continue comme avant.
+## LA JAUGE D'ACCEPTATION, telle que construite (`acceptation.ts`, `louer-vendre.ts`)
+
+Ses mots plus haut font foi. Choisi pour construire, PAS décidé mot à mot par lui :
+- Loyer : 95 % de chances au loyer conseillé (90) et 10 % à 225 pour une famille modeste ; un métier qui gagne plus et une maison aisée repoussent la limite (jusqu'à 541 pour un forgeron aisé). Vente : 90 % au prix conseillé, 10 % à 30 % de plus pour une modeste. Le tiers comptant reste exigé.
+- Le sort est écrit d'avance pour chaque famille et chaque zone : recharger ou changer de quelques pièces ne le rejoue pas.
+- Refus d'une famille qui attend : elle repart ; un ouvrier qui fondait sa famille reste à ton service. Les frais d'une annonce ne sont pas rendus.
+- Changer un loyer : plus bas, toujours accepté ; une seule hausse par saison ; refusé, ils s'en vont tout de suite, et l'estime baisse d'autant plus que le loyer était hors de leur portée (au pire, comme un renvoi).
+- Un loyer accepté ne les fâche pas comme un impôt trop lourd, et ne prend jamais plus de 42 % de ce qu'ils gagnent.
+- Rachat : 0 % sous ce qu'ils ont payé, 90 % environ au prix conseillé ; les pièces vont dans leur bourse, leur maison, leurs meubles et leur jardin deviennent au joueur, et ils louent au loyer conseillé.
+- « Autre zone » : la famille choisit d'abord, le joueur peut lui proposer une autre de ses zones libres.

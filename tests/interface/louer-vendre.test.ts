@@ -79,7 +79,7 @@ describe('peindre, puis le prix', () => {
   it('la liste montre la zone, son prix et ce qui ne va pas ; on la repeint, on la retire', () => {
     const t = peinte('vendre');
     const l = modelesDe(t.s, VENDRE.quoi);
-    expect(l.map((m) => m.nom.replace(/[\d\u00a0]+/g, '#'))).toEqual(['Nouvelle zone', 'À vendre,# m²'.replace(' m²', 'm²').replace(',#', ', #')]);
+    expect(l.map((m) => m.nom.replace(/[\d\u00a0]+/g, '#'))).toEqual(['Nouvelle zone', 'Zone à vendre,# m²'.replace(' m²', 'm²').replace(',#', ', #')]);
     expect(motDe(VENDRE.quoi, l[1])).toBe('Peindre');
     expect(detailDe(t.s, VENDRE.quoi, l[1]!)).toMatchObject({ temps: expect.stringMatching(/^\d+ pièces$/) });
     tracerZone(t.s, 'vendre', zone(t, 'vendre')!.id);
@@ -97,10 +97,16 @@ describe('la réponse, sur leur petite carte', () => {
     c.toucher('choisir-ou');
     expect(t.s.construire.liste?.case?.id).toBe(LOUER.id);
   });
-  it('à louer : Accepter suffit, et la zone dit chez qui elle est', () => {
+  it('à louer : Proposer suffit, et la zone dit chez qui elle est', () => {
     const t = peinte('louer', 80);
     const c = carte(t);
-    expect(c.texte()).toMatch(/Ils veulent louer ta terre \d+ m², 80 pièces par an, dès paysan libre\. Encore \d jours? Refuser Accepter/);
+    expect(c.texte()).toMatch(/Ils veulent louer ta terre \d+ m², loyer par an dès paysan libre\. Conseillé : 90 pièces\. Encore \d jours?\. S’ils refusent, ils s’en vont\. .*Chance qu’ils acceptent \d+ % Refuser Proposer/);
+    const jauge = (): number => Number(/acceptent (\d+) %/.exec(c.texte())![1]);
+    const avant = jauge();
+    for (let i = 0; i < 20; i++) c.toucher('prix/plus');
+    expect(jauge()).toBeLessThan(avant);
+    for (let i = 0; i < 20; i++) c.toucher('prix/moins');
+    expect(jauge()).toBe(avant);
     c.toucher('accepter');
     const [f] = familles(etat(t));
     expect(f).toMatchObject({ etape: 'emmenage', terre: { loyer: 80 } });
@@ -111,7 +117,7 @@ describe('la réponse, sur leur petite carte', () => {
     const t = peinte('vendre');
     const c = carte(t);
     c.toucher('accepter');
-    expect(c.texte()).toMatch(/Vendre cette terre \? Pour .* pièces\. Elle ne sera plus à toi Non Oui/);
+    expect(c.texte()).toMatch(/Vendre cette terre \? Pour .* pièces\. S’ils acceptent, elle ne sera plus à toi Non Oui/);
     expect(familles(etat(t))[0]!.etape).toBe('attend');
     c.toucher('question/oui');
     expect(familles(etat(t))[0]!.terre).toMatchObject({ facon: 'vendue' });
@@ -122,11 +128,22 @@ describe('la réponse, sur leur petite carte', () => {
     d.toucher('infos');
     d.toucher('infos');
     d.toucher('racheter-terre');
-    expect(d.texte()).toMatch(/Racheter leur terre Prix conseillé : .* pièces\..* Plus tard Offrir/);
+    expect(d.texte()).toMatch(/Racheter leur terre Prix conseillé : .* pièces\..* Chance qu’ils acceptent \d+ % Plus tard Offrir/);
     d.toucher('rachat/oui');
     expect(d.texte()).toMatch(/Offrir .* pièces aux .* \?/);
     d.toucher('question/oui');
-    expect(familles(etat(t))[0]!.etape).toBe('repart');
-    expect(zone(t, 'vendre')!.famille).toBeUndefined();
+    expect(familles(etat(t))[0]).toMatchObject({ etape: 'installee', terre: { facon: 'maison' } });
+    expect(zone(t, 'vendre')).toBeUndefined();
+    // Ils louent maintenant : leur loyer se change au même endroit. Monter demande « Oui », baisser non.
+    d.toucher('changer-loyer');
+    expect(d.texte()).toMatch(/Changer leur loyer Aujourd’hui : \d+ pièces? par an/);
+    d.toucher('prix/plus');
+    d.toucher('loyer/oui');
+    expect(d.texte()).toMatch(/Demander \d+ pièces par an \? Si les .* refusent, ils s’en vont Non Oui/);
+    d.toucher('question/non');
+    for (let i = 0; i < 3; i++) d.toucher('prix/moins');
+    const avant = familles(etat(t))[0]!.terre!.loyer!;
+    d.toucher('loyer/oui');
+    expect(familles(etat(t))[0]!.terre!.loyer).toBeLessThan(avant);
   });
 });
