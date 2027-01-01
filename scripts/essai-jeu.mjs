@@ -5470,7 +5470,7 @@ async function gens(vue) {
   await photo('montrer');
   await t.cran('Couper');
   verifier((await lui()).ordres.length === 1, 'l’ordre est à lui');
-  await taper(o, '.dictee button:last-child');
+  await taper(o, '.dictee button:visible >> nth=-1');
   verifier(!(await page.locator('.dictee').isVisible()), '« C’est tout » termine');
 
   // Ses travaux de chaque jour, dans un coin choisi au doigt.
@@ -8026,7 +8026,7 @@ async function entrepots(vue) {
   await photo('le-petit-menu');
   await t.cran('Quantités à garder');
   await page.waitForSelector('.royaume .entrepot-r', { timeout: 20000 });
-  verifier(/Halle Voir Place prise : \d+ sur \d+ À garder Rien de réglé/.test(await texte()), `l’écran de la halle s’ouvre (${await texte()})`);
+  verifier(/Halle Voir Place prise : \d+ sur \d+ Dépôt de transit On y dépose, rien n’y reste Non Oui À garder Rien de réglé/.test(await texte()), `l’écran de la halle s’ouvre (${await texte()})`);
   await photo('rien-de-regle');
   // Garder ce qu'il y a, puis davantage de bûches.
   await bouton('aujourdhui');
@@ -8457,7 +8457,7 @@ async function installer(vue) {
   await photo('zone-peinte');
   await t.bouton('Le loyer', '.dictee');
   await o.attendre(500);
-  verifier(/Loyer par an\. Le jeu conseille \d+ pièces/.test(await dictee()), `le loyer conseillé (${await dictee()})`);
+  verifier(/Loyer par an, payé dès que tu seras paysan libre\. Le jeu conseille \d+ pièces/.test(await dictee()), `le loyer conseillé (${await dictee()})`);
   const loyer = () => lire(() => window.jeu.session.dictee.terre.prix.valeur);
   const conseille = await loyer();
   await taper(o, '.dictee [data-cle="prix/plus"]');
