@@ -5491,7 +5491,7 @@ async function gens(vue) {
   await photo('coin-vide');
   const c = { x: d.x + 20, y: d.y + 20 };
   await o.peindre(c, { x: c.x + 14, y: c.y });
-  verifier(/^\d+ m² peints\. (\d+ chose|Rien)/.test((await page.locator('.dictee span').innerText()).replace(/\s+/g, ' ')), `la zone se mesure (${await page.locator('.dictee').innerText()})`);
+  verifier(/^\d+ m² peints\. (\d+ chose|Rien)/.test((await page.locator('.dictee span[role="status"]').innerText()).replace(/\s+/g, ' ')), `la zone se mesure (${await page.locator('.dictee').innerText()})`);
   await photo('coin');
   await taper(o, '.dictee button:text-is("Choisir cette zone")');
   verifier(/Dans sa zone, \d+\s?m²/.test(await page.locator('.royaume').innerText()), 'la zone est dans la liste');
@@ -11072,7 +11072,7 @@ async function equipement(vue) {
     await surPlace(`place/${g.aubin}/doigt`);
     await surPlace(`mettre/${g.aubin}/bijoux_argent`);
     const siens = await portes(g.aubin);
-    verifier(siens.habit === 'habits_paysan' && siens.doigt === 'bijoux_argent' && /Habit Paysan libre/.test(await page()), `il les porte (${JSON.stringify(siens)})`);
+    verifier(siens.habit === 'habits_paysan' && siens.doigt === 'bijoux_argent' && /Paysan libre/.test(await page()), `il les porte (${JSON.stringify(siens)})`);
     verifier((await portrait(g.aubin)) !== nu, 'son portrait a changé d’habit');
     await tient('la fiche de quelqu’un');
     await o.lire((x) => document.querySelector(`.royaume [data-cle="gens-fiche/${x}"]`).scrollIntoView({ block: 'start' }), g.aubin);

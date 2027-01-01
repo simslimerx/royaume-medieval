@@ -214,7 +214,11 @@ describe('ce qui y mène', () => {
     p.toucher(`mettre/${AUBIN}/habits_chauds`);
     expect(porte(p.etat(), AUBIN)).toEqual([undefined, undefined, 'habits_chauds', undefined, undefined, 'bijoux_argent']);
     expect(porte(p.etat())[2]).toBe('habits_paysan');
+    // Ouvert, il montre déjà l'habit ; refermé, sa fiche le dit. Ainsi rien ne bouge sous le doigt.
+    expect(p.texte(p.classe('faits-std')[0])).not.toContain('Habit');
+    p.toucher(`equipement/${AUBIN}`);
     expect(p.texte(p.classe('faits-std')[0])).toMatch(/Habit Habit chaud$/);
+    p.toucher(`equipement/${AUBIN}`);
     // Le salaire et le renvoi se referment l'un l'autre avec lui.
     p.toucher(`reste/${AUBIN}`);
     p.toucher(`renvoyer/${AUBIN}`);
