@@ -265,7 +265,7 @@ describe('une famille', () => {
     expect(c.texte()).toMatch(/Leurs goûts Caractère .+ Ils aiment L/);
     expect(c.texte()).toMatch(/Il te faut|à leur goût/);
     c.toucher('renvoyer');
-    expect(c.texte()).toMatch(/Renvoyer cette famille \? Ton estime baissera beaucoup Non Oui$/);
+    expect(c.texte()).toMatch(/Renvoyer cette famille \? Ton estime baisse de 9, et ils peuvent abîmer la maison Non Oui$/);
     expect(c.cle('question/oui')!.getAttribute('aria-label')).toMatch(/douze jours/);
     c.toucher('question/non');
     expect(premiere(c.s.partie.etat).compte!.part).toBeUndefined();
