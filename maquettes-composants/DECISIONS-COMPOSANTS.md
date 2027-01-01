@@ -204,3 +204,12 @@ En réunissant dans un dossier d'essai (non envoyé) la fenêtre des ateliers et
 - **« Les deux »** additionne aujourd'hui la valeur de l'ouvrage et celle de son composant (`lesDeux`, `tiroirs/atelier.ts`) : avec des montures, l'or serait compté deux fois dans la question « Oui ».
 
 La page `niveaux/niveaux.html` (refaite par `python3 maquettes-composants/niveaux/assembler.py`) montre ces quatre niveaux et le cercle d'or. **Réponses du créateur (1er janvier)** : tous les choix conseillés ; une par une (19, 20, 22, 24), un seul « Cercle d'or » pour trois bijoux, et un vrai cercle ouvert pour l'or et l'argent. Construit.
+
+## Construit (1er janvier) : ce qui diffère du cahier
+
+- **« Le tout » est réservé aux bijoux à pierre** (`RecetteFour.ensemble`). Le bronze, à qui manquent le cuivre et l'étain, ne propose toujours rien : c'est la règle d'avant.
+- **Oublier une des deux pièces** laisse l'autre se finir pour elle-même, et le bijou attend. Sans cela, la pièce oubliée se serait refaite toute seule.
+- **L'établi occupé**, une pierre à garder peut se tailler à terre : un tailleur de pierre n'attend pas six jours la fin d'une couronne. Une seule des deux voies à la fois.
+- **Les pierres brutes** peuvent être mises de côté pour l'établi ; la taille à terre les laisse alors tranquilles.
+- **La question « Oui »** ne compte plus deux fois la matière d'un composant, pour tous les ateliers.
+- **Couché, à 568 × 320**, la fenêtre de tous les ateliers se serre comme à 320 : des noms passaient sous « Commander ».
