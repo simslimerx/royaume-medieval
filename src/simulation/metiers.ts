@@ -338,8 +338,8 @@ const UTILES: Readonly<Partial<Record<IdMetier, (m: Monde) => boolean>>> = {
   boutiquier: (m) => voisins(m) >= METIERS_VILLAGE.boutiquier.familles,
   banquier: (m) => voisins(m) >= METIERS_VILLAGE.banquier.familles && (m.sim.richesse?.rang ?? 1) >= PRETEURS.banquier.rang,
 };
-/** Un chantier ouvert que seul quelqu'un de ce métier peut faire. */
-const attendu = (m: Monde, x: IdMetier): boolean => { const e = vue(m); return m.sim.chantiers.some((c) => { const b = besoinDe(e, c); return b?.metier === x && b.niveau > SANS_METIER.niveau; }); };
+/** Un chantier ouvert que seul quelqu'un de ce métier peut faire. Tout l'ouvrage du vannier se fait aussi sans métier : le moindre panier l'appelle, comme un tonneau le tonnelier. */
+const attendu = (m: Monde, x: IdMetier): boolean => { const e = vue(m); return m.sim.chantiers.some((c) => { const b = besoinDe(e, c); return b?.metier === x && (x === 'vannier' || b.niveau > SANS_METIER.niveau); }); };
 /** Les métiers qui serviraient aujourd'hui, et que personne à la solde du joueur ne sait déjà. Jamais un métier qui attend son ouvrage. */
 export const metiersUtiles = (m: Monde): IdMetier[] => {
   const manque = (x: IdMetier): boolean => METIERS[x].attend === undefined && !m.sim.personnes.some((p) => p.statut === 'solde' && (p.metiers[x] ?? 0) >= 1);

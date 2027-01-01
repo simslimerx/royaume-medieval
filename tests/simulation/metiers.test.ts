@@ -436,8 +436,8 @@ describe('les journaliers', () => {
       expect(TOURS[voie].slice(0, 7)).toEqual(METIERS_JOURNALIERS);
       expect(new Set(venus(accueillantRiche(), 64))).toEqual(new Set(TOURS[voie]));
     });
-    it('un ouvrage qui attend un menuisier ou un brodeur', () => {
-      for (const [metier, type] of [['menuisier', 'table_ronde'], ['brodeur', 'fauteuil_brode']] as const) {
+    it('un ouvrage qui attend l’un des cinq', () => {
+      for (const [metier, type] of [['menuisier', 'table_ronde'], ['brodeur', 'fauteuil_brode'], ['vannier', 'panier'], ['ebeniste', 'commode'], ['doreur', 'baldaquin']] as const) {
         const e = allume(accueillantRiche());
         const d = M.carteDe(e)!.depart;
         const r = Array.from({ length: 400 }, (_, i) => M.poserMeuble(e, { type, point: { x: d.x + 4 + (i % 20), y: d.y + 4 + Math.floor(i / 20) }, angle: 0 })).find((x) => x.ok)!;
