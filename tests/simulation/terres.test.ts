@@ -109,6 +109,10 @@ describe('ce que l’ouvrage prend autour', () => {
     expect(dit(prive)).toMatch(/pas le droit de prendre .*hors de la zone commune/);
     expect(alerte(prive)).toBe(true);
     expect([dit(e), alerte(e)]).toEqual(['', false]);
+    // Tout est commun, et personne n'agit de lui-même, ou il n'a aucun employé : ce n'est pas une affaire de zone.
+    const oisifs = (x: EtatJeu): EtatJeu => avecSim(x, { personnes: x.simulation!.personnes.map((q) => ({ ...q, autonome: false })) });
+    const seul = (x: EtatJeu): EtatJeu => avecSim(x, { personnes: x.simulation!.personnes.filter((q) => q.id === S.ID_JOUEUR) });
+    expect([dit(oisifs(e)), alerte(oisifs(e)), alerte(seul(prive)), alerte(oisifs(prive))]).toEqual(['', false, false, true]);
     // Le joueur s'en charge de lui-même : rien à dire.
     expect(alerte(avecSim(prive, { personnes: prive.simulation!.personnes.map((q) => ({ ...q, autonome: true })) }))).toBe(false);
   });

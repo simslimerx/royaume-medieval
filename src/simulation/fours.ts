@@ -737,9 +737,12 @@ function phraseManque(m: Monde, r: RecetteFour, f: Fournee): string {
 export function horsDuCommun(m: Monde, f: Fournee): string | null {
   const r = f.etape === 'charger' ? recetteDe(f.recette) : undefined;
   if (!m.sim.terres || !r) return null;
-  const eux = siens(m).filter((p) => p.autonome);
+  // Ses employés, qu'ils attendent des ordres ou non : on ne parle que du droit de prendre. Sans employé, ou si le joueur et les siens s'en chargent, rien à dire.
+  const eux = siens(m).filter((p) => p.contrat);
+  if (!eux.length || siens(m).some((p) => !p.contrat && p.autonome)) return null;
   const prend = (x: IdRessource): boolean => siens(m).some((p) => quantite(p.porte, x) > PETIT) || eux.some((p) => libreLa(m, x, (s) => peutSeServir(m, p, s, x)) > PETIT);
-  const x = resteAMettre(r, f).map(([y]) => y).find((y) => enReserve(m, y) > PETIT && laissePour(m, y, f.id) > PETIT && !prend(y));
+  const aBruler = resteAChauffer(r, f) > PETIT ? COMBUSTIBLES.filter((y) => enReserve(m, y) > PETIT) : [];
+  const x = resteAMettre(r, f).map(([y]) => y).find((y) => enReserve(m, y) > PETIT && laissePour(m, y, f.id) > PETIT && !prend(y)) ?? (aBruler.length && !aBruler.some(prend) ? aBruler[0] : undefined);
   return x === undefined ? null : `Tes employés n’ont pas le droit de prendre ${AVEC_ARTICLE[x]}, hors de la zone commune : à toi d’en porter, ou d’en ranger dans la zone commune.`;
 }
 /**
