@@ -78,7 +78,7 @@ export function situer(m: Monde, minutes: number): void {
   m.labours = laboursDe(m.sim.parcelles);
 }
 /** L'état tel qu'il est à cet instant du calcul, gens compris : pour les règles du modèle qui regardent où ils sont. */
-export const vue = (m: Monde): EtatJeu => ({ ...m.etat, simulation: m.sim as Simulation });
+export const vue = (m: Pick<Monde, 'etat' | 'sim'>): EtatJeu => ({ ...m.etat, simulation: m.sim as Simulation });
 function memes(a: readonly unknown[], b: readonly unknown[]): boolean {
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;

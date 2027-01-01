@@ -5,11 +5,11 @@ import { instantDe } from '../modele/croissance';
 import { maisonsPres, sauvagesPres } from '../modele/monde';
 import type { Vec } from '../rendu/contrat';
 import type { Consigne, MarqueSol, Personne, ZoneDeTravail } from './contrat';
-import { type Monde, memoire, publier } from './monde';
+import { type Monde, memoire, publier, vue } from './monde';
 import { estFait } from './bati';
+import { chezUneFamille } from './familles-union';
 import { FRUITIERS } from './donnees/travaux';
 import { REPLANTER, ouReplanter } from './replanter';
-import { estPrise } from './terres';
 import { type Travail, auTravail, estInaccessible, raisonBlocage } from './travaux';
 import { dansLaZone } from './zone-peinte';
 
@@ -40,7 +40,7 @@ function placePour(m: Monde, x: MarqueSol): { type: string; x: number; y: number
   const connu = x.arbre !== undefined && x.arbre !== ARBRE_INCONNU ? x.arbre : undefined;
   const type = connu ?? [...sauvages.filter((s) => s.sorte === 'arbre' && estArbre(s.type)), ...poses].sort((a, b) => loin(a) - loin(b))[0]?.type ?? 'chene';
   const champ = (p: Vec): boolean => m.sim.parcelles.some((c) => c.cases.some((k) => Math.abs(k.x + 0.5 - p.x) < 1.5 && Math.abs(k.y + 0.5 - p.y) < 1.5));
-  const libre = (p: Vec): boolean => estAMoi(m.etat, p.x, p.y) && !estPrise(m, p) && !champ(p) && !m.sim.stocks.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < 1) && !maisonsPres(m.etat.maisons, { x0: p.x, y0: p.y, x1: p.x, y1: p.y }, DU_MUR).length && resteLa(poserExterieur(m.etat, { type, point: p }), p);
+  const libre = (p: Vec): boolean => estAMoi(m.etat, p.x, p.y) && !chezUneFamille(vue(m), p.x, p.y) && !champ(p) && !m.sim.stocks.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < 1) && !maisonsPres(m.etat.maisons, { x0: p.x, y0: p.y, x1: p.x, y1: p.y }, DU_MUR).length && resteLa(poserExterieur(m.etat, { type, point: p }), p);
   // La souche encore en terre garde son pied.
   const troncs: Vec[] = [...sauvages.filter((s) => s.sorte !== 'buisson'), ...poses];
   const la = ouReplanter(x, troncs, (p) => (x.genre !== 'souche' || loin(p) >= x.rayon + 0.5) && libre(p), [...x.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) | 0, 7));
@@ -62,7 +62,7 @@ export const nombreAReplanter = (m: Monde, c: Consigne): number => aReplanter(m,
  * créateur, 1er janvier). Pas un arbre fruitier : on l'y cueille. Un arbre à choisir un par un se coupe toujours.
  */
 export const arbresPlantes = (m: Pick<Monde, 'etat' | 'sim'>, z: ZoneDeTravail): ExterieurPose[] =>
-  m.etat.exterieurs.filter((e) => Math.abs(e.x - z.x) <= z.rayon + 1 && Math.abs(e.y - z.y) <= z.rayon + 1 && estArbre(e.type) && !Object.hasOwn(FRUITIERS, e.type) && dansLaZone(z, e) && estAMoi(m.etat, e.x, e.y) && !estPrise(m, e) && estFait(m.etat, e.id));
+  m.etat.exterieurs.filter((e) => Math.abs(e.x - z.x) <= z.rayon + 1 && Math.abs(e.y - z.y) <= z.rayon + 1 && estArbre(e.type) && !Object.hasOwn(FRUITIERS, e.type) && dansLaZone(z, e) && estAMoi(m.etat, e.x, e.y) && estFait(m.etat, e.id) && !chezUneFamille(vue(m), e.x, e.y));
 /** Y a-t-il dans cette zone un arbre fruitier planté ? */
 export const fruitiersIci = (m: Pick<Monde, 'etat'>, z: ZoneDeTravail): boolean => m.etat.exterieurs.some((e) => Object.hasOwn(FRUITIERS, e.type) && dansLaZone(z, e));
 /** Le prochain arbre à remettre, le plus proche d'abord. */

@@ -155,6 +155,9 @@ describe('replanter', () => {
     const mien = jusque(planter('pommier', vieux), 24, () => false);
     expect(debout(mien)).toBe(true);
     expect(S.sesTravaux(mien, 'ouvrier-0')[0]).toMatchObject({ couleur: 'rouge', phrase: expect.stringMatching(/arbres fruitiers/) });
+    // Ni sur la parcelle d'une famille d'avant les zones.
+    const aEux = (facon: 'loue' | 'vendu'): EtatJeu => avecSim(planter('chene', vieux), { familles: { familles: [], venues: 0, laissees: [{ id: 'laissee-1', de: 'Brive', depuis: 0, maison: { ...D.e.maisons[0]!, id: 'laissee-1-maison', x: 2, y: 2 }, meubles: [], exterieurs: [], traces: [], terre: { facon, depuis: 0, parcelle: { ...p(33, 17), l: 6, h: 6 } } }] } as unknown as S.EtatFamilles });
+    for (const facon of ['loue', 'vendu'] as const) expect(debout(jusque(aEux(facon), 40, () => false))).toBe(true);
     // Un buisson planté non plus (décision du créateur).
     const buisson = jusque(planter('buisson', vieux), 24, () => false);
     expect(buisson.exterieurs.some((x) => x.type === 'buisson')).toBe(true);

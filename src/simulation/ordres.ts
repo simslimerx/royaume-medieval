@@ -17,7 +17,7 @@ import { ID_JOUEUR } from './donnees/depart';
 import { BABILLARD, ETAL, PARLER, VOIX } from './donnees/vocations';
 import { allerAEtage, etageVise } from './etages';
 import { grilleDe, jointAPied, voieLibre } from './grille';
-import { type Monde, RIEN, quantite, raccourcir } from './monde';
+import { type Monde, RIEN, quantite, raccourcir, vue } from './monde';
 import { estNourriture, phraseSansPlace, placePour, stockDe } from './stocks';
 import { aDegager, aRemplir, deLaCle, remplirSelonSaListe } from './entrepots';
 import { dansLaZone } from './zone-peinte';
@@ -26,6 +26,7 @@ import { collecter } from './collecte';
 import { assezDeBois } from './production';
 import { estPorteur, livraison, rangerAuRepos, travailDuPorteur } from './ramassage';
 import { arbresPlantes, replanterPour } from './replante';
+import { chezUneFamille } from './familles-union';
 import { jeuneDe } from '../modele/croissance';
 import { type Designation, ajouterTache, preparer } from './designation';
 import { rangAuRepos, rangDuVigneron } from './treilles';
@@ -250,7 +251,7 @@ export function aPrendreIci(m: Monde, p: Personne, c: Consigne, genre: keyof typ
   const loin = (s: Vec): number => Math.hypot(s.x - p.x, s.y - p.y);
   const plantes = genre === 'abattre' ? arbresPlantes(m, zone).filter((e) => !jeuneDe(m.etat, e) && !m.sim.taches.some((t) => t.exterieurId === e.id)).map((e) => ({ id: e.id, x: e.x, y: e.y, plante: true as const })) : [];
   return [...plantes, ...sauvagesPres(m.etat, { x0: x - rayon, y0: y - rayon, x1: x + rayon, y1: y + rayon }, 0)
-    .filter((q) => q.sorte === SORTES[genre] && (genre !== 'debroussailler' || estBuisson(q)) && dansLaZone(zone, q) && estAMoi(m.etat, q.x, q.y) && !m.sim.taches.some((t) => t.sauvageId === q.id))]
+    .filter((q) => q.sorte === SORTES[genre] && (genre !== 'debroussailler' || estBuisson(q)) && dansLaZone(zone, q) && estAMoi(m.etat, q.x, q.y) && !m.sim.taches.some((t) => t.sauvageId === q.id) && !chezUneFamille(vue(m), q.x, q.y))]
     .sort((a, b) => loin(a) - loin(b));
 }
 /** « Coupe du bois ici chaque jour » : rien n'est désigné dans la zone, on y désigne soi-même le plus proche. */
