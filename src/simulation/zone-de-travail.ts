@@ -8,7 +8,8 @@ import type { GenreTravail, Personne, ZoneDeTravail } from './contrat';
 import { CHEVALET } from './donnees/chantiers';
 import { ateliersPoses } from './fours';
 import { lire } from './lecture';
-import { quantite } from './monde';
+import { type Monde, quantite } from './monde';
+import { maForge } from './outils';
 import { METIER_VOULU, TRAVAUX_A_CONFIER } from './donnees/embauche';
 import { tousLesTravaux } from './travaux';
 import { bergeSous } from './peche';
@@ -49,6 +50,7 @@ export function travauxIci(etat: EtatJeu, z: ZoneDeTravail): GenreTravail[] {
       if (!r.has('poser_collet') && bonnePlace(etat, q)) r.add('poser_collet');
     }
   }
+  for (const g of ['forger_outil', 'tailler'] as const) if (sonAtelier(m, g, la)) r.add(g);
   // Et tout ce qui y attend déjà : les bêtes, la mine, un fossé, une ruche.
   const confiables = new Set(TRAVAUX_A_CONFIER);
   for (const t of tousLesTravaux(m)) if (confiables.has(t.genre) && la(t)) r.add(t.genre);
@@ -56,10 +58,19 @@ export function travauxIci(etat: EtatJeu, z: ZoneDeTravail): GenreTravail[] {
 }
 /** Ce qu'on peut confier dans ce pays-ci : ni la mine sans montagne ouverte, ni la vigne sans un rang, ni les bêtes sans enclos. */
 export const saitLeMetier = (p: Pick<Personne, 'metiers'> | undefined, g: GenreTravail): boolean => !METIER_VOULU[g] || METIER_VOULU[g]!.some((x) => p?.metiers[x] !== undefined);
-/** Ceux qu'il ne peut pas prendre, et le métier qu'il lui faudrait. */
-export const travauxSansMetier = (etat: EtatJeu, personneId: string): readonly { travail: GenreTravail; metier: IdMetier }[] => {
+/** L'atelier où ce métier travaille : la forge du joueur, son tas de pierres, une pierre brute qui attend. Les autres métiers n'en ont pas besoin. */
+function sonAtelier(m: Monde, g: GenreTravail, la: (p: Vec) => boolean = () => true): boolean {
+  if (g === 'forger_outil') { const { feu, manque } = m.sim.outils ? maForge(m) : { feu: null, manque: [] }; return !!feu && !manque.length && la(feu); }
+  if (g === 'tailler') return m.etat.exterieurs.some((e) => e.type === 'tas_pierres' && la(e) && estFait(m.etat, e.id)) && !!m.sim.montagne;
+  return g !== 'trier' || tousLesTravaux(m).some((t) => t.genre === 'trier' && la(t));
+}
+/** Ceux qu'il ne peut pas prendre, et le métier qu'il lui faudrait ; seulement si l'on a de quoi y travailler, dans cette zone s'il y en a une (demande du créateur). */
+export const travauxSansMetier = (etat: EtatJeu, personneId: string, zone?: ZoneDeTravail): readonly { travail: GenreTravail; metier: IdMetier }[] => {
+  const m = lire(etat);
   const p = etat.simulation?.personnes.find((x) => x.id === personneId);
-  return travauxAConfier(etat).filter((g) => !saitLeMetier(p, g)).map((g) => ({ travail: g, metier: METIER_VOULU[g]![0]! }));
+  if (!m) return [];
+  const ici = zone && new Set(travauxIci(etat, zone));
+  return travauxAConfier(etat).filter((g) => !saitLeMetier(p, g) && (ici ? ici.has(g) : sonAtelier(m, g))).map((g) => ({ travail: g, metier: METIER_VOULU[g]![0]! }));
 };
 export function travauxAConfier(etat: EtatJeu, personneId?: string): readonly GenreTravail[] {
   const s = etat.simulation;

@@ -51,6 +51,19 @@ export const METIER_VOULU: Readonly<Partial<Record<GenreTravail, readonly IdMeti
 };
 /** Chaque jour, ces travaux se font dans une zone peinte, jamais « partout » (décision du créateur, pour la pêche). */
 export const ZONE_VOULUE: ReadonlySet<GenreTravail> = new Set(['pecher']);
+/** Ceux-là se font dehors, quelque part : l'écran fait peindre où avant de les ajouter ; « partout » n'est plus un choix (décision du créateur). */
+export const SE_PEINT: ReadonlySet<GenreTravail> = new Set(['abattre', 'replanter', 'enlever_rocher', 'arracher_souche', 'debroussailler', 'glaner', 'pecher', 'poser_collet']);
+/** Les travaux rangés par catégorie, pour l'écran (demande du créateur). Ce qui n'est nulle part va dans la dernière. */
+export const CATEGORIES_TRAVAUX: readonly { id: string; nom: string; travaux: readonly GenreTravail[] }[] = [
+  { id: 'bois', nom: 'Bois et forêt', travaux: ['abattre', 'replanter', 'scier', 'glaner', 'debroussailler', 'arracher_souche'] },
+  { id: 'champs', nom: 'Champs et récoltes', travaux: ['becher', 'semer', 'apporter_graines', 'desherber', 'recolter', 'cueillir', 'arroser', 'pailler', 'fumer_champ', 'tailler_vigne', 'vendanger'] },
+  { id: 'manger', nom: 'Manger et boire', travaux: ['cuisiner', 'conserver', 'pecher', 'poser_collet', 'relever_collet', 'chasser', 'puiser'] },
+  { id: 'betes', nom: 'Bêtes', travaux: ['soigner', 'tondre', 'faucher_foin', 'botteler', 'recolter_ruche'] },
+  { id: 'ateliers', nom: 'Ateliers et outils', travaux: ['ouvrager', 'fondre', 'trier', 'forger_outil', 'entretenir_outil'] },
+  { id: 'batir', nom: 'Bâtir et réparer', travaux: ['batir', 'apporter_materiaux', 'poser', 'reparer', 'creuser_terre', 'remblayer'] },
+  { id: 'pierre', nom: 'Pierre et mine', travaux: ['enlever_rocher', 'tailler', 'creuser', 'extraire', 'prospecter'] },
+  { id: 'maison', nom: 'Ranger et chauffer', travaux: ['ranger', 'garnir_feu', 'approvisionner'] },
+];
 /** Des bouquets tout prêts, pour l'écran. */
 export const BOUQUETS: readonly { id: string; nom: string; travaux: readonly GenreTravail[] }[] = [
   { id: 'bois', nom: 'Couper du bois', travaux: ['abattre', 'ranger'] },

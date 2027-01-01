@@ -107,9 +107,9 @@ export function phrasePromise(m: Monde, s: Stock): string | null {
 /** Où porter cela : l'entrepôt à qui il en manque, sinon la réserve ordinaire. */
 export function arrivee(m: Monde, r: IdRessource, q: number, p: Vec, sauf?: string): Stock | null {
   const droit = entrepotQuiManque(m, r, p, sauf) ?? reservePour(m, r, q, p, !!m.sim.entrepots?.some((e) => e.transit));
-  // Chacun laisse au dépôt de transit ce qu'il porte, s'il passe devant ; celui qui remplit les dépôts va tout droit.
+  // Chacun laisse au dépôt de transit ce qu'il porte, même plus loin que le vrai (décision du créateur) ; celui qui remplit les dépôts va tout droit.
   const qui = sauf === undefined ? undefined : m.sim.personnes.find((x) => x.id === sauf);
-  return (qui && porteLesDepots(qui) ? null : transitEnPassant(m, r, p, droit)) ?? droit;
+  return (qui && porteLesDepots(qui) ? null : transitEnPassant(m, r, p)) ?? droit;
 }
 const [pertesVues, pertesCommunes] = [memoire<Map<string, number>>(), memoire<Map<string, number>>()];
 /** Part de ce tas qui se perd chaque jour. */
@@ -353,7 +353,7 @@ export const resteAPrendre = (m: Monde, p: Personne, s: Stock): boolean => {
 export function livraison(m: Monde, p: Personne, garde: (r: IdRessource, s: Stock | null) => boolean): { ressource: IdRessource; vers: string } | null {
   let mieux: { ressource: IdRessource; vers: string; n: number } | null = null;
   for (const [r, q] of entrees(p.porte)) {
-    const manque = entrepotQuiManque(m, r, p, p.id);
+    const manque = (porteLesDepots(p) ? null : transitEnPassant(m, r, p)) ?? entrepotQuiManque(m, r, p, p.id);
     const s = manque ?? reservePour(m, r, q, p);
     if (garde(r, s) || !s) continue;
     const n = (manque ? 0 : 1e6) + Math.hypot(s.x - p.x, s.y - p.y);

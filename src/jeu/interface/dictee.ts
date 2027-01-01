@@ -71,7 +71,7 @@ export class Dictee {
     this.repeindre(!depuis ? [] : depuis.cases ? casesPeintes(depuis) : casesDuPinceau(this.s.partie.etat, [depuis], depuis.rayon));
     const o = depuis ?? this.s.promeneur.ou();
     const r = Math.max(AUTOUR, (depuis?.rayon ?? 0) * 1.15);
-    if (o) this.s.camera.recadrer({ x0: o.x - r, y0: o.y - r, x1: o.x + r, y1: o.y + r }, { marge: 0 });
+    if (o) this.s.camera.recadrer({ x0: o.x - r, y0: o.y - r, x1: o.x + r, y1: o.y + r * 1.4 }, { marge: 0 });
     this.compter(true);
   }
   /** Peindre à qui est la terre. La commune est une seule zone, que l'on agrandit ou rogne ; une personnelle se peint, puis on dit à qui. Le temps attend. */
@@ -91,8 +91,8 @@ export class Dictee {
     if (!cases.length) return;
     let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
     for (const c of cases) { x0 = Math.min(x0, c.x); y0 = Math.min(y0, c.y); x1 = Math.max(x1, c.x + 1); y1 = Math.max(y1, c.y + 1); }
-    // Plus de place en haut : le petit panneau y est, et ne doit rien cacher.
-    this.s.camera.recadrer({ x0: x0 - 3, y0: y0 - 3 - Math.max(8, (Math.max(x1 - x0, y1 - y0)) * 0.55), x1: x1 + 3, y1: y1 + 3 }, { marge: 0 });
+    // Plus de place en bas : le petit panneau y est, et ne doit rien cacher.
+    this.s.camera.recadrer({ x0: x0 - 3, y0: y0 - 3, x1: x1 + 3, y1: y1 + 3 + Math.max(8, (Math.max(x1 - x0, y1 - y0)) * 0.55) }, { marge: 0 });
   }
   get terre(): Extract<EnCours, { genre: 'terre' }> | null {
     return this.enCours?.genre === 'terre' ? this.enCours : null;

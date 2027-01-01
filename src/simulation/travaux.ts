@@ -65,7 +65,7 @@ import { blocageElevage, dElevageSurOrdre, ouvrerElevage, placeGardee, travailEl
 import { blocageChasse, chasseSurOrdre, ouvrerChasse, travailChasse, travauxChasse } from './chasse';
 import { feuAEteindre } from './usure';
 import { attendLeBeau, blocageMeteo, ouvrerMeteo, travailMeteo, travauxMeteo } from './meteo';
-import { entrepotQuiManque, estTransit, horsDeLaGarde, lieuDuStockId, placeReglee, travailEntrepot } from './entrepots';
+import { entrepotQuiManque, transitEnPassant, estTransit, horsDeLaGarde, lieuDuStockId, placeReglee, travailEntrepot } from './entrepots';
 import { dansLaZone } from './zone-peinte';
 import { faisable as peutSienne, outiller } from './outils-a-soi';
 import { fabriquePourGarder, fumageVoulu, produit, sciageVoulu, tailleVoulue, veutFabriquer } from './production';
@@ -279,7 +279,8 @@ function rangement(m: Monde, s: Stock): Travail | null {
   let t: Travail['transport'];
   for (const [r, q] of entrees(s.contenu)) {
     if (s.baluchon && tientDansLeSac(r)) continue; // bien au sec où il est
-    const vers = (fabriquePourGarder(m, r) ? entrepotQuiManque(m, r, s) : null) ?? reservePour(m, r, q, s);
+    // Un dépôt de transit passe d'abord, même plus loin que le vrai (décision du créateur).
+    const vers = transitEnPassant(m, r, s) ?? (fabriquePourGarder(m, r) ? entrepotQuiManque(m, r, s) : null) ?? reservePour(m, r, q, s);
     if (!vers) continue;
     t = { ressource: r, de: s.id, vers: vers.id };
     break;

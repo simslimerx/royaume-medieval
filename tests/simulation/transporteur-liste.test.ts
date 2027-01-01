@@ -91,6 +91,13 @@ describe('le dépôt de transit', () => {
     e = jusque(e, 6, (x) => la(x, 'ble', GRENIER) >= 9);
     expect(la(e, 'ble', GRENIER)).toBeGreaterThanOrEqual(9);
   });
+  it('même plus loin que le vrai dépôt (décision du créateur)', () => {
+    const s = D.e.exterieurs.find((x) => SECOND.endsWith(x.id)) ?? avec('paysan').exterieurs.find((x) => SECOND.endsWith(x.id))!;
+    let e = ok(S.donnerConsignes(donner(avec('paysan'), 'ble', 10, { x: s.x, y: s.y + 4 }), 'ouvrier-0', [{ travaux: ['ranger'] }])).etat;
+    e = avecSim(e, { personnes: e.simulation!.personnes.map((q) => (q.id === 'ouvrier-0' ? { ...q, autonome: false } : q)) });
+    e = jusque(e, 8, (x) => la(x, 'ble', GRENIER) >= 9);
+    expect(la(e, 'ble', GRENIER)).toBeGreaterThanOrEqual(9);
+  });
   it('le transporteur le vide, et rien n’y revient', () => {
     let e = garnir(avec('transporteur'), D.grenier, 'ble', 30);
     e = ok(S.donnerConsignes(e, 'ouvrier-0', [depot(e, GRENIER)])).etat;

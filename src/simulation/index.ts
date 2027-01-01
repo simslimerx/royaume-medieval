@@ -51,7 +51,7 @@ export { aQuiEstLeLit, donnerLeLit, litADonner, sonLit } from './lits';
 export { type DemandeAvis, attrait, ceQuOnDoit, chercherMetier, engager, nommerIntendant, payer, preparerAvis, reglerSalaire, renvoyer, retirerAvis, zoneAuDoigt } from './gestion';
 export { type OffreMarchand, type VueMarchand, compter, direDette, echanger, peutPayer, ilAchete, prixAchat, prixVente, prochainPassage, recette } from './commerce';
 export { MARCHAND } from './donnees/commerce';
-export { BOUQUETS, TRAVAUX_A_CONFIER, ZONE_VOULUE } from './donnees/embauche';
+export { BOUQUETS, CATEGORIES_TRAVAUX, SE_PEINT, TRAVAUX_A_CONFIER, ZONE_VOULUE } from './donnees/embauche';
 export { BABILLARD, HALTE_ORDRE } from './donnees/vocations';
 export { type VueAvis } from './lecture';
 export { type Endroit, commeSauvage, piedDe, trouverOu } from './lieux';

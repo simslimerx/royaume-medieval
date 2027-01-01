@@ -16,6 +16,8 @@ export interface LigneQui {
   /** Un chiffre à droite, aligné d'une ligne à l'autre : « Libre 81 % ». */
   droite?: string;
   mal?: boolean;
+  /** Une pastille rouge à côté du nom ; ce qu'elle dit, pour la voix. */
+  pastille?: string;
   fiche(): readonly (HTMLElement | null)[];
 }
 export interface Qui {
@@ -56,7 +58,7 @@ export function creerQui(o: Outils): Qui {
     ligne(l) {
       const la = std.plis.choisi(l.groupe) === l.id;
       const cle = `${l.groupe}/${l.id}`;
-      const b = bouton(`rangee-r qui-std${l.mal ? ' mal-r' : ''}`, () => surPlace(cle, () => std.plis.choisir(l.groupe, l.id)), l.dessin, h('span', '', h('b', '', l.nom), h('em', '', ...dire(l.sous))), l.droite === undefined ? null : h('strong', 'part-std', l.droite));
+      const b = bouton(`rangee-r qui-std${l.mal ? ' mal-r' : ''}`, () => surPlace(cle, () => std.plis.choisir(l.groupe, l.id)), l.dessin, h('span', '', h('b', '', l.nom, l.pastille ? h('i', 'rouge-std') : null, l.pastille ? h('span', 'voix-r', ` ${l.pastille}`) : null), h('em', '', ...dire(l.sous))), l.droite === undefined ? null : h('strong', 'part-std', l.droite));
       b.dataset.cle = cle;
       b.setAttribute('aria-expanded', String(la));
       return [b, ...(la ? [h('div', 'fiche-std', ...l.fiche())] : [])];

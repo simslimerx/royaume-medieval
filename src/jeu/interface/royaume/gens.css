@@ -91,9 +91,10 @@
 .std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .liste-r { margin: 0; }
 .std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .liste-r .ligne-r { flex-wrap: wrap; gap: 0 4px; }
 .std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .liste-r .rang-r { width: 14px; font-size: 14px; }
-.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .liste-r .petit-r { width: 44px; margin-inline: -4px; }
-.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .liste-r .petit-r .icone { width: 18px; height: 18px; }
-.partout-std { flex: 1 0 100%; display: flex; align-items: center; justify-content: space-between; padding-left: 18px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .liste-r .petit-r { width: 30px; margin: 0; }
+.std-r:where(.gens-r) .liste-r .petit-r.oter { margin-right: -6px; }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .liste-r .petit-r .icone { width: 16px; height: 16px; }
+.partout-std { display: flex; align-items: center; }
 
 /* ── Métiers ───────────────────────────────────────────── */
 .metier-std { min-height: 44px; padding: 3px 5px; }
@@ -181,3 +182,12 @@ button.choisi-std { box-shadow: inset 0 0 0 2px var(--encre); }
 .choix-std .doux { font-size: 12.5px; line-height: 1.25; }
 .choix-std .icone { flex: none; width: 18px; height: 18px; color: var(--accent); }
 .sans-metier-std b { color: var(--encre-douce); }
+.choix-std.sans-metier-std { opacity: 0.62; }
+/* Les travaux par catégorie : des barres dans la barre, sans second cadre. */
+.std-r:where(.gens-r) .categories-std > * { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.std-r:where(.gens-r) .categories-std .rangee-r { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
+.categories-std .deroule-std { margin-inline: 0; max-height: none; }
+.std-r:where(.gens-r) .copie-std { margin: 0; padding: 6px 0; font-size: 13px; }
+
+/* ── Une pastille rouge à côté d'un nom ────────────────── */
+.qui-std .rouge-std { display: inline-block; flex: none; width: 9px; height: 9px; margin-left: 6px; border-radius: 50%; background: #a8322a; vertical-align: 1px; }

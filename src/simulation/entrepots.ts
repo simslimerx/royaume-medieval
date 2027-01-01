@@ -437,10 +437,10 @@ export function remplirSelonSaListe(m: Monde, p: Personne, c: Consigne, reste = 
 }
 /** Ce travail est-il pour ce dépôt-là ? */
 export const pourCeDepot = (m: Pick<Monde, 'etat' | 'sim'>, c: Consigne, cle: string): boolean => !c.depot || deLaCle(cle)?.id === entrepotDe(m, lieuDeLaConsigne(m, c))?.id;
-/** Le dépôt de transit où laisser cela en passant, s'il n'est pas plus loin que sa vraie place, `droit` ; null : il y va tout droit. */
-export function transitEnPassant(m: Monde, r: IdRessource, p: Vec, droit: Stock | null): Stock | null {
+/** Le dépôt de transit le plus proche où laisser cela ; null : il n'y en a pas, ou pas de place. */
+export function transitEnPassant(m: Monde, r: IdRessource, p: Vec): Stock | null {
   if (!m.sim.entrepots?.some((e) => e.transit)) return null;
-  let [mieux, d]: [Stock | null, number] = [null, droit ? Math.hypot(droit.x - p.x, droit.y - p.y) : ENTREPOTS.loin];
+  let [mieux, d]: [Stock | null, number] = [null, ENTREPOTS.loin];
   for (const { l, e } of entrepotsRegles(m)) {
     if (!e.transit) continue;
     const s = meublePour(m, l, r, p);

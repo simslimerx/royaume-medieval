@@ -81,6 +81,8 @@ export function creerOrdres(s: Session): { element: HTMLElement; rafraichir(): v
       prevenir.hidden = !s.dictee.attend;
       const carte = e.genre === 'carte' && s.dictee.employes.length > 0;
       element.classList.toggle('carte-zones', carte);
+      // Peindre se fait sous le pouce : le panneau est en bas, et la carte reste libre au-dessus (demande du créateur).
+      element.classList.toggle('peint', e.genre === 'zone' || e.genre === 'terre');
       legende.hidden = !carte;
       texte.hidden = carte;
       document.documentElement.toggleAttribute('data-carte-zones', e.genre === 'carte');

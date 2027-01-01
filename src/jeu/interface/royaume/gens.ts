@@ -1,6 +1,6 @@
 import { de } from '../../../economie/elision';
 import { nomDePage } from './rubriques';
-import { lireDepotConfie, lireDepotsAConfier, ZONE_VOULUE, donnerListeLaissee, type ZoneDeTravail, NOM_QUALITE, OUTILS_VRAIS, donnerOutil, reglerQualite, nombreDeCases, sesOutils as lireSesOutils, travauxAConfier, travauxIci, travauxSansMetier, BABILLARD, BOUQUETS, type Consigne, type GenreTravail, ID_JOUEUR, TRAVAUX, type VuePlaces, TRAVAUX_A_CONFIER, allerA, donnerConsignes, engager, lirePlaces, nommerIntendant, ordonner, payer, preparerAvis, rappelerBras, reglerAutonomie, reglerCollecte, reglerFabrication, reglerSalaire, renvoyer, retirerAvis } from '../lectures';
+import { lireDepotConfie, lireDepotsAConfier, CATEGORIES_TRAVAUX, SE_PEINT, donnerListeLaissee, type ZoneDeTravail, NOM_QUALITE, OUTILS_VRAIS, donnerOutil, reglerQualite, nombreDeCases, sesOutils as lireSesOutils, travauxAConfier, travauxIci, travauxSansMetier, BABILLARD, BOUQUETS, type Consigne, type GenreTravail, type IdOutil, type IdQualite, ID_JOUEUR, TRAVAUX, type VuePlaces, TRAVAUX_A_CONFIER, allerA, donnerConsignes, engager, lirePlaces, nommerIntendant, ordonner, payer, preparerAvis, rappelerBras, reglerAutonomie, reglerCollecte, reglerFabrication, reglerSalaire, renvoyer, retirerAvis } from '../lectures';
 import { METIERS } from '../../../donnees/metiers';
 import type { EtatJeu } from '../../contrat';
 import { bouton, h, presser } from '../dom';
@@ -14,7 +14,7 @@ import type { Outils, Rubrique, SujetGens } from './outils';
 import { aDeQuoiSHabiller, bijouxEnGage, nomCourt } from './donnees-habits';
 import { creerHabiller } from './habiller';
 import { creerQui } from './qui';
-import { QUESTION } from './standard';
+import { type CaseStandard, QUESTION, tonDe } from './standard';
 
 /** La page « Mes gens » : ce qui presse, qui cherche du travail, une ligne par personne et sa fiche dessous, le babillard, les passants. Deux pages intérieures : ses travaux, un nouvel avis. */
 
@@ -49,7 +49,7 @@ const FOULE = 20;
 /** « Paysanne » va avec les paysans. */
 const metierCommun = (nom: string): string => { const n = nom.toLowerCase(); return majuscule(Object.values(METIERS).find((m) => [m.nom, m.lui, m.elle].includes(n))?.nom ?? n); };
 
-export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personne n'a encore de besoins. */ jauges(p: Habitant): HTMLElement | null; habitants(): readonly Habitant[]; passants(): VueRoyaume['passants'] }): Rubrique {
+export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personne n'a encore de besoins. */ jauges(p: Habitant): HTMLElement | null; habitants(): readonly Habitant[]; passants(): VueRoyaume['passants']; /** L'image d'un outil ; `ou` : une clé à elle. */ outil(ou: string, outil: IdOutil, qualite: IdQualite): HTMLElement }): Rubrique {
   const { nombre, std } = o;
   const qui = creerQui(o);
   let vue: VueGens | null = null;
@@ -120,7 +120,9 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
         sous: { court: dehors.length > 1 ? `Ils partiront dans ${pluriel(jours, 'jour')}` : partira(un), entier: dehors.length > 1 ? `Ils partiront dans ${pluriel(jours, 'jour')} au plus tôt. ${dehors.map((x) => x.nom).join(', ')}.` : un.plainte! }, boutons: [loger('a-faire/loger', 'Poser un lit ou une hutte')] })]),
       // Parti : sa liste reste, et se donne à un autre.
       ...v.laissees.flatMap((l) => [std.ligne({ titre: `${l.nom} n’est plus là : à qui sa liste ?`, sous: l.consignes.map((c, i) => (i ? enPhrase(direConsigne(c)) : direConsigne(c))).join(', puis '), mal: true }),
-        ...(o.peutAgir ? [h('div', 'puces-r laissee-std', ...v.ouvriers.map((x) => bout(`laissee/${l.id}/${x.id}`, 'puce-r', x.nom, () => void o.agir((s) => donnerListeLaissee(s, l.id, x.id), `${x.nom} reprend la liste ${de(l.nom)}, après la sienne.`))), bout(`laissee/${l.id}/oublier`, 'puce-r', 'Oublier', () => void o.agir((s) => donnerListeLaissee(s, l.id), 'Liste oubliée.')))] : [])]),
+        ...(o.peutAgir ? [h('div', 'deroulante-std laissee-std', std.rangees([{ cle: `laissee/${l.id}`, titre: 'Choisir à qui la donner', dedans: () => [h('div', 'deroule-std',
+          ...v.ouvriers.map((x) => { const b = bout(`laissee/${l.id}/${x.id}`, 'choix-std', '', () => void o.agir((s) => donnerListeLaissee(s, l.id, x.id), `${x.nom} reprend la liste ${de(l.nom)}, après la sienne.`)); b.append(h('span', '', h('b', '', x.nom), h('span', 'doux', x.consignes.length ? `A déjà ${pluriel(x.consignes.length, 'travail').replace(/travails$/, 'travaux')}` : 'N’a pas encore de liste')), iconeRoyaume('engager')); return b; }),
+          ((b) => { b.append(h('span', '', h('b', '', 'Personne'), h('span', 'doux', 'Oublier cette liste'))); return b; })(bout(`laissee/${l.id}/oublier`, 'choix-std', '', () => void o.agir((s) => donnerListeLaissee(s, l.id), 'Liste oubliée.'))))] }]))] : [])]),
       ...v.ouvriers.filter((x) => x.souci && x.souci.raison !== 'sans_toit').flatMap((x) => {
         const paie = x.souci!.raison === 'impaye' && !x.proche && o.peutAgir ? lePayer(x, 'a-faire/payer') : null;
         return [std.ligne({ dessin: portrait('a-faire', x.id), titre: `${x.nom} ${SOUCIS[x.souci!.raison][1]}${x.femme && x.souci!.raison === 'impaye' ? 'e' : ''}`, mal: true,
@@ -167,10 +169,12 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
   function sesOutils(x: Ouvrier): HTMLElement | null {
     const v = lu && lireSesOutils(lu, x.id);
     if (!v) return null;
+    /** Une petite tuile par outil : son image, sa matière, et ce qu'il lui reste ; la toucher ouvre ce qu'on peut en faire (demande du créateur). */
+    const tuile = (q: (typeof v.siens)[number], sous: string, geste: HTMLElement): CaseStandard => ({ cle: `tuile/${q.id}`, dit: `${q.nom}. ${q.phrase}. ${Math.round(q.etat * 100)} %.`, dessin: page.outil(`gens/${q.id}`, q.outil, q.qualite), gros: OUTILS_VRAIS[q.outil].nom, petit: NOM_QUALITE[q.qualite].toLowerCase(), jauge: [q.etat, tonDe(q.etat)], detail: () => [std.ligne({ titre: q.nom, sous, boutons: [geste] })] });
     return h('div', 'sous-gestes outils-std',
-      h('h3', '', 'Ses outils'), ...(v.siens.length ? v.siens.map((q) => std.ligne({ titre: q.nom, sous: q.phrase, boutons: [std.bouton({ texte: 'Reprendre', cle: `reprendre/${q.id}`, dit: `Reprendre : ${q.nom}`, clair: true, faire: () => void o.agir((s) => donnerOutil(s, q.id), `${q.nom} : à qui en a besoin.`) })] })) : [h('p', 'doux', `Aucun encore. ${majuscule(il(x))} s’en taille un en bois quand ${il(x)} en a besoin.`)]),
+      h('h3', '', 'Ses outils'), v.siens.length ? std.cases(`outils-de/${x.id}`, v.siens.map((q) => tuile(q, q.phrase, std.bouton({ texte: 'Reprendre', cle: `reprendre/${q.id}`, dit: `Reprendre : ${q.nom}`, clair: true, faire: () => void o.agir((s) => donnerOutil(s, q.id), `${q.nom} : à qui en a besoin.`) })))) : h('p', 'doux', `Aucun encore. ${majuscule(il(x))} s’en taille un en bois quand ${il(x)} en a besoin.`),
       h('h3', '', `${majuscule(il(x))} prend seul${x.femme ? 'e' : ''} un outil libre, jusqu’à`), segments(`qualite/${x.id}`, 'La meilleure qualité', (['bois', 'fer', 'bronze', 'acier'] as const).map((q) => [q, NOM_QUALITE[q]] as const), v.jusqua, (q) => void o.agir((s) => reglerQualite(s, x.id, q), `C’est dit à ${x.nom}.`)),
-      ...(v.libres.length ? [h('h3', '', 'Libres'), ...v.libres.map((q) => std.ligne({ titre: q.nom, sous: q.prendra ? `${majuscule(il(x))} le prendra au besoin`.replace('le prendra', OUTILS_VRAIS[q.outil].feminin ? 'la prendra' : 'le prendra') : q.phrase, boutons: [std.bouton({ texte: 'Lui donner', cle: `donner/${x.id}/${q.id}`, dit: `Donner à ${x.nom} : ${q.nom}`, clair: true, faire: () => void o.agir((s) => donnerOutil(s, q.id, x.id), `${q.nom} : c’est à ${x.nom} maintenant.`) })] }))] : []));
+      ...(v.libres.length ? [h('h3', '', 'Libres'), std.cases(`libres/${x.id}`, v.libres.map((q) => tuile(q, q.prendra ? `${majuscule(il(x))} ${OUTILS_VRAIS[q.outil].feminin ? 'la' : 'le'} prendra au besoin` : q.phrase, std.bouton({ texte: 'Lui donner', cle: `donner/${x.id}/${q.id}`, dit: `Donner à ${x.nom} : ${q.nom}`, clair: true, faire: () => void o.agir((s) => donnerOutil(s, q.id, x.id), `${q.nom} : c’est à ${x.nom} maintenant.`) }))))] : []));
   }
   const refermer = (cle: string): void => { if (std.plis.choisi(GESTE) === cle) std.plis.choisir(GESTE, cle); };
   function sousGestes(x: Ouvrier): HTMLElement | null {
@@ -201,7 +205,7 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
     const jour = x.consignes.length ? x.consignes.map((c, i) => (i ? enPhrase(direConsigne(c)) : direConsigne(c))).join(', puis ') : 'Les travaux simples';
     return [
       soin, x.souci ? h('p', 'doux', `${p.phrase}. ${partira(x)}`) : null, page.jauges(p),
-      qui.faits([x.proche ? ['Famille', x.proche] : ['Salaire', x.salaire ? `${direSalaire(x.salaire)}. ${x.femme ? x.paie.replace(/^Payé\b/, 'Payée') : x.paie}` : direSalaire(0, x.femme)], ['Dort', x.lit ?? (x.femme ? 'Pas encore de lit à elle' : 'Pas encore de lit à lui')], x.travaille ? ['Travaille', x.travaille] : null, x.rien === undefined ? null : ['Ne fait rien', `${x.rien}\u00a0% de son temps${x.rien >= 25 && !x.consignes.length && !x.attend ? '. Donne-lui des travaux' : ''}`], x.consignes.length ? null : ['Chaque jour', `${jour}${x.attend ? `. ${majuscule(il(x))} n’a pas encore entendu` : ''}`], porte?.id === p.id ? ['Habit', habit ? nomCourt(habit.objet).nom : 'Aucun'] : null]),
+      qui.faits([x.proche ? ['Famille', x.proche] : ['Salaire', x.salaire ? `${direSalaire(x.salaire)}. ${x.femme ? x.paie.replace(/^Payé\b/, 'Payée') : x.paie}` : direSalaire(0, x.femme)], ['Dort', x.lit ?? (x.femme ? 'Pas encore de lit à elle' : 'Pas encore de lit à lui')], x.travaille ? ['Lieu de travail', x.travaille] : null, x.rien === undefined ? null : ['Ne fait rien', `${x.rien}\u00a0% de son temps${x.rien >= 25 && !x.consignes.length && !x.attend ? '. Donne-lui des travaux' : ''}`], x.consignes.length ? null : ['Chaque jour', `${jour}${x.attend ? `. ${majuscule(il(x))} n’a pas encore entendu` : ''}`], porte?.id === p.id ? ['Habit', habit ? nomCourt(habit.objet).nom : 'Aucun'] : null]),
       sesTravaux(x),
       qui.gestes(...(o.peutAgir ? [
         std.bouton({ texte: 'Travaux', cle: `travaux/${x.id}`, dit: `Les travaux ${de(x.nom)}`, clair: true, faire: () => aller({ genre: 'travaux', id: x.id, liste: [...x.consignes], autonome: x.autonome }) }),
@@ -223,7 +227,7 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
       const mal = souciDe(p);
       const fait = x?.prete ? `Prêté${x.femme ? 'e' : ''} aux ${x.prete.chez}, encore ${pluriel(x.prete.jours, 'jour')}` : p.phrase;
       // Un souci plus léger se dit à la suite de ce qu'il fait ; « Va bien » ne se dit pas.
-      return qui.ligne({ groupe: FICHE, id: p.id, dessin: o.dessinGens('fiche', p), nom: `${p.nom}, ${enPhrase(p.metier)}`, mal: !!mal, ...(x?.rien !== undefined && { droite: `Libre ${x.rien}\u00a0%` }), sous: mal ? { court: mal, entier: `${mal}. ${fait}` } : { court: fait, entier: p.va === 'bien' ? fait : `${fait}. ${p.etat}` }, fiche: () => fiche(p, x) });
+      return qui.ligne({ groupe: FICHE, id: p.id, dessin: o.dessinGens('fiche', p), nom: `${p.nom}, ${enPhrase(p.metier)}`, mal: !!mal, ...(x?.suivi.some((s) => s.couleur === 'rouge') && { pastille: 'Un de ses travaux est arrêté.' }), ...(x?.rien !== undefined && { droite: `Libre ${x.rien}\u00a0%` }), sous: mal ? { court: mal, entier: `${mal}. ${fait}` } : { court: fait, entier: p.va === 'bien' ? fait : `${fait}. ${p.etat}` }, fiche: () => fiche(p, x) });
     };
     const foule = tous.length > FOULE;
     // Toi, puis ceux qui ont un souci ; les autres, par métier.
@@ -286,7 +290,7 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
 
   // ── Les pages intérieures
   const dedans = (titre: string, ...corps: (HTMLElement | null)[]): HTMLElement => qui.dedans({ cle: 'retour-gens', titre, dit: `${titre}. Revenir à ${nomDePage('Gens')}`, retour: fermer }, ...corps);
-  const direOu = (z: Consigne['zone'], sinon: string): string => (z ? (z.cases ? `${nombre(nombreDeCases(z))}\u00a0m² peints` : `À ${Math.round(z.rayon)} mètres à la ronde`) : sinon);
+  const direOu = (z: Consigne['zone'], sinon: string): string => (z ? (z.cases ? `Dans sa zone, ${nombre(nombreDeCases(z))}\u00a0m²` : `À ${Math.round(z.rayon)} mètres à la ronde`) : sinon);
   const coin = (cle: string, choisir: () => void, inactif = false): HTMLElement | null => (o.zoner ? etroit(std.bouton({ texte: 'Zone', cle, dit: 'Peindre sa zone sur la carte', clair: true, inactif, faire: choisir })) : null);
   /** Des bouquets de travaux, puis « Un travail précis », replié. */
   function choix(bouquets: readonly HTMLElement[], precis: () => readonly HTMLElement[], dAvance: boolean): HTMLElement {
@@ -308,40 +312,50 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
     const dAbord = (): void => o.zoner!(TRAVAUX_A_CONFIER, undefined, (z) => { const r = { ...e }; delete r.neuve; aller(z ? { ...r, neuve: z } : r); });
     const ici = e.neuve && lu ? new Set(travauxIci(lu, e.neuve).filter((t) => confiables.has(t))) : null;
     const choisir = (i: number): void => o.zoner!(e.liste[i]!.travaux, e.liste[i]!.zone, (z) => aller(z ? { ...e, liste: placer(i, z) } : e));
-    /** Une seule barre qui se déroule de haut en bas : un travail par ligne, qui s'ajoute à la fin de sa liste (demande du créateur). */
-    const deroulante = (cle: string, titre: string, l: readonly { cle: string; nom: string; sous?: string; travaux: readonly GenreTravail[]; depot?: Consigne['depot'] }[], dAvance = false): HTMLElement => {
-      const liste = std.rangees([{ cle: `choisir/${cle}`, titre, dAvance, dedans: () => [h('div', 'deroule-std', ...l.map((t) => bout(t.cle, 'choix-std', '', () => { if (std.plis.ouvert(`choisir/${cle}`, dAvance)) std.plis.basculer(`choisir/${cle}`, dAvance); if (!e.neuve && o.zoner && t.travaux.some((g) => ZONE_VOULUE.has(g))) o.zoner(t.travaux, undefined, (z) => aller(z ? { ...e, liste: [...e.liste, { travaux: t.travaux, zone: z }] } : e)); else ajouter(t.travaux, t.depot); }, false)).map((b, i) => {
-        const t = l[i]!;
-        const sous = t.sous ?? PRECISION[t.cle.slice(t.cle.indexOf('/') + 1)];
-        b.append(h('span', '', h('b', '', t.nom), sous ? h('span', 'doux', sous) : null), iconeRoyaume('engager'));
-        return b;
-      }))] }]);
-      return h('div', 'deroulante-std', liste);
+    interface Choix { cle: string; nom: string; sous?: string; travaux: readonly GenreTravail[]; depot?: Consigne['depot']; /** Il lui faudrait ce métier : en gris, et la raison dessous. */ metier?: string }
+    /** Un travail par ligne, qui s'ajoute à la fin de sa liste. Dehors, on peint d'abord où (demandes du créateur). */
+    const choixDe = (pli: string, dAvance: boolean, t: Choix): HTMLElement => {
+      const sous = t.metier ?? t.sous ?? PRECISION[t.cle.slice(t.cle.indexOf('/') + 1)];
+      const dedans = h('span', '', h('b', '', t.nom), sous ? h('span', 'doux', sous) : null);
+      if (t.metier) return h('div', 'choix-std sans-metier-std', dedans);
+      const b = bout(t.cle, 'choix-std', '', () => {
+        if (std.plis.ouvert(pli, dAvance)) std.plis.basculer(pli, dAvance);
+        if (!e.neuve && o.zoner && !t.depot && t.travaux.some((g) => SE_PEINT.has(g))) o.zoner(t.travaux, undefined, (z) => aller(z ? { ...e, liste: [...e.liste, { travaux: t.travaux, zone: z }] } : e));
+        else ajouter(t.travaux, t.depot);
+      });
+      b.append(dedans, iconeRoyaume('engager'));
+      return b;
     };
-    /** Ce qu'il ne peut pas faire : à part, avec le métier qu'il lui faudrait (demande du créateur). */
-    const sansMetier = (): HTMLElement | null => {
-      const l = lu ? travauxSansMetier(lu, x.id).filter((t) => t.travail !== 'relever_collet') : [];
-      return l.length ? h('div', 'deroulante-std', std.rangees([{ cle: 'sans-metier', titre: 'Il lui faut un métier', droite: nombre(l.length), dedans: () => [h('div', 'deroule-std', ...l.map((t) => h('div', 'choix-std sans-metier-std', h('span', '', h('b', '', TRAVAUX[t.travail].nom), h('span', 'doux', `Il faut être ${METIERS[t.metier].nom}`)))))] }])) : null;
+    const deroulante = (cle: string, titre: string, l: readonly Choix[], dAvance = false): HTMLElement => h('div', 'deroulante-std', std.rangees([{ cle: `choisir/${cle}`, titre, dAvance, dedans: () => [h('div', 'deroule-std', ...l.map((t) => choixDe(`choisir/${cle}`, dAvance, t)))] }]));
+    /** La même barre, rangée par catégorie : on touche une catégorie, puis un travail. */
+    const parCategorie = (titre: string, l: readonly Choix[], dAvance = false): HTMLElement => {
+      const place = (t: Choix): string => (CATEGORIES_TRAVAUX.find((c) => c.travaux.includes(t.travaux[0]!)) ?? CATEGORIES_TRAVAUX.at(-1)!).id;
+      return h('div', 'deroulante-std', std.rangees([{ cle: 'choisir/travail', titre, dAvance, dedans: () => [h('div', 'categories-std', std.rangees(CATEGORIES_TRAVAUX.flatMap((c) => {
+        const siens = l.filter((t) => place(t) === c.id);
+        return siens.length ? [{ cle: `categorie/${c.id}`, titre: c.nom, droite: nombre(siens.filter((t) => !t.metier).length), dedans: () => [h('div', 'deroule-std', ...siens.map((t) => choixDe(`categorie/${c.id}`, false, t)))] }] : [];
+      })))] }]));
     };
+    /** Ce qui demande un métier qu'il n'a pas, là où l'on a de quoi y travailler. */
+    const sansMetier = (): Choix[] => (lu ? travauxSansMetier(lu, x.id, e.neuve).filter((t) => t.travail !== 'relever_collet').map((t) => ({ cle: `metier/${t.travail}`, nom: TRAVAUX[t.travail].nom, travaux: [t.travail], metier: `Il faut être ${METIERS[t.metier].nom}` })) : []);
     const ordres = e.liste.map((c, i) => {
       const nom = direConsigne({ travaux: c.travaux, ...(c.depot && { depot: c.depot }) });
-      return h('li', 'ligne-r', h('b', 'rang-r', String(i + 1)), h('p', '', h('b', '', nom), h('span', 'doux', c.depot ? 'Ce dépôt seulement' : c.zone ? 'Dans sa zone' : c.travaux.every((t) => t === 'approvisionner') ? 'Tous, le plus vide d’abord' : 'Partout')), c.travaux.every((t) => t === 'approvisionner') ? null : coin(`zone/${i}`, () => choisir(i)),
-        petit(`monter/${i}`, 'monter', `Monter : ${nom}`, () => bouger(i, -1), !i), petit(`descendre/${i}`, 'descendre', `Descendre : ${nom}`, () => bouger(i, 1), i === e.liste.length - 1), petit(`oter/${i}`, 'oter', `Enlever : ${nom}`, () => aller({ ...e, liste: e.liste.filter((_, j) => j !== i) })),
-        c.zone ? h('div', 'partout-std', h('span', 'doux', direOu(c.zone, '')), std.bouton({ texte: 'Partout', cle: `partout/${i}`, dit: `${nom} : partout`, clair: true, faire: () => aller({ ...e, liste: placer(i) }) })) : null);
+      return h('li', 'ligne-r', h('b', 'rang-r', String(i + 1)), h('p', '', h('b', '', nom), ((ou) => (ou ? h('span', 'doux', ou) : null))(c.depot ? 'Ce dépôt seulement' : c.zone ? direOu(c.zone, '') : c.travaux.every((t) => t === 'approvisionner') ? 'Tous, le plus vide d’abord' : '')), c.travaux.every((t) => t === 'approvisionner') ? null : coin(`zone/${i}`, () => choisir(i)),
+        petit(`monter/${i}`, 'monter', `Monter : ${nom}`, () => bouger(i, -1), !i), petit(`descendre/${i}`, 'descendre', `Descendre : ${nom}`, () => bouger(i, 1), i === e.liste.length - 1), petit(`oter/${i}`, 'oter', `Enlever : ${nom}`, () => aller({ ...e, liste: e.liste.filter((_, j) => j !== i) })));
     });
     return dedans(`Travaux ${de(x.nom)}`, std.colonnes([
       h('section', '', h('h2', '', 'Dans l’ordre, chaque jour'), ordres.length ? h('ol', 'cadre-r liste-r', ...ordres) : h('div', 'cadre-r', std.ligne({ titre: 'Rien de prévu', sous: { court: 'Seulement les travaux simples', entier: `Sans liste, ${il(x)} aide aux champs et aux chantiers, ramasse et range. Pour couper du bois, scier, cuisiner ou tenir un atelier, ajoute-le ici.` } }))),
       ici
-        ? h('section', '', h('h2', '', 'Ajouter dans cette zone'), h('div', 'cadre-r neuve-std', h('p', 'doux', `${direOu(e.neuve, '')}. ${ici.size ? 'Ce qui peut s’y faire :' : 'Rien ne peut s’y faire : peins ailleurs.'}`),
-          ici.size ? deroulante('ici', 'Choisir un travail', TRAVAUX_A_CONFIER.filter((t) => ici.has(t)).map((t) => ({ cle: `ici/${t}`, nom: TRAVAUX[t].nom, travaux: [t] })), true) : null,
+        ? h('section', '', h('h2', '', 'Ajouter dans cette zone'), h('div', 'cadre-r neuve-std', h('p', 'doux', `${nombre(nombreDeCases(e.neuve!))}\u00a0m² peints. ${ici.size ? 'Ce qui peut s’y faire :' : 'Rien ne peut s’y faire : peins ailleurs.'}`),
+          ici.size || sansMetier().length ? parCategorie('Choisir un travail', [...TRAVAUX_A_CONFIER.filter((t) => ici.has(t)).map((t) => ({ cle: `ici/${t}`, nom: TRAVAUX[t].nom, travaux: [t] })), ...sansMetier()], true) : null,
           h('div', 'partout-std', std.bouton({ texte: 'Repeindre', cle: 'neuve/repeindre', dit: 'Repeindre cette zone', clair: true, faire: () => o.zoner!(TRAVAUX_A_CONFIER, e.neuve, (z) => aller(z ? { ...e, neuve: z } : e)) }), std.bouton({ texte: 'Annuler', cle: 'neuve/annuler', dit: 'Laisser cette zone', clair: true, faire: () => { const { neuve: _n, ...r } = e; aller(r); } }))))
         : h('section', '', h('h2', '', 'Ajouter'), o.zoner ? h('div', 'cadre-r', std.ligne({ titre: 'Peindre une zone', sous: { court: 'Puis choisir son travail', entier: 'Peins l’endroit sur la carte : seuls les travaux possibles là se proposent ensuite.' }, boutons: [std.bouton({ texte: 'Peindre', cle: 'zone-dabord', dit: `Peindre une zone pour ${x.nom}`, faire: dAbord })] })) : null,
-          deroulante('partout', 'Ou choisir un travail, partout', [
+          parCategorie('Ou choisir un travail', [
             ...BOUQUETS.filter((g) => g.travaux.some((t) => confiables.has(t)) && (g.id !== 'mine' || confiables.has('creuser')) && !e.liste.some((c) => !c.zone && direTravaux(c.travaux) === direTravaux(g.travaux))).map((g) => ({ cle: `plus/${g.id}`, nom: g.nom, travaux: g.travaux })),
             ...[...confiables].filter((t) => !BOUQUETS.some((g) => g.travaux.length === 1 && g.travaux[0] === t) && !e.liste.some((c) => !c.zone && !c.depot && c.travaux.length === 1 && c.travaux[0] === t)).map((t) => ({ cle: `seul/${t}`, nom: TRAVAUX[t].nom, travaux: [t] })),
-          ]), depots.length ? deroulante('depot', 'Ou un dépôt à remplir', depots.map((d) => ({ cle: `depot/${d.cle}`, nom: `${d.transit ? 'Vider' : 'Remplir'} : ${d.nom}`, sous: d.transit ? 'Porte tout vers les autres dépôts' : d.atelier ? 'Ses coffres, pour l’artisan qui y travaille' : 'Jusqu’à tes quantités à garder', travaux: ['approvisionner' as const], depot: d.depot }))) : null, sansMetier()),
-      ...((autres) => (autres.length ? [h('div', 'copier-std', std.rangees([{ cle: 'copier-liste', titre: 'Copier une liste', dedans: () => autres.map((y) => std.ligne({ titre: `La liste ${de(y.nom)}`, sous: y.consignes.map((c, i) => (i ? enPhrase(direConsigne(c)) : direConsigne(c))).join(', puis '),
-        boutons: [std.bouton({ texte: 'Copier', cle: `copier/${y.id}`, dit: `Copier la liste ${de(y.nom)}, à la suite`, clair: true, faire: () => { std.plis.basculer('copier-liste'); aller({ ...e, liste: [...e.liste, ...y.consignes] }); } })] })) }]))] : []))(vue!.ouvriers.filter((y) => y.id !== x.id && y.consignes.length)),
+            ...sansMetier(),
+          ]), depots.length ? deroulante('depot', 'Ou un dépôt à remplir', depots.map((d) => ({ cle: `depot/${d.cle}`, nom: `${d.transit ? 'Vider' : 'Remplir'} : ${d.nom}`, sous: d.transit ? 'Porte tout vers les autres dépôts' : d.atelier ? 'Ses coffres, pour l’artisan qui y travaille' : 'Jusqu’à tes quantités à garder', travaux: ['approvisionner' as const], depot: d.depot }))) : null),
+      ...((autres) => (autres.length ? [h('div', 'copier-std', std.rangees([{ cle: 'copier-liste', titre: 'Copier une liste', dedans: () => [h('p', 'doux copie-std', insecables('La liste copiée remplace la sienne.')), ...autres.map((y) => std.ligne({ titre: `La liste ${de(y.nom)}`, sous: y.consignes.map((c, i) => (i ? enPhrase(direConsigne(c)) : direConsigne(c))).join(', puis '),
+        boutons: [std.bouton({ texte: 'Copier', cle: `copier/${y.id}`, dit: `Copier la liste ${de(y.nom)}, à la place de la sienne`, clair: true, faire: () => { std.plis.basculer('copier-liste'); aller({ ...e, liste: [...y.consignes] }); } })] }))] }]))] : []))(vue!.ouvriers.filter((y) => y.id !== x.id && y.consignes.length)),
     ], [
       std.section('Quand c’est fini', [segments('autonome', 'Quand rien de cela n’est à faire', [[true, x.femme ? 'Elle aide ailleurs' : 'Il aide ailleurs'], [false, x.femme ? 'Elle se repose' : 'Il se repose']], e.autonome, (a) => { e.autonome = a; }),
         caseDeLui(`collecter/${x.id}`, 'Collecter tout seul : branches, pierres, paille', x.collecte, (oui) => void o.agir((s) => reglerCollecte(s, x.id, oui), oui ? `${x.nom} ramassera dehors ce qui manque.` : `${x.nom} ne ramassera plus dehors.`)),

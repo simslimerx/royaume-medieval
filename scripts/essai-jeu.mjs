@@ -5481,9 +5481,11 @@ async function gens(vue) {
   await page.locator(`[data-cle="gens-fiche/${qui.id}"]`).click();
   await photo('sa-fiche');
   await page.locator(`[data-cle="travaux/${qui.id}"]`).click();
-  await page.locator('[data-cle="rangee/choisir/partout"]').click();
+  await page.locator('[data-cle="rangee/choisir/travail"]').click();
+  await page.locator('[data-cle="rangee/categorie/bois"]').click();
+  await photo('categories');
+  // Couper du bois se fait quelque part : la carte s'ouvre pour peindre où.
   await page.locator('[data-cle="plus/bois"]').click();
-  await page.locator('[data-cle="zone/0"]').click();
   await o.attendre(900);
   verifier(!(await page.locator('.royaume').isVisible()) && (await page.locator('.dictee').isVisible()), 'la page laisse voir la carte');
   await photo('coin-vide');
@@ -5492,7 +5494,7 @@ async function gens(vue) {
   verifier(/^\d+ m² peints\. (\d+ chose|Rien)/.test((await page.locator('.dictee span').innerText()).replace(/\s+/g, ' ')), `la zone se mesure (${await page.locator('.dictee').innerText()})`);
   await photo('coin');
   await taper(o, '.dictee button:text-is("Choisir cette zone")');
-  verifier(/m² peints/.test(await page.locator('.royaume').innerText()), 'la zone est dans la liste');
+  verifier(/Dans sa zone, \d+\s?m²/.test(await page.locator('.royaume').innerText()), 'la zone est dans la liste');
   await photo('travaux');
   await page.locator('[data-cle="donner"]').click();
   await o.attendre(300);
