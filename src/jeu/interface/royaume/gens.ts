@@ -208,7 +208,7 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
     const paie = x.du && !x.proche && o.peutAgir ? lePayer(x, 'payer') : null;
     if (renvoi?.question.length) for (const g of ['salaire', 'equipement']) refermer(`${g}/${x.id}`);
     const habit = porte?.id === p.id ? porte.places.find((l) => l.place === 'habit')?.porte : undefined;
-    const jour = x.consignes.length ? x.consignes.map((c, i) => (i ? enPhrase(direConsigne(c)) : direConsigne(c))).join(', puis ') : 'Les travaux simples';
+    const jour = x.consignes.length ? x.consignes.map((c, i) => (i ? enPhrase(direConsigne(c)) : direConsigne(c))).join(', puis ') : `Les travaux simples${x.proche || x.attend ? '' : '. Donne-lui une liste'}`;
     return [
       soin, x.souci ? h('p', 'doux', `${p.phrase}. ${partira(x)}`) : null, page.jauges(p),
       qui.faits([x.proche ? ['Famille', x.proche] : ['Salaire', x.salaire ? `${direSalaire(x.salaire)}${(([, n]) => (n ? `, payé${x.femme ? 'e' : ''} ${n}` : `. ${x.femme ? x.paie.replace(/^Payé\b/, 'Payée') : x.paie}`))(/^Payé pour encore (.+)$/.exec(x.paie) ?? [])}` : direSalaire(0, x.femme)], ['Dort', x.lit ?? (x.femme ? 'Pas encore de lit à elle' : 'Pas encore de lit à lui')], x.consignes.length ? null : ['Chaque jour', `${jour}${x.attend ? `. ${majuscule(il(x))} n’a pas encore entendu` : ''}`], habit && std.plis.choisi(GESTE) !== `equipement/${p.id}` ? ['Habit', nomCourt(habit.objet).nom] : null]),

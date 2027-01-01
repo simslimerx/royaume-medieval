@@ -14,6 +14,9 @@ it('se compte debout, pour ses gens seulement, et se garde dans la sauvegarde', 
   let e = engagerA(sansSouci(vider({ ...D.e, horloge: { ...D.e.horloge, jour: 60, heure: 7, vitesse: 1 } })), 'paysan', { x: D.o.x + 16, y: D.o.y + 13 }, 0);
   e = avecSim(e, { personnes: e.simulation!.personnes.map((q) => (q.contrat ? { ...q, contrat: { ...q.contrat, abrite: 1e9 } } : q)) });
   expect(S.partSansRienFaire(lui(e))).toBeNull();
+  // Il vaque : sa phrase dit qu'il attend, et non « Fait le tour des champs ».
+  const dit = (consignes: readonly S.Consigne[]): string => S.gens(avecSim(e, { personnes: e.simulation!.personnes.map((q) => (q.contrat ? { ...q, consignes, activite: { genre: 'vaquer', etape: 'faire', depuis: 0 } as never } : q)) })).find((q) => q.id === 'ouvrier-0')!.phrase;
+  expect([dit([]), dit([{ travaux: ['abattre'] }])]).toEqual(['Attend une liste de travaux', 'Attend du travail']);
   let [heures, rien] = [0, 0];
   for (let i = 0; i < 48; i++) { e = S.avancer(e, 1); const { genre } = lui(e).activite; if (genre !== 'dormir') { heures++; if (genre === 'oisif' || genre === 'vaquer') rien++; } }
   expect(heures).toBeGreaterThan(20);

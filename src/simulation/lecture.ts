@@ -167,7 +167,8 @@ function phraseDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, t: Travail | null
       return phraseRangement(m, p) ?? phraseTournee(m, p) ?? (t ? majuscule(faitDuTravail(m, t)) : 'Porte à la réserve');
     case 'travailler': return t?.cle[0] === 'r' ? (enRoute ? 'Accourt avec un seau' : 'Éteint le feu à pleins seaux') : t && enRoute && lireSciage(t.cle) ? 'Va scier des planches' : t ? majuscule(faitDuTravail(m, t)) : 'Attend du travail';
     case 'se_deplacer': return p.cherche !== undefined ? 'Cherche son chemin' : p.ordres.some((o) => o.id === a.ordre && o.genre === 'prevenir') ? 'Va donner un ordre' : 'Va où tu l’envoies';
-    case 'vaquer': return enfant ? 'Joue près de la maison' : phraseVocation(p);
+    // Un employé qui vaque n'a rien à faire : le dire, au lieu de « Fait le tour des champs ». Sa vraie partie s'ouvrait ainsi.
+    case 'vaquer': return enfant ? 'Joue près de la maison' : p.contrat && p.statut === 'solde' ? (p.consignes.length || p.consignesEnAttente ? 'Attend du travail' : 'Attend une liste de travaux') : phraseVocation(p);
     case 'conduire': return a.quoi === 'charger' ? 'Charge la charrette' : a.quoi === 'decharger' ? 'Décharge la charrette' : 'Mène la charrette';
     case 'oisif': return enfant ? 'Joue près de la maison' : seul ? 'Regarde autour de lui' : p.voyage ? 'Va où tu l’envoies' : a.halte ? 'S’arrête un instant' : p.statut === 'joueur' && m.sim.travailSeul === false ? 'Attend tes ordres' : 'Attend du travail';
   }
