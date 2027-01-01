@@ -8976,7 +8976,8 @@ async function impots(vue) {
   // Tout le terrain est commun au départ : on en efface un coin, et l'on garde le reste.
   const commune = () => lire(() => window.jeu.session.partie.etat.simulation.terres.liste.filter((z) => z.sorte === 'commune').reduce((n, z) => n + z.cases.reduce((k, [, ...r]) => k + r.reduce((q, v, i) => q + (i % 2 ? v : -v), 0), 0), 0));
   const tout = await commune();
-  await o.autour({ x: d.puits.x + 8, y: d.puits.y + 10 }, 13);
+  // Téléphone couché, le petit panneau est au milieu, en haut : on efface plus bas.
+  await o.autour({ x: d.puits.x + 8, y: d.puits.y + 4 }, 13);
   await page.locator('.dictee button', { hasText: /^Effacer$/ }).click();
   await o.peindre({ x: d.puits.x + 2, y: d.puits.y + 8 }, { x: d.puits.x + 12, y: d.puits.y + 9 });
   verifier(/Zone commune, \d+/.test((await page.locator('.dictee').innerText()).replace(/\s+/g, ' ')), 'la zone dit sa surface');
