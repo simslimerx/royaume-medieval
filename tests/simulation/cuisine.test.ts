@@ -86,6 +86,34 @@ describe('manger', () => {
     expect(S.repasDe(S.avancer(e, 4.5), S.ID_JOUEUR)?.atouts ?? []).toEqual([]);
     verifierComptes(e);
   });
+  it('la marche jusqu’au feu compte : au loin, le pain d’à côté plutôt que la farine un pas plus près ; près du feu, la farine', () => {
+    const base = maison('foyer', {});
+    const feu = base.simulation!.stocks.find((s) => s.genre === 'foyer')!;
+    /** Il a faim à `loin` mètres du feu ; la farine est à 2 m de lui vers le feu, le pain à 3 m de l'autre côté. Ce qu'il choisit. */
+    const choix = (loin: number): S.Personne['activite'] => {
+      const y = feu.y + loin;
+      const tas = (id: string, dy: number, contenu: Vivres): S.Stock => ({ id, genre: 'sol', x: feu.x, y: y + dy, contenu });
+      const s = base.simulation!;
+      let e: EtatJeu = affamer({ ...base, simulation: { ...s, stocks: [...s.stocks, tas('sol-801', -2, { farine: 6 }), tas('sol-802', 3, { pain: 6 })], personnes: s.personnes.map((p) => ({ ...p, x: feu.x, y })) } }, 0.8);
+      for (let i = 0; i < 10; i++) { e = S.avancer(e, 1 / 60); const a = e.simulation!.personnes[0]!.activite; if (a.genre === 'manger') return a; }
+      throw new Error('il ne mange pas');
+    };
+    expect(choix(25)).toMatchObject({ de: 'sol-802' });
+    expect(choix(25).vers).toBeUndefined();
+    // La règle d'avant reste vraie quand le feu est sur place : la farine se cuit.
+    expect(choix(2.5)).toMatchObject({ de: 'sol-801', vers: feu.id });
+  });
+  it('un meilleur choix ne reporte pas le repas : la farine à deux pas dit quand manger, même s’il choisit le pain plus loin', () => {
+    const base = maison('foyer', {});
+    const feu = base.simulation!.stocks.find((s) => s.genre === 'foyer')!;
+    const s = base.simulation!;
+    const y = feu.y + 30;
+    const tas = (id: string, dy: number, contenu: Vivres): S.Stock => ({ id, genre: 'sol', x: feu.x, y: y + dy, contenu });
+    // Midi, une petite faim : assez pour un repas à deux mètres, pas pour un repas à vingt.
+    let e: EtatJeu = affamer({ ...base, horloge: { ...base.horloge, heure: 12.2 }, simulation: { ...s, stocks: [...s.stocks, tas('sol-801', -2, { farine: 6 }), tas('sol-802', 20, { pain: 6 })], personnes: s.personnes.map((p) => ({ ...p, x: feu.x, y })) } }, 0.16);
+    e = S.avancer(e, 2 / 60);
+    expect(e.simulation!.personnes[0]!.activite).toMatchObject({ genre: 'manger', de: 'sol-802' });
+  });
   it('le feu vide, mais du bois en réserve : on le dit possible, et il va chercher une brassée avant de cuisiner', () => {
     const e0 = maison('foyer', { legumes: 30 }, { seuls: 2 });
     const sansBois = (ou: 'feu' | 'partout'): EtatJeu => ({ ...e0, simulation: { ...e0.simulation!, stocks: e0.simulation!.stocks.map((s) => { const { bois: _b, ...reste } = s.contenu; return s.genre === 'foyer' || ou === 'partout' ? { ...s, contenu: reste } : s; }) } });

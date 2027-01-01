@@ -135,14 +135,23 @@ describe('l’âne et les tas', () => {
     let e0 = e1;
     for (const y of [19, 24]) e0 = batiTout(ok(M.poserExterieur(e0, { type: 'bucher', point: p(6, y) })).etat);
     const seul = donner(e0, 'bois', 60, p(30, 29));
-    // Trente-six tas de bois, serrés.
-    let cour = e0;
-    for (let i = 0; i < 36; i++) cour = donner(cour, 'bois', 3, p(26 + (i % 6) * 1.4, 25 + Math.floor(i / 6) * 1.4));
+    // Trente-six tas de bois, serrés, à quatre endroits : l'ordre des voyages change de l'un à l'autre.
+    const cours = [[26, 25], [25, 27], [28, 24], [30, 26]].map(([x, y]) => {
+      let cour = e0;
+      for (let i = 0; i < 36; i++) cour = donner(cour, 'bois', 3, p(x! + (i % 6) * 1.4, y! + Math.floor(i / 6) * 1.4));
+      return cour;
+    });
     const plusLoin = (e: EtatJeu, heures: number): number => {
       let max = 0;
+      const vues = new Map<string, P & { encombre: boolean }>();
       for (let i = 0; i < heures * 60; i++) {
         e = S.avancer(e, 1 / 60);
         for (const b of e.simulation!.attelage!.betes) {
+          // Arrêtée, jamais là où c'était déjà encombré quand elle y est venue ; un tas posé près d'elle pendant qu'elle attend ne compte pas.
+          const avant = vues.get(b.id);
+          const la = avant?.x === b.x && avant.y === b.y ? avant : { x: b.x, y: b.y, encombre: encombre(ouvrir(e), b) };
+          if (b.meneur && la === avant && la.encombre) expect(encombre(ouvrir(e), b), `minute ${i}`).toBe(false);
+          vues.set(b.id, la);
           const lui = e.simulation!.personnes.find((q) => q.id === b.meneur);
           if (lui && !lui.chemin.length && Math.hypot(lui.x - p(30, 29).x, lui.y - p(30, 29).y) < 7) max = Math.max(max, Math.hypot(lui.x - b.x, lui.y - b.y));
           // Jamais au milieu des tas.
@@ -152,7 +161,7 @@ describe('l’âne et les tas', () => {
       return max;
     };
     expect(plusLoin(seul, 12)).toBeLessThan(PLACE.detendue);
-    expect(plusLoin(cour, 30)).toBeGreaterThan(3);
+    expect(Math.max(...cours.map((e) => plusLoin(e, 30)))).toBeGreaterThan(3);
   });
   it('une cour serrée où tout se range : jamais arrêtée dedans, même s’il y a une petite place libre au milieu', () => {
     for (const graine of [1, 5]) {

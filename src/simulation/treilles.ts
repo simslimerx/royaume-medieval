@@ -170,8 +170,10 @@ export function metresAPlanter(etat: EtatJeu): number {
 }
 /** Tous les mètres de vigne que le joueur a tracés, en terre ou pas encore, chacun une seule fois. */
 export const metresDeVigne = (etat: EtatJeu): number => metresDe(uneFois(etat.traces.filter(estRang).flatMap(traceVoulue)));
+/** Mètres qu'il faut pour presser chaque année : un de plus quand il n'y a pas de vigneron parmi ses gens. */
+export const metresPourPresser = (etat: EtatJeu): number => (etat.simulation?.personnes.some((p) => p.statut === 'solde' && p.vocation === 'vigneron') ? VIGNE.metresPourPresser : VIGNE.metresSeul);
 /** Trop peu de vigne pour une cuvée par an : ce qu'il en faut, en une phrase. Null : il y en a assez. */
-export const vigneTropCourte = (etat: EtatJeu): string | null => (metresDeVigne(etat) < VIGNE.metresPourPresser - RESTE ? CONSEIL_VIGNE : null);
+export const vigneTropCourte = (etat: EtatJeu): string | null => (metresDeVigne(etat) < metresPourPresser(etat) - RESTE ? CONSEIL_VIGNE : null);
 export const cepsEnTrop = (m: Pick<Monde, 'sim'>): boolean => !!m.sim.treilles?.ceps?.some((c) => c.ote !== undefined);
 /** Ce que plus aucun rang ne veut attend quelques heures, puis s'arrache ; retracé avant, il est rendu tel quel. */
 export function arracherLesRangs(m: Monde): void {

@@ -24,4 +24,6 @@ export const metresAPlanter = sure('metresAPlanter', () => (etat: EtatJeu): numb
 export const lireRang = sure('lireRang', () => (etat: EtatJeu, traceId: string): treilles.VueRang | null => { const m = etat.simulation && !etat.simulation.seulement ? lire(etat) : null; return m && treilles.vueRang(m, traceId); }, (): null => null);
 /** Tous les mètres de vigne tracés, en terre ou pas encore. */
 export const metresDeVigne = sure('metresDeVigne', () => (etat: EtatJeu): number => treilles.metresDeVigne(etat), (): number => 0);
+/** Ce qu'il en faut pour presser chaque année, selon qu'un vigneron est de ses gens ou non. */
+export const metresPourPresser = sure('metresPourPresser', () => (etat: EtatJeu): number => treilles.metresPourPresser(etat), (): number => 0);
 export { CONSEIL_VIGNE, VIGNE } from '../donnees/vigne';

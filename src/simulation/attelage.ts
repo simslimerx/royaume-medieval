@@ -948,6 +948,8 @@ function jusquALArret(m: Monde, suite: readonly Vec[], b: Bete, c: Charrette | u
   const recul = TRAIN.pivot + TRAIN.brancards[b.espece];
   const sur = (d: number): Vec => { if (!c || d >= 0) return surLaLigne(l, Math.max(0, d)); const k = 1 + d / recul; return { x: c.x + (b.x - c.x) * k, y: c.y + (b.y - c.y) * k }; };
   const libre = (d: number): boolean => placeDeBete(m, sur(d), b.id) && (!c || !tasSous(m, sur(d - recul), PLACE.caisse));
+  /** Dégagé tout autour : un trou entre deux tas n'est pas une place, elle n'y serait plus la minute d'après. */
+  const ouvert = (q: Vec): boolean => !encombre(m, q) && ![[PLACE.pas, 0], [-PLACE.pas, 0], [0, PLACE.pas], [0, -PLACE.pas]].some(([dx, dy]) => encombre(m, { x: q.x + dx!, y: q.y + dy! })) && degage(m, q);
   const clos = vaDansUnClos(m, l, longueurChemin(b, suite));
   /** Elle est dans une cour fermée, et lui va dehors : elle en sort avec lui. */
   const sort = !clos && cloture(m, b);
@@ -957,7 +959,7 @@ function jusquALArret(m: Monde, suite: readonly Vec[], b: Bete, c: Charrette | u
     const ici = Math.max(0, d);
     // À un pas du bord : arrivée de travers, elle le toucherait.
     if (sort && cloture(m, sur(ici))) break;
-    if (clos ? libre(ici) : !encombre(m, sur(ici)) && !encombre(m, sur(Math.min(bout, ici + PLACE.pas))) && degage(m, sur(ici))) {
+    if (clos ? libre(ici) : ouvert(sur(ici)) && !encombre(m, sur(Math.min(bout, ici + PLACE.pas)))) {
       if (libre(ici)) return ici === bout ? Infinity : ici;
       if (faute < 0) faute = ici;
     }

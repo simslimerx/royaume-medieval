@@ -103,6 +103,7 @@ export const paysSansSable = sure('paysSansSable', S.paysSansSable, false);
 export const lireRang = sure('lireRang', S.lireRang, null);
 export const metresAPlanter = sure('metresAPlanter', S.metresAPlanter, 0);
 export const metresDeVigne = sure('metresDeVigne', S.metresDeVigne, 0);
+export const metresPourPresser = sure('metresPourPresser', S.metresPourPresser, 0);
 export { CONSEIL_VIGNE, VIGNE } from '../../simulation';
 export const direLeVin = sure('direLeVin', S.direLeVin, null);
 export const reserveDe = sure('reserveDe', S.reserveDe, null);

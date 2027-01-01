@@ -9,7 +9,8 @@ import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 
 /**
- * Tant qu'on ne se sert pas de la file, les ateliers jouent EXACTEMENT la partie d'avant. Empreintes faites avec le code sans la file (la version en ligne 6dbbfe3, le coucher 1e2f76d et les chemins aa19b9d réunis, sans les ateliers, avec le même `banc/ateliers.ts` qu'ici), une par demi-journée ;
+ * Tant qu'on ne se sert pas de la file, les ateliers jouent EXACTEMENT la partie d'avant. Empreintes faites avec le code sans la file, ni celle des ateliers ni celle du fumoir, une par demi-journée : la version en
+ * ligne 6dbbfe3, le coucher 1e2f76d, puis l'âne, les chemins, les repas et la navette (9b3b569a et 09cba7b8), avec le même `banc/ateliers.ts` qu'ici ;
  * les sauvegardes du dépôt, elles, sont suivies par `ma-famille-identite.test.ts`. `EMPREINTES=écrire` les refait : seulement depuis un code sans la file.
  */
 const ICI = new URL('./empreintes-ateliers.json', import.meta.url);

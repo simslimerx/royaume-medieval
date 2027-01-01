@@ -10,7 +10,7 @@ import { longueurTrace } from '../../../modele/trace';
 import { COTE_DALLE, type EtatJeu } from '../../contrat';
 import { MEUBLES } from '../../../donnees/meubles';
 import { type Devis, type LigneDevis, comparer, devisDeMaison, devisDuMoment, devisObjet } from '../devis';
-import { CONSEIL_VIGNE, VIGNE, culturesActives, estCouverte, metresAPlanter, metresDeVigne, prendraLeVent } from '../lectures';
+import { CONSEIL_VIGNE, VIGNE, culturesActives, estCouverte, metresAPlanter, metresDeVigne, metresPourPresser, prendraLeVent } from '../lectures';
 import { mesuresSol } from '../outils/brosse';
 import type { Morceau } from '../outils/pinceau';
 import type { Choisie } from '../selection';
@@ -50,12 +50,12 @@ const aPlanter = (s: Session, avant: EtatJeu, l: number): number => Math.min(l, 
  * Trop peu de vigne posée, dans tout le pays, pour une cuvée par an ? Le trait que l'on vise ne compte pas : à la souris, il s'allonge en allant vers le
  * bouton, la phrase partirait, et « Bâtir » changerait de place sous le clic.
  */
-const vigneCourte = (s: Session): boolean => metresDeVigne(s.guides.apercu ?? s.partie.etat) < VIGNE.metresPourPresser - 0.3;
+const vigneCourte = (s: Session): boolean => { const e = s.guides.apercu ?? s.partie.etat; return metresDeVigne(e) < metresPourPresser(e) - 0.3; };
 /** Avant « Bâtir », sans l'empêcher : ce qu'il en faut pour faire du vin. */
 function avecConseil(s: Session, nom: string, l: number, morceaux: Morceau[], lignes: readonly LigneDevis[]): Ligne {
   if (!vigneCourte(s)) return { nom, morceaux };
   const noms = lignes.length ? lignes.map((x) => `${RESSOURCES[x.ressource].nom} : ${nombre(x.voulu)}${x.manque ? `, tu en as ${nombre(x.la)}` : ''}`) : ['rien à payer'];
-  return { nom, morceaux: [...morceaux, { texte: `Pour presser : ${VIGNE.metresPourPresser}\u00a0m au moins` }], dit: `${nom} : ${[metres(l), ...noms].join(', ')}. ${CONSEIL_VIGNE}` };
+  return { nom, morceaux: [...morceaux, { texte: `Pour presser : ${VIGNE.metresPourPresser}\u00a0m au moins, ${VIGNE.metresSeul}\u00a0m si tu vendanges seul` }], dit: `${nom} : ${[metres(l), ...noms].join(', ')}. ${CONSEIL_VIGNE}` };
 }
 /** Mètres carrés de sol peint depuis le début de l'ouvrage. */
 function peint(etat: EtatJeu, avant: EtatJeu): number {

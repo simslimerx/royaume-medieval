@@ -57,14 +57,18 @@ describe('l’hiver, avec un feu à portée', () => {
   it('en route le soir, il rentre dormir au chaud plutôt que dans la neige, repart le matin, et arrive', () => {
     const { e, but } = envoyer(hiver(domaine({ graine: 3, taille: 'grande' }), 17), 90);
     let [arrive, dehors] = [false, 0];
-    const r = vivre(e, 96, (x) => {
+    // Arrivé, il repart à l'ouvrage au bout de quelques minutes : on regarde toutes les cinq minutes, pas toutes les heures.
+    let [x, sante] = [e, 1];
+    for (let i = 0; i < 96 * 12; i++) {
+      x = S.avancer(x, 1 / 12);
       const p = lui(x);
       if (Math.hypot(p.x - but.x, p.y - but.y) < 6) arrive = true;
       if (p.activite.genre === 'dormir' && p.activite.etape === 'faire' && M.pieceSous(x, p) === null) dehors++;
-    });
+      sante = Math.min(sante, p.sante);
+    }
     expect(arrive).toBe(true);
     expect(dehors).toBe(0);
-    expect(r.sante).toBeGreaterThan(0.9);
+    expect(sante).toBeGreaterThan(0.9);
   });
 
   it.each([[2, 400], [3, 250], [3, 700]])('trop loin pour l’hiver, il renonce tant qu’il a la santé de rentrer, et le dit (pays %i, %i m)', (graine, metres) => {

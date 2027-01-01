@@ -432,25 +432,32 @@ function feuPour(m: Monde, de: { x: number; y: number }): Stock | null {
 }
 const aCuire = (s: Stock): boolean => entrees(s.contenu).some(([r]) => rationsUnite(r, true) > rationsUnite(r, false));
 /** Où manger : ce qu'on porte, sinon la réserve de nourriture la plus proche ; et le feu où cuisiner, s'il y en a un. */
-function repas(m: Monde, p: Personne, voyage = false): Activite | null {
+const repas = (m: Monde, p: Personne, voyage = false): Activite | null => choisirRepas(m, p, voyage).a;
+/** `a` : le repas. `pres` : ce qui se mange le plus près de lui, choisi ou non ; c'est lui qui dit QUAND manger, pour qu'un meilleur choix ne reporte jamais le repas. */
+function choisirRepas(m: Monde, p: Personne, voyage: boolean): { a: Activite | null; pres?: Stock } {
   // Les réserves sont au joueur : les autres familles auront les leurs (étape 4).
-  if (p.statut === 'libre') return null;
+  if (p.statut === 'libre') return { a: null };
   const plat = platPour(m, p);
   // En route, ou au loin avec ses vivres, on ne rentre pas pour un plat : seulement pour de quoi repartir.
-  if (plat && !horsDePortee(m, p, plat) && (!(voyage || (p.vivres && aDesVivres(p))) || aCote(p, plat))) return { genre: 'manger', etape: 'aller', de: plat.id };
-  if (rationsDe(p.porte, false) >= RATIONS_MIN_REPAS) return { genre: 'manger', etape: 'aller' };
+  if (plat && !horsDePortee(m, p, plat) && (!(voyage || (p.vivres && aDesVivres(p))) || aCote(p, plat))) return { a: { genre: 'manger', etape: 'aller', de: plat.id } };
+  if (rationsDe(p.porte, false) >= RATIONS_MIN_REPAS) return { a: { genre: 'manger', etape: 'aller' } };
   let mieux: Stock | null = null;
   let feu: Stock | null = null;
-  let d = Infinity;
+  let pres: Stock | undefined;
+  let [d, dPres] = [Infinity, Infinity];
   const part = partDuLait(m, p);
   for (const s of m.sim.stocks) {
     const e = Math.hypot(s.x - p.x, s.y - p.y);
     // La distance d'abord : c'est ce qui se lit le plus vite.
     if (!(e < d) || s.genre === 'foyer' || !entrees(s.contenu).some(([r]) => estNourriture(r)) || passeSonTour(m, p, s) || herbesPendues(m, s)) continue;
     const f = aCuire(s) ? feuPour(m, s) : null;
-    if (rationsDe(sansLait(s.contenu, part), !!f) >= RATIONS_MIN_REPAS) [mieux, feu, d] = [s, f, e];
+    // La marche jusqu'au feu compte : sans elle, de la farine un pas plus près que le pain envoyait cuire à l'autre bout de la cour.
+    const total = f ? e + Math.hypot(f.x - s.x, f.y - s.y) : e;
+    if (!(total < d || e < dPres) || rationsDe(sansLait(s.contenu, part), !!f) < RATIONS_MIN_REPAS) continue;
+    if (e < dPres) [pres, dPres] = [s, e];
+    if (total < d) [mieux, feu, d] = [s, f, total];
   }
-  return mieux && { genre: 'manger', etape: 'aller', de: mieux.id, ...(feu && { vers: feu.id }) };
+  return { a: mieux && { genre: 'manger', etape: 'aller', de: mieux.id, ...(feu && { vers: feu.id }) }, ...(pres && { pres }) };
 }
 /** Compose un repas : plusieurs aliments si possible, d'abord ceux que l'on n'a pas mangés dernièrement. */
 export function composer(contenu: Contenu, rations: number, feu: boolean, regime: readonly IdRessource[]): Contenu {
@@ -662,8 +669,7 @@ function decider(m: Monde, p: Personne): Activite | null {
   if (sommeil >= s.sommeil && !garnit) return garnirAvantDeDormir(m, p) ?? coucher(m, p);
   if (faim >= s.faim || (!ordre && !traite && heureDeRepas && faim >= SEUILS.repas)) {
     const route = enRoute(m, p);
-    const r: Activite | null = route && aDesVivres(p) ? { genre: 'manger', etape: 'aller' } : repas(m, p, !!route);
-    const ou = r && stockDe(m, r.de);
+    const { a: r, pres: ou }: ReturnType<typeof choisirRepas> = route && aDesVivres(p) ? { a: { genre: 'manger', etape: 'aller' } } : choisirRepas(m, p, !!route);
     if (r && (!route || !ou || aCote(p, ou) || vautLeRetour(p, route, ou)) && (faim >= s.faim || !ou || faim >= SEUILS.repas + Math.hypot(ou.x - p.x, ou.y - p.y) / DISTANCE_REPAS)) return r;
   }
   const envoye = promene(p) || p.voyage !== undefined;
@@ -1245,7 +1251,9 @@ function porter(m: Monde, p: Personne): Personne {
     if (voisin && placeVers(m, a.vers!, r1, ordonne) - (stockDe(m, a.vers) ? total(porte) : quantite(porte, r1)) >= 1 && !estInaccessible(m, `g:${voisin.id}`)) return { ...p, porte, chemin: [], activite: { ...a, de: voisin.id, ...(a.cle?.startsWith('g:') && { cle: `g:${voisin.id}` }) } };
     // Charger la bête ou la charrette prend un moment ; s'il y reste de la place, il y ajoute ce qui traîne à côté et va au même endroit.
     if (p.mene) {
-      const autre = s.genre === 'sol' && !s.baluchon && libre > 0.5 ? m.sim.stocks.filter((x) => x.genre === 'sol' && !x.baluchon && !x.charrette && x.id !== s.id && Math.hypot(x.x - s.x, x.y - s.y) <= 9 && !estInaccessible(m, `g:${x.id}`)).sort((x, y) => Math.hypot(x.x - s.x, x.y - s.y) - Math.hypot(y.x - s.x, y.y - s.y)).flatMap((x) => entrees(x.contenu).filter(([r, q]) => prendSorte(p, porte, r) && (stockDe(m, a.vers) && placeVers(m, a.vers!, r) - total(porte) >= 1 ? true : !!a.cle?.startsWith('g:') && reservePour(m, r, q, p) !== null) && m.sim.importances.ranger !== 0).map(([r, q]) => ({ x, r, vers: stockDe(m, a.vers) && placeVers(m, a.vers!, r) - total(porte) >= 1 ? a.vers! : reservePour(m, r, q, p)!.id })))[0] : undefined;
+      // Une réserve qui aura encore de la place une fois posé ce qu'il porte déjà : sinon il irait d'un tas à l'autre sans rien prendre, sans fin.
+      const pourLe = (r: IdRessource, q: number): string | undefined => [stockDe(m, a.vers)?.id, a.cle?.startsWith('g:') ? reservePour(m, r, q, p)?.id : undefined].find((v) => v !== undefined && placeVers(m, v, r) - total(porte) >= 1);
+      const autre = s.genre === 'sol' && !s.baluchon && libre > 0.5 && (estVide(p.porte) || chargeDe(porte) > avant) ? m.sim.stocks.filter((x) => x.genre === 'sol' && !x.baluchon && !x.charrette && x.id !== s.id && Math.hypot(x.x - s.x, x.y - s.y) <= 9 && !estInaccessible(m, `g:${x.id}`)).sort((x, y) => Math.hypot(x.x - s.x, x.y - s.y) - Math.hypot(y.x - s.x, y.y - s.y)).flatMap((x) => entrees(x.contenu).flatMap(([r, q]) => { const vers = prendSorte(p, porte, r) && m.sim.importances.ranger !== 0 ? pourLe(r, q) : undefined; return vers === undefined ? [] : [{ x, r, vers }]; }))[0] : undefined;
       const charges = (chargeDe(porte) - avant) / CAPACITE_PORTAGE;
       const reste = charges * (ATTELAGE.charger / 60) + aBras(m, p, charges);
       return { ...p, porte, chemin: [], activite: autre ? { ...a, de: autre.x.id, ressource: autre.r, vers: autre.vers, reste, ...(a.cle?.startsWith('g:') && { cle: `g:${autre.x.id}` }) } : { ...a, etape: 'livrer', reste } };

@@ -68,12 +68,15 @@ export const ENSUITE = 2_000;
 /** Une copie au plus chaque heure de jeu, et après chaque construction ; jamais plus d'une seconde de travail sur cinquante. */
 const HEURES = 1;
 const REPOS = 50;
+/** La partie prise doit encore tenir tant d'images sans faute avant d'être rangée ; on regarde toutes les tant de millisecondes. */
+const EPREUVE = { images: 2, ms: 200 } as const;
 const heureDe = ({ horloge }: EtatJeu): number => (horloge.jour ?? 0) * 24 + horloge.heure;
 /** Ce que le joueur bâtit : la vie des gens, elle, change sans arrêt. */
 const BATI = ['maisons', 'enceintes', 'meubles', 'exterieurs', 'traces', 'dallages', 'ponts', 'terrain'] as const;
 /**
  * Garde une copie tant que tout va bien : des images se dessinent, et aucune faute depuis le contrôle d'avant. L'état est pris tel qu'il
- * est à cet instant, puis rangé quand la page a un moment. Rend de quoi arrêter.
+ * est à cet instant, puis rangé quand la page a un moment, et seulement s'il s'est lui-même dessiné sans faute : abîmé juste avant le contrôle,
+ * rien ne l'avait encore montré, et il prenait la place de la bonne copie. Rend de quoi arrêter.
  */
 export function veiller(sante: () => { images: number; fautes: number }, lire: () => EtatJeu, garder: (etat: EtatJeu, date: number) => Promise<void>): () => void {
   let avant = sante();
@@ -88,15 +91,27 @@ export function veiller(sante: () => { images: number; fautes: number }, lire: (
     const etat = lire();
     const du = !garde || Math.abs(heureDe(etat) - heureDe(garde)) >= HEURES || BATI.some((k) => etat[k] !== garde![k]);
     if (sain && du && performance.now() >= libre) {
+      const ancienne = garde;
       garde = etat;
       const date = Date.now();
       // Jusqu'à la fin de l'écriture, on n'en commence pas d'autre.
       libre = Infinity;
-      quandLibre(() => {
+      const eprouver = (): void => {
+        if (fini) return;
+        const { images, fautes } = sante();
+        if (fautes !== la.fautes) {
+          [garde, libre] = [ancienne, 0];
+          return;
+        }
+        if (images < la.images + EPREUVE.images) return void setTimeout(eprouver, EPREUVE.ms);
+        quandLibre(ranger);
+      };
+      const ranger = (): void => {
         if (fini) return;
         const debut = performance.now();
         void garder(etat, date).catch(() => {}).then(() => { libre = performance.now() + (performance.now() - debut) * REPOS; });
-      });
+      };
+      setTimeout(eprouver, EPREUVE.ms);
     }
     minuteur = setTimeout(controler, sain ? ENSUITE : PREMIER);
   }

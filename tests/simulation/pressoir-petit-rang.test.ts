@@ -21,8 +21,8 @@ const pressoirDe = (e: EtatJeu): string => e.exterieurs.find((o) => o.type === '
 const cuvee = (e: EtatJeu) => S.lireFours(e)!.fours.find((f) => f.objetId === pressoirDe(e))!.fournee;
 
 /** Le matin du premier jour de l'automne : `l` mètres de vigne mûre et taillée, un pressoir et des tonneaux bâtis, au niveau 17. */
-function vendange(l: number, qui: 'vigneron' | 'seul'): { e: EtatJeu; c: { x: number; y: number } } {
-  const f = ferme({ graine: 1 });
+function vendange(l: number, qui: 'vigneron' | 'seul', graine = 1): { e: EtatJeu; c: { x: number; y: number } } {
+  const f = ferme({ graine });
   const c = { x: f.o.x + f.l + 7, y: f.o.y + 9 };
   let e = auRang(nourrir(f, pret(f.e)), 4, 17);
   const [x, y] = [f.o.x + 1, f.o.y + 6];
@@ -35,9 +35,11 @@ function vendange(l: number, qui: 'vigneron' | 'seul'): { e: EtatJeu; c: { x: nu
   if (qui === 'vigneron') e = engager(e, 'vigneron', { x: c.x + 1, y: c.y });
   return { e: avecSim(e, { personnes: e.simulation!.personnes.map((p) => (p.contrat ? { ...p, contrat: { ...p.contrat, abrite: 1e9 } } : p)) }), c };
 }
-const CAS = [17, 18, 20, 24, 32].flatMap((l) => (['vigneron', 'seul'] as const).map((qui) => [l, qui] as const));
-it.each(CAS)('%i mètres, %s : ce que l’on presse la première année, et la seconde ; pas une grappe de créée ni d’oubliée', (l, qui) => {
-  const { e: e0, c } = vendange(l, qui);
+const CAS = [17, 18, 20, 24, 32].flatMap((l) => (['vigneron', 'seul'] as const).map((qui) => [l, qui, 1] as const));
+/** Ce que le jeu promet, sur sept pays : dix-huit mètres avec un vigneron, dix-neuf seul. */
+const PROMIS = [1, 2, 3, 4, 6, 8, 9].flatMap((graine) => [[18, 'vigneron', graine], [19, 'seul', graine]] as const).filter(([l, , graine]) => graine > 1 || l === 19);
+it.each([...CAS, ...PROMIS])('%i mètres, %s, pays %i : ce que l’on presse la première année, et la seconde ; pas une grappe de créée ni d’oubliée', (l, qui, graine) => {
+  const { e: e0, c } = vendange(l, qui, graine);
   let e = e0;
   const vins: number[] = [];
   for (let j = 0; j < JOURS_ANNEE + 20; j++) {
@@ -53,12 +55,16 @@ it.each(CAS)('%i mètres, %s : ce que l’on presse la première année, et la s
     if (cuvee(e)) expect(cuvee(e)).toMatchObject({ etape: 'charger', raison: expect.stringMatching(/^Le raisin attend dans ton pressoir, sans se perdre : il en manque encore \d+ paniers? de raisin, que la prochaine vendange apportera\./) });
     // À l'écran : la phrase entière en haut de la fenêtre, et rien en rouge.
     if (cuvee(e)) expect(lireAtelier(e, pressoirDe(e))).toMatchObject({ note: cuvee(e)!.raison, ouvrage: { mal: false, etat: 'Attend la prochaine vendange' } });
-    expect(cuvee(e)?.raison?.includes(S.CONSEIL_VIGNE) ?? false).toBe(!!cuvee(e) && l < 18);
+    expect(cuvee(e)?.raison?.includes(S.CONSEIL_VIGNE) ?? false).toBe(!!cuvee(e) && l < (qui === 'seul' ? 19 : 18));
     expect(S.alertes(e).filter((x) => /raisin|pressoir/.test(x.phrase))).toEqual([]);
   }
   expect(bilan(e, 'recolte', 'raisin')).toBeCloseTo(2 * l, 4);
   // Seul sur dix-sept mètres, il cueille puis porte : il manque un demi-panier la première année, et la vendange suivante complète la cuvée.
-  expect(vins).toEqual(l === 17 && qui === 'seul' ? [0, 8] : [8, 16]);
+  // Seul sur dix-huit mètres, rien n'est promis : les deux cuvées se font dans quatre pays sur sept, sinon l'une attend la vendange suivante.
+  // Dix-sept mètres avec un vigneron, sous le minimum annoncé, non plus : la seconde manque si tous deux cueillent sans que personne porte (un pays sur sept).
+  if (l === 18 && qui === 'seul') expect(vins[1]).toBeGreaterThanOrEqual(8);
+  else if (l === 17 && qui === 'vigneron') { expect(vins[0]).toBe(8); expect(vins[1]).toBeGreaterThanOrEqual(8); }
+  else expect(vins).toEqual(l === 17 && qui === 'seul' ? [0, 8] : [8, 16]);
 });
 
 it('le pressoir à qui l’on a dit d’attendre ne prend rien de lui-même', () => {
@@ -67,11 +73,14 @@ it('le pressoir à qui l’on a dit d’attendre ne prend rien de lui-même', ()
   expect(bilan(e, 'recolte', 'raisin')).toBeCloseTo(17, 4);
   expect(cuvee(e)).toBeUndefined();
 });
-it('commandé avant la vendange, le pressoir le dit ; un rang de moins de dix-huit mètres aussi, et plus un mot au-delà', () => {
+it('commandé avant la vendange, le pressoir le dit ; un rang trop court aussi, tant que la promesse n’est pas tenue : dix-huit mètres avec un vigneron, dix-neuf seul', () => {
   const { e } = vendange(17, 'seul');
   const f = ok(S.lancerFournee(e, { objetId: pressoirDe(e), recette: 'vin' })).etat;
   expect(cuvee(f)!.raison).toBe(`Il manque 16 paniers de raisin : la prochaine vendange les apportera. ${S.CONSEIL_VIGNE}`);
   const dit = (x: EtatJeu): string => S.lireRang(x, x.traces.find((t) => t.type === 'rang_vigne')!.id)!.dit;
   expect(dit(e)).toContain(S.CONSEIL_VIGNE);
-  expect(dit(vendange(18, 'seul').e)).not.toContain('Pour presser');
+  expect(dit(vendange(18, 'seul').e)).toContain(S.CONSEIL_VIGNE);
+  expect(dit(vendange(19, 'seul').e)).not.toContain('Pour presser');
+  expect(dit(vendange(17, 'vigneron').e)).toContain(S.CONSEIL_VIGNE);
+  expect(dit(vendange(18, 'vigneron').e)).not.toContain('Pour presser');
 });

@@ -47,7 +47,7 @@ it('une année d’une ferme déjà lancée, avec ses champs, son foin et ses va
   const ANS = Number(process.env.ANS ?? 1);
   // Les pays où la ferme d'essai tient sans gêne.
   const fermes: { graine: number; f: Ferme }[] = [];
-  for (let graine = 1; fermes.length < Number(process.env.FERMES ?? 3); graine++) { try { fermes.push({ graine, f: ferme({ l: 20, h: 20, etable: 10, graine }) }); } catch { /* un rocher, de l'eau : au suivant */ } }
+  for (let graine = 1; fermes.length < Number(process.env.FERMES ?? 10); graine++) { try { fermes.push({ graine, f: ferme({ l: 20, h: 20, etable: 10, graine }) }); } catch { /* un rocher, de l'eau : au suivant */ } }
   const lignes = fermes.map(({ graine, f }) => {
     let e = engager(engager(regler(f.e, { troupes: [troupe('vache', 2)], gardes: { vache: 2 }, surplus: 'naissances' }), 'eleveur', f.milieu), 'paysan', { x: f.o.x + f.l + 9, y: f.o.y + 3 });
     // De la terre au sud : deux champs et un pré.
@@ -84,7 +84,7 @@ it('une année d’une ferme déjà lancée, avec ses champs, son foin et ses va
   const part = (k: 'legumes' | 'foin' | 'lait'): number => moyenne(lignes.map((l) => l.avec[k])) / moyenne(lignes.map((l) => l.sans[k]));
   dire(`avec météo, sur ${ANS} ans : légumes ${(100 * part('legumes')).toFixed(1)} %, foin ${(100 * part('foin')).toFixed(1)} %, lait ${(100 * part('lait')).toFixed(1)} %`);
   expect(part('legumes')).toBeGreaterThan(0.9);
-  // Le foin attend le beau temps : un dixième de moins en moyenne sur huit pays, jamais au point qu'une bête en tombe malade.
+  // Le foin attend le beau temps : un dixième de moins en moyenne sur dix pays (sur trois, un seul pré fauché trop tard fait un quart de moins), jamais au point qu'une bête en tombe malade.
   expect(part('foin')).toBeGreaterThan(0.8);
   expect(part('lait')).toBeGreaterThan(0.95);
   for (const l of lignes) {
