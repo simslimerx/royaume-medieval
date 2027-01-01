@@ -83,5 +83,15 @@ Créée le 31 décembre, privée : https://claude.ai/artifact/34BCDZ3HaaXqsBy2ET
 - Étape 2 (page Gens) : construite, APPROUVÉE par lui le 31 décembre. Couleurs, Outils, copier une liste, `listes-laissees.ts`.
 - Étape 3 (zones de travail) : construite, APPROUVÉE par lui le 31 décembre. `zone-peinte.ts`, `zone-de-travail.ts`, `dictee.ts` (peindre, carte des zones).
 - Étape 4 (zones commune et personnelle) : construite, à lui présenter dans la maquette. `terres.ts`, `au-commun.ts`, `dictee.ts` (`peindreTerres`), `construire/zones.ts`.
-- Étapes 5 et 6 : à brancher. Les règles pures existent (`zones.ts`, `zones-formes.ts`, `rachat.ts`, `replanter.ts`).
+- Étape 6 (louer, vendre, racheter) : construite sur `claude/essai-louer-vendre`, à lui présenter. `louer-vendre.ts`, `dictee.ts` (le prix), `compteurPrix.ts`, `carteFamille.ts`, `royaume/familles.ts`.
+- Étape 5 : à brancher. Les règles pures existent (`zones.ts`, `zones-formes.ts`, `rachat.ts`, `replanter.ts`).
 - À la toute fin, une seule fois : refaire les empreintes (`*-identite.test.ts`, `socle-chapitre-4`, `chapitre-4-allume`), après avoir prouvé que seules les règles voulues les changent.
+
+## CHOIX PRUDENTS DE L'ÉTAPE 6, À LUI DEMANDER (rien de ceci n'est décidé)
+
+- Sans aucune zone peinte, des familles viennent encore demander une terre, comme aujourd'hui ; leur carte dit de peindre.
+- Loyer : le jeu conseille la part de la page Impôts sur ce que gagne une famille modeste (90 pièces) ; au-delà d'un quart de ses gains, elle ne vient pas. Le loyer convenu remplace le taux de la page Impôts pour cette famille, et attend toujours le rang de paysan libre.
+- Prix de vente : la valeur de la terre et de la maison ; personne n'achète au-delà de 30 % de plus.
+- Une zone où restent ses affaires, un champ, un pré, ou plusieurs maisons ne se donne pas.
+- Rachetée, la famille s'en va tout de suite, sans tort à la réputation ; ce qu'elle doit encore est retiré du prix. Seules les terres vendues par une zone peinte se rachètent ainsi.
+- Une famille partie libère sa zone ; la maison qu'elle a bâtie reste à racheter pendant un an, comme aujourd'hui.

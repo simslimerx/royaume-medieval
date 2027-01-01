@@ -6,7 +6,9 @@ import { type IdBijou, type VueBijou, lireBijoux } from './lectures';
 import type { Vec } from '../../rendu/contrat';
 import { contient, versMonde } from '../../modele/geometrie';
 import { pieceSous } from '../../modele';
-import type { Marque } from '../contrat';
+import { casesDes } from '../../modele/masque';
+import type { Marque, ZonePeinte } from '../contrat';
+import { COULEURS_TERRES } from './dictee';
 import type { Action } from './actions';
 import { COMMUN, LOUER, VENDRE } from './construire/sections';
 import {
@@ -206,12 +208,22 @@ export class Familles {
     if (o.sorte === 'vendre') this.question = this.question === 'vendre' ? null : 'vendre';
     else if (this.faire(accepterFamille)) this.fermer();
   }
-  /** « Voir » : la carte va à la zone qu'ils demandent. */
+  private vue: { zone: unknown; r: readonly ZonePeinte[] } | null = null;
+  /** La zone que demande la famille dont la carte est ouverte, à peindre par-dessus la carte ; null : aucune. */
+  get zoneDemandee(): readonly ZonePeinte[] | null {
+    const o = this.carte && this.lesZonesLa ? this.lire()?.offre : null;
+    const z = o && 'prix' in o ? lesZones(this.etat)?.find((x) => x.id === o.zoneId) : undefined;
+    if (!z) return null;
+    if (this.vue?.zone !== z) this.vue = { zone: z, r: [{ sens: 'ajout', acceptees: [...casesDes(z.masque.lignes.entries())], refusees: [], couleur: COULEURS_TERRES[z.sorte] }] };
+    return this.vue.r;
+  }
+  private get lesZonesLa(): boolean { return !!this.etat.simulation?.terres; }
+  /** « Voir la terre » : la carte va à la zone qu'ils demandent. */
   voirLaZone(): void {
     const o = this.lire()?.offre;
     if (!o || !('prix' in o)) return;
     const r = Math.max(8, Math.sqrt(o.surface));
-    this.s.camera.recadrer({ x0: o.ou.x - r, y0: o.ou.y - r, x1: o.ou.x + r, y1: o.ou.y + r }, { marge: 0 });
+    this.s.camera.recadrer({ x0: o.ou.x - r, y0: o.ou.y - r, x1: o.ou.x + r, y1: o.ou.y + 2.5 * r }, { marge: 0 });
   }
   /** Ouvre ou ferme le compteur du rachat, sur le prix conseillé. */
   basculerOffre(): void { const r = this.lire()?.rachat; this.question = null; this.offre = this.offre === null && r ? r.conseille : null; }

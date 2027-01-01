@@ -254,7 +254,8 @@ export class Dictee {
   }
   /** Les cases à peindre par-dessus la carte ; null : on ne choisit pas de zone. */
   get cases(): ZonePeinte | null {
-    return this.zone ? this.montree : null;
+    // Pendant que l'on fixe le prix, on voit toujours ce que l'on vient de peindre.
+    return this.zone || this.terre?.prix ? this.montree : null;
   }
   /** Tout effacer, et recommencer. */
   vider(): void {

@@ -100,6 +100,7 @@ export function creerCarteFamille(session: Session, peintre: Peintre): Pick<Cart
       v.offre && 'prix' in v.offre ? cases([caseBourse(v), { image: icone('terrain'), gros: `${v.offre.surface} m²`, petit: v.offre.maison ? 'Ta maison' : 'Ils bâtiront', dit: v.offre.phrase },
         v.offre.sorte === 'louer' ? { image: icone('commerce'), gros: nombre(v.offre.prix), petit: 'Loyer/an', ton: 'bon', dit: `${enPieces(v.offre.prix)} par an. ${v.loyerDit}` } : { image: icone('commerce'), gros: nombre(v.offre.comptant), petit: 'Tout de suite', ton: 'bon', dit: `${enPieces(v.offre.comptant)} tout de suite${v.offre.comptant < v.offre.prix ? `, et ${enPieces(v.offre.prix - v.offre.comptant)} sur leur récolte, en deux ans` : ''}` }])
       : cases([caseBourse(v), { image: icone('terrain'), gros: `${v.surface} m²`, petit: 'Voulus', dit: `Ils veulent une terre de ${v.surface} m²` }, { image: icone('commerce'), gros: nombre(v.loyer), petit: 'Loyer/an', ton: 'bon', dit: `Ils paieraient environ ${enPieces(v.loyer)} par an. ${v.loyerDit}` }]),
+      v.offre && 'prix' in v.offre ? gestes([{ nom: 'Voir la terre', cle: 'voir-terre', image: icone('regarder'), dit: 'Voir sur la carte la terre qu’ils demandent', faire: () => f.voirLaZone() }]) : null,
     ];
   }
   function chezEux(v: VueFamille, d: Demandes): (HTMLElement | null)[] {

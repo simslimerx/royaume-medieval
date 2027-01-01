@@ -91,7 +91,7 @@ describe('la réponse, sur leur petite carte', () => {
   it('sans zone : Peindre ouvre Construire sur « À louer »', () => {
     const t = telephone(attend);
     const c = carte(t);
-    expect(c.texte()).toMatch(/Ils veulent une terre .*peins une zone à louer ou à vendre.* Refuser Peindre/);
+    expect(c.texte()).toMatch(/Ils veulent une terre .*Peins une zone à louer ou à vendre.* Refuser Peindre/);
     c.toucher('choisir-ou');
     expect(t.s.construire.liste?.case?.id).toBe(LOUER.id);
   });

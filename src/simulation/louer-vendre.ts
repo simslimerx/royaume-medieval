@@ -150,7 +150,7 @@ export function lireOffre(etat: EtatJeu, f: Famille): OffreDeZone | { raison: st
   const zones = lesZones(etat);
   if (!zones || !pretAEntendre(f)) return null;
   const r = zonePour(etat, zones, f);
-  if (!r) return { raison: 'Ils cherchent une terre : peins une zone à louer ou à vendre.' };
+  if (!r) return { raison: 'Peins une zone à louer ou à vendre : ils la regarderont.' };
   if ('raison' in r) return r;
   const { zone, accueil } = r;
   const [prix, surface] = [prixDe(etat, zone), nombreCases(zone.masque)];

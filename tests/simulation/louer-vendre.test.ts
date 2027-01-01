@@ -29,7 +29,7 @@ const batir = (p: { x: number; y: number }) => (e: EtatJeu): EtatJeu => ok(M.pos
 
 describe('une famille prend une zone peinte', () => {
   it('sans zone, elle dit ce qu’il faut peindre ; avec une zone à son goût, ce qu’elle demande', () => {
-    expect(offre(attente)).toEqual({ raison: expect.stringMatching(/peins une zone à louer ou à vendre/) });
+    expect(offre(attente)).toEqual({ raison: expect.stringMatching(/Peins une zone à louer ou à vendre/) });
     const e = peindre(attente, 'louer', pre(12, 10), 80);
     expect(offre(e)).toMatchObject({ sorte: 'louer', prix: 80, surface: 120, maison: false });
     expect(non(S.accepterFamille(attente, famille(attente).id))).toMatch(/Peins d’abord/);
