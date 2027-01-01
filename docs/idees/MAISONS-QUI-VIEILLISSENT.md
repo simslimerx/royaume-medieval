@@ -1,6 +1,6 @@
 # Idée à développer : les maisons qui se dégradent, et les ruines
 
-**État : idée demandée par le créateur, rien n'est construit, rien n'est encore choisi dans le détail.**
+**État : idée demandée par le créateur, rien n'est construit, un seul détail est choisi (la maison du joueur peut tomber en ruine).**
 **Place : après la fin du chapitre 6.** Elle peut se préparer dès maintenant (fiche, maquette, questions), mais n'entre pas dans le bloc « employés, zones et propriété », qui part seul.
 
 ## Ses mots
@@ -20,9 +20,11 @@ Compris ainsi : (1) une maison à terre laisse une ruine que l'on voit ; (2) une
 - **Dans le bloc du chapitre 6, pas encore en ligne** (branche `claude/essai-employes-zones`) : un locataire chassé emporte ses biens ; la maison reste comme elle est (45 %), est abîmée (40 %) ou mise à terre (15 %). Mise à terre, elle **disparaît** aujourd'hui sans laisser de trace. Une maison bâtie par le joueur n'est jamais mise à terre : seul son toit s'abîme.
 - Des ruines se dessinent déjà, mais comme lieux à découvrir sur la carte (`src/rendu/nature/lieux-pierre.ts`).
 
-## Ce que l'idée heurte
+## Décidé par le créateur (1er janvier)
 
-Une décision du 25 décembre (PROMPT.md) dit : « Rien n'est détruit d'un coup […] on répare, **on ne reperd pas sa maison**. » Une maison que le manque d'entretien mènerait jusqu'à la ruine la contredit, au moins pour celle du joueur. **À lui demander, pas à trancher.**
+**Sa propre maison peut tomber en ruine s'il ne l'entretient pas.** Question posée : « Ta propre maison peut-elle tomber en ruine si tu ne l'entretiens pas ? » Réponse : « Oui ». On lui avait rappelé sa décision du 25 décembre (PROMPT.md : « on répare, on ne reperd pas sa maison ») et conseillé de la garder : pour le manque d'entretien, sa réponse la remplace. Le reste de cette décision tient : rien n'est détruit d'un coup.
+
+Reste à lui demander : ce que deviennent ses meubles et ses réserves quand sa maison tombe, et si la règle « une maison bâtie par le joueur n'est jamais mise à terre par un locataire chassé » (choix de construction du chapitre 6, pas de lui) doit changer aussi.
 
 ## Proposition à lui montrer (rien de décidé)
 
@@ -42,9 +44,9 @@ Cinq états pour toute la maison : **neuve → patinée → usée → délabrée
 
 ## Questions à lui poser, une à la fois, dans la maquette
 
-1. **Ta propre maison peut-elle tomber en ruine ?** Recommandé : non, elle s'arrête à « délabrée » et se répare toujours (sa décision du 25 décembre tient). Seules les maisons vides ou abandonnées finissent en ruine.
+1. **Ta maison tombe : que deviennent tes meubles et tes réserves ?** Recommandé : ils restent par terre, à ramasser ; rien n'est perdu.
 2. **Qui entretient ?** Recommandé : le propriétaire de la maison. Une famille chez elle paie et répare ; la maison que le joueur loue est à sa charge.
-3. **Que perd-on dans une maison délabrée ?** Recommandé : froid, bonheur, prix de vente et loyer ; jamais ses biens ni sa vie.
+3. **Que perd-on dans une maison délabrée ?** Recommandé : froid, bonheur, prix de vente et loyer ; jamais sa vie.
 4. **La ruine disparaît-elle seule ?** Recommandé : non, l'herbe la gagne, et elle reste jusqu'à ce qu'on la déblaie.
 5. **Combien de matériaux y récupère-t-on ?** Recommandé : environ un tiers, davantage pour la pierre que pour le bois.
 
