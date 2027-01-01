@@ -27,7 +27,7 @@
 .encadre-gens > span { font-size: 12.5px; color: var(--encre-douce); }
 .encadre-gens > div { display: flex; gap: 6px; margin-top: 7px; }
 /* Couché, la carte défile : ses deux réponses restent toujours sous les yeux. */
-@media (orientation: landscape) and (max-height: 520px) { .encadre-gens > div:last-child { position: sticky; z-index: 1; bottom: 0; margin-inline: -8px; margin-bottom: -8px; padding: 6px 8px 8px; border-radius: 0 0 10px 10px; background: var(--carte); } }
+@media (orientation: landscape) and (max-height: 520px) { .encadre-gens > div:last-child { position: sticky; z-index: 1; bottom: 0; margin-inline: -8px; margin-bottom: -8px; padding: 6px 8px 8px; border-radius: 0 0 10px 10px; background: var(--carte); } .encadre-gens:has(.jauge-accord) { padding-block: 5px 8px; } .encadre-gens:has(.jauge-accord) > :is(b, span) { font-size: 12px; line-height: 1.12; } .encadre-gens .jauge-accord { margin-top: 3px; } .encadre-gens:has(.jauge-accord) > div { margin-top: 4px; } }
 .encadre-gens button { flex: 1 1 0; min-width: 0; min-height: 44px; border: 1px solid var(--trait); border-radius: 9px; background: var(--fond); font-size: 13px; font-weight: 600; }
 .carte-gens button.fort { border-color: var(--accent); background: var(--accent); color: var(--sur-accent); }
 .carte-gens button:disabled { opacity: 0.5; }

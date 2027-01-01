@@ -8434,7 +8434,7 @@ async function installer(vue) {
   await taper(o, '.annonce-visiteur');
   await page.waitForSelector('.carte-famille:visible', { timeout: 8000 });
   await o.attendre(1500);
-  verifier(/Ils veulent une terre .*Peins une zone à louer ou à vendre : ils la regarderont\. Encore \d+ jours? Refuser Peindre/.test(await carte()) && /\d+ m² Voulus \d+ Loyer\/an$/.test(await carte()) && /(enfants?|Sans enfant) \d+ \S+ /.test(await carte()), `la demande dit tout (${await carte()})`);
+  verifier(/Ils veulent une terre .*Peins une zone à louer ou à vendre : ils la regarderont\. Encore \d+ jours? Refuser Peindre/.test(await carte()) && /\d+ m² Voulus \d+ Paieraient$/.test(await carte()) && /(enfants?|Sans enfant) \d+ \S+ /.test(await carte()), `la demande dit tout (${await carte()})`);
   verifier(/attendent ta réponse/.test(await page.locator('.carte-famille').getAttribute('aria-label')), 'la phrase entière reste à la voix');
   await photo('demande');
   // « Refuser » : ils partiraient pour de bon, la question d'abord ; « Non » la retire.
