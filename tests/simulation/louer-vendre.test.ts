@@ -378,15 +378,23 @@ describe('la jauge d’acceptation', () => {
     expect(non(S.renvoyerFamille(trop, id))).toMatch(/s’en vont déjà/);
     expect(S.lireFamilles(trop)!.familles[0]!.compte!.renvoyable).toBe(false);
   });
-  it('abîmée, elle se rachète un peu moins cher, mais jamais moins que ce que son toit a perdu', () => {
+  it('abîmée, elle se rachète à son plein prix, moins ce que son toit a perdu', () => {
     const batie = installee(ok(S.accepterFamille(peindre(attente, 'louer', pre(12, 10), 60), famille(attente).id)).etat);
     const m = ouvrir(batie);
     for (let n = 1; !m.sim.familles!.laissees?.length || m.sim.familles!.laissees[0]!.abimee === undefined; n++) { m.sim.familles = { ...batie.simulation!.familles!, laissees: [] }; partirDIci(m, { ...famille(batie), numero: n } as never, 'loyer'); }
     const { abimee, ...intacte } = m.sim.familles!.laissees[0]!;
     const e = { ...m.etat, simulation: m.sim as never } as EtatJeu;
     const [moins, perdu] = [prixLaissee(e, intacte) - prixLaissee(e, { ...intacte, abimee: abimee! }), perteDuToit(intacte.maison, 1, abimee!)];
-    expect(moins).toBeGreaterThan(0);
-    expect(moins).toBeLessThan(perdu);
+    // À son plein prix : ce que le toit a perdu s'en retire, rien de plus ; et deux fois ce qu'en demanderait une famille partie d'elle-même.
+    expect(Math.abs(moins - perdu)).toBeLessThanOrEqual(1);
+    const { chassee, ...partie } = intacte;
+    expect(chassee).toBe(true);
+    expect(Math.abs(prixLaissee(e, intacte) - 2 * prixLaissee(e, partie))).toBeLessThanOrEqual(1);
+    const lu = M.deserialiser(M.serialiser(e));
+    expect(lu.ok && lu.etat.simulation!.familles!.laissees![0]!.chassee).toBe(true);
+    // Racheter puis revendre ne rapporte plus : elle ne vaut pas plus que ce qu'on la paie, sa terre est déjà au joueur.
+    const unAn = { ...e, simulation: { ...e.simulation!, pas: e.simulation!.pas + 48 * 1440 } };
+    expect(prixLaissee(unAn, intacte)).toBeGreaterThan(prixLaissee(unAn, partie) * 2);
   });
   it('un loyer haut, mais accepté, ne fâche pas une famille aisée', () => {
     const e0 = peindre(attente, 'louer', autourDeLaVide, 60);

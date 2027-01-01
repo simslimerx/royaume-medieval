@@ -154,7 +154,7 @@ export function partirDIci(m: Monde, f: Famille & { compte: CompteFamille }, cau
   if (sort === 'abimee' && terre.maisonId !== undefined) vieillirToit(m, terre.maisonId, COLERE_DU_DEPART.reste);
   const aUnNom = !!f.maison && nomDonne(m.etat, cleMaison(f.maison.id)) !== undefined;
   const laissee: MaisonLaissee | null = plan && sort !== 'a_terre' && (f.maison || terre.vendue) ? {
-    id: `laissee-${f.numero}`, numero: f.numero, de: f.nom, terre: payee, maison: plan, meubles: chasses ? [] : (f.meubles ?? []).filter((x) => !/\/coffre$/.test(x.id)), traces: f.traces ?? [], depuis: m.sim.pas, ...(sort === 'abimee' && { abimee: COLERE_DU_DEPART.reste }),
+    id: `laissee-${f.numero}`, numero: f.numero, de: f.nom, terre: payee, maison: plan, meubles: chasses ? [] : (f.meubles ?? []).filter((x) => !/\/coffre$/.test(x.id)), traces: f.traces ?? [], depuis: m.sim.pas, ...(chasses && { chassee: true as const }), ...(sort === 'abimee' && { abimee: COLERE_DU_DEPART.reste }),
     exterieurs: (f.exterieurs ?? []).map((x) => (x.texte === undefined || aUnNom ? x : { ...x, texte: 'À vendre' })), ...(f.chemins?.['entree']?.[0] && { entree: f.chemins['entree'][0] }),
   } : null;
   // La maison garde son nom, donc sa pancarte (décision 6) ; sans nom, elle dit qu'elle est à vendre. Celle d'une maison du joueur ne dit plus qui y vivait.
@@ -177,6 +177,8 @@ export function prixLaissee(etat: EtatJeu, l: MaisonLaissee, pour: 'joueur' | 'f
   // Abîmée par ceux qu'on a chassés : on ne retire que la moitié de ce que son toit a vraiment perdu. Sans cela, elle rapporterait plus à revendre qu'une maison intacte.
   const [age, plan] = [ageLaissee(l, etat.simulation!.pas), l.terre.facon === 'maison' ? etat.maisons.find((x) => x.id === l.terre.maisonId) : l.maison];
   const casse = l.abimee === undefined || !plan ? 0 : perteDuToit(plan, age, age * l.abimee);
+  // Le joueur les a fait partir : son plein prix (décision du créateur), moins ce que le toit a perdu. Attendre n'y gagne rien : à la revente, seul le toit compte.
+  if (l.chassee && pour === 'joueur') return Math.max(1, Math.round(neuve - (plan ? perteDuToit(plan, 1, etatLaissee(l, etat.simulation!.pas)) : 0)));
   // Vendue au prix du joueur : jamais moins que ce qu'ils ont payé, même en attendant (seul le toit vieillit). Sans cela, la vendre cher puis les chasser par l'impôt rapporterait.
   const paye = pour === 'joueur' ? Math.ceil(l.terre.convenu ?? 0) : 0;
   return Math.max(1, paye, Math.round(LAISSEE.part * (neuve * age - casse + (l.terre.facon === 'vendue' ? (l.terre.prix ?? 0) : 0))));
