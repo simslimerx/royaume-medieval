@@ -211,4 +211,35 @@ describe('« Toujours en garder »', () => {
     expect(S.lireFours(e)!.pierres[0]!.raison).toMatch(/mis de côté/);
     expect(S.lireFours(avecSim(e, { fours: { fournees: [], tri: { voulus: { lapis_lazuli: 1 }, fait: 0 } } }))!.pierres[0]!.raison).toBeUndefined();
   });
+  const tailleur = (e: EtatJeu): EtatJeu => engager(e, 'tailleur_pierre', { x: etabli.p.x + 5, y: etabli.p.y + 9 });
+  const tri = (e: EtatJeu): EtatJeu => ok(S.reglerTri(e, 'lapis_lazuli', 1)).etat;
+  it.each(['au coffre', 'à terre'])('un tailleur de pierre ne prend pas les brutes promises au collier (une pierre à garder %s)', (ou) => {
+    const e0 = tailleur(avec({ or: 2, lapis_brut: 12 }, coffre(etabli.e)));
+    let e = dabord(ou === 'au coffre' ? garde(e0, 'lapis_lazuli', 1) : tri(e0), 'bijou_collier_lapis_monte');
+    e = jusqua(e, (x) => fait(x, 'bijoux_collier_lapis') === 1, 24 * 20);
+    expect([utilise(e, 'lapis_brut'), fait(e, 'lapis_lazuli')]).toEqual([12, 2]);
+  });
+  it('ni celles que l’établi fait apporter', () => {
+    const e = commander(tailleur(avec({ lapis_brut: 6 })), 'taille_lapis');
+    expect(S.lireFours(tri(e))!.pierres[0]!.raison).toMatch(/commandé à l’établi/);
+    expect(vue(jusqua(tri(e), (x) => fait(x, 'lapis_lazuli') === 1)).fournee).toBeUndefined();
+  });
+  it('sans orfèvre pour la file, les brutes ne sont promises à personne : le tailleur de pierre s’en sert', () => {
+    const e0 = avec({ lapis_brut: 6 });
+    const seul = tailleur(avecSim(e0, { personnes: e0.simulation!.personnes.map((p) => { const { orfevre: _o, ...metiers } = p.metiers; return { ...p, metiers, ...(p.vocation === 'orfevre' && { vocation: 'paysan' as const }) }; }) }));
+    jusqua(tri(commander(seul, 'taille_lapis')), (x) => fait(x, 'lapis_lazuli') === 1);
+  });
+  it('les deux réglages ensemble, au coffre et à terre, ne taillent qu’une pierre', () => {
+    let e = tri(garde(tailleur(avec({ lapis_brut: 30 }, coffre(etabli.e))), 'lapis_lazuli', 1));
+    for (let h = 0; h < 24 * 8; h++) e = S.avancer(e, 1);
+    expect([fait(e, 'lapis_lazuli'), utilise(e, 'lapis_brut')]).toEqual([1, 6]);
+    verifierComptes(e);
+  });
+  it('la pierre arrive d’ailleurs quand il n’y a plus de brutes : le collier se fait, et n’attend plus une pièce inutile', () => {
+    let e = dabord(avec({ monture_chaine: 2, lapis_brut: 12 }), 'bijou_collier_lapis_monte');
+    e = avecSim(e, { stocks: e.simulation!.stocks.map((s) => { const { lapis_brut: _b, ...contenu } = s.contenu; return { ...s, contenu }; }), fours: { ...e.simulation!.fours!, fournees: [], file: [{ id: 'ouvrage-901', objetId: etabli.id, recette: 'taille_lapis', combien: 2, afin: 'ouvrage-902' }, { id: 'ouvrage-902', objetId: etabli.id, recette: 'bijou_collier_lapis_monte', combien: 1 }] } });
+    e = avec({ lapis_lazuli: 2 }, e);
+    for (let h = 0; h < 24 * 8 && !fait(e, 'bijoux_collier_lapis'); h++) e = S.avancer(e, 1);
+    expect([fait(e, 'bijoux_collier_lapis'), e.simulation!.fours!.file]).toEqual([1, undefined]);
+  });
 });

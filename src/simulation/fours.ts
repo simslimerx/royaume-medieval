@@ -267,8 +267,10 @@ function avancerFile(m: Monde, objetId?: string): void {
     const { libre, chaleur } = libresPourLaFile(m);
     // Celui dont le composant vient de sortir passe le premier : c'est pour lui qu'on l'a fait.
     const l = etat(m).file!.filter((x) => x.objetId === id && !(arretee && x.id === la.commande));
-    const o = [...l.filter((x) => x.acquis), ...l.filter((x) => !x.acquis)].find((x) => { const r = recetteDe(x.recette); return !!r && !fauteDeMetier(m, r) && !sansPlace(m, e, r) && !attendSonComposant(m, x) && !matiereQuiManque(r, x.recette, avecAcquis(m, x, libre), chaleur); });
+    const o = [...l.filter((x) => x.acquis), ...l.filter((x) => !x.acquis)].find((x) => { const r = recetteDe(x.recette); return !!r && !fauteDeMetier(m, r) && !sansPlace(m, e, r) && (!attendSonComposant(m, x) || composantPourRien(m, x, libre, chaleur)) && !matiereQuiManque(r, x.recette, avecAcquis(m, x, libre), chaleur); });
     if (!o) continue;
+    // Tout lui est venu d'ailleurs : les pièces qui attendaient encore leur matière ne servent plus à rien.
+    if (o.combien === 1 && attendSonComposant(m, o)) ecrireFile(m, etat(m).file!.filter((x) => x.afin !== o.id));
     if (arretee) ceder(m, la, e);
     commencer(m, o.acquis ? auPlusAncien(m, o) : o, arretee ? undefined : la);
   }
@@ -452,6 +454,9 @@ export function direNonAVendre(m: Pick<Monde, 'sim'>, x: IdRessource): string | 
 const sansPlace = (m: Monde, e: Pose, r: RecetteFour): boolean => r.meuble !== undefined && !placeSousCeToit(m, e.maisonId, r.meuble);
 /** Son composant se fait encore, ou attend son tour. */
 const attendSonComposant = (m: Monde, o: OuvrageEnFile): boolean => etat(m).fournees.some((f) => f.afin === o.id) || (etat(m).file ?? []).some((x) => x.afin === o.id);
+/** Ses composants attendent tous une matière qui n'est plus là, et personne n'y travaille : s'il a tout par ailleurs, il n'a pas à les attendre. */
+const composantPourRien = (m: Monde, o: OuvrageEnFile, libre: (x: IdRessource) => number, chaleur: () => number): boolean =>
+  !etat(m).fournees.some((f) => f.afin === o.id) && (etat(m).file ?? []).every((x) => { const r = x.afin === o.id ? recetteDe(x.recette) : undefined; return !r || matiereQuiManque(r, x.recette, avecAcquis(m, x, libre), chaleur) !== null; });
 /** Ce qui est libre pour lui, avec ce qui a été mis de côté pour lui, s'il est encore là. */
 const avecAcquis = (m: Monde, o: OuvrageEnFile, libre: (x: IdRessource) => number) => (x: IdRessource): number => { const q = quantite(o.acquis ?? {}, x); return q ? Math.max(libre(x) + Math.min(q, enReserve(m, x)), Math.min(q, enReserve(m, x))) : libre(x); };
 /** Ce tour est fini, et a donné `q` : la même encore si on l'a dit ainsi, sinon le suivant de la file. */
@@ -560,10 +565,23 @@ function allerSeuls(m: Monde, retenu: Contenu): void {
 
 // ───────────── Dégrossir les pierres ─────────────
 
-/** La première pierre dont on n'a pas assez, et de quoi la faire : les brutes mises de côté pour l'établi n'en sont pas. */
+/**
+ * Les brutes que l'établi va tailler sur ordre : tailler à terre, ou pour une quantité à garder, les laisse. Sans cela un tailleur de pierre prenait celles du collier commandé.
+ * Un ouvrage que personne ne peut faire, ou un atelier fermé, n'en retient aucune : rien n'est gelé.
+ */
+export function brutesPromises(m: Monde, brute: IdRessource): number {
+  const ouvert = (objetId: string, r: RecetteFour): boolean => { const e = objetDe(m, objetId); return !!e && !neSertPas(m, e) && !fauteDeMetier(m, r); };
+  return (m.sim.fours?.file ?? []).reduce((n, o) => { const r = recetteDe(o.recette); const q = r ? quantite(r.materiaux, brute) * o.combien - quantite(o.acquis ?? {}, brute) : 0; return q > PETIT && ouvert(o.objetId, r!) ? n + q : n; }, 0);
+}
+/** Et celles qu'il fait apporter pour ce qu'il a commencé : `dispoDe` les compte déjà, `libreDe` non. */
+const brutesAttendues = (m: Monde, brute: IdRessource): number => etat(m).fournees.reduce((n, f) => { const r = f.etape === 'charger' && !f.acquis ? recetteDe(f.recette) : undefined; return n + (r && !fauteDeMetier(m, r) ? resteAMettre(r, f).find(([x]) => x === brute)?.[1] ?? 0 : 0); }, 0);
+const brutesLibres = (m: Monde, brute: IdRessource): number => Math.max(0, libreDe(m, brute) - brutesPromises(m, brute) - brutesAttendues(m, brute));
+/** Pierres que l'établi est en train de tailler, pour personne en particulier : celles-là, on ne les taille pas aussi à terre. */
+const seTaillent = (m: Monde, p: IdPierre): number => etat(m).fournees.reduce((n, f) => { const r = recetteDe(f.recette); return n + (r?.produit.ressource === p && f.afin === undefined && !fauteDeMetier(m, r) ? 1 : 0); }, 0);
+/** La première pierre dont on n'a pas assez, et de quoi la faire. */
 const pierreVoulue = (m: Monde): IdPierre | undefined => {
   const voulus = etat(m).tri?.voulus ?? {};
-  return IDS_PIERRES.find((p) => (enReserve(m, p) < quantite(voulus, p) - PETIT || triVoulu(m, p)) && libreDe(m, PIERRES[p].brute) >= PIERRES[p].nombre - PETIT);
+  return IDS_PIERRES.find((p) => (enReserve(m, p) + seTaillent(m, p) < quantite(voulus, p) - PETIT || triVoulu(m, p)) && brutesLibres(m, PIERRES[p].brute) >= PIERRES[p].nombre - PETIT);
 };
 function travailTri(m: Monde): Travail | null {
   const pierre = pierreVoulue(m);
@@ -1290,7 +1308,7 @@ export function vueFours(m: Monde): VueFours | null {
       const { brute, nombre } = PIERRES[pierre];
       const [brutes, finies, garder] = [enReserve(m, brute), enReserve(m, pierre), quantite(etat(m).tri?.voulus ?? {}, pierre)];
       if (brutes <= PETIT && !garder) return [];
-      const raison = garder <= finies ? null : brutes < nombre - PETIT ? `Il manque ${quantiteEnClair(brute, Math.ceil(nombre - brutes - PETIT))} pour en tirer une pierre.` : libreDe(m, brute) < nombre - PETIT ? direMisDeCote(m, brute) : siens(m).some((p) => sait(p, METIERS_PIERRES)) ? null : `Il faut ${nommer(METIERS_PIERRES)} pour dégrossir ${AVEC_ARTICLE[brute]}.`;
+      const raison = garder <= finies ? null : brutes < nombre - PETIT ? `Il manque ${quantiteEnClair(brute, Math.ceil(nombre - brutes - PETIT))} pour en tirer une pierre.` : brutesLibres(m, brute) < nombre - PETIT ? (misDeCote(m, brute) > PETIT ? direMisDeCote(m, brute) : `${majuscule(AVEC_ARTICLE[brute])} que tu as ${AVEC_ARTICLE[brute].startsWith('les ') ? 'iront' : 'ira'} d’abord à l’ouvrage commandé à l’établi.`) : siens(m).some((p) => sait(p, METIERS_PIERRES)) ? null : `Il faut ${nommer(METIERS_PIERRES)} pour dégrossir ${AVEC_ARTICLE[brute]}.`;
       return [{ pierre, nom: RESSOURCES[pierre].nom, brute, nombre, brutes, finies, garder, ...(raison && { raison }) }];
     }),
   };

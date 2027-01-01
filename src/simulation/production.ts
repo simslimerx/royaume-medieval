@@ -16,7 +16,7 @@ import { TRAVAUX } from './donnees/travaux';
 import { tasDesBetes } from './elevage';
 import { type LieuDeRangement, enRouteVers, enStock, entrepotDe, entrepotsRegles, gardeEnTout, libreDans, lieuDuStockId, lieuxDeRangement, placeOuverte, quantitesManquantes } from './entrepots';
 import { atelierFerme } from './atteindre';
-import { type Pose, ateliersPoses, attendue, malPlace, ouTrouver, pasEncore, recetteDe, resteAMettre } from './fours';
+import { type Pose, ateliersPoses, attendue, brutesPromises, malPlace, ouTrouver, pasEncore, recetteDe, resteAMettre } from './fours';
 import type { Fournee } from './fours-etat';
 import { type Monde, cachetDe, changer, entrees, froideur, memoire, nouvelId, quantite, version, vue } from './monde';
 import { nomDuRangement } from './rangement';
@@ -204,7 +204,9 @@ export function dispoDe(m: Monde, dejaPris = false): (x: IdRessource) => number 
 function calculer(m: Monde): Plan {
   const fournees = m.sim.fours?.fournees ?? [];
   const poses = m.sim.fours ? ateliersPoses(m) : [];
-  const brut = dispoDe(m);
+  // Les pierres brutes d'un ouvrage commandé à l'établi sont à lui : une quantité à garder ne les prend pas.
+  const [dispoBrut, brutes] = [dispoDe(m), new Set<IdRessource>(IDS_PIERRES.map((p) => PIERRES[p].brute))];
+  const brut = (x: IdRessource): number => dispoBrut(x) - (brutes.has(x) ? brutesPromises(m, x) : 0);
   const b0: Brouillon = { dispo: new Map(), libre: new Map(), cours: new Map(), retenu: new Map(), lancer: [], scier: false, tailler: false, fumer: false, trier: new Set() };
   // Ce qui sortira de ce qui est déjà commencé.
   for (const f of fournees) {

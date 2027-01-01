@@ -308,11 +308,11 @@ export function lireAtelier(etat: EtatJeu, id: string): VueAtelier | null {
 
 /** Combien on peut encore en demander : neuf de chaque, celui qui est en cours compris. */
 export const encorePossible = (v: Pick<VueAtelier, 'ouvrage' | 'suite'>, recette: string): number => PAR_CHOSE - (v.ouvrage?.recette === recette ? v.ouvrage.fois : 0) - v.suite.reduce((n, s) => n + (s.recette === recette ? s.fois : 0), 0);
-/** Combien d'un coup : sans monture d'avance, l'établi n'en fait que neuf à la fois, donc trois couronnes ou quatre colliers. `limite` : la pièce qui arrête, pour le dire. */
+/** Combien d'un coup : sans pièce d'avance, l'établi ne fait que neuf montures, et ne taille que neuf pierres, à la fois ; donc trois couronnes ou quatre colliers. `limite` : la pièce qui arrête, pour le dire. Une pièce que l'on n'a pas de quoi faire n'arrête rien : la commande l'attendra. */
 export function dUnCoup(v: Pick<VueAtelier, 'ouvrage' | 'suite' | 'sections'>, c: ChoseVue): { max: number; limite?: IdRessource } {
   const max = Math.max(1, Math.min(PAR_CHOSE, encorePossible(v, c.recette)));
-  if (!c.dabord && !assezPour(c, 1)) return { max };
-  const pieces = c.matieres.flatMap((m) => { const p = Object.hasOwn(MONTURES, m.ressource) && v.sections.flatMap((s) => s.choses).find((x) => x.sort.ressource === m.ressource); return p ? [{ m, n: Math.floor((m.a + encorePossible(v, p.recette)) / m.faut + PETIT) }] : []; }).sort((a, b) => a.n - b.n)[0];
+  if (!recetteDe(c.recette)?.ensemble) return { max };
+  const pieces = c.matieres.flatMap((m) => { const p = v.sections.flatMap((s) => s.choses).find((x) => x.sort.ressource === m.ressource); return p && assezPour(p, 1) ? [{ m, n: Math.floor((m.a + encorePossible(v, p.recette)) / m.faut + PETIT) }] : []; }).sort((a, b) => a.n - b.n)[0];
   return pieces && pieces.n < max ? { max: Math.max(1, pieces.n), limite: pieces.m.ressource } : { max };
 }
 /** `pour` : qui le joueur a choisi ; absent, quelqu'un du métier. */

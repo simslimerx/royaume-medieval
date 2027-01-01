@@ -82,6 +82,9 @@ describe('ce qui manque', () => {
     const v = (e: EtatJeu, r: string) => { const x = A.lireAtelier(e, etabli.id)!; return A.dUnCoup(x, x.sections.flatMap((s) => s.choses).find((c) => c.recette === r)!); };
     expect(v(avec({ or: 40, lapis_lazuli: 40 }), 'bijou_collier_lapis_monte')).toEqual({ max: 4, limite: 'monture_chaine' });
     expect(v(avec({ or: 40, lapis_lazuli: 40, monture_chaine: 2 }), 'bijou_collier_lapis_monte')).toEqual({ max: 5, limite: 'monture_chaine' });
+    // Les pierres aussi se taillent par neuf ; mais sans or ni brutes, rien n'arrête : la commande attend.
+    expect(v(avec({ monture_chaine: 20, lapis_brut: 200 }), 'bijou_collier_lapis_monte')).toEqual({ max: 4, limite: 'lapis_lazuli' });
+    expect(v(avec({ monture_chaine: 2, lapis_lazuli: 2 }), 'bijou_collier_lapis_monte')).toEqual({ max: 9 });
     // Assez de montures d'avance, ou un bijou sans monture : neuf, comme partout.
     expect(v(avec({ monture_chaine: 20, lapis_lazuli: 40 }), 'bijou_collier_lapis_monte')).toEqual({ max: 9 });
     expect(v(avec({ or: 40 }), 'bijou_anneau_or')).toEqual({ max: 9 });
