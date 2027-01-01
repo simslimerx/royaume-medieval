@@ -118,7 +118,7 @@ Ce sont les défauts que l'on connaît et que l'on n'a pas encore corrigés. Cha
 
 Des limites écrites dans les documents, voulues ou sans gravité :
 
-- Dans un pays sans sable, on ne fait pas de vin en bouteilles. Question ouverte : le marchand doit-il vendre des bouteilles vides ?
+- Dans un pays sans sable, on ne fait pas de vin en bouteilles, et le marchand ne vend pas de bouteilles vides : c'est ta décision.
 - Sans calcaire, pas de chaux : le jeu le dit, c'est ta décision.
 - Le marchand ne vend pas de meubles, et l'on ne peut pas ranger soi-même un meuble posé : il manque un écran.
 - La pierre taillée ne se commande pas à la main : elle se fait pour un chantier, ou pour une quantité à garder.

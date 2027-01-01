@@ -6,7 +6,7 @@
 
 Chaque point dit trois choses : ce que PROMPT.md écrit aujourd'hui, ce que le jeu fait vraiment, et le texte proposé. On n'y trouve que de vrais écarts, avec le jeu en ligne ou avec tes décisions écrites.
 
-Les plus importants : **1** (les étapes), **2** (les rangs), **3** (Construire), **6** (les caravanes) et **18** (les fêtes de saison, à trancher).
+Les plus importants : **1** (les étapes), **2** (les rangs), **3** (Construire), **6** (les caravanes) et **18** (les fêtes de saison).
 
 ## A. Ce que PROMPT.md dit, et qui n'est plus vrai
 
@@ -247,7 +247,7 @@ Texte proposé, au début de « Organisation » :
 
 > Les règles de travail à jour sont dans `CLAUDE.md`. Si ce passage dit autre chose, c'est `CLAUDE.md` qui compte.
 
-## C. À trancher par toi
+## C. Ce que tu as tranché le 1er janvier
 
 ### 18. Les fêtes de saison (section 13)
 
@@ -255,29 +255,33 @@ Dans PROMPT.md :
 
 > Festivals : foire de printemps, moissons, marché d'hiver, avec étals, fanions et ventes en hausse.
 
-Dans tes réponses du 26 décembre : « pas de fêtes de saison » (réponse 17), mais aussi « Organiser une fête : oui, quand on veut » (réponse 66).
-
 Dans le jeu : tu lances une fête pour un niveau gagné, et il y a les noces. Aucune fête de saison.
 
-- **Si tu les veux** (c'est ce que dit le chapitre 7 aujourd'hui), ajouter « au chapitre 7 » à la ligne.
-- **Si tu n'en veux pas**, la remplacer par :
+Ta décision : oui, au chapitre 7. Elle remplace ta réponse 17 du 26 décembre.
 
-> Fêtes : on en organise une quand on veut. Pas de fête attachée à une saison.
+Texte proposé :
 
-### 19. Les habits s'usent-ils ?
+> Festivals (chapitre 7) : foire de printemps, moissons, marché d'hiver, avec étals, fanions et ventes en hausse.
 
-PROMPT.md n'en dit rien. Ta réponse 53 du 26 décembre dit : « s'usent et protègent du froid ».
+### 19. Les habits qui s'usent
 
-Dans le jeu : un habit protège du froid, mais **ne s'use pas**. Le métier de cordonnier attend justement « les habits qui s'usent ».
+PROMPT.md n'en dit rien. Dans le jeu, un habit protège du froid et ne s'use pas.
 
-- **Les laisser ainsi** : ajouter « Un habit ne s'use pas. »
-- **Les faire s'user** : c'est du travail de règles, à placer au chapitre 7.
+Ta décision : ils s'useront, au chapitre 7.
+
+Texte proposé, à la fin de la section 9 :
+
+> Les habits protègent du froid. Au chapitre 7, ils s'useront aussi.
 
 ### 20. « Quoi de neuf »
 
-PROMPT.md n'en dit rien. Ta réponse 11 du 26 décembre le place « seulement dans le Menu ».
+PROMPT.md n'en dit rien. Dans le jeu, le Menu n'a pas cette ligne.
 
-Dans le jeu : le Menu n'a pas de ligne « Quoi de neuf ». Veux-tu qu'on la fasse, ou préfères-tu rester sans ?
+Ta décision : au chapitre 7.
+
+Texte proposé, dans la section 13 :
+
+> « Quoi de neuf » (chapitre 7) : dans le Menu seulement, ce que chaque version apporte.
 
 ## D. À attendre : seulement quand « employés et zones » sera en ligne
 

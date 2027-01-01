@@ -2,7 +2,24 @@
 
 Écrit le 1er janvier 2027. Version en ligne : v6.043, commit `03a84616`.
 
-Une branche est une copie de travail. Quand son travail est en ligne, elle ne sert plus. **Rien n'a été supprimé** : cette liste sert à décider.
+## Comment supprimer les 41 branches
+
+Tu as dit de les supprimer. Notre accès à GitHub ne le permet pas : c'est à toi de le faire. Une dizaine de minutes suffit, et tu peux t'arrêter quand tu veux.
+
+1. Ouvre cette page, en étant connecté à ton compte : <https://github.com/simslimerx/royaume-medieval/branches/all>
+2. Garde ce document ouvert à côté, à la liste « **Entièrement dans la version en ligne : peut être supprimée** ».
+3. Écris ou colle le nom d'une branche de cette liste dans la case de recherche.
+4. Vérifie que le nom est **exactement le même**. Certains se ressemblent : `claude/essai-ch6-zones` part, `claude/essai-ch6-zones-maquette` reste.
+5. Touche la petite corbeille, à droite de la ligne. La branche est supprimée.
+6. Passe à la suivante.
+
+**Ne supprime rien qui n'est pas dans cette liste.** Surtout pas `claude/admiring-turing-w5sqaq` : c'est elle qui met le jeu en ligne.
+
+**Tu t'es trompé ?** Tant que tu restes sur la page, un bouton « Restore » remplace la corbeille : touche-le, et la branche revient.
+
+## En bref
+
+Une branche est une copie de travail. Quand son travail est en ligne, elle ne sert plus. **Rien n'a encore été supprimé.**
 
 Il y a 72 branches `claude/…` sur GitHub, sans compter celle de ce document.
 
@@ -86,7 +103,7 @@ Pour celles-ci, la même commande répond non.
 | `claude/essai-ch6-composants-maquette` | `9170942f` | La maquette des montures de bijoux, avec ses images. |
 | `claude/essai-ch6-consigne` | `4bd8a6a6` | La consigne donnée aux séances des nouvelles productions. Un seul fichier. |
 | `claude/essai-ch6-equipement-maquette` | `accae95f` | La maquette de la page Équipement. |
-| `claude/essai-ch6-reunis-productions-4` | `aa29a007` | Le travail est en ligne. Manque une seule ligne : ta réponse sur l’endroit où dire ce qu’un pays n’a pas (version A). À recopier dans `docs/REPONSES-CREATEUR.md` avant de supprimer. |
+| `claude/essai-ch6-reunis-productions-4` | `aa29a007` | Le travail est en ligne. Sa seule ligne en plus, une de tes réponses, est recopiée dans `docs/REPONSES-CREATEUR.md`. Elle pourra partir quand ce document sera en ligne. |
 | `claude/essai-ch6-toucher-construire-maquette` | `efa1dda2` | La maquette « toucher quelqu’un en Construire ». Le jeu répond déjà « passe en Agir pour lui parler ». |
 | `claude/essai-ch6-verif-rapide` | `9e90bf62` | Une vérification GitHub en 15 tâches au lieu de 46. Jamais mise en service. |
 | `claude/essai-ch6-zones-maquette` | `8fa0d858` | La maquette des noms et des pancartes, et tes décisions mot pour mot. |

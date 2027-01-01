@@ -169,11 +169,7 @@ Ce qui reste à finir : **les employés, leurs listes de travaux, les zones et l
 - **Louer, vendre, racheter :** une jauge dit les chances que la famille accepte ton prix.
 - **Avant la mise en ligne :** ta relecture de la dernière présentation, tes réponses aux choix encore ouverts, un vérificateur indépendant, puis ton accord.
 
-Une petite question attend aussi ta réponse :
-
-- **Les bouteilles vides :** dans un pays sans sable, on ne peut pas en souffler. Le marchand doit-il en vendre ?
-
-Reporté au chapitre 7 : le marché, les villes, les bateaux, les étages et les caves, les quartiers, les festivals, les animations, les meubles du marchand, et le reste de la zone d'une personne.
+Reporté au chapitre 7 : le marché, les villes, les bateaux, les étages et les caves, les quartiers, les festivals, les animations, les meubles du marchand, les habits qui s'usent, « Quoi de neuf », et le reste de la zone d'une personne.
 
 ## Chapitre 7 · Vers le trône
 
@@ -190,9 +186,11 @@ Ce qui vient du chapitre 6 :
 - **Les bateaux :** une barque pour pêcher et traverser.
 - **Les étages et les caves** dans les maisons, avec le même sélecteur que la mine. La cave voûtée deviendra un vrai sous-sol.
 - **Les quartiers :** d'habitation, de commerce et d'ateliers.
-- **Les festivals :** foire de printemps, moissons, marché d'hiver. *À confirmer : tu avais aussi répondu « pas de fêtes de saison ».*
+- **Les festivals :** foire de printemps, moissons, marché d'hiver. C'est confirmé le 1er janvier.
 - **Les petites animations** qui expliquent : semer, récolter, engager, produire, vendre.
 - **Les meubles du marchand :** les règles existent, mais elles sont éteintes. Il faut d'abord un écran pour les montrer.
+- **Les habits qui s'usent,** avec le cordonnier, qui attend cet ouvrage.
+- **« Quoi de neuf »,** dans le Menu : ce que chaque version apporte.
 - **La zone d'une personne et son coffre :** le morceau « employés et zones » en fait une partie. On peindra une zone pour quelqu'un, et les autres employés ne s'y serviront pas. Restent pour le chapitre 7 : dormir chez soi d'abord, même par terre ; une table rien qu'à soi ; un coffre que son propriétaire remplit lui-même ; aller près d'un autre feu les nuits de grand froid.
 
 Ce qui était déjà prévu :
