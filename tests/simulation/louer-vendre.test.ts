@@ -378,6 +378,14 @@ describe('la jauge d’acceptation', () => {
     expect(non(S.renvoyerFamille(trop, id))).toMatch(/s’en vont déjà/);
     expect(S.lireFamilles(trop)!.familles[0]!.compte!.renvoyable).toBe(false);
   });
+  it('partie à cause des impôts, sa maison est toujours en mauvais état, et se rachète à son plein prix', () => {
+    const batie = installee(ok(S.accepterFamille(peindre(attente, 'louer', pre(12, 10), 60), famille(attente).id)).etat);
+    for (let n = 1; n <= 12; n++) {
+      const m = ouvrir(batie);
+      partirDIci(m, { ...famille(batie), numero: n } as never, 'impots');
+      expect(m.sim.familles!.laissees![0]).toMatchObject({ chassee: true, abimee: 0.5 });
+    }
+  });
   it('abîmée, elle se rachète à son plein prix, moins ce que son toit a perdu', () => {
     const batie = installee(ok(S.accepterFamille(peindre(attente, 'louer', pre(12, 10), 60), famille(attente).id)).etat);
     const m = ouvrir(batie);

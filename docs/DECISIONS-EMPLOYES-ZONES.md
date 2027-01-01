@@ -169,7 +169,7 @@ Troisième tour : « J'accepte : La page Travaux ; Un employé est parti ; Chang
 
 **Plein prix (1er janvier)** : « Si tu fais partir une famille, sa maison se rachète-t-elle à son plein prix ? » Réponse : « Oui mais quel autre manière on pourrais etre affecter par le départ au niveau de la parti ? » Construit : `MaisonLaissee.chassee`, plein prix moins l'usure du toit, et attendre ne la rend pas plus rentable. Partie d'elle-même, elle reste à moitié prix. Les autres effets d'un départ sont en discussion, rien n'est décidé.
 
-**À LUI DEMANDER** : une famille qui part à cause d'un impôt trop lourd laisse sa maison à moitié prix, et la revendre rapporte environ 500 pièces. La compter aussi comme partie par la faute du joueur, donc à plein prix ? Recommandé : oui.
+(Répondu plus bas : une famille partie à cause des impôts.)
 
 ## SES CHOIX, MENUS ÉPURÉS (1er janvier), mot à mot : branche `claude/essai-epure`
 
@@ -181,3 +181,5 @@ Troisième tour : « J'accepte : La page Travaux ; Un employé est parti ; Chang
 - Avant de construire le bouton : « Présente moi avant 5 version du bouton » (dicté « Période moi »). Choix attendu.
 - Bouton du prix : « version 1, « Tout réuni » » (sur cinq) : le nom et les chances à gauche, le petit compteur à droite, une barre dessous ; le même partout.
 - Deuxième tour : « Je garde l'après » pour les neuf écrans revus ; « Je garde l'avant : rien ; Autre chose : rien ». Tout est accepté, donc réuni au chapitre 6.
+
+**Partie à cause des impôts (1er janvier)** : « sa maison se rachète-t-elle aussi à plein prix ? » Réponse : « Elle sera décrépitude et oui ». Construit : plein prix, et toujours en mauvais état (la moitié de son état ; son toit est à refaire une fois reprise). Les états dessinés de toute la maison viendront avec l'idée « maisons qui vieillissent ».

@@ -202,7 +202,9 @@ describe('A3, leur compte et leur bonheur', () => {
 });
 
 describe('A3, la maison laissée', () => {
-  const partis = (() => { let e: EtatJeu | null = null; return () => (e ??= jours(taux(auDebutDe(unVillage(), 'ordinaire'), 100), 14, (q) => S.lireLaissees(q).length > 0).e); })();
+  /** Comme si elle était partie d'elle-même. À cause des impôts, la maison est en mauvais état et à son plein prix : `louer-vendre.test.ts`. */
+  const dElleMeme = (e: EtatJeu): EtatJeu => ({ ...e, simulation: { ...e.simulation!, familles: { ...e.simulation!.familles!, laissees: e.simulation!.familles!.laissees!.map(({ chassee, abimee, ...l }) => { expect([chassee, abimee]).toEqual([true, 0.5]); return l; }) } } });
+  const partis = (() => { let e: EtatJeu | null = null; return () => (e ??= dElleMeme(jours(taux(auDebutDe(unVillage(), 'ordinaire'), 100), 14, (q) => S.lireLaissees(q).length > 0).e)); })();
   it('elle est proposée un an à la moitié de sa valeur ; elle s’abîme, et son prix baisse', () => {
     const e = partis();
     const [l] = S.lireLaissees(e);
