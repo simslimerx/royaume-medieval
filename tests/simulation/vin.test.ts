@@ -180,7 +180,7 @@ describe('la chaîne entière, avec les réglages d’une partie neuve de joueur
 
 describe('au tonneau', () => {
   it('un dixième de valeur de plus par an, le double au plus ; par terre, rien', () => {
-    expect([0, 1, 5, 10, 30].map(qualiteDe)).toEqual([1, 1.1, 1.5, 2, 2]);
+    expect([0, 1, 5, 10, 30].map((x) => qualiteDe(x))).toEqual([1, 1.1, 1.5, 2, 2]);
     const { m } = cave(10);
     m.sim.personnes = [];
     for (let h = 0; h < 24 * JOURS_ANNEE; h++) tenirVin(m);
@@ -535,7 +535,7 @@ describe('à table', () => {
     const f = S.avancer(e, 48);
     expect(f.simulation!.vin).toBeUndefined();
     expect(S.lireVin(f)).toBeNull();
-    expect(vinDeFete(m, 3)).toBe(1);
+    expect(vinDeFete(m, 3, 'ordinaire')).toBe(1);
   });
   it('en manquer : seulement les maisons aisées, seulement qui y a goûté, jamais sous la moitié ; puis on l’oublie', () => {
     const cas = (rang: number, bu: boolean, jours: number): { moral: number; alerte: boolean } => {
@@ -607,9 +607,10 @@ describe('faute d’eau', () => {
 describe('à la fête', () => {
   it('assez de vin pour tous : moitié plus d’entrain, et il est bu ; pas assez : on n’en sert pas', () => {
     const { m } = cave(5);
-    expect(vinDeFete(m, 10)).toBe(VIN.fete.entrain);
+    expect(vinDeFete(m, 10, 'aucun')).toBe(1);
+    expect(vinDeFete(m, 10, 'ordinaire')).toBe(VIN.fete.ordinaire);
     expect(m.sim.stocks.reduce((s, x) => s + (x.contenu.vin ?? 0), 0)).toBeCloseTo(4, 6);
-    expect(vinDeFete(m, 41)).toBe(1);
+    expect(vinDeFete(m, 41, 'ordinaire')).toBe(1);
     expect(m.sim.stocks.reduce((s, x) => s + (x.contenu.vin ?? 0), 0)).toBeCloseTo(4, 6);
   });
 });

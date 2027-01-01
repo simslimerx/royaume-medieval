@@ -102,6 +102,7 @@ const transformations = {
   fromage: { materiaux: { lait: 3 }, jours: 0.25, metier: 'eleveur', produit: 1, atelier: 'Laiterie' },
   biere: { materiaux: { ble: 3, bois: 1 }, jours: 0.5, metier: 'brasseur', produit: 2, atelier: 'Brasserie' },
   vin: { materiaux: { raisin: 4 }, jours: 0.5, metier: 'vigneron', produit: 2, atelier: 'Pressoir' },
+  vin_bouteille: { materiaux: { vin: 1, bouteilles: 4 }, jours: 0.15, metier: 'vigneron', produit: 4, atelier: 'Pressoir' },
   poisson_fume: { materiaux: { poisson: 2, bois: 1, sel: 0.5 }, jours: 0.25, metier: 'pecheur', produit: 2, atelier: 'Fumoir' },
   // Graines, chauffage et vitres à remplacer.
   legumes_serre: { materiaux: { graines_plants: 2, charbon: 1, verre: 0.1 }, jours: 1, metier: 'jardinier', produit: 4, atelier: 'Serre', objets: ['petite_serre', 'grande_serre'] },

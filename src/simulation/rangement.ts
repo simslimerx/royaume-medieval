@@ -101,6 +101,8 @@ export function attraitDuRangement(m: Pick<Monde, 'etat' | 'sim'>, s: Stock, r: 
   const k = conteneursDe(m.etat).get(s.id);
   const cases = k && casesDe(m.etat, k);
   const gout = !cases ? 1 : cases.choix.includes(r) ? ATTRAIT_CASES.choisie : ATTRAIT_CASES.libre;
+  // Une bouteille ne perd rien nulle part : on la porte là où elle se bonifie, même un peu plus loin.
+  if (r === 'vin_bouteille') return gout * (gardeDuVin(m, s) ? 0.4 : 3);
   const f = m.sim.cuisine && RANGEMENT[r];
   if (!f) return gout * (RANGEMENTS_MINERAUX[typeDe(m, s) ?? ''] ?? 1);
   // Le séchoir n'est que pour les herbes, et le fumoir demande du feu : on ne les remplit pas en rangeant.

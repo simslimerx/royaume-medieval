@@ -36,6 +36,7 @@ const DE: Readonly<Partial<Record<IdRessource, readonly [Gisement, string, strin
   sable: ['sable', 'Ce pays n’a pas d’eau : pas de sable ici.', 'ce pays n’en a pas, et personne n’en vend'],
   verre: ['sable', '', 'ce pays n’a pas de sable pour en faire, attends le marchand'],
   bouteilles: ['sable', '', 'ce pays n’a pas de sable pour en faire'],
+  vin_bouteille: ['sable', '', 'ce pays n’a pas de sable pour faire des bouteilles'],
 };
 /** « ce pays n'en a pas » ; absent : il en a, ou cela se trouve partout. */
 export const pasIci = (etat: Pays, r: IdRessource): string | undefined => { const d = DE[r]; return d && manquesDuPays(etat).has(d[0]) ? d[2] : undefined; };

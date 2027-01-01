@@ -185,7 +185,7 @@ describe('rien ne se crée ni ne disparaît, jour après jour', () => {
       switch (h.entier(0, 6)) {
         case 0: case 1: return enCours ? x : tenter(x, S.lancerFournee(x, { objetId: pressoir, recette: 'vin' }));
         case 2: return enCours && h.chance(0.3) ? tenter(x, S.annulerFournee(x, enCours.id)) : x;
-        case 3: { const r = S.lancerFete(avecSim(x, { richesse: { ...x.simulation!.richesse!, fetes: [x.simulation!.richesse!.niveau] } })); if (r.ok) fetes++; return tenter(x, r); }
+        case 3: { const r = S.lancerFete(avecSim(x, { richesse: { ...x.simulation!.richesse!, fetes: [x.simulation!.richesse!.niveau] } }), h.chance(0.7) ? 'ordinaire' : 'aucun'); if (r.ok) fetes++; return tenter(x, r); }
         case 4: {
           const la = x.traces.find((t) => t.type === 'rang_vigne');
           // Effacé, retracé au même endroit ou allongé, entre deux coups de serpette.

@@ -31,7 +31,7 @@ export const reglerTriche = (etat: EtatJeu, r: ReglageTriche): ResultatTache =>
 function donner(m: Monde, r: IdRessource, q: number): void {
   const lui = m.sim.personnes.find((p) => p.id === ID_JOUEUR)!;
   noter(m, 'depart', r, q);
-  if (r === 'vin') ouvrirVin(m);
+  if (r === 'vin' || r === 'vin_bouteille') ouvrirVin(m);
   let reste = q;
   while (reste > RIEN) {
     const s = reservePour(m, r, reste, lui);

@@ -1,12 +1,15 @@
 /** Ce que `src/simulation/index.ts` montre du vin. Des noms qui se reconnaissent : `index.ts` les reprend tous. */
 import type { EtatJeu } from '../../jeu/contrat';
 import { lire } from '../lecture';
+import { convivesDeLaFete } from '../richesse';
 import { sure } from '../lectures';
 import { type ResultatTache, commander } from '../taches';
 import * as treilles from '../treilles';
 import * as vin from '../vin';
 
-export type { VueVin } from '../vin';
+export type { ChoixVin, OffreVin, VueVin } from '../vin';
+/** Ce que l'on peut servir à la fête d'un niveau, et ce que cela coûte ; null : il n'y a jamais eu de vin ici. */
+export const lireVinDeFete = sure('lireVinDeFete', () => (etat: EtatJeu): vin.OffreVin[] | null => { const m = etat.simulation?.vin ? lire(etat) : null; return m && vin.offresDeVin(m, convivesDeLaFete(m)); }, (): null => null);
 export type { EtatVin, Millesime } from '../vin-etat';
 export type { EtatTreilles } from '../treilles-etat';
 /** Le vin du joueur, année par année ; null : il n'y en a jamais eu dans ce pays. */

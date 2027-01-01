@@ -164,7 +164,7 @@ export const TITRES: Readonly<Record<IdAtelier, string> & Record<string, string>
 };
 /** L'ordre des sections, et ce qu'elles rangent. Une recette que ce jeu n'a pas encore ne gêne pas. */
 const SECTIONS: readonly (readonly [string, readonly string[]])[] = [
-  ['Alliages', ['bronze', 'acier']], ['Tapis', ['tapis', 'tapis_laine']],
+  ['Alliages', ['bronze', 'acier']], ['Tapis', ['tapis', 'tapis_laine']], ['Bouteilles', ['vin_bouteille']],
   ['Contre le froid', ['habits_chauds', 'manteaux', 'capuchons']], ['Coiffes', ['chapeaux', 'chaperons']],
   ['Tête', []], ['Cou', []], ['Poignet', []], ['Doigt', []],
   ['Montures', Object.keys(MONTURES)], ['Pierres à tailler', ['taille_lapis', 'taille_emeraude', 'taille_diamant']],
@@ -320,7 +320,8 @@ export const commander = (etat: EtatJeu, objetId: string, recette: string, n: nu
 /** Ce que l'on répond, une fois commandé : où en est l'atelier après cet ordre. */
 export function direCommande(avant: VueAtelier, apres: VueAtelier, c: ChoseVue, n: number, pour?: string): string {
   if (!c.qui) return `C’est noté : ${c.par} s’y mettra en arrivant.`;
-  const parti = !avant.ouvrage && apres.ouvrage?.recette === c.recette;
+  // À côté d'une cuve pleine, il commence aussi tout de suite.
+  const parti = avant.ouvrage?.recette !== c.recette && apres.ouvrage?.recette === c.recette;
   const reste = apres.suite.filter((x) => x.recette === c.recette).at(-1);
   if (!parti) return reste?.attend ? 'C’est noté : il attendra ce qui manque.' : (avant.ouvrage?.fois ?? 0) < (apres.ouvrage?.fois ?? 0) ? `Ce sera fait ${apres.ouvrage!.fois} fois en tout.` : 'C’est ajouté à la suite.';
   const lui = c.mains.find((q) => q.id === pour) ?? c.qui;

@@ -2,10 +2,10 @@ import type { EtatJeu } from '../../contrat';
 import { CACHES } from '../ajouts';
 import { bouton, h } from '../dom';
 import { type NomIcone, icone } from '../icones';
-import { type FamilleAvoir, type FamilleObjet, type Ouverture, type QuoiBaisse, type VueRichesse, NIVEAUX_RICHESSE, accepterRang, detaillerAvoir, direTriche, lancerFete, lireRichesse, ouvertesAuNiveau, refuserRang } from '../lectures';
+import { type ChoixVin, type FamilleAvoir, type FamilleObjet, type Ouverture, type QuoiBaisse, type VueRichesse, NIVEAUX_RICHESSE, accepterRang, detaillerAvoir, direTriche, lancerFete, lireRichesse, ouvertesAuNiveau, refuserRang } from '../lectures';
 import { insecables } from '../mode';
 import { type VueDetail, detailDe } from './avoir';
-import { type RepasDeFete, feter, repasDeFete } from './fete';
+import { type RepasDeFete, choisirVin, feter, ligneDuVin, repasDeFete, vinChoisi } from './fete';
 import type { Habitant } from './donnees';
 import { iconeRoyaume } from './icones';
 import type { Outils, Rubrique } from './outils';
@@ -103,11 +103,11 @@ export function creerRang(o: Outils, joueur: () => Habitant | undefined): Rubriq
       l.push(h('div', 'rang-offert-std', ligne, o.peutAgir ? h('div', 'reponses-std', ...reponsesAuRang(o.agir, r.nom).map(([texte, classe, faire]) => std.bouton({ texte, cle: `rang/${classe}`, dit: `${texte} : ${r.nom}`, clair: classe !== 'principal', faire }))) : null));
     }
     const f = v.feteDue;
-    const fete = f && o.peutAgir ? feter(std, repas, { texte: 'Fêter', cle: 'rang/fete', dit: f.seul ? 'M’offrir un bon repas' : 'Donner la fête', faire: () => void o.agir(lancerFete, 'C’est la fête !') }) : null;
+    const fete = f && o.peutAgir ? feter(std, repas, { texte: 'Fêter', cle: 'rang/fete', dit: f.seul ? 'M’offrir un bon repas' : 'Donner la fête', faire: () => { const vin = vinChoisi(std); if (o.agir((e) => lancerFete(e, vin), 'C’est la fête !')?.ok) servir('aucun'); } }) : null;
     if (f) l.push(std.ligne({
       dessin: iconeRoyaume('fete'), titre: `Tu es devenu ${f.nom}`, sous: `${f.seul ? 'Offre-toi un bon repas' : 'Donne une fête à tes gens'}${f.nombre > 1 ? `, ${nombre(f.nombre)} niveaux à fêter` : ''}`, ...(o.peutAgir && repas?.raison && { note: repas.raison }),
       boutons: [fete?.bouton ?? null],
-    }), ...(fete?.question ?? []));
+    }), ...(fete ? ligneDuVin(repas?.vin, 'rang/fete', servir) : []), ...(fete?.question ?? []));
     return l;
   }
   function escalier(v: VueRichesse): HTMLElement {
@@ -167,7 +167,9 @@ export function creerRang(o: Outils, joueur: () => Habitant | undefined): Rubriq
     ];
     return rangees.length ? h('section', '', h('h2', '', 'À poser'), std.rangees(rangees)) : null;
   }
-  const relire = (e: EtatJeu): VueRichesse | null => { etat = e; vue = lireRichesse(e); repas = vue?.feteDue ? repasDeFete(e) : null; return vue; };
+  /** Un autre vin à la fête : le coût et le bouton se relisent aussitôt. */
+  const servir = (vin: ChoixVin): void => { choisirVin(std, vin); if (etat) relire(etat); o.peindre(); };
+  const relire = (e: EtatJeu): VueRichesse | null => { etat = e; vue = lireRichesse(e); repas = vue?.feteDue ? repasDeFete(e, vinChoisi(std)) : null; return vue; };
   return {
     lire(e) {
       relire(e);
