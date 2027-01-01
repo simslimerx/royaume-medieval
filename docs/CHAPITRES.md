@@ -1,6 +1,6 @@
 # Où en est le jeu
 
-Le projet, chapitre par chapitre. État au 30 décembre 2026.
+Le projet, chapitre par chapitre. État au 1er janvier 2027.
 
 Version en ligne : **{{version}}**.
 
@@ -120,29 +120,60 @@ En jeu :
 
 Reporté :
 
-- **Au chapitre 6 :** le marché et sa taxe, le vin, le verre, la serre, la couture, les tapis, les livres, les bijoux, le riz.
-- **Au chapitre 7 :** la chasse d'apparat (meute, faucon, chasse à courre, garenne).
+- **Au chapitre 6 :** le vin, le verre, la serre, la couture, les tapis, les livres, les bijoux, le riz. C'est fait.
+- **Au chapitre 7 :** le marché et sa taxe ; la chasse d'apparat (meute, faucon, chasse à courre, garenne).
 - **Plus tard :** jouer à plusieurs.
 
 Après le chapitre 5 : une pause pour rendre le jeu plus solide, avant le chapitre 6.
 
 ## Chapitre 6 · La vie du village
 
-Versions : à partir de v6.000.
+Versions : à partir de v6.000. La v6.043, du 1er janvier, contient tout ce qui est sous « En jeu ».
 
-**État : en cours.**
+**État : en cours. Il reste un grand morceau : les employés et les zones.**
 
-*Le but : un village vivant et relié au monde.*
+*Le but : un village qui fabrique de tout, et où chaque chose a son nom et sa place.*
 
-- **Villes voisines :** le commerce passe par le marchand ambulant ; commandes, contrats, prix différents selon la ville ; bateaux si la carte a une côte.
-- **Festivals :** foire de printemps, moissons, marché d'hiver, avec étals et fanions.
-- **Étages et caves** dans les maisons.
-- **Quartiers** résidentiels, commerçants et industriels.
-- **Construire refait :** un seul catalogue à la place des quatre onglets (Bâtir, Meubler, Jardin, Terrain).
-- **Nommer des zones :** donner un nom à une maison ou à une zone commune, et retrouver ce nom dans les nouveaux menus et dans Royaume.
-- **Reportés du chapitre 5 :** le marché et sa taxe, le vin, le verre, la serre, la couture, les tapis, les livres, les bijoux, le riz.
-- (Mariages, naissances et héritages : avancés au chapitre 5, avec les familles.)
-- **Petites animations** qui expliquent : semer, récolter, engager, produire, vendre.
+En jeu :
+
+- **Construire refait :** un seul tiroir à la place des quatre onglets, avec dix-sept sections et une loupe. Rien n'est commandé avant « Bâtir ». Chaque ligne montre son niveau et un point : vert, on a tout ; jaune, une partie ; rouge, il manque une chose entière.
+- **Annuler et Refaire :** ils ne font plus jamais payer deux fois sans le dire.
+- **Nommer un lieu :** on pose une pancarte devant une maison, une halle, un atelier, un enclos, un champ ou une zone commune, et on écrit son nom. Sans pancarte, pas de nom. La page Lieux les réunit.
+- **Le vin :** la vigne se plante en rangs, se taille l'hiver et se vendange l'automne. Le pressoir fait le vin, qui vieillit au tonneau. On peut le mettre en bouteilles, où il vieillit deux fois plus vite, et choisir le vin d'une fête ou des noces.
+- **Le verre :** un four de verrier fait les vitres et les bouteilles. Une fenêtre vitrée garde mieux la chaleur.
+- **Les serres :** la petite et la grande donnent des légumes ou des herbes en toute saison.
+- **Le riz :** la douzième culture.
+- **La couture :** vêtements, habits de chaque rang, manteaux et coiffes. Un habit tient chaud, et l'on est mieux ou moins bien reçu selon ce que l'on porte.
+- **Les tapis et les livres :** on les tisse, on les écrit. Il faut des livres chez soi pour devenir noble ; sans eux, la lettre du seigneur vient plus tard.
+- **Les bijoux :** quatorze sortes, et quatre chefs-d'œuvre à exposer. Un bijou à pierre se fait en deux temps : la monture et la pierre, puis le bijou.
+- **La page Équipement :** les outils, les habits et les bijoux au même endroit, et comment on te reçoit.
+- **Les ateliers :** une même fenêtre pour tous, fumoir et séchoir compris. On commande jusqu'à neuf ouvrages à la suite, on choisit qui les fait. Il manque une pièce que l'atelier sait faire ? Un bouton commande les deux. Il manque un artisan ? On cloue un avis au babillard.
+- **Les meubles :** un meuble déjà fait attend en réserve et se pose sans payer. On peut en commander un au village. Une famille de brodeur peut venir.
+- **Les arbres plantés grandissent :** six tailles en quatre ans. Jeunes, ils ont soif par temps sec. Un arbre se coupe en trois temps et donne plus de bois quand il est grand.
+- **Le coucher :** on dit à qui est chaque lit. Ton personnage a le sien d'abord, et un lit en chantier passe devant le travail ordinaire.
+- **Aux champs :** tes ouvriers d'abord. Ton personnage prend ce qu'ils laissent.
+- **Les chemins :** tout le monde les préfère et fait le tour des champs. L'âne et la charrette attendent à l'entrée d'une cour encombrée, et entrent par le portail dans une cour fermée.
+- **Le marchand et le journalier :** ton personnage va d'abord jusqu'à eux, puis vous traitez.
+- **Un endroit enfermé :** personne n'essaie plus d'y aller, et le jeu dit quoi ouvrir.
+- **Ce qu'un pays n'a pas :** le jeu le dit en arrivant (sans calcaire, sans eau).
+- **L'écran :** les alertes graves tiennent en deux lignes avec un vrai bouton. Les petits menus n'ont plus de croix : on touche à côté. Les fenêtres ne couvrent plus les barres. Tenir le bouton du temps met en pause.
+- **Sur ordinateur :** les cinq boutons sont à droite, les panneaux s'ouvrent à côté, et les raccourcis clavier sont refaits.
+- **Plus sûr :** la copie de secours d'un pays est mieux vérifiée, et le démarrage ne reste plus figé.
+
+Ce qui reste à finir : **les employés, leurs listes de travaux, les zones et la propriété.** C'est construit à part, et encore en relecture. Rien n'est en ligne. Tu le verras en entier avant, et rien ne part sans ton accord.
+
+- **Les travaux des employés :** une liste par personne, dans l'ordre ; une zone peinte pour chaque travail ; ce qu'ils font sans liste ; la part du temps où ils ne font rien. *Tu as approuvé ces premières étapes le 31 décembre.*
+- **Leurs outils :** chacun garde le sien, et taille en bois celui qui lui manque. Un ordre attend son outil au lieu de se perdre.
+- **À qui sont les choses :** zone commune, zone personnelle, zone à louer, zone à vendre.
+- **Le transporteur :** il suit l'ordre de sa liste, avec un dépôt de transit. Un employé peut aussi replanter les arbres coupés.
+- **Louer, vendre, racheter :** une jauge dit les chances que la famille accepte ton prix.
+- **Avant la mise en ligne :** ta relecture de la dernière présentation, tes réponses aux choix encore ouverts, un vérificateur indépendant, puis ton accord.
+
+Une petite question attend aussi ta réponse :
+
+- **Les bouteilles vides :** dans un pays sans sable, on ne peut pas en souffler. Le marchand doit-il en vendre ?
+
+Reporté au chapitre 7 : le marché, les villes, les bateaux, les étages et les caves, les quartiers, les festivals, les animations, les meubles du marchand, et le reste de la zone d'une personne.
 
 ## Chapitre 7 · Vers le trône
 
@@ -150,19 +181,36 @@ Versions : aucune pour l’instant.
 
 **État : à venir.**
 
-*Le but : monter en rang jusqu'à devenir roi.*
+*Le but : relier le village au monde, puis monter jusqu'au trône.*
 
-- **Les rangs :** Paysan, Fermier libre, Marchand, Bourgmestre, Baron, Comte, Roi.
-- **On monte** selon la production, la richesse et la population.
-- **Les pouvoirs grandissent avec le rang :** d'abord aucun droit sur les autres familles, puis zones, règlements et lois.
-- **Devenir roi demande de bâtir un château.**
+Ce qui vient du chapitre 6 :
+
+- **Le marché :** un marché chaque semaine et un marché permanent, dans une zone que tu traces, avec sa taxe.
+- **Les villes et les villages voisins :** au loin, par des lettres, des commandes et des visiteurs. Le commerce passe par le marchand ambulant, sans caravanes.
+- **Les bateaux :** une barque pour pêcher et traverser.
+- **Les étages et les caves** dans les maisons, avec le même sélecteur que la mine. La cave voûtée deviendra un vrai sous-sol.
+- **Les quartiers :** d'habitation, de commerce et d'ateliers.
+- **Les festivals :** foire de printemps, moissons, marché d'hiver. *À confirmer : tu avais aussi répondu « pas de fêtes de saison ».*
+- **Les petites animations** qui expliquent : semer, récolter, engager, produire, vendre.
+- **Les meubles du marchand :** les règles existent, mais elles sont éteintes. Il faut d'abord un écran pour les montrer.
+- **La zone d'une personne et son coffre :** le morceau « employés et zones » en fait une partie. On peindra une zone pour quelqu'un, et les autres employés ne s'y serviront pas. Restent pour le chapitre 7 : dormir chez soi d'abord, même par terre ; une table rien qu'à soi ; un coffre que son propriétaire remplit lui-même ; aller près d'un autre feu les nuits de grand froid.
+
+Ce qui était déjà prévu :
+
+- **Le roi :** les trente niveaux et les six rangs, du Quêteux au Prince, sont en jeu depuis le chapitre 4. Devenir roi reste à décider avec toi, et demandera de bâtir un château.
+- **Le château,** dessiné librement, et les fortifications au mètre, comme les clôtures. Le trône attend ce moment.
+- **Les pouvoirs :** règlements, lois et petites affaires de justice à trancher.
+- **Les impôts qui manquent :** taxe de marché, droits de foire, péage, redevances des vassaux.
+- **Les vassaux** et leurs fiefs.
+- **Le blason,** dessiné soi-même. Les couleurs sont déjà en jeu.
+- **Les conditions pour changer de rang.** Aujourd'hui, la richesse suffit ; pour la noblesse, des livres en plus.
+- **Le mithril et la runite :** prêts, mais éteints jusqu'à ta décision.
 - **Gestion passive :** déléguer à un intendant, puis régner depuis son château.
 - **Embellissements de prestige** pour les meubles royaux.
-- **La chasse d'apparat**, reportée du chapitre 5 : meute, faucon, chasse à courre, garenne.
-- **La teinture se fabrique**, au lieu de venir seulement du marchand ; elle sert aussi à **peindre les meubles et les maisons**, avec des textures.
-- **Le métier de transporteur :** porter d'un entrepôt à l'autre et livrer les matières aux ateliers (à préciser avec le créateur).
-- **Reportés du chapitre 6 :** le marché et la taxe, les villes voisines, les bateaux, les étages et les caves, les quartiers, les festivals, les animations.
-- **Difficultés :** dettes et faillite, familles mécontentes qui partent, hiver rude, incendie, mauvaise récolte. Le jeu prévient toujours assez tôt et explique la cause.
+- **La chasse d'apparat :** meute, faucon, chasse à courre, garenne.
+- **La teinture se fabrique,** au lieu de venir seulement du marchand. Elle sert aussi à **peindre les meubles et les maisons**, avec des textures.
+- **Les métiers qui attendent leur ouvrage :** cordonnier, sage-femme, maître d'école, curé, aubergiste, colporteur, garde, prévôt, veneur, fauconnier, héraut.
+- **Difficultés :** faillite, voleurs, mauvaises années. Le jeu prévient toujours assez tôt et explique la cause.
 - **La partie continue ensuite sans fin.**
 
 ## Chapitre 8 · Plus tard
@@ -171,10 +219,14 @@ Versions : aucune pour l’instant.
 
 **État : à venir.**
 
-- Lieux de prestige.
-- Petites histoires.
-- Ambiance sonore.
-- Jouer à plusieurs.
+- Lieux de prestige, ruines à visiter et à réutiliser.
+- Petites histoires, visiteurs et auberge.
+- Bruits d'ambiance, avec peu ou pas de musique.
+- Se visiter, puis jouer à plusieurs.
+- Des pays encore plus grands.
+- Un verger, des rigoles et des citernes.
+- La guerre : tu as dit « je te dirai plus tard ».
+- Des commandes que les gens du village passent à ton forgeron.
 
 ## En résumé
 
@@ -185,8 +237,8 @@ Versions : aucune pour l’instant.
 | 3 | L'économie de base | Terminé et validé |
 | 4 | La richesse, les rangs et la montagne | Terminé et validé |
 | 5 | Les familles | Terminé et validé |
-| 6 | La vie du village | À venir |
+| 6 | La vie du village | En cours : restent les employés et les zones |
 | 7 | Vers le trône | À venir |
 | 8 | Plus tard | À venir |
 
-Dans les chapitres 6 à 8, plusieurs points sont encore des propositions (noms des rangs, pouvoirs…) : ils seront décidés au début de chaque chapitre.
+Dans les chapitres 7 et 8, plusieurs points sont encore des propositions : ils seront décidés au début de chaque chapitre.
