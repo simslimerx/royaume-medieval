@@ -735,3 +735,4 @@ Choix faits en construisant, à changer s'il le souhaite :
 - Le meilleur vin d'une fête, ce sont les plus vieilles bouteilles : deux verres par personne, en bouteilles entières. L'ordinaire vient du tonneau.
 - Aux noces, on peut choisir un vin que l'on n'a pas encore ; s'il en manque le jour venu, on trinque à l'eau, et la ligne le dit d'avance.
 - Faute d'eau, on n'ouvre jamais une bouteille. Les familles du village n'en achètent pas ; le marchand, si.
+- **À trancher** : dans un pays sans sable, on ne souffle pas de bouteilles et le marchand n'en vend pas de vides ; le vin en bouteilles y est donc impossible, et le jeu le dit. Faut-il que le marchand en vende, comme le verre ?
