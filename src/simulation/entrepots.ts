@@ -801,7 +801,7 @@ function vueLieu(m: Monde, l: LieuDeRangement): VueEntrepot {
   return {
     cle: l.cle, ...(e && { id: e.id }), nom: nomDeLEntrepot(m.etat, l), x: l.x, y: l.y, ...(l.maisonId !== undefined && { maisonId: l.maisonId }), ...(l.objetId !== undefined && { objetId: l.objetId }),
     occupe: l.meubles.reduce((n, k) => n + total(stockDe(m, k.id)?.contenu ?? {}), 0), capacite: l.meubles.reduce((n, k) => n + contenance(k), 0), priorite: e?.priorite ?? 2,
-    ...(e?.transit && { transit: ((r) => (r ? { bloque: `Plus de place ailleurs pour ${AVEC_ARTICLE[r]} : pose un rangement de plus.` } : {}))(debordent(m).find((x) => x.e === e && !ailleurs(m, l, x.r))?.r) }),
+    ...(e?.transit && { transit: ((r) => (r ? { bloque: `Plus de place ailleurs pour ${AVEC_ARTICLE[r]}` } : {}))(debordent(m).find((x) => x.e === e && !ailleurs(m, l, x.r))?.r) }),
     reglees: g.length, tenues: g.filter(([r, x]) => bonCompte(enStock(m, l, r), x)).length,
   };
 }

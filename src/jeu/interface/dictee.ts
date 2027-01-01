@@ -315,11 +315,11 @@ export class Dictee {
     }
     if (e.genre === 'terre') {
       if (e.qui) return 'À qui est cette zone ?';
-      if (e.prix) return `${e.sorte === 'louer' ? `Loyer par an${e.prix.plusTard ? ', payé dès que tu seras paysan libre' : ''}` : 'Prix de vente'}. Le jeu conseille ${nombre(e.prix.conseille)}\u00a0pièces. À ${nombre(e.prix.auPlus)}, une famille modeste refuse presque toujours.${e.prix.raison ? ` Personne ne viendra encore : ${e.prix.raison.charAt(0).toLowerCase()}${e.prix.raison.slice(1)}` : ''}`;
+      if (e.prix) return `${e.sorte === 'louer' ? `Loyer par an${e.prix.plusTard ? ', dès paysan libre' : ''}` : 'Prix de vente'}. Conseillé : ${nombre(e.prix.conseille)}.${e.prix.raison ? ` Personne ne viendra encore : ${e.prix.raison.charAt(0).toLowerCase()}${e.prix.raison.slice(1)}` : ''}`;
       if (this.ailleurs) return 'Cette terre n’est pas à toi : elle ne se peint pas.';
       const n = this.peintes.size;
-      if (e.sorte === 'commune') return n ? `Zone commune, ${n}\u00a0m². Tes employés se servent de ce qui s’y trouve.` : 'Rien n’est commun : tes employés n’ont plus accès à tes réserves ni à tes ateliers.';
-      if (e.sorte !== 'personnelle') return n ? `Zone ${e.sorte === 'louer' ? 'à louer' : 'à vendre'}, ${n}\u00a0m². Une famille y bâtira sa maison, ou prendra la tienne si elle est dedans.` : e.id === undefined ? `Peins avec le doigt la terre à ${e.sorte === 'louer' ? 'louer' : 'vendre'}. Deux doigts bougent la carte.` : 'Plus rien de peint : la zone sera retirée.';
+      if (e.sorte === 'commune') return n ? `Zone commune, ${n}\u00a0m², pour tous tes employés.` : 'Rien n’est commun : tes employés n’ont plus accès à tes réserves ni à tes ateliers.';
+      if (e.sorte !== 'personnelle') return n ? `Zone ${e.sorte === 'louer' ? 'à louer' : 'à vendre'}, ${n}\u00a0m².` : e.id === undefined ? `Peins avec le doigt la terre à ${e.sorte === 'louer' ? 'louer' : 'vendre'}. Deux doigts bougent la carte.` : 'Plus rien de peint : la zone sera retirée.';
       return n ? `Zone personnelle, ${n}\u00a0m².` : e.id === undefined ? 'Peins avec le doigt ce qui sera à une seule personne. Deux doigts bougent la carte.' : 'Plus rien de peint : la zone sera retirée.';
     }
     if (!e.zone) return this.peintes.size ? 'C’est trop grand pour une seule zone : efface un peu.' : 'Peins avec le doigt où ce travail se fait. Deux doigts bougent la carte.';

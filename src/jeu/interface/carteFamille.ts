@@ -64,8 +64,8 @@ export function creerCarteFamille(session: Session, peintre: Peintre): Pick<Cart
     if (o) {
       const louer = o.sorte === 'louer';
       prixPropose.montrer({ nom: louer ? 'Loyer par an' : 'Prix de vente', valeur: o.prix, min: 1, max: Math.max(o.prix, o.max), regler: (n) => { f.reglerPrix(n); carte.refaire(); } }, [{ nom: ACCORD, part: o.chance }]);
-      const sous = `${o.surface} m²${louer ? `, loyer par an${/^Pas de loyer/.test(v.loyerDit) ? ' dès paysan libre' : ''}` : ''}. Conseillé : ${enPieces(o.conseille)}. ${reste}`;
-      const non = o.non && !/trop haut/.test(o.non) ? o.non : 'S’ils refusent, ils s’en vont';
+      const sous = `Conseillé : ${enPieces(o.conseille)}. ${reste}`;
+      const non = o.non && !/trop haut/.test(o.non) ? o.non : 'Un refus, et ils s’en vont';
       return question() ?? encadre(louer ? 'Ils veulent louer ta terre' : 'Ils veulent acheter ta terre', [`${sous}. `, o.chance ? `${non}.` : h('b', 'mal', sansPoint(o.non ?? non))], `${o.phrase} ${v.loyerDit} ${ACCORD} : ${enPourCent(o.chance)} %. ${non}.`, [refuser, { nom: 'Proposer', cle: 'accepter', dit: `Proposer : ${o.phrase}`, inactif: !o.chance, faire: puis(() => f.accepter()) }], prixPropose.element);
     }
     return question() ?? encadre('Ils veulent s’installer', [reste], `${v.phrase} ${v.loyerDit}`, [
@@ -108,7 +108,7 @@ export function creerCarteFamille(session: Session, peintre: Peintre): Pick<Cart
       rangee(icone('moi'), v.caractere, v.enfants ? pluriel(v.enfants, 'enfant') : 'Sans enfant', { dit: `Caractère : ${v.caractere}. ${v.caracterePhrase} ${v.enfants ? pluriel(v.enfants, 'enfant') : 'Sans enfant'}.` }),
       v.fondateur ? rangee(iconeRoyaume('gens'), `${elle ? 'Elle' : 'Il'} partira de chez toi`, '', { dit: v.phrase }) : null,
       o ? cases([caseBourse(v), { image: icone('terrain'), gros: `${o.surface} m²`, petit: o.maison ? 'Ta maison' : 'Ils bâtiront', dit: o.phrase },
-        o.sorte === 'louer' ? { image: icone('commerce'), gros: nombre(o.prix), petit: 'Loyer/an', ton: 'bon', dit: `${enPieces(o.prix)} par an. ${v.loyerDit}` } : { image: icone('commerce'), gros: nombre(o.comptant), petit: 'Tout de suite', ton: 'bon', dit: `${enPieces(o.comptant)} tout de suite${o.comptant < o.prix ? `, et ${enPieces(o.prix - o.comptant)} sur leur récolte, en deux ans` : ''}` }])
+        ...(o.sorte === 'louer' ? [] : [{ image: icone('commerce'), gros: nombre(o.comptant), petit: 'Tout de suite', ton: 'bon', dit: `${enPieces(o.comptant)} tout de suite${o.comptant < o.prix ? `, et ${enPieces(o.prix - o.comptant)} sur leur récolte, en deux ans` : ''}` } as const])])
       : cases([caseBourse(v), { image: icone('terrain'), gros: `${v.surface} m²`, petit: 'Voulus', dit: `Ils veulent une terre de ${v.surface} m²` }, { image: icone('commerce'), gros: nombre(v.loyer), petit: session.partie.etat.simulation?.terres ? 'Paieraient' : 'Loyer/an', ton: 'bon', dit: `Ils paieraient environ ${enPieces(v.loyer)} par an. ${v.loyerDit}` }]),
       o ? gestes([{ nom: 'Voir la terre', cle: 'voir-terre', image: icone('regarder'), dit: 'Voir sur la carte la terre qu’ils demandent', faire: () => f.voirLaZone() },
         ...(o.zones.length > 1 ? [{ nom: 'Autre zone', cle: 'autre-zone', image: icone('terrain'), dit: `Leur proposer une autre zone : ${o.zones.length} peuvent leur aller`, faire: puis(() => f.autreZone()) }] : [])]) : null,
@@ -154,9 +154,9 @@ export function creerCarteFamille(session: Session, peintre: Peintre): Pick<Cart
     const [offre, cout, tiens] = [f.offre!, f.coutDuRachat()!, Math.floor(pieces(session.partie.etat))];
     const manque = cout > tiens;
     compteur.montrer({ nom: 'Ton offre', valeur: offre, min: 1, max: Math.max(r.conseille * 2, 100), regler: (n) => { f.reglerOffre(n); carte.refaire(); } }, [{ nom: ACCORD, part: chanceDeRachat(offre, r) }]);
-    return encadre('Racheter leur terre', [`Prix conseillé : ${enPieces(r.conseille)}. `, ...(r.du ? [`Ils te doivent ${nombre(r.du)} : tu paies ${nombre(cout)}. `] : []), ...(manque ? [h('b', 'mal', `Tu n’as que ${enPieces(tiens)}`)] : [`S’ils acceptent, ils restent et te paient ${enPieces(r.loyer)} par an`])],
-      `Racheter la terre des ${v.nom}. Prix conseillé : ${enPieces(r.conseille)}. ${ACCORD} : ${enPourCent(chanceDeRachat(offre, r))} %.`, [
-        { nom: 'Plus tard', cle: 'rachat/non', dit: 'Plus tard', faire: puis(() => f.basculerOffre()) }, { nom: 'Offrir', cle: 'rachat/oui', dit: `Offrir ${enPieces(offre)}`, inactif: manque, faire: puis(() => f.offrirPourLaTerre()) },
+    return encadre('Racheter leur terre', [`Conseillé : ${nombre(r.conseille)}`, ...(r.du ? [`. Tu paies ${nombre(cout)}`] : []), ...(manque ? ['. ', h('b', 'mal', `Tu n’as que ${enPieces(tiens)}`)] : [])],
+      `Racheter la terre des ${v.nom}. Prix conseillé : ${enPieces(r.conseille)}. ${ACCORD} : ${enPourCent(chanceDeRachat(offre, r))} %. ${r.du ? `Ils te doivent ${nombre(r.du)} : tu paies ${nombre(cout)}. ` : ''}S’ils acceptent, ils restent et te paient ${enPieces(r.loyer)} par an.`, [
+        { nom: 'Plus tard', cle: 'rachat/non', dit: 'Plus tard', faire: puis(() => f.basculerOffre()) }, { nom: 'Proposer', cle: 'rachat/oui', dit: `Offrir ${enPieces(offre)}`, inactif: manque, faire: puis(() => f.offrirPourLaTerre()) },
       ], compteur.element);
   }
 
@@ -167,8 +167,8 @@ export function creerCarteFamille(session: Session, peintre: Peintre): Pick<Cart
     const chance = chanceDuLoyer(b, loyer);
     const bloque = b.monte && loyer > b.actuel;
     reglageLoyer.montrer({ nom: 'Loyer par an', valeur: loyer, min: 1, max: Math.max(b.actuel, b.monte ? b.actuel : b.max), regler: (n) => { f.reglerLoyer(n); carte.refaire(); } }, [{ nom: ACCORD, part: chance }]);
-    const sous = b.monte ? 'Il a déjà monté cette saison : il ne peut que baisser' : loyer > b.actuel ? 'S’ils refusent, ils partent à la fin de la saison' : loyer < b.actuel ? 'Plus bas, ils acceptent toujours' : 'Une seule hausse par saison';
-    return encadre('Changer leur loyer', [`Aujourd’hui : ${enPieces(b.actuel)} par an${b.plusTard ? ', dès paysan libre' : ''}. ${sous}`], `Changer le loyer des ${v.nom}. ${sous}. ${ACCORD} : ${enPourCent(chance)} %.`, [
+    const sous = b.monte ? 'Déjà monté cette saison : baisse seulement' : loyer > b.actuel ? 'Un refus, et ils partent en fin de saison' : loyer < b.actuel ? 'Plus bas, ils acceptent toujours' : '';
+    return encadre('Changer leur loyer', [sous || `Aujourd’hui : ${enPieces(b.actuel)}${b.plusTard ? ', dès paysan libre' : ' par an'}`], `Changer le loyer des ${v.nom}. ${sous}. ${ACCORD} : ${enPourCent(chance)} %.`, [
       { nom: 'Plus tard', cle: 'loyer/non', dit: 'Plus tard', faire: puis(() => f.basculerLoyer()) }, { nom: 'Demander', cle: 'loyer/oui', dit: `Demander ${enPieces(loyer)} par an`, inactif: loyer === b.actuel || bloque, faire: puis(() => f.demanderLoyer()) },
     ], reglageLoyer.element);
   }

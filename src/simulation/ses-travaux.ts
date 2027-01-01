@@ -110,7 +110,7 @@ function rienDeConfie(m: Monde): boolean {
   // Un seul a sa liste : les autres attendent quand même, tant que ce qu'on veut garder n'est l'affaire de personne.
   return gens.some((p) => !p.consignes.length && !p.consignesEnAttente) && !m.sim.fabrication && !!m.sim.entrepots?.some((e) => (Object.keys(e.regles) as IdRessource[]).some((r) => e.regles[r]!.garder && nulNeSEnCharge(m, r)));
 }
-export const LISTES_A_DONNER = 'Tes employés ne scient et ne fabriquent plus sans qu’on le leur demande. Donne à chacun ses travaux : Royaume, Gens, sa fiche, « Travaux ».';
+export const LISTES_A_DONNER = 'Donne une liste à chaque employé. Sans liste, il ne scie et ne fabrique rien.';
 /** À dire à l'ouverture d'une partie ; null : rien à dire. */
 export const direLesListes = (etat: EtatJeu): string | null => { const m = lire(etat); return m && !m.sim.seulement && rienDeConfie(m) ? LISTES_A_DONNER : null; };
 /** Un travail confié que rien ni personne ne débloquera : on le dit, une fois par raison. `deja` : les raisons qu'une autre alerte dit déjà. */

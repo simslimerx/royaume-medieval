@@ -86,7 +86,7 @@ export function creerFamilles(o: Outils): Rubrique {
       boutons: [prendre ? (o.peutAgir ? prendre.bouton : null) : placer && o.peutAgir ? std.bouton({ texte: offre ? 'Peindre' : 'Placer', cle: `placer/${f.id}`, dit: offre ? 'Peindre une zone à louer ou à vendre' : `Choisir où vivront les ${f.nom}`, faire: () => placer(f.id) }) : null] }),
       offre ? h('p', 'doux', insecables('raison' in offre ? offre.raison : offre.phrase)) : null,
       o2 && o.peutAgir ? reglage(`offre/${f.id}`, { nom: o2.sorte === 'louer' ? 'Loyer par an' : 'Prix de vente', valeur: o2.prix, min: 1, max: Math.max(o2.prix, o2.max), regler: (n) => regler({ ...voulu, prix: n }) }, o2.chance) : null,
-      o2 ? h('p', o2.chance ? 'doux' : 'manque-r', insecables(o2.non ?? `Prix conseillé : ${enPieces(o2.conseille)}. S’ils refusent, ils s’en vont`)) : null,
+      o2 ? h('p', o2.chance ? 'doux' : 'manque-r', insecables(o2.non ?? `Conseillé : ${enPieces(o2.conseille)}. Un refus, et ils s’en vont`)) : null,
       f.fondateur ? h('p', 'doux', insecables(`${f.fondateur} travaille pour toi : tu perds un ouvrier, tu gagnes un voisin.`)) : null,
       h('div', 'offre-std', o.peutAgir ? refus.bouton : null, o2 && o2.zones.length > 1 && o.peutAgir ? std.bouton({ texte: 'Autre zone', cle: `autre-zone/${f.id}`, dit: `Proposer une autre zone aux ${f.nom} : ${o2.zones.length} peuvent leur aller`, clair: true, faire: () => regler({ zoneId: o2.zones[(o2.zones.indexOf(o2.zoneId) + 1) % o2.zones.length]! }) }) : null, voir), ...refus.question, ...(prendre?.question ?? []));
   }
@@ -110,8 +110,8 @@ export function creerFamilles(o: Outils): Rubrique {
     const offre = offres.get(f.id) ?? r.conseille;
     const cout = aPayer(offre, r);
     const { bouton, question } = std.demanderOui({ question: `Offrir ${enPieces(offre)} aux ${f.nom} ?`, cout, sous: `S’ils acceptent, ils restent et te paient ${enPieces(r.loyer)} par an`, sansRetour: true, empeche: cout > pieces(etat),
-      bouton: { texte: 'Offrir', cle: `racheter-terre/${f.id}`, dit: `Offrir ${enPieces(offre)} pour racheter leur terre`, clair: true, faire: () => void o.agir((e) => racheterTerre(e, f.id, offre)) } });
-    return [std.ligne({ titre: 'Racheter leur terre', sous: `Prix conseillé : ${enPieces(r.conseille)}${r.du ? `. Ils te doivent ${nombre(r.du)} : tu paies ${nombre(cout)}` : ''}`, ...(cout > pieces(etat) && { note: 'Tu n’as pas assez de pièces' }) }),
+      bouton: { texte: 'Proposer', cle: `racheter-terre/${f.id}`, dit: `Offrir ${enPieces(offre)} pour racheter leur terre`, clair: true, faire: () => void o.agir((e) => racheterTerre(e, f.id, offre)) } });
+    return [std.ligne({ titre: 'Racheter leur terre', sous: `Conseillé : ${enPieces(r.conseille)}${r.du ? `. Tu paies ${nombre(cout)}, sans leur dette` : ''}`, ...(cout > pieces(etat) && { note: 'Tu n’as pas assez de pièces' }) }),
       reglage(`rachat/${f.id}`, { nom: 'Ton offre', valeur: offre, min: 1, max: Math.max(r.conseille * 2, 100), regler: (n) => { offres.set(f.id, n); o.peindre(); } }, chanceDeRachat(offre, r)),
       h('div', 'offre-std', bouton), ...question];
   }
@@ -124,10 +124,12 @@ export function creerFamilles(o: Outils): Rubrique {
     const hausse = loyer > b.actuel;
     const { bouton, question } = std.demanderOui({ question: `Demander ${enPieces(loyer)} par an ?`, sous: `Si les ${f.nom} refusent, ils partent à la fin de la saison, et ton estime baisse de 9`, sansRetour: hausse,
       bouton: { texte: 'Demander', cle: `changer-loyer/${f.id}`, dit: `Demander ${enPieces(loyer)} par an aux ${f.nom}`, clair: true, inactif: loyer === b.actuel, faire: () => { if (o.agir((e) => changerLoyer(e, f.id, loyer))) loyers.delete(f.id); } } });
-    return [std.ligne({ titre: 'Changer leur loyer', sous: b.monte ? 'Il a déjà monté cette saison : il ne peut que baisser' : `Aujourd’hui : ${enPieces(b.actuel)} par an. Une seule hausse par saison` }),
+    return [std.ligne({ titre: 'Changer leur loyer', sous: b.monte ? 'Déjà monté cette saison : baisse seulement' : `Aujourd’hui : ${enPieces(b.actuel)} par an` }),
       reglage(`loyer/${f.id}`, { nom: 'Loyer par an', valeur: loyer, min: 1, max: Math.max(b.actuel, b.monte ? b.actuel : b.max), regler: (n) => { loyers.set(f.id, n); o.peindre(); } }, chanceDuLoyer(b, loyer)),
       h('div', 'offre-std', bouton), ...question];
   }
+  /** De quelle famille le loyer, ou le rachat, est ouvert sous les boutons : un seul à la fois, comme « Salaire » chez les ouvriers. */
+  const SA_TERRE = 'geste-terre';
   function fiche(f: VueFamille): (HTMLElement | null)[] {
     const { compte: c, chantier: t } = f;
     const renvoi = c?.renvoyable && o.peutAgir ? std.demanderOui({ question: `Renvoyer les ${f.nom} ?`, sous: 'Ils auront douze jours pour partir. Le village ne te le pardonnera pas de sitôt, et on en parlera au loin.', sansRetour: true,
@@ -141,21 +143,22 @@ export function creerFamilles(o: Outils): Rubrique {
       qui.faits([
         ['Bourse', `${nombre(Math.round(f.bourse))} pièce${Math.round(f.bourse) > 1 ? 's' : ''}`],
         c ? ['Vivres', c.vivres > 60 ? 'Plus de 60 jours' : pluriel(c.vivres, 'jour'), c.vivres < 8] : null,
-        c?.commun ? ['Repas pris au commun', !c.commun.repas ? 'Aucun' : c.commun.jours < 1 ? 'Moins d’un jour' : pluriel(Math.round(c.commun.jours), 'jour')] : null,
-        c?.commun ? ['Pris dans tes réserves', c.commun.repas ? `${nombre(Math.max(1, c.commun.valeur))} pièce${c.commun.valeur > 1 ? 's' : ''}` : 'Rien'] : null,
+        c?.commun?.repas ? ['Repas pris au commun', c.commun.jours < 1 ? 'Moins d’un jour' : pluriel(Math.round(c.commun.jours), 'jour')] : null,
+        c?.commun?.repas ? ['Pris dans tes réserves', `${nombre(Math.max(1, c.commun.valeur))} pièce${c.commun.valeur > 1 ? 's' : ''}`] : null,
         f.terre ? ['Terre', `${majuscule(prix!.replace(/^Terre /, ''))}${surface ? `, ${surface}` : ''}`] : null,
-        f.terre && !/achet/.test(f.terre) ? ['Loyer', loyer(f)] : c?.du ? ['Te doivent', `Encore ${nombre(c.du)} pièces, sur leur terre`] : null,
+        f.terre && !/achet/.test(f.terre) ? ['Loyer', loyer(f)] : c?.du ? ['Te doivent', `${nombre(c.du)} pièces, sur leur terre`] : null,
         c?.argent.dette ? [c.argent.dette.a === 'toi' ? 'Prêt' : 'Dette', c.argent.dette.a === 'toi' ? `Te doivent ${nombre(c.argent.dette.du)} pièces` : `${nombre(c.argent.dette.du)} pièces au marchand`, true] : null,
-        maisonDe(f.id) ? ['Maison', maisonDe(f.id)!] : null,
+        maisonDe(f.id) && maisonDe(f.id) !== 'Sans nom' ? ['Maison', maisonDe(f.id)!] : null,
         ['Famille', f.membres.map((m) => m.nom).join(', ')],
       ]),
       qui.gestes(
         c?.toitFuit && o.peutAgir ? aider(f, 'fiche') : null, c && (c.demande || c.vivres < 8) && o.peutAgir ? donner(f, 'fiche', !c.demande) : null, c?.demande && o.peutAgir ? refuser(f, 'fiche') : null,
         c && o.peutAgir ? std.bouton({ texte: 'Offrir', cle: `offrir/${f.id}`, dit: c.cadeau.refus ? `Offrir : ${c.cadeau.refus}` : `Offrir aux ${f.nom} : ${c.cadeau.quoi}`, clair: true, inactif: !!c.cadeau.refus, faire: () => void o.agir((e) => offrirCadeau(e, f.id)) }) : null,
+        o.peutAgir && (f.bail || f.rachat) ? std.bouton({ texte: f.bail ? 'Loyer' : 'Racheter', cle: `sa-terre/${f.id}`, dit: f.bail ? `Changer le loyer des ${f.nom}` : `Racheter la terre des ${f.nom}`, clair: true, ouvert: std.plis.choisi(SA_TERRE) === f.id, faire() { std.plis.choisir(SA_TERRE, f.id); o.peindre(); } }) : null,
         renvoi?.bouton ?? null,
         std.voir(`famille/${f.id}`, `les ${f.nom}`, f.ou)),
       c && o.peutAgir ? h('p', 'doux mot-std', insecables(sansPoint(c.cadeau.refus?.replace(/^Il te faut/, 'Pour leur offrir quelque chose, il te faut') ?? `Un cadeau à leur goût : ${c.cadeau.quoi}`))) : null,
-      ...racheter(f), ...changer(f),
+      std.plis.choisi(SA_TERRE) === f.id && !renvoi?.question.length ? h('div', 'sous-gestes', ...racheter(f), ...changer(f)) : null,
       renvoi?.question.length ? h('div', 'sous-gestes', ...renvoi.question) : null,
     ];
   }

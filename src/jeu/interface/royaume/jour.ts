@@ -125,6 +125,10 @@ export function aFaireDuJour(manques: readonly Manque[], pleins: (quoi: readonly
       const delai = Math.min(...dehors.map((x) => Number(x.dort![2])));
       return [{ alerte: m, titre: dehors.length > 1 ? `${dehors.length} ouvriers dorment dehors` : `${dort[1]} dort dehors`, sous: { court: `Un lit ou une hutte avant ${jours(delai)}`, entier: dehors.map((x) => x.m.phrase).join(' ') }, geste: 'loger', bouton: 'Loger' }];
     }
+    // « Robin attend. Plus de bois à scier, et personne n'en coupe. » : qui, puis pourquoi.
+    const bloque = /^(.+? attend)\. (.+)\.$/.exec(phrase);
+    if (bloque) return [{ alerte: m, titre: bloque[1]!, sous: { court: bloque[2]!.replace(' à scier, et ', ', '), entier: m.phrase }, geste: 'alerte', bouton: 'Voir' }];
+    if (m.id.startsWith('four_prive')) return [{ alerte: m, titre: 'Un atelier attend', sous: { court: 'Sa matière est hors de la zone commune', entier: m.phrase }, geste: 'alerte', bouton: 'Voir' }];
     if (m.id === 'lits') {
       // Quelqu'un dort dehors : la même ligne le dit déjà.
       if (dehors.length) return [];
@@ -161,6 +165,8 @@ const REMEDES: Readonly<Record<string, string>> = { 'tes toits vieillissent': 'r
 /** Sorte d'alerte → sa phrase en court. Rien trouvé : la phrase entière. */
 const COURTES: Readonly<Record<string, (t: string) => string | undefined>> = {
   lettre: () => 'Une lettre t’attend',
+  terre_sans_zone: () => 'Une réserve est hors zone',
+  messager: () => 'Un messager te cherche',
   tenue: (t) => /^(Les gens regardent maintenant ton habit\. Le tien est offert) : /.exec(t)?.[1],
   marchand: (t) => /^(Le marchand est là jusqu’à \d+ h) : /.exec(t)?.[1],
   couleurs: () => 'Choisis tes couleurs',
