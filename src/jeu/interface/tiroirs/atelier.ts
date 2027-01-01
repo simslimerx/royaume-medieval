@@ -1,8 +1,8 @@
 import type { Peintre } from '../../../catalogue/peintre';
 import { METIERS } from '../../../donnees/metiers';
-import type { IdRessource } from '../../../donnees/ressources';
+import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
 import { nombre, quantiteEnClair } from '../../../economie';
-import { type ChoseVue, type DabordVu, type MatiereVue, type OuvrageVue, type QuiVue, type SansVu, type SuiteVue, type VueAtelier, PAR_CHOSE, assezPour, commander, commanderLesDeux, dOuVient, dabordVu, direCommande, direSortie, encorePossible, lireAtelier, lireGarde, mener, derniere, oublier, petit, plusTot, presser as prioriser, reglerGarde, renoncer } from '../atelier';
+import { type ChoseVue, type DabordVu, type MatiereVue, type OuvrageVue, type QuiVue, type SansVu, type SuiteVue, type VueAtelier, assezPour, majuscule, commander, commanderLesDeux, dOuVient, dUnCoup, dabordVu, direCommande, direSortie, encorePossible, lireAtelier, lireGarde, mener, derniere, oublier, petit, plusTot, presser as prioriser, reglerGarde, renoncer } from '../atelier';
 import { fautDemander } from '../demander';
 import { creerChampNom } from '../champNom';
 import { estConserve, renonce } from '../conserves';
@@ -115,17 +115,17 @@ export function tiroirAtelier(s: Session, peintre: Peintre, { ranger, babillard 
   const pourQui = (c: ChoseVue): string | undefined => (choisi !== null && choisi !== c.mains[0]?.id && c.mains.some((q) => q.id === choisi) ? choisi : undefined);
   const lancerLesDeux = (c: ChoseVue, n: number, d: DabordVu, pour?: string): void => {
     sansBouger(c.recette, () => {
-      if (!faire(commanderLesDeux(etat(), vue!.objetId, c.recette, n, pour), `C’est noté : d’abord ${petit(d.nom)}, puis ${petit(c.nom)}.`)) return;
+      if (!faire(commanderLesDeux(etat(), vue!.objetId, c.recette, n, pour), `C’est noté : d’abord ${d.court}, puis ${petit(c.nom)}.`)) return;
       combien = 1;
       plis.refermer();
       plis.basculer('suite');
       peindre(true);
     });
   };
-  /** « Les deux », et la question dessous dès cent pièces pour l'ensemble. */
+  /** « Les deux », ou « Le tout », et la question dessous dès cent pièces pour l'ensemble. */
   const lesDeux = (c: ChoseVue, n: number, d: DabordVu, cle: string, ouvert: boolean, pour?: string): { bouton: HTMLButtonElement; question: HTMLElement[] } => {
     const valeur = c.valeur * n + d.valeur;
-    return std.demanderOui({ bouton: { texte: ouvert ? 'Commander les deux' : 'Les deux', cle, dit: `Commander les deux : ${petit(d.nom)}, puis ${petit(c.nom)}`, faire: () => lancerLesDeux(c, n, d, pour) }, question: 'Commander les deux ?', sous: `Pour ${nombre(valeur)} pièces de matières`, sansRetour: fautDemander({ cout: valeur }) });
+    return std.demanderOui({ bouton: { texte: ouvert ? `Commander ${d.tous}` : majuscule(d.tous), cle, dit: `Commander ${d.tous} : ${d.court}, puis ${petit(c.nom)}`, faire: () => lancerLesDeux(c, n, d, pour) }, question: `Commander ${d.tous} ?`, sous: `Pour ${nombre(valeur)} pièces de matières`, sansRetour: fautDemander({ cout: valeur }) });
   };
   const lancer = (c: ChoseVue, n: number): void => {
     const avant = vue!;
@@ -202,13 +202,14 @@ export function tiroirAtelier(s: Session, peintre: Peintre, { ranger, babillard 
   /** Dépliée : les matières en cases, qui, combien, garder. */
   function detail(c: ChoseVue): HTMLElement {
     const manque = c.matieres.find((m) => m.ressource === parle) ?? c.matieres.find((m) => m.a < m.faut * combien);
-    const max = Math.max(1, Math.min(PAR_CHOSE, encorePossible(vue!, c.recette)));
+    const { max, limite } = dUnCoup(vue!, c);
     const d = c.empeche || assezPour(c, combien) ? null : dabordVu(etat(), vue!.objetId, c.recette, combien, pourQui(c));
     const { bouton: b, question } = d ? lesDeux(c, combien, d, `deux-n/${c.recette}`, true, pourQui(c)) : demande(c, combien, `commander-n/${c.recette}`, true);
     b.classList.add('tout');
     const changer = (n: number) => (): void => { combien = n; peindre(true); };
     return h('div', 'detail-atelier', cases(c), d ? h('p', 'sous-atelier', h('b', '', nouer(d.phrase)), h('br', ''), nouer(`${d.nom}, ${d.temps}`)) : manque ? phrase(dOuVient(etat(), manque.ressource)) : null, c.dit ? phrase(c.dit) : null, qui(c),
       h('div', 'acte-atelier', compteur('combien', `Combien, ${c.nom}`, String(combien), combien > 1 ? changer(combien - 1) : null, combien < max ? changer(combien + 1) : null), b), ...question,
+      limite && combien >= max ? phrase(`${max} au plus d’un coup : l’établi fait neuf ${RESSOURCES[limite].compte[1]} à la fois.`) : null,
       !d && !c.empeche && !assezPour(c, combien) ? phrase('Commandé, il attendra ce qui manque. Le reste passe avant.') : null, ...garde(c));
   }
   function ligne(c: ChoseVue): HTMLElement[] {
@@ -344,7 +345,7 @@ export function tiroirAtelier(s: Session, peintre: Peintre, { ranger, babillard 
     const cle = JSON.stringify([v, ouverte && lireGarde(etat(), v, ouverte), cle0 !== null && aPancarte(cle0), ecrit, avis]);
     if (cle === vu && !force) return;
     vu = cle;
-    if (ouverte) combien = Math.max(1, Math.min(combien, encorePossible(v, ouverte.recette)));
+    if (ouverte) combien = Math.min(combien, dUnCoup(v, ouverte).max);
     // Le clavier reste où il est ; après un clic, il n'est à aucun bouton (`tenirClavier.ts`).
     const tenait = cleTenue(corps);
     corps.replaceChildren(...dedans(v).filter((x): x is HTMLElement => !!x));

@@ -715,3 +715,12 @@ Réponse du créateur : « Oui, le sel est un bonus ». Avant, dans une partie d
 - **Pays sans calcaire** : laisser, mais le dire. Pas de nouvelle source de chaux, le marchand n'en vend pas, et les recettes qui en demandent la gardent. Seuls le four de verrier et le four du village se font sans chaux.
 - **Pays sans eau** : pas de sable, donc pas de verre fait sur place ; il s'achète au marchand, et le jeu le dit.
 - **Une famille appelée à qui ton habit ne convient pas** ne s'installe pas : elle repart, et ses pièces te sont rendues, une seule fois.
+
+### Réponses du créateur (1er janvier)
+
+Les bijoux à pierre se font en deux temps (version A, choisie le 31 décembre) : la monture et la pierre, puis le bijou. Ses choix, copiés de la page « Montures et cercle d'or » :
+
+- **Quand les montures paraissent** : une par une, avec le premier bijou qui s'en sert. Niveaux 19 (cercle d'argent), 20 (monture d'anneau), 22 (chaîne d'or) et 24 (cercle d'or).
+- **Le cercle d'or** : oui, un seul pour le bracelet à l'émeraude, la couronne et le diadème au diamant.
+- **Son nom** : « Cercle d'or ».
+- **Son image**, et celle du cercle d'argent : un vrai cercle ouvert, avec la place de la pierre.

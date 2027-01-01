@@ -597,6 +597,36 @@ const bijoux_couronne: Dessin = (t) => {
   etincelle(t, 0.1, -0.3, 0.13);
 };
 
+/** Les montures, sans leur pierre : la place qui l'attend est vide et sombre. */
+const chaton = (t: Toile, x: number, y: number, r: number, metal: string, c: string): void => { forme(t, rond(x, y, r), metal, { arete: 0.8 }); forme(t, rond(x, y, r * 0.56), assombrir(c, 0.6), { rond: 0.3, ep: t.fin * 1.3 }); };
+/** Un cercle ouvert, vu d'un peu haut comme un bracelet, mais mince et lisse. */
+const cercle = (c: string): Dessin => (t) => {
+  const o = t.metal(c);
+  const arc = (a0: number, a1: number): Vec[] => Array.from({ length: 15 }, (_, i) => { const a = a0 + ((a1 - a0) * i) / 14; return { x: Math.cos(a) * 0.39, y: -0.02 + Math.sin(a) * 0.27 }; });
+  t.ctx.lineCap = 'round';
+  for (const [a0, a1, ep, k] of [[Math.PI * 1.02, Math.PI * 1.98, 0.075, 0.3], [0, Math.PI, 0.105, 0]] as const) {
+    trait(t, arc(a0, a1), PALETTE.encre, ep + t.ep);
+    trait(t, arc(a0, a1), assombrir(o, k), ep);
+  }
+  trait(t, arc(0.5, 2.64).map((p) => ({ x: p.x, y: p.y - 0.025 })), eclaircir(o, 0.7), 0.024);
+  chaton(t, 0, 0.27, 0.135, o, c);
+  etincelle(t, 0.33, -0.24, 0.11);
+};
+const monture_cercle_argent = cercle('#c9d2da');
+const monture_cercle_or = cercle(PALETTE.or);
+const monture_anneau: Dessin = (t) => {
+  const o = t.metal(PALETTE.or);
+  bague(t, 0.12, 0.27, 0.11, o);
+  for (const s of [-1, 1]) forme(t, points(s * 0.1, -0.32, s * 0.19, -0.43, s * 0.19, -0.26), o, { ep: t.fin * 1.3 });
+  chaton(t, 0, -0.24, 0.17, o, PALETTE.or);
+};
+const monture_chaine: Dessin = (t) => {
+  const o = t.metal(PALETTE.or);
+  const n = t.detail ? 17 : 12;
+  for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; forme(t, rond(Math.cos(a) * 0.35, 0.02 + Math.sin(a) * 0.32, 0.055, 0.045, 1, 0.01, a), o, { rond: 0.4, ep: t.fin * 1.3 }); }
+  etincelle(t, 0.28, -0.3, 0.11);
+};
+
 const suif: Dessin = (t) => {
   // Pain de graisse ivoire rosé, coupé en tranches, semé de cretons.
   const c = '#f2dfc2';
@@ -635,5 +665,5 @@ const cire: Dessin = (t) => {
 
 export const BIENS = {
   laine, fil, lin, peaux, fourrures, graines_plants: graines, teinture, plumes,
-  outils, tissu, vetements, habits_paysan, habits_chauds, habits_metier, beaux_habits, habits_noblesse, habits_cour, manteaux, capuchons, chapeaux, chaperons, cuir, tapis, meubles, poterie, bouteilles, bougies, livres, bijoux_anneau_cuivre, bijoux_bracelet_cuivre, bijoux_argent, bijoux_bracelet_argent, bijoux_anneau_or, bijoux_collier_argent, bijoux, bijoux_bracelet_or, bijoux_emeraude, bijoux_collier_lapis, bijoux_bracelet_emeraude, bijoux_diamant, bijoux_diademe_lapis, bijoux_couronne, suif, cire,
+  outils, tissu, vetements, habits_paysan, habits_chauds, habits_metier, beaux_habits, habits_noblesse, habits_cour, manteaux, capuchons, chapeaux, chaperons, cuir, tapis, meubles, poterie, bouteilles, bougies, livres, bijoux_anneau_cuivre, bijoux_bracelet_cuivre, bijoux_argent, bijoux_bracelet_argent, bijoux_anneau_or, bijoux_collier_argent, bijoux, bijoux_bracelet_or, bijoux_emeraude, bijoux_collier_lapis, bijoux_bracelet_emeraude, bijoux_diamant, bijoux_diademe_lapis, bijoux_couronne, monture_cercle_argent, monture_anneau, monture_chaine, monture_cercle_or, suif, cire,
 };

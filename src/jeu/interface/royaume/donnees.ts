@@ -8,7 +8,8 @@ import { ficheMobilier } from '../../../donnees/mobilier';
 import { MEUBLES } from '../../../donnees/meubles';
 import { METIERS } from '../../../donnees/metiers';
 import { ATTENDUES, COFFRE_RARE } from '../../../simulation/donnees/commerce';
-import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
+import { MONTURES } from '../../../donnees/recettes';
+import { GROUPES, type IdRessource, RESSOURCES } from '../../../donnees/ressources';
 import { nombre, quantiteEnClair } from '../../../economie';
 import { estHalle, jourDe } from '../../../modele';
 import { meublesDeMaison, parIdentifiant } from '../../../modele/index-spatial';
@@ -297,26 +298,29 @@ export function origineMinerale(id: IdRessource): string | undefined {
   if (pierre) return `${RESSOURCES[pierre.brute].nom}, à dégrossir · ${majuscule(METIERS[METIERS_PIERRES[0]!].nom)}`;
   if (id === 'cuir') return `${ATELIERS.cuve_tanneur.nom}, ou acheté au marchand ambulant`;
   if (ATTENDUES.has(id) || COFFRE_RARE.some(([r]) => r === id)) return 'Acheté au marchand ambulant';
-  const recettes = Object.values(RECETTES_FOUR).filter((r) => r.produit.ressource === id);
+  const recettes = Object.values(RECETTES_FOUR).filter((r) => !('ancienne' in r && r.ancienne) && r.produit.ressource === id);
   if (!recettes.length) return undefined;
   const minerai = (Object.keys(recettes[0]!.materiaux) as IdRessource[]).find((x) => MINERAUX_NEUFS.has(x));
   const ou = [...new Set(recettes.map((r) => ATELIERS[r.atelier].nom))].join(' ou ');
   return minerai ? `${RESSOURCES[minerai].nom} fondu · ${ou.replace(' ou F', ' ou f')}` : ou;
 }
 
+const estMonture = (l: LigneStock): boolean => Object.hasOwn(MONTURES, l.id);
 /**
  * Les réserves par rubrique. `mineraux` : ceux du chapitre 4 aussi. `tout` : celles que l'on n'a pas aussi, à zéro, avec d'où elles viennent ; `listerRessources` n'a que ce que le
  * joueur peut connaître (le mithril et la runite n'y sont pas).
  */
 export function parRubrique(reserves: readonly LigneStock[], tout: boolean, mineraux = false): { titre: string; lignes: LigneStock[] }[] {
   const la = new Map(reserves.map((l) => [l.id, l]));
-  return listerRessources((id) => la.has(id) || (mineraux && MINERAUX_NEUFS.has(id))).map((g) => ({ titre: g.titre, lignes: g.entrees.flatMap((r): LigneStock[] => {
+  const groupes = listerRessources((id) => la.has(id) || (mineraux && MINERAUX_NEUFS.has(id))).map((g) => ({ titre: g.titre, lignes: g.entrees.flatMap((r): LigneStock[] => {
     const l = la.get(r.id);
     if (l) return [l];
     if (!mineraux && MINERAUX_NEUFS.has(r.id)) return [];
     const dou = (mineraux ? origineMinerale(r.id) : undefined) ?? [r.origine, r.metier].filter(Boolean).join(' · ');
     return tout ? [{ id: r.id, nom: r.nom, quantite: 0, ...(dou && { ou: dou }) }] : [];
-  }) })).filter((g) => g.lignes.length);
+  }) }));
+  // Les montures de l'orfèvre ont leur famille, après les matériaux.
+  return groupes.flatMap((g) => [{ ...g, lignes: g.lignes.filter((l) => !estMonture(l)) }, ...(g.titre === GROUPES.construction ? [{ titre: 'Montures', lignes: groupes.flatMap((x) => x.lignes.filter(estMonture)) }] : [])]).filter((g) => g.lignes.length);
 }
 
 /** Nom d'une chose posée ou tracée, d'après son identifiant. */

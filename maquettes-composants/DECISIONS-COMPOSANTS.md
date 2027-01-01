@@ -203,4 +203,4 @@ En réunissant dans un dossier d'essai (non envoyé) la fenêtre des ateliers et
 - **Le compteur** s'arrête à neuf pièces à la fois : quatre colliers de lapis, quatre bracelets à l'émeraude, trois couronnes.
 - **« Les deux »** additionne aujourd'hui la valeur de l'ouvrage et celle de son composant (`lesDeux`, `tiroirs/atelier.ts`) : avec des montures, l'or serait compté deux fois dans la question « Oui ».
 
-La page `niveaux/niveaux.html` (refaite par `python3 maquettes-composants/niveaux/assembler.py`) montre ces quatre niveaux et le cercle d'or. **En attente des réponses du créateur** : quand les montures paraissent, un seul cercle d'or pour trois bijoux, son nom, son image.
+La page `niveaux/niveaux.html` (refaite par `python3 maquettes-composants/niveaux/assembler.py`) montre ces quatre niveaux et le cercle d'or. **Réponses du créateur (1er janvier)** : tous les choix conseillés ; une par une (19, 20, 22, 24), un seul « Cercle d'or » pour trois bijoux, et un vrai cercle ouvert pour l'or et l'argent. Construit.

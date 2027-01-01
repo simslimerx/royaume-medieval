@@ -11152,6 +11152,71 @@ async function espace() {
 /**
  * Placer un meuble déjà fait : la pastille sur sa case, la ligne « En réserve », « Rien à payer », Bâtir, Annuler ; puis la ligne de la page Réserves, et « Voir ».
  */
+/** L'établi d'orfèvre et ses montures : les sections, « Le tout », la file, le compteur qui s'arrête, et la famille « Montures » dans Réserves. Aux deux plus petites tailles aussi. */
+async function montures(vue) {
+  const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  const [M, c, A, F] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/jeu/banc/ateliers.ts', '/src/jeu/banc/ferme.ts'].map((x) => v.ssrLoadModule(x)));
+  M.brancherCarte(c.generateur, c.climatPour);
+  const x = A.unAtelier('etabli_orfevre', { garni: false });
+  const garni = Object.entries({ or: 12, argent: 6, cuivre: 4, lapis_brut: 12, emeraude: 9, diamant: 1, monture_cercle_argent: 1 }).reduce((e, [r, q], i) => F.donner(e, r, q, { x: x.p.x + 3.4 + (i % 3), y: x.p.y + 3 + i }), x.e);
+  await v.close();
+  // Du pain pour moins de cent jours : à 568 pixels, la barre du haut serre trois chiffres.
+  const e = { ...garni, simulation: { ...garni.simulation, stocks: garni.simulation.stocks.map((s) => (s.contenu.pain > 200 ? { ...s, contenu: { ...s.contenu, pain: 200 } } : s)) } };
+  const texte = JSON.stringify({ nom: 'L’orfèvre', partie: M.serialiser(e) });
+  const net = (s) => s.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ');
+  const tailles = { portrait: [[360, 780], [320, 568]], paysage: [[844, 390], [568, 320]], ordinateur: [[1366, 768]] }[vue];
+  for (const [l, h] of tailles) {
+    const o = await paysNeuf(vue, `montures-${l}x${h}`, undefined, texte);
+    const { page, t, lire, photo, attendre } = o;
+    await page.setViewportSize({ width: l, height: h });
+    await lire(() => window.jeu.session.partie.reglerVitesse(0));
+    await t.bouton('Agir', '.outils');
+    await lire((id) => { const { session: s } = window.jeu; if (!s.toits.has(id)) s.basculerToitDe(id); }, x.maison);
+    await o.autour(x.p, 4);
+    await attendre(500);
+    await ouvrirAtelier(o, x.p);
+    const titres = await lire(() => [...document.querySelectorAll('.atelier section > h2')].map((e) => e.textContent));
+    verifier(titres.join() === 'Tête,Cou,Poignet,Doigt,Montures,Pierres à tailler', `les sections (${titres})`);
+    await photo('haut');
+    // Rien ne déborde, et aucun mot n'est coupé dans les lignes.
+    const deborde = await lire(() => { const f = document.querySelector('.atelier'); return [...f.querySelectorAll('.nom-atelier b, .mats-atelier, .infos-atelier, .geste-r, .doux')].filter((e) => e.offsetParent && (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' || e.getBoundingClientRect().right > f.getBoundingClientRect().right + 1)).map((e) => e.textContent); });
+    verifier(!deborde.length, `rien ne déborde (${deborde})`);
+    await lire(() => [...document.querySelectorAll('.atelier section > h2')].find((e) => e.textContent === 'Montures').scrollIntoView({ block: 'center' }));
+    await photo('montures');
+    // Le compteur : trois couronnes d'un coup.
+    await toucherAtelier(o, 'chose/bijou_couronne_montee');
+    for (let k = 0; k < 2; k++) { await toucherAtelier(o, 'combien/+'); await attendre(520); }
+    verifier(/3 au plus d’un coup : l’établi fait neuf cercles d’or à la fois/.test(net(await page.locator('.detail-atelier').innerText())) && await page.locator('.atelier [data-cle="combien/+"]').isDisabled(), 'le compteur s’arrête, et dit pourquoi');
+    await photo('couronnes');
+    await toucherAtelier(o, 'chose/bijou_couronne_montee');
+    await attendre(520);
+    // « Le tout » : deux chaînes, deux lapis, un collier.
+    const cle = 'deux/bijou_collier_lapis_monte';
+    verifier(net(await page.locator(`.atelier [data-cle="${cle}"]`).innerText()) === 'Le tout', 'le bouton dit « Le tout »');
+    await toucherAtelier(o, cle);
+    await attendre(300);
+    await photo('question');
+    await toucherAtelier(o, `oui/${cle}`);
+    await attendre(600);
+    await lire(() => { document.querySelector('.tiroir > .place').scrollTop = 0; });
+    const file = await lire(() => { const f = window.jeu.session.partie.etat.simulation.fours; return [...f.fournees, ...f.file].map((y) => y.recette).join(); });
+    verifier(file === 'monture_chaine,monture_chaine,taille_lapis,bijou_collier_lapis_monte', `tout est commandé, dans l’ordre (${file})`);
+    await photo('file');
+    await o.passer(24 * 9, () => (window.jeu.session.partie.etat.simulation.bilan.fabrique.bijoux_collier_lapis ?? 0) > 0);
+    verifier(await lire(() => window.jeu.session.partie.etat.simulation.bilan.fabrique.monture_chaine === 2), 'le collier est fait, avec ses deux chaînes');
+    await lire(() => window.jeu.session.partie.reglerVitesse(0));
+    await lire(() => { window.jeu.session.ouvrir(null); });
+    await t.main.barre();
+    await t.bouton('Royaume', '.outils');
+    await versPage(o, 'Domaine', 'Réserves');
+    const page2 = net(await page.locator('.royaume .contenu').innerText());
+    verifier(/Montures.*Cercles d’argent/.test(page2), `Réserves : une famille « Montures » (${page2.slice(0, 500)})`);
+    await lire(() => [...document.querySelectorAll('.royaume h2')].find((e) => e.textContent === 'Montures').scrollIntoView({ block: 'center' }));
+    await photo('reserves');
+    await o.contexte.close();
+  }
+  console.log(`Les montures : sections, compteur, « Le tout », la file jusqu’au collier, Réserves (${vue}).`);
+}
 async function reserve(vue) {
   const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
   const [M, c, A] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/jeu/banc/ateliers.ts'].map((x) => v.ssrLoadModule(x)));
@@ -11217,7 +11282,7 @@ async function reserve(vue) {
   console.log(`Un meuble en réserve : la pastille, « Rien à payer », posé, annulé, reposé ; « Voir » depuis la page Réserves (${vue}).`);
 }
 
-const SPECIALES = ['espace', 'rebatir', 'barreordi', 'equipement', 'productions', 'touches', 'vitesse', 'champsdujour', 'fichemoi', 'defilantes', 'doigtleve', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'pendant', 'glisser', 'sols', 'personnage', 'recolte', 'chantier', 'ouvertures', 'longe', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'atelier', 'reserve', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots', 'lieux'];
+const SPECIALES = ['montures', 'espace', 'rebatir', 'barreordi', 'equipement', 'productions', 'touches', 'vitesse', 'champsdujour', 'fichemoi', 'defilantes', 'doigtleve', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'pendant', 'glisser', 'sols', 'personnage', 'recolte', 'chantier', 'ouvertures', 'longe', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'atelier', 'reserve', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots', 'lieux'];
 let echec = null;
 try {
   for (const vue of SPECIALES.includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
@@ -11242,7 +11307,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) { await debutant(v); await personnage(v); }
   if (!options.vue || options.vue === 'recolte') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['equipement', equipement], ['productions', productions], ['mafamille', maFamille], ['pendant', pendant], ['barreordi', barreOrdi], ['touches', touchesOrdi], ['vitesse', vitesseTenue], ['champsdujour', champsDuJour], ['fichemoi', ficheMoi], ['defilantes', defilantes], ['doigtleve', doigtLeve], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['longe', longe], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['atelier', atelier], ['atelier', gabarit], ['reserve', reserve], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['rebatir', rebatir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo], ['lieux', lieux]]) if (!options.vue || options.vue === nom || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur', ...(nom === 'lieux' ? ['petit'] : [])]) await jouer(v);
+  for (const [nom, jouer] of [['equipement', equipement], ['productions', productions], ['mafamille', maFamille], ['pendant', pendant], ['barreordi', barreOrdi], ['touches', touchesOrdi], ['vitesse', vitesseTenue], ['champsdujour', champsDuJour], ['fichemoi', ficheMoi], ['defilantes', defilantes], ['doigtleve', doigtLeve], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['longe', longe], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['atelier', atelier], ['atelier', gabarit], ['atelier', montures], ['reserve', reserve], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['rebatir', rebatir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo], ['lieux', lieux]]) if (!options.vue || options.vue === nom || (options.vue === 'montures' && jouer === montures) || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur', ...(nom === 'lieux' ? ['petit'] : [])]) await jouer(v);
   if (!options.vue || options.vue === 'espace') await espace();
   if (!options.vue || options.vue === 'cartes') await cartesGens();
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();

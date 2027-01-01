@@ -58,7 +58,7 @@ const COMPTE: Readonly<Record<string, string>> = {
   'fours.ts allerSeuls': 'retire ce qui est mis de côté dans la file, et ce que chaque fournée attend', 'fours.ts avecAcquis': 'ce qui est à cet ouvrage-là',
   'fours.ts rayerLesDisparus': 'raye ce qui n’est plus là', 'fours.ts commanderOuvrage': 'le charbon, jamais mis de côté', 'fours.ts dabordPour': 'le charbon, jamais mis de côté',
   'fours.ts combustiblePour': 'le charbon, jamais mis de côté', 'fours.ts combustibleVu': 'le charbon, affiché', 'fours.ts alertesFours': 'le charbon, jamais mis de côté', 'outils.ts matieresDe': 'le charbon, jamais mis de côté',
-  'fours.ts partDuLait': 'le lait, jamais mis de côté', 'fours.ts boisGarde': 'le bois, jamais mis de côté', 'fours.ts pierreVoulue': 'les pierres brutes, qu’aucun atelier ne demande', 'fours.ts travailTri': 'les pierres dégrossies',
+  'fours.ts partDuLait': 'le lait, jamais mis de côté', 'fours.ts boisGarde': 'le bois, jamais mis de côté', 'fours.ts pierreVoulue': 'les pierres déjà taillées ; les brutes passent par `libreDe`', 'fours.ts travailTri': 'les pierres dégrossies',
   'fours.ts attentesDesFours': 'affichage', 'fours.ts phraseManque': 'la phrase, avec `laissePour`', 'fours.ts alertesDeLaFile': 'la phrase', 'fours.ts lignes': 'affichage', 'fours.ts vueFours': 'affichage',
   'familles-marche.ts lireAuVillage': 'affichage ; la vente passe par `aVendre`', 'alertes.ts feuEnCourt': 'le bois, jamais mis de côté', 'depots.ts choixDeCase': 'choix d’une case, ne prend rien', 'garde-manger.ts total': 'ce qui se mange',
   'montagne.ts tailleEnCours': 'la pierre taillée, qu’aucun atelier ne demande', 'soif.ts libre': 'la pierre et le bois du puits', 'soif.ts creuserDeSoiMeme': 'la pierre et le bois du puits',
@@ -82,7 +82,7 @@ it('on ne décide pas sur une matière que l’on n’a pas le droit de prendre 
   expect([...new Set(vus)].sort()).toEqual(Object.keys(COMPTE).sort());
   // Ce que ces raisons affirment : aucun atelier ne demande cela.
   const demandes = new Set(Object.values(RECETTES_FOUR).flatMap((r) => Object.keys(r.materiaux)));
-  for (const r of ['planches', 'pierre', 'pierre_taillee', 'charbon', 'charbon_bois', 'outils', 'vin', ...IDS_PORTABLES, ...Object.values(PIERRES).map((p) => p.brute)]) expect(demandes.has(r), r).toBe(false);
+  for (const r of ['planches', 'pierre', 'pierre_taillee', 'charbon', 'charbon_bois', 'outils', 'vin', ...IDS_PORTABLES]) expect(demandes.has(r), r).toBe(false);
 });
 
 /** LE SECOND FILET : chaque fonction qui additionne elle-même le contenu des stocks, sans passer par les comptes ci-dessus, et pourquoi elle ne décide pas sur ce qui est mis de côté. */

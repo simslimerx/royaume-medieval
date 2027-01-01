@@ -96,7 +96,9 @@
 .seul-atelier[aria-checked='true'] > i::after { left: 21px; }
 .pied-atelier { display: flex; gap: 8px; margin-top: 8px; }
 #jeu .pied-atelier > .geste-r { flex: 1; width: auto; margin: 0; }
-@media (max-width: 345px) { #jeu .atelier { padding-inline: 8px; } .tete-atelier { margin-inline: -8px; } #jeu .atelier .ligne-r > .geste-r { width: 82px; font-size: 12.5px; letter-spacing: -0.02em; } .mats-atelier { column-gap: 6px; } #jeu .petits-atelier > .geste-r { font-size: 12.5px; } }
+/* Couché sur un petit téléphone, la fenêtre n'a que 260 pixels : serrée comme à 320, et les noms un peu plus petits, pour qu'aucun ne passe sous « Commander ». */
+@media (max-width: 600px) and (max-height: 345px) { .atelier .chose-atelier { gap: 6px; } .atelier .chose-atelier .nom-atelier { font-size: 13px; } #jeu .atelier .ligne-r > .geste-r { width: 76px; font-size: 12px; } }
+@media (max-width: 345px), (max-width: 600px) and (max-height: 345px) { #jeu .atelier { padding-inline: 8px; } .tete-atelier { margin-inline: -8px; } #jeu .atelier .ligne-r > .geste-r { width: 82px; font-size: 12.5px; letter-spacing: -0.02em; } .mats-atelier { column-gap: 6px; } #jeu .petits-atelier > .geste-r { font-size: 12.5px; } }
 @media (orientation: landscape) { #jeu[data-tiroir='atelier'] .prise { display: none; } #jeu[data-tiroir='atelier'] .tiroir { width: calc(min(360px, 46vw) + env(safe-area-inset-right)); } #jeu[data-tiroir='atelier'] .tiroir > .place { display: block; overflow: hidden auto; } }
 /* À l'ordinateur, le panneau posé à côté de la colonne se ferme par sa croix, comme les autres ; l'en-tête garde l'image, le nom et l'artisan. */
 .bureau.bureau #jeu[data-tiroir='atelier'] .bas > .tiroir { width: auto; max-height: 49vh; }

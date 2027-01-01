@@ -106,7 +106,7 @@ function direFeu(etat: EtatJeu, type: string): string[] {
 }
 function direAtelier(etat: EtatJeu, type: IdAtelier): string[] {
   const f = ATELIERS[type];
-  const l = (Object.values(RECETTES_FOUR) as RecetteFour[]).filter((r) => r.atelier === type && (r.meuble !== undefined || ressourceConnue(etat, r.produit.ressource)) && (Object.keys(r.materiaux) as IdRessource[]).every((x) => ressourceConnue(etat, x)));
+  const l = (Object.values(RECETTES_FOUR) as RecetteFour[]).filter((r) => r.atelier === type && !r.ancienne && (r.meuble !== undefined || ressourceConnue(etat, r.produit.ressource)) && (Object.keys(r.materiaux) as IdRessource[]).every((x) => ressourceConnue(etat, x)));
   const metiers = [...new Set(l.flatMap((r) => r.metiers))];
   return [
     ...(l.length > 3 ? [`On y fait : ${enumerer(l.map((r) => r.nom.toLowerCase()))}.`]

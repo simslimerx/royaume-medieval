@@ -57,7 +57,8 @@ function voies(): ReadonlyMap<IdRessource, readonly Voie[]> {
   for (const id of IDS_RECETTES_FOUR) {
     const r: RecetteFour = RECETTES_FOUR[id];
     // La cire ne part en bougies que si le joueur le dit. Une tapisserie sort en meuble, jamais dans un entrepôt : on en tisserait sans fin.
-    if (!r.surOrdre && !r.meuble) ajouter({ sorte: 'four', id, produit: r.produit.ressource, matieres: entrees(r.materiaux), chaleur: r.chaleur, genre: ATELIERS[r.atelier].mots ? 'ouvrager' : 'fondre', recette: r });
+    // Une façon d'avant (`ancienne`) ne sert qu'à finir ce qui est commencé.
+    if (!r.surOrdre && !r.meuble && !r.ancienne) ajouter({ sorte: 'four', id, produit: r.produit.ressource, matieres: entrees(r.materiaux), chaleur: r.chaleur, genre: ATELIERS[r.atelier].mots ? 'ouvrager' : 'fondre', recette: r });
   }
   for (const p of IDS_PIERRES) ajouter({ sorte: 'tri', id: p, produit: p, matieres: [[PIERRES[p].brute, PIERRES[p].nombre]], chaleur: 0, genre: 'trier' });
   ajouter({ sorte: 'fumoir', id: 'fumoir', produit: 'poisson_fume', matieres: [['poisson', 1], ['bois', FOURNEES['fumoir']!.bois / FOURNEES['fumoir']!.parFournee]], chaleur: 0, genre: 'conserver' });
@@ -98,7 +99,7 @@ function mains(m: Monde, v: Voie): Personne[] {
   return l.sort((a, b) => don(b) - don(a));
 }
 /** Le moment où la main compte, dans une fournée lancée ainsi : à qui elle revient. */
-export const mainDeLaFournee = (m: Monde, f: Fournee): string | undefined => { const v = [...voies().values()].flat().find((x) => x.id === f.recette); return v && mains(m, v)[0]?.id; };
+export const mainDeLaFournee = (m: Monde, f: Fournee): string | undefined => { const r = recetteDe(f.recette); const v = [...voies().values()].flat().find((x) => x.id === f.recette || (r?.ancienne && x.recette?.atelier === r.atelier)); return v && mains(m, v)[0]?.id; };
 
 export const reglerFabrication = (etat: EtatJeu, personneId: string, actif: boolean): ResultatTache =>
   commander(etat, (m) => {
@@ -166,7 +167,7 @@ export const triVoulu = (m: Monde, p: IdPierre): boolean => planPour(m, p).trier
 export const fumageVoulu = (m: Monde): boolean => planPour(m, 'poisson_fume').fumer;
 
 /** « Le blé qui reste est gardé. » : le joueur a réglé qu'on en garde. */
-const FEMININES: ReadonlySet<IdRessource> = new Set(['argile', 'ardoise', 'emeraude', 'emeraude_brute', 'peaux', 'plumes', 'graines_plants', 'fourrures', 'bouteilles']);
+const FEMININES: ReadonlySet<IdRessource> = new Set(['argile', 'ardoise', 'emeraude', 'emeraude_brute', 'peaux', 'plumes', 'graines_plants', 'fourrures', 'bouteilles', 'monture_anneau', 'monture_chaine']);
 const resteGarde = (x: IdRessource): string => {
   const a = AVEC_ARTICLE[x];
   const [e, n] = [a.startsWith('la ') || FEMININES.has(x) ? 'e' : '', a.startsWith('les ')];
