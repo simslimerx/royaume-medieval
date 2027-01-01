@@ -96,7 +96,7 @@ export const FONDS_GIBIER: Readonly<Record<Exclude<FondsGibier, 'lapins'>, { rea
   eaux: { plein: 3, parJour: 0.24 },
   renard: { plein: 1, parJour: 1 / 16 },
   chevreuil: { plein: 1, parJour: 1 / 20 },
-  // Une réserve pleine et ce qui revient pendant leurs saisons : deux par an, mesuré sur un an à trois (jamais plus d'un tiers des repas).
+  // Une réserve pleine et ce qui revient pendant leurs saisons : deux par an, mesuré sur un an à trois (en moyenne, jamais plus de 45 % des repas).
   grand: { plein: 1, parJour: 1 / 26 },
   sanglier: { plein: 1, parJour: 1 / 24 },
   loup: { plein: 1, parJour: 1 / 20 },

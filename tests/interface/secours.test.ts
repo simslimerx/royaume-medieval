@@ -84,10 +84,11 @@ describe('un pays reste toujours ouvrable', () => {
     Object.assign(sante, { images: 300, fautes: 2 });
     vi.advanceTimersByTime(PREMIER);
     expect(garder).not.toHaveBeenCalled();
-    sante.images = 600;
-    await vi.advanceTimersByTimeAsync(PREMIER + 1);
+    // Maintenant il tourne pour de bon : une image toutes les vingt millisecondes.
+    const dessin = setInterval(() => { sante.images++; }, 20);
+    await vi.advanceTimersByTimeAsync(PREMIER + 1000);
     expect(garder).toHaveBeenCalledTimes(1);
-    const tourner = (): Promise<unknown> => { sante.images += 100; return vi.advanceTimersByTimeAsync(ENSUITE + 1); };
+    const tourner = (): Promise<unknown> => vi.advanceTimersByTimeAsync(ENSUITE + 1000);
     // Rien n'a bougé : rien à garder. Une heure de jeu, ou une construction, et la copie suit.
     await tourner();
     expect(garder).toHaveBeenCalledTimes(1);
@@ -101,6 +102,31 @@ describe('un pays reste toujours ouvrable', () => {
     etat = { ...etat, meubles: [...etat.meubles] };
     await vi.advanceTimersByTimeAsync(PREMIER * 100);
     expect(garder).toHaveBeenCalledTimes(3);
+    clearInterval(dessin);
+  });
+  it('abîmé juste avant le contrôle, avant l’image qui le montre : la bonne copie reste', async () => {
+    vi.useFakeTimers();
+    const sante = { images: 0, fautes: 0 };
+    let etat = sain;
+    const casse = { ...sain, exterieurs: null } as unknown as EtatJeu;
+    const gardes: EtatJeu[] = [];
+    // Chaque image dessine l'état du moment ; abîmé, elle compte une faute.
+    const dessin = setInterval(() => { sante.images++; if (!etat.exterieurs) sante.fautes++; }, 20);
+    /** Le contrôle lit l'état ; c'est à cet instant-là qu'il s'abîme. */
+    let casserIci = false;
+    const arreter = veiller(() => ({ ...sante }), () => { if (casserIci) [etat, casserIci] = [casse, false]; return etat; }, async (e) => { gardes.push(e); });
+    await vi.advanceTimersByTimeAsync(PREMIER + 1000);
+    expect(gardes).toEqual([sain]);
+    casserIci = true;
+    await vi.advanceTimersByTimeAsync(ENSUITE * 3);
+    expect(etat).toBe(casse);
+    expect(gardes).toEqual([sain]);
+    // Remis d'aplomb, et bâti depuis : il se garde de nouveau.
+    etat = { ...sain, meubles: [...sain.meubles] };
+    await vi.advanceTimersByTimeAsync(PREMIER * 3);
+    expect(gardes).toEqual([sain, etat]);
+    clearInterval(dessin);
+    arreter();
   });
   it('une copie est datée de l’instant où l’état est pris, même si elle s’écrit plus tard', async () => {
     vi.useFakeTimers();
@@ -112,6 +138,8 @@ describe('un pays reste toujours ouvrable', () => {
     sante.images = 300;
     vi.advanceTimersByTime(PREMIER);
     const prise = Date.now();
+    // Deux images de plus sans faute : il a fait ses preuves, et attend que la page ait un moment.
+    sante.images = 302;
     vi.advanceTimersByTime(900);
     vi.useRealTimers();
     ecrire();

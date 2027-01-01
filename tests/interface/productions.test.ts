@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
 import { coutExterieur, coutMeuble } from '../../src/economie';
 import type { EtatJeu } from '../../src/jeu/contrat';
-import { batiTout } from '../../src/jeu/banc/ferme';
+import { batiTout, engager } from '../../src/jeu/banc/ferme';
 import { contexte } from '../../src/jeu/interface/actions';
 import { dOuVient, lireAtelier } from '../../src/jeu/interface/atelier';
 import { lireLigne } from '../../src/jeu/interface/construire/ligne';
@@ -124,20 +124,29 @@ describe('la vigne', () => {
   const prix = (t: Tel): string[] => lireLigne(t.s)!.morceaux.map((m) => `${m.texte}${m.ressource ? ` ${m.ressource}` : ''}`.replace(/\u00a0/g, ' '));
   const heures = (t: Tel, n: number): void => { t.s.partie.reprendre(); t.s.partie.reglerVitesse(5); const h = (): number => (t.s.partie.etat.horloge.jour ?? 0) * 24 + t.s.partie.etat.horloge.heure; for (const debut = h(); h() - debut < n;) t.s.partie.avancer(1); };
   const plants = (t: Tel): number => t.s.partie.monde.simulation!.bilan.utilise.graines_plants ?? 0;
-  const court = 'Pour presser : 18 m au moins';
-  it('moins de dix-huit mètres en tout : la ligne du prix le dit avant « Bâtir », sans l’empêcher ; au-delà, plus un mot', () => {
+  const court = 'Pour presser : 18 m au moins, 19 m si tu vendanges seul';
+  it('trop peu de mètres en tout (dix-huit avec un vigneron, dix-neuf seul) : la ligne du prix le dit avant « Bâtir », sans l’empêcher ; au-delà, plus un mot', () => {
     const t = pays(base);
     tracer(t, [[0, 0], [6, 0], [6, 5]]);
     expect(prix(t)).toContain(court);
-    expect(lireLigne(t.s)!.dit!.replace(/\u00a0/g, ' ')).toMatch(/^Rang de vigne : 11 m, .+ : 22.*, .+ : 11.*\. Pour presser, il faut 16 paniers : plante au moins 18 mètres de vigne\.$/);
+    expect(lireLigne(t.s)!.dit!.replace(/\u00a0/g, ' ')).toMatch(/^Rang de vigne : 11 m, .+ : 22.*, .+ : 11.*\. Pour presser, il faut 16 paniers : plante au moins 18 mètres de vigne, 19 si tu vendanges seul\.$/);
     expect(contexte(t.s).actions.map((x) => x.id)).toContain('batir');
     // La souris qui passe allonge le trait : la phrase reste, sinon « Bâtir » changerait de place sous le clic.
     t.s.trace.survoler(t.s.camera.versEcran({ x: o.x - 4, y: o.y + 5 }));
     expect(prix(t)[0]).toBe('21 m');
     expect(prix(t)).toContain(court);
+    // Seul, à dix-huit mètres tout juste, elle reste ; au dix-neuvième, elle s'en va.
     t.toucher(o.x - 1, o.y + 5);
-    expect(prix(t)).toEqual(['18 m', '36 graines_plants', '18 bois']);
+    expect(prix(t)).toEqual(['18 m', '36 graines_plants', '18 bois', court]);
+    t.toucher(o.x - 2, o.y + 5);
+    expect(prix(t)).toEqual(['19 m', '38 graines_plants', '19 bois']);
     expect(lireLigne(t.s)!.dit).toBeUndefined();
+    // Avec un vigneron parmi ses gens, dix-huit suffisent.
+    const v = pays(engager(base, 'vigneron', { x: o.x, y: o.y + 8 }));
+    tracer(v, [[0, 0], [6, 0], [6, 5], [0, 5]]);
+    expect(prix(v)).toContain(court);
+    v.toucher(o.x - 1, o.y + 5);
+    expect(prix(v)).toEqual(['18 m', '36 graines_plants', '18 bois']);
   });
   /** Un rang de onze mètres, en deux traits, bâti puis planté. */
   const plantee = (e = base): Tel => {

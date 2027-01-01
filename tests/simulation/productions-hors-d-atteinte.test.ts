@@ -113,6 +113,8 @@ it('le raisin attend dans un pressoir que l’on enferme ensuite : ce n’est pl
   const o = e.exterieurs.find((x) => x.id === id)!;
   e = pret(cour(e, o));
   e = avecSim(e, { personnes: e.simulation!.personnes.map((p) => (Math.hypot(p.x - o.x, p.y - o.y) < 6 ? { ...p, x: o.x - 12, y: o.y, chemin: [] } : p)) });
+  // Celui qui portait du raisin en ce moment même va d'abord trouver porte close : l'alerte se dit alors, dans les deux heures.
+  for (let i = 0; i < 120 && !phrases(e).some((x) => /pressoir/.test(x)); i++) e = S.avancer(e, 1 / 60);
   expect(phrases(e)).toContain('Le pressoir est enfermé : pose un portail dans la clôture.');
 });
 it('deux fours de verrier, dont un enfermé : le verre se fait dans l’autre', () => {

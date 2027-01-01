@@ -112,6 +112,7 @@ describe.each(parties)('une partie déjà commencée, %s', (nom, texte) => {
  * deux cents tas de miettes qui se perdaient. Elle fait maintenant un seul tas.
  * Refaites le même jour, pour une réponse du créateur : la récolte se pose à côté du champ (`depot.ts`). Posée au milieu, elles redonnent les anciennes empreintes.
  * « mine et demeure, vingt jours de plus » refaite le 30 décembre : un champ de vingt mètres carrés n'occupe plus qu'une personne (`CHAMP.parBras`).
+ * Les deux refaites le 31 décembre : à pied aussi, on prend le chemin s'il existe. Cette préférence éteinte, elles redonnent les anciennes empreintes.
  */
 it.each(Object.keys(v043.apres48h!))('chapitre 4 éteint, c’est la version 4.043 au détail près : %s', { timeout: 120_000 }, (nom) => {
   const { version: _version, ...reste } = JSON.parse(serialiser(S.avancer(relire(v043.parties[nom]!), 48))) as Record<string, unknown>;

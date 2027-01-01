@@ -21,7 +21,7 @@ import { accorderEntrepots, noterManques } from './entrepots';
 import { suivreLieux } from './noms-lieux';
 import { degagerLesTas } from './tas';
 import { oublierHorsSaison, regarnir, repousser } from './travaux';
-import { soigner } from './attelage';
+import { rangerLesBetes, soigner } from './attelage';
 import { accorderRoche } from './montagne';
 import { couler } from './terrassement';
 import { passerNature } from './nature';
@@ -91,6 +91,8 @@ function unPas(m: Monde): void {
   m.budget = BUDGET_PAS;
   accorderOutils(m);
   tenirLecons(m);
+  // Avant les gens : une bête qu'on lâche pendant cette minute part à la suivante, comme on le voit à l'écran.
+  rangerLesBetes(m);
   const avant = m.etat;
   const partis = new Set<string>();
   for (let i = 0; i < m.sim.personnes.length; i++) if (!vivre(m, i)) partis.add(m.sim.personnes[i]!.id);

@@ -3,7 +3,10 @@ import { projeter } from '../modele/geometrie';
 import type { Porte } from './portes';
 import { RALENTI_NEIGE } from './donnees/besoins';
 import { DETOUR, MARCHE } from './donnees/travaux';
+import { boiteDallage } from '../modele/dallage';
+import { carresFoules } from './sentiers-etat';
 import { Traversee } from './traversee';
+import { solsEnService } from './troncons';
 import { CLOTURE, ENCOMBRE, type Grille, type Lien, MUR, PAS, pasDepuis, aCote, caseLibre, boutsPres, caseVisible, coutCase, coutEn, encombree, gueEn, liensDe, memeTuile, peutEtreRelie, pointCase, presDunMur, rondsPres, suivre, surGlaceFondue, tuileNumero, voieLibre } from './grille';
 
 /**
@@ -27,6 +30,8 @@ export const CLOS_MAX = 600;
 const GRAND_CLOS = { apres: 1_500, max: 12_000 };
 /** Enjamber un meuble coûte autant que ce détour (m). */
 const ENJAMBER = 5;
+/** Combien compte un mètre d'herbe ou de champ, à côté d'un mètre de chemin, pour tous : gens et bêtes. Le trajet change, pas l'allure. Le SEUL réglage de cette préférence (« nette » : 2 et 4). */
+const PREFERE = { herbe: 1.35, champ: 2.2 };
 /** Longueur d'un trait droit, au plus (m). */
 const LIGNE_MAX = 40;
 /** Un trait droit peut coûter un rien de plus que les cases : il est plus naturel. */
@@ -79,6 +84,8 @@ export interface Facons {
   degel?: boolean;
   /** Une charrette, ou un cavalier : ni bois, ni glace. Les chemins qui traversent un bois passent. */
   train?: 'roues' | 'selle';
+  /** Au plus court, sans égard pour les chemins : la faim, la soif, le froid, l'abri. Sinon, TOUT trajet préfère les chemins et contourne les champs (`PREFERE`). */
+  presse?: boolean;
   /** Le joueur l'y envoie : un long trajet se trouve en entier (`traverser`). Les gens, eux, ne partent pas au bout du pays pour une bûche. */
   loin?: boolean;
 }
@@ -220,6 +227,8 @@ export function chercherChemin(...args: Parameters<typeof chercherParTranches>):
   }
 }
 export function* chercherParTranches(g: Grille, depart: Vec, but: But, passe: (porte: Porte) => boolean = () => true, neige = 0, facons: Facons = {}, max = CASES_MAX): ParTranches<Trajet> {
+  // Ni chemin ni champ dans les parages : le trajet le plus court, comme toujours.
+  const chemins = !facons.presse && g.etage === undefined && aDesChemins(g, depart, but);
   if (!but.cases && arrive(g, depart, but)) return { points: [], cases: 0 };
   // Les troncs que l'on frôle ne sont pas dans les tuiles : un arbre de moins, et l'on oublie tout.
   const { sauvages } = g.etat.carte!;
@@ -228,7 +237,7 @@ export function* chercherParTranches(g: Grille, depart: Vec, but: But, passe: (p
     souvenirsDe = { carte: g.carte, ponts: g.ponts, sauvages };
   }
   const n = quart(neige);
-  const cle = `${g.etage === undefined ? '' : `e${g.etage}/`}${depart.x},${depart.y},${but.x},${but.y},${but.portee},${n},${max},${facons.gues ? 'g' : ''}${facons.enjambe ? 'e' : ''}${facons.loin ? 'l' : ''}${facons.train ?? ''}${but.cases ? `,${but.cases.join()}` : ''}`;
+  const cle = `${g.etage === undefined ? '' : `e${g.etage}/`}${depart.x},${depart.y},${but.x},${but.y},${but.portee},${n},${max},${facons.gues ? 'g' : ''}${facons.enjambe ? 'e' : ''}${facons.loin ? 'l' : ''}${facons.train ?? ''}${chemins ? 'c' : ''}${but.cases ? `,${but.cases.join()}` : ''}`;
   const connu = souvenirs.get(cle);
   if (connu && (connu.grille === undefined || connu.grille === g.numero) && connu.tuiles.every(([k, t]) => memeTuile(g, k, t)) && connu.portes.every(([p, oui]) => passe(p) === oui)) {
     // Le même travail que la première fois : s'en souvenir ne le fait pas partir plus tôt.
@@ -244,7 +253,7 @@ export function* chercherParTranches(g: Grille, depart: Vec, but: But, passe: (p
   };
   const arreter = suivre(g);
   const carnet: Carnet = { long: false };
-  const recherche = explorer(g, depart, but, passer, n, facons, max, carnet);
+  const recherche = explorer(g, depart, but, passer, n, { ...facons, chemins }, max, carnet);
   let travail = 0;
   let r = recherche.next();
   for (; !r.done; r = recherche.next()) {
@@ -258,8 +267,21 @@ export function* chercherParTranches(g: Grille, depart: Vec, but: But, passe: (p
   return trajet;
 }
 
+/** Y a-t-il un chemin, un sentier ou un champ entre ces deux points, ou à côté ? */
+const PARAGES = 12;
+function aDesChemins(g: Grille, a: Vec, b: Vec): boolean {
+  const z = { x0: Math.min(a.x, b.x) - PARAGES, y0: Math.min(a.y, b.y) - PARAGES, x1: Math.max(a.x, b.x) + PARAGES, y1: Math.max(a.y, b.y) + PARAGES };
+  if (g.labours.parcelles.some((p) => p.cases.some((c) => c.x >= z.x0 && c.x <= z.x1 && c.y >= z.y0 && c.y <= z.y1))) return true;
+  if (solsEnService(g.etat).some((d) => { const q = boiteDallage({ ...d, graine: 0 }); return !!q && q.x1 >= z.x0 && q.x0 <= z.x1 && q.y1 >= z.y0 && q.y0 <= z.y1; })) return true;
+  const cases = g.etat.simulation?.sentiers?.cases;
+  if (!cases?.length) return false;
+  const foules = carresFoules(cases, g.cote);
+  for (let y = Math.max(0, Math.floor(z.y0 / 32)); y <= Math.min(g.nb - 1, Math.floor(z.y1 / 32)); y++) for (let x = Math.max(0, Math.floor(z.x0 / 32)); x <= Math.min(g.nb - 1, Math.floor(z.x1 / 32)); x++) if (foules.has(y * g.nb + x)) return true;
+  return false;
+}
+
 interface Carnet { long: boolean }
-function* explorer(g: Grille, depart: Vec, but: But, passe: (porte: Porte) => boolean, neige: number, { gues = false, enjambe = false, train, loin: auLoin = false }: Facons, max: number, carnet: Carnet): ParTranches<Trajet> {
+function* explorer(g: Grille, depart: Vec, but: But, passe: (porte: Porte) => boolean, neige: number, { gues = false, enjambe = false, train, chemins, loin: auLoin = false }: Facons & { chemins: boolean }, max: number, carnet: Carnet): ParTranches<Trajet> {
   const { cote } = g;
   // Les cases d'arrivée : assez près, et sans mur entre elles et le but.
   const buts = new Set<number>(but.cases);
@@ -295,7 +317,10 @@ function* explorer(g: Grille, depart: Vec, but: But, passe: (porte: Porte) => bo
 
   /** Coût d'une case avec la neige du moment. */
   const barre = (c: number): boolean => !!train && (Math.abs(c - MARCHE.foret) < 0.03 || Math.abs(c - MARCHE.glace) < 0.03);
-  const peine = (c: number): number => (barre(c) ? Infinity : neige && c ? c * (1 + neige * (c <= MARCHE.pave ? RALENTI_NEIGE.route : RALENTI_NEIGE.herbe)) : c);
+  const estChamp = (c: number): boolean => Math.abs(c - MARCHE.champ) < 0.03;
+  const gout = (c: number): number => (!chemins || c < 0.99 ? 1 : estChamp(c) ? PREFERE.champ : PREFERE.herbe);
+  const peine = (c: number): number => gout(c) * peineDe(c);
+  const peineDe = (c: number): number => (barre(c) ? Infinity : neige && c ? c * (1 + neige * (c <= MARCHE.pave ? RALENTI_NEIGE.route : RALENTI_NEIGE.herbe)) : c);
   const dehors = (): Motif => (aCote(g, but, 'bati', 8) ? 'murs' : aCote(g, but, 'cloture', 30) ? 'cloture' : 'eau');
   const traverse = auLoin && !train && g.etage === undefined;
   const long: Long = { but, buts, departs, suite, peine, raison: () => (new Traversee(g, enjambe).tracer(departs, buts, but, (l) => emprunte(l, tousPassent)) ? 'barree' : dehors()) };

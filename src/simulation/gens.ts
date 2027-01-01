@@ -47,7 +47,7 @@ import { couchePourLaNuit, finirSonLit, litPourLeJoueur, litsPris, reservesAuxAu
 import { type PosteDeChantier, avancerPerche, passeurEnHaut, posteAuChantier, posteEnEquipe, poserPerche } from './postes';
 import { appelAuFeu, fuiteDuToit } from './usure';
 import { ATTELAGE } from './donnees/attelage';
-import { chargeARentrer, aSaMonture, aSonCheval, chevalPret, cheminMonte, conduire, detacher, enSelle, gardeLaBete, gesteDeSelle, lenteur, monterOuMener, quitterCheval, oublierMonture, passeAvec, portage, pourLabourer, pourPorter, prendSorte, prendreBete, ramener, rendementAraire, suiteDuVoyage, suivreEnSelle, trainDe, trainer } from './attelage';
+import { aBras, aReprendre, chargeARentrer, aSaMonture, aSonCheval, chevalPret, cheminMonte, conduire, detacher, enSelle, finirSonPas, gardeLaBete, gesteDeSelle, lenteur, monterOuMener, quitterCheval, oublierMonture, passeAvec, portage, pourLabourer, pourPorter, prendSorte, prendreBete, ramener, rendementAraire, suiteDuVoyage, suivreEnSelle, trainDe, trainer } from './attelage';
 import { attendLettre, remiseEnCours, visiter } from './visites';
 import { ETAL, HALTE_ORDRE, HALTE_TOUCHER, SEUILS_ORDRE } from './donnees/vocations';
 import { MARCHE, TRAVAUX } from './donnees/travaux';
@@ -298,7 +298,7 @@ function renoncerAuFroid(m: Monde, p: Personne): Personne {
 }
 /** Mètres de vrai chemin jusqu'à ce feu, par le gué s'il n'y a que lui ; à vol d'oiseau s'il n'y en a aucun. */
 function retourReel(m: Monde, p: Personne, s: Stock): number {
-  const r = chercherChemin(grille(m), p, { x: s.x, y: s.y, portee: 1.8 }, (porte) => portes().peutPasser(vue(m), p.id, porte, m.heure), m.climat.neige, { gues: true, loin: true });
+  const r = chercherChemin(grille(m), p, { x: s.x, y: s.y, portee: 1.8 }, (porte) => portes().peutPasser(vue(m), p.id, porte, m.heure), m.climat.neige, { gues: true, loin: true, presse: true });
   m.budget -= r.cases + COUT_RECHERCHE;
   return r.points ? longueurChemin(p, r.points) : Math.hypot(s.x - p.x, s.y - p.y) * ROUTE.detours;
 }
@@ -435,16 +435,19 @@ function feuPour(m: Monde, de: { x: number; y: number }): Stock | null {
 const aCuire = (s: Stock): boolean => entrees(s.contenu).some(([r]) => rationsUnite(r, true) > rationsUnite(r, false));
 const PAS_A_LUI = 1e6;
 /** Où manger : ce qu'on porte, sinon la réserve de nourriture la plus proche ; et le feu où cuisiner, s'il y en a un. */
-function repas(m: Monde, p: Personne, voyage = false): Activite | null {
+const repas = (m: Monde, p: Personne, voyage = false): Activite | null => choisirRepas(m, p, voyage).a;
+/** `a` : le repas. `pres` : ce qui se mange le plus près de lui, choisi ou non ; c'est lui qui dit QUAND manger, pour qu'un meilleur choix ne reporte jamais le repas. */
+function choisirRepas(m: Monde, p: Personne, voyage: boolean): { a: Activite | null; pres?: Stock } {
   // Les réserves sont au joueur : les autres familles auront les leurs (étape 4).
-  if (p.statut === 'libre') return null;
+  if (p.statut === 'libre') return { a: null };
   const plat = platPour(m, p);
   // En route, ou au loin avec ses vivres, on ne rentre pas pour un plat : seulement pour de quoi repartir.
-  if (plat && !horsDePortee(m, p, plat) && (!(voyage || (p.vivres && aDesVivres(p))) || aCote(p, plat))) return { genre: 'manger', etape: 'aller', de: plat.id };
-  if (rationsDe(p.porte, false) >= RATIONS_MIN_REPAS) return { genre: 'manger', etape: 'aller' };
+  if (plat && !horsDePortee(m, p, plat) && (!(voyage || (p.vivres && aDesVivres(p))) || aCote(p, plat))) return { a: { genre: 'manger', etape: 'aller', de: plat.id } };
+  if (rationsDe(p.porte, false) >= RATIONS_MIN_REPAS) return { a: { genre: 'manger', etape: 'aller' } };
   let mieux: Stock | null = null;
   let feu: Stock | null = null;
-  let d = Infinity;
+  let pres: Stock | undefined;
+  let [d, dPres] = [Infinity, Infinity];
   const part = partDuLait(m, p);
   for (const s of m.sim.stocks) {
     // Ce qui n'est pas à lui compte comme très loin : il n'y mange que s'il n'a rien d'autre. Un besoin ne tue personne parce qu'une zone est mal peinte.
@@ -452,9 +455,13 @@ function repas(m: Monde, p: Personne, voyage = false): Activite | null {
     // La distance d'abord : c'est ce qui se lit le plus vite.
     if (!(e < d) || s.genre === 'foyer' || !entrees(s.contenu).some(([r]) => estNourriture(r)) || passeSonTour(m, p, s) || herbesPendues(m, s)) continue;
     const f = aCuire(s) ? feuPour(m, s) : null;
-    if (rationsDe(sansLait(s.contenu, part), !!f) >= RATIONS_MIN_REPAS) [mieux, feu, d] = [s, f, e];
+    // La marche jusqu'au feu compte : sans elle, de la farine un pas plus près que le pain envoyait cuire à l'autre bout de la cour.
+    const total = f ? e + Math.hypot(f.x - s.x, f.y - s.y) : e;
+    if (!(total < d || e < dPres) || rationsDe(sansLait(s.contenu, part), !!f) < RATIONS_MIN_REPAS) continue;
+    if (e < dPres) [pres, dPres] = [s, e];
+    if (total < d) [mieux, feu, d] = [s, f, total];
   }
-  return mieux && { genre: 'manger', etape: 'aller', de: mieux.id, ...(feu && { vers: feu.id }) };
+  return { a: mieux && { genre: 'manger', etape: 'aller', de: mieux.id, ...(feu && { vers: feu.id }) }, ...(pres && { pres }) };
 }
 /** Compose un repas : plusieurs aliments si possible, d'abord ceux que l'on n'a pas mangés dernièrement. */
 export function composer(contenu: Contenu, rations: number, feu: boolean, regime: readonly IdRessource[]): Contenu {
@@ -666,8 +673,7 @@ function decider(m: Monde, p: Personne): Activite | null {
   if (sommeil >= s.sommeil && !garnit) return garnirAvantDeDormir(m, p) ?? coucher(m, p);
   if (faim >= s.faim || (!ordre && !traite && heureDeRepas && faim >= SEUILS.repas)) {
     const route = enRoute(m, p);
-    const r: Activite | null = route && aDesVivres(p) ? { genre: 'manger', etape: 'aller' } : repas(m, p, !!route);
-    const ou = r && stockDe(m, r.de);
+    const { a: r, pres: ou }: ReturnType<typeof choisirRepas> = route && aDesVivres(p) ? { a: { genre: 'manger', etape: 'aller' } } : choisirRepas(m, p, !!route);
     if (r && (!route || !ou || aCote(p, ou) || vautLeRetour(p, route, ou)) && (faim >= s.faim || !ou || faim >= SEUILS.repas + Math.hypot(ou.x - p.x, ou.y - p.y) / DISTANCE_REPAS)) return r;
   }
   const envoye = promene(p) || p.voyage !== undefined;
@@ -841,6 +847,9 @@ function sePlacer(m: Monde, p: Personne, i: number): Personne {
   return p;
 }
 const sansRecherche = ({ cherche: _cherche, enjambe: _enjambe, ...p }: Personne): Personne => p;
+/** Tous prennent le chemin s'il existe, à pied comme avec une bête (décision du créateur). Seul un besoin qui n'attend pas coupe au plus court. */
+const PRESSANTS: ReadonlySet<string> = new Set(['manger', 'boire', 'se_chauffer', 's_abriter', 'se_frayer', 'veiller']);
+const presse = (p: Personne): boolean => PRESSANTS.has(p.activite.genre) || aBout(p) || p.alite !== undefined;
 export function rejoindre(m: Monde, p: Personne, but: But): { ou: 'la' | 'route' | 'impossible'; p: Personne; motif?: Motif } {
   if (p.chemin.length) return { ou: 'route', p: marcher(m, p) };
   const etage = m.sim.montagne?.filons ? changerDEtage(m, p, but) : null;
@@ -853,6 +862,12 @@ export function rejoindre(m: Monde, p: Personne, but: But): { ou: 'la' | 'route'
     return { ou: 'route', p: monte ? suivreEnSelle(p, monte) : quitterCheval(m, p) };
   }
   if (arrive(g, p, but)) return { ou: 'la', p };
+  // Sa bête l'attend un peu plus loin : il va d'abord la reprendre.
+  const elle = p.mene && aReprendre(m, p);
+  if (elle && (but.x !== elle.x || but.y !== elle.y)) {
+    const r = rejoindre(m, p, elle);
+    return r.ou === 'route' ? r : { ou: 'route', p: { ...detacher(m, r.p), ...(p.activite.attele && { activite: { ...p.activite, attele: 'non' as const } }) } };
+  }
   if (m.budget <= 0) return { ou: 'route', p };
   const etat = vue(m);
   const gues = guesOuverts(m.climat);
@@ -861,16 +876,16 @@ export function rejoindre(m: Monde, p: Personne, but: But): { ou: 'la' | 'route'
   // Aussi loin que ce soit, mais seulement sur un ordre, ou pour un besoin : chacun sait rentrer manger et se chauffer chez soi.
   const loin = p.activite.ordre !== undefined || vaAuLoin(m, p) || p.activite.cle?.[0] === 'z' || (porteAuFeu(m, p) && !enRoute(m, p));
   const chercher = function* (): ParTranches<Trajet & { enjambe?: true }> {
-    const t = yield* chercherParTranches(g, p, but, passe, p.etage === undefined ? m.climat.neige : 0, { gues: gues && train !== 'roues', ...(train && { train }), ...(loin && { loin }) });
+    const t = yield* chercherParTranches(g, p, but, passe, p.etage === undefined ? m.climat.neige : 0, { gues: gues && train !== 'roues', ...(train && { train }), ...(presse(p) && { presse: true }), ...(loin && { loin }) });
     const autre = t.points ? null : dernierRecours(p, t.motif, gues);
     if (!autre) return t;
-    const e = yield* chercherParTranches(g, p, but, passe, m.climat.neige, { ...autre, ...(loin && { loin }) });
+    const e = yield* chercherParTranches(g, p, but, passe, m.climat.neige, { ...autre, ...(presse(p) && { presse: true }), ...(loin && { loin }) });
     if (!autre.enjambe) return e;
     return e.points ? { ...e, points: enjamberDroit(g, p, e.points), enjambe: true } : t;
   };
   // Les longues recherches du joueur se font par morceaux, une part par minute : l'image ne gèle pas.
   const minutes = p.cherche ?? 0;
-  const r = avecPart(`rejoindre,${p.id},${p.x},${p.y},${but.x},${but.y},${but.portee},${m.climat.neige},${gues || aBout(p)}${p.mene?.avec ?? ''}`, [g], chercher, p.id === ID_JOUEUR ? PART.toucher + minutes * PART.minute : Infinity);
+  const r = avecPart(`rejoindre,${p.id},${p.x},${p.y},${but.x},${but.y},${but.portee},${m.climat.neige},${gues || aBout(p)}${p.mene?.avec ?? ''}${presse(p) ? '!' : ''}`, [g], chercher, p.id === ID_JOUEUR ? PART.toucher + minutes * PART.minute : Infinity);
   if (!r) {
     m.budget -= PART.minute;
     return { ou: 'route', p: { ...p, cherche: minutes + 1 } };
@@ -1241,8 +1256,11 @@ function porter(m: Monde, p: Personne): Personne {
     if (voisin && placeVers(m, a.vers!, r1, ordonne) - (stockDe(m, a.vers) ? total(porte) : quantite(porte, r1)) >= 1 && !estInaccessible(m, `g:${voisin.id}`)) return { ...p, porte, chemin: [], activite: { ...a, de: voisin.id, ...(a.cle?.startsWith('g:') && { cle: `g:${voisin.id}` }) } };
     // Charger la bête ou la charrette prend un moment ; s'il y reste de la place, il y ajoute ce qui traîne à côté et va au même endroit.
     if (p.mene) {
-      const autre = s.genre === 'sol' && !s.baluchon && libre > 0.5 ? m.sim.stocks.filter((x) => x.genre === 'sol' && !x.baluchon && !x.charrette && x.id !== s.id && Math.hypot(x.x - s.x, x.y - s.y) <= 9 && !estInaccessible(m, `g:${x.id}`)).sort((x, y) => Math.hypot(x.x - s.x, x.y - s.y) - Math.hypot(y.x - s.x, y.y - s.y)).flatMap((x) => entrees(x.contenu).filter(([r, q]) => prendSorte(p, porte, r) && (stockDe(m, a.vers) && placeVers(m, a.vers!, r) - total(porte) >= 1 ? true : !!a.cle?.startsWith('g:') && reservePour(m, r, q, p) !== null) && m.sim.importances.ranger !== 0).map(([r, q]) => ({ x, r, vers: stockDe(m, a.vers) && placeVers(m, a.vers!, r) - total(porte) >= 1 ? a.vers! : reservePour(m, r, q, p)!.id })))[0] : undefined;
-      const reste = ((chargeDe(porte) - avant) / CAPACITE_PORTAGE) * (ATTELAGE.charger / 60);
+      // Une réserve qui aura encore de la place une fois posé ce qu'il porte déjà : sinon il irait d'un tas à l'autre sans rien prendre, sans fin.
+      const pourLe = (r: IdRessource, q: number): string | undefined => [stockDe(m, a.vers)?.id, a.cle?.startsWith('g:') ? reservePour(m, r, q, p)?.id : undefined].find((v) => v !== undefined && placeVers(m, v, r) - total(porte) >= 1);
+      const autre = s.genre === 'sol' && !s.baluchon && libre > 0.5 && (estVide(p.porte) || chargeDe(porte) > avant) ? m.sim.stocks.filter((x) => x.genre === 'sol' && !x.baluchon && !x.charrette && x.id !== s.id && Math.hypot(x.x - s.x, x.y - s.y) <= 9 && !estInaccessible(m, `g:${x.id}`)).sort((x, y) => Math.hypot(x.x - s.x, x.y - s.y) - Math.hypot(y.x - s.x, y.y - s.y)).flatMap((x) => entrees(x.contenu).flatMap(([r, q]) => { const vers = prendSorte(p, porte, r) && m.sim.importances.ranger !== 0 ? pourLe(r, q) : undefined; return vers === undefined ? [] : [{ x, r, vers }]; }))[0] : undefined;
+      const charges = (chargeDe(porte) - avant) / CAPACITE_PORTAGE;
+      const reste = charges * (ATTELAGE.charger / 60) + aBras(m, p, charges);
       return { ...p, porte, chemin: [], activite: autre ? { ...a, de: autre.x.id, ressource: autre.r, vers: autre.vers, reste, ...(a.cle?.startsWith('g:') && { cle: `g:${autre.x.id}` }) } : { ...a, etape: 'livrer', reste } };
     }
     return { ...p, porte, chemin: [], activite: { ...a, etape: 'livrer' } };
@@ -1273,7 +1291,7 @@ function porter(m: Monde, p: Personne): Personne {
   }
   // Décharger prend un moment ; de la porte à la réserve, on finit à bras.
   const charges = (chargeDe(p.porte) - chargeDe(porte)) / CAPACITE_PORTAGE;
-  return { ...p, porte, chemin: [], activite: p.mene ? { ...OISIF, reste: (charges * ATTELAGE.charger) / 60 + (quai ? (2 * quai.reste * Math.ceil(charges - 1e-6)) / ALLURE : 0) } : OISIF };
+  return { ...p, porte, chemin: [], activite: p.mene ? { ...OISIF, reste: (charges * ATTELAGE.charger) / 60 + (quai ? (2 * quai.reste * Math.ceil(charges - 1e-6)) / ALLURE : aBras(m, p, charges)) } : OISIF };
 }
 /** Une tournée : celui qui remplit un entrepôt, ou dont c'est le métier de ranger (`ramassage.ts`). Il va à un tas ou à une réserve, prend ce qui est demandé, complète à côté, et ne repose rien par terre en route. La livraison est celle de tout le monde (`porter`). */
 function tournee(m: Monde, p: Personne): Personne {
@@ -1315,7 +1333,7 @@ function tournee(m: Monde, p: Personne): Personne {
   // En rangeant, une autre sorte a son propre rangement : c'est là qu'il ira d'abord, et le reste suivra.
   const suite = c.suite ? { ...q, activite: { ...a, ...c.suite, ...(a.cle?.startsWith('g:') && { cle: `g:${c.suite.de}`, ...(c.suite.ressource !== a.ressource && { vers: arrivee(m, c.suite.ressource, 1, stockDe(m, c.suite.de) ?? p, p.id)?.id ?? a.vers! }) }) } } : partir(q);
   if (!p.mene) return suite;
-  return { ...suite, activite: { ...suite.activite, reste: ((chargeDe(c.porte) - chargeDe(p.porte)) / CAPACITE_PORTAGE) * (ATTELAGE.charger / 60) } };
+  return { ...suite, activite: { ...suite.activite, reste: ((chargeDe(c.porte) - chargeDe(p.porte)) / CAPACITE_PORTAGE) * (ATTELAGE.charger / 60) + aBras(m, p, (chargeDe(c.porte) - chargeDe(p.porte)) / CAPACITE_PORTAGE) } };
 }
 /** Une minute à charger. */
 const patienter = (p: Personne): Personne => { const { reste, ...a } = p.activite; return reste! > DT ? { ...p, activite: { ...a, reste: reste! - DT } } : { ...p, activite: a }; };
@@ -1585,7 +1603,8 @@ export function vivre(m: Monde, i: number): boolean {
   }
   p = tenirPorte(m, p.mene ? p : sePlacer(m, p, i));
   mettre(m.sim.personnes, i, p = patience(m, p, depuis));
-  if (p.mene) trainer(m, m.sim.personnes[i]!);
+  if (p.mene) trainer(m, m.sim.personnes[i]!, depuis);
+  if (depuis.mene?.bete && !p.mene) finirSonPas(m, depuis);
   return true;
 }
 
