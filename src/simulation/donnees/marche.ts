@@ -18,6 +18,7 @@ export const ARTISANS: Readonly<Partial<Record<IdMetier, FicheArtisan>>> = {
   meunier: { vend: ['farine'], sert: 15, atelier: { genre: 'meuble', type: 'meule_bras' } },
   brasseur: { vend: ['biere'], sert: 27, atelier: { genre: 'meuble', type: 'cuve_biere' } },
   tisserand: { vend: ['tissu'], sert: 40, atelier: { genre: 'meuble', type: 'metier_tisser' } },
+  brodeur: { vend: ['tissu'], sert: 40 },
   potier: { vend: ['poterie'], sert: 55, atelier: { genre: 'exterieur', type: 'four_potier' } },
   menuisier: { vend: ['planches'], sert: 12 },
   charpentier: { vend: ['planches'], sert: 12 },
@@ -65,7 +66,7 @@ export const GARDE_PIECES = 15;
 export const GARDE_VENTE = 12;
 
 /** Commander un meuble : jours d'attente avant qu'on s'y mette, selon le rang du joueur (paysan : à son tour ; haute noblesse : tout de suite), et jours d'ouvrage par pièce de valeur. */
-export const COMMANDE = { attente: [6, 5, 3, 2, 1, 0], valeurParJour: 14, max: 3, /** Un tabouret se fait soi-même : on ne commande rien de moins cher. */ min: 20, mains: ['menuisier', 'charpentier', 'forgeron', 'macon'] as readonly IdMetier[] } as const;
+export const COMMANDE = { attente: [6, 5, 3, 2, 1, 0], valeurParJour: 14, max: 3, /** Un tabouret se fait soi-même : on ne commande rien de moins cher. */ min: 20, mains: ['menuisier', 'charpentier', 'forgeron', 'macon', 'brodeur'] as readonly IdMetier[] } as const;
 
 /** Louer les bras d'un ouvrier du joueur : la famille demande toujours. Elle paie son salaire et un peu plus ; il est chez elle tant de jours. */
 export const BRAS = { jours: 4, prix: 1.25, rapporte: 1.5, attente: 2, ecart: 16, bourse: 60 } as const;

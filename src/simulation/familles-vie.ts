@@ -194,11 +194,11 @@ interface Moment {
 }
 /** Le geste d'un métier, devant chez soi, en attendant les ateliers. */
 const AU_METIER: Readonly<Partial<Record<IdMetier, readonly [PoseDessin, string]>>> = {
-  paysan: ['becher', 'Bêche son potager'], bucheron: ['bucheronner', 'Fend du bois'], boulanger: ['petrir', 'Pétrit la pâte'], tisserand: ['tisser', 'Tisse devant sa porte'], potier: ['petrir', 'Pétrit l’argile'],
+  paysan: ['becher', 'Bêche son potager'], bucheron: ['bucheronner', 'Fend du bois'], boulanger: ['petrir', 'Pétrit la pâte'], tisserand: ['tisser', 'Tisse devant sa porte'], brodeur: ['tisser', 'Brode devant sa porte'], potier: ['petrir', 'Pétrit l’argile'],
   menuisier: ['scier', 'Scie des planches'], charpentier: ['scier', 'Taille une poutre'], meunier: ['petrir', 'Moud du blé'], brasseur: ['gacher_torchis', 'Brasse sa bière'], macon: ['tailler_pierre', 'Taille une pierre'], forgeron: ['marteler', 'Martèle une ferrure'],
 };
 /** Ce qu'il porte sur l'épaule ou dans les bras en allant payer. */
-const CHARGES: Readonly<Partial<Record<IdMetier, Objet>>> = { paysan: 'sac', bucheron: 'fagot', boulanger: 'pains', tisserand: 'ballot', potier: 'pot', menuisier: 'planche', charpentier: 'planche', macon: 'pierre', meunier: 'sac', brasseur: 'sac', forgeron: 'sac' };
+const CHARGES: Readonly<Partial<Record<IdMetier, Objet>>> = { paysan: 'sac', bucheron: 'fagot', boulanger: 'pains', tisserand: 'ballot', brodeur: 'ballot', potier: 'pot', menuisier: 'planche', charpentier: 'planche', macon: 'pierre', meunier: 'sac', brasseur: 'sac', forgeron: 'sac' };
 const H = 60;
 const A_LA_NOCE = 'Est de ta noce';
 /** Le jour de la partie où le joueur se marie, ou s'est marié aujourd'hui. */
@@ -427,7 +427,7 @@ export function tentesDesFamilles(etat: EtatJeu): { id: string; x: number; y: nu
 // ───────────── Les gens, prêts à dessiner ─────────────
 
 const ROLES: Readonly<Partial<Record<IdMetier, readonly [homme: Role, femme: Role]>>> = {
-  paysan: ['paysan', 'paysanne'], bucheron: ['bucheron', 'paysanne'], boulanger: ['boulanger', 'boulanger'], tisserand: ['tailleur', 'tisserande'], potier: ['potier', 'potier'], menuisier: ['charpentier', 'charpentier'],
+  paysan: ['paysan', 'paysanne'], bucheron: ['bucheron', 'paysanne'], boulanger: ['boulanger', 'boulanger'], tisserand: ['tailleur', 'tisserande'], brodeur: ['tailleur', 'tisserande'], potier: ['potier', 'potier'], menuisier: ['charpentier', 'charpentier'],
   charpentier: ['charpentier', 'charpentier'], macon: ['macon', 'macon'], meunier: ['meunier', 'meunier'], brasseur: ['tavernier', 'tavernier'], forgeron: ['forgeron', 'forgeron'],
 };
 /** Leur mise suit leur maison, et non la bourse du jour : on ne change pas d'habit à chaque marché. */

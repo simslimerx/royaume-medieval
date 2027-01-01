@@ -9,8 +9,8 @@ import type { GenreTravail } from '../contrat';
  * personne ne vient se faire engager pour mourir de faim en janvier. `ecart` : jours au moins entre deux ; `ecartAvis` : avec un avis au babillard ; `refus` : jours de plus chaque fois qu'on en laisse repartir un, jusqu'à trois fois.
  */
 export const ACCUEIL = { jour: 3, vivres: 4, tard: 20, soudure: 14, ecart: 4, ecartAvis: 2, refus: 4, heures: [7, 14] as const, attente: 40, rayon: 5 };
-/** Métiers des journaliers, à tour de rôle ; habileté dans le leur, et à la terre. */
-export const METIERS_JOURNALIERS: readonly IdMetier[] = ['paysan', 'bucheron', 'paysan', 'charpentier', 'carrier', 'paysan', 'macon'];
+/** Métiers des journaliers, à tour de rôle ; habileté dans le leur, et à la terre. Les cinq derniers viennent même sans ouvrage pour eux (choix du créateur, 1er janvier) ; à la suite, pour que les premiers venus d'un pays neuf restent ceux dont on a besoin. */
+export const METIERS_JOURNALIERS: readonly IdMetier[] = ['paysan', 'bucheron', 'paysan', 'charpentier', 'carrier', 'paysan', 'macon', 'menuisier', 'vannier', 'ebeniste', 'brodeur', 'doreur'];
 export const HABILETE_JOURNALIER = { metier: 1.05, terre: 0.85 };
 export const NOMS_JOURNALIERS = ['Aubin', 'Perrin', 'Colas', 'Thibaut', 'Guillot', 'Renaud', 'Martin', 'Josse', 'Lubin', 'Raoul', 'Simon', 'Hugues', 'Evrard', 'Denis', 'Gautier', 'Mahieu', 'Robin', 'Ancel', 'Bertin', 'Lambert'] as const;
 /** Pour les métiers que le jeu nomme au féminin. */

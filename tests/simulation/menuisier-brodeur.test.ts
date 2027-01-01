@@ -7,30 +7,19 @@ import { auDebutDe, regler, unVillage } from '../../src/jeu/banc/village';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { allumer } from '../../src/jeu/interface/morceaux';
 import * as M from '../../src/modele';
+import { hacher } from '../../src/rendu/alea';
 import * as S from '../../src/simulation';
 import { METIERS_FAMILLES } from '../../src/simulation/donnees/familles';
-import { metiersUtiles } from '../../src/simulation/metiers';
 import type { Gibier } from '../../src/carte/gibier';
 import { FICHES_GIBIER } from '../../src/simulation/donnees/chasse';
-import { ouvrir } from '../../src/simulation/monde';
+import { verifierComptes } from './verifier';
 import { brancher, ok } from './joueur';
 
-/** LE MENUISIER ET LE BRODEUR : ils viennent d'eux-mêmes ; un meuble se commande au village. Écrits avant le code : chacun échoue sur la version en ligne du 1er janvier. */
+/** LE MENUISIER ET LE BRODEUR : ils viennent d'eux-mêmes ; un meuble se commande au village. Écrits avant le code. */
 brancher();
 vi.setConfig({ testTimeout: 300_000 });
 /** Le pays tel que le jeu l'ouvre, par le même chemin que l'interface. */
 const ouvert = (): EtatJeu => avecSim(allumer(regler(auDebutDe(unVillage(6), 'ordinaire'), { grenier: 900 })), { pieces: 5000 });
-/** Un chantier ouvert de ce meuble, que personne ne sait faire. */
-const enChantier = (type: string): EtatJeu => {
-  const e = allumer(paysDAteliers().e);
-  const h = e.maisons.at(-1)!;
-  for (let y = -8; y < 8; y += 0.5) for (let x = -8; x < 8; x += 0.5) {
-    const r = M.poserMeuble(e, { type, point: { x: h.x + x, y: h.y + y }, angle: 0 });
-    if (r.ok) return S.avancer({ ...r.etat, horloge: { ...r.etat.horloge, vitesse: 1 } }, 0.1);
-  }
-  throw new Error(`Pas de place pour ${type}`);
-};
-
 // Comme dans `chasse.test.ts` : le joueur devant un groupe, puis toute la sortie.
 function devant(e: EtatJeu, g: Gibier): { e: EtatJeu; id: string } {
   const la = legroupe(e, g)!;
@@ -48,16 +37,41 @@ function jusquAuBout(e: EtatJeu): EtatJeu {
   return e;
 }
 
-describe('comme journaliers', () => {
-  for (const [metier, type] of [['menuisier', 'table_ronde'], ['brodeur', 'fauteuil_brode']] as const) it(`un ${metier} se présente quand un ouvrage l’attend (${type})`, () => {
-    const e = enChantier(type);
-    expect(S.chantiers(e).find((c) => c.type === type)?.raison, 'le jeu le réclame').toMatch(new RegExp(metier));
-    expect(metiersUtiles(ouvrir(e))).toContain(metier);
+describe('la famille de brodeur (les ouvriers : `metiers.test.ts`)', () => {
+  /** La prochaine famille se présente, à ce rang d'arrivée ; `seules` : on n'en garde que tant d'installées. */
+  const prochaine = (numero: number, seules = 6): S.Famille => {
+    const e = auDebutDe(unVillage(6), 'ordinaire');
+    const f = e.simulation!.familles!;
+    let q = avecSim(e, { richesse: { ...e.simulation!.richesse!, niveau: 30, rang: 6 }, familles: { ...f, familles: familles(e).slice(0, seules), venues: numero - 1, prochaine: e.simulation!.pas } });
+    for (let h = 0; h < 48 && q.simulation!.familles!.venues < numero; h++) q = S.avancer(q, 1);
+    return familles(q).at(-1)!;
+  };
+  const graine = M.carteDe(unVillage(6))!.graine;
+  const { part, familles: assez } = METIERS_FAMILLES.find((x) => x.metier === 'brodeur')!.rare!;
+  const sien = (n: number): boolean => hacher(graine, n, 5021) < part;
+  const rang = (oui: boolean): number => { let n = 10; while (sien(n) !== oui) n++; return n; };
+  it('vient d’elle-même dans un village déjà formé, pas dans un hameau ; les autres se présentent comme avant', () => {
+    expect(prochaine(rang(true)).metier).toBe('brodeur');
+    expect(prochaine(rang(true), assez - 1).metier).not.toBe('brodeur');
+    expect(prochaine(rang(false)).metier).toBe(prochaine(rang(false), assez - 1).metier);
   });
-});
-describe('comme familles', () => {
-  for (const metier of ['menuisier', 'brodeur'] as const) it(`une famille de ${metier} peut venir, et s’appeler par une annonce`, () => {
-    expect(METIERS_FAMILLES.find((x) => x.metier === metier)?.poids ?? 0).toBeGreaterThan(0);
+  it('rarement : une demande sur seize environ, d’un pays à l’autre', () => {
+    let n = 0;
+    for (let g = 1; g <= 8000; g++) if (hacher(g, 5 + (g % 20), 5021) < part) n++;
+    expect(n / 8000).toBeGreaterThan(0.05);
+    expect(n / 8000).toBeLessThan(0.075);
+  });
+  it('par une annonce : 280 pièces, et elle vit de son métier un an sans qu’une pièce se perde', () => {
+    const e = ouvert();
+    expect(S.lireFamilles(e)!.annonces.find((x) => x.metier === 'brodeur')!.prix).toBe(280);
+    const id = familles(e)[0]!.id;
+    let q = regler(e, {}, { metier: 'brodeur' }, id);
+    for (let j = 0; j < 48; j++) { q = S.avancer(q, 24); verifierComptes(q, `jour ${j}`); }
+    const f = familles(q).find((x) => x.id === id);
+    expect(f?.metier).toBe('brodeur');
+    expect(f!.compte!.faim).toBe(0);
+    expect(S.lireAuVillage(q)!.offres.some((x) => x.famille === id && x.ressource === 'tissu')).toBe(true);
+    expect(M.deserialiser(M.serialiser(q)).ok).toBe(true);
   });
 });
 describe('commander un meuble au village, dans un pays ouvert par le jeu', () => {

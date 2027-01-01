@@ -417,7 +417,7 @@ describe('les journaliers', () => {
   it('une fois sur deux un métier utile à ce que l’on possède ; un charpentier passe encore', () => {
     const l = venus(riche(), 40);
     const [avant, utiles] = [l.filter((_, i) => i % 2 === 0), l.filter((_, i) => i % 2 === 1)];
-    expect(avant.slice(0, 7)).toEqual(METIERS_JOURNALIERS);
+    expect(avant.slice(0, METIERS_JOURNALIERS.length)).toEqual(METIERS_JOURNALIERS);
     expect(avant.filter((x) => x === 'charpentier').length).toBeGreaterThanOrEqual(2);
     expect(utiles).toEqual(expect.arrayContaining(['fondeur', 'marechal_ferrant', 'charbonnier', 'tuilier', 'chaufournier', 'charretier', 'bourrelier', 'charron', 'intendant']));
     expect(utiles.filter((x) => (METIERS_JOURNALIERS as readonly string[]).includes(x))).toEqual([]);
@@ -426,6 +426,20 @@ describe('les journaliers', () => {
   it('rien à son service : la liste d’avant, entière', () => {
     const l = venus(accueillantRiche(), 28);
     expect(new Set(l)).toEqual(new Set(METIERS_JOURNALIERS));
+  });
+  it('menuisier, vannier, ébéniste, brodeur et doreur viennent à leur tour, même sans ouvrage pour eux ; les sept d’avant restent les premiers', () => {
+    expect(METIERS_JOURNALIERS.slice(0, 7)).toEqual(['paysan', 'bucheron', 'paysan', 'charpentier', 'carrier', 'paysan', 'macon']);
+    for (const e of [accueillantRiche(), riche()]) expect(venus(e, 28)).toEqual(expect.arrayContaining(['menuisier', 'vannier', 'ebeniste', 'brodeur', 'doreur']));
+  });
+  it('celui qui est déjà en route garde son métier, et qui est engagé aussi', () => {
+    const m = monde(allume(accueillantRiche()), 10);
+    situer(m, 8 * 1440 + 600);
+    accueillir(m);
+    const lui = m.sim.personnes.at(-1)!;
+    const e = avecAubin(avecSim(accueillantRiche(), { metiersNouveaux: true, personnes: m.sim.personnes }), 'potier', { potier: 1 });
+    const q = relue(e).simulation!.personnes;
+    expect(q.find((p) => p.id === lui.id)!.vocation).toBe(lui.vocation);
+    expect(q.find((p) => p.id === AUBIN)!.vocation).toBe('potier');
   });
   it('un métier que l’on a déjà ne revient pas', () => {
     const e = avecAubin(riche(), 'fondeur', { fondeur: 1.05 });

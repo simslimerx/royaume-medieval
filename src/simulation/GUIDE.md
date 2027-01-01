@@ -238,7 +238,7 @@ Les autres ont froid quelques jours, sans mourir. L'alerte `toit` doit donc rest
 
 ## Brancher les ouvriers
 
-Au palier complet seulement. Avant les familles (étape 4), ceux qu'on engage sont des **journaliers de passage** : il en vient un quand on peut le loger et le nourrir.
+Au palier complet seulement. Avant les familles (étape 4), ceux qu'on engage sont des **journaliers de passage** : il en vient un quand on peut le loger et le nourrir. Leurs métiers viennent à tour de rôle (`METIERS_JOURNALIERS`, douze passages : menuisier, vannier, ébéniste, brodeur et doreur compris, même sans ouvrage pour eux).
 
 ### (a) Interface
 
@@ -1120,6 +1120,7 @@ Fichiers : `prets-etat.ts` (types, relecture, `detteDe`), `prets.ts` (prêteurs,
 - **Le niveau** : `avoirDe` et `richesseDe` enlèvent la dette. Emprunter ne fait jamais monter.
 - **Dettes des familles** : `compte.dette`, dans `familles-marche.ts` (`chercherUnPret`, `rendreSaDette`). Au joueur bourgeois elle demande (`village.emprunt`, `repondreEmprunt`), sinon elle va au marchand. `effacerDette` vaut un cadeau.
 - **Les trois métiers** : `metierAuVillage(m, metier)` rend la famille, ou `'toi'` si c'est un ouvrier du joueur. Le boutiquier vend sous l'identifiant `BOUTIQUE` dans les offres.
+- **Un métier rare** (`MetierDeFamille.rare`, le brodeur) : hors du tirage des autres, qui ne change donc pas ; il prend une part des demandes là où assez de familles vivent déjà. Il s'appelle aussi par une annonce.
 - **Fonder une famille** : `fonderUneFamille`. Tant que l'ouvrier attend, la famille porte `fondateur` : on ne la dessine pas, c'est lui que l'on voit. Jamais dans une partie sans famille installée.
 - **Le moulin à eau** : `versLEau(etat, type, point, angle, peut)` rend la place et l'angle qui mettent la roue dans l'eau.
 - **La ville** (A11) : `uneVille(etat, 35)` (`src/jeu/banc/village.ts`) recopie un village en trente-cinq familles. `node scripts/mesure-familles.mjs --ecran --cas=ville,ville-sans,ville-loin,ville-loin-sans [--format=ordinateur]` la mesure avec quarante ouvriers. À partir de trente personnes à l'écran (`FOULE`, `foule.ts`), qui passe sous un toit ou un arbre avance par pas de 90 ms ; et un morceau de carte n'est repeint que si quelqu'un y a bougé, ou si le bloc a été retouché juste là.
