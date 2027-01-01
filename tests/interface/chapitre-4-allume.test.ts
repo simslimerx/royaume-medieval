@@ -116,6 +116,7 @@ describe.each(parties)('une partie déjà commencée, %s', (nom, texte) => {
  * « mine et demeure, vingt jours de plus » refaite le 30 décembre : un champ de vingt mètres carrés n'occupe plus qu'une personne (`CHAMP.parBras`).
  * Les deux refaites le 31 décembre : à pied aussi, on prend le chemin s'il existe. Cette préférence éteinte, elles redonnent les anciennes empreintes.
  */
+// Empreintes `apres48h` refaites le 1er janvier : « employés, zones et propriété » (la preuve est dans `tests/simulation/ma-famille-identite.test.ts`). Aubin y a maintenant son propre outil.
 it.each(Object.keys(v043.apres48h!))('chapitre 4 éteint, c’est la version 4.043 au détail près : %s', { timeout: 120_000 }, (nom) => {
   const { version: _version, ...reste } = JSON.parse(serialiser(S.avancer(relire(v043.parties[nom]!), 48))) as Record<string, unknown>;
   expect(createHash('sha256').update(JSON.stringify(reste)).digest('hex')).toBe(v043.apres48h![nom]);

@@ -15,6 +15,11 @@ vi.mock('../../src/jeu/interface/ajouts', async (vrai) => ({ ...(await vrai<obje
  * Une partie où personne ne chasse est STRICTEMENT celle d'avant la chasse. Les empreintes de `chasse-identite.json`, une par jour, ont été calculées avec le code du commit
  * ef4982a (familles et retouches comprises), qui n'a pas une ligne de la chasse. Refaites depuis,
  * chaque fois pour une demande du créateur et une fois prouvé que rien d'autre ne change : le personnage range de lui-même ; la récolte se pose à côté du champ ; un outil ne se coupe plus en deux tas ; la santé ne tombe plus à zéro, à bout on garde le lit (première différence : la minute où elle touche `A_BOUT.plancher`) ; les gens du joueur prennent le travail avant son personnage, et un petit champ n’occupe qu’une personne ; une bête menée attend toujours hors de la cour, à l’entrée, et passe par les chemins (seules les parties où une bête est menée ou se range, seize sur trente-six, dès ce jour-là) ; tous prennent le chemin s’il existe et contournent les champs (vingt-neuf sur trente-six en tout) ; le choix d’un repas compte la marche jusqu’au feu (cette seule ligne remise comme avant, toutes les empreintes d’avant reviennent). Elles se refont seulement si une autre correction voulue change ces parties : `EMPREINTES=1 npx vitest run <ce fichier>`.
+ *
+ * REFAITES le 1er janvier pour « employés, zones et propriété » (chapitre 6, décisions du créateur). La preuve, contre la version 03a84616 : zones éteintes, et quatre champs qui ne
+ * font qu'informer ôtés (`terres`, `eveil` : son temps libre ; `outils[].ou` : où l'outil est rangé ; `marques[].arbre` : quel arbre la souche portait ; et `fabrication`, réglage remplacé),
+ * TOUTES les parties sans employé sont restées les mêmes, à l'octet, sur toute leur durée. Là où il y a un employé, la première différence est toujours une règle demandée : il ne coupe plus de
+ * bois et ne fabrique plus sans que ce soit dans sa liste, et il a son propre outil, qu'il se taille au besoin.
  */
 const FICHIER = new URL('./chasse-identite.json', import.meta.url);
 const lire = (nom: string): Record<string, string> => (JSON.parse(readFileSync(new URL(`../interface/${nom}`, import.meta.url), 'utf8')) as { parties: Record<string, string> }).parties;

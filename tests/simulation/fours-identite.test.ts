@@ -12,6 +12,11 @@ import * as S from '../../src/simulation';
  * Tant qu'on ne se sert pas de la file, les ateliers jouent EXACTEMENT la partie d'avant. Empreintes faites avec le code sans la file, ni celle des ateliers ni celle du fumoir, une par demi-journée : la version en
  * ligne 6dbbfe3, le coucher 1e2f76d, puis l'âne, les chemins, les repas et la navette (9b3b569a et 09cba7b8), avec le même `banc/ateliers.ts` qu'ici ;
  * les sauvegardes du dépôt, elles, sont suivies par `ma-famille-identite.test.ts`. `EMPREINTES=écrire` les refait : seulement depuis un code sans la file.
+ *
+ * REFAITES le 1er janvier pour « employés, zones et propriété » (chapitre 6, décisions du créateur). La preuve, contre la version 03a84616 : zones éteintes, et quatre champs qui ne
+ * font qu'informer ôtés (`terres`, `eveil` : son temps libre ; `outils[].ou` : où l'outil est rangé ; `marques[].arbre` : quel arbre la souche portait ; et `fabrication`, réglage remplacé),
+ * TOUTES les parties sans employé sont restées les mêmes, à l'octet, sur toute leur durée. Là où il y a un employé, la première différence est toujours une règle demandée : il ne coupe plus de
+ * bois et ne fabrique plus sans que ce soit dans sa liste, et il a son propre outil, qu'il se taille au besoin.
  */
 const ICI = new URL('./empreintes-ateliers.json', import.meta.url);
 const refaire = process.env['EMPREINTES'] === 'écrire';

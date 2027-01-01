@@ -16,6 +16,11 @@ vi.mock('../../src/jeu/interface/ajouts', async (vrai) => ({ ...(await vrai<obje
  * Qui n'a ni conjoint ni enfant joue EXACTEMENT la partie d'avant « Ma famille ». Les empreintes de ce fichier ont été faites avec le code du commit
  * d60cfb3, juste avant ce lot : une par jour. Refaites depuis, chaque fois pour une demande du créateur et
  * une fois prouvé que rien d'autre ne change : le personnage range de lui-même ; la récolte se pose à côté du champ ; un outil ne se coupe plus en deux tas ; la santé ne tombe plus à zéro, à bout on garde le lit (première différence : la minute où elle touche `A_BOUT.plancher`) ; les gens du joueur prennent le travail avant son personnage, et un petit champ n’occupe qu’une personne ; une bête menée attend toujours hors de la cour, à l’entrée, et passe par les chemins (seules les parties où une bête est menée ou se range, seize sur trente-six, dès ce jour-là) ; tous prennent le chemin s’il existe et contournent les champs (vingt-neuf sur trente-six en tout) ; le choix d’un repas compte la marche jusqu’au feu (cette seule ligne remise comme avant, toutes les empreintes d’avant reviennent). `EMPREINTES=écrire` les refait ; ne le faire que pour une correction voulue d'une autre partie du jeu.
+ *
+ * REFAITES le 1er janvier pour « employés, zones et propriété » (chapitre 6, décisions du créateur). La preuve, contre la version 03a84616 : zones éteintes, et quatre champs qui ne
+ * font qu'informer ôtés (`terres`, `eveil` : son temps libre ; `outils[].ou` : où l'outil est rangé ; `marques[].arbre` : quel arbre la souche portait ; et `fabrication`, réglage remplacé),
+ * TOUTES les parties sans employé sont restées les mêmes, à l'octet, sur toute leur durée. Là où il y a un employé, la première différence est toujours une règle demandée : il ne coupe plus de
+ * bois et ne fabrique plus sans que ce soit dans sa liste, et il a son propre outil, qu'il se taille au besoin.
  */
 const ICI = new URL('./empreintes-seul.json', import.meta.url);
 const refaire = process.env['EMPREINTES'] === 'écrire';
