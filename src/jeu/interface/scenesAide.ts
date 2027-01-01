@@ -1,5 +1,5 @@
 import type { ObjetScene, Vec } from '../../rendu/contrat';
-import { creerBabillard, creerCaravane, creerChamp, creerHalteMarchand, creerMaisonEnChantier, creerTasAuSol } from '../../rendu/chantiers';
+import { creerBabillard, creerCaravane, creerChamp, creerHalteMarchand, creerMaisonEnChantier, creerSouche, creerTasAuSol } from '../../rendu/chantiers';
 import { creerOutil } from '../../rendu/chantiers/outillage';
 import { creerBete, creerBrouette, creerChariot } from '../../rendu/attelage';
 import { creerBeteDuTroupeau } from '../../rendu/elevage/troupeaux';
@@ -199,6 +199,9 @@ export const SCENES: Readonly<Record<string, () => Scene>> = {
     plus: ([[-1.8, -0.7, 0.4], [-1.5, 1.2, 5.6], [0.1, -0.9, 2.6], [1.9, -0.8, 3.6], [-0.4, 1.5, 3.4], [2.3, 1.1, 2.2]] as const).map(([x, y, a], i) => creerVolaille('poule', C + x, C + y, a, { graine: i + 1, pose: { broute: i % 2 } })),
     signes: doigt(56, 32),
   }),
+  'Remplir un dépôt': () => ({ large: 6.5, exterieurs: [ext('bucher', 2, -0.7), ext('grenier_pilotis', -2, -0.9)], plus: [moi(0.1, 1, 0.5, { pose: 'marcher', phase: 0.2, objetPorte: 'fagot' })], signes: aVenir('M50 42C55 42 59 38 63 33') }),
+  'Un dépôt de transit': () => ({ large: 8, exterieurs: [ext('aire_depot', -1.4, 0), ext('bucher', 2.9, -0.7)], plus: [qui('transporteur', 1.5, 1.2, 0.5, { pose: 'marcher', phase: 0.2, objetPorte: 'fagot' })], signes: aVenir('M56 42C61 42 65 38 69 33') }),
+  'Replanter': () => ({ large: 6, plus: [...([[-1.9, -0.6], [1.1, -0.9]] as const).flatMap(([x, y], i) => a(x, y, creerSouche('chene', 0.1, 3 + i))), ...creerExterieur('chene', C - 0.9, C + 0.5, 0, { graine: 12, modele: 0, jeune: { taille: 2, couronne: 0.33 } }), ...creerExterieur('chene', C + 2.2, C + 0.3, 0, { graine: 15, modele: 0, jeune: { taille: 2, couronne: 0.33 } })], signes: '' }),
   'Un entrepôt': () => ({ large: 5, exterieurs: [ext('bucher', 0, -0.7)], signes: `${compteur(21, 44, 20)}${doigt(70, 53)}` }),
   'Écarter une alerte': () => ({ large: 12, maisons: [chaumiere(-2.4, 1.4, 5, 3.6)], signes: `<rect x="6" y="10" width="62" height="25" rx="4" class="papier-d fantome-d"/><g transform="rotate(3 62 22)"><rect x="28" y="10" width="62" height="25" rx="4" class="papier-d"/><path d="M38 15.500l6 11.500h-12z" class="alerte-d"/><path d="M50 19h32M50 26.500h20" class="ligne-d encre-d"/></g>${fleche(18, 48, 46, 48)}${doigt(62, 31)}` }),
   'Améliorer une aire de dépôt': () => ({ large: 15.5, exterieurs: [ext('aire_depot', -3.7, 1.9), ext('aire_couverte', 3.8, -2.4)], signes: `${fleche(24, 27, 44, 17)}${doigt(27, 47)}` }),
