@@ -13,7 +13,7 @@ import { NIVEAUX_RICHESSE } from '../../src/simulation/donnees/richesse';
 import { achetableAuNiveau, niveauObjet } from '../../src/simulation/richesse';
 import { metiersUtiles } from '../../src/simulation/metiers';
 import { ouvrir } from '../../src/simulation/monde';
-import { engagerA } from '../../src/jeu/banc/entrepots';
+import { engagerA, quiProduisent } from '../../src/jeu/banc/entrepots';
 import { lireAtelier } from '../../src/jeu/interface/atelier';
 import { brancher, ok, pret, refus } from './joueur';
 import { avecSim, donner, ferme, nourrir } from './ferme';
@@ -74,7 +74,7 @@ describe('la table de couture', () => {
   });
   it('sans un ordre, un tailleur à la solde coud des vêtements, laisse huit coupons, et ne touche ni aux peaux ni à la teinture', () => {
     const matieres = { tissu: 11, laine: 30, peaux: 12, teinture: 10 };
-    const e = jusqua(avec(engagerA(l.e, 'tailleur', { x: l.c.x + 2.5, y: l.c.y + 7 }), matieres), (x) => cousus(x, 'vetements') > 0);
+    const e = jusqua(avec(quiProduisent(engagerA(l.e, 'tailleur', { x: l.c.x + 2.5, y: l.c.y + 7 })), matieres), (x) => cousus(x, 'vetements') > 0);
     const apres = S.avancer(e, 48);
     expect([cousus(apres, 'vetements'), cousus(apres, 'habits_chauds'), cousus(apres, 'beaux_habits')]).toEqual([1, 0, 0]);
     // Par terre, le tissu s'abîme un peu : on compte ce qui est entré dans l'ouvrage.
