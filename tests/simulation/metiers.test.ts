@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { type IdMetier, METIERS } from '../../src/donnees/metiers';
 import type { IdRessource } from '../../src/donnees/ressources';
 import type { EtatJeu } from '../../src/jeu/contrat';
@@ -9,7 +9,7 @@ import { creerApparence, NOUVEAUX_ROLES } from '../../src/rendu/personnages';
 import { apparence } from '../../src/simulation/dessin';
 import { BETES } from '../../src/simulation/donnees/attelage';
 import { SANTE } from '../../src/simulation/donnees/besoins';
-import { METIERS_JOURNALIERS } from '../../src/simulation/donnees/embauche';
+import { METIERS_A_LEUR_TOUR, METIERS_JOURNALIERS, TOUR, TOURS } from '../../src/simulation/donnees/embauche';
 import { LECON, OUVRE } from '../../src/simulation/donnees/lecons';
 import { AIDES, CARRIERE, EFFETS } from '../../src/simulation/donnees/metiers';
 import { COLLETS, PECHE } from '../../src/simulation/donnees/peche';
@@ -87,7 +87,7 @@ describe('éteints', () => {
     expect(forceDe(monde(avecAubin(e, 'soigneur', { soigneur: 1 })), 'soigneur')).toBe(0);
   });
   it('éteints, les journaliers viennent dans l’ordre d’avant', () => {
-    expect(venus(accueillantRiche(), 9, false)).toEqual([...METIERS_JOURNALIERS, ...METIERS_JOURNALIERS].slice(0, 9));
+    expect(venus(accueillantRiche(), 9, false)).toEqual([...TOURS[TOUR.voie], ...TOURS[TOUR.voie]].slice(0, 9));
   });
   it('allumer deux fois ne change rien ; l’état se relit tel quel', () => {
     const e = allume(nouvelle(1));
@@ -417,15 +417,52 @@ describe('les journaliers', () => {
   it('une fois sur deux un métier utile à ce que l’on possède ; un charpentier passe encore', () => {
     const l = venus(riche(), 40);
     const [avant, utiles] = [l.filter((_, i) => i % 2 === 0), l.filter((_, i) => i % 2 === 1)];
-    expect(avant.slice(0, 7)).toEqual(METIERS_JOURNALIERS);
+    expect(avant.slice(0, TOURS[TOUR.voie].length)).toEqual(TOURS[TOUR.voie]);
     expect(avant.filter((x) => x === 'charpentier').length).toBeGreaterThanOrEqual(2);
     expect(utiles).toEqual(expect.arrayContaining(['fondeur', 'marechal_ferrant', 'charbonnier', 'tuilier', 'chaufournier', 'charretier', 'bourrelier', 'charron', 'intendant']));
-    expect(utiles.filter((x) => (METIERS_JOURNALIERS as readonly string[]).includes(x))).toEqual([]);
+    expect(utiles.filter((x) => (TOURS[TOUR.voie] as readonly string[]).includes(x))).toEqual([]);
     expect(l.filter((x) => GRISES.includes(x))).toEqual([]);
   });
   it('rien à son service : la liste d’avant, entière', () => {
     const l = venus(accueillantRiche(), 28);
-    expect(new Set(l)).toEqual(new Set(METIERS_JOURNALIERS));
+    expect(new Set(l)).toEqual(new Set(TOURS[TOUR.voie]));
+  });
+  describe.each(['garder', 'ouvrage', 'paysan'] as const)('les trois voies : %s', (voie) => {
+    const choisie = TOUR.voie;
+    beforeAll(() => { TOUR.voie = voie; });
+    afterAll(() => { TOUR.voie = choisie; });
+    it('les premiers d’un pays neuf restent les mêmes, puis chacun à son tour', () => {
+      expect(venus(accueillantRiche(), 9, false)).toEqual([...TOURS[voie], ...TOURS[voie]].slice(0, 9));
+      expect(TOURS[voie].slice(0, 7)).toEqual(METIERS_JOURNALIERS);
+      expect(new Set(venus(accueillantRiche(), 64))).toEqual(new Set(TOURS[voie]));
+    });
+    it('un ouvrage qui attend l’un des cinq', () => {
+      for (const [metier, type] of [['menuisier', 'table_ronde'], ['brodeur', 'fauteuil_brode'], ['vannier', 'panier'], ['ebeniste', 'commode'], ['doreur', 'baldaquin']] as const) {
+        const e = allume(accueillantRiche());
+        const d = M.carteDe(e)!.depart;
+        const r = Array.from({ length: 400 }, (_, i) => M.poserMeuble(e, { type, point: { x: d.x + 4 + (i % 20), y: d.y + 4 + Math.floor(i / 20) }, angle: 0 })).find((x) => x.ok)!;
+        const q = S.avancer(ok(r).etat, 0.1);
+        expect(metiersUtiles(monde(e)).includes(metier)).toBe(false);
+        expect(metiersUtiles(monde(q)).includes(metier), `${voie}, ${metier}`).toBe(voie === 'ouvrage');
+        expect(venus(q, 28).includes(metier)).toBe(true);
+      }
+    });
+    it('le paysan : aussi souvent qu’avant, ou non', () => {
+      // Avec le forgeron qui s'ajoute au tour.
+      const part = (l: readonly IdMetier[]): number => l.filter((x) => x === 'paysan').length / (l.length + 1);
+      if (voie === 'garder') expect(part(TOURS[voie])).toBeLessThan(part(METIERS_JOURNALIERS)); else expect(part(TOURS[voie])).toBe(part(METIERS_JOURNALIERS));
+      expect(METIERS_A_LEUR_TOUR.every((x) => TOURS[voie].includes(x as never) === (voie !== 'ouvrage'))).toBe(true);
+    });
+  });
+  it('celui qui est déjà en route garde son métier, et qui est engagé aussi', () => {
+    const m = monde(allume(accueillantRiche()), 10);
+    situer(m, 8 * 1440 + 600);
+    accueillir(m);
+    const lui = m.sim.personnes.at(-1)!;
+    const e = avecAubin(avecSim(accueillantRiche(), { metiersNouveaux: true, personnes: m.sim.personnes }), 'potier', { potier: 1 });
+    const q = relue(e).simulation!.personnes;
+    expect(q.find((p) => p.id === lui.id)!.vocation).toBe(lui.vocation);
+    expect(q.find((p) => p.id === AUBIN)!.vocation).toBe('potier');
   });
   it('un métier que l’on a déjà ne revient pas', () => {
     const e = avecAubin(riche(), 'fondeur', { fondeur: 1.05 });

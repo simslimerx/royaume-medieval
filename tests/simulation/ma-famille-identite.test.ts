@@ -21,7 +21,9 @@ const ICI = new URL('./empreintes-seul.json', import.meta.url);
 const refaire = process.env['EMPREINTES'] === 'écrire';
 const connues: Record<string, string[]> = refaire ? {} : (JSON.parse(readFileSync(ICI, 'utf8')) as Record<string, string[]>);
 beforeAll(() => M.brancherCarte(generateur, climatPour));
-const empreinte = (e: EtatJeu): string => createHash('sha256').update(M.serialiser(e)).digest('hex').slice(0, 16);
+/** La réserve de meubles, ouverte dans tous les pays depuis que l'on commande au village : vide, c'est la seule chose de plus. Elle s'ôte ici, et les empreintes d'avant tiennent. */
+const sansReserve = (t: string): string => t.replace(/,"ranges":\[\]|"ranges":\[\],/, '');
+const empreinte = (e: EtatJeu): string => createHash('sha256').update(sansReserve(M.serialiser(e))).digest('hex').slice(0, 16);
 const anciennes = (fichier: string): Record<string, string> => (JSON.parse(readFileSync(new URL(`../interface/${fichier}`, import.meta.url), 'utf8')) as { parties: Record<string, string> }).parties;
 const ouvrir = (texte: string): EtatJeu => { const r = M.deserialiser(texte); if (!r.ok) throw new Error(r.raison); return peupler(r.etat); };
 /** Un village où un ouvrier travaille pour le joueur, tant d'années plus tard. */

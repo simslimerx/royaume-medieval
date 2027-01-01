@@ -76,7 +76,9 @@ describe.each(parties)('une partie déjà commencée, %s', (nom, texte) => {
     expect(gens(b.personnes)).toEqual(gens(a.personnes));
     // Chacun garde ce qu'il sait ; le cuisinier que l'on avait nommé apprend en plus son vrai métier.
     for (const p of a.personnes) expect(b.personnes.find((q) => q.id === p.id)!.metiers, p.nom).toMatchObject(p.metiers);
-    for (const quoi of ['ranges', 'faits', 'terrainOffert'] as const) expect(b[quoi], quoi).toEqual(a[quoi]);
+    for (const quoi of ['faits', 'terrainOffert'] as const) expect(b[quoi], quoi).toEqual(a[quoi]);
+    // La réserve de meubles s'ouvre : vide, ou telle qu'elle était.
+    expect(b.ranges).toEqual(a.ranges ?? []);
     expect([b.taches, b.lettres, b.caravane, b.pieces, b.pas]).toEqual([a.taches, a.lettres, a.caravane, a.pieces, a.pas]);
     expect(b.parcelles.map((p) => [p.id, p.culture, p.phase, p.croissance, p.cases])).toEqual(a.parcelles.map((p) => [p.id, p.culture, p.phase, p.croissance, p.cases]));
     expect(b.chantiers.map((c) => [c.id, c.fait, c.apporte])).toEqual(a.chantiers.map((c) => [c.id, c.fait, c.apporte]));

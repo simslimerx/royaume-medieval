@@ -716,7 +716,7 @@ Réponse du créateur : « Oui, le sel est un bonus ». Avant, dans une partie d
 - **Pays sans eau** : pas de sable, donc pas de verre fait sur place ; il s'achète au marchand, et le jeu le dit.
 - **Une famille appelée à qui ton habit ne convient pas** ne s'installe pas : elle repart, et ses pièces te sont rendues, une seule fois.
 
-### Réponses du créateur (1er janvier)
+### Les montures des bijoux (réponses du créateur, 1er janvier)
 
 Les bijoux à pierre se font en deux temps (version A, choisie le 31 décembre) : la monture et la pierre, puis le bijou. Ses choix, copiés de la page « Montures et cercle d'or » :
 
@@ -724,3 +724,20 @@ Les bijoux à pierre se font en deux temps (version A, choisie le 31 décembre) 
 - **Le cercle d'or** : oui, un seul pour le bracelet à l'émeraude, la couronne et le diadème au diamant.
 - **Son nom** : « Cercle d'or ».
 - **Son image**, et celle du cercle d'argent : un vrai cercle ouvert, avec la place de la pierre.
+
+### Le menuisier, le brodeur et les meubles commandés (réponses du créateur, 1er janvier)
+
+- **Ouvriers, quand un ouvrage les attend** (1er janvier) : le menuisier, le brodeur, le vannier, l'ébéniste et le doreur se présentent quand un chantier a besoin d'eux, comme le tonnelier. Le tour des sept d'avant ne change pas : un paysan tous les 13 jours, un autre métier du tour tous les 38, si l'on engage chaque fois.
+  - Son premier choix, le même jour, avait été « à tour de rôle », même sans ouvrage. Le paysan ne serait alors revenu que tous les 21 jours : prévenu, il a accepté de revenir à « quand un ouvrage les attend ».
+  - Mesuré, une fois le chantier ouvert, en engageant chaque fois : le menuisier vient en 5 jours environ quand peu d'autres métiers sont utiles ; en 59 jours en moyenne, 113 au pire, dans un pays où douze le sont, car les métiers utiles passent chacun à leur tour. Un avis au babillard évite l'attente : le prochain qui passe est du métier que l'on cherche.
+  - Pour les quatre autres, l'ouvrage est celui que l'on ne sait pas faire sans métier (une table ronde, un fauteuil brodé, une commode, un baldaquin). Le vannier, lui, vient pour tout panier ou ruche de paille en chantier, car son ouvrage peut toujours se faire sans lui. Ces chantiers sont vite finis : il viendra donc rarement de lui-même, et un avis au babillard reste le moyen sûr. Une clôture tressée se pose aussitôt, sans chantier : elle n'appelle personne.
+  - Pas le pêcheur, qui n'a pas encore d'ouvrage à lui.
+- **Famille de brodeur** : elle vient d'elle-même, rarement, dans un village déjà formé ; et par une annonce (280 pièces).
+
+Choix faits en construisant, à confirmer :
+
+- « Rarement, dans un village déjà formé » : une demande sur seize environ, à partir de quatre familles installées. Les autres familles se présentent exactement comme avant.
+- La famille de brodeur vend du tissu, et reçoit des commandes de fauteuils brodés quand elle en a les moyens.
+- Commander un meuble au village marche dans toutes les parties. S'il n'y a plus de place sous le toit, on le dit avant de payer. Ce qui est payé arrive même si la dernière famille s'en va.
+- Le marchand n'apporte ni ne vend de meubles tant qu'aucun écran ne les montre.
+- Une maison copiée vient sans ses tapisseries ni ses trophées de chasse : ils ne se refont pas sur place.
