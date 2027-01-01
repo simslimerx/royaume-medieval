@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { paysDAteliers } from '../../src/jeu/banc/ateliers';
 import { avecSim } from '../../src/jeu/banc/ferme';
+import { familles } from '../../src/jeu/banc/domaine';
 import { auDebutDe, regler, unVillage } from '../../src/jeu/banc/village';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { allumer } from '../../src/jeu/interface/morceaux';
@@ -39,10 +40,36 @@ describe('comme familles', () => {
     expect(METIERS_FAMILLES.find((x) => x.metier === metier)?.poids ?? 0).toBeGreaterThan(0);
   });
 });
-it('commander un meuble au village, dans un pays ouvert par le jeu', () => {
-  const e = ouvert();
-  expect(S.lireAuVillage(e)!.meubles.length).toBeGreaterThan(20);
-  ok(S.commanderMeuble(e, 'table_bois'));
+describe('commander un meuble au village, dans un pays ouvert par le jeu', () => {
+  const pour = (e: EtatJeu, type: string): S.OffreMeuble => S.lireAuVillage(e)!.meubles.find((x) => x.type === type)!;
+  const livre = (e: EtatJeu): boolean => e.simulation!.ranges!.some((r) => r.type === 'table_bois');
+  it('le prix affiché est le prix pris, et le meuble arrive une seule fois, dans les jours dits', () => {
+    const e = ouvert();
+    const o = pour(e, 'table_bois');
+    let q = ok(S.commanderMeuble(e, 'table_bois')).etat;
+    expect(e.simulation!.pieces - q.simulation!.pieces).toBe(o.prix);
+    let j = 0;
+    for (; j < 40 && !livre(q); j++) q = S.avancer(q, 24);
+    expect(Math.abs(j - o.jours)).toBeLessThanOrEqual(1);
+    q = S.avancer(q, 48);
+    expect(q.simulation!.ranges!.filter((r) => r.type === 'table_bois').length).toBe(1);
+    expect(S.lireAuVillage(q)!.commandes).toEqual([]);
+  });
+  it('chaque refus dit sa vraie raison, et ne prend rien', () => {
+    const e = ouvert();
+    const dit = (x: EtatJeu): string => { const r = S.commanderMeuble(x, 'table_bois'); expect(pour(x, 'table_bois').raison).toBe(r.ok ? undefined : r.raison); return r.ok ? '' : r.raison; };
+    expect(dit(avecSim(e, { pieces: 1 }))).toMatch(/^Il te manque \d+ pièces\.$/);
+    const h = e.maisons.find((x) => !familles(e).some((f) => f.terre?.maisonId === x.id))!;
+    const plein = Array.from({ length: 400 }, (_, i): S.MeubleRange => ({ id: `plein-${i}`, type: 'coffre', modele: 0, graine: 1, finition: 'brut', qualite: 1, maisonId: h.id, depuis: 0 }));
+    expect(dit(avecSim(e, { ranges: e.maisons.flatMap((m) => plein.map((r) => ({ ...r, id: `${r.id}-${m.id}`, maisonId: m.id }))) }))).toMatch(/plus de place sous ton toit/);
+    expect(dit(regler(e, { grenier: 0, cote: 0 }))).toMatch(/trop gros ouvrage/);
+  });
+  it('la dernière famille s’en va : ce qui est payé est livré quand même', () => {
+    let q = ok(S.commanderMeuble(ouvert(), 'table_bois')).etat;
+    q = avecSim(q, { familles: { ...q.simulation!.familles!, prochaine: Number.MAX_SAFE_INTEGER, familles: [] } });
+    for (let j = 0; j < 3; j++) q = S.avancer(q, 24);
+    expect(livre(q)).toBe(true);
+  });
 });
 it('copier une maison ne recommence pas une tapisserie', () => {
   const p = paysDAteliers();

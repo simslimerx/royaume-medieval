@@ -28,7 +28,7 @@ import {
 import type { CauseDepart, CompteFamille, EtatVillage, FaitVillage, Famille, LivreVillage, MaisonLaissee, ZonePosee } from './familles-etat';
 import { type Jugement, type Taux, joursAvantDeMenager, jugementDe, leverImpots, lireTable, tauxLu } from './impots';
 import { poserAtelier } from './familles-maisons';
-import { type VueArgent, alertesMarche, lireArgent, tenirMarche } from './familles-marche';
+import { type VueArgent, alertesMarche, lireArgent, tenirCommandes, tenirMarche } from './familles-marche';
 import { lire } from './lecture';
 import { MINUTES_JOUR, type Monde, noter, parEtat, quantite } from './monde';
 import { NOURRITURE } from './donnees/ressources';
@@ -64,7 +64,8 @@ const alentours = (m: Pick<Monde, 'sim' | 'jour'>, f: Famille, communs: readonly
 
 /** Une fois par heure, après `tenirFamilles`. Rien tant que personne n'est installé. */
 export function tenirVillage(m: Monde): void {
-  if (!m.sim.familles!.familles.some((f) => f.etape === 'installee')) return;
+  // Plus personne : ce qui était commandé et payé arrive quand même.
+  if (!m.sim.familles!.familles.some((f) => f.etape === 'installee')) return tenirCommandes(m);
   const heure = Math.floor(m.heure);
   const jour = Math.floor(m.jour);
   const { pas } = m.sim;

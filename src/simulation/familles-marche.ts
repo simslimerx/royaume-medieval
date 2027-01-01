@@ -32,7 +32,7 @@ import { MARCHAND } from './donnees/commerce';
 import { heuresDAbri } from './meteo';
 import { MINUTES_JOUR, type Monde, nouvelId, noter, parEtat, quantite, remplacer, saisonLe } from './monde';
 import { finitionNeuve } from '../economie';
-import { maisonPourRanger, valeur as valeurMeuble } from './mobilier';
+import { maisonPourRanger, refusDeLivrer, valeur as valeurMeuble } from './mobilier';
 import { poserASol } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { type Regard, deplaire, malusDe, refusDeTenue, regardDeFamille, seVendAToi } from './tenue';
@@ -439,7 +439,8 @@ function payerLOuvrage(m: Monde, id: string, prix: number): void {
 
 // ───────────── Commander ─────────────
 
-function tenirCommandes(m: Monde): void {
+/** Ce qui est prêt arrive sous ton toit ; rien tant que personne n'a rien commandé. */
+export function tenirCommandes(m: Monde): void {
   const v = villageDe(m.sim.familles);
   if (!v.commandes?.length) return;
   const reste: Commande[] = [];
@@ -475,7 +476,8 @@ function refusCommande(m: Monde, type: string): string | null {
   if (!m.sim.ranges) return 'Tu ne peux pas encore ranger de meuble.';
   if ((villageDe(m.sim.familles).commandes ?? []).filter((c) => c.famille === x.f.id).length >= COMMANDE.max) return `Les ${x.f.nom} ont déjà trop d’ouvrage : attends qu’ils aient fini.`;
   if (disponible(m, x.f) < x.vaut) return `C’est un trop gros ouvrage pour les ${x.f.nom} en ce moment.`;
-  if (!m.etat.maisons.some((h) => estCouverte(m.etat, h))) return 'Il faut une maison couverte pour le recevoir.';
+  const place = refusDeLivrer(m, { type });
+  if (place) return place;
   if (m.sim.pieces < x.prix) return `Il te manque ${nombre(Math.ceil(x.prix - m.sim.pieces))} pièces.`;
   return null;
 }

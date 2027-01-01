@@ -5,6 +5,7 @@ import { batiDe, boiteMaison, compteurDe, contoursMonde, numeros, tailleMeuble }
 import { aire, boite, centreDeGravite, croiser, distance, estPoint, fois, moins, normaliserAngle, plus, projeter, scalaire, segmentDans, tourner, unitaire, versLocal, versMonde } from './geometrie';
 import { panDe } from './graphe';
 import { batisAutour, elargir, meublesDehorsAutour, objetsAutour, tracesAutour } from './index-spatial';
+import { D_ATELIER, TROPHEES } from '../donnees/meubles';
 import { RAISONS_MUR, type ResultatMur, conclure, copierMurs, fauteBati, fondre, numeroteur, prendre, refusee, trouverBati, laisserPasser } from './murs';
 import { type Trait, mursMonde, seCoupent, seTouchent } from './murs-monde';
 import { hallesDe } from './halles';
@@ -508,7 +509,9 @@ export function decalagesPossibles(contours: readonly (readonly Vec[])[]): Vec[]
   return [[l, 0], [0, h], [-l, 0], [0, -h], [l, h], [-l, h], [l, -h], [-l, -h]].map(([x, y]) => ({ x: x!, y: y! }));
 }
 
-/** Copie une maison (meubles compris) ou une enceinte, au décalage donné ou au premier endroit libre à côté. */
+/** Il vient d'un atelier ou de la chasse : aucun chantier ne le refait. Dans l'Atelier libre, tout se copie. */
+const neSeCopiePas = (etat: EtatJeu, type: string): boolean => !!etat.simulation?.fours && (D_ATELIER.has(type) || TROPHEES.has(type));
+/** Copie une maison (meubles compris, sauf ce qui ne se refait pas sur place) ou une enceinte, au décalage donné ou au premier endroit libre à côté. */
 export function dupliquerBati(etat: EtatJeu, maisonId: string, decalage?: Vec): ResultatMur {
   if (decalage && !estPoint(decalage)) return echec(POSITION_ILLISIBLE);
   let faute: Faute | null = null;
@@ -518,7 +521,7 @@ export function dupliquerBati(etat: EtatJeu, maisonId: string, decalage?: Vec): 
     const pris = trouverBati(etat, maisonId);
     if ('ok' in pris) return pris;
     const { avant, n } = pris;
-    const copie = copierMurs(avant, etat.meubles.filter((m) => m.maisonId === maisonId), n, { x: avant.x + d.x, y: avant.y + d.y, angle: avant.angle });
+    const copie = copierMurs(avant, etat.meubles.filter((m) => m.maisonId === maisonId && !neSeCopiePas(etat, m.type)), n, { x: avant.x + d.x, y: avant.y + d.y, angle: avant.angle });
     const r = installerBati(etat, copie.maison, n, null, copie.meubles);
     if (r.ok) return { ...r, mouvement: { pivot: ORIGINE, angle: 0, d } };
     faute ??= r;
