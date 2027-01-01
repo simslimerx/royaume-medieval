@@ -82,6 +82,20 @@ describe('une famille prend une zone peinte', () => {
     expect(offre(riche(peindre(attente, 'vendre', pre(12, 10), auPlus), 10))).toMatchObject({ chance: 0, non: expect.stringMatching(/le tiers du prix/) });
     expect(offre(peindre(attente, 'louer', pre(12, 10), 900))).toMatchObject({ chance: 0, non: 'Le loyer est trop haut pour eux.' });
   });
+  it('repeindre la même zone ne rejoue pas le sort', () => {
+    const e = peindre(attente, 'louer', pre(12, 10), 200);
+    const part = (x: EtatJeu): boolean => { const q = ok(S.accepterFamille(x, famille(x).id)).etat; return !familles(q)[0]?.terre; };
+    const reponses = new Set<string>();
+    for (let n = 1; n <= 24; n++) {
+      const un = (x: EtatJeu): EtatJeu => avecSim(x, { familles: { ...x.simulation!.familles!, familles: familles(x).map((f) => ({ ...f, numero: n })) } });
+      let encore = un(e);
+      for (let k = 0; k < 3; k++) encore = peindre(ok(S.effacerTerre(encore, zone(encore).id)).etat, 'louer', pre(12, 10), 200);
+      expect(zone(encore).id).not.toBe(zone(e).id);
+      expect(part(encore), `famille ${n}`).toBe(part(un(e)));
+      reponses.add(String(part(encore)));
+    }
+    expect(reponses.size).toBe(2);
+  });
   it('ma maison est dans la zone : ils y vivent, sans rien bâtir', () => {
     const e = ok(S.accepterFamille(peindre(attente, 'louer', autourDeLaVide, 100), famille(attente).id)).etat;
     expect(famille(e).terre).toMatchObject({ facon: 'maison', maisonId: d.vide, loyer: 100 });

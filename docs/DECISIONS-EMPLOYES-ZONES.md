@@ -149,3 +149,5 @@ Ses mots plus haut font foi. Choisi pour construire, PAS décidé mot à mot par
 - Un loyer accepté ne les fâche pas comme un impôt trop lourd, et ne prend jamais plus de 42 % de ce qu'ils gagnent.
 - Rachat : 0 % sous ce qu'ils ont payé, 90 % environ au prix conseillé ; les pièces vont dans leur bourse, leur maison, leurs meubles et leur jardin deviennent au joueur, et ils louent au loyer conseillé.
 - « Autre zone » : la famille choisit d'abord, le joueur peut lui proposer une autre de ses zones libres.
+- Le sort tient à la famille et à la sorte (louer, vendre, racheter), plus à la zone : repeindre ou proposer une autre zone ne le rejoue pas. Un rachat refusé ne se rejoue pas non plus au même prix : il faut offrir plus.
+- À LUI FAIRE DIRE (argent, trouvé par le vérificateur) : un loyer impossible chasse une locataire qui a bâti ; sa maison se rachète à moitié prix (621) et se revend (1297 conseillé, dont 185 de terre nue) : 676 pièces de gain, estime 65 puis 59. Le renvoi ordinaire donnait déjà autant, après 12 jours.

@@ -222,7 +222,8 @@ export function accepterFamille(recu: EtatJeu, id: string, voulu: Proposition = 
   });
   if (!pris.ok || !conclue) return pris;
   const { f, zone, prix } = conclue as { f: Famille; zone: ZoneADonner; prix: number };
-  if (acceptent(jugerPrix(recu, zone, f, prix).chance, f.numero, `${f.id}/${zone.id}`)) return pris;
+  // Ni repeindre la même zone, ni en proposer une autre ne rejoue le sort : seul un meilleur prix aide.
+  if (acceptent(jugerPrix(recu, zone, f, prix).chance, f.numero, `${f.id}/${zone.sorte}`)) return pris;
   return commander(recu, (m) => refuser(m, trouver(m, id)!, zone.sorte === 'louer' ? 'ce loyer est trop haut' : 'ce prix est trop haut'));
 }
 
@@ -383,9 +384,9 @@ export const racheterTerre = (recu: EtatJeu, id: string, offre: number): Resulta
     const prix = aPayer(offre, v);
     if (prix > m.sim.pieces) return { raison: `Il te manque ${nombre(Math.ceil(prix - m.sim.pieces))} pièces.` };
     if (v.attendre) return { raison: `Ils viennent de refuser : redemande dans ${v.attendre} jour${v.attendre > 1 ? 's' : ''}.` };
-    if (!acceptent(chanceDeRachat(offre, v), f.numero, `${f.id}/rachat/${f.terre!.refus ?? 0}`)) {
+    if (!acceptent(chanceDeRachat(offre, v), f.numero, `${f.id}/rachat`)) {
       changer(m, { ...f, terre: { ...f.terre!, refus: m.sim.pas } });
-      return { avis: `Les ${f.nom} refusent, et gardent leur terre. Tu pourras redemander dans ${RACHAT.redemander} jours.` };
+      return { avis: `Les ${f.nom} refusent, et gardent leur terre. Tu pourras redemander dans ${RACHAT.redemander} jours, en offrant plus.` };
     }
     const zones = zonesDuMonde(m)!;
     const masque = saZone(zones, f)?.masque ?? masqueDAvant(m.etat, f.terre!);
