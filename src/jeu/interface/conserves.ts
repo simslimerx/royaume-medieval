@@ -27,11 +27,11 @@ export const estConservoir = (etat: EtatJeu, id: string): boolean => {
   return type !== undefined && Object.hasOwn(METIER, type) && estFait(etat, id);
 };
 
-/** Celui du métier d'abord ; sinon un ouvrier, qui y vient de lui-même ; enfin le joueur. */
-function mainsPour(etat: EtatJeu, metier: IdMetier): QuiVue[] {
+/** Celui du métier d'abord ; sinon un ouvrier, qui y vient de lui-même ; enfin le joueur. `prets` : ceux qui s'y mettraient vite ; on ne promet pas les autres. */
+function mainsPour(etat: EtatJeu, metier: IdMetier, prets: readonly string[]): QuiVue[] {
   const l = ceuxQuiPeuvent(etat, [metier], false);
-  const autres = etat.simulation!.personnes.filter((p) => p.statut === 'solde' && !l.some((q) => q.id === p.id)).map((p): QuiVue => ({ id: p.id, nom: p.nom, titre: metierPour(p.vocation, p), toi: false, sait: false, metier }));
-  return [...l.filter((q) => q.sait), ...autres, ...l.filter((q) => !q.sait)];
+  const autres = etat.simulation!.personnes.filter((p) => prets.includes(p.id) && !l.some((q) => q.id === p.id)).map((p): QuiVue => ({ id: p.id, nom: p.nom, titre: metierPour(p.vocation, p), toi: false, sait: false, metier }));
+  return [...l.filter((q) => prets.includes(q.id)), ...autres, ...l.filter((q) => q.toi)];
 }
 const entier = (q: number): number => Math.floor(q + 1e-6);
 /** Combien on en pendrait, en compte rond : ce qu'il y a, jusqu'à une fournée ; une fournée s'il n'y a rien. */
@@ -69,7 +69,7 @@ export function lireConservoir(etat: EtatJeu, id: string): VueAtelier | null {
   const v = estConservoir(etat, id) ? lireConserves(etat, id) : null;
   if (!v) return null;
   const metier = METIER[v.type]!;
-  const l = mainsPour(etat, metier);
+  const l = mainsPour(etat, metier, v.mains);
   const qui = l[0] ?? null;
   const c = v.cours;
   const nomDe = (p: string | undefined): string | undefined => (p === undefined ? undefined : p === ID_JOUEUR ? 'Toi' : etat.simulation!.personnes.find((x) => x.id === p)?.nom);

@@ -1,4 +1,5 @@
 import { ID_JOUEUR } from './donnees/depart';
+import { sYMet } from './ramassage';
 import { MEUBLES } from '../donnees/meubles';
 import { MOBILIER } from '../donnees/mobilier';
 import { RESSOURCES, type IdRessource } from '../donnees/ressources';
@@ -173,7 +174,7 @@ function chercherLot(m: Monde, stockId: string, quoi?: Conserve): LotTrouve {
 }
 export const refusConserver = (m: Monde, stockId: string): string | null => ((x) => ('raison' in x ? x.raison : null))(lotPour(m, stockId));
 /** Qui le joueur a choisi, s'il s'y mettra bien ; sinon, ce sera un autre. */
-const choisiPour = (m: Monde, o: OrdreConserve): { pour?: string } => (o.pour !== undefined && m.sim.personnes.some((p) => p.id === o.pour && (p.id === ID_JOUEUR || (p.statut !== 'libre' && p.autonome))) ? { pour: o.pour } : {});
+const choisiPour = (m: Monde, o: OrdreConserve): { pour?: string } => (o.pour !== undefined && m.sim.personnes.some((p) => p.id === o.pour && (p.id === ID_JOUEUR || sYMet(m, p))) ? { pour: o.pour } : {});
 export function travailConserver(m: Monde, stockId: string) {
   const x = lotPour(m, stockId);
   const o = ordreDuMoment(m, stockId);
@@ -229,6 +230,8 @@ export interface VueConserves {
   /** Ce qui se pend en ce moment, sur ordre ou non. */
   cours: { quoi: Conserve; quantite: number; heures: number; avancement: number; ordre?: OrdreConserve; personneId?: string } | null;
   ordres: readonly (OrdreConserve & { raison?: string })[];
+  /** Les ouvriers qui s'y mettraient vite. */
+  mains: readonly string[];
   contenu: readonly { ressource: IdRessource; quantite: number }[];
   occupe: number;
   capacite: number;
@@ -254,7 +257,7 @@ export function vueConserves(m: Monde, objetId: string): VueConserves | null {
   const fait = m.sim.cuisine!.fournees?.[s.id] ?? 0;
   const cours = !('raison' in lot) && (ordre || qui || fait > 0) ? { quoi: ordre?.quoi ?? (lot.lots[0]!.ressource === 'legumes' ? 'herbes' as const : lot.lots[0]!.ressource as Conserve), quantite: lot.lots.reduce((n, l) => n + l.quantite, 0), heures: f.heures, avancement: fait / f.heures, ...(ordre && { ordre: montrer(ordre) }), ...(qui && { personneId: qui.id }) } : null;
   return {
-    objetId, stockId: s.id, type, nom: nomDe(type), x: s.x, y: s.y, offres, cours, contenu: entrees(s.contenu).map(([ressource, q]) => ({ ressource, quantite: q })), occupe: total(s.contenu), capacite,
+    objetId, stockId: s.id, type, nom: nomDe(type), x: s.x, y: s.y, offres, cours, mains: m.sim.personnes.filter((p) => sYMet(m, p)).map((p) => p.id), contenu: entrees(s.contenu).map(([ressource, q]) => ({ ressource, quantite: q })), occupe: total(s.contenu), capacite,
     ordres: ordresDe(m, s.id).filter((o) => o !== ordre).map((o) => ((x) => ({ ...montrer(o), ...('raison' in x && { raison: x.raison }) }))(chercherLot(m, s.id, o.quoi))),
   };
 }

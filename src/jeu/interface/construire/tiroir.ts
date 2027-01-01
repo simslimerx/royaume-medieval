@@ -237,7 +237,7 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
     const sections = k.sections();
     const section = sections.find((x) => x.id === k.section) ?? sections[1]!;
     const { etat } = s.partie;
-    const cle = JSON.stringify([section.id, section.cases.map((c) => { const l = c.quoi.genre === 'sorte' || 'sorte' in c.quoi ? modelesDe(s, c.quoi) : []; return [c.id, l.length || compterModeles(s, c.quoi), viseDe(etat, l)?.cle]; })]);
+    const cle = JSON.stringify([section.id, section.cases.map((c) => { const l = c.quoi.genre === 'sorte' || 'sorte' in c.quoi ? modelesDe(s, c.quoi) : []; return [c.id, l.length || compterModeles(s, c.quoi), viseDe(etat, l)?.cle, compterGardes(l.flatMap((m) => m.garde ?? []))]; })]);
     if (cle === vuCases && !force) return;
     if (montree && etagere) defils.set(montree, etagere.scrollLeft);
     vuCases = cle;

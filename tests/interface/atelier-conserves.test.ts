@@ -2,10 +2,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Peintre } from '../../src/catalogue/peintre';
 import { climatPour, generateur } from '../../src/carte';
 import { unConservoir } from '../../src/jeu/banc/ateliers';
+import { batiTout, engager } from '../../src/jeu/banc/ferme';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as A from '../../src/jeu/interface/atelier';
 import { renonce } from '../../src/jeu/interface/conserves';
-import { brancherCarte, deserialiser, serialiser } from '../../src/modele';
+import { brancherCarte, deserialiser, poserExterieur, serialiser } from '../../src/modele';
 import * as S from '../../src/simulation';
 import { verifierComptes } from '../simulation/verifier';
 import { FauxElement, faussePage } from './faux-dom';
@@ -165,5 +166,21 @@ describe('« Y renoncer » au fumoir arrête pour de bon', () => {
     const c = ok(S.commanderConserve(e, { objetId: x.id, quoi: 'poisson' }));
     const n = ok(S.oublierConserve(c, c.simulation!.cuisine!.conserves![0]!.id));
     expect(pendu(S.avancer(n, 24), x.id)).toBe(0);
+  });
+  it.each(['fumoir', 'sechoir_herbes'] as const)('%s : un transporteur range d’abord, des jours durant ; la fenêtre dit « Toi », et c’est toi qui le fais, le jour même', (type) => {
+    const x = unConservoir(type, { artisan: false });
+    // Deux dépôts, là où il y a de la place autour.
+    let [e, n] = [x.e, 0];
+    for (let d = 4; d < 16 && n < 2; d += 2) for (let a = 0; a < 8 && n < 2; a++) {
+      const r = poserExterieur(e, { type: 'aire_depot', point: { x: x.p.x + d * Math.cos((a * Math.PI) / 4), y: x.p.y + d * Math.sin((a * Math.PI) / 4) }, angle: 0 });
+      if (r.ok) [e, n] = [r.etat, n + 1];
+    }
+    expect(n).toBe(2);
+    e = engager(batiTout(e), 'transporteur', { x: x.p.x + 5, y: x.p.y + 7 });
+    const v = A.lireAtelier(e, x.id)!;
+    expect([v.qui?.nom, v.sections[0]!.choses[0]!.mains.map((q) => q.nom)]).toEqual(['Toi', ['Toi']]);
+    e = S.avancer(ok(S.commanderConserve(e, { objetId: x.id, quoi: type === 'fumoir' ? 'poisson' : 'herbes' })), 16);
+    expect(e.simulation!.cuisine!.conserves).toBeUndefined();
+    verifierComptes(e);
   });
 });
