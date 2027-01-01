@@ -70,3 +70,34 @@ export function unAtelier(type: IdAtelier, { artisan = true, garni = true } = {}
   // En pause : rien ne se mange ni ne se gâte pendant que la page s'ouvre.
   return { e: { ...e, horloge: { ...e.horloge, vitesse: 0 } }, id: x.id, p, maison: e.maisons.at(-1)!.id };
 }
+
+/** Le fumoir et le séchoir ont la même fenêtre, sans être des ateliers (`conserves.ts`) : bâtis, avec du poisson et de la viande, ou des herbes, à côté. */
+export const CONSERVOIRS = ['fumoir', 'sechoir_herbes'] as const;
+export function unConservoir(type: (typeof CONSERVOIRS)[number], { artisan = true, garni = true } = {}): { e: EtatJeu; id: string; p: P; maison: string } {
+  const f = ferme({ graine: 1 });
+  const logis = { x: f.o.x + f.l + 7, y: f.o.y + 1 };
+  const p = type === 'fumoir' ? { x: logis.x + 3, y: logis.y + 14 } : { x: logis.x + 3.6, y: logis.y + 3.6 };
+  const r = type === 'fumoir' ? M.poserExterieur(f.e, { type, point: p }) : M.poserMeuble(f.e, { type, point: p, angle: 0 });
+  if (!r.ok) throw new Error(`${type} : ${r.raison}`);
+  let e = donner(donner(batiTout(r.etat), 'pain', 400, { x: logis.x + 9, y: logis.y - 3 }), 'bois', 120, { x: logis.x + 11, y: logis.y - 3 });
+  if (!e.simulation!.fours) { const x = S.activerFours(e); if (!x.ok) throw new Error(x.raison); e = x.etat; }
+  if (garni && type === 'fumoir') e = donner(donner(e, 'poisson', 14, { x: p.x + 3, y: p.y }), 'viande', 4, { x: p.x + 3, y: p.y + 1.5 });
+  if (garni && type === 'sechoir_herbes') {
+    const c = e.simulation!.cuisine!;
+    const la = e.simulation!.stocks.reduce((n, s) => n + (s.contenu.legumes ?? 0), 0) + 12;
+    e = donner(avecSim(e, { cuisine: { ...c, garde: { ...c.garde, herbes: 9 }, vu: { ...c.vu, legumes: la } } }), 'legumes', 12, { x: logis.x + 7, y: logis.y + 3 });
+  }
+  if (artisan) e = engager(e, type === 'fumoir' ? 'saunier' : 'herboriste', { x: logis.x + 8, y: logis.y + 9 });
+  const x = [...e.exterieurs, ...e.meubles].find((q) => q.type === type)!;
+  return { e: { ...e, horloge: { ...e.horloge, vitesse: 0 } }, id: x.id, p, maison: e.maisons.at(-1)!.id };
+}
+
+/** Des meubles déjà faits qui attendent sous le toit : une tapisserie tissée, une ramure prise à la chasse, deux coffres pareils achetés. */
+export function paysEnReserve(): PaysAteliers {
+  const p = paysDAteliers();
+  const mobilier = S.activerMobilier(p.e);
+  if (!mobilier.ok) throw new Error(mobilier.raison);
+  const ranges = ['tapisserie', 'bois_cerf', 'coffre', 'coffre'].map((type, i): S.MeubleRange => ({ id: `essai-${i}`, type, modele: 0, graine: 40 + i, finition: 'brut', qualite: 1, maisonId: p.maison, depuis: 0 }));
+  const e = avecSim(mobilier.etat, { ranges, richesse: { ...mobilier.etat.simulation!.richesse!, niveau: 22 } });
+  return { ...p, e: { ...e, horloge: { ...e.horloge, vitesse: 0 } } };
+}

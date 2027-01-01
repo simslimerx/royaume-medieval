@@ -18,7 +18,7 @@ interface Serie<G> {
   /** Angle des prochaines poses, dans le monde. */
   angle?: number;
 }
-export type EnSerie = Serie<'meuble'> | Serie<'exterieur'> | Serie<'trace'>;
+export type EnSerie = (Serie<'meuble'> & { /** Déjà fait, en réserve : on ne fait que l'y prendre. */ reserve?: string; l?: number; h?: number }) | Serie<'exterieur'> | Serie<'trace'>;
 
 /** Ce que le joueur a « en main » : il reste à toucher la carte pour s'en servir. */
 export type Main =

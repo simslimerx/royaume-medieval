@@ -8,12 +8,14 @@ import { aire } from '../../../modele/geometrie';
 import { batiDe } from '../../../modele';
 import { longueurTrace } from '../../../modele/trace';
 import { COTE_DALLE, type EtatJeu } from '../../contrat';
+import { MEUBLES } from '../../../donnees/meubles';
 import { type Devis, type LigneDevis, comparer, devisDeMaison, devisDuMoment, devisObjet } from '../devis';
 import { CONSEIL_VIGNE, VIGNE, culturesActives, estCouverte, metresAPlanter, metresDeVigne, metresPourPresser, prendraLeVent } from '../lectures';
 import { mesuresSol } from '../outils/brosse';
 import type { Morceau } from '../outils/pinceau';
 import type { Choisie } from '../selection';
 import type { Session } from '../session';
+import { RIEN_A_PAYER } from './enReserve';
 import { nomCulture } from '../vivres';
 import { prixAuMetre, prixEnsemble } from './modeles';
 
@@ -93,6 +95,7 @@ export function lireLigne(s: Session): Ligne | null {
     return { nom, dit: a.resume, morceaux: a.possible || (a.morceaux?.some((m) => m.ton === 'manque')) ? (a.morceaux ?? []) : [{ texte: enBref(a.raison ?? a.resume), ton: 'manque' }] };
   }
   if (main?.genre === 'copie') return { nom: 'Copie', morceaux: s.vit ? prixCopie(s, main.de) : [{ texte: 'Gratuit ici' }] };
+  if (main?.genre === 'meuble' && main.reserve !== undefined) return { nom: MEUBLES[main.type]?.nom ?? 'Meuble', morceaux: [{ texte: RIEN_A_PAYER }] };
   if (s.placement || enSerie(main)) {
     const d = devisDuMoment(s);
     const nom = main?.genre === 'ouverture' && main.libre ? 'Passage' : d?.nom ?? (main?.genre === 'plan' ? main.plan.nom : main && 'type' in main ? ficheExterieur(main.type)?.nom : '') ?? '';

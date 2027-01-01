@@ -5,6 +5,7 @@ import { DEHORS, aFaireDuJour, typeConseille } from '../royaume/jour';
 import type { Destination } from '../royaume/outils';
 import type { Dit } from '../royaume/standard';
 import type { Session } from '../session';
+import { enReserve } from './enReserve';
 import { type Case, caseDuModele } from './sections';
 import { tracerZone } from './zones';
 
@@ -44,12 +45,22 @@ export function lireAFaire(s: Session): Presse[] {
 /** Où mène un bouton de Royaume : la section, et la case de ce qu'il conseille. */
 export function menerVers(s: Session, ou: Exclude<Destination, 'agir'>, type?: string): void {
   if (ou === 'commun') return tracerZone(s);
+  if (ou === 'reserve') return versLaReserve(s);
   const { etat } = s.partie;
   const id = type ?? (ou === 'dormir' ? (sansToit(etat) ? 'hutte_branches' : 'lit_planches') : undefined);
   const e = ou === 'batir' ? { source: 'mur' as const, id: s.materiaux.mur ?? 'bois' } : id === undefined ? null : Object.hasOwn(MEUBLES, id) ? meuble(id) : dehors(id);
   const c = e && caseDuModele(etat, e);
   if (c) s.ouvrirCase(c, `${e!.source}/${e!.id}`);
   else s.ouvrirConstruire(ou === 'batir' ? 'maison' : ou === 'abris' ? 'ranger' : ou);
+}
+/** « Voir », dans la page Réserves : la liste du meuble s'il n'y en a que d'une sorte, sinon la section du premier, où les pastilles se voient. */
+function versLaReserve(s: Session): void {
+  const { etat } = s.partie;
+  const cases = enReserve(etat).flatMap((x) => { const c = caseDuModele(etat, { source: 'meuble', id: x.type }); return c ? [{ c, x }] : []; });
+  const [un] = cases;
+  if (!un) return s.ouvrirConstruire('decorer');
+  if (cases.every(({ c }) => c.id === un.c.id)) s.ouvrirCase(un.c, `reserve/${un.x.id}`);
+  else s.ouvrirConstruire(un.c.section);
 }
 /** Aucune maison où mettre un lit : c'est une hutte qu'il faut. */
 const sansToit = (etat: EtatJeu): boolean => !etat.maisons.length;

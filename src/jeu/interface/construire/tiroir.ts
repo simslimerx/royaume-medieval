@@ -23,6 +23,7 @@ import { type Extraire, carte, vignette } from '../tiroirs/etagere';
 import { dessinerPlan } from '../tiroirs/plans';
 import { lireAFaire } from './aFaire';
 import { dessinTerrain } from './dessins';
+import { compterGardes, enMainDepuisLaReserve } from './enReserve';
 import { type Detail, type Modele, compterModeles, detailDe, modelesDe, motDe, signeDe, vignettesDe, viseDe } from './modeles';
 import { type Case, type IdSection, type Section, nomSection } from './sections';
 import { cleTenue, rendreLeClavier } from '../tenirClavier';
@@ -168,14 +169,16 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
         neTournePas();
         champ.blur();
         s.cherche = false;
-        s.placer(enMain(e));
+        s.placer(m!.garde ? enMainDepuisLaReserve(m!.garde) : enMain(e));
         o.tirer(ev, d);
         s.duTiroirAuDoigt = true;
       } }),
     });
     element.classList.add('case-k');
     element.dataset.cle = c.id;
-    element.setAttribute('aria-label', n > 1 ? `${nom}, ${n} modèles` : nom);
+    const gardes = compterGardes(l.flatMap((x) => x.garde ?? []));
+    element.setAttribute('aria-label', `${n > 1 ? `${nom}, ${n} modèles` : nom}${gardes ? `, ${gardes} en réserve` : ''}`);
+    if (gardes) element.append(h('span', 'gardes-k', `${gardes} en réserve`));
     if (n > 1) element.append(h('span', 'combien', String(n)));
     return element;
   }
@@ -234,7 +237,7 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
     const sections = k.sections();
     const section = sections.find((x) => x.id === k.section) ?? sections[1]!;
     const { etat } = s.partie;
-    const cle = JSON.stringify([section.id, section.cases.map((c) => { const l = c.quoi.genre === 'sorte' || 'sorte' in c.quoi ? modelesDe(s, c.quoi) : []; return [c.id, l.length || compterModeles(s, c.quoi), viseDe(etat, l)?.cle]; })]);
+    const cle = JSON.stringify([section.id, section.cases.map((c) => { const l = c.quoi.genre === 'sorte' || 'sorte' in c.quoi ? modelesDe(s, c.quoi) : []; return [c.id, l.length || compterModeles(s, c.quoi), viseDe(etat, l)?.cle, compterGardes(l.flatMap((m) => m.garde ?? []))]; })]);
     if (cle === vuCases && !force) return;
     if (montree && etagere) defils.set(montree, etagere.scrollLeft);
     vuCases = cle;

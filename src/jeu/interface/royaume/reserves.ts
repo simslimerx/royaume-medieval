@@ -7,6 +7,7 @@ import { icone } from '../icones';
 import { ID_JOUEUR, ordonner, promisA, tableRangement } from '../lectures';
 import { type LigneStock, type VueRoyaume, joursEnMots, parRubrique } from './donnees';
 import type { RubriqueEntrepots } from './entrepots';
+import { compterGardes, enReserve } from '../construire/enReserve';
 import type { Outils, Rubrique } from './outils';
 import { type CaseStandard, type Quantite, direQuantite, manqueDe } from './standard';
 
@@ -146,6 +147,16 @@ export function creerReserves(o: Outils, page: () => VueRoyaume | null, entrepot
         ...places.map((p) => std.ligne({ dessin: o.dessinRes(`place/${p.type}`, p.ressources[0]!), titre: p.nom, sous: `${majuscule(p.ou)}, ${nombre(p.place)} places : ${p.ressources.map((x) => RESSOURCES[x].nom.toLowerCase()).join(', ')}` })),
         ...tableRangement().map((l) => std.ligne({ dessin: o.dessinRes('table', l.ressource), titre: l.nom, sous: `${l.meubles.slice(0, 3).map((m) => `${m.nom} : ${m.garde}`).join(' · ') || 'À l’abri'} · par terre : ${l.durees.dehors.garde}` }))) : null);
   }
+  /** Les meubles déjà faits : une seule ligne, « Voir » ouvre Construire dessus. */
+  function meublesFaits(): HTMLElement | null {
+    const l = dernier && o.mener ? enReserve(dernier) : [];
+    if (!l.length) return null;
+    const noms = l.map((x) => (x.combien > 1 ? `${x.nom.toLowerCase()} (${x.combien})` : x.nom.toLowerCase()));
+    return h('section', '', h('h2', '', 'Meubles'), h('div', 'cadre-r', std.ligne({
+      dessin: o.dessinRes('meubles-faits', 'meubles'), titre: `Meubles en réserve : ${nombre(compterGardes(l))}`, sous: { court: majuscule(noms.length > 3 ? `${noms.slice(0, 2).join(', ')} et d’autres` : enListe(noms)), entier: `Déjà faits, il reste à les placer : ${enListe(noms)}.` },
+      boutons: [std.bouton({ texte: 'Voir', cle: 'meubles-faits', dit: 'Voir les meubles en réserve, dans Construire', faire: () => o.mener!('reserve') })],
+    })));
+  }
   return {
     lire(etat) {
       dernier = etat;
@@ -163,7 +174,7 @@ export function creerReserves(o: Outils, page: () => VueRoyaume | null, entrepot
       const groupes = parRubrique(v.reserves, toutes, !!v.mineraux);
       const titre = (t: string): string => (t === GROUPES.nourriture ? `À manger : ${joursEnMots(v.nourriture)}` : TITRES[t] ?? t);
       const [r, m, garder] = [rangements(lieux), mine(v), entrepots.lieux()];
-      return std.page('reserves-r', std.aFaire(aFaire(v, lieux)),
+      return std.page('reserves-r', std.aFaire(aFaire(v, lieux)), meublesFaits(),
         ...(groupes.length ? groupes.map((g) => h('section', '', h('h2', '', titre(g.titre)), std.cases('reserves', g.lignes.map((l) => uneCase(l, lieux))))) : [o.vide('Les réserves sont vides.')]),
         h('div', 'suite-r', bascule('toutes', toutes, 'Tout montrer', 'Montrer seulement ce que j’ai', () => { toutes = !toutes; o.peindre(); })),
         h('section', '', h('h2', '', 'Où et combien'), std.rangees([

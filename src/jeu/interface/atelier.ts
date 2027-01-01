@@ -4,7 +4,8 @@ import { TRANSFORMATIONS } from '../../donnees/recettes';
 import { type IdRessource, RESSOURCES } from '../../donnees/ressources';
 import { coutRessource, nombre, quantiteEnClair } from '../../economie';
 import type { EtatJeu } from '../contrat';
-import { type IdAtelier, type LigneFour, type OffreFour, type VueFour, BABILLARD, ID_JOUEUR, RECETTES_FOUR, FILE_FOUR, annulerFournee, attrait, commanderAvecDabord, commanderOuvrage, estFait, finirAvecCelleCi, inventaire, lireDabord, lireEntrepot, lireEntrepots, lireFours, menerFournee, metierPour, ouTrouver, oublierOuvrage, reglerEntrepot, reglerFournee, rendementDe, veutFabriquer } from './lectures';
+import { type IdAtelier, type LigneFour, type OffreFour, type VueFour, BABILLARD, ID_JOUEUR, RECETTES_FOUR, FILE_FOUR, annulerFournee, attrait, avancerConserve, avancerOuvrage, commanderAvecDabord, commanderConserve, commanderOuvrage, estFait, finirAvecCelleCi, inventaire, lireDabord, lireEntrepot, lireEntrepots, lireFours, menerFournee, metierPour, ouTrouver, oublierConserve, oublierOuvrage, presserConserve, reglerEntrepot, reglerFournee, rendementDe, veutFabriquer } from './lectures';
+import { CLE as CLE_CONSERVE, estConserve, lireConservoir, menerConserve, ordreDe, quoiDe } from './conserves';
 import { gesteDe } from '../../simulation/fours';
 import { seFabrique } from '../../simulation/production';
 import { heuresPour } from './temps';
@@ -24,7 +25,7 @@ export const petit = (s: string): string => s.charAt(0).toLowerCase() + s.slice(
 const VOYELLE = /^[aeiouyéèêœh]/i;
 /** « d'orfèvre », « de tisserand ». */
 export const deNu = (nom: string): string => (VOYELLE.test(nom) ? `d’${nom}` : `de ${nom}`);
-const un = (metier: IdMetier): string => `${metier === 'fileuse' ? 'une' : 'un'} ${METIERS[metier].nom}`;
+export const un = (metier: IdMetier): string => `${metier === 'fileuse' ? 'une' : 'un'} ${METIERS[metier].nom}`;
 type Resultat = { ok: true; etat: EtatJeu; avis?: string } | { ok: false; raison: string };
 
 // ───────────── Les durées ─────────────
@@ -46,7 +47,7 @@ export function dureeTotale(travail: number, attente: number): string {
   return `${j === 1 ? 'un jour' : `${j} jours`}${demis % 2 ? ' et demi' : ''}`;
 }
 /** « 3 h de travail, puis 12 h d'attente ». */
-const direDuree = (travail: number, attente: number): string => `${dureeTravail(travail)} de travail${attente ? `, puis ${dureeAttente(attente)} d’attente` : ''}`;
+export const direDuree = (travail: number, attente: number): string => attente ? `${dureeTravail(travail)} de travail, puis ${dureeAttente(attente)} d’attente` : `${dureeTotale(travail, 0)} de travail`;
 
 // ───────────── Qui ─────────────
 
@@ -67,11 +68,13 @@ export const quiFera = (etat: EtatJeu, metiers: readonly IdMetier[], oblige: boo
 // ───────────── Les choses à faire ─────────────
 
 export interface MatiereVue { ressource: IdRessource; nom: string; /** Pour une seule. */ faut: number; a: number }
+/** `dit` : comment on la compte, quand sa matière ne le dit pas (des herbes sont des légumes, dans les réserves). */
+export type Sortie = OffreFour['sort'] & { dit?: string };
 export interface ChoseVue {
   recette: string;
   nom: string;
   /** Ce que cela donne, et son image. */
-  sort: OffreFour['sort'];
+  sort: Sortie;
   matieres: readonly MatiereVue[];
   qui: QuiVue | null;
   /** Ceux que l'on peut choisir, celui qui ira d'abord ; ce qu'il en tire, et en combien de temps. Trois au plus. */
@@ -86,6 +89,8 @@ export interface ChoseVue {
   valeur: number;
   /** Ce qui empêche de commander, en court ; absent : on peut. */
   empeche?: string;
+  /** Dépliée : ce qu'il faut savoir ici, et nulle part ailleurs. */
+  dit?: string;
   /** Pour une seule : ce qui lui manque se fait ici même. */
   dabord?: DabordVu;
 }
@@ -97,7 +102,7 @@ export interface OuvrageVue {
   id: string;
   recette: string;
   nom: string;
-  sort: OffreFour['sort'];
+  sort: Sortie;
   /** Combien de tours, celui-ci compris. */
   fois: number;
   /** Où il en est : les mêmes mots pour tous les ateliers. */
@@ -120,7 +125,7 @@ export interface OuvrageVue {
   annulable: boolean;
 }
 /** Ce qui attend. `par` : qui le fera, si le joueur l'a choisi. */
-export interface SuiteVue { id: string; recette: string; nom: string; sort: OffreFour['sort']; fois: number; etat: string; /** Il lui manque quelque chose, ou quelqu'un. */ attend: boolean; par?: string; /** Un composant : pour quel ouvrage. */ afin?: string }
+export interface SuiteVue { id: string; recette: string; nom: string; sort: Sortie; fois: number; etat: string; /** Il lui manque quelque chose, ou quelqu'un. */ attend: boolean; par?: string; /** Un composant : pour quel ouvrage. */ afin?: string }
 /** Ce que l'on peut faire pour en avoir un : écrire l'avis, le retirer, ou poser d'abord un babillard. `sur` : il en faut un, rien ne se fera sans lui. */
 export interface SansVu { titre: string; sous: string; metier: IdMetier; sur: boolean; geste: 'clouer' | 'retirer' | 'poser' | null; avisId?: string }
 export interface VueAtelier {
@@ -147,6 +152,8 @@ export interface VueAtelier {
   seul: { nom: string; actif: boolean } | null;
   /** Sans interrupteur : pourquoi. */
   pasSeul: string;
+  /** On y vient toujours de soi-même : l'interrupteur est allumé, et ne s'éteint pas. */
+  toujours?: true;
 }
 
 /** Le titre de chaque atelier, au-dessus de ses lignes (choix du créateur) : toujours « À » et un verbe. Un atelier sans le sien ne se construit pas. */
@@ -154,7 +161,7 @@ export const TITRES: Readonly<Record<IdAtelier, string> & Record<string, string>
   meule_charbon: 'À cuire', meule_briques: 'À cuire', bas_fourneau: 'À fondre', four_fondeur: 'À fondre', cuve_tanneur: 'À tanner', rouet: 'À filer', egouttoir: 'À égoutter', moule_chandelles: 'À couler', meule_bras: 'À moudre', moulin_eau: 'À moudre', moulin_vent: 'À moudre',
   four_banal: 'À cuire', cuve_biere: 'À brasser', metier_tisser: 'À tisser', four_potier: 'À cuire', enclume: 'À forger', metier_tapisserie: 'À tapisser', banc_polisseur: 'À polir',
   // Ceux du chapitre 6, prêts pour leur arrivée.
-  table_couture: 'À coudre', pupitre_copiste: 'À copier', etabli_orfevre: 'À ciseler', four_verrier: 'À souffler', pressoir: 'À presser', petite_serre: 'À cultiver', grande_serre: 'À cultiver',
+  fumoir: 'À fumer', sechoir_herbes: 'À sécher', table_couture: 'À coudre', pupitre_copiste: 'À copier', etabli_orfevre: 'À ciseler', four_verrier: 'À souffler', pressoir: 'À presser', petite_serre: 'À cultiver', grande_serre: 'À cultiver',
 };
 /** L'ordre des sections, et ce qu'elles rangent. Une recette que ce jeu n'a pas encore ne gêne pas. */
 const SECTIONS: readonly (readonly [string, readonly string[]])[] = [
@@ -182,7 +189,7 @@ const matieresDe = (o: Pick<OffreFour, 'matieres' | 'combustible'>, dedans = fal
 ];
 const genre = (f: VueFour): 'ouvrager' | 'fondre' => (f.mots ? 'ouvrager' : 'fondre');
 /** « 4 coupons de tissu », « une tapisserie » : ce qui en sort. */
-export const direSortie = (s: OffreFour['sort'], n = 1): string => (s.meuble ? `${s.quantite * n} ${s.nom.toLowerCase()}` : quantiteEnClair(s.ressource, s.quantite * n));
+export const direSortie = (s: Sortie, n = 1): string => (s.dit !== undefined ? s.dit : s.meuble ? `${s.quantite * n} ${s.nom.toLowerCase()}` : quantiteEnClair(s.ressource, s.quantite * n));
 
 function choseDe(etat: EtatJeu, f: VueFour, o: OffreFour, r: Recette): ChoseVue {
   const heures = (q?: QuiVue): number => heuresPour(etat, { genre: genre(f), metier: q?.metier ?? r.metiers[0]! }, o.ouvrage, q?.id ?? '');
@@ -240,7 +247,7 @@ function ouvrageDe(etat: EtatJeu, f: VueFour, q: VueFournee): OuvrageVue {
 }
 const estPanneau = (e: EtatJeu['exterieurs'][number]): boolean => e.type === BABILLARD.type;
 /** Personne du métier : où en est l'avis qui en cherche un, et ce que l'on y peut. */
-function sansLui(etat: EtatJeu, f: VueFour, metier: IdMetier, sur: boolean): SansVu {
+export function sansLui(etat: EtatJeu, f: Pick<VueFour, 'offres'>, metier: IdMetier, sur: boolean): SansVu {
   const { nom } = METIERS[metier];
   const base = { titre: sur ? `Pas ${deNu(nom)} chez toi` : `${majuscule(un(metier))} ferait mieux`, metier, sur };
   const sim = etat.simulation!;
@@ -259,7 +266,7 @@ function sansLui(etat: EtatJeu, f: VueFour, metier: IdMetier, sur: boolean): San
   return { ...base, sous: sur ? `Cloue un avis au babillard pour ${metier === 'fileuse' ? 'la' : 'le'} faire venir` : mieuxAvec(f), geste: 'clouer' };
 }
 /** Ce que gagnerait un homme du métier : « 20 miches de pain au lieu de 16, et plus vite ». */
-function mieuxAvec(f: VueFour): string {
+function mieuxAvec(f: Pick<VueFour, 'offres'>): string {
   const o = f.offres.find((x) => x.avecLeMetier);
   return o ? `${quantiteEnClair(o.sort.ressource, o.avecLeMetier!.quantite)} au lieu de ${nombre(o.sort.quantite)}, et plus vite` : 'Il irait plus vite que toi';
 }
@@ -268,7 +275,7 @@ export const atelierVu = (etat: EtatJeu, id: string): VueFour | null => (etat.si
 /** Tout ce que montre la fenêtre ; null : ce n'est pas un atelier, ou il n'est pas encore bâti. */
 export function lireAtelier(etat: EtatJeu, id: string): VueAtelier | null {
   const f = atelierVu(etat, id);
-  if (!f) return null;
+  if (!f) return lireConservoir(etat, id);
   const l = f.offres.flatMap((o) => { const r = recetteDe(o.recette); return r && !auDessus(etat, r) ? [{ o, r }] : []; });
   // Tout ce que l'atelier saura faire un jour : le métier se dit même quand rien n'est encore à notre niveau.
   const recettes = (Object.values(RECETTES_FOUR) as Recette[]).filter((r) => r.atelier === f.type);
@@ -300,7 +307,7 @@ export function lireAtelier(etat: EtatJeu, id: string): VueAtelier | null {
 /** Combien on peut encore en demander : neuf de chaque, celui qui est en cours compris. */
 export const encorePossible = (v: Pick<VueAtelier, 'ouvrage' | 'suite'>, recette: string): number => PAR_CHOSE - (v.ouvrage?.recette === recette ? v.ouvrage.fois : 0) - v.suite.reduce((n, s) => n + (s.recette === recette ? s.fois : 0), 0);
 /** `pour` : qui le joueur a choisi ; absent, quelqu'un du métier. */
-export const commander = (etat: EtatJeu, objetId: string, recette: string, n: number, pour?: string): Resultat => commanderOuvrage(etat, { objetId, recette, combien: n, ...(pour !== undefined && { pour }) });
+export const commander = (etat: EtatJeu, objetId: string, recette: string, n: number, pour?: string): Resultat => estConserve(recette) ? commanderConserve(etat, { objetId, quoi: quoiDe(recette), combien: n, ...(pour !== undefined && { pour }) }) : commanderOuvrage(etat, { objetId, recette, combien: n, ...(pour !== undefined && { pour }) });
 /** Ce que l'on répond, une fois commandé : où en est l'atelier après cet ordre. */
 export function direCommande(avant: VueAtelier, apres: VueAtelier, c: ChoseVue, n: number, pour?: string): string {
   if (!c.qui) return `C’est noté : ${c.par} s’y mettra en arrivant.`;
@@ -310,9 +317,12 @@ export function direCommande(avant: VueAtelier, apres: VueAtelier, c: ChoseVue, 
   const lui = c.mains.find((q) => q.id === pour) ?? c.qui;
   return `${lui.toi ? 'Tu t’y mets' : `${lui.nom} s’y met`}${n > 1 ? `, ${n} fois` : ''}.`;
 }
-export const renoncer = (etat: EtatJeu, id: string): Resultat => annulerFournee(etat, id);
-export const presser = (etat: EtatJeu, o: Pick<OuvrageVue, 'id' | 'presse'>): Resultat => reglerFournee(etat, o.id, { priorite: o.presse ? 2 : 3 });
-export const oublier = (etat: EtatJeu, x: Pick<SuiteVue, 'id'>): Resultat => oublierOuvrage(etat, x.id);
+/** Au fumoir et au séchoir, l'ouvrage en cours est un ordre (`conserves.ts`). */
+export const renoncer = (etat: EtatJeu, id: string): Resultat => { const c = ordreDe(id); return c ? oublierConserve(etat, c.ordre) : annulerFournee(etat, id); };
+export const mener = (etat: EtatJeu, id: string): Resultat => { const c = ordreDe(id); return c ? menerConserve(etat, c.objetId) : menerFournee(etat, id); };
+export const presser = (etat: EtatJeu, o: Pick<OuvrageVue, 'id' | 'presse'>): Resultat => { const c = ordreDe(o.id); return c ? presserConserve(etat, c.ordre, !o.presse) : reglerFournee(etat, o.id, { priorite: o.presse ? 2 : 3 }); };
+export const oublier = (etat: EtatJeu, x: Pick<SuiteVue, 'id' | 'recette'>): Resultat => (estConserve(x.recette) ? oublierConserve(etat, x.id) : oublierOuvrage(etat, x.id));
+export const plusTot = (etat: EtatJeu, x: Pick<SuiteVue, 'id' | 'recette'>): Resultat => (estConserve(x.recette) ? avancerConserve(etat, x.id) : avancerOuvrage(etat, x.id));
 export const derniere = (etat: EtatJeu, o: Pick<OuvrageVue, 'id'>): Resultat => finirAvecCelleCi(etat, o.id);
 /** D'où vient une matière, en une phrase : « Tissu : tisse de la laine sur un métier à tisser. » */
 export function dOuVient(etat: EtatJeu, r: IdRessource): string {
@@ -339,7 +349,9 @@ export interface VueGarde {
 }
 /** Null : cela ne se garde pas (un meuble tout fait, ce qui ne se fait que sur ordre). */
 export function lireGarde(etat: EtatJeu, v: Pick<VueAtelier, 'objetId' | 'ou' | 'seul'>, c: ChoseVue): VueGarde | null {
-  const r = recetteDe(c.recette);
+  // Au fumoir, le poisson se garde ; la viande y est seulement pendue, et les herbes se comptent parmi les légumes : sur ordre.
+  const fume = estConserve(c.recette);
+  const r: Pick<Recette, 'metiers' | 'metierObligatoire' | 'surOrdre' | 'meuble'> | undefined = fume ? (c.recette === `${CLE_CONSERVE}poisson` ? { metiers: ['saunier'] } : undefined) : recetteDe(c.recette);
   const sim = etat.simulation;
   if (!r || !sim || r.surOrdre || r.meuble) return null;
   const { ressource } = c.sort;
@@ -360,7 +372,7 @@ export function lireGarde(etat: EtatJeu, v: Pick<VueAtelier, 'objetId' | 'ou' | 
     if (ligne?.phrase && !ligne.attente && !ligne.enRoute && !ligne.tenue) phrase = ligne.phrase;
     break;
   }
-  const bras = sim.personnes.filter((p) => ((p.autonome && veutFabriquer(etat, p.id)) || p.consignes.some((q) => q.travaux.includes(gesteDe(r)))) && (connait(p, r.metiers) || (p.id === ID_JOUEUR && !r.metierObligatoire)));
+  const bras = sim.personnes.filter((p) => ((p.autonome && veutFabriquer(etat, p.id)) || p.consignes.some((q) => q.travaux.includes(fume ? 'conserver' : gesteDe(r as Recette)))) && (fume || connait(p, r.metiers) || (p.id === ID_JOUEUR && !r.metierObligatoire)));
   const empeche = v.seul && !v.seul.actif ? `Rien ne s’en fera tant ${VOYELLE.test(v.seul.nom) ? 'qu’' : 'que '}${v.seul.nom} attend tes ordres`
     : !bras.length ? (!c.qui ? `Il faudra ${un(r.metiers[0]!)}` : c.qui.toi ? 'Pour t’y mettre de toi-même, allume « Fabriquer ce qui manque » dans « Ce que je fais »' : `Ce travail n’est pas dans la liste ${deNu(c.qui.nom)} : ajoute-le dans Gens`) : phrase?.replace(/\.$/, '');
   return { ressource, la: Math.floor((inventaire(etat)[ressource] ?? 0) + PETIT), garder: lieux.reduce((n, l) => n + garde(l.id), 0), lieux: regles.length, ici, pas: Math.max(1, Math.round(c.sort.quantite)), ...(empeche && { empeche }) };

@@ -37,6 +37,21 @@ export interface Commande {
   /** Décidé par le cuisinier lui-même. */
   auto?: true;
 }
+/** Ce que l'on pend au fumoir ou au séchoir. */
+export type Conserve = 'poisson' | 'viande' | 'herbes';
+export const CONSERVES: readonly Conserve[] = ['poisson', 'viande', 'herbes'];
+/** Une ligne de la file d'un fumoir ou d'un séchoir : ce que le joueur y a commandé, et combien de fois encore. */
+export interface OrdreConserve {
+  id: string;
+  /** Le stock du fumoir ou du séchoir. */
+  stockId: string;
+  quoi: Conserve;
+  combien: number;
+  /** Qui le fera, si le joueur l'a choisi. */
+  pour?: string;
+  /** Avant ses autres travaux. */
+  presse?: true;
+}
 export interface Cuisine {
   /** Pas auquel le réglage a été allumé. */
   depuis: number;
@@ -57,6 +72,8 @@ export interface Cuisine {
   impose?: IdRecette;
   /** Heures déjà faites à fumer ou à sécher, par stock du fumoir ou du séchoir. */
   fournees?: Readonly<Record<string, number>>;
+  /** Ce que le joueur a commandé au fumoir et au séchoir, dans l'ordre. Absent : rien, et tout se passe comme avant. */
+  conserves?: readonly OrdreConserve[];
   /** Meubles et objets que le joueur déclare communs. Sans effet avant les familles (chapitre 4). */
   communs?: readonly string[];
   /** Mètres carrés déjà arrosés, par champ, tant que l'arrosage n'est pas fini. */
@@ -89,6 +106,6 @@ export function lireCuisine(v: unknown): Cuisine | null {
     cuisiniers: table(v['cuisiniers']),
     arrosages: table(v['arrosages']),
     ...(typeof v['derniere'] === 'string' && Object.hasOwn(TOUTES_CULTURES, v['derniere']) && { derniere: v['derniere'] as IdCulture }), ...(estRecette(v['impose']) && { impose: v['impose'] }),
-    ...(estObjet(v['fournees']) && { fournees: table(v['fournees']) }), ...(Array.isArray(v['communs']) && { communs: v['communs'].filter(texte) }),
+    ...(estObjet(v['fournees']) && { fournees: table(v['fournees']) }), ...((l) => l.length && { conserves: l })(uniques(liste(v['conserves']).flatMap((b): OrdreConserve[] => { const [id, stockId, quoi, pour, n] = [b['id'], b['stockId'], b['quoi'] as Conserve, b['pour'], Math.floor(nombre(b['combien']))]; return texte(id) && texte(stockId) && CONSERVES.includes(quoi) && n > 0 ? [{ id, stockId, quoi, combien: Math.min(9, n), ...(texte(pour) && { pour }), ...(b['presse'] === true && { presse: true as const }) }] : []; }))), ...(Array.isArray(v['communs']) && { communs: v['communs'].filter(texte) }),
   };
 }

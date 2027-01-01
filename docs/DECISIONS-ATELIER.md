@@ -11,7 +11,20 @@ Les décisions du 30 décembre (une seule fenêtre, des lignes, la file, les deu
 
 Tous les ateliers ont la même fenêtre, bloc par bloc : le gabarit est décrit dans `src/jeu/interface/royaume/GUIDE.md`, et `tests/interface/atelier-gabarit.test.ts` ouvre chacun d'eux pour le vérifier.
 
+## Placer un meuble déjà fait (31 décembre)
+
+Un meuble tissé, pris à la chasse, acheté ou fait à un atelier attend « en réserve », sous le toit. Les choix du créateur :
+
+1. **Où le trouver** : une pastille « 2 en réserve » sur la case du meuble, dans Construire. Pas de section à part.
+2. **Royaume, Réserves** : une seule ligne, « Meubles en réserve : 3 », avec « Voir ».
+3. **À la place du prix** : « Rien à payer ».
+
+Un meuble gris, que l'on ne sait pas faire depuis Construire (tapisserie, trophées), redevient choisissable dès qu'il y en a un en réserve. Annulé ou enlevé, il retourne en réserve : il n'est jamais démoli (`Fait.sorti`, `src/simulation`).
+
+## Le fumoir et le séchoir
+
+« La même fenêtre » que les autres ateliers : « À fumer », « À sécher », « Commander », la file, « Toujours en garder ». Leur règle ne change pas : on prend ce qu'il y a à moins de 40 mètres, le résultat reste sur place, et la fenêtre le dit dans la ligne dépliée. Le code : `src/jeu/interface/conserves.ts` traduit, `src/simulation/conserves.ts` tient la file.
+
 ## Reste à faire
 
-- Un meuble fait à un atelier (lot 5) attend « En réserve », sous le toit. Aucun écran ne permet encore de l'en sortir pour le placer : la règle existe (`ressortirMeuble`), pas son bouton. À dessiner et à faire choisir avant de mettre en ligne la première recette de meuble d'atelier.
 - Dans Construire, ce qui se fait à un atelier se lit dans la liste de sa case : « Se fait à l'atelier », sans prix, bouton gris.

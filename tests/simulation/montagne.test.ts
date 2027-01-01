@@ -239,6 +239,21 @@ describe('habiter la roche', () => {
     const angle = Math.abs(case_(2).x - case_(1).x) > 0 ? Math.PI / 2 : 0;
     e = ok(S.meublerDemeure(e, { type: 'paillasse', point: { x: case_(4, 1).x + 0.5 - (case_(2).x - case_(1).x) * 0.5, y: case_(4, 1).y + 0.5 - (case_(2).y - case_(1).y) * 0.5 }, angle })).etat;
     refus(S.meublerDemeure(e, { type: 'paillasse', point: e.meubles[0]!, angle }) as S.ResultatTache);
+    // Un meuble déjà fait sort de la réserve jusque dans la roche, sans une bûche, et y retourne si on l'enlève.
+    {
+      const point = { x: case_(1, 2).x + 0.5, y: case_(1, 2).y + 0.5 };
+      const r = { id: 'range-1', type: 'tabouret', modele: 0, graine: 9, finition: 'brut' as const, qualite: 0.7, maisonId: '', depuis: 0 };
+      const avec = { ...e, simulation: { ...e.simulation!, ranges: [r] } };
+      refus(S.meublerDemeure(avec, { type: 'tabouret', point, reserve: 'autre' }) as S.ResultatTache);
+      let q = ok(S.meublerDemeure(avec, { type: 'tabouret', point, reserve: 'range-1' })).etat;
+      refus(S.meublerDemeure(q, { type: 'tabouret', point, reserve: 'range-1' }) as S.ResultatTache);
+      q = jusqua(q, (x) => S.estFait(x, 'range-1'), 5);
+      expect([S.faitDe(q, 'range-1')?.qualite, q.simulation!.ranges]).toEqual([0.7, []]);
+      expect(relue(q).simulation).toEqual(q.simulation);
+      q = S.avancer(ok(M.supprimerMeuble(q, 'range-1')).etat, 12);
+      expect([...q.simulation!.ranges!, ...q.simulation!.faits!].filter((x) => x.id === 'range-1')).toHaveLength(1);
+      expect(S.aPlacer(q).map((x) => [x.id, x.qualite])).toEqual([['range-1', 0.7]]);
+    }
     refus(S.meublerDemeure(e, { type: 'foyer', point: { x: case_(6).x, y: case_(6).y } }) as S.ResultatTache);
     e = ok(S.meublerDemeure(e, { type: 'foyer', point: { x: case_(1, 2).x + 0.5, y: case_(1, 2).y + 0.5 } })).etat;
     e = jusqua(riche(e, { pierre: 60, argile: 20 }), (x) => x.meubles.every((f) => S.estFait(x, f.id)), 10);

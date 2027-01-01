@@ -1,3 +1,5 @@
+import { ID_JOUEUR } from './donnees/depart';
+import { sYMet } from './ramassage';
 import { MEUBLES } from '../donnees/meubles';
 import { MOBILIER } from '../donnees/mobilier';
 import { RESSOURCES, type IdRessource } from '../donnees/ressources';
@@ -19,6 +21,7 @@ import { gardeAuSel } from './metiers';
 import { placeOuverte } from './entrepots';
 import { nomDuBatiment } from './noms-lieux';
 import { plusAuSel } from './roles';
+import type { Conserve, OrdreConserve } from './cuisine-etat';
 import { type Monde, changer, entrees, estVide, memoire, noter, quantite, remplacer, retirer, total, version } from './monde';
 import { accepte, capaciteDe, casesDe, conteneursDe, deposer, prendre } from './stocks';
 
@@ -67,6 +70,9 @@ export function perteDe(m: Monde, s: Stock, r: IdRessource): number {
 }
 /** Une fois par jour, à la place de `gater` : ce qui est mal rangé se perd plus vite. */
 export function conserver(m: Monde): void {
+  // Un fumoir démoli emporte ce qu'on y avait commandé.
+  const l = m.sim.cuisine?.conserves;
+  if (l?.some((o) => !m.sim.stocks.some((s) => s.id === o.stockId))) ecrireConserves(m, l.filter((o) => m.sim.stocks.some((s) => s.id === o.stockId)));
   compterGarde(m);
   const communes: Record<Commune, number> = { ble: 0, legumes: 0 };
   // Les parts se lisent avant de rien ôter : l'ordre des tas ne change pas le résultat.
@@ -125,7 +131,18 @@ interface Lot { ressource: IdRessource; de: string; quantite: number }
 /** Ce qu'on y mettrait maintenant ; ou pourquoi rien, en une phrase. */
 type LotTrouve = { s: Stock; f: (typeof FOURNEES)[string]; lots: Lot[]; bois: Stock | undefined } | { raison: string };
 const lotsVus = memoire<Map<string, LotTrouve>>();
+/** Ce que chaque sorte prend. */
+const PRENDRE: Readonly<Record<Conserve, IdRessource>> = { poisson: 'poisson', viande: 'viande', herbes: 'legumes' };
+export const ordresDe = (m: Pick<Monde, 'sim'>, stockId: string): readonly OrdreConserve[] => (m.sim.cuisine?.conserves ?? AUCUN).filter((o) => o.stockId === stockId);
+const AUCUN: readonly OrdreConserve[] = [];
+/** L'ordre du joueur qui se fait maintenant ici : le premier dont on a de quoi. Les autres attendent sans rien bloquer. */
+export function ordreDuMoment(m: Monde, stockId: string): OrdreConserve | undefined {
+  return m.sim.cuisine?.conserves && ordresDe(m, stockId).find((o) => !('raison' in chercherLot(m, stockId, o.quoi)));
+}
 function lotPour(m: Monde, stockId: string): LotTrouve {
+  // Le joueur a commandé : c'est cela que l'on pend, et rien d'autre avec.
+  const o = ordreDuMoment(m, stockId);
+  if (o) return chercherLot(m, stockId, o.quoi);
   // Les herbes se comptent aussi dans les bras des gens.
   if (FOURNEES[conteneursDe(m.etat).get(stockId)?.type ?? '']?.quoi === 'herbes') return chercherLot(m, stockId);
   const par = lotsVus([m.sim.stocks, version(m.sim.stocks), conteneursDe(m.etat), m.sim.cuisine], () => new Map());
@@ -133,7 +150,7 @@ function lotPour(m: Monde, stockId: string): LotTrouve {
   if (!r) par.set(stockId, (r = chercherLot(m, stockId)));
   return r;
 }
-function chercherLot(m: Monde, stockId: string): LotTrouve {
+function chercherLot(m: Monde, stockId: string, quoi?: Conserve): LotTrouve {
   const s = m.sim.stocks.find((x) => x.id === stockId);
   const f = s && FOURNEES[typeDe(m, s) ?? ''];
   if (!m.sim.cuisine || !s || !f) return { raison: 'On ne peut ni fumer ni sécher ici.' };
@@ -143,7 +160,7 @@ function chercherLot(m: Monde, stockId: string): LotTrouve {
   let reste = Math.min(place, f.parFournee);
   if (f.quoi === 'herbes') reste = Math.min(reste, herbesDe(m) - m.sim.stocks.filter((x) => herbesPendues(m, x)).reduce((n, x) => n + quantite(x.contenu, 'legumes'), 0));
   const lots: Lot[] = [];
-  for (const r of f.quoi === 'frais' ? (['poisson', 'viande'] as const) : (['legumes'] as const)) for (const x of pres) {
+  for (const r of quoi ? [PRENDRE[quoi]] : f.quoi === 'frais' ? (['poisson', 'viande'] as const) : (['legumes'] as const)) for (const x of pres) {
     // Ce qui est déjà au sel, à la fumée ou pendu y reste.
     if (SALE[typeDe(m, x) ?? '']?.[r]) continue;
     const q = Math.min(reste, quantite(x.contenu, r));
@@ -151,14 +168,17 @@ function chercherLot(m: Monde, stockId: string): LotTrouve {
     lots.push({ ressource: r, de: x.id, quantite: q });
     reste -= q;
   }
-  if (lots.reduce((n, l) => n + l.quantite, 0) < FOURNEE.min) return { raison: f.quoi === 'frais' ? 'Il n’y a ni viande ni poisson frais à fumer près d’ici.' : 'Il n’y a pas d’herbes à sécher près d’ici : sèmes-en d’abord.' };
+  if (lots.reduce((n, l) => n + l.quantite, 0) < FOURNEE.min) return { raison: quoi === 'poisson' ? 'Il n’y a pas de poisson frais à fumer près d’ici.' : quoi === 'viande' ? 'Il n’y a pas de viande à fumer près d’ici.' : f.quoi === 'frais' ? 'Il n’y a ni viande ni poisson frais à fumer près d’ici.' : 'Il n’y a pas d’herbes à sécher près d’ici : sèmes-en d’abord.' };
   const bois = f.bois ? pres.find((x) => quantite(x.contenu, 'bois') >= f.bois) : undefined;
   return f.bois && !bois ? { raison: 'Il faut une bûche pour la fumée : ramasse du bois.' } : { s, f, lots, bois };
 }
 export const refusConserver = (m: Monde, stockId: string): string | null => ((x) => ('raison' in x ? x.raison : null))(lotPour(m, stockId));
+/** Qui le joueur a choisi, s'il s'y mettra bien ; sinon, ce sera un autre. */
+const choisiPour = (m: Monde, o: OrdreConserve): { pour?: string } => (o.pour !== undefined && m.sim.personnes.some((p) => p.id === o.pour && (p.id === ID_JOUEUR || sYMet(m, p))) ? { pour: o.pour } : {});
 export function travailConserver(m: Monde, stockId: string) {
   const x = lotPour(m, stockId);
-  return 'raison' in x ? null : { cle: `x:${stockId}`, genre: 'conserver' as const, priorite: 2 as const, x: x.s.x, y: x.s.y, portee: (conteneursDe(m.etat).get(x.s.id)?.rayon ?? 0.3) + 0.95, heures: x.f.heures, fait: m.sim.cuisine?.fournees?.[stockId] ?? 0, ensemble: 1 };
+  const o = ordreDuMoment(m, stockId);
+  return 'raison' in x ? null : { cle: `x:${stockId}`, genre: 'conserver' as const, priorite: o?.presse ? (3 as const) : (2 as const), ...(o && choisiPour(m, o)), x: x.s.x, y: x.s.y, portee: (conteneursDe(m.etat).get(x.s.id)?.rayon ?? 0.3) + 0.95, heures: x.f.heures, fait: m.sim.cuisine?.fournees?.[stockId] ?? 0, ensemble: 1 };
 }
 /** Les fumoirs et séchoirs qui ont de quoi faire. */
 export const fournees = (m: Monde): string[] => fumoirs([m.sim.stocks, version(m.sim.stocks), conteneursDe(m.etat)], () => m.sim.stocks.filter((s) => s.genre === 'reserve' && FOURNEES[typeDe(m, s) ?? ''])).filter((s) => !refusConserver(m, s.id)).map((s) => s.id);
@@ -166,6 +186,7 @@ const fumoirs = memoire<readonly Stock[]>();
 /** Des heures de plus. Rend vrai quand la fournée est faite, ou qu'il n'y a plus rien à y mettre. */
 export function avancerFournee(m: Monde, stockId: string, heures: number): boolean {
   const x = lotPour(m, stockId);
+  const ordre = ordreDuMoment(m, stockId);
   const c = m.sim.cuisine!;
   const { [stockId]: deja = 0, ...autres } = c.fournees ?? {};
   if (!('raison' in x) && deja + heures < x.f.heures) {
@@ -174,6 +195,7 @@ export function avancerFournee(m: Monde, stockId: string, heures: number): boole
   }
   m.sim.cuisine = { ...c, fournees: autres };
   if ('raison' in x) return true;
+  if (ordre) ecrireConserves(m, c.conserves!.flatMap((o) => (o !== ordre ? [o] : o.combien > 1 ? [{ ...o, combien: o.combien - 1 }] : [])));
   for (const l of x.lots) {
     prendre(m, m.sim.stocks.find((s) => s.id === l.de)!, l.ressource, l.quantite);
     const devient: IdRessource = l.ressource === 'poisson' ? 'poisson_fume' : l.ressource;
@@ -189,6 +211,55 @@ export function avancerFournee(m: Monde, stockId: string, heures: number): boole
     noter(m, 'brule', 'bois', x.f.bois);
   }
   return true;
+}
+/** La file du joueur ; vide, elle n'existe plus. */
+export function ecrireConserves(m: Monde, l: readonly OrdreConserve[]): void {
+  const { conserves: _avant, ...c } = m.sim.cuisine!;
+  m.sim.cuisine = l.length ? { ...c, conserves: l } : c;
+}
+export interface OffreConserve { quoi: Conserve; ressource: IdRessource; /** Ce que l'on y prendrait maintenant, et au plus ; `autour` : tout ce qu'il y en a à portée. */ la: number; auPlus: number; autour: number; bois: number; boisAutour: number; heures: number; /** Pourquoi pas maintenant. */ raison?: string }
+/** La fenêtre d'un fumoir ou d'un séchoir : ce que l'on peut y pendre, ce qui se fait, ce qui attend, et ce qu'il garde. Null : ce n'en est pas un. */
+export interface VueConserves {
+  objetId: string;
+  stockId: string;
+  type: string;
+  nom: string;
+  x: number;
+  y: number;
+  offres: readonly OffreConserve[];
+  /** Ce qui se pend en ce moment, sur ordre ou non. */
+  cours: { quoi: Conserve; quantite: number; heures: number; avancement: number; ordre?: OrdreConserve; personneId?: string } | null;
+  ordres: readonly (OrdreConserve & { raison?: string })[];
+  /** Les ouvriers qui s'y mettraient vite. */
+  mains: readonly string[];
+  contenu: readonly { ressource: IdRessource; quantite: number }[];
+  occupe: number;
+  capacite: number;
+}
+export function vueConserves(m: Monde, objetId: string): VueConserves | null {
+  const s = m.sim.stocks.find((x) => x.objetId === objetId && x.genre !== 'foyer');
+  const type = s && typeDe(m, s);
+  const f = m.sim.cuisine && type ? FOURNEES[type] : undefined;
+  if (!s || !f || !type) return null;
+  const capacite = capaciteDe(type)!.quantite;
+  const pres = m.sim.stocks.filter((x) => x.genre !== 'foyer' && x.id !== s.id && Math.hypot(x.x - s.x, x.y - s.y) <= FOURNEE.rayon);
+  const herbesAutour = f.quoi === 'herbes' ? Math.max(0, herbesDe(m) - m.sim.stocks.filter((x) => herbesPendues(m, x)).reduce((n, x) => n + quantite(x.contenu, 'legumes'), 0)) : 0;
+  const offres = (f.quoi === 'frais' ? (['poisson', 'viande'] as const) : (['herbes'] as const)).map((quoi): OffreConserve => {
+    const x = chercherLot(m, s.id, quoi);
+    return { quoi, ressource: PRENDRE[quoi], la: 'raison' in x ? 0 : x.lots.reduce((n, l) => n + l.quantite, 0), auPlus: f.parFournee, bois: f.bois, autour: quoi === 'herbes' ? herbesAutour : pres.filter((y) => !SALE[typeDe(m, y) ?? '']?.[PRENDRE[quoi]]).reduce((n, y) => n + quantite(y.contenu, PRENDRE[quoi]), 0), boisAutour: pres.reduce((n, y) => n + quantite(y.contenu, 'bois'), 0), heures: f.heures, ...('raison' in x && { raison: x.raison }) };
+  });
+  const cle = `x:${s.id}`;
+  const qui = m.sim.personnes.find((p) => p.activite.cle === cle);
+  /** La fenêtre ne nomme que celui qui s'y mettra. */
+  const montrer = ({ pour: _pour, ...o }: OrdreConserve): OrdreConserve => ({ ...o, ...choisiPour(m, { ...o, ...(_pour !== undefined && { pour: _pour }) }) });
+  const ordre = ordreDuMoment(m, s.id);
+  const lot = lotPour(m, s.id);
+  const fait = m.sim.cuisine!.fournees?.[s.id] ?? 0;
+  const cours = !('raison' in lot) && (ordre || qui || fait > 0) ? { quoi: ordre?.quoi ?? (lot.lots[0]!.ressource === 'legumes' ? 'herbes' as const : lot.lots[0]!.ressource as Conserve), quantite: lot.lots.reduce((n, l) => n + l.quantite, 0), heures: f.heures, avancement: fait / f.heures, ...(ordre && { ordre: montrer(ordre) }), ...(qui && { personneId: qui.id }) } : null;
+  return {
+    objetId, stockId: s.id, type, nom: nomDe(type), x: s.x, y: s.y, offres, cours, mains: m.sim.personnes.filter((p) => sYMet(m, p)).map((p) => p.id), contenu: entrees(s.contenu).map(([ressource, q]) => ({ ressource, quantite: q })), occupe: total(s.contenu), capacite,
+    ordres: ordresDe(m, s.id).filter((o) => o !== ordre).map((o) => ((x) => ({ ...montrer(o), ...('raison' in x && { raison: x.raison }) }))(chercherLot(m, s.id, o.quoi))),
+  };
 }
 /** Un fumoir ou un séchoir touché : peut-on s'en servir, et de quoi serait faite la fournée. Null : ce n'en est pas un. */
 export interface VueFournee { nom: string; possible: boolean; raison?: string; lot: readonly { ressource: IdRessource; quantite: number }[]; heures: number; avancement: number }

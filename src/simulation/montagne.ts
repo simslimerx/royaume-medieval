@@ -11,7 +11,8 @@ import { rayonSauvage, sauvagesPres } from '../modele/monde';
 import type { Vec } from '../rendu/contrat';
 import { rectangle } from '../rendu/formes';
 import { contient } from '../modele/geometrie';
-import { estFait } from './bati';
+import { estFait, sortiDe } from './bati';
+import { aPlacer } from './mobilier';
 import { type DevisChantier, devisDe, nouveauChantier } from './chantiers';
 import type { Contenu, FormeRoche, Personne, Priorite, ProjetRoche } from './contrat';
 import { MAITRE } from './donnees/legendes';
@@ -337,19 +338,21 @@ export function taillerPierre(m: Monde, heures: number): boolean {
 // ───────────── Habiter la roche ─────────────
 
 /** Pose un meuble dans une demeure creusée, là où le modèle ne connaît que la montagne. Il devient un chantier, comme ailleurs. `meubleId` : le déplacer. */
-export function meublerDemeure(etat: EtatJeu, demande: { type: string; point: Vec; angle?: number; modele?: number; teinte?: string; meubleId?: string }): ResultatDetaille {
+export function meublerDemeure(etat: EtatJeu, demande: { type: string; point: Vec; angle?: number; modele?: number; teinte?: string; meubleId?: string; /** Il est déjà fait, en réserve : on l'en sort. */ reserve?: string }): ResultatDetaille {
   const { point, angle = 0 } = demande;
   if (!etat.simulation?.montagne) return echec(PAS_ACTIF);
   const ancien = demande.meubleId === undefined ? undefined : etat.meubles.find((f) => f.id === demande.meubleId);
-  const type = ancien?.type ?? demande.type;
+  const range = demande.reserve === undefined ? undefined : aPlacer(etat).find((r) => r.id === demande.reserve);
+  if (demande.reserve !== undefined && !range) return echec('Ce meuble n’est plus en réserve.');
+  const type = range?.type ?? ancien?.type ?? demande.type;
   if (!Object.hasOwn(MEUBLES, type)) return echec('Ce meuble n’existe pas.');
-  const refus = ancien ? null : refusDAtelier(etat, type);
+  const refus = ancien || range ? null : refusDAtelier(etat, type);
   if (refus) return echec(refus);
   const d = Number.isFinite(point.x) && Number.isFinite(point.y) ? demeureEn(etat, point) : undefined;
   if (!d) return echec('Il faut une salle creusée et finie.');
   const n = numeros(etat);
-  const id = ancien?.id ?? n.id('meuble');
-  const m: MeublePose = ancien ? { ...ancien, x: point.x, y: point.y, angle } : { id, type, modele: demande.modele ?? 0, graine: n.graine(id), maisonId: null, x: point.x, y: point.y, angle, ...(demande.teinte !== undefined && { teinte: demande.teinte }) };
+  const id = range?.id ?? ancien?.id ?? n.id('meuble');
+  const m: MeublePose = range ? { id, type, ...sortiDe(range), maisonId: null, x: point.x, y: point.y, angle } : ancien ? { ...ancien, x: point.x, y: point.y, angle } : { id, type, modele: demande.modele ?? 0, graine: n.graine(id), maisonId: null, x: point.x, y: point.y, angle, ...(demande.teinte !== undefined && { teinte: demande.teinte }) };
   const t = tailleMeuble(m);
   const forme = (f: Pick<MeublePose, 'x' | 'y' | 'angle'>, l: number, h: number): Vec[] => rectangle(f.x, f.y, l, h, f.angle);
   /** Des points serrés de son emprise, un peu en dedans. */

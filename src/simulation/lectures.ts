@@ -196,6 +196,8 @@ export const tableRangement = sure('tableRangement', () => rangement.tableRangem
 export const derniereCulture = sure('derniereCulture', () => (etat: EtatJeu): IdCulture => { const m = lecture.lire(etat); return m ? culture.derniereDe(m) : 'legumes'; }, () => 'legumes' as IdCulture);
 /** Ce que l'on perdrait en changeant la culture de ce champ (`changerCulture`) : `question` dit s'il faut demander avant. */
 export const perteSiChange = sure('perteSiChange', () => (etat: EtatJeu, parcelleId: string): culture.PerteChange | null => { const m = lecture.lire(etat); return m && culture.perteDe(m, parcelleId); }, nul);
+/** La fenêtre d'un fumoir ou d'un séchoir ; null : ce n'en est pas un, ou les cultures sont éteintes. */
+export const lireConserves = sure('lireConserves', () => (etat: EtatJeu, objetId: string): rangement.VueConserves | null => { const m = etat.simulation?.cuisine ? lecture.lire(etat) : null; return m && rangement.vueConserves(m, objetId); }, nul);
 /** Un fumoir ou un séchoir touché. */
 export const fournee = sure('fournee', () => (etat: EtatJeu, objetId: string): rangement.VueFournee | null => { const m = lecture.lire(etat); return m && rangement.vueFournee(m, objetId); }, nul);
 

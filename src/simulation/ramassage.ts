@@ -173,6 +173,8 @@ export const rangerAuRepos = (m: Monde, p: Personne): Travail | null => (p.statu
 const rangeDeLuiMeme = (p: Personne): boolean => p.statut === 'joueur' && !p.consignes.some((c) => c.travaux.includes('ranger'));
 /** Le transporteur, et le charretier dès qu'une quantité est réglée. */
 export const estPorteur = (m: Pick<Monde, 'sim'>, p: Personne): boolean => p.statut === 'solde' && (p.vocation === 'transporteur' || (p.vocation === 'charretier' && !!m.sim.entrepots));
+/** Un ouvrier qui prend vite ce que le joueur commande : il travaille de lui-même, et ce n'est pas un transporteur, qui range d'abord, parfois des jours. */
+export const sYMet = (m: Pick<Monde, 'sim'>, p: Personne): boolean => p.statut === 'solde' && p.autonome && !estPorteur(m, p);
 /** Ce que fait un porteur de lui-même : un entrepôt vide, des vivres qui se perdent, les entrepôts entamés, ce qui traîne, ce qui est de trop, puis les derniers manques. Un feu qui baisse par grand froid passe avant. */
 export function travailDuPorteur(m: Monde, p: Personne): Travail | null {
   if (!p.autonome || !estPorteur(m, p)) return null;

@@ -135,7 +135,7 @@ function ordre(b: Brut, id: string): Ordre | null {
   return {
     id, donnePar, transmis: b['transmis'] !== false, ...(b['remplace'] === true && { remplace: true as const }), ...(b['presse'] === true && { presse: true as const }), ...(fini(b['attend']) && { attend: positif(b['attend']) }), genre, ...(point(lieu) && { lieu: { x: lieu.x, y: lieu.y } }), ...(b['quoi'] !== undefined && { quoi: parmi(b['quoi'], CONDUITES, 'conduire') }), ...(texte(b['charrette']) && { charrette: texte(b['charrette'])! }), ...(cle && { cle }),
     ...(PHASES.includes(b['phase'] as PhaseParcelle) && { phase: b['phase'] as PhaseParcelle }), ...(ressource && { ressource: ressource as keyof typeof RESSOURCES }), ...(de && { de }), ...(vers && { vers }), ...(personneId && { personneId }),
-    ...(b['entame'] === true && { entame: true as const }), ...(b['vivres'] === true && { vivres: true as const }), ...(estObjet(b['embauche']) && { embauche: { salaire: positif(b['embauche']['salaire']) } }),
+    ...(b['entame'] === true && { entame: true as const }), ...(b['commande'] === true && { commande: true as const }), ...(b['vivres'] === true && { vivres: true as const }), ...(estObjet(b['embauche']) && { embauche: { salaire: positif(b['embauche']['salaire']) } }),
   };
 }
 const consignes = (v: unknown): Consigne[] =>
@@ -260,10 +260,11 @@ export function lireSimulation(v: unknown): Simulation | null {
       apporte: contenu(b['apporte']), priorite: priorite(b['priorite']), x: b.x, y: b.y, soin: positif(b['soin']), heures: positif(b['heures']), ...(vers && { vers }), ...(b['transforme'] === true && { transforme: true as const }), ...(b['tarif'] === 2 && { tarif: 2 as const }), ...(fini(b['absent']) && { absent: positif(b['absent']) }),
     }];
   }));
+  const tailleDuRange = (s: Brut): NonNullable<Fait['sorti']> => ({ modele: positif(s['modele']), graine: positif(s['graine']), ...(texte(s['teinte']) && { teinte: texte(s['teinte'])! }), ...(fini(s['l']) && { l: positif(s['l']) }), ...(fini(s['h']) && { h: positif(s['h']) }) });
   const faits = uniques(liste(v['faits']).flatMap((b): Fait[] => {
     const [id, type, f] = [texte(b['id']), texte(b['type']), finition(b['finition'])];
     if (!id || !type || !point(b)) return [];
-    return [{ id, genre: parmi(b['genre'], ['meuble', 'exterieur', 'trace'] as const, 'meuble'), type, x: b.x, y: b.y, ...(fini(b['mesure']) && { mesure: positif(b['mesure']) }), qualite: part(b['qualite'], 1), ...(f && { finition: f }), ...(b['tarif'] === 2 && { tarif: 2 as const }), ...(b['foret'] === true && { foret: true as const }), ...(b['offert'] === true && { offert: true as const }), ...(fini(b['enTrop']) && { enTrop: positif(b['enTrop']) }), ...(fini(b['plante']) && { plante: positif(b['plante']) }) }];
+    return [{ id, genre: parmi(b['genre'], ['meuble', 'exterieur', 'trace'] as const, 'meuble'), type, x: b.x, y: b.y, ...(fini(b['mesure']) && { mesure: positif(b['mesure']) }), qualite: part(b['qualite'], 1), ...(f && { finition: f }), ...(b['tarif'] === 2 && { tarif: 2 as const }), ...(b['foret'] === true && { foret: true as const }), ...(b['offert'] === true && { offert: true as const }), ...(fini(b['enTrop']) && { enTrop: positif(b['enTrop']) }), ...(fini(b['plante']) && { plante: positif(b['plante']) }), ...(estObjet(b['sorti']) && { sorti: tailleDuRange(b['sorti']) }) }];
   }));
   /** La maison qui tient debout pendant qu'on l'agrandit. Illisible : on l'oublie, et la maison se montre entière. */
   const debout = (x: unknown): PlanMaison | null => {
@@ -347,7 +348,7 @@ export function lireSimulation(v: unknown): Simulation | null {
   const caravane = estObjet(v['caravane']) ? chariot(v['caravane']) : null;
   const ranges = lire<MeubleRange>(v['ranges'], (b) => {
     const [o, avant] = [objet(b), b['avant']];
-    return o && { ...o, ...(b['offert'] === true && { offert: true as const }), maisonId: texte(b['maisonId']) ?? '', depuis: positif(b['depuis']), ...(point(avant) && { avant: { x: avant.x, y: avant.y, angle: fini((avant as unknown as Brut)['angle']) ? ((avant as unknown as Brut)['angle'] as number) : 0 } }) };
+    return o && { ...o, ...(b['offert'] === true && { offert: true as const }), maisonId: texte(b['maisonId']) ?? '', depuis: positif(b['depuis']), ...(point(avant) && { avant: { x: avant.x, y: avant.y, angle: fini((avant as unknown as Brut)['angle']) ? ((avant as unknown as Brut)['angle'] as number) : 0 } }), ...(b['revenu'] === true && { revenu: true as const }) };
   });
   // Les meubles de l'étal, lus ici car leurs identifiants comptent avec les autres.
   personnes.forEach((p, i) => {

@@ -47,7 +47,7 @@ import type { IdRecette } from './donnees/cuisine';
 import { TOUTES_CULTURES as CULTURES } from './donnees/cultures';
 import { type DemandeChasse, ordreDeChasse } from './chasse';
 import { refusArroser } from './eau';
-import { refusConserver } from './rangement';
+import { ordreDuMoment, refusConserver } from './rangement';
 import { cleEntrepot, refusDeRemplir } from './entrepots';
 import { suivreLieux } from './noms-lieux';
 import { SCIAGE } from './donnees/chantiers';
@@ -256,7 +256,7 @@ function traduire(m: Monde, p: Personne, d: Demande): Omit<Ordre, 'id' | 'donneP
     }
     case 'conserver': {
       const raison = refusConserver(m, `k:${d.objetId}`);
-      return raison ? { raison } : { genre: 'travailler', cle: `x:k:${d.objetId}` };
+      return raison ? { raison } : { genre: 'travailler', cle: `x:k:${d.objetId}`, ...(ordreDuMoment(m, `k:${d.objetId}`) && { commande: true as const }) };
     }
     case 'cuisiner': {
       const r = commanderPlat(m, p, d);

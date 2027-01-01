@@ -109,6 +109,9 @@ export const direLeVin = sure('direLeVin', S.direLeVin, null);
 export const reserveDe = sure('reserveDe', S.reserveDe, null);
 export const seGate = sure('seGate', S.seGate, []);
 export const fournee = sure('fournee', S.fournee, null);
+export const lireConserves = sure('lireConserves', S.lireConserves, null);
+export const [commanderConserve, oublierConserve, presserConserve, avancerConserve] = [sure('commanderConserve', S.commanderConserve, REFUS), sure('oublierConserve', S.oublierConserve, REFUS), sure('presserConserve', S.presserConserve, REFUS), sure('avancerConserve', S.avancerConserve, REFUS)];
+export type { Conserve, OffreConserve, VueConserves } from '../../simulation';
 /** Les lits qu'il faut, et ceux que l'on a sous la montagne. */
 export const comptesDeLits = sure('comptesDeLits', S.comptesDeLits, { voulus: 0, roche: 0 });
 /** À qui est chaque lit. */
@@ -172,6 +175,7 @@ export const supprimerChamp = sure('supprimerChamp', S.supprimerChamp, REFUS);
 export const designer = sure('designer', S.designer, REFUS);
 export const designerZone = sure('designerZone', S.designerZone, REFUS);
 export const ameliorer = sure('ameliorer', S.ameliorer, REFUS);
+export const { aPlacer, ressortirMeuble } = S;
 export const rangerMeuble = sure('rangerMeuble', S.rangerMeuble, REFUS);
 export const prioriser = sure('prioriser', S.prioriser, REFUS);
 export const choisirAlternative = sure('choisirAlternative', S.choisirAlternative, REFUS);

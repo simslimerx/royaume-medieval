@@ -8,7 +8,7 @@ import { hacher } from '../rendu/alea';
 import type { Vec } from '../rendu/contrat';
 import { maisonDebout } from './agrandir';
 import { dejaEnDette, dette, direCredit, echanger, enPieces } from './commerce';
-import { estCouverte, faitDe } from './bati';
+import { estCouverte, faitDe, sortiDe } from './bati';
 import { finitionDe, nouveauChantier } from './chantiers';
 import type { Contenu, Etal, Fait, MeubleEtal, MeubleRange, Personne } from './contrat';
 import { MARCHAND, MOBILIER, SE_VENDENT } from './donnees/commerce';
@@ -130,16 +130,40 @@ export const rangerMeuble = (etat: EtatJeu, meubleId: string): ResultatTache =>
   });
 /** Ressort un meuble rangé et le pose là : quelqu'un ira le chercher et l'y portera. Mêmes règles de place que `poserMeuble`. */
 export function ressortirMeuble(etat: EtatJeu, id: string, point: Vec, angle = 0): ReturnType<typeof poserMeuble> {
-  const r = etat.simulation?.ranges?.find((x) => x.id === id);
+  if (etat.meubles.some((x) => x.id === id)) return { ok: false, raison: etat.simulation?.ranges?.some((x) => x.id === id) ? 'On le porte déjà à sa place.' : 'Il est déjà à sa place.' };
+  const r = aPlacer(etat).find((x) => x.id === id);
   if (!r) return { ok: false, raison: 'Ce meuble n’est plus là.' };
-  if (etat.meubles.some((x) => x.id === id)) return { ok: false, raison: 'On le porte déjà à sa place.' };
   const { type, graine, modele, teinte, l, h } = r;
   const p = poserMeuble(etat, { type, point, angle, graine, modele, range: true, ...(teinte !== undefined && { teinte }), ...(l !== undefined && { l }), ...(h !== undefined && { h }) });
   if (!p.ok) return p;
   return { ...p, etat: { ...p.etat, meubles: p.etat.meubles.map((x, i, t) => (i === t.length - 1 ? { ...x, id } : x)) }, cible: { genre: 'meuble', meubleId: id } };
 }
+/** Le meuble que décrit ce registre, de retour en réserve. */
+const revenir = (f: Fait, maisonId: string, depuis: number): MeubleRange => ({ id: f.id, type: f.type, ...f.sorti!, finition: f.finition ?? finitionNeuve(f.type), qualite: f.qualite, ...(f.offert && { offert: true as const }), maisonId, depuis, avant: { x: f.x, y: f.y, angle: 0 }, revenu: true });
+/** Ce que l'on peut placer maintenant : ni celui que l'on porte déjà à sa place, ni celui qui y est ; mais aussi celui que l'on vient d'enlever ou d'annuler, temps arrêté, et que personne n'a encore rentré. */
+export function aPlacer(etat: EtatJeu): readonly MeubleRange[] {
+  const ranges = etat.simulation?.ranges;
+  if (!ranges) return [];
+  const partis = (etat.simulation!.faits ?? []).filter((f) => f.sorti);
+  if (!ranges.length && !partis.length) return [];
+  const poses = new Set(etat.meubles.map((x) => x.id));
+  return [...ranges, ...partis.map((f) => revenir(f, '', etat.simulation!.pas))].filter((r) => !poses.has(r.id));
+}
+/**
+ * Un meuble sorti de la réserve n'est plus sur le plan : enlevé, ou « Annuler ». Il est déjà fait, on ne le démolit pas : il retourne sous le toit le plus proche, même si la place y manque un peu.
+ * Faux : aucun toit pour l'instant ; on le garde au registre, et l'on réessaie plus tard. Rien ne se perd.
+ */
+export function remettreEnReserve(m: Monde, f: Fait): boolean {
+  if (!f.sorti || !m.sim.ranges) return false;
+  const { sorti } = f;
+  const libre = maisonPour(m, { type: f.type, ...sorti }, f);
+  const h = typeof libre !== 'string' ? libre : m.etat.maisons.filter((x) => estCouverte(m.etat, x)).sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y))[0];
+  if (!h) return false;
+  m.sim.ranges = [...m.sim.ranges, revenir(f, h.id, m.sim.pas)];
+  return true;
+}
 /** Le registre d'un meuble qui revient à sa place : il garde sa finition et le soin qu'on y a mis. */
-export const faitDuRange = (r: MeubleRange, f: Fait): Fait => ({ ...f, qualite: r.qualite, ...(r.finition !== finitionNeuve(r.type) && { finition: r.finition }), ...(r.offert && { offert: true as const }) });
+export const faitDuRange = (r: MeubleRange, f: Fait): Fait => ({ ...f, qualite: r.qualite, ...(r.finition !== finitionNeuve(r.type) && { finition: r.finition }), ...(r.offert && { offert: true as const }), ...(r.revenu && { sorti: sortiDe(r) }) });
 
 /** Un meuble rangé que le plan montre de nouveau : ressorti, ou « annuler ». À appeler avant d'ouvrir les chantiers des meubles. */
 export function accorderRanges(m: Monde): void {
@@ -230,7 +254,7 @@ export const vendreMeuble = (etat: EtatJeu, id: string): ResultatTache =>
     else m.sim.ranges = m.sim.ranges!.filter((x) => x !== r);
     m.sim.pieces += comptant;
     if (comptant < prix) m.sim.marchandDoit = dette(prix - comptant);
-    const { maisonId: _maisonId, depuis: _depuis, avant: _avant, offert: _offert, ...objet } = r;
+    const { maisonId: _maisonId, depuis: _depuis, avant: _avant, offert: _offert, revenu: _revenu, ...objet } = r;
     remplacer(m.sim.personnes, { ...a.p, etal: { ...a.e, bourse: a.e.bourse - comptant, meubles: [...(a.e.meubles ?? []), { ...objet, id: nouvelId(m, 'occasion'), prix: Math.ceil(prix * MARCHAND.vente) }] } });
     const credit = comptant < prix ? direCredit(comptant, prix - comptant) : '';
     return plein || credit ? { avis: [credit, plein ? VIDE : ''].filter(Boolean).join(' ') } : undefined;

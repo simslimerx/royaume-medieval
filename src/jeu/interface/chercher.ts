@@ -1,4 +1,5 @@
 import type { EntreeCatalogue } from '../../catalogue/index';
+import { gardesDe } from './construire/enReserve';
 import { PLANS } from '../../modele';
 import type { EtatJeu } from '../contrat';
 import { CHASSE_BRANCHEE } from './ajouts';
@@ -102,6 +103,8 @@ function parSorte(etat: EtatJeu, c: Case, x: Sorte, rubrique: string): Trouvable
   const seule = versions.length === 1;
   return [
     ...(seule && versions[0]!.nom === c.nom ? [] : [deCase(c, rubrique, versions[0] && !x.melange ? utiliteDeSorte(x, versions[0].id) : '', { prix: prix(versions[0]), sorte: x })]),
+    // En réserve, alors que l'on ne sait pas encore en faire.
+    ...(x.dehors || x.batir ? [] : gardesDe(etat, x.types).filter((g) => !versions.some((e) => e.id === g.type))).map((g): Trouvable => ({ cle: `reserve/${g.id}`, nom: g.nom, rubrique, utilite: utiliteDeSorte(x, g.type), niveau: 0, prix: 0, sorte: x, quoi: { quoi: 'case', case: c, vise: `reserve/${g.id}` } })),
     ...versions.map((e): Trouvable => ({ cle: `${e.source}/${e.id}`, nom: e.nom, rubrique, utilite: utiliteDeSorte(x, e.id), niveau: e.niveau ?? 0, prix: prix(e), sorte: x, quoi: { quoi: 'entree', e, case: c } })),
   ];
 }

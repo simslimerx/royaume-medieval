@@ -3,7 +3,7 @@ import type { EtatJeu, MeublePose } from '../jeu/contrat';
 import type { PlanMaison } from '../modele';
 import { parIdentifiant } from '../modele/index-spatial';
 import { maisonsPrises } from './familles-union';
-import type { BatiMaison, Fait, IdEtape } from './contrat';
+import type { BatiMaison, Fait, IdEtape, MeubleRange } from './contrat';
 
 /**
  * Ce qui est vraiment bâti. L'état du jeu contient tout ce que le joueur a VOULU (maisons tracées, meubles posés) ; la simulation retient
@@ -47,3 +47,5 @@ export const estDebout = (etat: EtatJeu, h: PlanMaison): boolean => !h.pieces.le
 export const aSesOuvertures = (etat: EtatJeu, h: PlanMaison, type: 'porte' | 'fenetre'): boolean => aUnPoste(etat, h, type === 'porte' ? 'portes' : 'fenetres');
 /** Elle a un toit : on y dort à l'abri. */
 export const estCouverte = (etat: EtatJeu, h: PlanMaison): boolean => aUnPoste(etat, h, 'toit');
+/** Ce qu'il faut retenir d'un meuble sorti de la réserve pour l'y remettre tel quel. */
+export const sortiDe = ({ modele, graine, teinte, l, h }: Pick<MeubleRange, 'modele' | 'graine' | 'teinte' | 'l' | 'h'>): NonNullable<Fait['sorti']> => ({ modele, graine, ...(teinte !== undefined && { teinte }), ...(l !== undefined && { l }), ...(h !== undefined && { h }) });

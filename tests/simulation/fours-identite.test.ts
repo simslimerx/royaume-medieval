@@ -3,14 +3,14 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
 import type { EtatJeu } from '../../src/jeu/contrat';
-import { type PaysAteliers, paysDAteliers } from '../../src/jeu/banc/ateliers';
+import { type PaysAteliers, paysDAteliers, unConservoir } from '../../src/jeu/banc/ateliers';
 import { batiTout } from '../../src/jeu/banc/ferme';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 
 /**
- * Tant qu'on ne se sert pas de la file, les ateliers jouent EXACTEMENT la partie d'avant. Empreintes faites avec le code sans la file (commit 7dabbde5 : la version en ligne et le coucher, avec le même `banc/ateliers.ts` qu'ici), une par demi-journée.
- * Refaites depuis ce même code sans la file, avec en plus l'âne, les chemins et les repas (7dabbde5 réuni avec 9b3b569a) : ces trois-là changent ce que font les gens, la file toujours rien ;
+ * Tant qu'on ne se sert pas de la file, les ateliers jouent EXACTEMENT la partie d'avant. Empreintes faites avec le code sans la file, ni celle des ateliers ni celle du fumoir, une par demi-journée : la version en
+ * ligne 6dbbfe3, le coucher 1e2f76d, puis l'âne, les chemins, les repas et la navette (9b3b569a et 09cba7b8), avec le même `banc/ateliers.ts` qu'ici ;
  * les sauvegardes du dépôt, elles, sont suivies par `ma-famille-identite.test.ts`. `EMPREINTES=écrire` les refait : seulement depuis un code sans la file.
  */
 const ICI = new URL('./empreintes-ateliers.json', import.meta.url);
@@ -50,6 +50,9 @@ const cas: [string, () => EtatJeu][] = [
     const e = batiTout(poser(poser(p.e, 'babillard', 14, 18), 'hutte_branches', 20, 17));
     return ok(S.preparerAvis(e, e.exterieurs.find((x) => x.type === 'babillard')!.id, { travail: { travaux: ['abattre'] }, permanent: true }));
   }],
+  ['un fumoir et son saunier, sans un ordre', () => unConservoir('fumoir').e],
+  ['un fumage en cours sur ordre du joueur, dans une partie d’avant', () => { const x = unConservoir('fumoir', { artisan: false }); return S.avancer(ok(S.ordonner(x.e, S.ID_JOUEUR, { genre: 'conserver', objetId: x.id }, { file: false })), 0.75); }],
+  ['un séchoir et son herboriste, sans un ordre', () => unConservoir('sechoir_herbes').e],
   ['un atelier arrêté, une priorité, une annulée', () => {
     const p = paysDAteliers({ metiers: TOUS });
     let e = lancees(p);

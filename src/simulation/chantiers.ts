@@ -18,7 +18,7 @@ import { rayonGenant, segmentsTrace } from '../modele/regles';
 import type { Vec } from '../rendu/contrat';
 import { deboutEnsemble, etatDebout, maisonDebout } from './agrandir';
 import { enPlace, trousEnPlace, estRefermee, piecesOtees, restesAPart, sallesEnPlace, sansSalles } from './pieces-otees';
-import { batiMaisonDe, estCouverte, estFait, faitDe } from './bati';
+import { batiMaisonDe, estCouverte, estFait, faitDe, sortiDe } from './bati';
 import type { BatiMaison, Chantier, Contenu, EtapeMaison, Fait, IdEtape, Personne, Pieces } from './contrat';
 import { MAITRE } from './donnees/legendes';
 import { ABRIS, ANCIENS_PRIX, BOIS_CHARPENTE, CHEVILLES, DELAI_DEMOLITION, ETAPES_CHANTIER, HEURES_POSE, IMMEDIATS, MAISON_CARAVANE, OU_TROUVER, PART_CHARPENTE, PART_FONDATIONS, MODELES_SIMPLES, NOMS_SIMPLES, type PhaseMaison, PREMIERE_MAISON, SCIAGE, RECETTES_OBJETS, RYTHME_MAISON, SANS_METIER, HEURES_BATIES_PAR_JOUR } from './donnees/chantiers';
@@ -36,7 +36,7 @@ import { ailleurs, surUnMeubleOuUnMur } from './tas';
 import { clePortail, clesPont, ouvrageDe } from './troncons';
 import { accorderCaravane, couvert, litDeCaravane, monter, pieceDe, prendrait, reprendreLit, reste as resteDeCaravane } from './caravane';
 import { LIT_CARAVANE, MONTAGE } from './donnees/caravane';
-import { accorderRanges, faitDuRange } from './mobilier';
+import { accorderRanges, faitDuRange, remettreEnReserve } from './mobilier';
 import { besoinAuMetre, estAuMetre, inscrireTraces, ouvrerAuMetre, placeAuMetre, totalAuMetre } from './ouvrages';
 
 /**
@@ -790,6 +790,12 @@ function situerEtape(m: Monde, c: Chantier): void {
   if (etape !== c.etape || p.x !== c.x || p.y !== c.y) remplacer(m.sim.chantiers, { ...c, etape, fait: etape === c.etape ? c.fait : 0, ...p });
 }
 
+/** Un meuble sorti de la réserve y retournera tel qu'il est maintenant : sa couleur, sa taille, son dessin d'aujourd'hui, et non ceux du jour où il en est sorti. */
+function tenirSorti(x: Objet, f: Fait): Fait {
+  if (!f.sorti || x.genre !== 'meuble') return f;
+  const sorti = sortiDe(x.o);
+  return (Object.keys({ ...sorti, ...f.sorti }) as (keyof typeof sorti)[]).every((k) => sorti[k] === f.sorti![k]) ? f : { ...f, sorti };
+}
 function accorderObjets(m: Monde, demolir: boolean): void {
   accorderRanges(m);
   if (!m.sim.ouvrages) {
@@ -821,8 +827,12 @@ function accorderObjets(m: Monde, demolir: boolean): void {
       if (p.x !== f.x || p.y !== f.y || f.enTrop !== undefined) {
         change = true;
         const { enTrop: _enTrop, ...garde } = f;
-        faits.push({ ...garde, ...p });
-      } else faits.push(f);
+        faits.push(tenirSorti(x, { ...garde, ...p }));
+      } else {
+        const g = tenirSorti(x, f);
+        if (g !== f) change = true;
+        faits.push(g);
+      }
       continue;
     }
     const c = m.sim.chantiers.find((k) => k.id === id);
@@ -856,6 +866,11 @@ function accorderObjets(m: Monde, demolir: boolean): void {
   }
   for (const f of m.sim.faits!) {
     if (vus.has(f.id)) continue;
+    if (f.sorti) {
+      if (remettreEnReserve(m, f)) change = true;
+      else faits.push(f);
+      continue;
+    }
     if (!demolir) {
       faits.push(f);
       continue;
@@ -963,7 +978,7 @@ function acheverEtape(m: Monde, c: Chantier, b: Besoin): void {
     const range = m.sim.ranges?.find((r) => r.id === c.id);
     // Un arbre mis en terre aujourd'hui : il part de la pousse (`src/modele/croissance.ts`).
     const f: Fait = { ...enregistrer(m.etat, x, qualite), ...(c.tarif && { tarif: c.tarif }), ...(estArbre(x) && { plante: instantDe(m.etat) }) };
-    m.sim.faits = [...m.sim.faits!, range ? faitDuRange(range, f) : m.sim.caravane?.lits.includes(c.id) ? { ...f, qualite: 1, offert: true as const } : f];
+    m.sim.faits = [...m.sim.faits!, range ? { ...faitDuRange(range, f), sorti: sortiDe(range) } : m.sim.caravane?.lits.includes(c.id) ? { ...f, qualite: 1, offert: true as const } : f];
     if (range) m.sim.ranges = m.sim.ranges!.filter((r) => r !== range);
   }
   retirer(m.sim.chantiers, c.id);
