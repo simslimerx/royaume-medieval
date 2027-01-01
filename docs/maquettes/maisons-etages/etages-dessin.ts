@@ -4,7 +4,7 @@ import { PLANS } from './donnees/plans';
 import type { ObjetScene, Vec } from './rendu/contrat';
 import { contourEncre, ligneEncre, polygoneEncre, TRAIT } from './rendu/encre';
 import { envPourHeure } from './rendu/env';
-import { aire, boite, decaler, rectangle } from './rendu/formes';
+import { aire, boite, decaler, ovale, rectangle } from './rendu/formes';
 import { creerMaison } from './rendu/maison';
 import { dessinerPoteau } from './rendu/maison/murs';
 import { dessinerSol } from './rendu/maison/sols';
@@ -14,8 +14,8 @@ import { PALETTE, assombrir, eclaircir } from './rendu/palette';
 import { creerPersonnage } from './rendu/personnages';
 import { rendreScene } from './rendu/pipeline';
 import { type Forme, dessinerEchelle, dessinerEscalier } from './escaliers-dessin';
-import { ardoises, planches, tuiles } from './rendu/textures';
-import { biseau, eclairerPan, ombreContact, ombreInterne, ombreVolume } from './rendu/volume';
+import { ardoises, paille, planches, tuiles } from './rendu/textures';
+import { biseau, bomber, eclairerPan, ombreContact, ombreInterne, ombreVolume } from './rendu/volume';
 
 /** MAQUETTE SEULEMENT. Les étages d'une maison, peints avec les pinceaux du jeu, chacun sur son image. Rien ici n'est une règle. */
 type Ctx = CanvasRenderingContext2D;
@@ -24,8 +24,8 @@ const MARGE = 2;
 const env = { ...envPourHeure(13), pxParM: PX };
 const [HAUT, GAUCHE, BAS] = [0, -Math.PI / 2, Math.PI];
 type Pose = [type: string, x: number, y: number, angle: number, plus?: { modele?: number; l?: number; h?: number }];
-export interface Gout { taille: 'petit' | 'grand' | 'sans'; mur: string; sol: string; monte: 'echelle' | 'escalier'; echelle: number; /** La grande salle vidée, avec un seul escalier au milieu. */ essai: boolean; forme: Forme; double: boolean; niveau: number }
-export const GOUT: Gout = { taille: 'petit', mur: 'colombages', sol: 'bois', monte: 'echelle', echelle: 2, essai: false, forme: 'droit', double: false, niveau: 3 };
+export interface Gout { taille: 'petit' | 'grand' | 'sans'; mur: string; sol: string; monte: 'echelle' | 'escalier'; echelle: number; /** La grande salle vidée, avec un seul escalier au milieu. */ essai: boolean; forme: Forme; double: boolean; niveau: number; /** Ce que l'on met au grenier. */ usage: 'grain' | 'dormir' | 'foin'; tuiles: 'bon' | 'vieilli' | 'troue' }
+export const GOUT: Gout = { taille: 'petit', mur: 'colombages', sol: 'bois', monte: 'echelle', echelle: 2, essai: false, forme: 'droit', double: false, niveau: 3, usage: 'grain', tuiles: 'bon' };
 export interface Image { c: HTMLCanvasElement; x: number; y: number; l: number; h: number }
 export interface Batie { id: string; type: string; centre: Vec; /** Ce que l'on voit à chaque étage ; absent : elle n'a pas cet étage. */ vues: Map<number, Image>; /** Toit fermé : lucarnes, étage plus petit, balcon. */ ferme: Image; /** Le toit entier, pour qui n'a pas l'étage regardé. */ toit: Image }
 
@@ -170,7 +170,12 @@ export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
       pieces: pieces(g.sol, g.mur), ouvertures: [...passages, fen('f1', 'p0', 0, 0.17), fen('f2', 'p0', 0, 0.6), fen('f3', 'p0', 3, 0.4), fen('f4', 'p1', 2, 0.4), fen('f5', 'p1', 0, 0.5), porte('balcon', 'p1', 3, 0.5)],
       meubles: [['lit_bois', 1.1, 1.4, HAUT], ['tapis', 2.7, 2.2, 0], ['coffre', 0.55, 3.1, GAUCHE], ['lit_planches', 6.3, 1.25, HAUT], ['lit_planches', 7.6, 1.25, HAUT], ['tapis', 7.1, 2.9, 0, { modele: 1 }], ...(grand ? [['table_bois', 2, 6, 0], ['chaise', 2, 6.75, BAS], ['etagere', 0.45, 5.9, GAUCHE]] as Pose[] : [])], gens: [[2.9, 2.2, 1.1, 'tisserande']],
     });
-    niveaux.set(2, { grenier: true, pieces: pieces('bois', 'bois'), ouvertures: passages, meubles: [['sacs_grain', 0.9, 0.9, 0], ['sacs_grain', 1.9, 0.9, 0.2], ['sacs_grain', 1, 1.8, 0.1], ['sechoir_herbes', 2.9, 2.3, 0], ['paillasse', 6.3, 1.4, 0], ['paillasse', 7.5, 1.5, 0], ['coffre', 7, 3.9, BAS], ['panier', 8.3, 2.7, 0]] });
+    const affaires: Record<Gout['usage'], Pose[]> = {
+      grain: [['sacs_grain', 0.9, 1.1, 0], ['sacs_grain', 1.9, 1.1, 0.2], ['sacs_grain', 2.9, 1.1, 0.1], ['sacs_grain', 1, 2.1, 0.1], ['sechoir_herbes', 2.7, 2.7, 0], ['coffre_grain', 1.2, 3.5, BAS], ['caisse', 6.3, 1.2, 0], ['caisse', 7.1, 1.2, 0], ['panier', 8.2, 2.7, 0], ['jarre', 6.4, 3.6, 0], ['sacs_grain', 7.4, 3.5, 0]],
+      dormir: [['paillasse', 1, 1.6, 0], ['paillasse', 2.3, 1.6, 0.05], ['lit_planches', 3.5, 1.65, 0], ['tapis', 2.6, 3.3, 0], ['coffre', 0.9, 3.6, GAUCHE], ['bougie', 4, 3.2, 0], ['paillasse', 6.4, 1.6, 0], ['paillasse', 7.6, 1.7, 0], ['coffre', 7, 3.7, BAS], ['tabouret', 8.2, 3, 0]],
+      foin: [['panier', 4.6, 3.4, 0], ['coffre', 8.1, 3.4, -GAUCHE]],
+    };
+    niveaux.set(2, { grenier: true, pieces: pieces('bois', 'bois'), ouvertures: passages, meubles: affaires[g.usage] });
   }
   if (tour) niveaux.set(1, { pieces: plan.pieces.map(({ id, contour: q }) => ({ id, contour: q, sol: 'bois', mur: 'pierre' })), ouvertures: plan.ouvertures.filter((x) => x.type === 'fenetre'), meubles: [['lit_bois', 1.5, 2.5, HAUT], ['tapis', 2.9, 3.4, 0, { l: 1.6, h: 1.1 }], ['coffre', 2.6, 4.55, BAS]] });
   if (artisan) niveaux.set(-1, {
@@ -195,7 +200,7 @@ export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
     const p = { ...nu, graine: plan.graine + graine, pieces: n.pieces, ouvertures: n.ouvertures } as PlanMaison;
     const meubles: Record<string, ObjetScene[]> = {};
     if (avecMeubles) n.meubles.forEach(([t, x, y, a, q], i) => { const d = n.pieces.find((z) => dansContour(z.contour, x, y)); if (d) (meubles[d.id] ??= []).push(...creerMeuble(t, x, y, a, { modele: 0, graine: i * 7 + 3, ...q })); });
-    return [[...creerMaison(p, { opaciteToit: toit, piecesEclairees: n.pieces.map((q) => q.id), meubles }), ...(avecMeubles ? (n.gens ?? []).map(([x, y, angle, role], i) => creerPersonnage({ graine: 12 + i * 9, role }, { x: x + o.x, y: y + o.y, angle, pose: 'attendre' }, 'meuble')) : [])], contourDe(p)];
+    return [[...creerMaison(p, { opaciteToit: toit, ...(toit === 1 && g.tuiles !== 'bon' && { etatToit: { palier: g.tuiles, trous: g.tuiles === 'troue' ? 3 : 0 } }), piecesEclairees: n.pieces.map((q) => q.id), meubles }), ...(avecMeubles ? (n.gens ?? []).map(([x, y, angle, role], i) => creerPersonnage({ graine: 12 + i * 9, role }, { x: x + o.x, y: y + o.y, angle, pose: 'attendre' }, 'meuble')) : [])], contourDe(p)];
   };
   const toitEntier = (c: Ctx): void => scene(c, creerMaison(plan, { opaciteToit: 1 }), egout);
   const petit = artisan && g.taille === 'petit';
@@ -210,6 +215,20 @@ export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
       if (niveau.cave) { const terre = decaler(tour2, 0.5); ombreContact(c, terre, 0.3, 0.8); polygoneEncre(c, terre, '#3d2a1c', { ep: TRAIT.fort, graine: 8 }); ombreInterne(c, terre, 0.4, 0.8); }
       const bord = decaler(tour2, 0.16);
       scene(c, objets, bord);
+      if (niveau.grenier && g.usage === 'foin') for (const [x, y, l, h, k] of [[1.5, 1.5, 1.25, 0.95, 3], [2.7, 2.9, 1.3, 0.9, 8], [1.1, 3.1, 0.8, 0.8, 12], [7.1, 1.8, 1.1, 1.05, 17]] as const) {
+        const tas = ovale(o.x + x, o.y + y, l, h, k, 0.13, 0, 26);
+        ombre(c, tas, 0.35); ombreContact(c, tas, 0.2, 0.5);
+        paille(c, tas, { graine: k, teinte: PALETTE.toitChaume, desordre: 0.9 }); bomber(c, tas, 0.5); contourEncre(c, tas, { ep: TRAIT.moyen, graine: k });
+      }
+      if (niveau.grenier && g.tuiles !== 'bon') for (const [x, y, R, k] of g.tuiles === 'troue' ? [[1.55, 1.5, 0.95, 4], [7.1, 2.5, 0.8, 9]] as const : [[3.9, 2.5, 0.75, 4]] as const) {
+        // L'eau sous le trou : une tache sombre, une flaque, et le jour qui tombe du toit.
+        const [q, e] = [{ x: o.x + x, y: o.y + y }, g.tuiles === 'troue'];
+        c.save(); c.globalAlpha = 0.5; c.fillStyle = '#2b2018'; c.filter = 'blur(2px)'; c.beginPath(); chemin(c, ovale(q.x, q.y, R * 1.2, R, k, 0.16, 0, 30)); c.fill(); c.restore();
+        if (!e) continue;
+        c.save(); c.globalAlpha = 0.72; polygoneEncre(c, ovale(q.x + 0.1, q.y + 0.12, R * 0.62, R * 0.42, k + 1, 0.16, 0, 26), '#7d9aa8', { ep: TRAIT.fin, graine: k }); c.restore();
+        const jour = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, R * 1.25); jour.addColorStop(0, '#fff6d8b8'); jour.addColorStop(0.6, '#fff0c055'); jour.addColorStop(1, '#fff0c000');
+        c.fillStyle = jour; c.fillRect(q.x - 2, q.y - 2, 4, 4);
+      }
       if (niveau.grenier) {
         c.save(); c.beginPath(); chemin(c, bord); c.clip();
         // La pente du toit : on ne tient debout qu'au milieu. Les chevrons portent le toit que l'on a ôté.

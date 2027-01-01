@@ -54,6 +54,18 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - L’escalier double est offert à partir de quand ? Du niveau 5, le bois sculpté.
 - Changer un escalier pour un plus riche ? Oui, sur place, comme on améliore un meuble.
 
+## Ses choix, tour 3, chapitre 3 (copiés de la maquette, mot à mot)
+
+- J’accepte : Tout le village à l’étage ; Le balcon, d’en haut ; Le balcon, d’en bas
+- On change : Bâtir à ton goût (Donc on passe par construire pour tout faire si oui cest parfait). Répondu oui : tout se fait dans Construire ; l'écran est donc accepté.
+- Encore à revoir : Les toits fermés ; Quand tu zoomes
+- Combien d’étages au plus, sans compter le grenier ? Deux.
+- Est-ce que les murs du bas comptent ? Oui : torchis et bois portent un étage, la pierre en porte deux.
+- Comment on bâtit un étage ? Un vrai chantier : on ôte le toit, on monte les murs, on remet le toit. On peut habiter le bas pendant ce temps.
+- L’ancien toit, quand on ajoute un étage ? Il est perdu, il faut en payer un neuf.
+- Un étage est offert à partir de quel niveau de richesse ? Du niveau 3.
+- Que peut-on mettre sur un balcon ? Tout ce qui va dehors : banc, table, fleurs, linge.
+
 ## Pas décidé
 
 Qui entretient, et avec quoi ; ce que changent les états ; comment il est prévenu ; ce qu'on fait d'une ruine ; le coût d'un étage ; combien d'étages au plus.

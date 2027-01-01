@@ -58,7 +58,7 @@ document.head.append(habit);
 let n: number | null = null;
 let gout: Gout = { ...GOUT };
 /** Ce que le panneau du bas permet de choisir. */
-let regle: 'gout' | 'echelles' | 'escaliers' | null = null;
+let regle: 'gout' | 'echelles' | 'escaliers' | 'grenier' | 'fuite' | null = null;
 const NOMS: Record<number, string> = { 2: 'Les greniers', 1: 'Les étages', 0: 'Le bas', [-1]: 'Les sous-sols' };
 const pres = (): boolean => nouveau && app.session.camera.vue.echelle >= PRES;
 function aller(x: number | null): void {
@@ -75,7 +75,7 @@ let proche = false;
 function habiller(): void {
   proche = pres();
   racine.classList.toggle('regle', nouveau && !!regle);
-  racine.classList.toggle('echelles', regle === 'echelles');
+  racine.classList.toggle('echelles', regle === 'echelles' || regle === 'grenier' || regle === 'fuite');
   racine.classList.toggle('sans-etages', regle === 'gout' || regle === 'escaliers');
   colonne.classList.toggle('la', proche); colonne.inert = !proche; panneau.hidden = !(nouveau && !!regle); titre.hidden = !nouveau || n === null;
   if (n !== null) titre.textContent = NOMS[n]!;
@@ -89,7 +89,11 @@ function habiller(): void {
     d.append(s, ...choix.map(([x, mot]) => bouton(mot, `${nom} : ${mot}`, gout[k] === x, () => { gout = { ...gout, [k]: x }; rebatir(); aller(regle !== 'gout' ? n : gout.taille === 'sans' ? null : 1); }, ''))); return d;
   };
   const dit = (mot: string): HTMLElement => { const p = document.createElement('p'); p.textContent = mot; return p; };
+  const USAGES = { grain: 'Le grain se garde huit ans au lieu de deux.', dormir: 'Cinq places de plus pour dormir. Il y fait plus froid qu’en bas.', foin: 'La maison du dessous garde mieux sa chaleur l’hiver.' };
+  const FUITES = { bon: 'Le toit est bon : tout reste au sec.', vieilli: 'Le toit vieillit, une tache paraît. Le jeu t’avertit : répare-le.', troue: 'Le toit est troué : le grain mouillé s’abîme peu à peu.' };
   const rangs = {
+    grenier: () => [dit(USAGES[gout.usage]), rang('On y met', 'usage', [['grain', 'Le grain'], ['dormir', 'Des lits'], ['foin', 'Du foin']])],
+    fuite: () => [dit(FUITES[gout.tuiles]), rang('Le toit', 'tuiles', [['bon', 'Bon'], ['vieilli', 'Vieilli'], ['troue', 'Troué']])],
     gout: () => [rang('L’étage', 'taille', [['sans', 'Aucun'], ['petit', 'Petit'], ['grand', 'Grand']]), rang('Murs', 'mur', [['colombages', 'Colombages'], ['pierre', 'Pierre'], ['brique', 'Brique'], ['bois', 'Bois']]), rang('Plancher', 'sol', [['bois', 'Planches'], ['pierre', 'Pierre'], ['carreaux', 'Carreaux']]), rang('Monter', 'monte', [['echelle', 'Échelle'], ['escalier', 'Escalier']])],
     echelles: () => [dit(`Niveau ${gout.echelle} : ${NOMS_ECHELLES[gout.echelle]}`), rang('Richesse', 'echelle', [[1, '1'], [2, '2'], [3, '3'], [4, '4']])],
     escaliers: () => [dit(`Niveau ${gout.niveau} : ${NOMS_ESCALIERS[gout.niveau]}`), rang('Forme', 'forme', [['droit', 'Droit'], ['tournant', 'En coin'], ['rond', 'Rond']]), rang('Largeur', 'double', [[false, 'Simple'], [true, 'Double']]), rang('Richesse', 'niveau', [3, 4, 5, 6, 7, 8, 9].map((x): [number, string] => [x, String(x)]))],
@@ -129,8 +133,8 @@ function peindre(): void {
   }
 }
 
-const SITUATIONS: Record<string, { n: number | null; large: number; dx?: number; dy?: number; gout?: Partial<Gout>; regle?: 'gout' | 'echelles' | 'escaliers' }> = {
-  carte: { n: null, large: 19, dx: 3.6, dy: 5 }, zoom: { n: null, large: 13 }, etage: { n: 1, large: 17.2, dx: 2.6, dy: 3 }, grenier: { n: 2, large: 17.2, dx: 2.6, dy: 3 }, cave: { n: -1, large: 15, dy: 4 },
+const SITUATIONS: Record<string, { n: number | null; large: number; dx?: number; dy?: number; gout?: Partial<Gout>; regle?: 'gout' | 'echelles' | 'escaliers' | 'grenier' | 'fuite' }> = {
+  carte: { n: null, large: 19, dx: 3.6, dy: 5 }, zoom: { n: null, large: 13 }, etage: { n: 1, large: 17.2, dx: 2.6, dy: 3 }, grenier: { n: 2, large: 17.2, dx: 2.6, dy: 3 }, 'grenier-usage': { n: 2, large: 11, dx: 0.3, dy: 0.5, regle: 'grenier' }, fuite: { n: 2, large: 11, dx: 0.3, dy: 0.5, regle: 'fuite' }, cave: { n: -1, large: 15, dy: 4 },
   balcon: { n: 1, large: 11.5, dx: 1.4, dy: 1.5 }, dessous: { n: 0, large: 11.5, dx: 1.4, dy: 1.5 }, gout: { n: 1, large: 13, dx: 0.3, dy: 3.2, regle: 'gout' },
   echelles: { n: 0, large: 7.4, dx: 0.3, dy: -0.5, regle: 'echelles' }, escaliers: { n: 0, large: 6.6, dx: -1.75, dy: 0.2, gout: { essai: true }, regle: 'escaliers' }, places: { n: 0, large: 11, dx: 0.5, dy: 0.5, gout: { monte: 'escalier', niveau: 4 } },
 };

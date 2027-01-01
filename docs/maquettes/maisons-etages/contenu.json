@@ -1,6 +1,6 @@
 {
  "titre": "La mise à jour des maisons",
- "cle": "maquette-maisons-3-ch3",
+ "cle": "maquette-maisons-4",
  "recherche": "Maquette interactive d’un jeu de village médiéval vu de dessus : deux téléphones côte à côte, le jeu d’aujourd’hui et la proposition. On y essaie les étages, le grenier, le sous-sol et le balcon des maisons, puis on copie ses choix.",
  "chapitres": [
   {
@@ -48,30 +48,48 @@
     {
      "id": "etage",
      "nom": "Tout le village à l’étage",
-     "dit": "Les deux maisons à étage montrent leur étage en même temps.",
-     "avant": "Modèle 5, et on voit le toit de ce qui n’a pas d’étage.",
-     "fait": "La chaumière garde son toit. La partie de la grande maison qui n’a pas d’étage garde le sien aussi."
+     "dit": "Les deux maisons à étage montrent leur étage en même temps."
     },
     {
      "id": "gout",
      "nom": "Bâtir à ton goût",
-     "dit": "Essaie les boutons du bas : aucun étage, petit ou grand, puis les murs et le plancher.",
-     "avant": "Chaque étage est optionnel, et on personnalise les murs et le plancher.",
-     "fait": "Chaque étage a ses propres murs et son propre plancher, différents du bas si tu veux."
+     "dit": "Aucun étage, petit ou grand, avec ses murs et son plancher. Dans le jeu, tout se fait dans Construire."
     },
     {
      "id": "balcon",
      "nom": "Le balcon, d’en haut",
-     "dit": "Un plancher sur des poteaux, une balustrade, et une porte pour y aller.",
-     "avant": "Une balustrade avec les poteaux, et du sol dessus.",
-     "fait": "La balustrade est nouvelle, dans le bois du jeu."
+     "dit": "Un plancher sur des poteaux, une balustrade, et une porte pour y aller."
     },
     {
      "id": "dessous",
      "nom": "Le balcon, d’en bas",
-     "dit": "On marche dessous, à l’ombre, entre les poteaux.",
-     "avant": "Cela crée une ombre en dessous lorsqu’on marche.",
-     "fait": "L’ombre est là, avec quelqu’un dedans."
+     "dit": "On marche dessous, à l’ombre, entre les poteaux."
+    }
+   ]
+  },
+  {
+   "nom": "Le grenier",
+   "ecrans": [
+    {
+     "id": "grenier",
+     "nom": "Les greniers",
+     "dit": "Le grain au sec, des paillasses pour dormir. La tour n’a pas de grenier : on voit son toit.",
+     "avant": "Garder au sec, y dormir, et tenir la maison plus chaude.",
+     "fait": "Les bords sont bas et sombres, sous la pente du toit, avec ses chevrons."
+    },
+    {
+     "id": "grenier-usage",
+     "nom": "À quoi il sert",
+     "dit": "Essaie les trois : le grain, des lits ou du foin. On peut aussi mélanger.",
+     "avant": "Garder au sec, y dormir, et tenir la maison plus chaude.",
+     "fait": "Chaque usage a son effet, écrit en bas."
+    },
+    {
+     "id": "fuite",
+     "nom": "Quand le toit est troué",
+     "dit": "Essaie les trois états. Touche G encore une fois pour voir le toit du dehors.",
+     "avant": "Ce qui est au grenier s’abîme lentement, et le jeu m’avertit avant.",
+     "fait": "Une tache d’abord, avec l’avertissement. Ensuite l’eau tombe, et seulement ce qui est dessous s’abîme."
     }
    ]
   }
@@ -165,7 +183,8 @@
     "Deux",
     "Un seul",
     "Autant que je veux"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 3,
@@ -174,7 +193,8 @@
    "reponses": [
     "Oui : torchis et bois portent un étage, la pierre en porte deux",
     "Non : tous les murs portent pareil"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 3,
@@ -183,7 +203,8 @@
    "reponses": [
     "Un vrai chantier : on ôte le toit, on monte les murs, on remet le toit. On peut habiter le bas pendant ce temps",
     "Plus simple : l’étage se bâtit sous le toit, sans rien ôter"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 3,
@@ -192,7 +213,8 @@
    "reponses": [
     "Ses matériaux servent pour le nouveau",
     "Il est perdu, il faut en payer un neuf"
-   ]
+   ],
+   "choisie": 1
   },
   {
    "chapitre": 3,
@@ -201,7 +223,8 @@
    "reponses": [
     "Du niveau 3",
     "Dès le début"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 3,
@@ -210,6 +233,52 @@
    "reponses": [
     "Tout ce qui va dehors : banc, table, fleurs, linge",
     "Rien, on y marche seulement"
+   ],
+   "choisie": 0
+  },
+  {
+   "chapitre": 4,
+   "cle": "sans",
+   "texte": "Une maison sans étage peut-elle avoir un grenier ?",
+   "reponses": [
+    "Oui, même une petite chaumière",
+    "Non, il faut un étage d’abord"
+   ]
+  },
+  {
+   "chapitre": 4,
+   "cle": "froid",
+   "texte": "Dormir au grenier l’hiver ?",
+   "reponses": [
+    "C’est froid, sauf si un feu brûle en dessous",
+    "Aussi chaud qu’en bas"
+   ]
+  },
+  {
+   "chapitre": 4,
+   "cle": "porter",
+   "texte": "Qui monte le grain au grenier ?",
+   "reponses": [
+    "Les gens, comme vers n’importe quel rangement",
+    "Moi seulement"
+   ]
+  },
+  {
+   "chapitre": 4,
+   "cle": "poulie",
+   "texte": "Une poulie dehors, pour monter de grosses charges ?",
+   "reponses": [
+    "Oui, un nouvel objet à bâtir",
+    "Non, pas besoin"
+   ]
+  },
+  {
+   "chapitre": 4,
+   "cle": "bouge",
+   "texte": "Si le toit est troué, les gens déplacent ce qui est mouillé ?",
+   "reponses": [
+    "Oui, s’il y a de la place au sec ailleurs",
+    "Non, c’est à moi de le dire"
    ]
   }
  ]
