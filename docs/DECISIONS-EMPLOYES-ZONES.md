@@ -170,3 +170,12 @@ Troisième tour : « J'accepte : La page Travaux ; Un employé est parti ; Chang
 **Plein prix (1er janvier)** : « Si tu fais partir une famille, sa maison se rachète-t-elle à son plein prix ? » Réponse : « Oui mais quel autre manière on pourrais etre affecter par le départ au niveau de la parti ? » Construit : `MaisonLaissee.chassee`, plein prix moins l'usure du toit, et attendre ne la rend pas plus rentable. Partie d'elle-même, elle reste à moitié prix. Les autres effets d'un départ sont en discussion, rien n'est décidé.
 
 **À LUI DEMANDER** : une famille qui part à cause d'un impôt trop lourd laisse sa maison à moitié prix, et la revendre rapporte environ 500 pièces. La compter aussi comme partie par la faute du joueur, donc à plein prix ? Recommandé : oui.
+
+## SES CHOIX, MENUS ÉPURÉS (1er janvier), mot à mot : branche `claude/essai-epure`
+
+- « Je garde l'après » : « Le reste », dans sa fiche ; La page Travaux ; La fiche d'une famille ; Choisir le loyer ; À faire, dans Aujourd'hui ; Une réserve hors zone ; Un transit qui ne se vide plus ; Le message à l'ouverture.
+- La fiche d'un employé : « Pourquoi ne pas fusionné outils et habit comme nous avons avec notre page » (donc un seul bouton « Équipement »).
+- Changer un loyer, depuis Voisins : « Le bouton pour choisir le loyer je le veux vraiment petit et ce partout pour aller chercher le plus de gain despace ». Même remarque pour Racheter (Voisins et sur sa carte), Une famille veut louer, Changer un loyer sur sa carte (« Approuvé mais change le bouton comme les autre »).
+- Peindre une zone : « Aucun changement ici » (compris : on garde l'avant).
+- Boutons toujours visibles : Travaux, Outils, Voir, et « Le reste ».
+- Avant de construire le bouton : « Présente moi avant 5 version du bouton » (dicté « Période moi »). Choix attendu.
