@@ -15,6 +15,7 @@ import { FETE } from '../../src/simulation/donnees/richesse';
 import { RECETTES_FOUR } from '../../src/simulation/donnees/fours';
 import { VIN } from '../../src/simulation/donnees/vin';
 import { type Monde, fermer, ouvrir } from '../../src/simulation/monde';
+import { attraitDuRangement } from '../../src/simulation/rangement';
 import { lireSimulation } from '../../src/simulation/sauvegarde';
 import { mettreEnBouteilles, ouvrirVin, qualiteDe, tenirVin, vendreVin, vinATable, vinDeFete, vinFauteDEau } from '../../src/simulation/vin';
 import { avecSim, donner, engager, ferme, nourrir, remplir } from './ferme';
@@ -119,6 +120,18 @@ describe('au pressoir', () => {
     e = ok(S.annulerFournee(e, e.simulation!.fours!.fournees[0]!.id)).etat;
     expect(e.simulation!.fours!.fournees).toEqual([]);
     verifierComptes(e);
+  });
+});
+
+describe('le rangement', () => {
+  it('elle ne perd rien, la table des durées n’en invente pas ; on la porte là où elle vieillit plutôt qu’au garde-manger', () => {
+    expect(S.tableRangement().some((l) => l.ressource === 'vin_bouteille')).toBe(false);
+    const { e } = cave(0);
+    const garde = { genre: 'reserve', contenu: {} };
+    const m = ouvrir(e);
+    const casier = m.sim.stocks.find((x) => x.objetId === e.meubles.find((y) => y.type === 'casier_vin')!.id)!;
+    expect(attraitDuRangement(m, casier, 'vin_bouteille')).toBe(0.4);
+    expect(attraitDuRangement(m, { ...casier, ...garde, id: 'k:ailleurs' } as typeof casier, 'vin_bouteille')).toBe(3);
   });
 });
 

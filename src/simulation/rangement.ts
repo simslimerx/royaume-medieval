@@ -60,8 +60,6 @@ function tenues(m: Monde, r: Commune): { culture: IdCulture; part: number; tenue
 export function perteDe(m: Monde, s: Stock, r: IdRessource): number {
   // Au tonneau, le vin se bonifie : il ne s'en perd plus, dès que le pays s'est mis au vin. À terre, dans ses tonnelets fermés, il attend qu'on le rentre.
   if (r === 'vin' && m.sim.vin && (gardeDuVin(m, s) || s.genre === 'sol')) return 0;
-  // Bouchée, une bouteille ne perd rien, où qu'elle soit.
-  if (r === 'vin_bouteille') return 0;
   const [lieu, type] = [lieuDuStock(m, s), typeDe(m, s)];
   // Sans sel, le saloir garde comme il a toujours gardé ; avec, mieux.
   const j = dureeDe(r, lieu, type) * plusAuSel(m, s, type, r) * gardeAuSel(m, r, type);
@@ -103,6 +101,8 @@ export function attraitDuRangement(m: Pick<Monde, 'etat' | 'sim'>, s: Stock, r: 
   const k = conteneursDe(m.etat).get(s.id);
   const cases = k && casesDe(m.etat, k);
   const gout = !cases ? 1 : cases.choix.includes(r) ? ATTRAIT_CASES.choisie : ATTRAIT_CASES.libre;
+  // Une bouteille ne perd rien nulle part : on la porte là où elle se bonifie, même un peu plus loin.
+  if (r === 'vin_bouteille') return gout * (gardeDuVin(m, s) ? 0.4 : 3);
   const f = m.sim.cuisine && RANGEMENT[r];
   if (!f) return gout * (RANGEMENTS_MINERAUX[typeDe(m, s) ?? ''] ?? 1);
   // Le séchoir n'est que pour les herbes, et le fumoir demande du feu : on ne les remplit pas en rangeant.
