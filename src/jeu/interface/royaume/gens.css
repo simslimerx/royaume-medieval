@@ -90,10 +90,10 @@
 .std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .liste-r { margin: 0; }
 .std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .liste-r .ligne-r { flex-wrap: wrap; gap: 0 4px; }
 .std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .liste-r .rang-r { width: 14px; font-size: 14px; }
-.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .liste-r .petit-r { width: 44px; margin-inline: -10.5px; clip-path: inset(0 10.5px); }
+.std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .liste-r .petit-r { width: 44px; margin-inline: -13px; clip-path: inset(0 11px); }
 /* Collés (demande du créateur) : chacun ne répond que sur sa part, sinon le x prendrait la flèche ; les deux bouts débordent vers le vide. */
-.std-r:where(.gens-r) .liste-r .petit-r.monter { clip-path: inset(0 10.5px 0 0); margin-left: -4px; }
-.std-r:where(.gens-r) .liste-r .petit-r.oter { margin-right: -13px; clip-path: inset(0 0 0 10.5px); }
+.std-r:where(.gens-r) .liste-r .petit-r.monter { clip-path: inset(0 11px 0 4px); margin-left: -8px; }
+.std-r:where(.gens-r) .liste-r .petit-r.oter { margin-right: -13px; clip-path: inset(0 0 0 11px); }
 .std-r:where(.gens-r, .voisins-r, .mienne-r, .metiers-std) .liste-r .petit-r .icone { width: 16px; height: 16px; }
 .partout-std { display: flex; align-items: center; }
 
