@@ -97,3 +97,43 @@ Créée le 31 décembre, privée : https://claude.ai/artifact/34BCDZ3HaaXqsBy2ET
 - Une zone où restent ses affaires, un champ, un pré, ou plusieurs maisons ne se donne pas.
 - Rachetée, la famille s'en va tout de suite, sans tort à la réputation ; ce qu'elle doit encore est retiré du prix. Seules les terres vendues par une zone peinte se rachètent ainsi.
 - Une famille partie libère sa zone ; la maison qu'elle a bâtie reste à racheter pendant un an, comme aujourd'hui.
+
+## SES CHOIX SUR LA MAQUETTE (1er janvier), mot à mot : ils font foi et remplacent ce qui les contredit plus haut
+
+Ensuite : « tu pourras me proposer une nouvelle actualisation de la maquette avec les correction et en dessous mes reponses et tu peux me reproposer si j'accepte ou on change. Avec mon historique je saurai quoi regarder. »
+
+**« Ça me va »** : chapitre 1, tout sauf ce qui suit ; chapitre 3 : Après avoir peint, La pêche, Plus rien dans sa zone, La carte des zones ; chapitre 4 : tout sauf ce qui suit ; chapitre 5 : « tout me va » ; chapitre 6 : Les quatre zones, Peindre une terre à louer, Une famille arrive rien n'est peint, Une famille veut louer, Une famille veut acheter, Une famille locataire, Leur maison suit ta forme, Tes zones louées ou vendues.
+
+**À changer**
+- Il manque de bois, personne n'en coupe : « mettre une petite pastille rouge a cote de son nom pour signifier que nous avons du rouge ».
+- La page Travaux : « compacte moi les fleches de droite soit le ^ et lautre inverser avec le x plus compact a droite. On peux enlever le partout et essaie de mettre le m2 peint a cote de dans sa zone. Enlever dans sa zone si cela n'indique rien et si oui me l'ecrire dans la session et me revenir si je dois le supprimer ou non ».
+- Choisir un travail : « Possible de mettre le tout par categorie. Si tu ne sais pas propose moi des categories. »
+- Il lui faut un métier : « Insere le dans ou choisi un travail partout mais met le en gris et mettre sa raison en dessous comme forger un outil, il faut etre forgeron. Il peut etre afficher si la forge est dans la zone sinon ne pas afficher. Un peu comme les autres travail. »
+- Copier une liste : « Il ne sajoute pas, il remplace, difference. Important de mentionner que copier est copier. »
+- Ses outils : « a place de mettre le texte, pourquoi pas les icone que nous avons dans outils ? une petite tuile avec sa barre de durabilite en dessous. »
+- Un employé est parti : « A place de bulle une barre defilance un peu comme la carte des zone et tu selectionne a qui tu le donne. »
+- Quand tu peins sa zone : « le menu pour peindre doit etre affiche en bas et non en haut et affiche le selon nos standard. »
+- La fiche d'une famille : « je vois le au commun, mais javais mentionner une ligne pour le nombre de jour de repas pris je crois et le second est le montant monetaire quil ont pris en ressource dans nos entrepot ».
+- Choisir le loyer : « je crois que le prix peu varier en fonction de la classe de la famille. Disons que haute noblesse peut supporter des prix. Je crois qu'il serait interessant davoir une jauge d'accpetation ou non. Genre 50% de chance qu'il accepte. S'il refuse, il part, sinon il demenage. AUssi, nous pouvons aussi varier le loyer plus tard et nous avons toujours cet jauge d'Acceptation. Plus la famille est aisé, plus il peut supporter un cout eleve. »
+- Choisir le prix de vente : « meme chose que le loyer ». Racheter une terre vendue : « meme chose que louer et vendre ». Racheter, depuis Voisins : « meme barre qui s'affiche ici que la diapo avant ».
+
+**Remarques**
+- La page Mes gens : « petite precision que veut dire travail dans la fiche de l'employe ? » (lui répondre)
+- Il lui manque un outil : « il peut soit se tailler un outil en bois ou s'il est autorisé a de meilleur qualité, il peut aller en chercher, s'il en ont de dispo ».
+- Collecter et produire tout seul : « produire tout exclus les outils quil doit se faire en bois sil en manque ».
+- La pêche : « un peu comme toutes les autres tache, nous enlevons partout comme option ».
+- La carte des zones : « tu peux compacter plus la liste, supprimer lespace entre les noms ». Le petit « i » : « compacte entre les description, moins despace ».
+- Choisir un dépôt à remplir : « comment tu sais que cest remplir bucher et remplir le grenier et non remplir les roches ? si dans la zone il y a plusieurs rangemnet » (lui répondre)
+- Les quatre zones : « A louer, changer le nom par Zone a louer et a vendre par Zone a vendre ».
+- Une famille veut louer : « Sinon, comment lui proposer un autre endroit ou zone ? »
+
+**Réponses aux questions**
+- Commun presque vide : une famille laisse deux jours de vivres à tes gens.
+- Un employé s'en va : sa zone personnelle redevient au joueur seul.
+- Sans liste, il range, garnit le feu, puise et aide aux chantiers : oui. Couper un arbre choisi par le joueur : non, il faut « Couper du bois » dans sa liste. Presser le raisin : non, il faut le lui confier.
+- Transit plus loin que le vrai dépôt : toujours au dépôt de transit.
+- Replanter ne coûte rien.
+- Aucune zone peinte : des familles viennent quand même, et leur carte dit de peindre.
+- Loyer conseillé 90 pièces, 225 au plus : oui. Aucun loyer avant paysan libre : oui, et le jeu le dit quand on fixe le loyer.
+- Terre rachetée : la famille RESTE et paie un loyer. Le prix compte la terre et la maison. Les terres vendues avant la mise à jour se rachètent aussi.
+- Plusieurs zones libres : la famille choisit, le joueur accepte ou refuse.

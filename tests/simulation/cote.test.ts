@@ -9,7 +9,7 @@ import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { PIERRES, RECETTES_FOUR } from '../../src/simulation/donnees/fours';
 import { placeDuClient } from '../../src/simulation/commerce';
-import { laissePour, libreDe, misDeCote, prendreLibre } from '../../src/simulation/cote';
+import { laissePour, libreDe, libreLa, misDeCote, prendreLibre } from '../../src/simulation/cote';
 import { IDS_PORTABLES } from '../../src/simulation/donnees/habits';
 import { ANCIEN, GARDE_AU_PLUS, GARDE_EN_TOUT } from '../../src/simulation/fours';
 import { type OuvrageEnFile, relireFours } from '../../src/simulation/fours-etat';
@@ -90,7 +90,7 @@ const SOMME: Readonly<Record<string, string>> = {
   'stocks.ts gater': 'ce qui se gâte', 'stocks.ts enTout': 'le compte lui-même', 'stocks.ts horsDesFeux': 'le compte lui-même', 'montagne.ts enTout': 'la pierre taillée, qu’aucun atelier ne demande', 'familles-marche.ts enReserve': 'affichage ; la vente passe par `aVendre`',
   'commerce.ts aVendre': 'retire ce qui est mis de côté', 'production.ts dispoDe': 'le foin et le blé des bêtes',
   'chantiers.ts disponible': 'devis et phrases ; on porte à un chantier par `laissePour`', 'chantiers.ts obstacleDe': 'en a-t-on déjà vu : si une matière existe ici, pas combien', 'etages.ts apercuEffondrement': 'affichage',
-  'commerce.ts nourritureApres': 'ce qui se mange', 'cuisine.ts rassembler': 'ce qui se mange', 'embauche.ts attraitDe': 'ce qui se mange', 'richesse.ts rationsEnReserve': 'ce qui se mange', 'travaux.ts rationsDesStocks': 'ce qui se mange', 'rangement.ts chercherLot': 'les herbes', 'rangement.ts vueConserves': 'affichage de la fenêtre du fumoir et du séchoir : ce qui se mange, les herbes, le bois, que la file ne met jamais de côté',
+  'commerce.ts nourritureApres': 'ce qui se mange', 'cuisine.ts rassembler': 'ce qui se mange', 'embauche.ts attraitDe': 'ce qui se mange', 'richesse.ts rationsEnReserve': 'ce qui se mange', 'travaux.ts rationsDesStocks': 'ce qui se mange', 'rangement.ts lotDe': 'les herbes', 'cote.ts libreLa': 'retire ce qui est mis de côté', 'rangement.ts vueConserves': 'affichage de la fenêtre du fumoir et du séchoir : ce qui se mange, les herbes, le bois, que la file ne met jamais de côté',
   'attelage.ts foinGarde': 'le foin', 'attelage.ts refusAchat': 'le foin', 'lecture.ts boisDeChauffage': 'le bois', 'outils.ts recollerOutils': 'les outils',
   'bijoux.ts enReserve': 'les bijoux finis, qu’aucun atelier ne demande', 'habits.ts enReserve': 'ce qui se porte, qu’aucun atelier ne demande', 'roles.ts tenirRoles': 'ce qui se porte', 'prets.ts toucheAuGage': 'les bijoux en gage',
   'fours.ts placeDuVin': 'le vin, qu’aucun atelier ne demande', 'vin.ts tenirVin': 'le vin',
@@ -128,6 +128,8 @@ describe('huit barres, dont quatre mises de côté', () => {
   it('ce qui est libre se prend, et jamais davantage', () => {
     const m = ouvrir(donner(e, 'fer', 4, p.o));
     expect([misDeCote(m, 'fer'), libreDe(m, 'fer'), laissePour(m, 'fer', 'c'), laissePour(m, 'bois', 'c')]).toEqual([4, 4, 4, Infinity]);
+    // Dans les seuls endroits où il a le droit : ce qui est mis de côté est retiré aussi.
+    expect([libreLa(m, 'fer', () => true), libreLa(m, 'fer', () => false)]).toEqual([4, 0]);
     expect(prendreLibre(m, 'fer', 6)).toBe(4);
     expect(prendreLibre(m, 'fer', 1)).toBe(0);
     expect(recetteTenue(m, [{ fer: 1 }])).toBeUndefined();

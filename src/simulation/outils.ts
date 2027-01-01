@@ -12,7 +12,7 @@ import { MAITRE } from './donnees/legendes';
 import { COMMANDES_OUTILS_MAX, FACONS, FACONS_AUX_BARRES, FORGE, IDS_OUTILS, MEULE_AFFUTER, type IdObjetAPart, type IdOutil, type IdQualite, MIEUX, OBJETS_A_PART, OUTILS_VRAIS, OUTIL_DU_GESTE, OUTIL_ORDINAIRE, type OutilDuGeste, QUALITES, REPARER_OUTIL, USURE_PIOCHE } from './donnees/outils';
 import { PECHE } from './donnees/peche';
 import { HEURES_JOURNEE, TRAVAUX } from './donnees/travaux';
-import { libreDe, prendreLibre, retenuPour } from './cote';
+import { libreDe, libreLa, prendreLibre, retenuPour } from './cote';
 import { combustiblePour, direMisDeCote } from './fours';
 import { estFemme } from './embauche';
 import { lire } from './lecture';
@@ -318,7 +318,7 @@ function refusCommande(m: Monde, c: CommandeOutil, sauf?: string): string | null
   const lui = m.sim.terres && c.pour !== undefined ? m.sim.personnes.find((p) => p.id === c.pour) : undefined;
   const materiaux = (): string | null => {
     // Celui qui se taille son outil ne prend pas ses bûches chez un autre : il ira en ramasser.
-    if (lui && c.fait <= 0 && entrees(matieresDe(m, c.qualite)).some(([r, q]) => m.sim.stocks.reduce((n, s) => n + (s.genre !== 'foyer' && prendAutour(m, lui, s, r, 'fabriquer_outil') ? quantite(s.contenu, r) : 0), 0) < q - 1e-6)) return 'Il n’a pas deux bûches dans une zone commune : il va ramasser des branches.';
+    if (lui && c.fait <= 0 && entrees(matieresDe(m, c.qualite)).some(([r, q]) => libreLa(m, r, (s) => prendAutour(m, lui, s, r, 'fabriquer_outil')) < q - 1e-6)) return 'Il n’a pas deux bûches dans une zone commune : il va ramasser des branches.';
     const l = c.fait > 0 ? [] : manque(m, matieresDe(m, c.qualite));
     const retenu = l.length ? retenuPour(m, matieresDe(m, c.qualite)) : undefined;
     if (retenu) return direMisDeCote(m, retenu);

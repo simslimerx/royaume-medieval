@@ -29,6 +29,8 @@ export function misDeCote(m: Lu, x: IdRessource, pour?: string): number {
 }
 /** Ce dont on peut se servir : tout ce qu'on a hors des feux, sauf ce qui est mis de côté pour un autre. */
 export const libreDe = (m: Lu, x: IdRessource, pour?: string): number => { const n = misDeCote(m, x, pour); return n ? Math.max(0, horsDesFeux(m, x) - n) : horsDesFeux(m, x); };
+/** La même chose, dans les seuls endroits où l'on a le droit de prendre ; ce qui est mis de côté est peut-être là : on le laisse. */
+export const libreLa = (m: Lu, x: IdRessource, la: (s: Stock) => boolean): number => Math.max(0, m.sim.stocks.reduce((n, s) => n + (s.genre !== 'foyer' && la(s) ? quantite(s.contenu, x) : 0), 0) - misDeCote(m, x));
 /** Ce qu'un porteur peut en prendre pour cet endroit-là ; sans limite quand rien n'est mis de côté. */
 export const laissePour = (m: Lu, x: IdRessource, pour?: string): number => { const n = misDeCote(m, x, pour); return n ? Math.max(0, horsDesFeux(m, x) - n) : Infinity; };
 /** Le premier de ces matériaux qui ne manque que parce qu'il est mis de côté ; undefined : aucun. */
