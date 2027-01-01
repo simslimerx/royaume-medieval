@@ -17,7 +17,9 @@ const ICI = new URL('./empreintes-ateliers.json', import.meta.url);
 const refaire = process.env['EMPREINTES'] === 'écrire';
 const connues: Record<string, string[]> = refaire ? {} : (JSON.parse(readFileSync(ICI, 'utf8')) as Record<string, string[]>);
 beforeAll(() => M.brancherCarte(generateur, climatPour));
-const empreinte = (e: EtatJeu): string => createHash('sha256').update(M.serialiser(e)).digest('hex').slice(0, 16);
+/** La réserve de meubles, ouverte dans tous les pays depuis que l'on commande au village : vide, c'est la seule chose de plus. Elle s'ôte ici, et les empreintes d'avant tiennent. */
+const sansReserve = (t: string): string => t.replace(/,"ranges":\[\]|"ranges":\[\],/, '');
+const empreinte = (e: EtatJeu): string => createHash('sha256').update(sansReserve(M.serialiser(e))).digest('hex').slice(0, 16);
 const ok = (r: S.ResultatTache): EtatJeu => { if (!r.ok) throw new Error(r.raison); return r.etat; };
 const TOUS = ['boulanger', 'tisserand', 'forgeron', 'tanneur', 'fondeur'] as const;
 /** Une fournée en cours, d'autres à la suite, comme en laissait l'ancienne fiche. */

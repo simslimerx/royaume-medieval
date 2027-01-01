@@ -426,7 +426,7 @@ L'état du jeu contient ce que le joueur VEUT (maisons tracées, meubles et obje
 
 ## Brancher les meubles : ranger, vendre, acheter
 
-**Allumé dans tous les pays**, neufs ou anciens (`allumer`, `morceaux.ts` ; `#eteins=mobilier`) : sans lui, on ne peut ni commander un meuble au village, ni garder un trophée. `activerMobilier(etat)`, une fois après `commencer`. Aucun écran ne montre encore les meubles du marchand ni « Ranger ». Rien ne se range chez une famille que l'on loge. Fichier `mobilier.ts`, réglages `MOBILIER` dans `donnees/commerce.ts`.
+**Allumé dans tous les pays**, neufs ou anciens (`allumer`, `morceaux.ts` ; `#eteins=mobilier`) : sans lui, on ne peut ni commander un meuble au village, ni garder un trophée. `activerMobilier(etat)`, une fois après `commencer`. Le marchand n'en apporte ni n'en vend (`MOBILIER.etal`), tant qu'aucun écran ne les montre ; « Ranger » n'a pas d'écran non plus. Rien ne se range chez une famille que l'on loge. Fichier `mobilier.ts`, réglages `MOBILIER` dans `donnees/commerce.ts`.
 
 **Commander au fumoir et au séchoir** (`conserves.ts`) : `commanderConserve({ objetId, quoi, combien, pour })`, `oublierConserve`, `presserConserve`, `avancerConserve` ; lecture `lireConserves`. La file est dans `cuisine.conserves`, absente tant que le joueur n'y commande rien : la partie est alors la même à l'octet. Ce qui est commandé et dont on a de quoi passe d'abord ; le reste attend sans rien bloquer, et un ouvrier continue de fumer de lui-même.
 

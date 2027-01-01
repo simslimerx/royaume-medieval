@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { paysDAteliers } from '../../src/jeu/banc/ateliers';
 import { avecSim } from '../../src/jeu/banc/ferme';
+import { avecChasse, chasseDe, equiper, legroupe, paysDeChasse, poserLeJoueur } from '../../src/jeu/banc/chasse';
 import { familles } from '../../src/jeu/banc/domaine';
 import { auDebutDe, regler, unVillage } from '../../src/jeu/banc/village';
 import type { EtatJeu } from '../../src/jeu/contrat';
@@ -9,6 +10,8 @@ import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { METIERS_FAMILLES } from '../../src/simulation/donnees/familles';
 import { metiersUtiles } from '../../src/simulation/metiers';
+import type { Gibier } from '../../src/carte/gibier';
+import { FICHES_GIBIER } from '../../src/simulation/donnees/chasse';
 import { ouvrir } from '../../src/simulation/monde';
 import { brancher, ok } from './joueur';
 
@@ -27,6 +30,23 @@ const enChantier = (type: string): EtatJeu => {
   }
   throw new Error(`Pas de place pour ${type}`);
 };
+
+// Comme dans `chasse.test.ts` : le joueur devant un groupe, puis toute la sortie.
+function devant(e: EtatJeu, g: Gibier): { e: EtatJeu; id: string } {
+  const la = legroupe(e, g)!;
+  expect(la, g).not.toBeNull();
+  const f = S.lireGibier(e, la.id)!;
+  // À pied sec, à une dizaine de mètres : là où l'ordre l'enverrait.
+  const r = S.ordonner(avecChasse(equiper(e, 'arc_long', 'arc', 'pointes', 'filet', 'epieu', 'epieu_acier', 'fronde'), {}), S.ID_JOUEUR, { genre: 'chasser', groupe: la.id, moyen: Object.keys(FICHES_GIBIER[f.gibier].moyens).at(-1) as S.Moyen });
+  const ou = r.ok ? r.etat.simulation!.chasse!.sorties.at(-1)! : la;
+  return { e: poserLeJoueur(e, ou), id: la.id };
+}
+const chasser = (e: EtatJeu, groupe: string, moyen: S.Moyen, gens = 1): EtatJeu => ok(S.ordonner(e, S.ID_JOUEUR, { genre: 'chasser', groupe, moyen, gens })).etat;
+/** Jusqu'à la fin de la partie, un jour au plus. */
+function jusquAuBout(e: EtatJeu): EtatJeu {
+  for (let h = 0; h < 24 && chasseDe(e).sorties.length; h++) e = S.avancer(e, 1);
+  return e;
+}
 
 describe('comme journaliers', () => {
   for (const [metier, type] of [['menuisier', 'table_ronde'], ['brodeur', 'fauteuil_brode']] as const) it(`un ${metier} se présente quand un ouvrage l’attend (${type})`, () => {
@@ -64,12 +84,35 @@ describe('commander un meuble au village, dans un pays ouvert par le jeu', () =>
     expect(dit(avecSim(e, { ranges: e.maisons.flatMap((m) => plein.map((r) => ({ ...r, id: `${r.id}-${m.id}`, maisonId: m.id }))) }))).toMatch(/plus de place sous ton toit/);
     expect(dit(regler(e, { grenier: 0, cote: 0 }))).toMatch(/trop gros ouvrage/);
   });
+  it('jamais rangé dans une maison à toi où tu loges une famille', () => {
+    const e = ouvert();
+    const loger = (x: EtatJeu, maisons: readonly string[]): EtatJeu => avecSim(x, { familles: { ...x.simulation!.familles!, familles: familles(x).map((f, i) => (maisons[i] ? { ...f, terre: { ...f.terre!, maisonId: maisons[i]! } } : f)) } });
+    const r = S.commanderMeuble(loger(e, e.maisons.map((h) => h.id)), 'table_bois');
+    expect(r.ok ? '' : r.raison).toMatch(/maison couverte/);
+  });
   it('la dernière famille s’en va : ce qui est payé est livré quand même', () => {
     let q = ok(S.commanderMeuble(ouvert(), 'table_bois')).etat;
     q = avecSim(q, { familles: { ...q.simulation!.familles!, prochaine: Number.MAX_SAFE_INTEGER, familles: [] } });
     for (let j = 0; j < 3; j++) q = S.avancer(q, 24);
     expect(livre(q)).toBe(true);
   });
+});
+it('un trophée de chasse attend sous ton toit, dans un pays ouvert par le jeu', { timeout: 300_000 }, () => {
+  const { e } = paysDeChasse({ jour: 30, noble: true });
+  // La partie d'un joueur : la réserve n'y avait jamais été ouverte.
+  const { ranges: _r, ...sim } = e.simulation!;
+  const nu = { ...e, simulation: sim } as EtatJeu;
+  const prise = (pays: EtatJeu): EtatJeu => {
+    const { e: la, id } = devant(equiper(pays, 'arc_long'), 'cerf');
+    for (let essais = 0; essais < 60; essais++) {
+      const f = jusquAuBout(chasser(avecChasse(la, { essais }), id, 'arc_long'));
+      if (chasseDe(f).prises.cerf) return f;
+    }
+    throw new Error('Aucun cerf pris.');
+  };
+  const trophees = (x: EtatJeu): number => (x.simulation!.ranges ?? []).filter((r) => r.type === 'bois_cerf').length;
+  expect(trophees(prise(nu)), 'avant : perdu').toBe(0);
+  expect(trophees(prise(allumer(nu))), 'le jeu l’ouvre : gardé').toBe(1);
 });
 it('copier une maison ne recommence pas une tapisserie', () => {
   const p = paysDAteliers();

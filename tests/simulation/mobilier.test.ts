@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { coutMeuble } from '../../src/economie';
 import * as M from '../../src/modele';
@@ -102,7 +102,20 @@ describe('ranger et ressortir', () => {
   });
 });
 
+it('le marchand n’apporte ni ne vend aucun meuble tant qu’aucun écran ne les montre', () => {
+  const e = auMarche(bourse(chezMoi().e, 300));
+  expect(S.lireCommerce(e)!.meubles).toBeUndefined();
+  const p = e.simulation!.personnes.find((q) => q.etal)!;
+  expect(p.etal!.meubles).toBeUndefined();
+  // Même s'il en restait à son étal, dans une partie d'avant.
+  const x: MeubleEtal = { id: 'reste', type: 'coffre', modele: 0, graine: 1, finition: 'brut', qualite: 1, prix: 10 };
+  const reste = avecSim(e, { personnes: e.simulation!.personnes.map((q) => (q === p ? { ...q, etal: { ...q.etal!, meubles: [x] } } : q)) });
+  expect(refus(S.acheterMeuble(reste, 'reste'))).toMatch(/ne l’a plus/);
+});
 describe('acheter et vendre', () => {
+  // Les règles restent écrites et vérifiées, pour le jour où il en vendra.
+  beforeAll(() => { (MOBILIER as { etal: boolean }).etal = true; });
+  afterAll(() => { (MOBILIER as { etal: boolean }).etal = false; });
   it('le marchand apporte trois meubles de son niveau, toujours les mêmes ; on en achète un, on le pose', () => {
     let e = auMarche(bourse(chezMoi().e, 300));
     const v = S.lireCommerce(e)!;

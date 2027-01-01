@@ -18,7 +18,9 @@ vi.mock('../../src/jeu/interface/ajouts', async (vrai) => ({ ...(await vrai<obje
  */
 const FICHIER = new URL('./chasse-identite.json', import.meta.url);
 const lire = (nom: string): Record<string, string> => (JSON.parse(readFileSync(new URL(`../interface/${nom}`, import.meta.url), 'utf8')) as { parties: Record<string, string> }).parties;
-const empreinte = (e: EtatJeu): string => createHash('sha256').update(serialiser(e)).digest('hex').slice(0, 20);
+/** La réserve de meubles, ouverte dans tous les pays depuis que l'on commande au village : vide, c'est la seule chose de plus. Elle s'ôte ici, et les empreintes d'avant tiennent. */
+const sansReserve = (t: string): string => t.replace(/,"ranges":\[\]|"ranges":\[\],/, '');
+const empreinte = (e: EtatJeu): string => createHash('sha256').update(sansReserve(serialiser(e))).digest('hex').slice(0, 20);
 const ok = (r: { ok: true; etat: EtatJeu } | { ok: false; raison: string }): EtatJeu => { if (!r.ok) throw new Error(r.raison); return r.etat; };
 const relire = (texte: string): EtatJeu => { const e = ok(deserialiser(texte)); return peupler(e.simulation?.montagne?.aRendre ? ok(S.placerJoueur(e)) : e); };
 

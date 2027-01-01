@@ -328,7 +328,7 @@ export const acheterMeuble = (etat: EtatJeu, id: string): ResultatTache =>
     if (!m.sim.ranges) return { raison: PAS_ACTIF };
     const a = aLetal(m);
     if (typeof a === 'string') return { raison: a };
-    const x = a.e.meubles?.find((y) => y.id === id);
+    const x = MOBILIER.etal ? a.e.meubles?.find((y) => y.id === id) : undefined;
     if (!x) return { raison: 'Il ne l’a plus.' };
     if (m.sim.pieces < x.prix) return { raison: `Il te manque ${Math.ceil(x.prix - m.sim.pieces)} pièces.` };
     const h = maisonPour(m, x, a.p);
