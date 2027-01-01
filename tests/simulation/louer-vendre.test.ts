@@ -386,6 +386,23 @@ describe('la jauge d’acceptation', () => {
       expect(m.sim.familles!.laissees![0]).toMatchObject({ chassee: true, abimee: 0.5 });
     }
   });
+  it('ta maison vendue à crédit : on ne rachète que la part qu’ils avaient payée', () => {
+    const avant = riche(peindre(attente, 'vendre', autourDeLaVide, 800), 9000);
+    const e = installee(ok(S.accepterFamille(avant, famille(avant).id)).etat);
+    const prix = (du: number): number => {
+      const m = ouvrir(e);
+      partirDIci(m, { ...famille(e), terre: { ...famille(e).terre!, prix: 800, convenu: 800, du } } as never, 'impots');
+      const q = { ...m.etat, simulation: m.sim as never } as EtatJeu;
+      const l = q.simulation!.familles!.laissees!.at(-1)!;
+      const lu = M.deserialiser(M.serialiser(q));
+      expect(lu.ok && lu.etat.simulation!.familles!.laissees!.at(-1)!.payee).toBe(l.payee);
+      return prixLaissee(q, l);
+    };
+    const [tout, moitie] = [prix(0), prix(400)];
+    expect(tout).toBeGreaterThanOrEqual(800);
+    expect(moitie).toBeGreaterThanOrEqual(400);
+    expect(moitie).toBeLessThanOrEqual(Math.ceil(tout / 2));
+  });
   it('abîmée, elle se rachète à son plein prix, moins ce que son toit a perdu', () => {
     const batie = installee(ok(S.accepterFamille(peindre(attente, 'louer', pre(12, 10), 60), famille(attente).id)).etat);
     const m = ouvrir(batie);

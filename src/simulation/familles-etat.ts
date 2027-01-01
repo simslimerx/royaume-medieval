@@ -220,6 +220,8 @@ export interface MaisonLaissee {
   readonly abimee?: number;
   /** Le joueur les a fait partir : elle se rachète à son plein prix (décision du créateur). */
   readonly chassee?: true;
+  /** Une maison du joueur, vendue à crédit : la part qu'ils en avaient payée. Le reste n'a jamais cessé d'être à lui. */
+  readonly payee?: number;
   /** Prise par un prêteur : elle se rachète à son prix, et non à moitié. */
   readonly saisie?: true;
 }
@@ -507,7 +509,7 @@ export function relireFamilles(v: unknown): EtatFamilles | undefined {
   const laissees = liste(v['laissees']).flatMap((b): MaisonLaissee[] => {
     const [id, de, terre] = [texte(b['id']), texte(b['de']), terreLue(b['terre'])];
     const maison = maisonLue(b['maison']);
-    return id && de && terre && maison ? [{ id, de, ...(b['saisie'] === true && { saisie: true as const }), ...(b['chassee'] === true && { chassee: true as const }), ...(fini(b['abimee']) && { abimee: Math.min(1, Math.max(0.05, b['abimee'])) }), ...(Number.isSafeInteger(b['numero']) && { numero: b['numero'] as number }), ...(point(b['entree']) && { entree: { x: b['entree'].x, y: b['entree'].y } }), terre, maison, meubles: meublesLus(b['meubles'], maison), exterieurs: exterieursLus(b['exterieurs'], maison), traces: tracesLues(b['traces'], maison), depuis: fini(b['depuis']) ? b['depuis'] : 0 }] : [];
+    return id && de && terre && maison ? [{ id, de, ...(b['saisie'] === true && { saisie: true as const }), ...(b['chassee'] === true && { chassee: true as const }), ...(fini(b['payee']) && { payee: Math.min(1, Math.max(0, b['payee'])) }), ...(fini(b['abimee']) && { abimee: Math.min(1, Math.max(0.05, b['abimee'])) }), ...(Number.isSafeInteger(b['numero']) && { numero: b['numero'] as number }), ...(point(b['entree']) && { entree: { x: b['entree'].x, y: b['entree'].y } }), terre, maison, meubles: meublesLus(b['meubles'], maison), exterieurs: exterieursLus(b['exterieurs'], maison), traces: tracesLues(b['traces'], maison), depuis: fini(b['depuis']) ? b['depuis'] : 0 }] : [];
   });
   const [appel, appele] = [v['appel'], estObjet(v['appel']) ? metierLu(v['appel']['metier']) : null];
   const village = villageLu(v['village']);

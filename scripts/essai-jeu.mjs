@@ -8376,12 +8376,12 @@ async function vendreTerre(vue) {
   // Le doigt tenu fait défiler le prix, même si la petite carte ne se redessine pas dessous.
   const prixDit = () => lire(() => Number(document.querySelector('.carte-famille [data-cle="prix/champ"]').value));
   const tenuDe = await prixDit();
-  const moinsLa = await page.locator('.carte-famille [data-cle="prix/moins"]').boundingBox();
-  await page.mouse.move(moinsLa.x + moinsLa.width - 12, moinsLa.y + moinsLa.height / 2);
-  await page.mouse.down();
+  // Au doigt, et non à la souris : elle ferait paraître les raccourcis du clavier, et la carte bougerait dessous.
+  const doigt = (sorte) => lire((t) => document.querySelector('.carte-famille [data-cle="prix/moins"]').dispatchEvent(new PointerEvent(t, { bubbles: true, pointerType: 'touch', pointerId: 7, isPrimary: true })), sorte);
+  await doigt('pointerdown');
   await o.attendre(1500);
   const pendant = await prixDit();
-  await page.mouse.up();
+  await doigt('pointerup');
   await o.attendre(300);
   verifier(pendant < tenuDe - 200 && Math.abs((await prixDit()) - pendant) <= 100, `le doigt tenu fait défiler le prix (${tenuDe}, ${pendant}, ${await prixDit()})`);
   await taper(o, '.carte-famille [data-cle="prix/moins"]');
