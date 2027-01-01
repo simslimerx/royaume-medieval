@@ -5,6 +5,9 @@ import { domaine, engagerA, garnir, sansSouci, vider } from '../../src/jeu/banc/
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import type { IdOutil, IdQualite } from '../../src/simulation/donnees/outils';
+import { ouvrir } from '../../src/simulation/monde';
+import { accorderOutils, vendreOutils } from '../../src/simulation/outils';
+import { deposer, prendre } from '../../src/simulation/stocks';
 import { brancher, ok, rallier } from './joueur';
 import { verifierComptes } from './verifier';
 
@@ -79,6 +82,20 @@ describe('chacun son outil', () => {
     expect(jusqua(commun, 24, (x) => haches(x).includes(COLIN)).simulation!.outils!.liste).toHaveLength(2);
     const lu = M.deserialiser(M.serialiser(commun));
     expect(lu.ok && lu.etat.simulation!.outils).toEqual(commun.simulation!.outils);
+  });
+  it('vendu, un outil sort de là où il est rangé : les autres restent à leur place', () => {
+    const e = S.avancer(ok(S.activerTerres(avecSim(depart([['hache', 'acier'], ['pelle', 'fer'], ['pelle', 'fer']]), { terres: undefined } as Partial<S.Simulation>))).etat, 1 / 30);
+    const m = ouvrir(e);
+    const aire = e.exterieurs.at(-1)!.id;
+    const [s, t] = [m.sim.stocks.find((x) => x.objetId === D.caisse)!, m.sim.stocks.find((x) => x.objetId === aire)!];
+    prendre(m, s, 'outils', 2);
+    deposer(m, m.sim.stocks.find((x) => x.id === t.id)!, 'outils', 2);
+    const ou = (outil: IdOutil): string => (outil === 'hache' ? s.id : t.id);
+    m.sim.outils = { ...m.sim.outils!, liste: m.sim.outils!.liste.map((o) => ({ ...o, ou: ou(o.outil) })) };
+    expect(vendreOutils(m, 1)).toBe(1);
+    accorderOutils(m);
+    expect(m.sim.outils!.liste.map((o) => [o.outil, o.ou])).toEqual([['hache', s.id], ['pelle', t.id]]);
+    expect([s.id, t.id].map((id) => m.sim.stocks.find((x) => x.id === id)!.contenu.outils)).toEqual([1, 1]);
   });
   it('pas une bûche : il part en ramasser deux', () => {
     const [d0, arbre] = [depart([['pelle', 'bois']], 0), unArbre()];

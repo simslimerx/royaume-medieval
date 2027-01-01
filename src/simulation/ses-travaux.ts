@@ -20,6 +20,7 @@ import { type Fait, type Pastille, couleurs } from './sommaire';
 import { entrepotDe, lieuDeLaConsigne, pourCeDepot, refusDeRemplir, remplirSelonSaListe, transitFerme, vueEntrepots } from './entrepots';
 import { vivresHorsDuCommun } from './cuisine';
 import { arbresPlantes, fruitiersIci, nombreAReplanter, replanterPour } from './replante';
+import { horsDuCommun } from './fours';
 import { type Travail, raisonBlocage, repondA, tousLesTravaux, travailDe } from './travaux';
 
 /** SES TRAVAUX, UN PAR UN : ce qu'il en fait, ou ce qu'il attend. La couleur vient de `sommaire.ts` ; ici, les faits. */
@@ -79,6 +80,8 @@ function faitDe(m: Monde, p: Personne, c: Consigne, tous: readonly Travail[]): F
   if (m.climat.saison === 'hiver' && c.travaux.some((g) => DES_CHAMPS.has(g))) return repos('Les champs dorment jusqu’au printemps');
   const prive = c.travaux.includes('cuisiner') ? vivresHorsDuCommun(m, p) : null;
   if (prive) return { phrase: prive.replace(/\.$/, ''), possible: false };
+  const attend = c.travaux.some((g) => D_ATELIER.has(g)) ? (m.sim.fours?.fournees ?? []).map((f) => horsDuCommun(m, f)).find((x) => x) : undefined;
+  if (attend) return { phrase: attend.replace(/\.$/, ''), possible: false };
   const arret = c.travaux.some((g) => D_ATELIER.has(g)) ? ceQuiArrete(m, p, c.travaux) : null;
   if (arret) return { phrase: arret.phrase.replace(/\.$/, ''), possible: false, viendra: arret.etat === 'attente' };
   return repos('Rien à y faire pour le moment');

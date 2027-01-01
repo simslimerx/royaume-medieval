@@ -4,6 +4,7 @@ import { avecSim, batiTout, donner } from '../../src/jeu/banc/ferme';
 import { domaine, engagerA, epandre, sansSouci, vider } from '../../src/jeu/banc/entrepots';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
+import { RECETTES_FOUR } from '../../src/simulation/donnees/fours';
 import { brancher, ok, refus } from './joueur';
 import { verifierComptes } from './verifier';
 
@@ -95,6 +96,22 @@ describe('ce que l’ouvrage prend autour', () => {
     expect(S.sesTravaux(sans, AUBIN)[0]).toMatchObject({ couleur: 'rouge', phrase: expect.stringMatching(/pas dans une zone commune/) });
     expect(cuit(passer(aColin(reduire(e, 9, 8), 16, 8), 24))).toBe(0);
   }, 60_000);
+  it('à l’atelier : ce qu’il faut est au joueur seul, et il n’y va pas ; le jeu le dit, puis se tait quand on partage', () => {
+    const r = RECETTES_FOUR.fer;
+    let e = poser(ok(S.activerFours(depart())).etat, r.atelier, 30, 30);
+    const objetId = e.exterieurs.at(-1)!.id;
+    for (const [x, q] of Object.entries({ ...r.materiaux, charbon_bois: r.chaleur + 2 })) e = donner(e, x as never, q as number, p(36, 26));
+    e = ouvrir(avecSim(e, { personnes: e.simulation!.personnes.map((q) => ({ ...q, ...(q.id === S.ID_JOUEUR ? { autonome: false } : { metiers: { ...q.metiers, [r.metiers[0]!]: 1 } }) })) }));
+    e = ok(S.lancerFournee(e, { objetId, recette: 'fer', encore: 0 })).etat;
+    const dit = (x: EtatJeu): string => S.lireFours(x)!.fours.flatMap((q) => [q.fournee?.raison ?? '']).join('');
+    const alerte = (x: EtatJeu): boolean => S.alertes(x).some((q) => q.id.startsWith('four_prive'));
+    const prive = reduire(e, 30, 30);
+    expect(dit(prive)).toMatch(/pas le droit de prendre .*hors de la zone commune/);
+    expect(alerte(prive)).toBe(true);
+    expect([dit(e), alerte(e)]).toEqual(['', false]);
+    // Le joueur s'en charge de lui-même : rien à dire.
+    expect(alerte(avecSim(prive, { personnes: prive.simulation!.personnes.map((q) => ({ ...q, autonome: true })) }))).toBe(false);
+  });
 });
 
 describe('peindre', () => {

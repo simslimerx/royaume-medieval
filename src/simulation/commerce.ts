@@ -352,8 +352,7 @@ export const echanger = (etat: EtatJeu, vendre: Contenu, acheter: Contenu): Resu
     let { coffre, achetes } = e;
     for (const [r, q0] of entrees(vendre)) {
       if (r === 'vin' || r === 'vin_bouteille') vendreVin(m, q0, r);
-      noter(m, 'vendu', r, prendreLibre(m, r, q0));
-      if (r === 'outils' && m.sim.outils) vendreOutils(m, q0);
+      noter(m, 'vendu', r, r === 'outils' && m.sim.outils ? vendreOutils(m, q0) : prendreLibre(m, r, q0));
       achetes = changer(achetes, r, q0);
     }
     for (const [r, q] of entrees(acheter)) {

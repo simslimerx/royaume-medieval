@@ -33,7 +33,8 @@ import type { EtapeFournee, EtatFours, Fournee, OuvrageEnFile } from './fours-et
 import { type Monde, MINUTES_JOUR, changer, entrees, estVide, froideur, noter, nouvelId, quantite, remplacer, vue } from './monde';
 import { assezPartout, dispoDe, intacte, lancerCeQuiManque, mainDeLaFournee, produit, triVoulu } from './production';
 import { atelierFerme } from './atteindre';
-import { laissePour, libreDe, misDeCote, prendreLibre } from './cote';
+import { laissePour, libreDe, libreLa, misDeCote, prendreLibre } from './cote';
+import { peutSeServir } from './terres';
 import { conteneursDe, estNourriture, placePour, poserASol, horsDesFeux } from './stocks';
 import { placeSousCeToit } from './mobilier';
 import { estPrete } from './ordres';
@@ -730,6 +731,18 @@ function phraseManque(m: Monde, r: RecetteFour, f: Fournee): string {
   return `Plus de charbon pour ${ATELIERS[r.atelier].ton} : il faut encore ${direCombustible(resteAChauffer(r, f))}. Une meule à charbon en fait avec du bois.`;
 }
 /**
+ * CE QU'IL FAUT EST LÀ, MAIS PERSONNE N'A LE DROIT DE LE PRENDRE : hors de la zone commune, et le joueur n'y va pas de lui-même. L'ouvrage attendrait sans fin : on le dit. Null : quelqu'un peut en
+ * porter, tout y est déjà, ou cela manque pour de bon (`phraseManque`).
+ */
+export function horsDuCommun(m: Monde, f: Fournee): string | null {
+  const r = f.etape === 'charger' ? recetteDe(f.recette) : undefined;
+  if (!m.sim.terres || !r) return null;
+  const eux = siens(m).filter((p) => p.autonome);
+  const prend = (x: IdRessource): boolean => siens(m).some((p) => quantite(p.porte, x) > PETIT) || eux.some((p) => libreLa(m, x, (s) => peutSeServir(m, p, s, x)) > PETIT);
+  const x = resteAMettre(r, f).map(([y]) => y).find((y) => enReserve(m, y) > PETIT && laissePour(m, y, f.id) > PETIT && !prend(y));
+  return x === undefined ? null : `Tes employés n’ont pas le droit de prendre ${AVEC_ARTICLE[x]}, hors de la zone commune : à toi d’en porter, ou d’en ranger dans la zone commune.`;
+}
+/**
  * PAS DE PRESSAGE SANS TONNEAU (décision du créateur) : ce qu'il reste de place pour le vin dans les rangements qui le prennent, une fois rentré celui qui
  * traîne, que l'on porte, ou qui se fait déjà. Le sac du départ ne compte pas.
  */
@@ -1088,6 +1101,8 @@ export function alertesFours(m: Monde): Alerte[] {
     const ou = { x: e.x, y: e.y };
     if (f.etape === 'prete') return [{ id: `four_pret:${f.id}`, niveau: 'info', phrase: `${majuscule(ton)} est ${feminin ? 'prête' : 'prêt'} : il reste à ${mots ? 'sortir' : 'en sortir'} ${quantiteEnClair(r.produit.ressource, quantite(f.apporte, r.produit.ressource))}.`, ou }];
     if (sansSurveillance(m, r, f)) return [{ id: `four_seul:${f.id}`, niveau: 'attention', phrase: `Personne ne surveille ${ton} : envoie quelqu’un${mots?.passer ? ` ${mots.passer}` : ''}, ou une part ${mots ? 'sera perdue' : 'de la fournée sera perdue'}.`, ou }];
+    const prive = horsDuCommun(m, f);
+    if (prive) return [{ id: `four_prive:${f.id}`, niveau: 'attention', phrase: prive, ou }];
     const chaleur = resteAChauffer(r, f);
     if (f.etape !== 'charger' || chaleur <= PETIT || combustiblePour(m, chaleur)) return [];
     // Dit d'avance, pendant que l'on porte encore le reste. S'il ne manque plus que lui, l'alerte des travaux arrêtés le dit déjà (`alertes.ts`).
@@ -1264,7 +1279,7 @@ export function attendue(m: Monde, r: RecetteFour, f?: Fournee): number {
 }
 function vueFournee(m: Monde, f: Fournee, r: RecetteFour): VueFournee {
   const t = travailFour(m, f.id);
-  const raison = t && blocageFour(m, t);
+  const raison = (t && blocageFour(m, t)) || horsDuCommun(m, f);
   const cle = cleDe(f.id);
   const qui = m.sim.personnes.find((p) => p.activite.cle === cle && (p.activite.genre === 'travailler' || p.activite.genre === 'porter'))?.id;
   const auFeu = heuresAuFeu(m, f);

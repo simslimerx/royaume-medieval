@@ -10,7 +10,7 @@ import type { PlanMaison } from '../modele/plan';
 import type { Vec } from '../rendu/contrat';
 import type { Alerte } from './alertes';
 import { compterAuCommun, mangerAuCommun } from './au-commun';
-import { valeurChezEux } from './avoir';
+import { perteDuToit, valeurChezEux } from './avoir';
 import { aucunBijou, bijouSimple, bijouxLibres, unBijou } from './bijoux';
 import { inscrireBati } from './chantiers';
 import { avancerCommun, enPanne, prixDuCommun, tracerZone } from './communs';
@@ -167,15 +167,19 @@ export function partirDIci(m: Monde, f: Famille & { compte: CompteFamille }, cau
   marquer(m, { quoi: 'depart', nom: f.nom, reputation: reputation - v.reputation }, { reputation, parties: v.parties + (cause === 'rachat' ? 0 : 1), partis: [...(v.partis ?? []), { nom: f.nom, pas: m.sim.pas, cause, ...(sort !== 'intacte' && { maison: sort }) }].slice(-4) });
 }
 /** L'état d'une maison laissée, de 1 le jour du départ à la ruine. */
-export const etatLaissee = (l: MaisonLaissee, pas: number): number => { const j = Math.max(0, pas - l.depuis) / MINUTES_JOUR; return (l.abimee ?? 1) * (j <= LAISSEE.jours ? 1 - ((1 - LAISSEE.fin) * j) / LAISSEE.jours : Math.max(LAISSEE.ruine, LAISSEE.fin - ((LAISSEE.fin - LAISSEE.ruine) * (j - LAISSEE.jours)) / LAISSEE.jours)); };
+const ageLaissee = (l: MaisonLaissee, pas: number): number => { const j = Math.max(0, pas - l.depuis) / MINUTES_JOUR; return (j <= LAISSEE.jours ? 1 - ((1 - LAISSEE.fin) * j) / LAISSEE.jours : Math.max(LAISSEE.ruine, LAISSEE.fin - ((LAISSEE.fin - LAISSEE.ruine) * (j - LAISSEE.jours)) / LAISSEE.jours)); };
+export const etatLaissee = (l: MaisonLaissee, pas: number): number => (l.abimee ?? 1) * ageLaissee(l, pas);
 /** Ce qu'on en demande : la moitié de ce qu'elle vaut dans l'état où elle est, et la moitié de la terre qu'ils avaient payée. */
 export function prixLaissee(etat: EtatJeu, l: MaisonLaissee, pour: 'joueur' | 'famille' = 'joueur'): number {
   // Prise par un prêteur : au prix où il l'a prise, moins ce qu'elle s'abîme.
   if (l.saisie && l.terre.prix) return Math.max(1, Math.round(l.terre.prix * etatLaissee(l, etat.simulation!.pas)));
   const neuve = l.terre.facon === 'maison' ? valeurDeLOrigine(etat, l) : valeurChezEux(etat, l);
+  // Abîmée par ceux qu'on a chassés : on ne retire que la moitié de ce que son toit a vraiment perdu. Sans cela, elle rapporterait plus à revendre qu'une maison intacte.
+  const [age, plan] = [ageLaissee(l, etat.simulation!.pas), l.terre.facon === 'maison' ? etat.maisons.find((x) => x.id === l.terre.maisonId) : l.maison];
+  const casse = l.abimee === undefined || !plan ? 0 : perteDuToit(plan, age, age * l.abimee);
   // Vendue au prix du joueur : jamais moins que ce qu'ils ont payé, même en attendant (seul le toit vieillit). Sans cela, la vendre cher puis les chasser par l'impôt rapporterait.
   const paye = pour === 'joueur' ? Math.ceil(l.terre.convenu ?? 0) : 0;
-  return Math.max(1, paye, Math.round(LAISSEE.part * (neuve * etatLaissee(l, etat.simulation!.pas) + (l.terre.facon === 'vendue' ? (l.terre.prix ?? 0) : 0))));
+  return Math.max(1, paye, Math.round(LAISSEE.part * (neuve * age - casse + (l.terre.facon === 'vendue' ? (l.terre.prix ?? 0) : 0))));
 }
 const valeurDeLOrigine = (etat: EtatJeu, l: MaisonLaissee): number => {
   const h = etat.maisons.find((x) => x.id === l.terre.maisonId);
@@ -357,6 +361,7 @@ export const renvoyerFamille = (recu: EtatJeu, id: string): ResultatTache =>
     if (!f) return { raison: m.sim.familles?.familles.some((x) => x.id === id && x.terre) ? 'Ils s’installent encore : attends que leur maison soit finie.' : PARTIS };
     if (chezElle(f)) return { raison: 'Ils sont chez eux : cette terre leur appartient.' };
     if (f.compte.part?.cause === 'renvoi') return { raison: 'Tu le leur as déjà dit.' };
+    if (f.compte.part?.cause === 'loyer') return { raison: 'Ils s’en vont déjà, à la fin de la saison.' };
     const v = villageDe(m.sim.familles);
     const [estime, reputation] = [marquerEstime(v.estime, 'renvoi'), Math.max(0, v.reputation + REPUTATION_EVENEMENTS.renvoi)];
     // Ils avaient déjà dit qu'ils partaient : ce jour-là tient, s'il vient avant.
@@ -709,7 +714,7 @@ export function lireCompte(m: Monde, f: Famille): VueCompte | null {
     bonheur: c.bonheur, humeur: c.bonheur >= BONHEUR.content ? 'Contents' : c.bonheur >= BONHEUR.triste ? 'Ça va' : 'Malheureux', cause: dit?.quoi ?? '', causes, vivres: Math.floor(joursDeVivres(f, m.sim.pas)), parAn: Math.round((produitDe(f) * poidsActuel(m, f, communs)) / 100),
     ...(c.dernier && { dernier: direDernier(c.dernier) }), ...(f.terre?.du && { du: Math.ceil(f.terre.du) }), toitFuit: c.toit >= TOIT.fuit, demande: !!c.demande?.ouverte, don: { jours: Math.min(AIDE.jours, jours), quoi: l.map((x) => enClair(x.r, x.q)).join(', '), possible: jours >= 1 },
     ...(m.sim.terres && { commun: { repas: c.commun?.repas ?? 0, jours: (c.commun?.repas ?? 0) / (3 * Math.max(1, f.membres.length)), valeur: Math.round(c.commun?.valeur ?? 0) } }),
-    argent: lireArgent(m, f), cadeau: { quoi: cadeauDe(m, f).dit, ...(refus && { refus }) }, renvoyable: !chezElle(f) && p?.cause !== 'renvoi',
+    argent: lireArgent(m, f), cadeau: { quoi: cadeauDe(m, f).dit, ...(refus && { refus }) }, renvoyable: !chezElle(f) && p?.cause !== 'renvoi' && p?.cause !== 'loyer',
     ...(p && { part: { jours: reste, phrase: `Les ${f.nom} partiront dans ${reste} jour${reste > 1 ? 's' : ''} : ${CAUSES[p.cause]}.` } }), an: c.an, ...(c.avant && { avant: c.avant }), cote: Math.round(c.cote),
   };
 }

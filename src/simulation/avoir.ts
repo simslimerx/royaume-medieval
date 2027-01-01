@@ -95,6 +95,8 @@ export function valeurChezEux(etat: EtatJeu, l: { maison: PlanMaison; meubles: E
   const nue = { ...seule, simulation: sim };
   return maisons(nue, sim).valeur + compterMeubles(nue, sim) + l.exterieurs.reduce((s, e) => s + prixObjet(e.type), 0);
 }
+/** Ce que perd une maison quand son toit passe d'un état à l'autre. */
+export const perteDuToit = (h: PlanMaison, de: number, a: number): number => partsDe(h).reduce((s, p) => s + (p.toit ? p.quantite * p.prix * (selonEtat(de, COMPTE.toitUse) - selonEtat(a, COMPTE.toitUse)) : 0), 0);
 /** Une maison bâtie, telle qu'elle compte dans l'avoir, avec les meubles qui y sont. */
 export function valeurDeLaMaison(etat: EtatJeu, id: string): number {
   const sim = etat.simulation;

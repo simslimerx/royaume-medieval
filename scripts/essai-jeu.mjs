@@ -8408,7 +8408,7 @@ async function vendreTerre(vue) {
   await photo('loyer');
   await taper(o, '.carte-famille [data-cle="loyer/oui"]');
   await o.attendre(500);
-  verifier(/refusent, ils s’en vont/.test(await carte()), `monter le loyer demande « Oui » (${await carte()})`);
+  verifier(/refusent, ils partent à la fin de la saison, et ton estime baisse de 9/.test(await carte()), `monter le loyer demande « Oui » (${await carte()})`);
   await o.contexte.close();
   console.log(`Une terre se vend, puis se rachète (${vue}).`);
 }

@@ -6,6 +6,7 @@ import { domaine, familles, jusqua, quandIlsAttendent } from '../../src/jeu/banc
 import { auRang, regler } from '../../src/jeu/banc/village';
 import { avecSim } from '../../src/jeu/banc/ferme';
 import { ouvrir } from '../../src/simulation/monde';
+import { perteDuToit } from '../../src/simulation/avoir';
 import { partirDIci, prixLaissee, reprendre } from '../../src/simulation/village';
 import { JOURS_SAISON } from '../../src/carte/contrat';
 import { brancher } from './joueur';
@@ -373,6 +374,19 @@ describe('la jauge d’acceptation', () => {
     const avant = batie.simulation!.familles!.village?.estime ?? 50;
     const trop = ok(S.changerLoyer(batie, id, S.lireFamilles(batie)!.familles[0]!.bail!.max)).etat;
     expect(trop.simulation!.familles!.village!.estime).toBeCloseTo(avant - 9, 6);
+    // Une seule fois : on ne renvoie pas ceux qui s'en vont déjà.
+    expect(non(S.renvoyerFamille(trop, id))).toMatch(/s’en vont déjà/);
+    expect(S.lireFamilles(trop)!.familles[0]!.compte!.renvoyable).toBe(false);
+  });
+  it('abîmée, elle se rachète un peu moins cher, mais jamais moins que ce que son toit a perdu', () => {
+    const batie = installee(ok(S.accepterFamille(peindre(attente, 'louer', pre(12, 10), 60), famille(attente).id)).etat);
+    const m = ouvrir(batie);
+    for (let n = 1; !m.sim.familles!.laissees?.length || m.sim.familles!.laissees[0]!.abimee === undefined; n++) { m.sim.familles = { ...batie.simulation!.familles!, laissees: [] }; partirDIci(m, { ...famille(batie), numero: n } as never, 'loyer'); }
+    const { abimee, ...intacte } = m.sim.familles!.laissees[0]!;
+    const e = { ...m.etat, simulation: m.sim as never } as EtatJeu;
+    const [moins, perdu] = [prixLaissee(e, intacte) - prixLaissee(e, { ...intacte, abimee: abimee! }), perteDuToit(intacte.maison, 1, abimee!)];
+    expect(moins).toBeGreaterThan(0);
+    expect(moins).toBeLessThan(perdu);
   });
   it('un loyer haut, mais accepté, ne fâche pas une famille aisée', () => {
     const e0 = peindre(attente, 'louer', autourDeLaVide, 60);

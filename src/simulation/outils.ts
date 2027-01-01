@@ -115,14 +115,18 @@ export function accorderOutils(m: Monde): void {
 }
 /** Combien le marchand en prend : il ne veut pas de ceux de bois. */
 export const outilsAVendre = (m: Monde): number => etat(m).liste.filter((o) => deMetal(o) && o.a === undefined).length;
-/** Vendus : les moins bons de métal, d'abord ceux qu'on a en double. */
-export function vendreOutils(m: Monde, n: number): void {
+/** Vendus : les moins bons de métal, d'abord ceux qu'on a en double, pris là où chacun est rangé. Rend combien sont sortis des réserves. */
+export function vendreOutils(m: Monde, n: number): number {
+  let pris = 0;
   for (let i = 0; i < n; i++) {
     const { liste } = etat(m);
     const seul = (o: OutilReel): number => (liste.some((x) => x !== o && x.outil === o.outil) ? 0 : 100);
     const parti = liste.filter((o) => deMetal(o) && o.a === undefined).sort((a, b) => seul(a) + valeur(a) - seul(b) - valeur(b))[0];
     if (parti) ecrire(m, { liste: liste.filter((o) => o !== parti) });
+    const s = parti?.ou === undefined ? undefined : m.sim.stocks.find((x) => x.id === parti.ou && quantite(x.contenu, 'outils') >= 1 - 1e-6);
+    if (s) { prendre(m, s, 'outils', 1); pris++; } else pris += prendreLibre(m, 'outils', 1);
   }
+  return pris;
 }
 /** Un de plus dans les réserves, là où sont déjà les autres. */
 function ranger(m: Monde, n: number): void {
@@ -133,7 +137,7 @@ function ranger(m: Monde, n: number): void {
 }
 function casser(m: Monde, o: OutilReel): void {
   ecrire(m, { liste: etat(m).liste.filter((x) => x.id !== o.id), casse: { outil: o.outil, qualite: o.qualite, pas: m.sim.pas } });
-  oterUnOutil(m);
+  oterUnOutil(m, o.ou);
 }
 /** À l'ouverture d'une partie : un outil que l'ancien rangement avait coupé en morceaux se recolle, par terre près du plus gros. Rien ne se crée ni ne se perd ; l'état lui-même si tout est entier. */
 export function recollerOutils(etat0: EtatJeu): ResultatTache {
