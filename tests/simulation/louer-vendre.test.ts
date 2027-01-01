@@ -188,7 +188,9 @@ describe('racheter une terre vendue', () => {
     // Chassée par l'impôt, au rang 5, elle part ainsi ; ici, le départ est noté à la main, sans retour possible.
     const q = jusqua(regler(e, { part: { pas: e.simulation!.pas, cause: 'renvoi' } }), (x) => !!x.simulation!.familles!.laissees?.length, 24 * 20);
     const l = S.lireFamilles(q)!.laissees[0]!;
-    expect(l.prix).toBeGreaterThanOrEqual(Math.floor(auPlus * 0.97));
+    expect(l.prix).toBe(auPlus);
+    // Attendre qu'elle s'abîme n'y change rien.
+    expect(S.lireFamilles({ ...q, simulation: { ...q.simulation!, pas: q.simulation!.pas + 48 * 1440 } })!.laissees[0]!.prix).toBe(auPlus);
     const r = M.deserialiser(M.serialiser(q));
     expect(r.ok && S.lireFamilles(r.etat)!.laissees[0]!.prix).toBe(l.prix);
   });
