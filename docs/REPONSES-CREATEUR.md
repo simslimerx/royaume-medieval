@@ -718,7 +718,7 @@ Réponse du créateur : « Oui, le sel est un bonus ». Avant, dans une partie d
 
 ### Le menuisier, le brodeur et les meubles commandés (réponses du créateur, 1er janvier)
 
-- **Ouvriers, à tour de rôle** : le menuisier et le brodeur se présentent comme les sept autres métiers de journaliers, même sans ouvrage pour eux. Même règle pour le vannier, l'ébéniste et le doreur. Le tour compte douze passages au lieu de sept : chacun revient donc moins souvent, le paysan compris. Pas le pêcheur, qui n'a pas encore d'ouvrage à lui. Un avis au babillard fait toujours venir tout de suite le métier que l'on cherche.
+- **Ouvriers, à tour de rôle** : le menuisier et le brodeur se présentent comme les sept autres métiers de journaliers, même sans ouvrage pour eux. Même règle pour le vannier, l'ébéniste et le doreur. Le tour compte douze passages au lieu de sept : chacun revient donc moins souvent, le paysan compris. Pas le pêcheur, qui n'a pas encore d'ouvrage à lui. Mesuré sur quarante ans, avec de quoi loger et nourrir, et en engageant chaque fois : un paysan tous les 21 jours au lieu de 13, un autre métier du tour tous les 62 au lieu de 38 ; en refusant toujours, 69 au lieu de 42, et 208 au lieu de 128. Avec un avis au babillard, le prochain qui passe est du métier que l'on cherche.
 - **Famille de brodeur** : elle vient d'elle-même, rarement, dans un village déjà formé ; et par une annonce (280 pièces).
 
 Choix faits en construisant, à confirmer :
