@@ -11,7 +11,7 @@ import type { Personne, Plainte } from './contrat';
 import type { Vie } from './lignee-etat';
 import { ABRIS } from './donnees/chantiers';
 import { ID_JOUEUR } from './donnees/depart';
-import { ACCUEIL, CONTRAT, HABILETE_JOURNALIER, METIERS_JOURNALIERS, NOMS_JOURNALIERES, NOMS_JOURNALIERS, PLAINTES } from './donnees/embauche';
+import { ACCUEIL, CONTRAT, HABILETE_JOURNALIER, NOMS_JOURNALIERES, NOMS_JOURNALIERS, PLAINTES, TOUR, TOURS } from './donnees/embauche';
 import { MAITRE } from './donnees/legendes';
 import { attraitsDe } from './estime';
 import { attraitDesMeubles } from './roles';
@@ -129,7 +129,8 @@ export function accueillir(m: Monde): void {
   m.sim.venus = { nombre: venus.nombre + 1, pas: m.sim.pas, refus: (venus.refus ?? 0) + 1 };
   if (!joueur || !entree) return;
   const { graine } = m.etat.carte!;
-  const roche = m.sim.montagne?.creusees.length ? [...JOURNALIERS_ROCHE, ...METIERS_JOURNALIERS] : METIERS_JOURNALIERS;
+  const passants: readonly IdMetier[] = TOURS[TOUR.voie];
+  const roche = m.sim.montagne?.creusees.length ? [...JOURNALIERS_ROCHE, ...passants] : passants;
   // Le mithril et la runite font venir un maître forgeron.
   // Avec les vrais outils, un forgeron passe à son tour ; et tout de suite, si un outil de métal est commandé et qu'on n'en a pas.
   const forge = m.sim.outils?.commandes.some((c) => c.qualite !== 'bois') && !m.sim.personnes.some((p) => (p.metiers.forgeron ?? 0) >= 1);

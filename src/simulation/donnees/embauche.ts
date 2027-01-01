@@ -9,8 +9,22 @@ import type { GenreTravail } from '../contrat';
  * personne ne vient se faire engager pour mourir de faim en janvier. `ecart` : jours au moins entre deux ; `ecartAvis` : avec un avis au babillard ; `refus` : jours de plus chaque fois qu'on en laisse repartir un, jusqu'à trois fois.
  */
 export const ACCUEIL = { jour: 3, vivres: 4, tard: 20, soudure: 14, ecart: 4, ecartAvis: 2, refus: 4, heures: [7, 14] as const, attente: 40, rayon: 5 };
-/** Métiers des journaliers, à tour de rôle ; habileté dans le leur, et à la terre. Les cinq derniers viennent même sans ouvrage pour eux (choix du créateur, 1er janvier) ; à la suite, pour que les premiers venus d'un pays neuf restent ceux dont on a besoin. */
-export const METIERS_JOURNALIERS: readonly IdMetier[] = ['paysan', 'bucheron', 'paysan', 'charpentier', 'carrier', 'paysan', 'macon', 'menuisier', 'vannier', 'ebeniste', 'brodeur', 'doreur'];
+/** Les métiers des journaliers de toujours, à tour de rôle. */
+export const METIERS_JOURNALIERS: readonly IdMetier[] = ['paysan', 'bucheron', 'paysan', 'charpentier', 'carrier', 'paysan', 'macon'];
+/** Ceux qui ne se présentaient jamais d'eux-mêmes. */
+export const METIERS_A_LEUR_TOUR: readonly IdMetier[] = ['menuisier', 'vannier', 'ebeniste', 'brodeur', 'doreur'];
+/** Ce que l'on peut choisir pour eux. À la suite des premiers : ceux d'un pays neuf restent ceux dont on a besoin. */
+export const TOURS = {
+  /** À leur tour, même sans ouvrage ; chacun revient moins souvent, le paysan compris. */
+  garder: [...METIERS_JOURNALIERS, ...METIERS_A_LEUR_TOUR],
+  /** Seulement quand un chantier les attend, comme le tonnelier (`metiersUtiles`). */
+  ouvrage: METIERS_JOURNALIERS,
+  /** À leur tour, et le paysan revient aussi souvent qu'avant : un passage sur deux ou trois ; les autres attendent davantage. */
+  paysan: [...METIERS_JOURNALIERS, 'menuisier', 'paysan', 'vannier', 'ebeniste', 'paysan', 'brodeur', 'doreur', 'paysan'],
+} as const satisfies Readonly<Record<string, readonly IdMetier[]>>;
+/** LE RÉGLAGE, un seul mot à changer : `garder`, `ouvrage` ou `paysan`. */
+export const TOUR: { voie: keyof typeof TOURS } = { voie: 'garder' };
+/** Habileté d'un journalier dans son métier, et à la terre. */
 export const HABILETE_JOURNALIER = { metier: 1.05, terre: 0.85 };
 export const NOMS_JOURNALIERS = ['Aubin', 'Perrin', 'Colas', 'Thibaut', 'Guillot', 'Renaud', 'Martin', 'Josse', 'Lubin', 'Raoul', 'Simon', 'Hugues', 'Evrard', 'Denis', 'Gautier', 'Mahieu', 'Robin', 'Ancel', 'Bertin', 'Lambert'] as const;
 /** Pour les métiers que le jeu nomme au féminin. */
