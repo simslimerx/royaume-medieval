@@ -382,7 +382,9 @@ function voirArriver(m: Monde, libre: (x: IdRessource) => number): void {
 function rayerLesDisparus(m: Monde): void {
   const promis = new Set(etat(m).fournees.filter((f) => f.acquis).map((f) => f.id));
   for (const x of new Set((etat(m).file ?? []).flatMap((o) => entrees(o.acquis ?? {}).map(([y]) => y)))) {
-    let trop = misDeCote(m, x) - enReserve(m, x) - m.sim.personnes.reduce((n, p) => n + (p.activite.vers !== undefined && promis.has(p.activite.vers) ? 0 : quantite(p.porte, x)), 0);
+    // Deux porteurs partis pour la même chose : ce que le second apporte de trop va revenir, ce n'est pas perdu.
+    const surplus = [...promis].reduce((n, id) => n + Math.max(0, m.sim.personnes.reduce((s, p) => s + (p.activite.vers === id ? quantite(p.porte, x) : 0), 0) - placeAuFour(m, id, x)), 0);
+    let trop = misDeCote(m, x) - enReserve(m, x) - surplus - m.sim.personnes.reduce((n, p) => n + (p.activite.vers !== undefined && promis.has(p.activite.vers) ? 0 : quantite(p.porte, x)), 0);
     if (trop <= PETIT) continue;
     // Du dernier commandé au premier.
     ecrireFile(m, [...etat(m).file!].reverse().map((o) => {
@@ -907,10 +909,21 @@ export function dabordPour(m: Monde, demande: { recette: string; combien?: numbe
     const choisi = quiEstChoisi(m, c, demande.pour);
     const duMetier = choisi === undefined ? !!c.metierObligatoire || siens(m).some((p) => sait(p, c.metiers)) : sait(m.sim.personnes.find((p) => p.id === choisi)!, c.metiers);
     const fois = Math.ceil(manque / rendementDe(id, duMetier) - PETIT);
+    // Le vin : une cuvée, jamais deux. Le raisin de la seconde se gâterait à terre, et la commande attendrait l'année suivante (`direUneCuvee`). Commencée, on n'en refait pas pour un fond.
+    if (id === 'vin' && (fois > 1 || deja)) continue;
     if (fois > FILE_FOUR || chaleur < c.chaleur * fois + r.chaleur * n - PETIT || entrees(c.materiaux).some(([x, k]) => libreDe(m, x, deja?.id) < k * fois + quantite(r.materiaux, x) * n - PETIT)) continue;
     return { recette: id, nom: c.nom, fois, ressource, manque: Math.ceil(manque - PETIT), ouvrage: c.ouvrage + c.visites * c.visite + c.sortir };
   }
   return null;
+}
+/** Plus de bouteilles d'un coup qu'une cuvée n'en remplirait, alors qu'on a de quoi presser : ce que « Les deux » peut promettre, en une phrase. Null : rien à en dire. */
+export function direUneCuvee(m: Monde, demande: { recette: string; combien?: number; pour?: string }): string | null {
+  const n = Math.max(1, Math.floor(demande.combien ?? 1));
+  // S'il manque aussi des bouteilles vides, ce n'est pas la cuvée qui arrête.
+  if (demande.recette !== 'vin_bouteille' || libresPourLaFile(m).libre('bouteilles') < RECETTES_FOUR.vin_bouteille.materiaux.bouteilles * n - PETIT || dabordPour(m, demande)) return null;
+  let max = n - 1;
+  while (max > 0 && !dabordPour(m, { ...demande, combien: max })) max--;
+  return max < 1 ? null : `Une seule cuvée à la fois : avec ce que tu as, demande-le ${max > 1 ? `${max} fois` : 'une fois'} au plus pour presser d’abord.`;
 }
 /** « Les deux » : le composant, puis l'ouvrage qui l'attend. Jamais sans que le joueur le demande. */
 export const commanderAvecDabord = (recu: EtatJeu, demande: { objetId: string; recette: string; combien?: number; pour?: string }): ResultatTache =>
@@ -922,7 +935,7 @@ export const commanderAvecDabord = (recu: EtatJeu, demande: { objetId: string; r
     if (mal) return { raison: mal };
     if (demande.pour !== undefined && quiEstChoisi(m, r, demande.pour) === undefined) return { raison: 'Cette personne ne peut pas le faire.' };
     const d = dabordPour(m, demande);
-    if (!d) return { raison: 'Il n’y a plus rien à faire d’abord : commande-le tout simplement.' };
+    if (!d) return { raison: direUneCuvee(m, demande) ?? 'Il n’y a plus rien à faire d’abord : commande-le tout simplement.' };
     const combien = Math.max(1, Math.floor(demande.combien ?? 1));
     const [un, deux] = [demandes(m, e.id, d.recette), demandes(m, e.id, demande.recette)];
     if (un.de + d.fois > FILE_FOUR || deux.de + combien > FILE_FOUR) return { raison: 'Neuf de chaque, au plus.' };
