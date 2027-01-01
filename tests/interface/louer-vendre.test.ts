@@ -63,9 +63,9 @@ describe('peindre, puis le prix', () => {
     t.s.dictee.valider();
     const { conseille, auPlus } = t.s.dictee.terre!.prix!;
     expect(t.s.dictee.terre!.prix!.valeur).toBe(conseille);
-    expect(t.s.dictee.phrase()).toContain(`Le jeu conseille ${conseille}`);
+    expect(t.s.dictee.phrase()).toContain(`Conseillé : ${conseille}`);
     // Le loyer n'est porté qu'à partir de ce rang : on le dit en le fixant.
-    expect(t.s.dictee.phrase()).toContain('payé dès que tu seras paysan libre');
+    expect(t.s.dictee.phrase()).toContain('Payé dès paysan libre');
     expect(t.s.dictee.zone).toBe(false);
     t.s.dictee.fixerPrix(auPlus);
     expect(t.s.dictee.quitter()).toBe(true);
@@ -100,8 +100,8 @@ describe('la réponse, sur leur petite carte', () => {
   it('à louer : Proposer suffit, et la zone dit chez qui elle est', () => {
     const t = peinte('louer', 80);
     const c = carte(t);
-    expect(c.texte()).toMatch(/Ils veulent louer ta terre \d+ m², loyer par an dès paysan libre\. Conseillé : 90 pièces\. Encore \d jours?\. S’ils refusent, ils s’en vont\. .*Chance qu’ils acceptent \d+ % Refuser Proposer/);
-    const jauge = (): number => Number(/acceptent (\d+) %/.exec(c.texte())![1]);
+    expect(c.texte()).toMatch(/Ils veulent louer ta terre Conseillé : 90 pièces\. Encore \d jours?\. Un refus, et ils s’en vont\. Loyer par an Chances : \d+ % .*Refuser Proposer/);
+    const jauge = (): number => Number(/Chances : (\d+) %/.exec(c.texte())![1]);
     const avant = jauge();
     for (let i = 0; i < 20; i++) c.toucher('prix/plus');
     expect(jauge()).toBeLessThan(avant);
@@ -128,7 +128,7 @@ describe('la réponse, sur leur petite carte', () => {
     d.toucher('infos');
     d.toucher('infos');
     d.toucher('racheter-terre');
-    expect(d.texte()).toMatch(/Racheter leur terre Prix conseillé : .* pièces\..* Chance qu’ils acceptent \d+ % Plus tard Offrir/);
+    expect(d.texte()).toMatch(/Racheter leur terre Conseillé : .* Ton offre Chances : \d+ % .*Plus tard Proposer/);
     d.toucher('rachat/oui');
     expect(d.texte()).toMatch(/Offrir .* pièces aux .* \?/);
     d.toucher('question/oui');
@@ -136,10 +136,10 @@ describe('la réponse, sur leur petite carte', () => {
     expect(zone(t, 'vendre')).toBeUndefined();
     // Ils louent maintenant : leur loyer se change au même endroit. Monter demande « Oui », baisser non.
     d.toucher('changer-loyer');
-    expect(d.texte()).toMatch(/Changer leur loyer Aujourd’hui : \d+ pièces? par an/);
+    expect(d.texte()).toMatch(/Changer leur loyer Aujourd’hui : \d+ pièces?/);
     d.toucher('prix/plus');
     d.toucher('loyer/oui');
-    expect(d.texte()).toMatch(/Demander \d+ pièces par an \? Si les .* refusent, ils s’en vont Non Oui/);
+    expect(d.texte()).toMatch(/Demander \d+ pièces par an \? Si les .* refusent, ils partent à la fin de la saison, et ton estime baisse de 9 Non Oui/);
     d.toucher('question/non');
     for (let i = 0; i < 3; i++) d.toucher('prix/moins');
     const avant = familles(etat(t))[0]!.terre!.loyer!;

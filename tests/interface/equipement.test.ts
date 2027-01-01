@@ -16,7 +16,7 @@ import * as S from '../../src/simulation';
 import { IDS_PORTABLES } from '../../src/simulation/donnees/habits';
 import { type FauxElement, faussePage } from './faux-dom';
 
-/** La page Équipement : les outils, les six places du personnage, comment on le reçoit ; « Habiller » dans Mes gens ; la ligne d'« Aujourd'hui ». */
+/** La page Équipement : les outils, les six places du personnage, comment on le reçoit ; « Équipement » dans Mes gens ; la ligne d'« Aujourd'hui ». */
 vi.setConfig({ testTimeout: 120_000 });
 const peintre = { poser: () => {}, oublier: () => {} } as unknown as Peintre;
 let regardant: EtatJeu;
@@ -201,12 +201,12 @@ describe('ce qui y mène', () => {
     expect(onTAttend([a])).toMatchObject([{ phrase: { court: 'Les gens regardent maintenant ton habit. Le tien est offert', entier: a.phrase }, vers: 'Équipement', bouton: 'Voir' }]);
     expect(ouvrir(e, 'Équipement').places().map((x) => x[1])).toEqual(['rien', 'rien', 'Bourgeois', 'Fourrure', 'rien', 'rien']);
   });
-  it('« Habiller » dans la fiche de chacun : les mêmes six places ; la tienne mène à la page', () => {
+  it('« Équipement » dans la fiche de chacun : ses outils, et les mêmes six places ; la tienne mène à la page', () => {
     const p = ouvrir(garni, 'Gens');
     p.cle(`gens-fiche/${AUBIN}`)!.click();
     // Tout de suite, sans attendre la prochaine lecture.
-    expect(p.cle(`habiller/${AUBIN}`)!.textContent).toBe('Habiller');
-    p.toucher(`habiller/${AUBIN}`);
+    expect(p.cle(`equipement/${AUBIN}`)!.textContent).toBe('Équipement');
+    p.toucher(`equipement/${AUBIN}`);
     expect(p.places().map((x) => x[0])).toEqual(['Tête', 'Cou', 'Habit', 'Manteau', 'Poignet', 'Doigt']);
     p.toucher(`place/${AUBIN}/doigt`);
     p.toucher(`mettre/${AUBIN}/bijoux_argent`);
@@ -216,16 +216,19 @@ describe('ce qui y mène', () => {
     expect(porte(p.etat())[2]).toBe('habits_paysan');
     expect(p.texte(p.classe('faits-std')[0])).toMatch(/Habit Habit chaud$/);
     // Le salaire et le renvoi se referment l'un l'autre avec lui.
+    p.toucher(`reste/${AUBIN}`);
     p.toucher(`renvoyer/${AUBIN}`);
     expect(p.places()).toEqual([]);
     p.toucher(`gens-fiche/${S.ID_JOUEUR}`);
-    p.toucher(`habiller/${S.ID_JOUEUR}`);
+    p.toucher(`equipement/${S.ID_JOUEUR}`);
     expect(p.cle('nom-de-page')!.textContent).toBe('Équipement');
   });
-  it('sans habit ni bijou dans la partie, ni bouton, ni ligne « Habit »', () => {
+  it('sans habit ni bijou dans la partie, « Équipement » n’a que ses outils, et pas de ligne « Habit »', () => {
     const p = ouvrir(vetir(regardant, 0), 'Gens');
     p.toucher(`gens-fiche/${AUBIN}`);
-    expect(p.cle(`habiller/${AUBIN}`)).toBeUndefined();
+    p.toucher(`equipement/${AUBIN}`);
+    expect(p.texte()).toContain('prend seul un outil libre');
+    expect(p.places()).toEqual([]);
     expect(p.texte(p.classe('faits-std')[0])).not.toContain('Habit');
   });
 });

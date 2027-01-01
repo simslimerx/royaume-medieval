@@ -28,6 +28,7 @@ export function creerCompteurPrix(): { element: HTMLElement; montrer(r: ReglageP
   champ.addEventListener('change', () => { const n = parseInt(champ.value.replace(/\D/g, ''), 10); if (Number.isFinite(n)) mettre(n); else if (r) champ.value = String(r.valeur); });
   champ.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') champ.blur(); });
   return {
+    // 30 pixels à l'œil, 44 pour le doigt (demande du créateur : « vraiment petit, et ce partout »).
     element: h('div', 'compteur-prix', moins, champ, plus),
     montrer(x) {
       r = x;

@@ -95,7 +95,11 @@ describe('la page Voisins', () => {
     const images = p.contenu().tous().filter((x) => x.balise === 'canvas');
     expect(new Set(images).size).toBe(images.length);
     p.toucher(`famille-fiche/${c}`);
-    expect(p.texte()).toMatch(/Bonheur : .* Bourse \d+ pièces Vivres .* Terre Louée, \d+ m² Loyer .* Famille .* Offrir Renvoyer Voir/);
+    expect(p.texte()).toMatch(/Bonheur : .* Bourse \d+ pièces Vivres .* Terre Louée, \d+ m² Loyer .* Famille .* Offrir Loyer Renvoyer Voir/);
+    // Le loyer s'ouvre sous les boutons, et se referme.
+    expect(p.cle(`changer-loyer/${c}`)).toBeUndefined();
+    p.toucher(`sa-terre/${c}`);
+    expect(p.cle(`changer-loyer/${c}`)).toBeDefined();
     p.toucher(`famille-fiche/${a}`);
     expect(p.contenu().tous().filter((x) => x.className === 'fiche-std')).toHaveLength(1);
   });
@@ -326,7 +330,7 @@ describe('la page Mes gens', () => {
     expect(p.texte()).toMatch(/Colin dort dehors Il partira dans 3 jours Loger Aubin n’est pas payé Tu lui dois 8 pièces Payer/);
     expect(['joueur', 'colin', 'aubin'].map((id) => vu(p.cle(`gens-fiche/${id}`)!).replace(/^(\S+, \S+) (.*)/, '$1 | $2')).slice(1)).toEqual(['Colin, paysan | Dort dehors', 'Aubin, bûcheron | Pas payé']);
     p.toucher('gens-fiche/perrin');
-    expect(p.texte()).toMatch(/Salaire 3 pièces par jour\. Payé jusqu’à demain Dort Maison 1 Chaque jour Les travaux simples Travaux Outils Salaire Renvoyer Voir/);
+    expect(p.texte()).toMatch(/Salaire 3 pièces par jour\. Payé jusqu’à demain Dort Maison 1 Chaque jour Les travaux simples Travaux Équipement Voir Le reste/);
     p.toucher('gens-fiche/joueur');
     expect(p.cle('travaux/perrin')).toBeUndefined();
     expect(p.contenu().tous().filter((e) => e.className === 'fiche-std')).toHaveLength(1);
@@ -395,6 +399,8 @@ describe('la page Mes gens', () => {
   it('le salaire et le renvoi s’ouvrent dans la fiche, l’un refermant l’autre ; on ne renvoie qu’après « Oui »', () => {
     const p = ouvrir(equipe(), 'Gens');
     p.toucher('gens-fiche/perrin');
+    expect(p.cle('salaire/perrin')).toBeUndefined();
+    p.toucher('reste/perrin');
     p.toucher('salaire/perrin');
     expect(p.cle('fixer')!.disabled).toBe(true);
     p.toucher('regler/perrin/plus');

@@ -331,19 +331,24 @@
 .a-qui { flex: 1 0 100%; }
 .a-qui .choix-zone[aria-pressed="true"] { font-weight: 700; }
 .compteur-prix[hidden] { display: none; }
-.compteur-prix { flex: 1 0 100%; display: flex; justify-content: center; gap: 8px; }
-.compteur-prix button { flex: none; width: 56px; height: 44px; border: 1px solid var(--trait); border-radius: 10px; background: var(--fond); font-size: 21px; font-weight: 700; touch-action: manipulation; }
+.compteur-prix { position: relative; z-index: 0; flex: none; display: flex; margin-block: -7px; }
+.compteur-prix::before { content: ''; position: absolute; z-index: -1; inset: 7px 0; border: 1px solid var(--trait); border-radius: 8px; background: var(--fond); }
+.compteur-prix button { flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: none; font-size: 16px; font-weight: 700; touch-action: manipulation; }
+.compteur-prix button:first-child { margin-left: -14px; padding-left: 14px; }
+.compteur-prix button:last-child { margin-right: -14px; padding-right: 14px; }
 .compteur-prix button:disabled { opacity: 0.45; }
-.compteur-prix input { width: 110px; height: 44px; padding: 0; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); color: inherit; text-align: center; font: 700 18px system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.compteur-prix input { width: 46px; height: 28px; margin-block: 8px; padding: 0; border: 0; border-inline: 1px solid var(--trait); border-radius: 0; background: var(--carte); color: inherit; text-align: center; font: 700 14px system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 .reglage-accord[hidden] { display: none; }
 .reglage-accord { flex: 1 0 100%; }
 .encadre-gens > .reglage-accord { display: block; }
-.jauge-accord { margin-top: 7px; }
-.reglage-accord + .offre-std { margin-top: 9px; }
-.jauge-accord p { display: flex; justify-content: space-between; gap: 8px; margin: 0 2px; font-size: 13px; line-height: 1.25; }
-.jauge-accord b { flex: none; font-variant-numeric: tabular-nums; }
-.jauge-accord b.mal { color: var(--accent); }
-.jauge-accord .jauge-recolte { height: 7px; margin: 3px 0 0; }
+.ligne-accord { display: flex; align-items: center; gap: 8px; min-height: 32px; margin-top: 4px; }
+.ligne-accord > p { flex: 1; margin: 0; font-size: 12.5px; line-height: 1.25; }
+.ligne-accord > p > b { display: block; font-size: 14px; }
+.ligne-accord > p > span { color: var(--encre-douce); font-variant-numeric: tabular-nums; }
+.ligne-accord .mal { color: var(--accent); }
+.ligne-accord > :last-child:not(.compteur-prix) { margin-left: 6px; }
+.jauges-accord .jauge-recolte { height: 6px; margin: 6px 0 0; }
+.jauges-accord .jauge-recolte + .jauge-recolte { margin-top: 3px; }
 .dictee > button { flex: 1; min-height: 44px; padding: 0 14px; border-radius: 10px; font-weight: 600; }
 .dictee > button:not(.principal) { border: 1px solid var(--trait); }
 .dictee > button[hidden] { display: none; }

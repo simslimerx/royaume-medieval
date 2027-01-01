@@ -156,35 +156,37 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
     const cle = `salaire/${x.id}`;
     return std.bouton({ texte: 'Salaire', cle, dit: `Le salaire ${de(x.nom)}`, clair: true, ouvert: std.plis.choisi(GESTE) === cle, faire() { reglages.clear(); std.oublierQuestion(cle); std.plis.choisir(GESTE, cle); o.peindre(); } });
   };
-  /** « Habiller » : les six places dessous ; pour ton personnage, elles sont dans Équipement. */
-  const vetir = (p: Habitant): HTMLElement | null => {
-    if (porte?.id !== p.id || !o.peutAgir) return null;
-    const cle = `habiller/${p.id}`;
-    if (p.id === ID_JOUEUR) return std.bouton({ texte: 'Habiller', cle, dit: `Habiller ton personnage, dans ${nomDePage('Équipement')}`, clair: true, faire: () => o.aller('Équipement', { ecran: 'habit', id: p.id }) });
-    return std.bouton({ texte: 'Habiller', cle, dit: `Habiller ${p.nom}`, clair: true, ouvert: std.plis.choisi(GESTE) === cle, faire() { std.oublierQuestion(cle); std.plis.choisir(GESTE, cle); o.peindre(); } });
+  /** « Équipement » : ses outils, puis ses habits, comme la page du même nom ; pour ton personnage, elle s'ouvre. */
+  const equiper = (p: Habitant): HTMLElement | null => {
+    const habits = porte?.id === p.id;
+    const sesOutilsLa = p.id !== ID_JOUEUR && !!lu && !!lireSesOutils(lu, p.id);
+    if (!o.peutAgir || (!habits && !sesOutilsLa)) return null;
+    const cle = `equipement/${p.id}`;
+    if (p.id === ID_JOUEUR) return std.bouton({ texte: 'Équipement', cle, dit: `Habiller ton personnage, dans ${nomDePage('Équipement')}`, clair: true, faire: () => o.aller('Équipement', { ecran: 'habit', id: p.id }) });
+    return std.bouton({ texte: 'Équipement', cle, dit: `Les outils et les habits ${de(p.nom)}`, clair: true, ouvert: std.plis.choisi(GESTE) === cle, faire() { std.oublierQuestion(cle); std.plis.choisir(GESTE, cle); o.peindre(); } });
   };
   /** « Le reste » : ce qui ne sert pas tous les jours, sous la rangée. Plus de quatre boutons ne tiennent pas sur une ligne (standard des petits menus). */
   const RESTE = 'geste-reste';
   const resteOuvert = (x: Ouvrier): boolean => std.plis.choisi(RESTE) === `reste/${x.id}`;
-  const sonReste = (x: Ouvrier): HTMLElement => std.bouton({ texte: 'Le reste', cle: `reste/${x.id}`, dit: `Salaire, habit et renvoi ${de(x.nom)}`, clair: true, ouvert: resteOuvert(x), faire() { for (const g of ['salaire', 'habiller']) refermer(`${g}/${x.id}`); std.plis.choisir(RESTE, `reste/${x.id}`); o.peindre(); } });
+  const sonReste = (x: Ouvrier): HTMLElement => std.bouton({ texte: 'Le reste', cle: `reste/${x.id}`, dit: `Salaire et renvoi ${de(x.nom)}`, clair: true, ouvert: resteOuvert(x), faire() { refermer(`salaire/${x.id}`); std.plis.choisir(RESTE, `reste/${x.id}`); o.peindre(); } });
   const partir = (x: Ouvrier): ReturnType<typeof std.demanderOui> => std.demanderOui({ question: `Renvoyer ${x.nom} ?`, sous: `${majuscule(il(x))} pose ce qu’${il(x)} porte et s’en va${x.du ? `. Tu lui paies ses ${nombre(x.du)} pièces` : ''}`, sansRetour: true, empeche: !x.aPortee,
     bouton: { texte: 'Renvoyer', cle: `renvoyer/${x.id}`, dit: `Renvoyer ${x.nom}`, clair: true, faire: () => void o.agir((s) => renvoyer(s, x.id), `${x.nom} s’en va.`) } });
   /** « Ses outils » : les siens, jusqu'où il se sert seul, et ce qu'on peut lui donner. */
-  function sesOutils(x: Ouvrier): HTMLElement | null {
+  function sesOutils(x: Ouvrier): HTMLElement[] | null {
     const v = lu && lireSesOutils(lu, x.id);
     if (!v) return null;
     /** Une petite tuile par outil : son image, sa matière, et ce qu'il lui reste ; la toucher ouvre ce qu'on peut en faire (demande du créateur). */
     const tuile = (q: (typeof v.siens)[number], sous: string, geste: HTMLElement): CaseStandard => ({ cle: `tuile/${q.id}`, dit: `${q.nom}. ${q.phrase}. ${Math.round(q.etat * 100)} %.`, dessin: page.outil(`gens/${q.id}`, q.outil, q.qualite), gros: OUTILS_VRAIS[q.outil].nom, petit: NOM_QUALITE[q.qualite].toLowerCase(), jauge: [q.etat, tonDe(q.etat)], detail: () => [std.ligne({ titre: q.nom, sous, boutons: [geste] })] });
-    return h('div', 'sous-gestes outils-std',
+    return [
       h('h3', '', 'Ses outils'), v.siens.length ? std.cases(`outils-de/${x.id}`, v.siens.map((q) => tuile(q, q.phrase, std.bouton({ texte: 'Reprendre', cle: `reprendre/${q.id}`, dit: `Reprendre : ${q.nom}`, clair: true, faire: () => void o.agir((s) => donnerOutil(s, q.id), `${q.nom} : à qui en a besoin.`) })))) : h('p', 'doux', `Aucun encore. ${majuscule(il(x))} s’en taille un en bois quand ${il(x)} en a besoin.`),
       h('h3', '', `${majuscule(il(x))} prend seul${x.femme ? 'e' : ''} un outil libre, jusqu’à`), segments(`qualite/${x.id}`, 'La meilleure qualité', (['bois', 'fer', 'bronze', 'acier'] as const).map((q) => [q, NOM_QUALITE[q]] as const), v.jusqua, (q) => void o.agir((s) => reglerQualite(s, x.id, q), `C’est dit à ${x.nom}.`)),
-      ...(v.libres.length ? [h('h3', '', 'Libres'), std.cases(`libres/${x.id}`, v.libres.map((q) => tuile(q, q.prendra ? `${majuscule(il(x))} ${OUTILS_VRAIS[q.outil].feminin ? 'la' : 'le'} prendra au besoin` : q.ferme ? `Dans tes affaires : ${il(x)} n’y touche pas` : q.phrase, std.bouton({ texte: 'Lui donner', cle: `donner/${x.id}/${q.id}`, dit: `Donner à ${x.nom} : ${q.nom}`, clair: true, faire: () => void o.agir((s) => donnerOutil(s, q.id, x.id), `${q.nom} : c’est à ${x.nom} maintenant.`) }))))] : []));
+      ...(v.libres.length ? [h('h3', '', 'Libres'), std.cases(`libres/${x.id}`, v.libres.map((q) => tuile(q, q.prendra ? `${majuscule(il(x))} ${OUTILS_VRAIS[q.outil].feminin ? 'la' : 'le'} prendra au besoin` : q.ferme ? `Dans tes affaires : ${il(x)} n’y touche pas` : q.phrase, std.bouton({ texte: 'Lui donner', cle: `donner/${x.id}/${q.id}`, dit: `Donner à ${x.nom} : ${q.nom}`, clair: true, faire: () => void o.agir((s) => donnerOutil(s, q.id, x.id), `${q.nom} : c’est à ${x.nom} maintenant.`) }))))] : []),
+    ];
   }
   const refermer = (cle: string): void => { if (std.plis.choisi(GESTE) === cle) std.plis.choisir(GESTE, cle); };
   function sousGestes(x: Ouvrier): HTMLElement | null {
     const cle = std.plis.choisi(GESTE);
-    if (cle === `habiller/${x.id}` && porte?.id === x.id) return h('div', 'sous-gestes', habiller(porte, { groupe: `places/${x.id}`, toi: false, gages: lu ? bijouxEnGage(lu) : [] }));
-    if (cle === `outils/${x.id}`) return sesOutils(x);
+    if (cle === `equipement/${x.id}`) return h('div', 'sous-gestes outils-std', ...(sesOutils(x) ?? []), ...(porte?.id === x.id ? [h('h3', '', 'Ses habits et bijoux'), habiller(porte, { groupe: `places/${x.id}`, toi: false, gages: lu ? bijouxEnGage(lu) : [] })] : []));
     if (cle === `salaire/${x.id}`) {
       const n = reglages.get(x.id) ?? x.salaire;
       return h('div', 'sous-gestes', h('div', 'paie-std', o.compteur({ cle: `regler/${x.id}`, nom: `Salaire ${de(x.nom)}`, valeur: n, min: 0, max: SALAIRE_MAX, regler: (v) => { reglages.set(x.id, v); o.peindre(); } }),
@@ -200,11 +202,11 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
     const voir = std.voir(`gens/${p.id}`, p.nom, p.ou);
     const mal = vue!.maux[p.id];
     const soin = mal ? h('p', 'manque-r', insecables(`${mal.phrase}. ${mal.conseil}`)) : null;
-    if (!x) return [soin, page.jauges(p), qui.gestes(vetir(p), voir)];
+    if (!x) return [soin, page.jauges(p), qui.gestes(equiper(p), voir)];
     // La question du renvoi referme le salaire.
     const renvoi = !x.proche && o.peutAgir ? partir(x) : null;
     const paie = x.du && !x.proche && o.peutAgir ? lePayer(x, 'payer') : null;
-    if (renvoi?.question.length) for (const g of ['salaire', 'habiller', 'outils']) refermer(`${g}/${x.id}`);
+    if (renvoi?.question.length) for (const g of ['salaire', 'equipement']) refermer(`${g}/${x.id}`);
     const habit = porte?.id === p.id ? porte.places.find((l) => l.place === 'habit')?.porte : undefined;
     const jour = x.consignes.length ? x.consignes.map((c, i) => (i ? enPhrase(direConsigne(c)) : direConsigne(c))).join(', puis ') : 'Les travaux simples';
     return [
@@ -213,12 +215,12 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
       sesTravaux(x),
       qui.gestes(...(o.peutAgir ? [
         std.bouton({ texte: 'Travaux', cle: `travaux/${x.id}`, dit: `Les travaux ${de(x.nom)}`, clair: true, faire: () => aller({ genre: 'travaux', id: x.id, liste: [...x.consignes], autonome: x.autonome }) }),
-        lu && lireSesOutils(lu, x.id) ? std.bouton({ texte: 'Outils', cle: `outils/${x.id}`, dit: `Les outils ${de(x.nom)}`, clair: true, ouvert: std.plis.choisi(GESTE) === `outils/${x.id}`, faire() { std.oublierQuestion(`outils/${x.id}`); std.plis.choisir(GESTE, `outils/${x.id}`); o.peindre(); } }) : null,
+        equiper(p),
         x.prete ? std.bouton({ texte: 'Rappeler', cle: `rappeler/${x.id}`, dit: `Rappeler ${x.nom} de chez les ${x.prete.chez}`, clair: true, faire: () => void o.agir(rappelerBras) }) : null,
         x.attend ? std.bouton({ texte: 'Dire', cle: `prevenir/${x.id}`, dit: `Aller dire ses ordres à ${x.nom}`, faire: () => void o.agir((e) => ordonner(e, ID_JOUEUR, { genre: 'prevenir', personneId: x.id }), `Ton personnage va parler à ${x.nom}.`) }) : null,
         paie?.bouton ?? null,
-      ] : []), voir, o.peutAgir ? sonReste(x) : null),
-      o.peutAgir && resteOuvert(x) ? qui.gestes(...(x.proche ? [] : [paie ? null : pousser(x), renvoi!.bouton]), vetir(p)) : null,
+      ] : []), voir, o.peutAgir && !x.proche ? sonReste(x) : null),
+      o.peutAgir && !x.proche && (resteOuvert(x) || renvoi!.question.length || std.plis.choisi(GESTE) === `salaire/${x.id}`) ? qui.gestes(paie ? null : pousser(x), renvoi!.bouton) : null,
       renvoi?.question.length ? h('div', 'sous-gestes', ...renvoi.question, tropLoin(x)) : paie?.question.length ? h('div', 'sous-gestes', ...paie.question) : o.peutAgir ? sousGestes(x) : null,
     ];
   }

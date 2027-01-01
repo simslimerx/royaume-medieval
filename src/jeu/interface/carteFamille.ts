@@ -167,7 +167,7 @@ export function creerCarteFamille(session: Session, peintre: Peintre): Pick<Cart
     const chance = chanceDuLoyer(b, loyer);
     const bloque = b.monte && loyer > b.actuel;
     reglageLoyer.montrer({ nom: 'Loyer par an', valeur: loyer, min: 1, max: Math.max(b.actuel, b.monte ? b.actuel : b.max), regler: (n) => { f.reglerLoyer(n); carte.refaire(); } }, [{ nom: ACCORD, part: chance }]);
-    const sous = b.monte ? 'Déjà monté cette saison : baisse seulement' : loyer > b.actuel ? 'Un refus, et ils partent en fin de saison' : loyer < b.actuel ? 'Plus bas, ils acceptent toujours' : '';
+    const sous = b.monte ? 'Déjà monté cette saison : baisse seulement' : loyer > b.actuel ? 'Un refus : départ en fin de saison' : loyer < b.actuel ? 'Plus bas, ils acceptent toujours' : '';
     return encadre('Changer leur loyer', [sous || `Aujourd’hui : ${enPieces(b.actuel)}${b.plusTard ? ', dès paysan libre' : ' par an'}`], `Changer le loyer des ${v.nom}. ${sous}. ${ACCORD} : ${enPourCent(chance)} %.`, [
       { nom: 'Plus tard', cle: 'loyer/non', dit: 'Plus tard', faire: puis(() => f.basculerLoyer()) }, { nom: 'Demander', cle: 'loyer/oui', dit: `Demander ${enPieces(loyer)} par an`, inactif: loyer === b.actuel || bloque, faire: puis(() => f.demanderLoyer()) },
     ], reglageLoyer.element);

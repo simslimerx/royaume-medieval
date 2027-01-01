@@ -75,7 +75,7 @@ export function creerOrdres(s: Session): { element: HTMLElement; rafraichir(): v
       choisir.disabled = (e.genre === 'zone' && !e.zone) || (!!terre && terre.id === undefined && !s.dictee.cases?.acceptees.length);
       choisir.textContent = !terre ? 'Choisir cette zone' : terre.prix || !s.dictee.cases?.acceptees.length ? 'Garder' : { commune: 'Garder', personnelle: 'À qui ?', louer: 'Le loyer', vendre: 'Le prix' }[terre.sorte];
       prix.element.hidden = !terre?.prix;
-      if (terre?.prix && (terre.sorte === 'louer' || terre.sorte === 'vendre')) { const p = terre.prix; const c = chancesTemoins(terre.sorte, p.valeur, p.conseille); choisir.hidden = choisir.disabled = false; prix.montrer({ nom: terre.sorte === 'louer' ? 'Loyer par an' : 'Prix de vente', valeur: p.valeur, min: 1, max: p.plafond, regler: (n) => s.dictee.fixerPrix(n) }, [{ nom: 'Une famille modeste accepte', part: c.modeste }, { nom: 'Une famille aisée accepte', part: c.aisee }]); }
+      if (terre?.prix && (terre.sorte === 'louer' || terre.sorte === 'vendre')) { const p = terre.prix; const c = chancesTemoins(terre.sorte, p.valeur, p.conseille); choisir.hidden = choisir.disabled = false; prix.montrer({ nom: terre.sorte === 'louer' ? 'Loyer par an' : 'Prix de vente', valeur: p.valeur, min: 1, max: p.plafond, regler: (n) => s.dictee.fixerPrix(n) }, [{ nom: 'Modeste', part: c.modeste }, { nom: 'Aisée', part: c.aisee }]); }
       aQui.hidden = !terre?.qui;
       if (terre?.qui) peindreAQui(terre.a); else quiVus = '';
       prevenir.hidden = !s.dictee.attend;

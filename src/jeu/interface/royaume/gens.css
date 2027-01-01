@@ -41,7 +41,7 @@
 
 /* ── Les boutons d'une fiche ───────────────────────────── */
 .gestes-std { display: flex; flex-wrap: wrap; gap: 8px 4px; margin-top: 9px; }
-.royaume .gestes-std > .geste-r { flex: 1 1 0; width: auto; min-width: 68px; max-width: 110px; }
+.royaume .gestes-std > .geste-r { flex: 1 1 auto; width: auto; min-width: 68px; max-width: 110px; padding-inline: 6px; }
 .sous-gestes { margin-top: 9px; border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
 .royaume .gestes-std > .geste-r.auto-r { flex: 1 1 auto; max-width: 140px; }
 .royaume .geste-r.auto-r { width: auto; min-width: 0; padding: 0 9px; }

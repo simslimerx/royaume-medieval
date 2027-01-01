@@ -52,6 +52,7 @@ describe('une seule porte', () => {
  * du tissu avec le fil de la tapisserie, et restait bloqué deux jours. Une nouvelle venue fait échouer l'essai : qu'elle demande `libreDe`, ou qu'on dise ici pourquoi elle n'y est pas tenue.
  */
 const COMPTE: Readonly<Record<string, string>> = {
+  'fours.ts horsDuCommun': 'une phrase : y en a-t-il, quelque part ; ce qui est mis de côté est retiré juste après (`laissePour`, `libreLa`)',
   'cote.ts libreDe': 'la porte', 'cote.ts laissePour': 'la porte', 'cote.ts retenuPour': 'la porte', 'stocks.ts horsDesFeux': 'le compte lui-même', 'fours.ts enReserve': 'le compte lui-même', 'soif.ts enReserve': 'le compte lui-même',
   'production.ts dispoDe': 'retire ce qui est mis de côté dans la file, et ce que chaque fournée attend',
   'production.ts calculer': 'la phrase quand il en manque ; la décision passe par `dispoDe`',

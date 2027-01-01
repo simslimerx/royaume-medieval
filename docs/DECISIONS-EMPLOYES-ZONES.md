@@ -179,3 +179,5 @@ Troisième tour : « J'accepte : La page Travaux ; Un employé est parti ; Chang
 - Peindre une zone : « Aucun changement ici » (compris : on garde l'avant).
 - Boutons toujours visibles : Travaux, Outils, Voir, et « Le reste ».
 - Avant de construire le bouton : « Présente moi avant 5 version du bouton » (dicté « Période moi »). Choix attendu.
+- Bouton du prix : « version 1, « Tout réuni » » (sur cinq) : le nom et les chances à gauche, le petit compteur à droite, une barre dessous ; le même partout.
+- Deuxième tour : « Je garde l'après » pour les neuf écrans revus ; « Je garde l'avant : rien ; Autre chose : rien ». Tout est accepté, donc réuni au chapitre 6.

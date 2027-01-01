@@ -8349,7 +8349,7 @@ async function vendreTerre(vue) {
   await ouvrir();
   await taper(o, '.carte-famille [data-cle="voir-terre"]');
   await o.attendre(1200);
-  verifier(/Ils veulent acheter ta terre \d+ m²\. Conseillé : \d+ pièces.*Chance qu’ils acceptent \d+ %/.test(await carte()), `ils la demandent (${await carte()})`);
+  verifier(/Ils veulent acheter ta terre Conseillé : \d+ pièces.*Chances : \d+ %/.test(await carte()), `ils la demandent (${await carte()})`);
   await photo('ils-la-demandent');
   await taper(o, '.carte-famille [data-cle="accepter"]');
   await page.waitForSelector('.carte-famille [data-cle="question/oui"]', { timeout: 5000 });
@@ -8371,7 +8371,7 @@ async function vendreTerre(vue) {
   await photo('le-i');
   await taper(o, '.carte-famille [data-cle="racheter-terre"]');
   await o.attendre(500);
-  verifier(/Racheter leur terre Prix conseillé : .* pièces.*Chance qu’ils acceptent \d+ %/.test(await carte()), `le prix conseillé (${await carte()})`);
+  verifier(/Racheter leur terre Conseillé : .*Chances : \d+ %/.test(await carte()), `le prix conseillé (${await carte()})`);
   await photo('racheter');
   await taper(o, '.carte-famille [data-cle="prix/moins"]');
   await o.attendre(300);
@@ -8385,6 +8385,8 @@ async function vendreTerre(vue) {
   await versPage(o, 'Gens', 'Voisins');
   await lire((x) => document.querySelector(`[data-cle="famille-fiche/${x}"]`)?.click(), id);
   await o.attendre(600);
+  await lire((x) => document.querySelector(`[data-cle="sa-terre/${x}"]`)?.click(), id);
+  await o.attendre(400);
   await lire((x) => document.querySelector(`[data-cle="racheter-terre/${x}"]`)?.click(), id);
   await o.attendre(700);
   await lire((x) => document.querySelector(`[data-cle="racheter-terre/${x}"]`)?.scrollIntoView({ block: 'center' }), id);
@@ -8489,7 +8491,7 @@ async function installer(vue) {
   await lire((id) => { const { session: q } = window.jeu; q.changerOutil('agir'); q.familles.ouvrir(id); }, pere0);
   await page.waitForSelector('.carte-famille:visible', { timeout: 8000 });
   await o.attendre(1000);
-  verifier(/Ils veulent louer ta terre \d+ m², loyer par an.*Chance qu’ils acceptent \d+ % Refuser Proposer/.test(await carte()), `ils la demandent (${await carte()})`);
+  verifier(/Ils veulent louer ta terre Conseillé : .*Chances : \d+ % .*Refuser Proposer/.test(await carte()), `ils la demandent (${await carte()})`);
   await photo('ils-la-demandent');
   await taper(o, '.carte-famille [data-cle="accepter"]');
   await o.attendre(500);
@@ -10964,7 +10966,7 @@ async function preparerHabits() {
   await v.close();
   return (garderobes = r);
 }
-/** La page Équipement : les outils seuls au début ; puis les six places, qui ne bougent jamais, et comment on te reçoit ; « Habiller » dans la fiche de quelqu'un ; la ligne d'« Aujourd'hui » ; une ancienne partie. */
+/** La page Équipement : les outils seuls au début ; puis les six places, qui ne bougent jamais, et comment on te reçoit ; « Équipement » dans la fiche de quelqu'un ; la ligne d'« Aujourd'hui » ; une ancienne partie. */
 async function equipement(vue) {
   const g = await preparerHabits();
   const TAILLES = { portrait: [['360', 360, 780], ['320', 320, 568]], paysage: [['780', 780, 360]], ordinateur: [['1366', 1366, 768]] }[vue].filter(([t]) => !options.taille || t === options.taille);
@@ -11062,9 +11064,9 @@ async function equipement(vue) {
     await toucherCle(o, `gens-fiche/${g.aubin}`);
     await o.attendre(400);
     const nu = await portrait(g.aubin);
-    await toucherCle(o, `habiller/${g.aubin}`);
+    await toucherCle(o, `equipement/${g.aubin}`);
     await o.attendre(300);
-    verifier(/Habit Aucun/.test(await page()), `sa fiche dit son habit (${await page()})`);
+    verifier(/Ses habits et bijoux/.test(await page()), `ses habits s’ouvrent dans sa fiche (${await page()})`);
     await surPlace(`place/${g.aubin}/habit`);
     await surPlace(`mettre/${g.aubin}/habits_paysan`);
     await surPlace(`place/${g.aubin}/doigt`);
@@ -11075,11 +11077,11 @@ async function equipement(vue) {
     await tient('la fiche de quelqu’un');
     await o.lire((x) => document.querySelector(`.royaume [data-cle="gens-fiche/${x}"]`).scrollIntoView({ block: 'start' }), g.aubin);
     await photo('quelquun', taille);
-    // « Habiller » dans ta propre fiche mène à la page ; ton portrait suit aussi.
+    // « Équipement » dans ta propre fiche mène à la page ; ton portrait suit aussi.
     await toucherCle(o, 'gens-fiche/joueur');
     await o.attendre(300);
     const moi = await portrait('joueur');
-    await toucherCle(o, 'habiller/joueur');
+    await toucherCle(o, 'equipement/joueur');
     await o.attendre(600);
     verifier(/^Équipement /.test(await page()), 'ta fiche mène à Équipement');
     await surPlace('mettre/joueur/habits_metier');

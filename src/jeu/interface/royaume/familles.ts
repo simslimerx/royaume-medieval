@@ -61,10 +61,10 @@ export function creerFamilles(o: Outils): Rubrique {
 
   /** Un compteur et sa jauge par famille et par chose à régler : les mêmes que sur leur petite carte. */
   const reglages = new Map<string, ReturnType<typeof creerReglageAccord>>();
-  const reglage = (cle: string, r: Parameters<ReturnType<typeof creerReglageAccord>['montrer']>[0], part: number): HTMLElement => {
+  const reglage = (cle: string, r: Parameters<ReturnType<typeof creerReglageAccord>['montrer']>[0], part: number, bouton?: HTMLElement): HTMLElement => {
     let x = reglages.get(cle);
     if (!x) reglages.set(cle, (x = creerReglageAccord()));
-    x.montrer(r, [{ nom: ACCORD, part }]);
+    x.montrer(r, [{ nom: ACCORD, part }], bouton);
     return x.element;
   };
 
@@ -111,9 +111,8 @@ export function creerFamilles(o: Outils): Rubrique {
     const cout = aPayer(offre, r);
     const { bouton, question } = std.demanderOui({ question: `Offrir ${enPieces(offre)} aux ${f.nom} ?`, cout, sous: `S’ils acceptent, ils restent et te paient ${enPieces(r.loyer)} par an`, sansRetour: true, empeche: cout > pieces(etat),
       bouton: { texte: 'Proposer', cle: `racheter-terre/${f.id}`, dit: `Offrir ${enPieces(offre)} pour racheter leur terre`, clair: true, faire: () => void o.agir((e) => racheterTerre(e, f.id, offre)) } });
-    return [std.ligne({ titre: 'Racheter leur terre', sous: `Conseillé : ${enPieces(r.conseille)}${r.du ? `. Tu paies ${nombre(cout)}, sans leur dette` : ''}`, ...(cout > pieces(etat) && { note: 'Tu n’as pas assez de pièces' }) }),
-      reglage(`rachat/${f.id}`, { nom: 'Ton offre', valeur: offre, min: 1, max: Math.max(r.conseille * 2, 100), regler: (n) => { offres.set(f.id, n); o.peindre(); } }, chanceDeRachat(offre, r)),
-      h('div', 'offre-std', bouton), ...question];
+    return [h('p', cout > pieces(etat) ? 'manque-r' : 'doux', insecables(cout > pieces(etat) ? 'Tu n’as pas assez de pièces' : `Conseillé : ${nombre(r.conseille)}${r.du ? `. Tu paies ${nombre(cout)}, sans leur dette` : ''}`)),
+      reglage(`rachat/${f.id}`, { nom: 'Ton offre', valeur: offre, min: 1, max: Math.max(r.conseille * 2, 100), regler: (n) => { offres.set(f.id, n); o.peindre(); } }, chanceDeRachat(offre, r), bouton), ...question];
   }
   /** Le loyer que l'on va leur demander ; absent : celui d'aujourd'hui. */
   const loyers = new Map<string, number>();
@@ -124,9 +123,8 @@ export function creerFamilles(o: Outils): Rubrique {
     const hausse = loyer > b.actuel;
     const { bouton, question } = std.demanderOui({ question: `Demander ${enPieces(loyer)} par an ?`, sous: `Si les ${f.nom} refusent, ils partent à la fin de la saison, et ton estime baisse de 9`, sansRetour: hausse,
       bouton: { texte: 'Demander', cle: `changer-loyer/${f.id}`, dit: `Demander ${enPieces(loyer)} par an aux ${f.nom}`, clair: true, inactif: loyer === b.actuel, faire: () => { if (o.agir((e) => changerLoyer(e, f.id, loyer))) loyers.delete(f.id); } } });
-    return [std.ligne({ titre: 'Changer leur loyer', sous: b.monte ? 'Déjà monté cette saison : baisse seulement' : `Aujourd’hui : ${enPieces(b.actuel)} par an` }),
-      reglage(`loyer/${f.id}`, { nom: 'Loyer par an', valeur: loyer, min: 1, max: Math.max(b.actuel, b.monte ? b.actuel : b.max), regler: (n) => { loyers.set(f.id, n); o.peindre(); } }, chanceDuLoyer(b, loyer)),
-      h('div', 'offre-std', bouton), ...question];
+    return [b.monte ? h('p', 'doux', 'Déjà monté cette saison : baisse seulement') : null,
+      reglage(`loyer/${f.id}`, { nom: 'Loyer par an', valeur: loyer, min: 1, max: Math.max(b.actuel, b.monte ? b.actuel : b.max), regler: (n) => { loyers.set(f.id, n); o.peindre(); } }, chanceDuLoyer(b, loyer), bouton), ...question].filter((x) => x !== null);
   }
   /** De quelle famille le loyer, ou le rachat, est ouvert sous les boutons : un seul à la fois, comme « Salaire » chez les ouvriers. */
   const SA_TERRE = 'geste-terre';
