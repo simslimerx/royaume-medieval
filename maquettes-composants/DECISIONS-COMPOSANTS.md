@@ -213,3 +213,5 @@ La page `niveaux/niveaux.html` (refaite par `python3 maquettes-composants/niveau
 - **Les pierres brutes** peuvent être mises de côté pour l'établi ; la taille à terre les laisse alors tranquilles.
 - **La question « Oui »** ne compte plus deux fois la matière d'un composant, pour tous les ateliers.
 - **Couché, à 568 × 320**, la fenêtre de tous les ateliers se serre comme à 320 : des noms passaient sous « Commander ».
+- **Les brutes promises à l'établi** (commandées, ou qu'il fait apporter) ne se taillent plus à terre, et une pierre qu'il taille ne se taille pas aussi à terre : sans cela, un collier restait bloqué, ou l'on faisait deux pierres pour une.
+- **Au pressoir**, les bouteilles, faites à côté, commencent dès la première cuvée ; « Les deux » n'en promet qu'une. Réuni avec le lot du vin en bouteilles, et relu par le vérificateur.
