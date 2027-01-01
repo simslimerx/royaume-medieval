@@ -1,4 +1,4 @@
-import { estPrise, peutSeServir } from './terres';
+import { estPrise, estPrive, peutSeServir } from './terres';
 import { type IdRessource, RESSOURCES } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
 import { pieceSous } from '../modele';
@@ -437,14 +437,16 @@ export function remplirSelonSaListe(m: Monde, p: Personne, c: Consigne, reste = 
 }
 /** Ce travail est-il pour ce dépôt-là ? */
 export const pourCeDepot = (m: Pick<Monde, 'etat' | 'sim'>, c: Consigne, cle: string): boolean => !c.depot || deLaCle(cle)?.id === entrepotDe(m, lieuDeLaConsigne(m, c))?.id;
-/** Le dépôt de transit le plus proche où laisser cela ; null : il n'y en a pas, ou pas de place. */
-export function transitEnPassant(m: Monde, r: IdRessource, p: Vec): Stock | null {
+/** Ce qu'on y laisserait n'en sortirait plus : ses gens n'ont pas le droit d'y reprendre. */
+export const transitFerme = (m: Monde, p: Personne, l: LieuDeRangement | undefined): boolean => !!l && l.meubles.some((k) => { const s = stockDe(m, k.id); return !!s && !peutSeServir(m, p, s); });
+/** Le dépôt de transit le plus proche où laisser cela ; null : il n'y en a pas, pas de place, ou pas dans une zone commune (sauf pour le joueur, `lui`). */
+export function transitEnPassant(m: Monde, r: IdRessource, p: Vec, lui = false): Stock | null {
   if (!m.sim.entrepots?.some((e) => e.transit)) return null;
   let [mieux, d]: [Stock | null, number] = [null, ENTREPOTS.loin];
   for (const { l, e } of entrepotsRegles(m)) {
     if (!e.transit) continue;
     const s = meublePour(m, l, r, p);
-    const x = s ? Math.hypot(s.x - p.x, s.y - p.y) : Infinity;
+    const x = s && (lui || !estPrive(m, s)) ? Math.hypot(s.x - p.x, s.y - p.y) : Infinity;
     if (x <= d) [mieux, d] = [s, x];
   }
   return mieux;

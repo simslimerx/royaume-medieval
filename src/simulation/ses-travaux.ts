@@ -17,7 +17,7 @@ import { saitLeMetier, travauxIci } from './zone-de-travail';
 import { refusDePecher } from './peche';
 import { assezDeBois, ceQuiArrete, dispoDe, planchesQuiManquent, nulNeSEnCharge } from './production';
 import { type Fait, type Pastille, couleurs } from './sommaire';
-import { entrepotDe, lieuDeLaConsigne, pourCeDepot, refusDeRemplir, remplirSelonSaListe, vueEntrepots } from './entrepots';
+import { entrepotDe, lieuDeLaConsigne, pourCeDepot, refusDeRemplir, remplirSelonSaListe, transitFerme, vueEntrepots } from './entrepots';
 import { vivresHorsDuCommun } from './cuisine';
 import { arbresPlantes, fruitiersIci, nombreAReplanter, replanterPour } from './replante';
 import { type Travail, raisonBlocage, repondA, tousLesTravaux, travailDe } from './travaux';
@@ -46,6 +46,7 @@ function faitDe(m: Monde, p: Personne, c: Consigne, tous: readonly Travail[]): F
     const e = entrepotDe(m, l);
     if (c.depot ? !e : !m.sim.entrepots) return { phrase: 'Règle d’abord ses quantités à garder', possible: false };
     if (remplirSelonSaListe(m, p, c, true)) return possible();
+    if (e?.transit && transitFerme(m, p, l)) return { phrase: 'Ce dépôt n’est pas dans une zone commune : il n’y touche pas', possible: false };
     if (e?.transit) { const { bloque } = vueEntrepots(m).find((v) => v.id === e.id)?.transit ?? {}; return bloque ? { phrase: bloque.replace(/\.$/, ''), possible: false } : repos('Le transit est vide'); }
     const manque = c.depot ? e && refusDeRemplir(m, p, e.id) : null;
     return manque && !manque.startsWith('Tout est là') ? { phrase: manque.replace(/\.$/, ''), possible: false, viendra: true } : repos(c.depot ? 'Tout y est' : 'Tous les dépôts ont leur compte');

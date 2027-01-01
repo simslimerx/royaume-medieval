@@ -98,6 +98,14 @@ describe('le dépôt de transit', () => {
     e = jusque(e, 8, (x) => la(x, 'ble', GRENIER) >= 9);
     expect(la(e, 'ble', GRENIER)).toBeGreaterThanOrEqual(9);
   });
+  it('hors du commun : personne n’y dépose, et sa ligne dit pourquoi', () => {
+    let e = garnir(avec('transporteur'), D.grenier, 'ble', 30);
+    e = ok(S.effacerTerre(ok(S.activerTerres(avecSim(e, { pas: 60 }))).etat, 'terre-depart')).etat;
+    e = ok(S.donnerConsignes(donner(e, 'ble', 10, p(24, 12)), 'ouvrier-0', [depot(e, GRENIER), { travaux: ['ranger'] }])).etat;
+    e = jusque(e, 12, () => false);
+    expect(la(e, 'ble', GRENIER)).toBe(30);
+    expect(S.sesTravaux(e, 'ouvrier-0')[0]).toMatchObject({ couleur: 'rouge', phrase: expect.stringMatching(/pas dans une zone commune/) });
+  });
   it('le transporteur le vide, et rien n’y revient', () => {
     let e = garnir(avec('transporteur'), D.grenier, 'ble', 30);
     e = ok(S.donnerConsignes(e, 'ouvrier-0', [depot(e, GRENIER)])).etat;
