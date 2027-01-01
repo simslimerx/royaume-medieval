@@ -255,7 +255,7 @@ export const changerLoyer = (recu: EtatJeu, id: string, loyer: number): Resultat
     if (hausse && v.monte) return { raison: 'Leur loyer a déjà monté cette saison : attends la prochaine.' };
     const chance = chanceDuLoyer(v, loyer);
     if (!acceptent(chance, f.numero, `${f.id}/loyer/${saisonDe(m)}`)) {
-      partirDuLoyer(m, f, 1 - chance);
+      partirDuLoyer(m, f);
       return { avis: `Les ${f.nom} trouvent ce loyer trop haut : ils partiront à la fin de la saison.` };
     }
     changer(m, { ...f, terre: { ...f.terre!, loyer, ...(hausse && { monte: saisonDe(m) }) } });

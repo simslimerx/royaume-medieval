@@ -9,7 +9,7 @@ export const ESTIME_IMPOTS: readonly (readonly [number, number])[] = [[0, 0.8], 
 /** Lieux communs : par jour et par lieu. Gratuit, il plaît ; en panne, il agace. Au-delà de `lieux`, on ne compte plus. */
 export const ESTIME_COMMUNS = { gratuit: 0.1, panne: -0.15, lieux: 4 } as const;
 /** D'un coup. */
-export const ESTIME_EVENEMENTS = { grace: 15, fete: 5, don: 4, partage: 8, affaire_laissee: -3, renvoi: -6 } as const;
+export const ESTIME_EVENEMENTS = { grace: 15, fete: 5, don: 4, partage: 8, affaire_laissee: -3, /** Le joueur fait partir ceux qu'il loge : renvoyés, ou chassés par un loyer (décision du créateur : « un gros coup […] genre 9 »). */ renvoi: -9 } as const;
 export type EvenementEstime = keyof typeof ESTIME_EVENEMENTS;
 
 /** Années pour qu'une très mauvaise réputation redevienne ordinaire, toute seule. Bien se conduire la réduit de moitié, au plus. */

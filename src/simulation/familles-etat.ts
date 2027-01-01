@@ -216,10 +216,12 @@ export interface MaisonLaissee {
   /** Rang d'arrivée de ceux qui y vivaient, et l'entrée de leur terre. */
   readonly numero?: number;
   readonly entree?: Vec;
+  /** Chassés, ils l'ont abîmée en partant : ce qu'il en reste, de 0 à 1. */
+  readonly abimee?: number;
   /** Prise par un prêteur : elle se rachète à son prix, et non à moitié. */
   readonly saisie?: true;
 }
-export type CleEvenement = 'grace' | 'don' | 'toit' | 'depart' | 'offre' | 'renvoi' | 'saisie';
+export type CleEvenement = 'grace' | 'don' | 'toit' | 'depart' | 'offre' | 'renvoi' | 'loyer' | 'saisie';
 /** Un fait qui a fait bouger une jauge, d'un coup. */
 export interface FaitVillage { readonly pas: number; readonly quoi: CleEvenement; readonly nom?: string; readonly estime?: number; readonly reputation?: number }
 /** Une zone commune : un rectangle de cases entières. */
@@ -241,7 +243,7 @@ export interface EtatVillage {
   /** État des lieux communs, de 1 (neuf) à 0 (en panne), par objet. Absent : neuf. */
   readonly communs?: Readonly<Record<string, number>>;
   /** Les derniers partis : de quoi l'annoncer. */
-  readonly partis?: readonly { readonly nom: string; readonly pas: number; readonly cause: CauseDepart }[];
+  readonly partis?: readonly { readonly nom: string; readonly pas: number; readonly cause: CauseDepart; /** Chassés : ce qu'ils ont fait de la maison. */ readonly maison?: 'abimee' | 'a_terre' }[];
   /** Prix du jour au village, en part de la valeur du catalogue. */
   readonly prix?: Readonly<Partial<Record<IdRessource, number>>>;
   readonly etal?: Readonly<Partial<Record<IdRessource, EtalJoueur>>>;
@@ -453,12 +455,12 @@ function compteLu(v: unknown): CompteFamille | null {
     ...(fini(v['libre']) && { libre: v['libre'] }), an: nombres(v['an'], ANNEE_VIDE), ...(estObjet(v['avant']) && { avant: nombres(v['avant'], ANNEE_VIDE) }),
   };
 }
-const FAITS: readonly unknown[] = ['grace', 'don', 'toit', 'depart', 'offre', 'renvoi', 'saisie'];
+const FAITS: readonly unknown[] = ['grace', 'don', 'toit', 'depart', 'offre', 'renvoi', 'loyer', 'saisie'];
 function villageLu(v: unknown): EtatVillage | null {
   if (!estObjet(v)) return null;
   const { taux, communs } = v;
   const zones = liste(v['zones']).flatMap((z): ZonePosee[] => (texte(z['id']) && [z['x'], z['y'], z['l'], z['h']].every((n) => Number.isSafeInteger(n)) && (z['l'] as number) > 0 && (z['h'] as number) > 0 ? [{ id: z['id'] as string, x: z['x'] as number, y: z['y'] as number, l: z['l'] as number, h: z['h'] as number }] : []));
-  const partis = liste(v['partis']).flatMap((x) => (texte(x['nom']) && fini(x['pas']) && CAUSES.includes(x['cause']) ? [{ nom: x['nom'] as string, pas: x['pas'], cause: x['cause'] as CauseDepart }] : []));
+  const partis = liste(v['partis']).flatMap((x) => (texte(x['nom']) && fini(x['pas']) && CAUSES.includes(x['cause']) ? [{ nom: x['nom'] as string, pas: x['pas'], cause: x['cause'] as CauseDepart, ...((x['maison'] === 'abimee' || x['maison'] === 'a_terre') && { maison: x['maison'] as 'abimee' | 'a_terre' }) }] : []));
   return {
     ...(estObjet(taux) && { taux: Object.fromEntries(Object.entries(taux).filter(([k, n]) => Object.hasOwn(IMPOTS, k) && fini(n)).map(([k, n]) => [k as IdImpot, Math.round(cent(n, 0))])) as Taux }), ...(fini(v['grace']) && { grace: v['grace'] }),
     estime: cent(v['estime'], 50), reputation: cent(v['reputation'], 50), parties: Number.isSafeInteger(v['parties']) ? Math.max(0, v['parties'] as number) : 0,
@@ -503,7 +505,7 @@ export function relireFamilles(v: unknown): EtatFamilles | undefined {
   const laissees = liste(v['laissees']).flatMap((b): MaisonLaissee[] => {
     const [id, de, terre] = [texte(b['id']), texte(b['de']), terreLue(b['terre'])];
     const maison = maisonLue(b['maison']);
-    return id && de && terre && maison ? [{ id, de, ...(b['saisie'] === true && { saisie: true as const }), ...(Number.isSafeInteger(b['numero']) && { numero: b['numero'] as number }), ...(point(b['entree']) && { entree: { x: b['entree'].x, y: b['entree'].y } }), terre, maison, meubles: meublesLus(b['meubles'], maison), exterieurs: exterieursLus(b['exterieurs'], maison), traces: tracesLues(b['traces'], maison), depuis: fini(b['depuis']) ? b['depuis'] : 0 }] : [];
+    return id && de && terre && maison ? [{ id, de, ...(b['saisie'] === true && { saisie: true as const }), ...(fini(b['abimee']) && { abimee: Math.min(1, Math.max(0.05, b['abimee'])) }), ...(Number.isSafeInteger(b['numero']) && { numero: b['numero'] as number }), ...(point(b['entree']) && { entree: { x: b['entree'].x, y: b['entree'].y } }), terre, maison, meubles: meublesLus(b['meubles'], maison), exterieurs: exterieursLus(b['exterieurs'], maison), traces: tracesLues(b['traces'], maison), depuis: fini(b['depuis']) ? b['depuis'] : 0 }] : [];
   });
   const [appel, appele] = [v['appel'], estObjet(v['appel']) ? metierLu(v['appel']['metier']) : null];
   const village = villageLu(v['village']);

@@ -17,7 +17,7 @@ import { avancerCommun, enPanne, prixDuCommun, tracerZone } from './communs';
 import { IMPOTS, GRACE_JOURS, type IdImpot } from './donnees/impots';
 import { ESTIME_COMMUNS, ESTIME_IMPOTS, REPUTATION_EVENEMENTS } from './donnees/estime';
 import { LOYER } from './donnees/familles';
-import { AIDE, BONHEUR, COMPTE_FAMILLE, DOUBLE, FOIS_BIJOU, JOURNAL, LAISSEE, OFFRIR, PREVENIR_LOYER, RECOLTES, RENVOI, REMISE_COMMUN, TOIT } from './donnees/village';
+import { AIDE, BONHEUR, COLERE_DU_DEPART, COMPTE_FAMILLE, DOUBLE, FOIS_BIJOU, JOURNAL, LAISSEE, OFFRIR, PREVENIR_LOYER, RECOLTES, RENVOI, REMISE_COMMUN, TOIT } from './donnees/village';
 import { valeur as valeurMeuble } from './mobilier';
 import { estimeDesHabits } from './habits';
 import { TAPISSERIE_DITE, aOffrir, estimeDeLaMaison, estimeDesVitres } from './roles';
@@ -35,6 +35,7 @@ import { lire } from './lecture';
 import { MINUTES_JOUR, type Monde, noter, parEtat, quantite } from './monde';
 import { NOURRITURE } from './donnees/ressources';
 import { libreDe, prendreLibre } from './cote';
+import { graineTexte, hacher } from '../rendu/alea';
 import { vieillirToit } from './usure';
 import { cleMaison, nomDonne, pancarteDuLieu, planterOfferte, recopier } from './noms-lieux';
 import { type ResultatTache, commander } from './taches';
@@ -126,6 +127,14 @@ function finDuJour(m: Monde): void {
 
 // ───────────── S'en aller ─────────────
 
+/**
+ * Chassés par le joueur, renvoyés ou par un loyer, ceux qu'il loge s'en vont avec leurs biens, et tout peut arriver à la maison (décision du créateur) :
+ * le plus souvent rien, parfois ils l'abîment, rarement ils la mettent à terre. Écrit d'avance pour chaque famille : recharger n'y change rien.
+ */
+function sortDeLaMaison(f: Famille): 'intacte' | 'abimee' | 'a_terre' {
+  const x = hacher(f.numero, graineTexte(`${f.id}/maison`), 5081);
+  return x < COLERE_DU_DEPART.aTerre ? 'a_terre' : x < COLERE_DU_DEPART.aTerre + COLERE_DU_DEPART.abimee ? 'abimee' : 'intacte';
+}
 /** Elle charge sa charrette et reprend la route. Sa maison reste, vide. */
 export function partirDIci(m: Monde, f: Famille & { compte: CompteFamille }, cause: CauseDepart): void {
   const v = villageDe(m.sim.familles);
@@ -138,9 +147,14 @@ export function partirDIci(m: Monde, f: Famille & { compte: CompteFamille }, cau
   // Ce qui n'est pas encore payé redevient au joueur : ne se rachète que la part payée.
   const payee = f.terre!.prix !== undefined ? { ...terre, prix: Math.max(0, f.terre!.prix - (f.terre!.du ?? 0)), ...(terre.convenu && { convenu: Math.max(0, terre.convenu - (f.terre!.du ?? 0)) }) } : terre;
   const plan = f.maison ?? m.etat.maisons.find((h) => h.id === terre.maisonId);
+  const chasses = (cause === 'renvoi' || cause === 'loyer') && terre.facon !== 'vendue' && !terre.vendue;
+  // Une maison que le joueur a bâtie lui-même peut être abîmée, jamais mise à terre.
+  const tire = chasses ? sortDeLaMaison(f) : 'intacte';
+  const sort = tire === 'a_terre' && !f.maison ? 'abimee' : tire;
+  if (sort === 'abimee' && terre.maisonId !== undefined) vieillirToit(m, terre.maisonId, COLERE_DU_DEPART.reste);
   const aUnNom = !!f.maison && nomDonne(m.etat, cleMaison(f.maison.id)) !== undefined;
-  const laissee: MaisonLaissee | null = plan && (f.maison || terre.vendue) ? {
-    id: `laissee-${f.numero}`, numero: f.numero, de: f.nom, terre: payee, maison: plan, meubles: (f.meubles ?? []).filter((x) => !/\/coffre$/.test(x.id)), traces: f.traces ?? [], depuis: m.sim.pas,
+  const laissee: MaisonLaissee | null = plan && sort !== 'a_terre' && (f.maison || terre.vendue) ? {
+    id: `laissee-${f.numero}`, numero: f.numero, de: f.nom, terre: payee, maison: plan, meubles: chasses ? [] : (f.meubles ?? []).filter((x) => !/\/coffre$/.test(x.id)), traces: f.traces ?? [], depuis: m.sim.pas, ...(sort === 'abimee' && { abimee: COLERE_DU_DEPART.reste }),
     exterieurs: (f.exterieurs ?? []).map((x) => (x.texte === undefined || aUnNom ? x : { ...x, texte: 'À vendre' })), ...(f.chemins?.['entree']?.[0] && { entree: f.chemins['entree'][0] }),
   } : null;
   // La maison garde son nom, donc sa pancarte (décision 6) ; sans nom, elle dit qu'elle est à vendre. Celle d'une maison du joueur ne dit plus qui y vivait.
@@ -150,10 +164,10 @@ export function partirDIci(m: Monde, f: Famille & { compte: CompteFamille }, cau
   const { compte: _compte, ...nue } = repartir(m, f);
   changer(m, nue);
   if (laissee) ecrire(m, { laissees: [...(m.sim.familles!.laissees ?? []), laissee] });
-  marquer(m, { quoi: 'depart', nom: f.nom, reputation: reputation - v.reputation }, { reputation, parties: v.parties + (cause === 'rachat' ? 0 : 1), partis: [...(v.partis ?? []), { nom: f.nom, pas: m.sim.pas, cause }].slice(-4) });
+  marquer(m, { quoi: 'depart', nom: f.nom, reputation: reputation - v.reputation }, { reputation, parties: v.parties + (cause === 'rachat' ? 0 : 1), partis: [...(v.partis ?? []), { nom: f.nom, pas: m.sim.pas, cause, ...(sort !== 'intacte' && { maison: sort }) }].slice(-4) });
 }
 /** L'état d'une maison laissée, de 1 le jour du départ à la ruine. */
-export const etatLaissee = (l: MaisonLaissee, pas: number): number => { const j = Math.max(0, pas - l.depuis) / MINUTES_JOUR; return j <= LAISSEE.jours ? 1 - ((1 - LAISSEE.fin) * j) / LAISSEE.jours : Math.max(LAISSEE.ruine, LAISSEE.fin - ((LAISSEE.fin - LAISSEE.ruine) * (j - LAISSEE.jours)) / LAISSEE.jours); };
+export const etatLaissee = (l: MaisonLaissee, pas: number): number => { const j = Math.max(0, pas - l.depuis) / MINUTES_JOUR; return (l.abimee ?? 1) * (j <= LAISSEE.jours ? 1 - ((1 - LAISSEE.fin) * j) / LAISSEE.jours : Math.max(LAISSEE.ruine, LAISSEE.fin - ((LAISSEE.fin - LAISSEE.ruine) * (j - LAISSEE.jours)) / LAISSEE.jours)); };
 /** Ce qu'on en demande : la moitié de ce qu'elle vaut dans l'état où elle est, et la moitié de la terre qu'ils avaient payée. */
 export function prixLaissee(etat: EtatJeu, l: MaisonLaissee, pour: 'joueur' | 'famille' = 'joueur'): number {
   // Prise par un prêteur : au prix où il l'a prise, moins ce qu'elle s'abîme.
@@ -351,12 +365,11 @@ export const renvoyerFamille = (recu: EtatJeu, id: string): ResultatTache =>
     marquer(m, { quoi: 'renvoi', nom: f.nom, estime: estime - v.estime, reputation: reputation - v.reputation }, { estime, reputation });
     return { avis: `Les ${f.nom} ont ${Math.ceil((pas - m.sim.pas) / MINUTES_JOUR)} jours pour partir.` };
   });
-/** Ton nouveau loyer ne leur va pas : ils s'en iront à la fin de la saison (décision du créateur), à l'ancien loyer d'ici là. Plus il était hors de leur portée, plus cela revient à les renvoyer, et plus le pays en parle. */
-export function partirDuLoyer(m: Monde, f: Famille & { compte: CompteFamille }, tort: number): void {
+/** Ton nouveau loyer ne leur va pas : ils s'en iront à la fin de la saison (décision du créateur), à l'ancien loyer d'ici là. Cela revient à les renvoyer, et le pays en parle autant. */
+export function partirDuLoyer(m: Monde, f: Famille & { compte: CompteFamille }): void {
   const v = villageDe(m.sim.familles);
-  const estime = v.estime + (marquerEstime(v.estime, 'renvoi') - v.estime) * tort;
-  const reputation = Math.max(0, v.reputation + REPUTATION_EVENEMENTS.renvoi * tort);
-  ecrireVillage(m, { estime, reputation });
+  const [estime, reputation] = [marquerEstime(v.estime, 'renvoi'), Math.max(0, v.reputation + REPUTATION_EVENEMENTS.renvoi)];
+  marquer(m, { quoi: 'loyer', nom: f.nom, estime: estime - v.estime, reputation: reputation - v.reputation }, { estime, reputation });
   const reste = (JOURS_SAISON[m.climat.saison] - m.climat.jourDeSaison + 1) * MINUTES_JOUR - Math.round(m.heure * 60);
   // Ils avaient déjà dit qu'ils partaient : ce jour-là tient, s'il vient avant.
   changer(m, { ...f, compte: { ...f.compte, part: { pas: Math.min(f.compte.part?.pas ?? Infinity, m.sim.pas + reste), cause: 'loyer' } } });
@@ -528,7 +541,7 @@ export interface VueEstime {
   vit: boolean;
 }
 const SAISON = 12;
-const FAITS: Readonly<Record<FaitVillage['quoi'], (n?: string) => string>> = { grace: () => 'Tu as fait grâce', don: (n) => `Tu as nourri les ${n}`, toit: (n) => `Tu as refait le toit des ${n}`, depart: (n) => `Les ${n} sont partis`, offre: (n) => `Tu as fait un cadeau aux ${n}`, renvoi: (n) => `Tu as renvoyé les ${n}`, saisie: () => 'Une dette n’a pas été rendue' };
+const FAITS: Readonly<Record<FaitVillage['quoi'], (n?: string) => string>> = { grace: () => 'Tu as fait grâce', don: (n) => `Tu as nourri les ${n}`, toit: (n) => `Tu as refait le toit des ${n}`, depart: (n) => `Les ${n} sont partis`, offre: (n) => `Tu as fait un cadeau aux ${n}`, renvoi: (n) => `Tu as renvoyé les ${n}`, loyer: (n) => `Ton loyer fait partir les ${n}`, saisie: () => 'Une dette n’a pas été rendue' };
 export const lireEstime = parEtat((recu: EtatJeu): VueEstime | null => {
   const m = recu.simulation?.familles ? lire(recu) : null;
   if (!m) return null;
@@ -732,7 +745,7 @@ export function alertesVillage(m: Monde): Alerte[] {
     if (c.libre !== undefined && c.libre > pas && c.libre <= pas + PREVENIR_LOYER * MINUTES_JOUR && c.libre - pas > (PREVENIR_LOYER - 1) * MINUTES_JOUR) res.push({ id: `famille_loyer:${f.id}`, niveau: 'info', phrase: `Tu es paysan libre : les ${f.nom} te porteront un loyer dans ${PREVENIR_LOYER} jours.`, ...plus });
     if (c.dernier && c.dernier.pas - c.depuis < 12 * MINUTES_JOUR && pas - c.dernier.pas < 180) res.push({ id: `famille_loyer:${f.id}`, niveau: 'info', phrase: `Les ${f.nom} t’ont apporté leur ${f.terre?.facon === 'vendue' || f.terre?.vendue ? 'dû' : 'loyer'} : ${direDernier(c.dernier)}.`, ...plus });
   }
-  for (const p of s.village?.partis ?? []) if (pas - p.pas < 1.5 * MINUTES_JOUR) { const l = s.laissees?.find((x) => x.de === p.nom && x.depuis === p.pas); res.push({ id: `famille_partie:${p.nom}`, niveau: 'attention', phrase: `Les ${p.nom} sont partis : ${CAUSES[p.cause]}.${l ? ' Tu as un an pour racheter leur maison.' : ''}`, ...(l && { ou: l.entree ?? { x: l.maison.x, y: l.maison.y }, familleId: l.id }) }); }
+  for (const p of s.village?.partis ?? []) if (pas - p.pas < 1.5 * MINUTES_JOUR) { const l = s.laissees?.find((x) => x.de === p.nom && x.depuis === p.pas); res.push({ id: `famille_partie:${p.nom}`, niveau: 'attention', phrase: `Les ${p.nom} sont partis : ${CAUSES[p.cause]}.${p.maison === 'a_terre' ? ' De colère, ils ont mis leur maison à terre.' : p.maison ? ' De colère, ils ont abîmé la maison.' : ''}${l ? ' Tu as un an pour racheter leur maison.' : ''}`, ...(l && { ou: l.entree ?? { x: l.maison.x, y: l.maison.y }, familleId: l.id }) }); }
   if (siens.length) {
     const jour = Math.floor(m.jour);
     const debut = (((jour - RECOLTES.debut) % JOURS_ANNEE) + JOURS_ANNEE) % JOURS_ANNEE;

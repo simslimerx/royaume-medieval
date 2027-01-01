@@ -176,14 +176,14 @@ export class Familles {
     }
     if (this.question === 'loyer') {
       const f = this.lire();
-      return f?.bail && this.loyer !== null ? { titre: `Demander ${enPieces(this.loyer)} par an ?`, texte: `Si les ${f.nom} refusent, ils partent à la fin de la saison` } : null;
+      return f?.bail && this.loyer !== null ? { titre: `Demander ${enPieces(this.loyer)} par an ?`, texte: `Si les ${f.nom} refusent, ils partent à la fin de la saison, et ton estime baisse de 9` } : null;
     }
     if (this.question === 'bijou') {
       const b = this.bijoux().find((x) => x.ressource === this.bijou);
       return b ? questionBijou(b) : null;
     }
     const f = this.question && this.carte?.details ? this.lire() : null;
-    return f?.compte?.renvoyable ? { titre: 'Renvoyer cette famille ?', texte: 'Ton estime baissera beaucoup', dit: 'Ils auront douze jours pour partir. Le village ne te le pardonnera pas de sitôt, et on en parlera au loin.' } : null;
+    return f?.compte?.renvoyable ? { titre: 'Renvoyer cette famille ?', texte: 'Ton estime baisse de 9, et ils peuvent abîmer la maison', dit: 'Ils auront douze jours pour partir. Le village ne te le pardonnera pas de sitôt, et on en parlera au loin.' } : null;
   }
   /** « Non ». */
   renoncer(): void { this.question = null; }

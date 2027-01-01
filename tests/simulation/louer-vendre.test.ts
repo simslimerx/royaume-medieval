@@ -6,7 +6,7 @@ import { domaine, familles, jusqua, quandIlsAttendent } from '../../src/jeu/banc
 import { auRang, regler } from '../../src/jeu/banc/village';
 import { avecSim } from '../../src/jeu/banc/ferme';
 import { ouvrir } from '../../src/simulation/monde';
-import { prixLaissee, reprendre } from '../../src/simulation/village';
+import { partirDIci, prixLaissee, reprendre } from '../../src/simulation/village';
 import { JOURS_SAISON } from '../../src/carte/contrat';
 import { brancher } from './joueur';
 import { verifierLeVillage } from './comptes';
@@ -345,6 +345,32 @@ describe('la jauge d’acceptation', () => {
     expect(v(trop.etat).estime).toBeLessThan(v(louee).estime);
     expect(v(trop.etat).reputation).toBeLessThan(v(louee).reputation);
     expect(S.lireFamilles(installee(ok(S.accepterFamille(riche(peindre(attente, 'vendre', pre(12, 10))), famille(attente).id)).etat))!.familles[0]!.bail).toBeUndefined();
+  });
+  it('chassée, elle emporte ses biens ; sa maison reste, abîmée ou mise à terre ; l’estime perd 9 points', () => {
+    const batie = installee(ok(S.accepterFamille(peindre(attente, 'louer', pre(12, 10), 60), famille(attente).id)).etat);
+    expect(famille(batie).meubles!.length).toBeGreaterThan(0);
+    const vus = new Map<string, number>();
+    for (let n = 1; n <= 60; n++) {
+      const e = avecSim(batie, { familles: { ...batie.simulation!.familles!, familles: familles(batie).map((f) => ({ ...f, numero: n })) } });
+      const chasser = (): EtatJeu => { const m = ouvrir(e); partirDIci(m, familles(e)[0] as never, 'loyer'); return { ...m.etat, simulation: m.sim as never }; };
+      const q = chasser();
+      const l = q.simulation!.familles!.laissees?.[0];
+      const dit = q.simulation!.familles!.village!.partis!.at(-1)!.maison ?? 'intacte';
+      vus.set(dit, (vus.get(dit) ?? 0) + 1);
+      // Le sort est écrit : recharger n'y change rien.
+      expect(chasser().simulation!.familles!.village!.partis).toEqual(q.simulation!.familles!.village!.partis);
+      if (dit === 'a_terre') { expect(l).toBeUndefined(); continue; }
+      expect(l!.meubles).toEqual([]);
+      expect(l!.abimee).toBe(dit === 'abimee' ? 0.5 : undefined);
+      const lu = M.deserialiser(M.serialiser(q));
+      expect(lu.ok && lu.etat.simulation!.familles!.laissees![0]!.abimee).toBe(l!.abimee);
+    }
+    expect([...vus.keys()].sort()).toEqual(['a_terre', 'abimee', 'intacte']);
+    expect(vus.get('intacte')!).toBeGreaterThan(vus.get('a_terre')!);
+    const { id } = famille(batie);
+    const avant = batie.simulation!.familles!.village?.estime ?? 50;
+    const trop = ok(S.changerLoyer(batie, id, S.lireFamilles(batie)!.familles[0]!.bail!.max)).etat;
+    expect(trop.simulation!.familles!.village!.estime).toBeCloseTo(avant - 9, 6);
   });
   it('un loyer haut, mais accepté, ne fâche pas une famille aisée', () => {
     const e0 = peindre(attente, 'louer', autourDeLaVide, 60);
