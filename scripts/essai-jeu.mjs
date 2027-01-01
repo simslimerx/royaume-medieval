@@ -8726,7 +8726,7 @@ async function marche(vue) {
   await page.waitForSelector('.carte-famille [data-cle="question/oui"]', { timeout: 8000 });
   await o.attendre(600);
   await photo('renvoyer-question');
-  verifier(/^Renvoyer cette famille \? Ton estime baissera beaucoup Non Oui$/.test((await page.locator('.carte-famille .encadre-gens').innerText()).replace(/\s+/g, ' ')) && /douze jours/.test(await page.locator('.carte-famille [data-cle="question/oui"]').getAttribute('aria-label')) && !(await page.locator('.dialogue').count()), 'la question se pose dans la carte');
+  verifier(/^Renvoyer cette famille \? Ton estime baisse de 9, et ils peuvent abîmer la maison Non Oui$/.test((await page.locator('.carte-famille .encadre-gens').innerText()).replace(/\s+/g, ' ')) && /douze jours/.test(await page.locator('.carte-famille [data-cle="question/oui"]').getAttribute('aria-label')) && !(await page.locator('.dialogue').count()), 'la question se pose dans la carte');
   await page.locator('.carte-famille [data-cle="question/oui"]').click();
   await o.attendre(800);
   verifier((await lire((id) => window.jeu.session.partie.etat.simulation.familles.familles.find((f) => f.id === id).compte.part?.cause, loue)) === 'renvoi', 'ils ont douze jours');
@@ -9069,10 +9069,10 @@ async function impots(vue) {
   // Tout le terrain est commun au départ : on en efface un coin, et l'on garde le reste.
   const commune = () => lire(() => window.jeu.session.partie.etat.simulation.terres.liste.filter((z) => z.sorte === 'commune').reduce((n, z) => n + z.cases.reduce((k, [, ...r]) => k + r.reduce((q, v, i) => q + (i % 2 ? v : -v), 0), 0), 0));
   const tout = await commune();
-  // Téléphone couché, le petit panneau est au milieu, en haut : on efface plus bas.
+  // Le petit panneau est en bas de l'écran : on efface au milieu.
   await o.autour({ x: d.puits.x + 8, y: d.puits.y + 4 }, 13);
   await taper(o, '.dictee button:text-is("Effacer")');
-  await o.peindre({ x: d.puits.x + 2, y: d.puits.y + 8 }, { x: d.puits.x + 12, y: d.puits.y + 9 });
+  await o.peindre({ x: d.puits.x + 3, y: d.puits.y + 2 }, { x: d.puits.x + 12, y: d.puits.y + 3 });
   verifier(/Zone commune, \d+/.test((await page.locator('.dictee').innerText()).replace(/\s+/g, ' ')), 'la zone dit sa surface');
   await photo('zone-peinte');
   await taper(o, '.dictee button:text-is("Garder")');
