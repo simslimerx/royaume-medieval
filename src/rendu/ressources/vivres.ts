@@ -319,6 +319,21 @@ const vin: Dessin = (t) => {
   }
 };
 
+const vinBouteille: Dessin = (t) => {
+  // Deux bouteilles pleines, bouchées à la cire ; une grappe devant.
+  for (const [x, v, cire] of [[-0.17, '#3e6a47', '#a5342b'], [0.17, '#5a2436', '#d9a441']] as const) poser(t, x, 0, 0, 1, () => {
+    forme(t, souple(-0.055, -0.42, 0.055, -0.42, 0.055, -0.2, 0.15, -0.06, 0.16, 0.12, 0.15, 0.4, 0, 0.43, -0.15, 0.4, -0.16, 0.12, -0.15, -0.06, -0.055, -0.2), v, { rond: 0.55, graine: 3 }, () => {
+      remplir(t.ctx, points(-0.2, 0.06, 0.2, 0.06, 0.2, 0.27, -0.2, 0.27), '#eadfbe');
+      trait(t, ligne(-0.1, -0.02, -0.06, -0.12, -0.03, -0.2), alpha('#f2fff4', 0.8), 0.03);
+    });
+    forme(t, points(-0.07, -0.47, 0.07, -0.47, 0.065, -0.33, -0.065, -0.33), cire, { graine: 2 });
+  });
+  for (const [x, y] of [[-0.08, 0.24], [0.04, 0.23], [-0.02, 0.33], [0.1, 0.32], [0.04, 0.42]] as const) {
+    forme(t, rond(x, y, 0.066, 0.068), POURPRE, { rond: 0.6, ep: t.fin * 1.7 });
+    point(t, x - 0.02, y - 0.024, 0.015, '#e6b7d2');
+  }
+};
+
 const miel: Dessin = (t) => {
   // Pot de grès ventru, miel qui coule, cuillère à miel.
   const c = '#a9774f';
@@ -353,5 +368,5 @@ const oeufs: Dessin = (t) => {
 
 export const VIVRES = {
   ble, riz, legumes, fruits, lait, poisson, fourrage, paille, osier, sel,
-  farine, pain, fromage, biere, vin, raisin, viande, poisson_fume: poissonFume, legumes_serre: legumesSerre, miel, oeufs,
+  farine, pain, fromage, biere, vin, vin_bouteille: vinBouteille, raisin, viande, poisson_fume: poissonFume, legumes_serre: legumesSerre, miel, oeufs,
 };

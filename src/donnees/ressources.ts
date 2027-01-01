@@ -153,6 +153,8 @@ const NOURRITURE = {
   fromage: { nom: 'Fromage', unite: 'meule', compte: ['meule de fromage', 'meules de fromage'], niveau: 2 },
   biere: { nom: 'Bière', unite: 'tonnelet', compte: ['tonnelet de bière', 'tonnelets de bière'], niveau: 3 },
   vin: { nom: 'Vin', unite: 'tonnelet', compte: ['tonnelet de vin', 'tonnelets de vin'], niveau: 4 },
+  // Chapitre 6 : le vin que l'on garde (`vin_bouteille`, `vin.ts`). Un tonnelet en remplit quatre.
+  vin_bouteille: { nom: 'Vin en bouteilles', unite: 'bouteille', compte: ['bouteille de vin', 'bouteilles de vin'], niveau: 4 },
   viande: { nom: 'Viande', unite: 'quartier', compte: ['quartier de viande', 'quartiers de viande'], niveau: 2 },
   poisson_fume: { nom: 'Poisson fumé', unite: 'panier', compte: ['panier de poisson fumé', 'paniers de poisson fumé'], niveau: 3 },
   legumes_serre: { nom: 'Légumes de serre', unite: 'panier', compte: ['panier de légumes de serre', 'paniers de légumes de serre'], niveau: 5 },

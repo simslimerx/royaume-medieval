@@ -15,7 +15,7 @@ export const lirePierre = sure('lirePierre', () => l.lirePierre, () => null);
 export const lireMal = sure('lireMal', () => l.lireMal, () => null);
 export const lireArbre = sure('lireArbre', () => l.lireArbre, () => null);
 export type { TeteArbre, VueAncien, VueArbre, VueHeritage, LigneChronique, SujetChronique, VueChronique, VueEnfant, VueLignee, VuePromis } from '../lignee-lire';
-export { adopter, choisirCouleurs, choisirMetierEnfant, choisirSexe, demanderEnMariage, fixerNoces, neplusSouhaiter, nommerMaison, offrirA, renommer, repondreAuParti, sePromener, souhaiterUnEnfant } from '../lignee';
+export { adopter, choisirCouleurs, choisirMetierEnfant, choisirSexe, choisirVinDesNoces, demanderEnMariage, fixerNoces, neplusSouhaiter, nommerMaison, offrirA, renommer, repondreAuParti, sePromener, souhaiterUnEnfant } from '../lignee';
 export { DESSINS_FANION, type DessinFanion, TEINTES, type Teinte } from '../donnees/lignee';
 export type { Couleurs, EtatLignee, Vie } from '../lignee-etat';
 export { LONGUEUR_NOM } from '../donnees/lignee';

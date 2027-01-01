@@ -60,6 +60,8 @@ function tenues(m: Monde, r: Commune): { culture: IdCulture; part: number; tenue
 export function perteDe(m: Monde, s: Stock, r: IdRessource): number {
   // Au tonneau, le vin se bonifie : il ne s'en perd plus, dès que le pays s'est mis au vin. À terre, dans ses tonnelets fermés, il attend qu'on le rentre.
   if (r === 'vin' && m.sim.vin && (gardeDuVin(m, s) || s.genre === 'sol')) return 0;
+  // Bouchée, une bouteille ne perd rien, où qu'elle soit.
+  if (r === 'vin_bouteille') return 0;
   const [lieu, type] = [lieuDuStock(m, s), typeDe(m, s)];
   // Sans sel, le saloir garde comme il a toujours gardé ; avec, mieux.
   const j = dureeDe(r, lieu, type) * plusAuSel(m, s, type, r) * gardeAuSel(m, r, type);

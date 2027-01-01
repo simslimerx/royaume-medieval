@@ -38,7 +38,7 @@ import { type Regard, deplaire, egal, refusDeTenue, regardDeFamille } from './te
 import { trouverEntree } from './visites';
 import { tenirLesMalades } from './maladies';
 import { ETUDE } from './donnees/roles';
-import { vinDeFete } from './vin';
+import { type ChoixVin, vinDeFete } from './vin';
 import { TAPISSERIE_DITE, aOffrir, etudeDe, fetesATable } from './roles';
 import { tenirLesLignees } from './familles-lignees';
 import { tenirLesFins, tenirLesPierres } from './succession';
@@ -286,8 +286,17 @@ export const fixerNoces = (recu: EtatJeu, dans: number): ResultatTache =>
     const tenue = c ? refusDeTenue(m, regardDe(m, c)) : null;
     if (tenue) return { raison: tenue };
     if (c) deplaire(m, regardDe(m, c));
-    ecrireLignee(m, { noces: { avec: n.avec, pas: pasA(m, dans, NOCES.heure) } });
+    ecrireLignee(m, { noces: { avec: n.avec, pas: pasA(m, dans, NOCES.heure), ...(n.vin && { vin: n.vin }) } });
     return { avis: `Les noces auront lieu dans ${jours(dans)}, à ${NOCES.heure} h.` };
+  });
+/** Le vin que l'on servira aux noces. On peut le choisir avant de l'avoir : s'il n'y en a pas assez pour tous le jour venu, on trinque à l'eau. */
+export const choisirVinDesNoces = (recu: EtatJeu, choix: ChoixVin): ResultatTache =>
+  commander(recu, (m) => {
+    const n = ligneeDe(m).noces;
+    if (!n) return { raison: 'Aucune noce n’est prévue.' };
+    const { vin: _avant, ...reste } = n;
+    ecrireLignee(m, { noces: { ...reste, ...(choix !== 'aucun' && { vin: choix }) } });
+    return undefined;
   });
 /** Qui vient à la noce : tes gens, et les familles du village. */
 export const invitesDeLaNoce = (m: Pick<Monde, 'sim'>): number => m.sim.personnes.filter((p) => p.statut !== 'libre').length + (m.sim.familles?.familles ?? []).filter(vitIci).reduce((s, f) => s + f.membres.length, 0);
@@ -365,9 +374,9 @@ function tenirLesNoces(m: Monde): void {
   if (m.sim.pas < n.pas) return;
   const feu = aDuFeu(m.etat);
   const rations = invitesDeLaNoce(m) * NOCES.rations;
-  if (rationsEnReserve(m, feu) < rations) return ecrireLignee(m, { noces: { avec: n.avec, pas: n.pas + NOCES.attendre * JOUR, reculees: true } });
+  if (rationsEnReserve(m, feu) < rations) return ecrireLignee(m, { noces: { avec: n.avec, pas: n.pas + NOCES.attendre * JOUR, reculees: true, ...(n.vin && { vin: n.vin }) } });
   servir(m, rations, feu);
-  marier(m, c, vinDeFete(m, invitesDeLaNoce(m)));
+  marier(m, c, vinDeFete(m, invitesDeLaNoce(m), n.vin ?? 'aucun'));
 }
 
 // ───────────── Un parti par lettre ─────────────

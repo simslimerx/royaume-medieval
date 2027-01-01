@@ -1,3 +1,4 @@
+import { type ChoixVin, type OffreVin, offresDeVin } from './vin';
 import { de } from '../economie/elision';
 import { JOURS_ANNEE } from '../carte/contrat';
 import { type IdMetier, METIERS } from '../donnees/metiers';
@@ -78,7 +79,7 @@ export interface VueLignee {
   conjoint: { id: string; nom: string; age: number; sexe: Sexe; metier: string; depuis: number; personne: Apparence; ou?: Vec } | null;
   enfants: readonly VueEnfant[];
   promis: readonly VuePromis[];
-  noces: { nom: string; jours: number; choix: readonly number[]; invites: number; reculees: boolean } | null;
+  noces: { nom: string; jours: number; choix: readonly number[]; invites: number; reculees: boolean; /** Ce que l'on peut y servir, et ce que le joueur a choisi ; null : il n'y a jamais eu de vin ici. */ vin: { choix: ChoixVin; offres: readonly OffreVin[] } | null } | null;
   lettre: { nom: string; sexe: Sexe; age: number; metier: string; aime: string; dot: number; famille: string; reste: number; texte: readonly string[] } | null;
   invite: { nom: string; phrase: string } | null;
   souhait: { possible: boolean; raison?: string } | null;
@@ -229,7 +230,7 @@ export const lireLignee = parEtat((recu: EtatJeu): VueLignee | null => {
     conjoint: c ? { id: c.id, nom: c.nom, age: annees(naissance(c, pas), pas), sexe: sexeDe(c), metier: metierPour(c.vocation, c), depuis: Math.floor((pas - (l.mariage ?? pas)) / MINUTES_JOUR / JOURS_ANNEE), personne: apparence(c, pas, false, undefined, porteSurLui(m.sim, c.id)), ...lieu(c.id) } : null,
     enfants: maisonnee.filter((x) => x.mien), proches: [...aines, ...maisonnee.filter((x) => !x.mien)], heritage: vueHeritage(m, moi), couleurs: { ...(l.couleurs && { choix: l.couleurs }), ...((x) => x && { raison: x })(refusCouleurs(m.sim)) }, adieu: adieu ? vueAncien(m.sim as NonNullable<EtatJeu['simulation']>, adieu) : null,
     passage: l.passage && pas - l.passage.pas < 3 * MINUTES_JOUR ? { nom: l.passage.nom, vers: l.passage.vers, deces: !!l.passage.deces, jours: Math.floor((pas - l.passage.pas) / MINUTES_JOUR), pas: l.passage.pas } : null, promis,
-    noces: l.noces ? { nom: promis.find((x) => x.id === l.noces!.avec)?.nom ?? '', jours: joursAvant(m, l.noces.pas), choix: NOCES.choix, invites: invitesDeLaNoce(m), reculees: !!l.noces.reculees } : null,
+    noces: l.noces ? { nom: promis.find((x) => x.id === l.noces!.avec)?.nom ?? '', jours: joursAvant(m, l.noces.pas), choix: NOCES.choix, invites: invitesDeLaNoce(m), reculees: !!l.noces.reculees, vin: m.sim.vin ? { choix: l.noces.vin ?? 'aucun', offres: offresDeVin(m, invitesDeLaNoce(m)) } : null } : null,
     lettre: p && { nom: p.membre.nom, sexe: p.membre.sexe, age: annees(p.membre.ne, pas), metier: nomMetier(p.membre.metier!, p.membre.sexe), aime: GOUTS[p.aime], dot: p.dot, famille: p.famille, reste: p.reste, texte: texteParti(p.membre.nom, p.membre.sexe, annees(p.membre.ne, pas), nomMetier(p.membre.metier!, p.membre.sexe), GOUTS[p.aime], p.dot, p.famille) },
     invite: l.invite ? { nom: l.invite.membre.nom, phrase: l.invite.etape === 'vient' ? `${l.invite.membre.nom} est en route vers chez toi.` : l.invite.etape === 'la' ? `${l.invite.membre.nom} est chez toi pour quelques jours.` : `${l.invite.membre.nom} rentre dans son pays.` } : null,
     souhait: c && mereDe(m) ? { possible: !souhait, ...(souhait && { raison: souhait }) } : null, attendu: ne && attend !== undefined ? { annonce: attend <= NAISSANCE_ANNONCEE, jours: Math.max(1, Math.ceil(attend / MINUTES_JOUR)) } : null,

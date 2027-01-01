@@ -87,7 +87,7 @@ export interface EtatLignee {
   readonly promenade?: Promenade;
   /** Au bout de la promenade, il ou elle rentre à pied, d'ici, reprendre sa journée. */
   readonly rentre?: { readonly avec: string; readonly pas: number; readonly de: Vec };
-  readonly noces?: { readonly avec: string; readonly pas: number; /** Reculées faute de vivres. */ readonly reculees?: true };
+  readonly noces?: { readonly avec: string; readonly pas: number; /** Reculées faute de vivres. */ readonly reculees?: true; /** Le vin que le joueur veut y servir. Absent : aucun. */ readonly vin?: 'ordinaire' | 'meilleur' };
   /** Le jour des noces, passé : on danse encore ce soir-là. */
   readonly fete?: { readonly avec: string; readonly pas: number };
   readonly conjoint?: string;
@@ -189,7 +189,7 @@ export function relireLignee(v: unknown): EtatLignee | undefined {
     ...(texte(v['nom']) && { nom: texte(v['nom'])! }), ...(cours && { cours }),
     ...(estObjet(p) && texte(p['avec']) && fini(p['depuis']) && fini(p['rejoint']) && fini(p['fin']) && points(p['points']).length > 0 && { promenade: { avec: texte(p['avec'])!, depuis: p['depuis'], rejoint: p['rejoint'], fin: p['fin'], points: points(p['points']) } }),
     ...((r) => (estObjet(r) && texte(r['avec']) && fini(r['pas']) && point(r['de']) ? { rentre: { avec: texte(r['avec'])!, pas: r['pas'], de: { x: r['de'].x, y: r['de'].y } } } : {}))(v['rentre']),
-    ...(estObjet(n) && texte(n['avec']) && fini(n['pas']) && { noces: { avec: texte(n['avec'])!, pas: n['pas'], ...(n['reculees'] === true && { reculees: true as const }) } }),
+    ...(estObjet(n) && texte(n['avec']) && fini(n['pas']) && { noces: { avec: texte(n['avec'])!, pas: n['pas'], ...(n['reculees'] === true && { reculees: true as const }), ...((n['vin'] === 'ordinaire' || n['vin'] === 'meilleur') && { vin: n['vin'] as 'ordinaire' | 'meilleur' }) } }),
     ...(estObjet(f) && texte(f['avec']) && fini(f['pas']) && { fete: { avec: texte(f['avec'])!, pas: f['pas'] } }),
     ...(texte(v['conjoint']) && { conjoint: texte(v['conjoint'])! }), ...(fini(v['mariage']) && { mariage: v['mariage'] }),
     ...(estObjet(i) && im && it && points(it['points']).length > 1 && fini(it['depuis']) && fini(it['fin']) && { invite: { membre: im, aime: gout(i['aime']) ?? 'fleurs', dot: fini(i['dot']) ? Math.max(0, i['dot']) : 0, etape: etapes.find((x) => x === i['etape']) ?? 'repart', depuis: fini(i['depuis']) ? i['depuis'] : it['fin'], trajet: { points: points(it['points']), depuis: it['depuis'], fin: it['fin'] }, coin: points(i['coin']).length ? points(i['coin']) : points(it['points']).slice(-1) } }),

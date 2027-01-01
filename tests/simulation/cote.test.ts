@@ -33,7 +33,7 @@ const PREND: Readonly<Record<string, string>> = {
   'attelage.ts': 'déplace d’une réserve à l’autre ; foin des bêtes', 'ramassage.ts': 'déplace d’une réserve à l’autre', 'depots.ts': 'pose à terre ce que rend un dépôt',
   'cuisine.ts': 'ce qui se mange, et le bois du feu', 'elevage.ts': 'ce que mangent les bêtes', 'rangement.ts': 'ce qui se conserve, et le bois du fumoir', 'richesse.ts': 'ce que l’on mange à la fête', 'soif.ts': 'ce que l’on boit',
   'roles.ts': 'le sel', 'montagne.ts': 'la pierre à tailler, qu’aucun atelier ne demande', 'travaux.ts': 'le bois et les outils', 'outils.ts': 'les outils cassés',
-  'habits.ts': 'un habit ou un bijou fini, qu’aucun atelier ne demande', 'bijoux.ts': 'un bijou fini, qu’aucun atelier ne demande', 'vin.ts': 'le vin, qu’aucun atelier ne demande',
+  'habits.ts': 'un habit ou un bijou fini, qu’aucun atelier ne demande', 'bijoux.ts': 'un bijou fini, qu’aucun atelier ne demande', 'vin.ts': 'ce que l’on boit, sous `libreDe` ; la fête passe par `prendreLibre`',
   'prets.ts': 'une saisie : elle prend tout, et ce qui n’est plus là se raye (`rayerLesDisparus`)',
 };
 describe('une seule porte', () => {
@@ -68,7 +68,7 @@ const COMPTE: Readonly<Record<string, string>> = {
   'fours.ts chaleurLibre': 'le charbon, jamais mis de côté',
   'bijoux.ts bijouxLibres': 'les bijoux finis, qu’aucun atelier ne demande', 'bijoux.ts lireBijoux': 'les bijoux finis', 'bijoux.ts prendreUnBijou': 'les bijoux finis',
   'habits.ts mettreSurLui': 'ce qui se porte, qu’aucun atelier ne demande', 'habits.ts parerDOffice': 'les bijoux finis', 'habits.ts vueHabits': 'ce qui se porte', 'tenue.ts direRemede': 'ce qui se porte', 'tenue.ts vuePlaces': 'ce qui se porte',
-  'vin.ts toutLeVin': 'le vin, qu’aucun atelier ne demande', 'vin.ts vinDeFete': 'le vin, qu’aucun atelier ne demande',
+  'vin.ts toutLeVin': 'le compte des années', 'vin.ts vinDeTable': 'en reste-t-il au tonneau ; le verre passe par `libreDe`',
 };
 it('on ne décide pas sur une matière que l’on n’a pas le droit de prendre : tous ceux qui comptent sont connus', () => {
   const dossier = join(__dirname, '../../src/simulation');
@@ -82,7 +82,7 @@ it('on ne décide pas sur une matière que l’on n’a pas le droit de prendre 
   expect([...new Set(vus)].sort()).toEqual(Object.keys(COMPTE).sort());
   // Ce que ces raisons affirment : aucun atelier ne demande cela.
   const demandes = new Set(Object.values(RECETTES_FOUR).flatMap((r) => Object.keys(r.materiaux)));
-  for (const r of ['planches', 'pierre', 'pierre_taillee', 'charbon', 'charbon_bois', 'outils', 'vin', ...IDS_PORTABLES, ...Object.values(PIERRES).map((p) => p.brute)]) expect(demandes.has(r), r).toBe(false);
+  for (const r of ['planches', 'pierre', 'pierre_taillee', 'charbon', 'charbon_bois', 'outils', 'vin_bouteille', ...IDS_PORTABLES, ...Object.values(PIERRES).map((p) => p.brute)]) expect(demandes.has(r), r).toBe(false);
 });
 
 /** LE SECOND FILET : chaque fonction qui additionne elle-même le contenu des stocks, sans passer par les comptes ci-dessus, et pourquoi elle ne décide pas sur ce qui est mis de côté. */
@@ -93,7 +93,7 @@ const SOMME: Readonly<Record<string, string>> = {
   'commerce.ts nourritureApres': 'ce qui se mange', 'cuisine.ts rassembler': 'ce qui se mange', 'embauche.ts attraitDe': 'ce qui se mange', 'richesse.ts rationsEnReserve': 'ce qui se mange', 'travaux.ts rationsDesStocks': 'ce qui se mange', 'rangement.ts chercherLot': 'les herbes', 'rangement.ts vueConserves': 'affichage de la fenêtre du fumoir et du séchoir : ce qui se mange, les herbes, le bois, que la file ne met jamais de côté',
   'attelage.ts alertesBetes': 'le foin', 'attelage.ts refusAchat': 'le foin', 'lecture.ts boisDeChauffage': 'le bois', 'outils.ts recollerOutils': 'les outils',
   'bijoux.ts enReserve': 'les bijoux finis, qu’aucun atelier ne demande', 'habits.ts enReserve': 'ce qui se porte, qu’aucun atelier ne demande', 'roles.ts tenirRoles': 'ce qui se porte', 'prets.ts toucheAuGage': 'les bijoux en gage',
-  'fours.ts placeDuVin': 'le vin, qu’aucun atelier ne demande', 'vin.ts tenirVin': 'le vin',
+  'fours.ts placeDuVin': 'la place qui reste au tonneau, pas le vin que l’on prend', 'vin.ts tenirVin': 'le vin',
 };
 it('personne n’additionne les stocks à la main sans être connu', () => {
   const dossier = join(__dirname, '../../src/simulation');

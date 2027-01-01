@@ -715,3 +715,23 @@ Réponse du créateur : « Oui, le sel est un bonus ». Avant, dans une partie d
 - **Pays sans calcaire** : laisser, mais le dire. Pas de nouvelle source de chaux, le marchand n'en vend pas, et les recettes qui en demandent la gardent. Seuls le four de verrier et le four du village se font sans chaux.
 - **Pays sans eau** : pas de sable, donc pas de verre fait sur place ; il s'achète au marchand, et le jeu le dit.
 - **Une famille appelée à qui ton habit ne convient pas** ne s'installe pas : elle repart, et ses pièces te sont rendues, une seule fois.
+
+### Le vin en bouteilles, et le vin à la fête (1er janvier)
+
+Réponses du créateur, confirmées deux fois :
+
+- **La bouteille** : le vin y vieillit deux fois plus vite qu'au tonneau, jusqu'à trois fois sa valeur.
+- **Où** : au pressoir, sur ordre, mieux avec un vigneron, sans nouveau meuble. Un tonnelet et quatre bouteilles vides donnent quatre bouteilles de vin.
+- **Aux repas** : ses gens boivent aussi les bouteilles, seulement quand le tonneau est vide. Les tonnelets d'abord, toujours ; puis la bouteille la plus jeune.
+- **Une bouteille bue est perdue.**
+- **La fête** : une ligne, « Vin : aucun, ordinaire, le meilleur ». « Aucun » est coché d'avance ; l'ordinaire donne moitié plus d'entrain, le meilleur le double. La même ligne sert aux noces.
+
+Choix faits en construisant, à changer s'il le souhaite :
+
+- Sans vigneron, un tonnelet donne trois bouteilles au lieu de quatre, comme au pressoir.
+- On met en bouteilles à côté de la cuve : le raisin qui attend et le vin qui se fait ne gênent pas.
+- C'est le plus vieux vin du tonneau qui va en bouteilles, et il garde son âge. Par terre, une bouteille ne perd rien et ne vieillit pas ; elle se bonifie dans un casier à vin, un cellier ou une cave voûtée.
+- « Toujours en garder » protège les bouteilles des repas. S'il en manque, quelqu'un du métier en remplit d'autres : c'est aussi un ordre.
+- Le meilleur vin d'une fête, ce sont les plus vieilles bouteilles : deux verres par personne, en bouteilles entières. L'ordinaire vient du tonneau.
+- Aux noces, on peut choisir un vin que l'on n'a pas encore ; s'il en manque le jour venu, on trinque à l'eau, et la ligne le dit d'avance.
+- Faute d'eau, on n'ouvre jamais une bouteille. Les familles du village n'en achètent pas ; le marchand, si.

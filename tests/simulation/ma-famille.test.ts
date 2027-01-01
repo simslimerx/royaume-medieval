@@ -6,6 +6,7 @@ import { unVillage } from '../../src/jeu/banc/village';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
+import { lireSimulation } from '../../src/simulation/sauvegarde';
 import { annees, interditParLAge, naissance } from '../../src/simulation/ages';
 import { ouvrir } from '../../src/simulation/monde';
 import { ok, refus } from './joueur';
@@ -141,6 +142,20 @@ describe('B3, la cour et les noces', () => {
     const nuit = S.avancer(e, 24 + 26 - e.horloge.heure);
     expect([moi(nuit).lit, moi(nuit).activite.genre]).toEqual([qui(nuit, ALIX).lit, 'dormir']);
     expect(nuit.meubles.find((m) => m.id === moi(nuit).lit)!.type).toBe('grande_paillasse');
+  });
+  it('le vin des noces : aucun d’abord, et rien n’est bu ; « le meilleur » tient quand on change de jour, se relit, et double l’entrain ; sans assez de bouteilles, on trinque à l’eau', () => {
+    const e0 = ok(S.demanderEnMariage(barre(maison(), 90), ALIX)).etat;
+    expect(S.lireLignee(e0)!.noces!.vin).toBeNull();
+    const e = (q: number): EtatJeu => { const s = e0.simulation!; const i = s.stocks.findIndex((x) => x.genre === 'sol' || x.genre === 'reserve'); return avecSim(e0, { vin: { depuis: 0, millesimes: [], verres: {} }, stocks: s.stocks.map((x, k) => (k === i ? { ...x, contenu: { ...x.contenu, vin_bouteille: q } } : x)), entrepots: undefined }); };
+    expect(S.lireLignee(e(30))!.noces!.vin).toMatchObject({ choix: 'aucun', offres: [{ choix: 'aucun' }, { choix: 'ordinaire', raison: expect.any(String) }, { choix: 'meilleur' }] });
+    const choisi = (q: number): EtatJeu => ok(S.fixerNoces(ok(S.choisirVinDesNoces(e(q), 'meilleur')).etat, 3)).etat;
+    expect(S.lireLignee(choisi(30))!.noces!.vin!.choix).toBe('meilleur');
+    expect(lireSimulation(JSON.parse(JSON.stringify(choisi(30).simulation)))!.lignee!.noces!.vin).toBe('meilleur');
+    expect(ok(S.choisirVinDesNoces(choisi(30), 'aucun')).etat.simulation!.lignee!.noces!.vin).toBeUndefined();
+    const bues = (x: EtatJeu): number => { const y = jusqua(x, (z) => !!moi(z).parente?.conjoint, 24 * 8); const avant = S.quantiteDe(x, 'vin_bouteille'); return avant - S.quantiteDe(y, 'vin_bouteille'); };
+    // Aux repas, quelques verres aussi (le tonneau est vide) : moins d'une bouteille par personne.
+    expect(bues(choisi(30)) - bues(e(30))).toBeGreaterThan(0.9);
+    expect(bues(choisi(0))).toBe(0);
   });
   it('sans vivres, les noces attendent trois jours, et on le dit', () => {
     let e = ok(S.demanderEnMariage(barre(maison(), 90), ALIX)).etat;

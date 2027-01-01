@@ -27,15 +27,18 @@ export const VIN = {
   /** Tant de verres sans une goutte d'eau, et l'on a la tête lourde : cette part d'ouvrage en moins jusqu'à la prochaine eau. La santé n'en souffre pas. */
   lourd: { verres: 3, ouvrage: 0.1 },
 
-  /** À la fête : tonnelets par convive, et combien de fois plus d'entrain. Pas assez pour tous : on n'en sert pas. */
-  fete: { parTete: 0.1, entrain: 1.5 },
+  /** À la fête, si le joueur le choisit : tonnelets par convive (deux verres), et combien de fois plus d'entrain avec le vin du tonneau, puis avec les bouteilles. Pas assez pour tous : on n'en sert pas. */
+  fete: { parTete: 0.1, ordinaire: 1.5, meilleur: 2 },
+
+  /** En bouteilles (décision du créateur) : tant de bouteilles par tonnelet ; le vin y prend de l'âge tant de fois plus vite, jusqu'à `max` de sa valeur en plus. */
+  bouteille: { parTonnelet: 4, vitesse: 2, max: 2 },
 
   /** Ce qu'en apporte le marchand, à son premier passage de chaque saison, à qui a de la vigne plantée et s'y est mis (`seMetAuVin`). */
   marchand: 4,
 } as const;
 
 /**
- * Où le vin se bonifie, et à quelle vitesse : 1, l'ordinaire. Une cave du chapitre 6 s'ajoute ici, avec un nombre plus grand ; une bouteille aussi.
+ * Où le vin se bonifie, et à quelle vitesse : 1, l'ordinaire. Une cave du chapitre 6 s'ajoute ici, avec un nombre plus grand. Une bouteille couchée là vieillit `VIN.bouteille.vitesse` fois plus vite ; le tonneau n'en prend pas.
  * Ailleurs (par terre, dans les bras, dans une caisse), il ne gagne rien.
  */
 export const LIEUX_DU_VIN: Readonly<Record<string, number>> = { tonneau: 1, casier_vin: 1, cellier: 1, cave_voutee: 1 };

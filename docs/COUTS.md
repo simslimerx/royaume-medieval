@@ -42,7 +42,7 @@ En jours de salaire d’un paysan, s’il ne dépensait rien d’autre :
 | Diadème au diamant | 670 | environ 2 mois |
 | Couronne à l’émeraude | 960 | environ 3 mois |
 
-## Les 104 ressources
+## Les 105 ressources
 La valeur est celle d’**une** unité : une bûche, un sac, une planche…
 
 ### Ressources primaires (48)
@@ -123,7 +123,7 @@ Ce genre de ressource ne pousse pas au village et ne s’y fabrique pas : on l�
 | Acier (barre) | 5 | 19 |
 | Marbre poli (dalle) | 6 | 23 |
 
-### Nourriture et boissons (9)
+### Nourriture et boissons (10)
 
 | Ressource | Niv. | Valeur |
 |---|---:|---:|
@@ -134,6 +134,7 @@ Ce genre de ressource ne pousse pas au village et ne s’y fabrique pas : on l�
 | Fromage (meule) | 2 | 12 |
 | Bière (tonnelet) | 3 | 7,8 |
 | Poisson fumé (panier) | 3 | 8,1 |
+| Vin en bouteilles (bouteille) | 4 | 6,1 |
 | Vin (tonnelet) | 4 | 12 |
 | Légumes de serre (panier) | 5 | 5 |
 
@@ -224,6 +225,7 @@ Ce qu’il faut pour obtenir chaque produit, et où il se fabrique.
 | 1 meule de fromage | 3 seaux de lait, ¼ de jour d’éleveur | Laiterie |
 | 2 tonnelets de bière | 3 gerbes de blé, 1 bûche, ½ jour de brasseur | Brasserie |
 | 2 tonnelets de vin | 4 paniers de raisin, ½ jour de vigneron | Pressoir |
+| 4 bouteilles de vin | 1 tonnelet de vin, 4 bouteilles, 0,15 jour de vigneron | Pressoir |
 | 2 paniers de poisson fumé | 2 paniers de poisson, 1 bûche, 0,5 sac de sel, ¼ de jour de pêcheur | Fumoir |
 | 4 paniers de légumes de serre | 2 lots de graines et plants, 1 panier de charbon, 0,1 plaque de verre, 1 jour de jardinier | Serre |
 | 3 seaux de lait | 4 bottes de fourrage, ½ jour d’éleveur | Étable |
@@ -684,11 +686,11 @@ Pour garder les ressources. Là aussi, le prix est celui du **meuble vide**, et 
 | Saloir (niv. 3) | 62 | 18 unités | viande, poisson, poisson fumé, sel |
 | Râtelier à outils (niv. 3) | 67 | 12 unités | outils |
 | Armoire à peaux (niv. 3) | 85 | 50 unités | peaux, cuir, fourrures, laine, lin à filer, fil de laine, tissu, vêtements, habits de paysan libre, habits chauds, habits de gens de métier, habits de bourgeois, habits de petite noblesse, habits de haute noblesse, manteaux de fourrure, capuchons, chapeaux de feutre, chaperons, tapis, plumes, teinture, cire |
-| Casier à vin (niv. 4) | 129 | 24 unités | vin, bière, bouteilles et flacons |
+| Casier à vin (niv. 4) | 129 | 24 unités | vin, vin en bouteilles, bière, bouteilles et flacons |
 | Garde-manger (niv. 4) | 154 | 40 unités | tout le groupe « Nourriture et boissons », poisson, œufs |
 | Bibliothèque (niv. 5) | 269 | 40 unités | livres |
 | Maie à grain (niv. 5) | 269 | 80 unités | blé, riz, farine, graines et plants |
-| Cave voûtée (niv. 5) | 318 | 100 unités | légumes, légumes de serre, fruits, raisin, lait, fromage, bière, vin, viande, poisson, poisson fumé, miel, œufs |
+| Cave voûtée (niv. 5) | 318 | 100 unités | légumes, légumes de serre, fruits, raisin, lait, fromage, bière, vin, vin en bouteilles, viande, poisson, poisson fumé, miel, œufs |
 | Rayonnage de cellier (niv. 6) | 511 | 120 unités | tout le groupe « Nourriture et boissons », blé, riz, légumes, fruits, raisin, lait, poisson, sel, poterie, bouteilles et flacons, bougies, suif, cire, œufs |
 | Armoire à étoffes (niv. 7) | 1 024 | 100 unités | peaux, cuir, fourrures, laine, lin à filer, fil de laine, tissu, vêtements, habits de paysan libre, habits chauds, habits de gens de métier, habits de bourgeois, habits de petite noblesse, habits de haute noblesse, manteaux de fourrure, capuchons, chapeaux de feutre, chaperons, tapis, plumes, teinture, cire |
 | Armoire d’apparat (niv. 8) | 2 183 | 160 unités | peaux, cuir, fourrures, laine, lin à filer, fil de laine, tissu, vêtements, habits de paysan libre, habits chauds, habits de gens de métier, habits de bourgeois, habits de petite noblesse, habits de haute noblesse, manteaux de fourrure, capuchons, chapeaux de feutre, chaperons, tapis, plumes, teinture, cire |

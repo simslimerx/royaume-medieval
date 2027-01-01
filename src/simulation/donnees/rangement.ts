@@ -34,6 +34,8 @@ export const RANGEMENT: Readonly<Partial<Record<IdRessource, FicheRangement>>> =
   miel: { durees: { dehors: 50, abri: 4 * AN, meuble: 8 * AN, frais: 8 * AN }, meubles: ['jarre', 'garde_manger', 'cave_voutee', 'cellier'] },
   biere: { durees: { dehors: 12, abri: 24, meuble: 2 * AN, frais: 2 * AN }, meubles: ['tonneau', 'casier_vin', 'garde_manger', 'cave_voutee', 'cellier'] },
   vin: { durees: { dehors: 24, abri: AN, meuble: 8 * AN, frais: 8 * AN }, meubles: ['tonneau', 'casier_vin', 'garde_manger', 'cave_voutee', 'cellier'] },
+  // Bouchée, elle ne perd rien nulle part (`perteDe`) : ces durées disent seulement quel meuble préférer.
+  vin_bouteille: { durees: { dehors: 8 * AN, abri: 8 * AN, meuble: 8 * AN, frais: 8 * AN }, meubles: ['casier_vin', 'garde_manger', 'cave_voutee', 'cellier'] },
   paille: { durees: { dehors: 50, abri: 4 * AN, meuble: 4 * AN, frais: 4 * AN }, meubles: ['meule_foin', 'caisse'] },
   fourrage: { durees: { dehors: 50, abri: 2 * AN, meuble: 4 * AN, frais: 4 * AN }, meubles: ['meule_foin'] },
   tissu: { durees: { dehors: 24, abri: 4 * AN, meuble: 8 * AN, frais: 8 * AN }, meubles: ['perche_peaux', 'coffre', 'armoire_peaux', 'armoire', 'commode', 'armoire_etoffes', 'armoire_marquetee', 'armoire_apparat'] },

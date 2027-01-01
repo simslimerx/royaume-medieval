@@ -51,15 +51,15 @@ export function prochainPassage(jour: number, reputation?: number): { jour: numb
 export const prixAchat = (r: IdRessource): number => coutRessource(r) * MARCHAND.achat;
 export const prixVente = (r: IdRessource): number => coutRessource(r) * (ATTENDUES.has(r) ? MARCHAND.cher : MARCHAND.vente);
 /** `vin` : le pays s'est mis au vin (`Simulation.vin`) ; il en achète alors, au prix de son âge. */
-export const ilAchete = (r: IdRessource, vin = false): boolean => (r === 'vin' ? vin : RESSOURCES[r].niveau <= MARCHAND.niveau && RESSOURCES[r].groupe !== 'importee') || MARCHAND.prix.includes(r);
+export const ilAchete = (r: IdRessource, vin = false): boolean => (r === 'vin' || r === 'vin_bouteille' ? vin : RESSOURCES[r].niveau <= MARCHAND.niveau && RESSOURCES[r].groupe !== 'importee') || MARCHAND.prix.includes(r);
 const jusqua = (n: number): number => Math.min(n, MARCHAND.abondance) + Math.max(0, n - MARCHAND.abondance) * MARCHAND.part;
 /** Ce qu'il donne pour `n` unités de plus, quand il en a déjà acheté `deja` à ce passage. */
 export const recette = (r: IdRessource, n: number, deja = 0): number => prixAchat(r) * (jusqua(deja + n) - jusqua(deja));
 /** Aimé chez soi et bien vu au loin, on vend un peu mieux et l'on paie un peu moins : un dixième au plus (`attraitsDe`). */
-export interface Faveur { achat: number; vente: number; /** Combien de fois sa valeur ordinaire il paie le vin qui a vieilli. Absent : une. */ vin?: number }
+export interface Faveur { achat: number; vente: number; /** Combien de fois sa valeur ordinaire il paie le vin qui a vieilli. Absent : une. */ vin?: number; /** De même, ses bouteilles. */ bouteilles?: number }
 const SANS_FAVEUR: Faveur = { achat: 1, vente: 1 };
-const faveurDe = (m: Pick<Monde, 'sim'>): Faveur => { const v = m.sim.familles?.village; const vin = m.sim.vin && { vin: qualiteDuVin(m.sim.vin) }; if (!v) return vin ? { ...SANS_FAVEUR, ...vin } : SANS_FAVEUR; const { achat, vente } = attraitsDe(v.estime, v.reputation); return { achat, vente, ...vin }; };
-const enPlus = (r: IdRessource, f: Faveur): number => (r === 'vin' ? (f.vin ?? 1) : 1);
+const faveurDe = (m: Pick<Monde, 'sim'>): Faveur => { const v = m.sim.familles?.village; const vin = m.sim.vin && { vin: qualiteDuVin(m.sim.vin), ...(m.sim.vin.bouteilles && { bouteilles: qualiteDuVin(m.sim.vin, 'vin_bouteille') }) }; if (!v) return vin ? { ...SANS_FAVEUR, ...vin } : SANS_FAVEUR; const { achat, vente } = attraitsDe(v.estime, v.reputation); return { achat, vente, ...vin }; };
+const enPlus = (r: IdRessource, f: Faveur): number => (r === 'vin' ? (f.vin ?? 1) : r === 'vin_bouteille' ? (f.bouteilles ?? 1) : 1);
 /** Le compte d'un échange, en pièces entières : ce qu'on reçoit s'arrondit en dessous, ce qu'on paie au-dessus. */
 export function compter(vendre: Contenu, acheter: Contenu, deja: Contenu = {}, faveur: Faveur = SANS_FAVEUR): { recu: number; paye: number } {
   const recu = entrees(vendre).reduce((s, [r, n]) => s + recette(r, n, quantite(deja, r)) * enPlus(r, faveur), 0) * faveur.vente;
@@ -351,7 +351,7 @@ export const echanger = (etat: EtatJeu, vendre: Contenu, acheter: Contenu): Resu
     if (m.sim.pieces + recu - paye < 0) return { raison: `Il te manque ${Math.ceil(paye - recu - m.sim.pieces)} pièces.` };
     let { coffre, achetes } = e;
     for (const [r, q0] of entrees(vendre)) {
-      if (r === 'vin') vendreVin(m, q0);
+      if (r === 'vin' || r === 'vin_bouteille') vendreVin(m, q0, r);
       noter(m, 'vendu', r, prendreLibre(m, r, q0));
       if (r === 'outils' && m.sim.outils) vendreOutils(m, q0);
       achetes = changer(achetes, r, q0);

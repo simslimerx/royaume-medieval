@@ -164,7 +164,7 @@ export const TITRES: Readonly<Record<IdAtelier, string> & Record<string, string>
 };
 /** L'ordre des sections, et ce qu'elles rangent. Une recette que ce jeu n'a pas encore ne gêne pas. */
 const SECTIONS: readonly (readonly [string, readonly string[]])[] = [
-  ['Alliages', ['bronze', 'acier']], ['Tapis', ['tapis', 'tapis_laine']],
+  ['Alliages', ['bronze', 'acier']], ['Tapis', ['tapis', 'tapis_laine']], ['Bouteilles', ['vin_bouteille']],
   ['Contre le froid', ['habits_chauds', 'manteaux', 'capuchons']], ['Coiffes', ['chapeaux', 'chaperons']],
   ['Tête', []], ['Cou', []], ['Poignet', []], ['Doigt', []],
   ['Chefs-d’œuvre', ['coffret_etoiles', 'arbre_oiseaux', 'oeuf_nid', 'couronne_fete']],

@@ -16,7 +16,7 @@ import { TRAVAUX } from './donnees/travaux';
 import { tasDesBetes } from './elevage';
 import { type LieuDeRangement, enRouteVers, enStock, entrepotDe, entrepotsRegles, gardeEnTout, libreDans, lieuDuStockId, lieuxDeRangement, placeOuverte, quantitesManquantes } from './entrepots';
 import { atelierFerme } from './atteindre';
-import { type Pose, ateliersPoses, attendue, malPlace, ouTrouver, pasEncore, recetteDe, resteAMettre } from './fours';
+import { type Pose, ateliersPoses, attendue, fourneeIci, malPlace, memeCote, ouTrouver, pasEncore, recetteDe, resteAMettre } from './fours';
 import type { Fournee } from './fours-etat';
 import { type Monde, cachetDe, changer, entrees, froideur, memoire, nouvelId, quantite, version, vue } from './monde';
 import { nomDuRangement } from './rangement';
@@ -133,7 +133,7 @@ const SANS: Plan = { lancer: [], scier: false, tailler: false, fumer: false, tri
 interface Brouillon { dispo: Map<IdRessource, number>; libre: Map<IdRessource, number>; cours: Map<IdRessource, number>; retenu: Map<IdRessource, number>; lancer: { objetId: string; recette: string }[]; scier: boolean; tailler: boolean; fumer: boolean; trier: Set<IdPierre> }
 const copier = (b: Brouillon): Brouillon => ({ ...b, dispo: new Map(b.dispo), libre: new Map(b.libre), cours: new Map(b.cours), retenu: new Map(b.retenu), lancer: [...b.lancer], trier: new Set(b.trier) });
 /** Ce qui se mange passe avant le reste ; la bière après tout. */
-const rangDe = (r: IdRessource): number => (r === 'biere' || r === 'vin' ? 3 : r === 'farine' ? 1 : estNourriture(r) ? 0 : 2);
+const rangDe = (r: IdRessource): number => (r === 'biere' || r === 'vin' || r === 'vin_bouteille' ? 3 : r === 'farine' ? 1 : estNourriture(r) ? 0 : 2);
 
 const cibles = (m: Monde) => quantitesManquantes(m).filter((t) => seFabrique(t.r));
 const [planVu, planLu] = [memoire<Plan>(), memoire<Plan>()];
@@ -319,7 +319,7 @@ function calculer(m: Monde): Plan {
       else if (v.sorte === 'fumoir') b.fumer = true;
       else if (v.sorte === 'tri') b.trier.add(v.id as IdPierre);
       else {
-        const libres = atelier.libres.filter((id) => !b.lancer.some((x) => x.objetId === id));
+        const libres = atelier.libres.filter((id) => !b.lancer.some((x) => x.objetId === id && memeCote(x.recette, v.id)));
         for (const objetId of libres.slice(0, prets)) b.lancer.push({ objetId, recette: v.id });
         if (!libres.length && !fournees.some((f) => f.recette === v.id)) return { b, note: 8, e: avec({ etat: 'cours', phrase: `${majuscule(ATELIERS[v.recette!.atelier].ton)} sert déjà : ce sera juste après.` }) };
       }
@@ -395,7 +395,7 @@ function atelierPour(m: Monde, v: Voie, poses: readonly Pose[]): { tous: string[
   if (!bons.length) return { note: 2, raison: malPlace(m, suivis[0]!)! };
   const ouverts = bons.filter((e) => !atelierFerme(m, e));
   if (!ouverts.length) return { note: 2, raison: atelierFerme(m, bons[0]!)! };
-  return { tous: ouverts.map((e) => e.id), libres: ouverts.filter((e) => !m.sim.fours!.fournees.some((f) => f.objetId === e.id)).map((e) => e.id) };
+  return { tous: ouverts.map((e) => e.id), libres: ouverts.filter((e) => !fourneeIci(m, e.id, v.id)).map((e) => e.id) };
 }
 function sansPersonne(m: Monde, v: Voie): string {
   const metiers = metiersDe(v);
