@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>/*TITRE*/</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light;--bg:#e7e4df;--ink:#171513;--doux:#5d5750;--blanc:#fff;--trait:#c9c4bb;--rouge:#b5321b;--vert:#2f6b35}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;overflow-x:clip}
+button,textarea{font:inherit;color:inherit}button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--trait);background:var(--blanc);padding:6px 14px}
+:focus-visible{outline:3px solid var(--rouge);outline-offset:2px}
+header{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff;padding:8px 12px}
+.l{display:flex;gap:8px;max-width:1000px;margin:auto;align-items:center}
+.l button{background:#2e2a26;border-color:#4a443d;color:#fff}.l .fl{flex:none;width:44px;padding:0;font-size:22px}
+#choisir{flex:1;text-align:left;display:flex;justify-content:space-between;gap:8px;align-items:center;font-weight:650}
+#chap{display:flex;gap:6px;max-width:1000px;margin:8px auto 0}#chap button{flex:1 1 0;min-height:44px;padding:4px 2px;background:#2e2a26;border-color:#4a443d;color:#fff;font-size:14px;line-height:1.15}#chap b{display:block;font-size:17px}#chap small{font-size:12px;color:#d8d2c8}#chap [aria-pressed=true]{background:#fff;color:var(--ink)}#chap [aria-pressed=true] small{color:var(--doux)}
+#menu{max-width:1000px;margin:8px auto 0;max-height:62vh;overflow:auto;background:var(--blanc);color:var(--ink);border-radius:10px;padding:4px 12px 12px}
+#menu h2{font-size:15px;margin:14px 0 4px;color:var(--rouge)}#menu button{display:flex;justify-content:space-between;width:100%;border:0;border-top:1px solid #ece8e1;border-radius:0;text-align:left;padding:8px 2px}
+#menu button[aria-current=true]{font-weight:700}
+main{max-width:1000px;margin:auto;padding:14px 12px 40px}
+h1{font-size:22px;line-height:1.15;margin:4px 0}h2{font-size:20px;margin:0 0 8px}p{margin:4px 0 12px}.doux{color:var(--doux)}
+#deux{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
+figure{margin:0;display:flex;flex-direction:column;align-items:center}figcaption{font-weight:700;text-align:center;padding:4px;width:100%;border-radius:8px 8px 0 0}
+.n figcaption{color:var(--rouge)}
+.tel{position:relative;overflow:hidden;border-radius:14px;border:3px solid var(--ink);background:#efdfba;box-sizing:content-box}
+.tel iframe{border:0;width:390px;height:780px;transform-origin:0 0;display:block;position:absolute;left:0;top:0}
+.loupe{position:absolute;inset:0;background:transparent;border:0;border-radius:0;width:100%;padding:0;display:flex;align-items:flex-end;justify-content:center}
+.loupe span{background:#171513d9;color:#fff;border-radius:20px;padding:5px 12px;margin-bottom:10px;font-size:14px}
+.voile{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:#efdfbaee;padding:10px;font-weight:600}
+[hidden]{display:none!important}
+.grand{position:fixed;inset:0;z-index:20;background:var(--ink);justify-content:flex-start;padding-top:52px}.grand .tel{border:0;border-radius:0}.grand figcaption{position:absolute;top:0;left:0;right:0;color:#fff;text-align:left;padding:13px 14px}
+#retour{position:fixed;z-index:21;top:4px;right:8px;background:var(--rouge);border:0;color:#fff;font-weight:650}
+.carte{background:var(--blanc);border-radius:14px;padding:16px;margin-top:16px}
+.rep{display:flex;flex-wrap:wrap;gap:8px}.rep button{flex:1 1 130px}.rep [aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+textarea{width:100%;min-height:64px;border:1px solid var(--trait);border-radius:10px;padding:10px;margin-top:8px;font-size:16px;background:#fff}
+fieldset{border:0;border-top:1px solid var(--trait);margin:0;padding:14px 0}legend{font-weight:650;float:left;width:100%;margin-bottom:6px}
+label{display:flex;gap:10px;clear:both;padding:9px 0;align-items:flex-start}label input{width:22px;height:22px;flex:none;accent-color:var(--rouge)}
+.rec{background:var(--vert);color:#fff;border-radius:6px;padding:1px 8px;font-size:13px;font-weight:650;white-space:nowrap}
+#copier{width:100%;background:var(--rouge);color:#fff;border:0;font-weight:700;font-size:18px;min-height:54px;margin-top:12px}
+#suite{width:100%;margin-top:12px;background:var(--ink);color:#fff;border:0;font-weight:650;min-height:50px}#tarep{border-left:4px solid var(--trait);padding-left:10px}#fait{border-left:4px solid var(--vert);padding-left:10px}.pt{color:var(--rouge);font-weight:700}
+#liste{padding-left:20px;margin:0 0 8px}
+</style></head><body>
+<header><div class="l"><button class="fl" id="avant" aria-label="Situation précédente">‹</button><button id="choisir" aria-expanded="false"><span id="nom"></span><span aria-hidden="true">▾</span></button><button class="fl" id="apres" aria-label="Situation suivante">›</button></div><div id="chap" role="group" aria-label="Chapitres"></div><nav id="menu" hidden></nav></header>
+<main>
+<p class="doux" id="ou" style="margin:0"></p><h1 id="titre"></h1><p id="dit"></p>
+<div id="deux">
+<figure class="a"><figcaption>Aujourd’hui</figcaption><div class="tel"><iframe title="Le jeu tel qu’il est en ligne" sandbox="allow-scripts" data-src="jeu-actuel.html"></iframe><button class="loupe" aria-label="Agrandir le jeu d’aujourd’hui"><span>Toucher pour essayer</span></button><div class="voile">Le jeu s’ouvre…</div></div></figure>
+<figure class="n"><figcaption>Nouveau</figcaption><div class="tel"><iframe title="Le jeu proposé" sandbox="allow-scripts" data-src="jeu-nouveau.html"></iframe><button class="loupe" aria-label="Agrandir le nouveau jeu"><span>Toucher pour essayer</span></button><div class="voile">Le jeu s’ouvre…</div></div></figure>
+</div>
+<button id="retour" hidden>Revenir aux deux</button>
+<section class="carte" id="avis"><h2 id="etat"></h2><div id="avantrep"><p class="doux" style="margin:0">Ta réponse d’avant</p><p id="tarep"></p><p class="doux" style="margin:0">Ce que j’ai fait</p><p id="fait"></p></div><div class="rep"><button id="oui" aria-pressed="false">J’accepte</button><button id="non" aria-pressed="false">On change</button></div><textarea id="note" aria-label="Ce qu’il faut changer" placeholder="Ce qu’il faut changer (facultatif)"></textarea></section>
+<button id="suite"></button>
+<section class="carte" id="questions"><h2 id="qt"></h2></section>
+<section class="carte" id="choix"><h2>Mes choix</h2><p class="doux" id="compte"></p><ul id="liste"></ul><button id="copier">Copier mes choix</button><textarea id="texte" readonly hidden aria-label="Le texte à copier"></textarea></section>
+<p class="doux" style="margin-top:16px">C’est le vrai jeu des deux côtés, sur un pays d’exemple. Rien n’est enregistré, et ta partie n’est pas touchée.</p>
+</main>
+<script>
+{
+const D=/*CONTENU*/null;
+const G=D.chapitres.map((c,i)=>[`${i+1}. ${c.nom}`,c.ecrans.map(x=>[x.id,x.nom,x.dit])]),R=Object.fromEntries(D.chapitres.flatMap(c=>c.ecrans.filter(x=>x.fait).map(x=>[x.id,[x.avant,x.fait]]))),Q=D.questions.map(q=>[q.chapitre,q.cle,q.texte,q.reponses]),AV=Object.fromEntries(D.questions.map(q=>[q.cle,q.choisie??0])),NEUVES=new Set(D.questions.filter(q=>q.choisie===undefined).map(q=>q.cle)),TOUR1=!Object.keys(R).length;
+const S=G.flatMap(([g,l])=>l.map(x=>({g,id:x[0],nom:x[1],dit:x[2]})));
+const $=i=>document.getElementById(i),CLE=D.cle;
+let e={i:-1,avis:{},notes:{},rep:{}};try{e={...e,...JSON.parse(localStorage.getItem(CLE)||'{}')}}catch(x){}
+if(!S[e.i])e.i=Math.max(0,S.findIndex(x=>R[x.id]));const aRevoir=id=>(TOUR1||R[id])&&!e.avis[id],rep=q=>e.rep[q[1]]??AV[q[1]]??0;const garder=()=>{try{localStorage.setItem(CLE,JSON.stringify(e))}catch(x){}};
+const F=[...document.querySelectorAll('figure')].map(f=>({f,tel:f.querySelector('.tel'),cadre:f.querySelector('iframe'),loupe:f.querySelector('.loupe'),voile:f.querySelector('.voile'),ouvert:false,vu:null}));
+const envoyer=x=>{if(!x.ouvert)return;x.vu=S[e.i].id;x.voile.hidden=false;x.voile.textContent='Un instant…';x.cadre.contentWindow.postMessage({situation:x.vu},'*')};
+addEventListener('message',v=>{const x=F.find(y=>y.cadre.contentWindow===v.source);if(!x||!v.data)return;
+ if(v.data.maquette==='ouvert'){x.ouvert=true;envoyer(x);suivant()}else if(v.data.maquette==='pret'&&v.data.id===S[e.i].id)x.voile.hidden=true});
+let k=0;const suivant=()=>{const x=F[k++];if(x)x.cadre.src=x.cadre.dataset.src};
+let large=null;
+function mesurer(){const W=document.documentElement.clientWidth,petit=W<840;
+ for(const x of F){const g=large===x,w=g?Math.min(W,(innerHeight-52)/2,480):Math.min(390,(Math.min(W,1000)-24-10)/2-6);
+  const l=g?390:390,h=g?Math.min(844,Math.max(640,(innerHeight-52)*390/W)):780,z=g?Math.min(W/390,(innerHeight-52)/h):w/390;
+  x.f.classList.toggle('grand',g);x.cadre.style.height=h+'px';x.cadre.style.transform=`scale(${z})`;x.tel.style.width=l*z+'px';x.tel.style.height=h*z+'px';x.loupe.hidden=g||!petit}
+ $('retour').hidden=!large;document.body.style.overflow=large?'hidden':''}
+for(const x of F)x.loupe.onclick=()=>{large=x;mesurer()};
+$('retour').onclick=()=>{large=null;mesurer()};addEventListener('resize',mesurer);
+addEventListener('keydown',v=>{if(v.key==='Escape'){large=null;mesurer()}});
+function peindre(){const s=S[e.i],dans=S.filter(x=>x.g===s.g);$('nom').textContent=`${dans.indexOf(s)+1} sur ${dans.length} : ${s.nom}`;$('ou').textContent='Chapitre '+s.g;const nc=parseInt(s.g),qs=Q.filter(q=>q[0]===nc).length;$('questions').hidden=!qs;$('qt').textContent=`Question${qs>1?'s':''} du chapitre ${nc}`;for(const x of document.querySelectorAll('[data-q]'))x.hidden=+x.dataset.q!==nc;
+ $('chap').innerHTML=G.map(([g,l],i)=>`<button data-c="${i}" aria-pressed="${g===s.g}" aria-label="Chapitre ${g}"><b>${i+1}</b><small>${(n=>n?n+' à voir':'vu')(l.filter(x=>aRevoir(x[0])).length)}</small></button>`).join('');
+ {const r=R[s.id];$('avantrep').hidden=!r;$('etat').textContent=e.avis[s.id]==='non'?'On change':e.avis[s.id]==='oui'?'Accepté':TOUR1?'Cet écran te convient ?':r?'À revoir : accepte ou change':'Tu avais dit : ça me va';if(r){$('tarep').textContent=r[0];$('fait').textContent=r[1]}const reste=S.filter(x=>aRevoir(x.id)).length;$('suite').textContent=reste?`Prochain écran à revoir (${reste})`:'Tout est revu : copie tes choix en bas';$('suite').disabled=!reste}
+ $('titre').textContent=s.nom;$('dit').textContent=s.dit;
+ $('oui').setAttribute('aria-pressed',e.avis[s.id]==='oui');$('non').setAttribute('aria-pressed',e.avis[s.id]==='non');if(document.activeElement!==$('note'))$('note').value=e.notes[s.id]||'';
+ $('menu').innerHTML=G.map(([g,l])=>`<h2>Chapitre ${g}</h2>`+l.map(x=>{const i=S.findIndex(y=>y.id===x[0]);return`<button data-i="${i}" aria-current="${i===e.i}"><span>${x[1]}</span><span class="${aRevoir(x[0])?'pt':'doux'}">${{oui:'Accepté',non:'On change'}[e.avis[x[0]]]||(TOUR1?'':R[x[0]]?'À revoir':'Déjà accepté')}</span></button>`}).join('')).join('');
+ const n=S.filter(x=>e.avis[x.id]==='non'),r=S.filter(x=>aRevoir(x.id)).length,o=S.length-n.length-r;
+ $('compte').textContent=`${o} écran${o>1?'s':''} accepté${o>1?'s':''}, ${n.length} à changer, ${r} encore à revoir.`;
+ $('liste').replaceChildren(...[...S.filter(x=>e.avis[x.id]||e.notes[x.id]).map(x=>`Chapitre ${parseInt(x.g)}, ${x.nom} : ${{oui:'accepté',non:'on change'}[e.avis[x.id]]||'remarque'}${e.notes[x.id]?`. ${e.notes[x.id]}`:''}`),...Q.map(q=>`${q[2]} ${q[3][rep(q)]}.`)].map(t=>{const li=document.createElement('li');li.textContent=t;return li}));garder()}
+function aller(i){e.i=(i+S.length)%S.length;$('menu').hidden=true;$('choisir').setAttribute('aria-expanded','false');peindre();F.forEach(envoyer);scrollTo({top:0})}
+$('suite').onclick=()=>{for(let k=1;k<=S.length;k++){const i=(e.i+k)%S.length;if(aRevoir(S[i].id))return aller(i)}};$('avant').onclick=()=>aller(e.i-1);$('apres').onclick=()=>aller(e.i+1);
+$('chap').onclick=v=>{const b=v.target.closest('[data-c]');if(b)aller(S.findIndex(x=>x.g===G[+b.dataset.c][0]))};
+$('choisir').onclick=()=>{const m=$('menu');m.hidden=!m.hidden;$('choisir').setAttribute('aria-expanded',!m.hidden)};
+$('menu').onclick=v=>{const b=v.target.closest('[data-i]');if(b)aller(+b.dataset.i)};
+for(const a of['oui','non'])$(a).onclick=()=>{const id=S[e.i].id;if(e.avis[id]===a)delete e.avis[id];else e.avis[id]=a;peindre()};
+$('note').oninput=()=>{const id=S[e.i].id,t=$('note').value.trim();if(t){e.notes[id]=t;if(!e.avis[id])e.avis[id]='non'}else delete e.notes[id];peindre()};
+$('questions').insertAdjacentHTML('beforeend',Q.map(q=>`<fieldset data-q="${q[0]}"><legend>${q[2]}</legend>${q[3].map((t,i)=>`<label><input type="radio" name="${q[1]}" value="${i}"${rep(q)===i?' checked':''}><span>${t}${NEUVES.has(q[1])?(i?'':' <span class="rec">Recommandé</span>'):(i===(AV[q[1]]??0)?' <span class="rec">Ta réponse</span>':'')}</span></label>`).join('')}</fieldset>`).join(''));
+$('questions').onchange=v=>{e.rep[v.target.name]=+v.target.value;peindre()};
+$('copier').onclick=async()=>{const p=a=>S.filter(x=>e.avis[x.id]===a);
+ const t=[`Mes choix, ${D.titre}`,`J’accepte : ${p('oui').map(x=>x.nom).join(' ; ')||'rien de coché'}`,`On change : ${p('non').map(x=>x.nom+(e.notes[x.id]?` (${e.notes[x.id]})`:'')).join(' ; ')||'rien'}`,...S.filter(x=>e.avis[x.id]==='oui'&&e.notes[x.id]).map(x=>`Remarque, ${x.nom} : ${e.notes[x.id]}`),`Encore à revoir : ${S.filter(x=>aRevoir(x.id)).map(x=>x.nom).join(' ; ')||'rien'}`,...Q.filter(q=>NEUVES.has(q[1])||rep(q)!==(AV[q[1]]??0)).map(q=>`${q[2]} ${q[3][rep(q)]}.`)].join('\n');
+ const b=$('copier');try{await navigator.clipboard.writeText(t);b.textContent='Copié : colle-le dans la conversation'}catch(x){const z=$('texte');z.hidden=false;z.value=t;z.style.minHeight='200px';z.select();b.textContent='Copie le texte ci-dessous'}setTimeout(()=>b.textContent='Copier mes choix',4000)};
+peindre();mesurer();suivant();
+}
+</script></body></html>
