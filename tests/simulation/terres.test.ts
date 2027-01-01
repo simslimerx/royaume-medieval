@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
-import { avecSim, donner } from '../../src/jeu/banc/ferme';
+import { avecSim, batiTout, donner } from '../../src/jeu/banc/ferme';
 import { domaine, engagerA, epandre, sansSouci, vider } from '../../src/jeu/banc/entrepots';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
@@ -66,6 +66,33 @@ describe('qui se sert où', () => {
     expect(scie(e, 30)).toBeGreaterThan(0);
     expect(scie(ok(S.effacerTerre(e, id)).etat, 30)).toBe(0);
   });
+});
+
+/** Ce que l'on prend autour de son ouvrage : commun, il s'en sert ; au joueur seul, ou à un autre employé, il n'y touche pas. */
+describe('ce que l’ouvrage prend autour', () => {
+  const poser = (e: EtatJeu, type: string, x: number, y: number): EtatJeu => batiTout(ok(M.poserExterieur(e, { type, point: p(x, y) })).etat);
+  const la = (e: EtatJeu, r: 'poisson' | 'legumes' | 'farine' | 'viande' | 'bois'): number => e.simulation!.stocks.reduce((n, s) => n + (s.genre === 'foyer' ? 0 : s.contenu[r] ?? 0), 0);
+  const passer = (e: EtatJeu, h: number): EtatJeu => { for (let i = 0; i < h; i++) e = S.avancer(e, 1); verifierComptes(e); return e; };
+  /** Le commun se réduit à ces cases ; le reste n'est plus qu'au joueur. */
+  const reduire = (e: EtatJeu, x: number, y: number): EtatJeu => ok(S.peindreTerre(e, { id: zones(e)[0]!.id, sorte: 'commune', cases: carre(x - 2, y - 2, 4, 4) })).etat;
+  const aColin = (e: EtatJeu, x: number, y: number): EtatJeu => ok(S.peindreTerre(e, { sorte: 'personnelle', a: COLIN, cases: carre(x - 2, y - 2, 4, 4) })).etat;
+
+  it('au fumoir, le poisson', () => {
+    const e = confier(ouvrir(donner(donner(poser(depart(), 'fumoir', 26, 20), 'poisson', 12, p(32, 20)), 'bois', 6, p(26, 24))), AUBIN, ['conserver']);
+    const fume = (x: EtatJeu): number => x.simulation!.bilan.fabrique.poisson_fume ?? 0;
+    expect(fume(passer(e, 24))).toBeGreaterThan(0);
+    expect(fume(passer(reduire(e, 26, 20), 24))).toBe(0);
+    // Plus de réserve commune où Colin pourrait porter le sien.
+    expect(fume(passer(aColin(reduire(e, 26, 20), 32, 20), 24))).toBe(0);
+    expect(fume(passer(confier(aColin(e, 32, 20), COLIN, ['conserver']), 24))).toBeGreaterThan(0);
+  }, 60_000);
+  it('au feu, les vivres', () => {
+    const e = confier(ouvrir(donner(donner(batiTout(ok(M.poserMeuble(depart(), { type: 'foyer', point: p(9, 8) })).etat), 'legumes', 40, p(16, 8)), 'bois', 12, p(9, 13))), AUBIN, ['cuisiner']);
+    const cuit = (x: EtatJeu): number => x.simulation!.bilan.mange?.legumes ?? 0;
+    expect(cuit(passer(e, 24))).toBeGreaterThan(0);
+    expect(cuit(passer(reduire(e, 9, 8), 24))).toBe(0);
+    expect(cuit(passer(aColin(reduire(e, 9, 8), 16, 8), 24))).toBe(0);
+  }, 60_000);
 });
 
 describe('peindre', () => {

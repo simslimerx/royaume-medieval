@@ -49,7 +49,7 @@ import { DEBUT_HIVER, provisions } from './provisions';
 import { URGENCE_MONTAGE } from './donnees/caravane';
 import { TAILLE } from './donnees/montagne';
 import { blocageLegende, forgerLegende, travailLegende } from './legendes';
-import { blocageCommande, entretenirOutil, forgerOutil, entretienPresse, outilDuTravail, raisonOutil, travailCommande, travailEntretien, travauxOutils } from './outils';
+import { entamerSonOutil, blocageCommande, entretenirOutil, forgerOutil, entretienPresse, outilDuTravail, raisonOutil, travailCommande, travailEntretien, travauxOutils } from './outils';
 import { type IdOutil, OUTIL_DU_GESTE } from './donnees/outils';
 import { apprendre, travailLecon } from './lecons';
 import { prelever, recetteTenue } from './peche';
@@ -208,13 +208,13 @@ const rationsDesStocks = (m: Monde, feu: boolean): number => rationsEnTout[feu ?
  * Stock le plus proche qui a de cette ressource (jamais le bois déjà près d'un feu). `assez` : on va y travailler sur place (scier, tailler un
  * outil), et non y prendre une charge ; un tas resté au fond de la mine ne compte alors pas, car cet ouvrage se fait dehors.
  */
-export function sourceDe(m: Monde, r: IdRessource, p: Vec, assez?: number, garde = false): Stock | null {
+export function sourceDe(m: Monde, r: IdRessource, p: Vec, assez?: number, garde = false, la?: (s: Stock) => boolean): Stock | null {
   let mieux: Stock | null = null;
   let d = Infinity;
   for (const s of assez === undefined || assez > 0 ? stocksAvec(m, r) : m.sim.stocks) {
     // Ce qui est à lui seul, ou à quelqu'un, ne sert à l'ouvrage de tous que s'il n'y a rien d'autre.
     const prive = m.sim.terres && estPrive(m, s, r) ? HORS_ENTREPOT : 0;
-    if (s.genre === 'foyer' || quantite(s.contenu, r) < (assez ?? 0.01) || (assez !== undefined && s.etage !== undefined) || estInaccessible(m, s.id)) continue;
+    if (s.genre === 'foyer' || quantite(s.contenu, r) < (assez ?? 0.01) || (assez !== undefined && s.etage !== undefined) || estInaccessible(m, s.id) || (la && !la(s))) continue;
     if (Math.hypot(s.x - p.x, s.y - p.y) + prive >= d || (s.genre === 'sol' && !tasAtteignable(m, s)) || (m.sim.terres && estPrise(m, s))) continue;
     if (garde && horsDeLaGarde(m, s, r) < (assez ?? 0.01) - 1e-6) continue;
     const e = Math.hypot(s.x - p.x, s.y - p.y) + prive;
@@ -309,7 +309,7 @@ export function tasARanger(m: Monde, p: Vec): Travail | null {
 /** Il a coché « Fabriquer ce qui manque aux entrepôts », et il y manque du poisson fumé. */
 const joueurFume = (m: Monde): boolean => m.sim.fabrication?.joueur === true && fumageVoulu(m);
 /** Ce que le joueur a commandé au fumoir ou au séchoir est pour lui s'il s'est choisi, ou si aucun ouvrier ne s'y mettrait vite (`sYMet`) ; sinon, l'un d'eux s'y met. */
-const commandePourMoi = (m: Monde, stockId: string): boolean => { const o = ordreDuMoment(m, stockId); return !!o && (o.pour === ID_JOUEUR || !m.sim.personnes.some((p) => sYMet(m, p))); };
+const commandePourMoi = (m: Monde, stockId: string): boolean => { const o = ordreDuMoment(m, stockId); return !!o && (o.pour === ID_JOUEUR || !m.sim.personnes.some((p) => sYMet(m, p) && (!m.sim.terres || !refusConserver(m, stockId, p)))); };
 /** Ce que le personnage du joueur ne fait que sur ordre, cultures allumées : arroser (champs et arbres, décision du créateur), fumer, ranger les vivres avant le reste. Ses gens le font d'eux-mêmes. */
 const surOrdre = (m: Monde, t: Travail): boolean => chasseSurOrdre(t) || (!!m.sim.elevage && dElevageSurOrdre(m, t)) || (!!m.sim.cuisine && (t.genre === 'arroser' || (t.genre === 'conserver' && !joueurFume(m) && !commandePourMoi(m, t.cle.slice(2))) || (t.genre === 'ranger' && t.transport?.ressource !== 'oeufs' && estGardee(t.transport?.ressource))));
 /**
@@ -860,7 +860,7 @@ export function raisonBlocage(m: Monde, t: Travail, sauf?: string, outil = true)
   }
   if (t.cle[0] === 'd') return blocageDuLot(m, t, sauf);
   if (t.cle[0] === 'u') return raisonCuisine(m, t.cle.slice(2));
-  if (t.genre === 'conserver') return refusConserver(m, t.cle.slice(2));
+  if (t.genre === 'conserver') return refusConserver(m, t.cle.slice(2), m.sim.terres && sauf !== undefined ? m.sim.personnes.find((p) => p.id === sauf) : undefined);
   // N'y sont que les arbres qui ont soif et de l'eau à portée ; reste à savoir si celui-ci peut y aller.
   if (arroseDesArbres(t.cle)) return blocageArbres(m, t, sauf);
   if (t.genre === 'arroser') return refusArroser(m, m.sim.parcelles.find((x) => x.id === t.cle.slice(2))!);
@@ -1234,7 +1234,9 @@ function recolter(m: Monde, r: IdRessource, q: number, x: number, y: number): vo
 
 /** Ce qu'on ramasse se pose à terre pièce par pièce : interrompu, on garde ce qui est fait. */
 function ramasser(m: Monde, t: Tache, fait: number): void {
-  const pieces = (q: number, h: number): number => (h >= t.heures - RIEN ? q : Math.floor((q * h) / t.heures + 1e-9));
+  // Les deux bûches d'un outil qu'il se taille (`deuxBuches`) se posent ensemble, à la fin : une à une, un autre les rangerait chez le joueur.
+  const ensemble = !!m.sim.terres && t.pour !== undefined && t.pour !== ID_JOUEUR && t.priorite === 3 && quantite(t.produit, 'bois') > 0;
+  const pieces = (q: number, h: number): number => (h >= t.heures - RIEN ? q : ensemble ? 0 : Math.floor((q * h) / t.heures + 1e-9));
   for (const [r, q] of entrees(t.produit)) {
     const n = pieces(q, fait) - pieces(q, t.fait);
     if (n <= 0) continue;
@@ -1248,7 +1250,7 @@ function ramasser(m: Monde, t: Tache, fait: number): void {
 function acheverTache(m: Monde, t: Tache): void {
   if (t.genre === 'deplacer_rocher' && fauteDestination(m.etat, t.vers!, t.rayon, t.sauvageId)) return; // le joueur verra pourquoi
   retirer(m.sim.taches, t.id);
-  if (t.genre === 'glaner') return;
+  if (t.genre === 'glaner') return t.pour !== undefined && quantite(t.produit, 'bois') > 0 ? entamerSonOutil(m, t.pour) : undefined;
   if (t.genre === 'prospecter') return acheverSonde(m, t.id, t.vers ?? t);
   const age = t.exterieurId === undefined ? null : croissanceDe(vue(m), t.exterieurId);
   const deja = t.genre === 'abattre' ? quantite(t.produit, 'bois') - boisAVenir(m.sim, t) : 0;

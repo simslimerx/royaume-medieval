@@ -155,6 +155,9 @@ describe('replanter', () => {
     const mien = jusque(planter('pommier', vieux), 24, () => false);
     expect(debout(mien)).toBe(true);
     expect(S.sesTravaux(mien, 'ouvrier-0')[0]).toMatchObject({ couleur: 'rouge', phrase: expect.stringMatching(/arbres fruitiers/) });
+    // Un buisson planté non plus (décision du créateur).
+    const buisson = jusque(planter('buisson', vieux), 24, () => false);
+    expect(buisson.exterieurs.some((x) => x.type === 'buisson')).toBe(true);
     const jeune = planter('chene', 59 * 1440);
     expect(S.sesTravaux(jeune, 'ouvrier-0')[0]).toMatchObject({ couleur: 'jaune', phrase: 'Les arbres plantés dans sa zone grandissent encore' });
     // Et celui qui scie ne croit plus qu'il en viendra.

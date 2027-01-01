@@ -21,6 +21,7 @@ import type { CommandeOutil, EtatOutils, OutilReel } from './outils-etat';
 import { abordStock, deposer, poserASol, prendre, horsDesFeux } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { travailDeLOrdre } from './outils-attente';
+import { prendAutour } from './terres';
 import { type Travail, estInaccessible, nombreOutils, oterUnOutil, pres, raisonBlocage, sourceDe, travailDe } from './travaux';
 
 /**
@@ -245,7 +246,7 @@ export function userVraiOutil(m: Monde, o: OutilReel, t: Travail, heures: number
 
 const lieuDuBois = (m: Monde, pour?: string): { x: number; y: number; portee: number } => {
   const joueur = m.sim.personnes.find((p) => p.id === pour) ?? m.sim.personnes[0]!;
-  return pres(m, sourceDe(m, 'bois', joueur, FACONS.bois.materiaux.bois), joueur);
+  return pres(m, sourceDe(m, 'bois', joueur, FACONS.bois.materiaux.bois, false, (s) => prendAutour(m, joueur, s, 'bois', 'fabriquer_outil')), joueur);
 };
 function livrer(m: Monde, outil: IdOutil, qualite: IdQualite, ou: { x: number; y: number }, a?: string): void {
   noter(m, 'fabrique', 'outils', 1);
@@ -314,7 +315,10 @@ function forge(m: Monde, q: IdQualite): { x: number; y: number; portee: number }
 }
 /** Pourquoi cette commande attend ; null : on peut s'y mettre. Un forgeron engagé a ses outils : un feu lui suffit. Le joueur, lui, forge à sa forge. */
 function refusCommande(m: Monde, c: CommandeOutil, sauf?: string): string | null {
+  const lui = m.sim.terres && c.pour !== undefined ? m.sim.personnes.find((p) => p.id === c.pour) : undefined;
   const materiaux = (): string | null => {
+    // Celui qui se taille son outil ne prend pas ses bûches chez un autre : il ira en ramasser.
+    if (lui && c.fait <= 0 && entrees(matieresDe(m, c.qualite)).some(([r, q]) => m.sim.stocks.reduce((n, s) => n + (s.genre !== 'foyer' && prendAutour(m, lui, s, r, 'fabriquer_outil') ? quantite(s.contenu, r) : 0), 0) < q - 1e-6)) return 'Il n’a pas deux bûches dans une zone commune : il va ramasser des branches.';
     const l = c.fait > 0 ? [] : manque(m, matieresDe(m, c.qualite));
     const retenu = l.length ? retenuPour(m, matieresDe(m, c.qualite)) : undefined;
     if (retenu) return direMisDeCote(m, retenu);
@@ -349,13 +353,24 @@ export function blocageCommande(m: Monde, cle: string, sauf?: string): string | 
   const c = etat(m).commandes.find((x) => x.id === cle.slice(2));
   return c ? refusCommande(m, c, sauf) : null;
 }
+/** Prend de quoi le faire, là où il en a le droit ; faux : il en manque, et rien n'est pris. */
+function prendreDeQuoi(m: Monde, c: CommandeOutil): boolean {
+  const materiaux = matieresDe(m, c.qualite);
+  const lui = m.sim.terres && c.pour !== undefined ? m.sim.personnes.find((p) => p.id === c.pour) : undefined;
+  if (manque(m, materiaux).length || (lui && refusCommande(m, c))) return false;
+  for (const [r, q] of entrees(materiaux)) { prendreLibre(m, r, q, undefined, lui && ((s) => prendAutour(m, lui, s, r, 'fabriquer_outil'))); noter(m, 'utilise', r, q); }
+  return true;
+}
+/** Il vient de ramasser ses bûches : elles vont tout de suite à l'outil qu'il se taille, avant qu'un autre ne les range chez le joueur. */
+export function entamerSonOutil(m: Monde, id: string): void {
+  const c = m.sim.terres && m.sim.outils?.commandes.find((x) => x.pour === id && x.fait <= 0 && x.qualite === 'bois');
+  if (c && prendreDeQuoi(m, c)) ecrire(m, { commandes: etat(m).commandes.map((x) => (x === c ? { ...c, fait: 1e-3 } : x)) });
+}
 export function forgerOutil(m: Monde, t: Travail, heures: number): boolean {
   const c = etat(m).commandes.find((x) => x.id === t.cle.slice(2));
   if (!c) return true;
   if (c.fait <= 0) {
-    const materiaux = matieresDe(m, c.qualite);
-    if (manque(m, materiaux).length) return true;
-    for (const [r, q] of entrees(materiaux)) { prendreLibre(m, r, q); noter(m, 'utilise', r, q); }
+    if (!prendreDeQuoi(m, c)) return true;
   }
   const fait = c.fait + heures;
   if (fait < t.heures) return ecrire(m, { commandes: etat(m).commandes.map((x) => (x === c ? { ...c, fait } : x)) }), false;

@@ -58,6 +58,15 @@ describe('chacun son outil', () => {
     expect(haches(e)).toEqual([COLIN]);
     expect(haches(ok(S.donnerOutil(e, 'essai-0')).etat)).toEqual([undefined]);
   });
+  it('des bûches, mais au joueur seul : il n’y touche pas et part en ramasser', () => {
+    const [d0, arbre] = [depart([['pelle', 'bois']], 20), unArbre()];
+    const d = ok(S.ordonner(rallier(d0, arbre), COLIN, { genre: 'abattre', sauvageId: arbre.id })).etat;
+    const pris = (x: EtatJeu): number => x.simulation!.stocks.filter((s) => s.genre === 'reserve').reduce((n, s) => n + (s.contenu.bois ?? 0), 0);
+    const fin = (x: EtatJeu): EtatJeu => jusqua(x, 48, (y) => haches(y).includes(COLIN));
+    const commun = ok(S.activerTerres(avecSim(d, { terres: undefined } as Partial<S.Simulation>))).etat;
+    expect(pris(fin(commun))).toBeLessThan(20);
+    expect(pris(fin(ok(S.effacerTerre(commun, S.lesZones(commun)![0]!.id)).etat))).toBeGreaterThanOrEqual(20);
+  });
   it('pas une bûche : il part en ramasser deux', () => {
     const [d0, arbre] = [depart([['pelle', 'bois']], 0), unArbre()];
     const d = ok(S.ordonner(rallier(d0, arbre), COLIN, { genre: 'abattre', sauvageId: arbre.id })).etat;

@@ -1,5 +1,5 @@
 import type { IdRessource } from '../donnees/ressources';
-import type { Contenu } from './contrat';
+import type { Contenu, Stock } from './contrat';
 import { RECETTES_FOUR } from './donnees/fours';
 import { type Monde, entrees, quantite } from './monde';
 import { horsDesFeux, prendre } from './stocks';
@@ -34,12 +34,12 @@ export const laissePour = (m: Lu, x: IdRessource, pour?: string): number => { co
 /** Le premier de ces matériaux qui ne manque que parce qu'il est mis de côté ; undefined : aucun. */
 export const retenuPour = (m: Lu, l: Contenu): IdRessource | undefined => entrees(l).find(([x, q]) => misDeCote(m, x) > 0 && libreDe(m, x) < q - 1e-6 && horsDesFeux(m, x) >= q - 1e-6)?.[0];
 /** Prend tant de cette matière dans les réserves et les tas, dans leur ordre : jamais près des feux, jamais ce qui est mis de côté. Rend ce qu'on a pris ; à celui qui appelle de le noter au bilan, en une fois ou tas par tas (`pris`). */
-export function prendreLibre(m: Monde, x: IdRessource, voulu: number, pris?: (n: number) => void): number {
+export function prendreLibre(m: Monde, x: IdRessource, voulu: number, pris?: (n: number) => void, la?: (s: Stock) => boolean): number {
   const a = misDeCote(m, x) ? Math.min(voulu, libreDe(m, x)) : voulu;
   let reste = a;
   for (const { id } of [...m.sim.stocks]) {
     const s = m.sim.stocks.find((y) => y.id === id);
-    const n = !s || s.genre === 'foyer' ? 0 : Math.min(reste, quantite(s.contenu, x));
+    const n = !s || s.genre === 'foyer' || (la && !la(s)) ? 0 : Math.min(reste, quantite(s.contenu, x));
     if (n > 0) { prendre(m, s!, x, n); pris?.(n); reste -= n; }
     if (reste <= 1e-9) break;
   }

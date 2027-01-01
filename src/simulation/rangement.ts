@@ -8,7 +8,7 @@ import type { Vec } from '../rendu/contrat';
 import { etatDebout } from './agrandir';
 import { estCouverte } from './bati';
 import { faisable } from './chantiers';
-import type { IdCulture, Stock } from './contrat';
+import type { IdCulture, Personne, Stock } from './contrat';
 import { CARAVANE } from './donnees/caravane';
 import { PLAT_SE_GARDE } from './donnees/cuisine';
 import { TOUTES_CULTURES } from './donnees/cultures';
@@ -23,6 +23,7 @@ import { nomDuBatiment } from './noms-lieux';
 import { plusAuSel } from './roles';
 import type { Conserve, OrdreConserve } from './cuisine-etat';
 import { type Monde, changer, entrees, estVide, memoire, noter, quantite, remplacer, retirer, total, version } from './monde';
+import { prendAutour } from './terres';
 import { accepte, capaciteDe, casesDe, conteneursDe, deposer, prendre } from './stocks';
 
 /**
@@ -136,13 +137,15 @@ const PRENDRE: Readonly<Record<Conserve, IdRessource>> = { poisson: 'poisson', v
 export const ordresDe = (m: Pick<Monde, 'sim'>, stockId: string): readonly OrdreConserve[] => (m.sim.cuisine?.conserves ?? AUCUN).filter((o) => o.stockId === stockId);
 const AUCUN: readonly OrdreConserve[] = [];
 /** L'ordre du joueur qui se fait maintenant ici : le premier dont on a de quoi. Les autres attendent sans rien bloquer. */
-export function ordreDuMoment(m: Monde, stockId: string): OrdreConserve | undefined {
-  return m.sim.cuisine?.conserves && ordresDe(m, stockId).find((o) => !('raison' in chercherLot(m, stockId, o.quoi)));
+export function ordreDuMoment(m: Monde, stockId: string, qui?: Personne): OrdreConserve | undefined {
+  return m.sim.cuisine?.conserves && ordresDe(m, stockId).find((o) => !('raison' in chercherLot(m, stockId, o.quoi, qui)));
 }
-function lotPour(m: Monde, stockId: string): LotTrouve {
+function lotPour(m: Monde, stockId: string, qui?: Personne): LotTrouve {
   // Le joueur a commandé : c'est cela que l'on pend, et rien d'autre avec.
-  const o = ordreDuMoment(m, stockId);
-  if (o) return chercherLot(m, stockId, o.quoi);
+  const o = ordreDuMoment(m, stockId, qui);
+  if (o) return chercherLot(m, stockId, o.quoi, qui);
+  // Ce qu'il peut prendre dépend de qui il est : rien à garder pour les autres.
+  if (qui && qui.statut !== 'joueur' && m.sim.terres) return chercherLot(m, stockId, undefined, qui);
   // Les herbes se comptent aussi dans les bras des gens.
   if (FOURNEES[conteneursDe(m.etat).get(stockId)?.type ?? '']?.quoi === 'herbes') return chercherLot(m, stockId);
   const par = lotsVus([m.sim.stocks, version(m.sim.stocks), conteneursDe(m.etat), m.sim.cuisine], () => new Map());
@@ -150,7 +153,11 @@ function lotPour(m: Monde, stockId: string): LotTrouve {
   if (!r) par.set(stockId, (r = chercherLot(m, stockId)));
   return r;
 }
-function chercherLot(m: Monde, stockId: string, quoi?: Conserve): LotTrouve {
+function chercherLot(m: Monde, stockId: string, quoi?: Conserve, qui?: Personne): LotTrouve {
+  const x = lotDe(m, stockId, quoi, qui);
+  return 'raison' in x && qui && m.sim.terres && !('raison' in lotDe(m, stockId, quoi)) ? { raison: 'Ce qu’il faut est tout près, mais pas dans une zone commune : tes employés n’y touchent pas.' } : x;
+}
+function lotDe(m: Monde, stockId: string, quoi?: Conserve, qui?: Personne): LotTrouve {
   const s = m.sim.stocks.find((x) => x.id === stockId);
   const f = s && FOURNEES[typeDe(m, s) ?? ''];
   if (!m.sim.cuisine || !s || !f) return { raison: 'On ne peut ni fumer ni sécher ici.' };
@@ -162,17 +169,17 @@ function chercherLot(m: Monde, stockId: string, quoi?: Conserve): LotTrouve {
   const lots: Lot[] = [];
   for (const r of quoi ? [PRENDRE[quoi]] : f.quoi === 'frais' ? (['poisson', 'viande'] as const) : (['legumes'] as const)) for (const x of pres) {
     // Ce qui est déjà au sel, à la fumée ou pendu y reste.
-    if (SALE[typeDe(m, x) ?? '']?.[r]) continue;
+    if (SALE[typeDe(m, x) ?? '']?.[r] || !prendAutour(m, qui, x, r, 'conserver')) continue;
     const q = Math.min(reste, quantite(x.contenu, r));
     if (q <= 1e-6) continue;
     lots.push({ ressource: r, de: x.id, quantite: q });
     reste -= q;
   }
   if (lots.reduce((n, l) => n + l.quantite, 0) < FOURNEE.min) return { raison: quoi === 'poisson' ? 'Il n’y a pas de poisson frais à fumer près d’ici.' : quoi === 'viande' ? 'Il n’y a pas de viande à fumer près d’ici.' : f.quoi === 'frais' ? 'Il n’y a ni viande ni poisson frais à fumer près d’ici.' : 'Il n’y a pas d’herbes à sécher près d’ici : sèmes-en d’abord.' };
-  const bois = f.bois ? pres.find((x) => quantite(x.contenu, 'bois') >= f.bois) : undefined;
+  const bois = f.bois ? pres.find((x) => quantite(x.contenu, 'bois') >= f.bois && prendAutour(m, qui, x, 'bois', 'conserver')) : undefined;
   return f.bois && !bois ? { raison: 'Il faut une bûche pour la fumée : ramasse du bois.' } : { s, f, lots, bois };
 }
-export const refusConserver = (m: Monde, stockId: string): string | null => ((x) => ('raison' in x ? x.raison : null))(lotPour(m, stockId));
+export const refusConserver = (m: Monde, stockId: string, qui?: Personne): string | null => ((x) => ('raison' in x ? x.raison : null))(lotPour(m, stockId, qui));
 /** Qui le joueur a choisi, s'il s'y mettra bien ; sinon, ce sera un autre. */
 const choisiPour = (m: Monde, o: OrdreConserve): { pour?: string } => (o.pour !== undefined && m.sim.personnes.some((p) => p.id === o.pour && (p.id === ID_JOUEUR || sYMet(m, p))) ? { pour: o.pour } : {});
 export function travailConserver(m: Monde, stockId: string) {
@@ -185,8 +192,9 @@ export const fournees = (m: Monde): string[] => fumoirs([m.sim.stocks, version(m
 const fumoirs = memoire<readonly Stock[]>();
 /** Des heures de plus. Rend vrai quand la fournée est faite, ou qu'il n'y a plus rien à y mettre. */
 export function avancerFournee(m: Monde, stockId: string, heures: number): boolean {
-  const x = lotPour(m, stockId);
-  const ordre = ordreDuMoment(m, stockId);
+  const qui = m.sim.terres && m.sim.personnes.find((p) => p.activite.cle === `x:${stockId}`);
+  const x = lotPour(m, stockId, qui);
+  const ordre = ordreDuMoment(m, stockId, qui);
   const c = m.sim.cuisine!;
   const { [stockId]: deja = 0, ...autres } = c.fournees ?? {};
   if (!('raison' in x) && deja + heures < x.f.heures) {

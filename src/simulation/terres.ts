@@ -5,12 +5,13 @@ import { contientCase, memeLigne } from '../modele/masque';
 import type { Vec } from '../rendu/contrat';
 import { boite } from '../rendu/formes';
 import { maisonsPrises } from './familles-union';
-import type { Personne, Stock, Terre } from './contrat';
+import type { GenreTravail, Personne, Stock, Terre } from './contrat';
 import type { IdRessource } from '../donnees/ressources';
 import { ID_JOUEUR } from './donnees/depart';
 import { tenirLesPrises } from './louer-vendre';
 import { type Monde, nouvelId } from './monde';
 import { type ResultatTache, commander } from './taches';
+import { dansLaZone } from './zone-peinte';
 import { type Droits, type SorteZone, type Zone, droits, effacerZone, laisserLaMaison, peindreZone, zoneDe, zonesDeDepart } from './zones';
 import type { CasePeinte } from './zone-peinte';
 
@@ -58,6 +59,9 @@ export const estATous = (s: Pick<Stock, 'genre'>, r?: IdRessource): boolean => s
 /** Peut-il se servir dans cette réserve, ou à cet atelier ? */
 export const peutSeServir = (m: Pick<Monde, 'etat' | 'sim'>, p: Personne, s: Vec & { genre?: Stock['genre'] }, r?: IdRessource): boolean =>
   !m.sim.terres || (s.genre !== undefined && estATous({ genre: s.genre }, r)) || droitsDe(m, p, s).servir;
+/** Ce qu'il prend autour de son ouvrage (le feu, le fumoir, deux bûches pour un outil) : là où il peut se servir, ou dans la zone où on lui a confié cet ouvrage. `p` absent : la question se pose pour tous. */
+export const prendAutour = (m: Pick<Monde, 'etat' | 'sim'>, p: Personne | undefined, s: Stock, r: IdRessource | undefined, genre: GenreTravail): boolean =>
+  !m.sim.terres || !p || p.statut === 'joueur' || peutSeServir(m, p, s, r) || p.consignes.some((c) => c.zone && c.travaux.includes(genre) && dansLaZone(c.zone, s));
 /** Au joueur seul, ou à quelqu'un d'autre : ses employés ne s'y servent pas. Ce qu'on prend pour l'ouvrage de tous se prend d'abord ailleurs. */
 export function estPrive(m: Pick<Monde, 'etat' | 'sim'>, s: Vec & { genre?: Stock['genre'] }, r?: IdRessource): boolean {
   const zones = zonesDuMonde(m);

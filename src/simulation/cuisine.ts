@@ -18,6 +18,7 @@ import { boisSec } from './roles';
 import { boireATable } from './soif';
 import { vinATable } from './vin';
 import { conteneursDe, prendre, rationsUnite, stockDe } from './stocks';
+import { prendAutour } from './terres';
 import { type ResultatTache, commander } from './taches';
 import { estInaccessible } from './travaux';
 
@@ -154,12 +155,12 @@ interface Prise { ingredient: Ingredient; quantite: number }
 /** Les réserves où l'on puise depuis ce feu. */
 const garnies = (m: Monde, feu: Vec): Stock[] => m.sim.stocks.filter((s) => s.genre !== 'foyer' && !estInaccessible(m, s.id) && Math.hypot(s.x - feu.x, s.y - feu.y) <= CUISINE.distance);
 /** Où aller chercher du bois quand le feu n'en a plus : la réserve la plus proche qui en a, à portée. */
-const boisPour = (m: Monde, feu: Stock): Stock | undefined =>
-  garnies(m, feu).filter((s) => quantite(s.contenu, 'bois') >= CUISINE.bois).sort((a, b) => Math.hypot(a.x - feu.x, a.y - feu.y) - Math.hypot(b.x - feu.x, b.y - feu.y))[0];
+const boisPour = (m: Monde, feu: Stock, p?: Personne): Stock | undefined =>
+  garnies(m, feu).filter((s) => quantite(s.contenu, 'bois') >= CUISINE.bois && prendAutour(m, p, s, 'bois', 'cuisiner')).sort((a, b) => Math.hypot(a.x - feu.x, a.y - feu.y) - Math.hypot(b.x - feu.x, b.y - feu.y))[0];
 /** Ce qu'il faut prendre pour tant de rations ; ou les ingrédients qui manquent. */
-function rassembler(m: Monde, feu: Vec, r: RecetteCuisine, rations: number, tire: number, aromates = 1): { prises: Prise[] } | { manque: Ingredient[] } {
+function rassembler(m: Monde, feu: Vec, r: RecetteCuisine, rations: number, tire: number, aromates = 1, p?: Personne): { prises: Prise[] } | { manque: Ingredient[] } {
   const stocks = garnies(m, feu);
-  const la = (x: IdRessource): number => stocks.reduce((s, y) => s + quantite(y.contenu, x), 0);
+  const la = (x: IdRessource): number => stocks.reduce((s, y) => s + (prendAutour(m, p, y, x, 'cuisiner') ? quantite(y.contenu, x) : 0), 0);
   const garde = gardeDe(m);
   const pris = new Map<string, number>();
   const compte = (k: string): number => pris.get(k) ?? 0;
@@ -205,11 +206,13 @@ export function essayerRecette(m: Monde, p: Personne, id: IdRecette, rations: nu
   }
   const feu = feuPourRecette(m, p, r.palier === 3 && habileteCuisine(m, p.id) === undefined && r.feu !== 'aucun' ? 'four' : r.feu);
   if (!feu) return { raison: `Il faut ${r.feu === 'aucun' ? 'un foyer' : NOMS_FEU[r.feu]} pour ce plat.` };
-  if (r.feu !== 'aucun' && quantite(feu.contenu, 'bois') < CUISINE.bois && !boisPour(m, feu)) return { raison: 'Il n’y a plus de bois, ni au feu ni dans les réserves autour : ramasse des branches.' };
+  if (r.feu !== 'aucun' && quantite(feu.contenu, 'bois') < CUISINE.bois && !boisPour(m, feu, p)) return { raison: 'Il n’y a plus de bois, ni au feu ni dans les réserves autour : ramasse des branches.' };
   const h = habileteCuisine(m, p.id);
   // Le chaudron rend mieux, le mortier épargne les herbes, l'évier et les couteaux font gagner du temps.
   const aide = (genre: GenreEffet): number => (r.feu === 'aucun' && genre !== 'temps_cuisine' ? 0 : effetIci(m.etat, genre, feu, logementDuFeu(m, feu)));
-  const x = rassembler(m, feu, r, rations, rendement(h) * (1 + aide('rations')), 1 - aide('aromates'));
+  const tire = rendement(h) * (1 + aide('rations'));
+  const x = rassembler(m, feu, r, rations, tire, 1 - aide('aromates'), p);
+  if ('manque' in x && m.sim.terres && p.statut !== 'joueur' && !('manque' in rassembler(m, feu, r, rations, tire, 1 - aide('aromates')))) return { raison: 'Les vivres sont tout près du feu, mais pas dans une zone commune : tes employés n’y touchent pas.' };
   if ('manque' in x) return { raison: `Il manque ${lister([...new Set(x.manque.map((i) => NOMS_INGREDIENTS[i] ?? 'un ingrédient'))])} près du feu, pour ${Math.ceil(rations)} ration${rations > 1 ? 's' : ''}.` };
   // Une grande marmite ne prend pas quatre fois plus de temps qu'une petite.
   return { feu, prises: x.prises, heures: r.heures * Math.sqrt(Math.max(0.5, rations / 4)) * (h === undefined ? CUISINIER.lenteur : 1 / Math.max(0.3, h)) * (1 - aide('temps_cuisine')) };
@@ -260,7 +263,7 @@ export function travailCuisine(m: Monde, id: string) {
   const c = commandeDe(m, id);
   const feu = c && stockDe(m, c.feu);
   // Le feu est vide et il y a du bois à portée : il va d'abord en chercher.
-  const de = c && feu && recetteDe(c.recette).feu !== 'aucun' && quantite(feu.contenu, 'bois') < CUISINE.bois ? boisPour(m, feu) : undefined;
+  const de = c && feu && recetteDe(c.recette).feu !== 'aucun' && quantite(feu.contenu, 'bois') < CUISINE.bois ? boisPour(m, feu, m.sim.personnes.find((p) => p.id === c.pour)) : undefined;
   if (c && feu && de) return { cle: `u:${id}`, genre: 'garnir_feu' as const, priorite: 2 as const, x: feu.x, y: feu.y, portee: 1.25, heures: 0, fait: 0, ensemble: 1, pour: c.pour, ...(c.auto && { presse: true as const }), transport: { ressource: 'bois' as const, de: de.id, vers: feu.id } };
   return c && feu ? { cle: `u:${id}`, genre: 'cuisiner' as const, priorite: 2 as const, x: feu.x, y: feu.y, portee: 1.8, heures: c.heures, fait: c.fait, ensemble: 1 + (m.sim.roles ? postesPres(m, feu) : 0), pour: c.pour, ...(c.auto && { presse: true as const }) } : null;
 }
@@ -320,7 +323,7 @@ export function mijoter(m: Monde, id: string, heures: number): boolean {
     if (!menu) return true;
     [recette, x] = [menu.recette, menu.possible];
   }
-  for (const { ingredient, quantite: q } of x.prises) puiser(m, x.feu, ingredient, q);
+  for (const { ingredient, quantite: q } of x.prises) puiser(m, x.feu, ingredient, q, p);
   if (recetteDe(recette).feu !== 'aucun') {
     const bois = CUISINE.bois * boisDuFeuIci(m, x.feu);
     prendre(m, stockDe(m, x.feu.id)!, 'bois', bois);
@@ -335,11 +338,11 @@ export function mijoter(m: Monde, id: string, heures: number): boolean {
   return true;
 }
 /** Prend un ingrédient dans les réserves autour du feu, la plus proche d'abord. */
-function puiser(m: Monde, feu: Vec, i: Ingredient, voulu: number): void {
+function puiser(m: Monde, feu: Vec, i: Ingredient, voulu: number, p: Personne): void {
   const r = ressourceDe(i);
   let q = voulu;
   for (const s of garnies(m, feu).sort((a, b) => Math.hypot(a.x - feu.x, a.y - feu.y) - Math.hypot(b.x - feu.x, b.y - feu.y))) {
-    const n = Math.min(q, quantite(s.contenu, r));
+    const n = prendAutour(m, p, s, r, 'cuisiner') ? Math.min(q, quantite(s.contenu, r)) : 0;
     if (n <= RIEN) continue;
     prendre(m, s, r, n);
     noter(m, 'mange', r, n);
