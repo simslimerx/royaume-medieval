@@ -686,6 +686,7 @@ export function alertesVillage(m: Monde): Alerte[] {
     if (debut < RECOLTES.annonce && a !== 'ordinaire') res.push({ id: 'famille_annee', niveau: a === 'disette' ? 'attention' : 'info', phrase: a === 'disette' ? 'Mauvaise année chez les familles : leurs récoltes seront maigres jusqu’à l’été prochain. Baisse l’impôt, ou garde de quoi les aider.' : 'Belle année chez les familles : leurs granges seront pleines.' });
     for (const x of lieuxCommunsDe(m.etat)) if (enPanne(x.etat) && siens.some((f) => communsPres([x], f).length)) res.push({ id: `famille_panne:${x.id}`, niveau: 'info', phrase: `${majuscule(NOMS_COMMUNS[x.quoi])} commun est en panne : remets-le en état.`, ou: { x: x.x, y: x.y } });
   }
-  if (siens.length) res.push(...alertesMarche(m));
+  // Plus personne : une commande livrée, ou qui attend de la place, se dit encore.
+  if (siens.length || s.village?.commandes?.length || s.village?.livres?.length) res.push(...alertesMarche(m));
   return res;
 }

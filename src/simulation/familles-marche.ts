@@ -476,7 +476,7 @@ function refusCommande(m: Monde, type: string): string | null {
   if (!m.sim.ranges) return 'Tu ne peux pas encore ranger de meuble.';
   if ((villageDe(m.sim.familles).commandes ?? []).filter((c) => c.famille === x.f.id).length >= COMMANDE.max) return `Les ${x.f.nom} ont déjà trop d’ouvrage : attends qu’ils aient fini.`;
   if (disponible(m, x.f) < x.vaut) return `C’est un trop gros ouvrage pour les ${x.f.nom} en ce moment.`;
-  const place = refusDeLivrer(m, { type });
+  const place = refusDeLivrer(m, { type }, villageDe(m.sim.familles).commandes);
   if (place) return place;
   if (m.sim.pieces < x.prix) return `Il te manque ${nombre(Math.ceil(x.prix - m.sim.pieces))} pièces.`;
   return null;

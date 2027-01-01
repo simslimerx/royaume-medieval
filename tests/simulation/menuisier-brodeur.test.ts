@@ -12,6 +12,7 @@ import * as S from '../../src/simulation';
 import { METIERS_FAMILLES } from '../../src/simulation/donnees/familles';
 import type { Gibier } from '../../src/carte/gibier';
 import { FICHES_GIBIER } from '../../src/simulation/donnees/chasse';
+import { encombrement } from '../../src/simulation/mobilier';
 import { verifierComptes } from './verifier';
 import { brancher, ok } from './joueur';
 
@@ -97,6 +98,39 @@ describe('commander un meuble au village, dans un pays ouvert par le jeu', () =>
     const plein = Array.from({ length: 400 }, (_, i): S.MeubleRange => ({ id: `plein-${i}`, type: 'coffre', modele: 0, graine: 1, finition: 'brut', qualite: 1, maisonId: h.id, depuis: 0 }));
     expect(dit(avecSim(e, { ranges: e.maisons.flatMap((m) => plein.map((r) => ({ ...r, id: `${r.id}-${m.id}`, maisonId: m.id }))) }))).toMatch(/plus de place sous ton toit/);
     expect(dit(regler(e, { grenier: 0, cote: 0 }))).toMatch(/trop gros ouvrage/);
+  });
+  /** Une réserve où il reste juste la place d'une table. */
+  const presquePlein = (): EtatJeu => {
+    let e = ouvert();
+    for (let i = 0; i < 2000; i++) {
+      const r = S.reserveDeMeubles(e)!;
+      const h = r.maisons.find((m) => m.place - m.pris >= (r.maisons.every((x) => x === m || x.place - x.pris < 1) ? 2 : 1) * table);
+      if (!h) return e;
+      e = avecSim(e, { ranges: [...e.simulation!.ranges!, { id: `plein-${i}`, type: 'table_bois', modele: 0, graine: 1, finition: 'brut', qualite: 1, maisonId: h.id, depuis: 0 }] });
+    }
+    throw new Error('Jamais plein.');
+  };
+  const table = encombrement({ type: 'table_bois' });
+  it('la place promise à une commande payée ne se promet pas deux fois', () => {
+    const e = presquePlein();
+    const un = ok(S.commanderMeuble(e, 'table_bois')).etat;
+    const deux = S.commanderMeuble(un, 'table_bois');
+    expect(deux.ok ? '' : deux.raison).toBe('La place qui reste sous ton toit est promise à tes autres commandes.');
+    expect(pour(un, 'table_bois').raison).toBe(deux.ok ? undefined : deux.raison);
+    // Livrée : la réserve est pleine, et on le dit.
+    let q = un;
+    for (let j = 0; j < 40 && S.lireAuVillage(q)!.commandes.length; j++) q = S.avancer(q, 24);
+    expect(pour(q, 'table_bois').raison).toMatch(/plus de place sous ton toit/);
+  });
+  it('la dernière famille partie, le jeu dit encore que c’est livré, ou qu’il n’y a plus de place', () => {
+    const partis = (x: EtatJeu): EtatJeu => avecSim(x, { familles: { ...x.simulation!.familles!, prochaine: Number.MAX_SAFE_INTEGER, familles: [] } });
+    const ids = (x: EtatJeu): string[] => S.alertes(x).map((a) => a.id);
+    let q = partis(ok(S.commanderMeuble(ouvert(), 'table_bois')).etat);
+    for (let h = 0; h < 48 && !livre(q); h++) q = S.avancer(q, 1);
+    expect(ids(q).some((x) => x.startsWith('commande:'))).toBe(true);
+    const e = ok(S.commanderMeuble(presquePlein(), 'table_bois')).etat;
+    const h = e.maisons.map((m, i): S.MeubleRange => ({ id: `trop-${i}`, type: 'table_bois', modele: 0, graine: 1, finition: 'brut', qualite: 1, maisonId: m.id, depuis: 0 }));
+    expect(ids(S.avancer(partis(avecSim(e, { ranges: [...e.simulation!.ranges!, ...h] })), 24))).toContain('commande_attend');
   });
   it('jamais rangé dans une maison à toi où tu loges une famille', () => {
     const e = ouvert();
