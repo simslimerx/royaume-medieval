@@ -330,6 +330,11 @@
 .a-qui[hidden] { display: none; }
 .a-qui { flex: 1 0 100%; }
 .a-qui .choix-zone[aria-pressed="true"] { font-weight: 700; }
+.compteur-prix[hidden] { display: none; }
+.compteur-prix { flex: 1 0 100%; display: flex; justify-content: center; gap: 8px; }
+.compteur-prix button { flex: none; width: 56px; height: 44px; border: 1px solid var(--trait); border-radius: 10px; background: var(--fond); font-size: 21px; font-weight: 700; touch-action: manipulation; }
+.compteur-prix button:disabled { opacity: 0.45; }
+.compteur-prix input { width: 110px; height: 44px; padding: 0; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); color: inherit; text-align: center; font: 700 18px system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 .dictee > button { flex: 1; min-height: 44px; padding: 0 14px; border-radius: 10px; font-weight: 600; }
 .dictee > button:not(.principal) { border: 1px solid var(--trait); }
 .dictee > button[hidden] { display: none; }

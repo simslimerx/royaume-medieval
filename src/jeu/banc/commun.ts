@@ -9,3 +9,9 @@ export function toutCommun(e: EtatJeu): EtatJeu {
   const r = S.activerTerres({ ...e, simulation: { ...sim, pas: Math.max(1, pas) } });
   return r.ok ? { ...r.etat, simulation: { ...r.etat.simulation!, pas } } : e;
 }
+/** La même partie, d'avant les zones peintes : la terre d'une famille s'y trace encore à la main. */
+export function sansZones(e: EtatJeu): EtatJeu {
+  if (!e.simulation?.terres) return e;
+  const { terres: _terres, ...sim } = e.simulation;
+  return { ...e, simulation: sim };
+}

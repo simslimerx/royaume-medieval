@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
 import { domaine, familles, jusqua, quandIlsAttendent } from '../../src/jeu/banc/domaine';
+import { sansZones } from '../../src/jeu/banc/commun';
 import { unVillage } from '../../src/jeu/banc/village';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { allumer, peupler } from '../../src/jeu/interface/morceaux';
@@ -28,8 +29,8 @@ it('un pays neuf ou ancien les reçoit, sans personne ; la rubrique s’allume',
   expect(gens.ecrans.map((x) => [x.nom, !!x.ecran])).toEqual([['Mes gens', true], ['Métiers', true], ['Voisins', true], ['Ma famille', false]]);
 });
 describe('au doigt', () => {
-  it('toucher l’homme ouvre leur carte, à côté la referme ; « Choisir où » arrête le temps', () => {
-    const { t, s } = devant(attend);
+  it('toucher l’homme ouvre leur carte, à côté la referme ; sans zones peintes, « Choisir où » arrête le temps', () => {
+    const { t, s } = devant(sansZones(attend));
     const { ou } = S.lireFamilles(attend)!.demande!;
     s.camera.recadrer({ x0: ou.x - 8, y0: ou.y - 8, x1: ou.x + 8, y1: ou.y + 8 }, { anime: false });
     t.toucher(ou.x, ou.y);
@@ -68,7 +69,7 @@ describe('au doigt', () => {
     expect(s.familles.carte).toBeNull();
   });
   it('un toucher pose une parcelle de la bonne taille ; « Donner » les y envoie, et le temps repart', () => {
-    const { t, s, pre } = devant(attend);
+    const { t, s, pre } = devant(sansZones(attend));
     s.familles.ouvrir('famille-1');
     s.familles.choisirOu();
     s.camera.recadrer({ x0: pre.x, y0: pre.y, x1: pre.x + 20, y1: pre.y + 20 }, { anime: false });

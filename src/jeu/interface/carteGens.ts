@@ -36,8 +36,8 @@ const nommer = (b: HTMLButtonElement, cle: string, dit: string): HTMLButtonEleme
 const acte = (g: GesteCarte, classe = ''): HTMLButtonElement => { const b = nommer(bouton(classe, g.faire, g.nom), g.cle, g.dit); b.disabled = !!g.inactif; return b; };
 
 /** Encadré de rouge : ce qu'ils demandent, une ligne en gras, une ligne dessous, deux boutons. Sans bouton : une annonce. */
-export function encadre(titre: string, sous: readonly Enfant[], dit: string, gestes?: readonly [GesteCarte, GesteCarte]): HTMLElement {
-  const e = h('div', 'encadre-gens', h('b', '', nouer(titre)), h('span', '', ...sous.map((x) => (typeof x === 'string' ? nouer(x) : x))), gestes ? h('div', '', acte(gestes[0]), acte(gestes[1], 'fort')) : null);
+export function encadre(titre: string, sous: readonly Enfant[], dit: string, gestes?: readonly [GesteCarte, GesteCarte], /** Entre la phrase et les boutons : un compteur. */ milieu?: HTMLElement): HTMLElement {
+  const e = h('div', 'encadre-gens', h('b', '', nouer(titre)), h('span', '', ...sous.map((x) => (typeof x === 'string' ? nouer(x) : x))), milieu ?? null, gestes ? h('div', '', acte(gestes[0]), acte(gestes[1], 'fort')) : null);
   e.setAttribute('role', 'group');
   e.setAttribute('aria-label', insecables(dit));
   return e;

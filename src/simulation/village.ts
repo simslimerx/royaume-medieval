@@ -125,12 +125,13 @@ function finDuJour(m: Monde): void {
 // ───────────── S'en aller ─────────────
 
 /** Elle charge sa charrette et reprend la route. Sa maison reste, vide. */
-function partirDIci(m: Monde, f: Famille & { compte: CompteFamille }, cause: CauseDepart): void {
+export function partirDIci(m: Monde, f: Famille & { compte: CompteFamille }, cause: CauseDepart): void {
   const v = villageDe(m.sim.familles);
   const { emporte, laisse } = quEmporte(f.compte);
   const reste = m.sim.familles!.familles.filter(vitIci).length;
   // Renvoyée, le bruit en a couru le jour où tu l'as dit : il ne compte pas deux fois.
-  const reputation = cause === 'renvoi' ? v.reputation : marquerDepart(v.reputation, v.parties, reste + v.parties, f.compte.poids);
+  // Rachetée de bon gré, rien ne se dit au loin.
+  const reputation = cause === 'renvoi' || cause === 'rachat' ? v.reputation : marquerDepart(v.reputation, v.parties, reste + v.parties, f.compte.poids);
   const { du: _du, part: _part, ...terre } = f.terre!;
   // Ce qui n'est pas encore payé redevient au joueur : ne se rachète que la part payée.
   const payee = f.terre!.prix !== undefined ? { ...terre, prix: Math.max(0, f.terre!.prix - (f.terre!.du ?? 0)) } : terre;
@@ -147,7 +148,7 @@ function partirDIci(m: Monde, f: Famille & { compte: CompteFamille }, cause: Cau
   const { compte: _compte, ...nue } = repartir(m, f);
   changer(m, nue);
   if (laissee) ecrire(m, { laissees: [...(m.sim.familles!.laissees ?? []), laissee] });
-  marquer(m, { quoi: 'depart', nom: f.nom, reputation: reputation - v.reputation }, { reputation, parties: v.parties + 1, partis: [...(v.partis ?? []), { nom: f.nom, pas: m.sim.pas, cause }].slice(-4) });
+  marquer(m, { quoi: 'depart', nom: f.nom, reputation: reputation - v.reputation }, { reputation, parties: v.parties + (cause === 'rachat' ? 0 : 1), partis: [...(v.partis ?? []), { nom: f.nom, pas: m.sim.pas, cause }].slice(-4) });
 }
 /** L'état d'une maison laissée, de 1 le jour du départ à la ruine. */
 export const etatLaissee = (l: MaisonLaissee, pas: number): number => { const j = Math.max(0, pas - l.depuis) / MINUTES_JOUR; return j <= LAISSEE.jours ? 1 - ((1 - LAISSEE.fin) * j) / LAISSEE.jours : Math.max(LAISSEE.ruine, LAISSEE.fin - ((LAISSEE.fin - LAISSEE.ruine) * (j - LAISSEE.jours)) / LAISSEE.jours); };
@@ -169,7 +170,7 @@ export const joursPourRacheter = (l: MaisonLaissee, pas: number): number => Math
 export const aReprendre = (m: Pick<Monde, 'sim' | 'etat'>): MaisonLaissee | null => (m.sim.familles?.laissees ?? []).find((l) => m.sim.pas - l.depuis >= LAISSEE.jours * MINUTES_JOUR && (l.terre.facon !== 'maison' || m.etat.maisons.some((h) => h.id === l.terre.maisonId))) ?? null;
 /** Une famille en route s'y installe : elle paie ce qu'elle peut à ceux qui sont partis, et ne refait pas la maison. Null : on n'y va pas à pied. */
 export function reprendre(m: Monde, f: Famille, l: MaisonLaissee, de: Vec): Famille | null {
-  const { prix: _prix, ...terre } = l.terre;
+  const { prix: _prix, refus: _refus, ...terre } = l.terre;
   const logee = l.terre.facon === 'maison';
   // Dans une maison que le joueur avait vendue, tout se cherche dès maintenant : la porte, les lits, le feu.
   const trajets = logee ? cheminsDe(m, { ...f, terre: { ...terre, depuis: m.sim.pas } }) : null;
@@ -198,36 +199,40 @@ export const racheterMaison = (recu: EtatJeu, id: string): ResultatTache =>
     if (!l) return { raison: 'Cette maison n’est plus à vendre.' };
     const prix = prixLaissee(m.etat, l);
     if (m.sim.pieces < prix) return { raison: `Il te manque ${nombre(Math.ceil(prix - m.sim.pieces))} pièces.` };
-    m.sim.pieces -= prix;
-    const etat = etatLaissee(l, m.sim.pas);
-    // Son nom vient avec elle, et une pancarte pour le porter : la leur, contre ses murs.
-    const sonNom = nomDonne(m.etat, cleMaison(l.maison.id));
-    ecrire(m, { laissees: m.sim.familles!.laissees!.filter((x) => x !== l) });
-    inscrire(m, { piecesRachat: prix });
-    let maisonId = l.terre.maisonId;
-    if (l.terre.facon !== 'maison') {
-      // Tout prend un numéro du joueur : plus rien n'y porte le nom de la famille.
-      const n = numeros(m.etat);
-      const noms = new Map<string, string>();
-      const { maison, ...reste } = l;
-      const { proprietaire: _proprietaire, habitude: _habitude, ...plan } = maison;
-      const siens = JSON.parse(JSON.stringify({ maison: plan, meubles: reste.meubles, exterieurs: reste.exterieurs.filter((x) => x.texte === undefined), traces: reste.traces }).replace(/"famille-\d+\/([a-z]+)[^"]*"/g, (id0, genre: string) => {
-        let neuf = noms.get(id0);
-        if (!neuf) noms.set(id0, (neuf = n.id(genre)));
-        return `"${neuf}"`;
-      })) as { maison: PlanMaison; meubles: EtatJeu['meubles'][number][]; exterieurs: EtatJeu['exterieurs'][number][]; traces: EtatJeu['traces'][number][] };
-      m.etat = { ...m.etat, maisons: [...m.etat.maisons, siens.maison], meubles: [...m.etat.meubles, ...siens.meubles], exterieurs: [...m.etat.exterieurs, ...siens.exterieurs], traces: [...m.etat.traces, ...siens.traces], compteur: n.compteur };
-      // Chez eux, un bûcher pouvait frôler le mur : il prend tout de suite la place qu'il aurait à la prochaine ouverture.
-      const cales = new Map(siens.exterieurs.map((x) => [x.id, { ...x, ...calerPied(m.etat, x) }]));
-      m.etat = { ...m.etat, exterieurs: m.etat.exterieurs.map((x) => cales.get(x.id) ?? x) };
-      inscrireBati(m, { ...siens, exterieurs: [...cales.values()] });
-      maisonId = siens.maison.id;
-      if (sonNom !== undefined) planterOfferte(m, cleMaison(maisonId), sonNom, sonNom, l.exterieurs.find((x) => x.texte !== undefined));
-    }
-    // Elle a vieilli sans personne : son toit est à refaire, et cela se voit.
-    if (maisonId) vieillirToit(m, maisonId, etat);
+    prendreMaison(m, l, prix);
     return { avis: `La maison des ${l.de} est à toi. ${nombre(prix)} pièces leur sont envoyées.` };
   });
+/** La maison laissée devient au joueur, à ce prix. */
+export function prendreMaison(m: Monde, l: MaisonLaissee, prix: number): void {
+  m.sim.pieces -= prix;
+  const etat = etatLaissee(l, m.sim.pas);
+  // Son nom vient avec elle, et une pancarte pour le porter : la leur, contre ses murs.
+  const sonNom = nomDonne(m.etat, cleMaison(l.maison.id));
+  ecrire(m, { laissees: m.sim.familles!.laissees!.filter((x) => x !== l) });
+  inscrire(m, { piecesRachat: prix });
+  let maisonId = l.terre.maisonId;
+  if (l.terre.facon !== 'maison') {
+    // Tout prend un numéro du joueur : plus rien n'y porte le nom de la famille.
+    const n = numeros(m.etat);
+    const noms = new Map<string, string>();
+    const { maison, ...reste } = l;
+    const { proprietaire: _proprietaire, habitude: _habitude, ...plan } = maison;
+    const siens = JSON.parse(JSON.stringify({ maison: plan, meubles: reste.meubles, exterieurs: reste.exterieurs.filter((x) => x.texte === undefined), traces: reste.traces }).replace(/"famille-\d+\/([a-z]+)[^"]*"/g, (id0, genre: string) => {
+      let neuf = noms.get(id0);
+      if (!neuf) noms.set(id0, (neuf = n.id(genre)));
+      return `"${neuf}"`;
+    })) as { maison: PlanMaison; meubles: EtatJeu['meubles'][number][]; exterieurs: EtatJeu['exterieurs'][number][]; traces: EtatJeu['traces'][number][] };
+    m.etat = { ...m.etat, maisons: [...m.etat.maisons, siens.maison], meubles: [...m.etat.meubles, ...siens.meubles], exterieurs: [...m.etat.exterieurs, ...siens.exterieurs], traces: [...m.etat.traces, ...siens.traces], compteur: n.compteur };
+    // Chez eux, un bûcher pouvait frôler le mur : il prend tout de suite la place qu'il aurait à la prochaine ouverture.
+    const cales = new Map(siens.exterieurs.map((x) => [x.id, { ...x, ...calerPied(m.etat, x) }]));
+    m.etat = { ...m.etat, exterieurs: m.etat.exterieurs.map((x) => cales.get(x.id) ?? x) };
+    inscrireBati(m, { ...siens, exterieurs: [...cales.values()] });
+    maisonId = siens.maison.id;
+    if (sonNom !== undefined) planterOfferte(m, cleMaison(maisonId), sonNom, sonNom, l.exterieurs.find((x) => x.texte !== undefined));
+  }
+  // Elle a vieilli sans personne : son toit est à refaire, et cela se voit.
+  if (maisonId) vieillirToit(m, maisonId, etat);
+}
 
 // ───────────── Aider ─────────────
 
@@ -632,7 +637,7 @@ export interface VueCompte {
   avant?: CompteFamille['an'];
   cote: number;
 }
-const CAUSES: Readonly<Record<CauseDepart, string>> = { impots: 'l’impôt est trop lourd', faim: 'ils ne mangent pas à leur faim', toit: 'leur maison prend l’eau', malheur: 'ils ne sont pas heureux ici', renvoi: 'tu les as renvoyés', dette: 'ils ne peuvent plus rendre leur dette' };
+const CAUSES: Readonly<Record<CauseDepart, string>> = { impots: 'l’impôt est trop lourd', faim: 'ils ne mangent pas à leur faim', toit: 'leur maison prend l’eau', malheur: 'ils ne sont pas heureux ici', renvoi: 'tu les as renvoyés', dette: 'ils ne peuvent plus rendre leur dette', rachat: 'tu as racheté leur terre' };
 export function lireCompte(m: Monde, f: Famille): VueCompte | null {
   if (!vitIci(f)) return null;
   const communs = lieuxCommunsDe(m.etat);

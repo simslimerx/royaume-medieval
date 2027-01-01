@@ -1,5 +1,6 @@
 import { nombre } from '../../economie';
 import type { Peintre } from '../../catalogue/peintre';
+import { creerCompteurPrix } from './compteurPrix';
 import { AIDE } from '../../simulation/donnees/village';
 import { MA_FAMILLE_BRANCHEE } from './ajouts';
 import { type BoutonCarte, type CarteGens, type CaseCarte, type LigneCarte, type PliCarte, type VueCarte, cases, creerCarteGens, encadre, gestes, jauge, phrase, plis, rangee } from './carteGens';
@@ -54,6 +55,10 @@ export function creerCarteFamille(session: Session, peintre: Peintre): Pick<Cart
 
   function veulentVenir(v: VueFamille): HTMLElement {
     const reste = v.reste === undefined ? 'Ils arrivent' : `Encore ${pluriel(v.reste, 'jour')}`;
+    const o = v.offre;
+    const refuser = { nom: 'Refuser', cle: 'refuser', dit: `Refuser les ${v.nom}`, faire: puis(() => f.refuser()) };
+    if (o && 'raison' in o) return question() ?? encadre('Ils veulent une terre', [`${sansPoint(o.raison)}. ${reste}`], `${v.phrase} ${o.raison}`, [refuser, { nom: 'Peindre', cle: 'choisir-ou', dit: 'Peindre une zone à louer ou à vendre', faire: () => f.choisirOu() }]);
+    if (o) return question() ?? encadre(o.sorte === 'louer' ? 'Ils veulent louer ta terre' : 'Ils veulent acheter ta terre', [`${o.surface} m², ${enPieces(o.prix)}${o.sorte === 'louer' ? ' par an' : ''}. ${reste}`], `${o.phrase} ${v.loyerDit}`, [refuser, { nom: 'Accepter', cle: 'accepter', dit: `Accepter : ${o.phrase}`, faire: puis(() => f.accepter()) }]);
     return question() ?? encadre('Ils veulent s’installer', [reste], `${v.phrase} ${v.loyerDit}`, [
       { nom: 'Refuser', cle: 'refuser', dit: `Refuser les ${v.nom}`, faire: puis(() => f.refuser()) }, { nom: 'Choisir où', cle: 'choisir-ou', dit: `Choisir où vivront les ${v.nom}`, faire: () => f.choisirOu() },
     ]);
@@ -92,7 +97,10 @@ export function creerCarteFamille(session: Session, peintre: Peintre): Pick<Cart
       veulentVenir(v),
       rangee(icone('moi'), v.caractere, v.enfants ? pluriel(v.enfants, 'enfant') : 'Sans enfant', { dit: `Caractère : ${v.caractere}. ${v.caracterePhrase} ${v.enfants ? pluriel(v.enfants, 'enfant') : 'Sans enfant'}.` }),
       v.fondateur ? rangee(iconeRoyaume('gens'), `${elle ? 'Elle' : 'Il'} partira de chez toi`, '', { dit: v.phrase }) : null,
-      cases([caseBourse(v), { image: icone('terrain'), gros: `${v.surface} m²`, petit: 'Voulus', dit: `Ils veulent une terre de ${v.surface} m²` }, { image: icone('commerce'), gros: nombre(v.loyer), petit: 'Loyer/an', ton: 'bon', dit: `Ils paieraient environ ${enPieces(v.loyer)} par an. ${v.loyerDit}` }]),
+      v.offre && 'prix' in v.offre ? cases([caseBourse(v), { image: icone('terrain'), gros: `${v.offre.surface} m²`, petit: v.offre.maison ? 'Ta maison' : 'Ils bâtiront', dit: v.offre.phrase },
+        v.offre.sorte === 'louer' ? { image: icone('commerce'), gros: nombre(v.offre.prix), petit: 'Loyer/an', ton: 'bon', dit: `${enPieces(v.offre.prix)} par an. ${v.loyerDit}` } : { image: icone('commerce'), gros: nombre(v.offre.comptant), petit: 'Tout de suite', ton: 'bon', dit: `${enPieces(v.offre.comptant)} tout de suite${v.offre.comptant < v.offre.prix ? `, et ${enPieces(v.offre.prix - v.offre.comptant)} sur leur récolte, en deux ans` : ''}` }])
+      : cases([caseBourse(v), { image: icone('terrain'), gros: `${v.surface} m²`, petit: 'Voulus', dit: `Ils veulent une terre de ${v.surface} m²` }, { image: icone('commerce'), gros: nombre(v.loyer), petit: 'Loyer/an', ton: 'bon', dit: `Ils paieraient environ ${enPieces(v.loyer)} par an. ${v.loyerDit}` }]),
+      v.offre && 'prix' in v.offre ? gestes([{ nom: 'Voir la terre', cle: 'voir-terre', image: icone('regarder'), dit: 'Voir sur la carte la terre qu’ils demandent', faire: () => f.voirLaZone() }]) : null,
     ];
   }
   function chezEux(v: VueFamille, d: Demandes): (HTMLElement | null)[] {
@@ -129,6 +137,18 @@ export function creerCarteFamille(session: Session, peintre: Peintre): Pick<Cart
     ];
   }
 
+  /** Racheter leur terre : le prix conseillé, ce que l'on offre, et ce qui sort vraiment de la bourse. */
+  const compteur = creerCompteurPrix();
+  function rachat(v: VueFamille, r: NonNullable<VueFamille['rachat']>): HTMLElement {
+    const [offre, cout, tiens] = [f.offre!, f.coutDuRachat()!, Math.floor(pieces(session.partie.etat))];
+    const manque = cout > tiens;
+    compteur.montrer({ nom: 'Ton offre', valeur: offre, min: 1, max: Math.max(r.conseille * 2, 100), regler: (n) => { f.reglerOffre(n); carte.refaire(); } });
+    return encadre('Racheter leur terre', [`Prix conseillé : ${enPieces(r.conseille)}. `, ...(r.du ? [`Ils te doivent ${nombre(r.du)} : tu paies ${nombre(cout)}. `] : []), ...(manque ? [h('b', 'mal', `Tu n’as que ${enPieces(tiens)}`)] : ['S’ils acceptent, ils s’en vont'])],
+      `Racheter la terre des ${v.nom}. Prix conseillé : ${enPieces(r.conseille)}. Moins, ils refuseront.`, [
+        { nom: 'Plus tard', cle: 'rachat/non', dit: 'Plus tard', faire: puis(() => f.basculerOffre()) }, { nom: 'Offrir', cle: 'rachat/oui', dit: `Offrir ${enPieces(offre)}`, inactif: manque, faire: puis(() => f.offrirPourLaTerre()) },
+      ], compteur.element);
+  }
+
   // ───────────── Derrière le « i » ─────────────
 
   const lignesArgent = (v: VueFamille): LigneCarte[] => {
@@ -155,15 +175,18 @@ export function creerCarteFamille(session: Session, peintre: Peintre): Pick<Cart
     const rangees = plis(l, pli, (cle) => { pli = cle; carte.refaire(); });
     if (!c) return [rangees];
     const q = question();
-    if (q) return [rangees, q];
+    // Le rachat prend toute la carte : sur un téléphone couché, il serait caché sous les rangées.
+    if (q) return f.offre !== null ? [q] : [rangees, q];
     const grand = MA_FAMILLE_BRANCHEE ? v.membres.find((x) => peutPlaire(session.partie.etat, x.id)) : undefined;
     const aOffrir = f.bijoux();
     const b = bijoux.choisi(aOffrir);
     const boutons: BoutonCarte[] = [
       ...(grand ? [{ nom: grand.nom, cle: 'rencontrer', image: icone('moi'), dit: `Faire connaissance avec ${grand.nom}`, faire: () => session.maFamille.ouvrir(grand.id) }] : []),
       { nom: 'Offrir', cle: 'offrir', image: iconeRoyaume('coeur'), dit: b ? `Offrir : ${b.nom}` : c.cadeau.refus ? `Offrir : ${c.cadeau.refus}` : `Offrir : ${c.cadeau.quoi}`, inactif: !b && !!c.cadeau.refus, faire: puis(() => { if (b) f.offrirBijou(b); else f.offrir(); }) },
+      ...(v.rachat ? [{ nom: 'Racheter', cle: 'racheter-terre', image: icone('commerce'), dit: v.rachat.attendre ? `Racheter leur terre : ils viennent de refuser, redemande dans ${pluriel(v.rachat.attendre, 'jour')}` : `Racheter la terre des ${v.nom}`, inactif: !!v.rachat.attendre, faire: puis(() => f.basculerOffre()) }] : []),
       ...(c.renvoyable ? [{ nom: 'Renvoyer', cle: 'renvoyer', image: icone('renvoyer'), dit: `Renvoyer les ${v.nom}`, ton: 'mal' as const, faire: puis(() => f.renvoyer()) }] : []),
     ];
+    if (v.rachat && f.offre !== null) return [rachat(v, v.rachat)];
     return [rangees, gestes(boutons), b ? phrase(`Offrir : ${b.nom}.`) : phrase(c.cadeau.refus ?? `Offrir : ${c.cadeau.quoi}, à leur goût.`, c.cadeau.refus ? 'mal' : ''), ...bijoux.dessiner(aOffrir, (x) => `Leur bonheur : +${x.bonheur}.`)];
   }
 
@@ -200,7 +223,7 @@ export function creerCarteFamille(session: Session, peintre: Peintre): Pick<Cart
     const d: Demandes = { bras: marche?.bras?.etape === 'demande' && marche.bras.famille === v.id ? marche.bras : null, emprunt: marche?.emprunt?.famille === v.id ? marche.emprunt.somme : 0 };
     const chef = gens(etat).find((g) => g.famille === v.id) ?? gens(etat).find((g) => v.fondateur && g.nom === v.fondateur);
     return {
-      cle: JSON.stringify([v.id, v.nom, v.etape, v.phrase, v.ames, v.reste, Math.round(v.bourse), v.chantier, v.terre, v.loyer, v.loyerDit, f.lireQuestion(), d, d.emprunt && Math.floor(pieces(etat)), c?.demande && Math.floor(joursDeNourriture(etat)), c && [Math.round(c.bonheur), c.cause, c.vivres, c.toitFuit, c.demande, c.du, c.don, c.cadeau, c.renvoyable, c.part, c.argent.dette], ouvert, ouvert && c && f.bijoux().map((x) => [x.ressource, x.libres]), ouvert && [pli, v.membres, c?.causes, c?.argent, c?.dernier], session.toits.has(v.maisonId ?? ''), nommable, f.noms, noms.ligne(v.id)?.textContent]),
+      cle: JSON.stringify([v.id, v.nom, v.etape, v.phrase, v.ames, v.reste, Math.round(v.bourse), v.chantier, v.terre, v.loyer, v.loyerDit, v.offre, v.rachat, f.offre, f.offre !== null && Math.floor(pieces(etat)), f.lireQuestion(), d, d.emprunt && Math.floor(pieces(etat)), c?.demande && Math.floor(joursDeNourriture(etat)), c && [Math.round(c.bonheur), c.cause, c.vivres, c.toitFuit, c.demande, c.du, c.don, c.cadeau, c.renvoyable, c.part, c.argent.dette], ouvert, ouvert && c && f.bijoux().map((x) => [x.ressource, x.libres]), ouvert && [pli, v.membres, c?.causes, c?.argent, c?.dernier], session.toits.has(v.maisonId ?? ''), nommable, f.noms, noms.ligne(v.id)?.textContent]),
       nommer: nommable ? { dit: `Les ${v.nom}. Changer leur nom, ou celui de leur maison`, ouvert: f.noms, faire: puis(() => f.basculerNoms()) } : undefined,
       nom: `Les ${v.nom}`, sous: `${majuscule(v.metier)}, ${pluriel(v.ames, 'âme')}`, dit: `${v.phrase} ${v.loyerDit}`, details: ouvert,
       portrait: { cle: `${v.id}/${chef?.id ?? ''}`, dessiner: () => (chef ? portrait(peintre, `famille/${v.id}`, v.nom, chef.personne) : icone('moi')) },

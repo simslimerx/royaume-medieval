@@ -35,7 +35,9 @@ export function leverImpots(gains: Gains, taux: Taux): Versement {
   const revenu = Math.max(0, gains.revenu);
   let reste = revenu;
   const lignes = IMPOTS_FAMILLE.flatMap((impot) => {
-    const t = tauxLu(taux[impot]);
+    // Sans l'arrondir : un loyer convenu à l'année fait une part qui ne tombe pas juste.
+    const voulu = taux[impot];
+    const t = typeof voulu === 'number' && Number.isFinite(voulu) ? Math.min(100, Math.max(0, voulu)) : 0;
     if (!t) return [];
     const base = impot === 'banalites' || impot === 'marche' ? Math.min(reste, Math.max(0, gains[impot] ?? 0)) : reste;
     const pris = (base * t) / 100;

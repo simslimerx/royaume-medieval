@@ -87,7 +87,10 @@ export const enGrace = (s: EtatFamilles | undefined, pas: number): boolean => (s
 /** Les impôts qu'elle doit vraiment : ceux de ce rang ; chez elle, plus de loyer ; prévenue depuis peu, rien encore. */
 export function tauxPour(f: Pick<Famille, 'terre' | 'compte'>, voulus: Taux, rang: number, pas: number, grace: boolean): Taux {
   if (f.compte?.libre !== undefined && pas < f.compte.libre) return {};
-  const t = tauxLeves(voulus, rang, grace);
+  // Un loyer convenu à l'année se porte comme une part de ce qu'elle gagne : six jours à la fois, et jamais plus qu'elle n'a.
+  const convenu = f.terre?.loyer;
+  const leves = tauxLeves(convenu ? { ...voulus, loyer: 1 } : convenu === undefined ? voulus : { ...voulus, loyer: 0 }, rang, grace);
+  const t = convenu && leves.loyer ? { ...leves, loyer: Math.min(100, (100 * convenu) / Math.max(1, produitDe(f as Famille))) } : leves;
   if (f.terre?.facon !== 'vendue' && !f.terre?.vendue) return t;
   const { loyer: _loyer, ...autres } = t;
   return autres;

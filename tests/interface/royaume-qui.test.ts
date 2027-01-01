@@ -113,10 +113,10 @@ describe('la page Voisins', () => {
     expect(part()).toMatchObject({ cause: 'renvoi' });
     expect([p.cle('rangee/a-faire'), p.cle(`renvoyer-famille/${id}`)]).toEqual([undefined, undefined]);
   });
-  it('une demande : Placer mène à la carte, Refuser répond ; sans babillard, on dit pourquoi', () => {
+  it('une demande : Peindre mène à la carte, Refuser répond ; sans babillard, on dit pourquoi', () => {
     const p = ouvrir(quandIlsAttendent(seul), 'Familles');
     const { id } = familles(p.etat())[0]!;
-    expect(p.texte()).toMatch(/Veut venir Les \S+, \S+ .*, \d+ âmes, encore \d jours? Placer Refuser Voir Sur tes terres : 0 sur 1 Personne encore/);
+    expect(p.texte()).toMatch(/Veut venir Les \S+, \S+ .*, \d+ âmes, encore \d jours? Peindre Peins une zone à louer ou à vendre : ils la regarderont\. Refuser Voir Sur tes terres : 0 sur 1 Personne encore/);
     p.toucher('rangee/faire-venir');
     expect(p.texte()).toContain('Pas encore possible Une famille est déjà là');
     p.toucher(`placer/${id}`);
