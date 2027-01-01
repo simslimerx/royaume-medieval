@@ -465,6 +465,17 @@ describe('A5, les lieux communs', () => {
     throw new Error('Pas de place pour le four.');
   };
   const place = (): { x: number; y: number; l: number; h: number } => ({ x: domaine().puits.x - 2, y: domaine().puits.y - 5, l: 20, h: 9 });
+  it('zone peinte : le puits et le four servent à tous tant qu’ils y sont ; effacée, à personne', () => {
+    const f = avecFour(unVillage());
+    const e = f.simulation!.terres ? f : ok(S.activerTerres(f)).etat;
+    const quoi = (x: EtatJeu): string[] => S.lireCommuns(x)!.lieux.map((l) => l.quoi).sort();
+    expect(quoi(e)).toEqual(['four', 'puits']);
+    const id = e.simulation!.terres!.liste.find((t) => t.sorte === 'commune')!.id;
+    expect(quoi(ok(S.effacerTerre(e, id)).etat)).toEqual([]);
+    const { x, y } = domaine().puits;
+    const autour = Array.from({ length: 9 }, (_, k) => ({ x: Math.floor(x) - 1 + (k % 3), y: Math.floor(y) - 1 + Math.floor(k / 3) }));
+    expect(quoi(ok(S.peindreTerre(e, { id, sorte: 'commune', cases: autour })).etat)).toEqual(['puits']);
+  });
   it('trace une zone : le puits et ce qui s’y partage servent à tous ; trop petite, trop grande ou sur une famille, c’est refusé', () => {
     // Le rectangle d'avant : une partie sans zones peintes (`terres.test.ts` pour les autres).
     const f = avecFour(unVillage());

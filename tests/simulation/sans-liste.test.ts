@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { avecSim } from '../../src/jeu/banc/ferme';
 import { unAtelier } from '../../src/jeu/banc/ateliers';
@@ -41,4 +41,41 @@ it('un tisserand ne tisse que si on le lui a confié, ou s’il produit tout seu
   expect(tisse(e)).toBe(0);
   expect(tisse(ok(S.donnerConsignes(e, lui.id, [{ travaux: ['ouvrager'] }])).etat)).toBeGreaterThan(0);
   expect(tisse(ok(S.reglerFabrication(e, lui.id, true)).etat)).toBeGreaterThan(0);
+});
+
+describe('scier : ce que dit sa liste, et l’outil qui manque', () => {
+  const pays = (bois: number, outils: 'hache' | 'aucun'): EtatJeu => {
+    const D = domaine();
+    const c = { x: D.o.x + 16, y: D.o.y + 13 };
+    let e = sansSouci(vider({ ...D.e, horloge: { ...D.e.horloge, jour: 60, heure: 7, vitesse: 1 } }));
+    e = engagerA(engagerA(e, 'paysan', c, 0), 'cuisinier', { x: c.x + 1, y: c.y }, 1);
+    e = avecSim(e, { personnes: e.simulation!.personnes.map((q) => (q.contrat ? { ...q, contrat: { ...q.contrat, abrite: 1e9 } } : q)) });
+    e = epandre(ok(S.activerOutils(e)).etat, 'bois', bois, { x: c.x, y: c.y + 2 });
+    e = avecSim(e, { outils: { ...e.simulation!.outils!, liste: outils === 'aucun' ? [] : [{ id: 'hache-1', outil: 'hache', qualite: 'bois', usure: 0, reparations: 0 }] } });
+    return ok(S.reglerEntrepot(e, `maison/${D.halle}`, 'planches', 60)).etat;
+  };
+  it('le bois qui reste est gardé, et un autre en coupe : il attend, en jaune, sans alerte', () => {
+    for (const bois of [4, 11]) {
+      let e = pays(bois, 'hache');
+      const a = M.blocsVisibles(e, { x0: 0, y0: 0, x1: 200, y1: 200 }).flatMap(({ bx, by }) => M.sauvagesDuBloc(e, bx, by)).find((s) => s.sorte === 'arbre')!;
+      e = ok(S.donnerConsignes(ok(S.donnerConsignes(e, 'ouvrier-0', [{ travaux: ['abattre'], zone: { x: a.x, y: a.y, rayon: 10 } }])).etat, 'ouvrier-1', [{ travaux: ['scier'] }])).etat;
+      expect(S.sesTravaux(e, 'ouvrier-1')[0]).toEqual({ couleur: 'jaune', phrase: 'Attend du bois : Colin en coupe' });
+      expect(S.alertes(e).filter((x) => x.id === 'liste:ouvrier-1')).toEqual([]);
+    }
+  });
+  it('pas une hache au registre : celui qui a « scier » s’en taille une, et scie', () => {
+    let e = ok(S.donnerConsignes(pays(30, 'aucun'), 'ouvrier-1', [{ travaux: ['scier'] }])).etat;
+    e = S.avancer(e, 48);
+    expect(e.simulation!.bilan.fabrique.planches ?? 0).toBeGreaterThan(0);
+    expect(e.simulation!.outils!.liste.some((o) => o.outil === 'hache' && o.a === 'ouvrier-1')).toBe(true);
+  });
+  it('un arbre choisi, et personne qui coupe : le jeu dit quoi faire', () => {
+    let e = pays(30, 'hache');
+    const a = M.blocsVisibles(e, { x0: 0, y0: 0, x1: 200, y1: 200 }).flatMap(({ bx, by }) => M.sauvagesDuBloc(e, bx, by)).find((s) => s.sorte === 'arbre' && M.constructible(M.carteDe(e)!, Math.floor(s.x), Math.floor(s.y)))!;
+    e = rallier(e, a);
+    e = ok(S.designer(e, { genre: 'abattre', sauvageId: a.id })).etat;
+    expect(S.alertes(e).find((x) => x.id === 'abattre')?.phrase).toBe('Un arbre attend d’être coupé, et personne n’a « Couper du bois » dans ses travaux : ajoute-le dans Gens.');
+    e = ok(S.donnerConsignes(e, 'ouvrier-0', [{ travaux: ['abattre'] }])).etat;
+    expect(S.alertes(e).some((x) => x.id === 'abattre')).toBe(false);
+  });
 });

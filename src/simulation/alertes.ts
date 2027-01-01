@@ -361,7 +361,12 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   if (vit) res.push(...alertesDesListes(m, dites), ...alertesDesAbsents(m), ...alertesDesTerres(m));
   const { tasDegage } = m.sim;
   if (tasDegage && m.sim.pas - tasDegage.pas < MINUTES_JOUR / 2) dit('tas_degage', 'info', 'Un tas s’était trouvé pris sous un mur : le voilà remis à côté, à portée de main.', { ou: { x: tasDegage.x, y: tasDegage.y } });
-  if (m.sim.travailSeul !== false && !aDuTravail(m) && !m.sim.personnes.some((p) => p.activite.halte || p.activite.genre === 'se_deplacer')) dit('oisif', 'info', 'Il n’y a rien à faire : tiens le doigt sur un arbre à couper, trace un champ à semer, ou fauche des herbes hautes.');
+  // Un arbre choisi, son personnage au repos, et personne qui coupe : sans liste, ses gens n'abattent pas.
+  const aAbattre = m.sim.taches.filter((t) => t.genre === 'abattre' && t.pour === undefined).length;
+  const [moi, eux] = [m.sim.personnes.find((p) => p.id === ID_JOUEUR), m.sim.personnes.filter((p) => p.statut === 'solde')];
+  const nulNeCoupe = vit && aAbattre > 0 && eux.length > 0 && !(moi?.autonome && m.sim.travailSeul !== false) && !eux.some((p) => p.consignes.some((c) => c.travaux.includes('abattre')));
+  if (nulNeCoupe) dit('abattre', 'attention', `${aAbattre > 1 ? `${aAbattre} arbres attendent` : 'Un arbre attend'} d’être coupé${aAbattre > 1 ? 's' : ''}, et personne n’a « Couper du bois » dans ses travaux : ajoute-le dans Gens.`);
+  if (!nulNeCoupe && m.sim.travailSeul !== false && !aDuTravail(m) && !m.sim.personnes.some((p) => p.activite.halte || p.activite.genre === 'se_deplacer')) dit('oisif', 'info', 'Il n’y a rien à faire : tiens le doigt sur un arbre à couper, trace un champ à semer, ou fauche des herbes hautes.');
 
   const rang = { grave: 0, attention: 1, info: 2 };
   if (m.sim.prets) res.push(...alertesPrets(m));

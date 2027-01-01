@@ -21,6 +21,7 @@ import { type Pose, ateliersPoses, attendue, malPlace, ouTrouver, pasEncore, rec
 import type { Fournee } from './fours-etat';
 import { type Monde, cachetDe, changer, entrees, froideur, memoire, nouvelId, quantite, version, vue } from './monde';
 import { nomDuRangement } from './rangement';
+import { quantiteEnClair } from '../economie';
 import { plusUnOutil } from './outils';
 import { allerVers, partitif } from './ramassage';
 import { conteneursDe, estNourriture, horsDesFeux, stockDe, stocksAvec } from './stocks';
@@ -244,7 +245,7 @@ function calculer(m: Monde): Plan {
     const gardee = seFabrique(x) ? 0 : gardeEnTout(m, x);
     if (gardee && dispo(b, x) + gardee >= q - PETIT) return bloque(resteGarde(x));
     if ((b.retenu.get(x) ?? 0) > PETIT) return bloque(`${majuscule(AVEC_ARTICLE[x])} sert d’abord à autre chose : il n’en reste pas assez pour ${AVEC_ARTICLE[pour]}.`.replace(/^(Les .+?) sert /, '$1 servent '));
-    return bloque(`Pour ${AVEC_ARTICLE[pour]}, il faut ${dire(q)} ${de(x)}, et il n’en reste que ${n} : le reste est gardé${x === 'bois' && froideur(m) >= FROIDEUR_FEU ? ' pour ton feu' : x === 'bois' ? `, ${BUCHES_GARDEES} bûches au moins pour le feu et les chantiers` : ' ou promis ailleurs'}.`);
+    return bloque(`Pour ${AVEC_ARTICLE[pour]}, il faut ${quantiteEnClair(x, q)}, et il n’en reste que ${n} : le reste est gardé${x === 'bois' && froideur(m) >= FROIDEUR_FEU ? ' pour ton feu' : x === 'bois' ? `, ${BUCHES_GARDEES} bûches au moins pour le feu et les chantiers` : ' ou promis ailleurs'}.`);
   };
   /** Un tour de plus que nécessaire laisse un surplus : a-t-il sa place ? */
   const place = (b: Brouillon, r: IdRessource, q: number): boolean => {
@@ -284,7 +285,9 @@ function calculer(m: Monde): Plan {
     if ('raison' in atelier) return non(atelier.note, atelier.raison);
     if (m.sim.importances[v.genre] === 0) return non(2, `« ${TRAVAUX[v.genre].nom} » est arrêté : remonte son importance.`);
     if (!mains(m, v).length) return non(3, sansPersonne(m, v));
-    const outil = m.sim.outils ? plusUnOutil(m, v.genre) : TRAVAUX[v.genre].outil && !nombreOutils(m) ? 'Il faut un outil, et tu n’en as plus.' : null;
+    // Ses gens se taillent eux-mêmes l'outil de bois qui leur manque (`outils-a-soi.ts`) : plus un au registre ne les arrête pas.
+    const seLeTaille = !!m.sim.outils && m.sim.importances.fabriquer_outil !== 0 && mains(m, v).some((p) => p.statut === 'solde');
+    const outil = seLeTaille ? null : m.sim.outils ? plusUnOutil(m, v.genre) : TRAVAUX[v.genre].outil && !nombreOutils(m) ? 'Il faut un outil, et tu n’en as plus.' : null;
     if (outil) return non(3, outil);
     const ou = atelier.libres[0] ?? atelier.tous[0];
     const chaine = (x: Monde): string => chaineDe(x, v, ou);

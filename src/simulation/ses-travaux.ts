@@ -15,7 +15,7 @@ import { METIERS } from '../donnees/metiers';
 import { METIER_VOULU } from './donnees/embauche';
 import { saitLeMetier, travauxIci } from './zone-de-travail';
 import { refusDePecher } from './peche';
-import { assezDeBois, ceQuiArrete, planchesQuiManquent, nulNeSEnCharge } from './production';
+import { assezDeBois, ceQuiArrete, dispoDe, planchesQuiManquent, nulNeSEnCharge } from './production';
 import { type Fait, type Pastille, couleurs } from './sommaire';
 import { type Travail, raisonBlocage, repondA, tousLesTravaux, travailDe } from './travaux';
 
@@ -40,10 +40,12 @@ function faitDe(m: Monde, p: Personne, c: Consigne, tous: readonly Travail[]): F
   if (c.travaux.includes('scier')) {
     if (planchesQuiManquent(m) < 1) return repos('Il y a assez de planches');
     // Du bois, il y en a : ce qui l'arrête est ailleurs (plus de place, ou un bois que l'on garde).
-    const arret = horsDesFeux(m, 'bois') >= SCIAGE.bois ? ceQuiArrete(m, p, ['scier']) : null;
-    if (arret) return { phrase: arret.phrase.replace(/\.$/, ''), possible: false, viendra: arret.etat === 'attente' };
     const qui = unAutre(m, p, ['abattre']);
-    return qui || p.consignes.some((x) => x.travaux.includes('abattre'))
+    const coupe = !!qui || p.consignes.some((x) => x.travaux.includes('abattre'));
+    // Ce bois-là est gardé, et quelqu'un en coupe : il attend, c'est tout.
+    const arret = horsDesFeux(m, 'bois') >= SCIAGE.bois && !(coupe && dispoDe(m)('bois') < SCIAGE.bois) ? ceQuiArrete(m, p, ['scier']) : null;
+    if (arret) return { phrase: arret.phrase.replace(/\.$/, ''), possible: false, viendra: arret.etat === 'attente' };
+    return coupe
       ? { phrase: qui ? `Attend du bois : ${qui.nom} en coupe` : 'Attend du bois : il en coupera', possible: false, viendra: true }
       : { phrase: 'Plus de bois à scier, et personne n’en coupe', possible: false };
   }
