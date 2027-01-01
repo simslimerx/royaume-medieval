@@ -11,7 +11,7 @@ import { hacher } from '../rendu/alea';
 import type { Vec } from '../rendu/contrat';
 import { deService, enPanne, lieuxCommuns, revenuEnPanne } from './communs';
 import { PARTAGES } from './donnees/communs';
-import { CHARGEMENT, IMPOTS, JOURS_VERSEMENT } from './donnees/impots';
+import { CHARGEMENT, IMPOTS, JOURS_VERSEMENT, POIDS } from './donnees/impots';
 import { REPOS_TOUS_LES } from './donnees/familles';
 import { AIDE, type AnneeRecolte, BONHEUR, COMPTE_FAMILLE, CREDIT, DOUBLE, LOYER_EN, PATIENCES, PORTEE_COMMUN, RECOLTES, TOIT } from './donnees/village';
 import { ARTISANS, CLIENTS, GARDE_PIECES } from './donnees/marche';
@@ -84,13 +84,18 @@ const TAUX_DEPART: Taux = { loyer: IMPOTS.loyer.depart };
 export const tauxVoulus = (s: EtatFamilles | undefined): Taux => s?.village?.taux ?? TAUX_DEPART;
 /** Est-ce qu'on lui fait grâce en ce moment ? */
 export const enGrace = (s: EtatFamilles | undefined, pas: number): boolean => (s?.village?.grace ?? -Infinity) > pas;
+/** Un loyer convenu, en part de ce qu'elle gagne. Un artisan qui a perdu ses clients n'en porte jamais plus que `PART_AU_PLUS` : il lui faut encore de quoi manger. */
+const PART_AU_PLUS = 42;
+const partDuLoyer = (f: Famille): number => Math.min(PART_AU_PLUS, (100 * (f.terre?.loyer ?? 0)) / Math.max(1, produitDe(f)));
+/** Ce qui pèse sur son humeur : un loyer qu'elle a accepté ne la fâche jamais au-delà de ce qui est supportable. */
+export const poidsRessenti = (f: Famille, poids: number): number => (f.terre?.loyer && f.terre.facon !== 'vendue' && !f.terre.vendue ? Math.max(0, poids - Math.max(0, partDuLoyer(f) - POIDS.supportable)) : poids);
 /** Les impôts qu'elle doit vraiment : ceux de ce rang ; chez elle, plus de loyer ; prévenue depuis peu, rien encore. */
 export function tauxPour(f: Pick<Famille, 'terre' | 'compte'>, voulus: Taux, rang: number, pas: number, grace: boolean): Taux {
   if (f.compte?.libre !== undefined && pas < f.compte.libre) return {};
   // Un loyer convenu à l'année se porte comme une part de ce qu'elle gagne : six jours à la fois, et jamais plus qu'elle n'a.
   const convenu = f.terre?.loyer;
   const leves = tauxLeves(convenu ? { ...voulus, loyer: 1 } : convenu === undefined ? voulus : { ...voulus, loyer: 0 }, rang, grace);
-  const t = convenu && leves.loyer ? { ...leves, loyer: Math.min(100, (100 * convenu) / Math.max(1, produitDe(f as Famille))) } : leves;
+  const t = convenu && leves.loyer ? { ...leves, loyer: partDuLoyer(f as Famille) } : leves;
   if (f.terre?.facon !== 'vendue' && !f.terre?.vendue) return t;
   const { loyer: _loyer, ...autres } = t;
   return autres;

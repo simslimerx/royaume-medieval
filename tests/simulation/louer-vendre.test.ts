@@ -8,6 +8,8 @@ import { avecSim } from '../../src/jeu/banc/ferme';
 import { ouvrir } from '../../src/simulation/monde';
 import { prixLaissee, reprendre } from '../../src/simulation/village';
 import { brancher } from './joueur';
+import { verifierLeVillage } from './comptes';
+import { chanceDeLoyer, chanceDeVente, loyerAuPlus } from '../../src/simulation/acceptation';
 
 /** LOUER ET VENDRE une terre peinte (étape 6 des zones). */
 const ok = <T extends { ok: boolean }>(r: T): Extract<T, { ok: true }> => { expect((r as { raison?: string }).raison ?? '').toBe(''); return r as Extract<T, { ok: true }>; };
@@ -74,9 +76,11 @@ describe('une famille prend une zone peinte', () => {
     expect(famille(e).terre).toMatchObject({ facon: 'vendue', prix: auPlus });
     expect(e.simulation!.pieces - e1.simulation!.pieces).toBe(famille(e1).bourse - famille(e).bourse);
     expect(zone(e, 'vendre').famille).toBe(famille(e).id);
-    expect(offre(riche(peindre(attente, 'vendre', pre(12, 10), auPlus + 1)))).toEqual({ raison: 'Le prix est trop haut.' });
-    expect(offre(riche(peindre(attente, 'vendre', pre(12, 10), auPlus), 10))).toEqual({ raison: expect.stringMatching(/le tiers du prix/) });
-    expect(offre(peindre(attente, 'louer', pre(12, 10), 900))).toEqual({ raison: 'Le loyer est trop haut pour eux.' });
+    const cher = riche(peindre(attente, 'vendre', pre(12, 10), auPlus * 3), 9000);
+    expect(offre(cher)).toMatchObject({ chance: 0, non: 'Le prix est trop haut.' });
+    expect(non(S.accepterFamille(cher, famille(cher).id))).toBe('Le prix est trop haut.');
+    expect(offre(riche(peindre(attente, 'vendre', pre(12, 10), auPlus), 10))).toMatchObject({ chance: 0, non: expect.stringMatching(/le tiers du prix/) });
+    expect(offre(peindre(attente, 'louer', pre(12, 10), 900))).toMatchObject({ chance: 0, non: 'Le loyer est trop haut pour eux.' });
   });
   it('ma maison est dans la zone : ils y vivent, sans rien bâtir', () => {
     const e = ok(S.accepterFamille(peindre(attente, 'louer', autourDeLaVide, 100), famille(attente).id)).etat;
@@ -104,7 +108,6 @@ describe('une famille prend une zone peinte', () => {
     const r = ok(S.peindreTerre(q, { sorte: 'louer', cases: pre(20, 12) })).etat;
     expect(M.surfaceTerrain).toBeDefined();
     expect(zone(r).masque.lignes[d.pre.y]).toEqual([d.pre.x + 14, d.pre.x + 20]);
-    expect(S.lireFamilles(q)!.familles[0]!.rachat).toBeUndefined();
   });
 });
 
@@ -149,27 +152,55 @@ describe('racheter une terre vendue', () => {
   it('vendue : rien à y changer', () => {
     expect(S.empieteChezEux(batie, batir({ x: d.pre.x + 11, y: d.pre.y + 9 })(batie))).toMatch(/C’est la terre|aux/);
   });
-  it('moins que le prix conseillé : ils refusent, et s’en souviennent douze jours', () => {
+  it('moins que ce qu’ils ont payé : ils refusent toujours, et s’en souviennent douze jours', () => {
     const v = rachat(batie);
-    const e = ok(S.racheterTerre(batie, famille(batie).id, v.conseille - 1)).etat;
+    expect([v.plancher - 1, v.plancher, v.conseille].map((n) => S.chanceDeRachat(n, v)).map((x, k, l) => x >= (l[k - 1] ?? 0))).toEqual([true, true, true]);
+    const e = ok(S.racheterTerre(batie, famille(batie).id, v.plancher - 1)).etat;
     expect(e.simulation!.pieces).toBe(batie.simulation!.pieces);
+    expect(famille(e).terre!.facon).toBe('vendue');
     expect(rachat(e).attendre).toBe(12);
-    expect(non(S.racheterTerre(e, famille(e).id, 9999999))).toMatch(/Il te manque|redemande/);
-    expect(non(S.racheterTerre(e, famille(e).id, v.conseille))).toMatch(/redemande dans 12 jours/);
+    expect(non(S.racheterTerre(avecSim(e, { pieces: 99999 }), famille(e).id, 20000))).toMatch(/redemande dans 12 jours/);
   });
-  it('au prix conseillé : la terre et leur maison sont à moi, ils s’en vont, et ce qu’ils devaient est retiré', () => {
+  it('ils acceptent : la terre et leur maison sont à moi, ils restent et me louent, et ce qu’ils devaient est retiré', () => {
     const v = rachat(batie);
-    const r = ok(S.racheterTerre(batie, famille(batie).id, v.conseille));
-    const e = r.etat;
-    expect(batie.simulation!.pieces - e.simulation!.pieces).toBe(Math.max(0, v.conseille - v.du));
+    const e = ok(S.racheterTerre(batie, famille(batie).id, v.conseille * 2)).etat;
+    const paye = v.conseille * 2 - v.du;
+    expect(batie.simulation!.pieces - e.simulation!.pieces).toBe(paye);
+    expect(famille(e).bourse - famille(batie).bourse).toBe(paye);
     expect(e.maisons.length).toBe(batie.maisons.length + 1);
-    expect(famille(e)).toMatchObject({ etape: 'repart' });
-    expect(famille(e).terre).toBeUndefined();
+    const maisonId = e.maisons.at(-1)!.id;
+    expect(famille(e)).toMatchObject({ etape: 'installee', terre: { facon: 'maison', maisonId, loyer: v.loyer } });
+    expect([famille(e).maison, famille(e).terre!.vendue, famille(e).terre!.du, famille(e).terre!.convenu]).toEqual([undefined, undefined, undefined, undefined]);
     expect(e.simulation!.familles!.laissees ?? []).toEqual([]);
-    expect(zone(e, 'vendre').famille).toBeUndefined();
-    expect(e.simulation!.familles!.village!.reputation).toBe(batie.simulation!.familles!.village!.reputation);
-    expect(S.empieteChezEux(e, batir({ x: d.pre.x + 11, y: d.pre.y + 9 })(e))).toBeNull();
-    S.avancer(e, 30);
+    expect(zone(e)).toMatchObject({ sorte: 'louer', famille: famille(e).id, prix: v.loyer });
+    expect(zone(e).leurMaison).toBeUndefined();
+    expect(S.lesZones(e)!.some((z) => z.sorte === 'vendre')).toBe(false);
+    expect(S.lireFamilles(e)!.familles[0]!.rachat).toBeUndefined();
+    // Je change les murs, pas leurs affaires ; et la vie continue, comptes justes.
+    expect(S.empieteChezEux(e, batir({ x: d.pre.x + 11, y: d.pre.y + 9 })(e))).toMatch(/affaires/);
+    verifierLeVillage(batie, e, 'rachat', 'racheter');
+    let q = e;
+    for (let k = 0; k < 20; k++) { const avant = q; q = S.avancer(q, 24); verifierLeVillage(avant, q, `jour ${k}`, null); }
+    expect(famille(q).etape).toBe('installee');
+    expect(famille(q).compte!.part).toBeUndefined();
+    const lu = M.deserialiser(M.serialiser(q));
+    expect(lu.ok && familles(lu.etat)[0]!.terre).toEqual(famille(q).terre);
+    // Libre, la maison se loue à une autre.
+    const parti = S.avancer(jusqua(regler(q, { part: { pas: q.simulation!.pas, cause: 'renvoi' } }), (x) => !familles(x).some((y) => y.terre), 48), 1);
+    expect(parti.simulation!.familles!.laissees ?? []).toEqual([]);
+    expect(zone(parti).famille).toBeUndefined();
+  });
+  it('vendues avant les zones, à la main : la parcelle, et ma maison, se rachètent aussi', () => {
+    for (const poser of [(e: EtatJeu) => S.installerFamille(e, famille(e).id, 'vendue', { x: d.pre.x, y: d.pre.y, l: 14, h: 12 }), (e: EtatJeu) => S.logerFamille(e, famille(e).id, d.vide, true)]) {
+      const e = avecSim(installee(ok(poser(riche(attente, 2000))).etat), { pieces: 99999 });
+      const v = rachat(e);
+      expect(v.conseille).toBeGreaterThanOrEqual(v.plancher);
+      const q = ok(S.racheterTerre(e, famille(e).id, v.conseille * 2)).etat;
+      expect(famille(q).terre).toMatchObject({ facon: 'maison', loyer: v.loyer });
+      expect(zone(q)).toMatchObject({ famille: famille(q).id });
+      verifierLeVillage(e, q, 'rachat', 'racheter');
+      S.avancer(q, 30);
+    }
   });
   it('vendue au plus cher puis rachetée aussitôt, comptant ou à crédit : pas une pièce de gagnée', () => {
     const { auPlus } = S.conseilPrix(attente, 'vendre', zone(peindre(attente, 'vendre', autourDeLaVide), 'vendre').masque);
@@ -178,7 +209,11 @@ describe('racheter une terre vendue', () => {
       const pris = ok(S.accepterFamille(avant, famille(avant).id)).etat;
       const recu = pris.simulation!.pieces - avant.simulation!.pieces;
       const e = avecSim(installee(pris), { pieces: 99999 });
+      // Assez haut pour qu'ils disent oui, et jamais au-dessous de ce qu'ils ont payé.
+      expect(rachat(e).plancher).toBeGreaterThanOrEqual(auPlus);
       const q = ok(S.racheterTerre(e, famille(e).id, rachat(e).conseille)).etat;
+      expect(famille(q).terre!.facon).toBe('maison');
+      expect(famille(q).terre!.vendue).toBeUndefined();
       expect(recu + (famille(pris).terre!.du ?? 0)).toBe(auPlus);
       expect(99999 - q.simulation!.pieces + Math.ceil(famille(e).terre!.du ?? 0)).toBeGreaterThanOrEqual(auPlus);
     }
@@ -222,5 +257,81 @@ describe('racheter une terre vendue', () => {
     const q = ok(S.racheterTerre(avecSim(e, { pieces: 99999 }), famille(e).id, rachat(e).conseille)).etat;
     expect(q.maisons.length).toBe(e.maisons.length);
     expect(S.allerA(q, { x: d.o.x + 29, y: d.o.y + 4 }).ok).toBe(true);
+  });
+});
+
+describe('la jauge d’acceptation', () => {
+  const modeste = { gains: 900, aisance: 1 };
+  const aisee = { gains: 1310, aisance: 3 };
+  it('les repères : presque toujours au prix conseillé, une fois sur dix à la limite, jamais au-delà ; les plus aisés supportent plus', () => {
+    expect([90, 225, 260].map((n) => Math.round(100 * chanceDeLoyer(n, modeste)))).toEqual([95, 10, 0]);
+    expect(chanceDeLoyer(225, aisee)).toBeGreaterThan(0.8);
+    expect([1000, 1300, 1400].map((n) => Math.round(100 * chanceDeVente(n, 1000, 1)))).toEqual([90, 10, 0]);
+    expect(chanceDeVente(1300, 1000, 3)).toBeGreaterThan(0.3);
+    for (const x of [modeste, aisee]) for (let n = 1; n < 600; n++) expect(chanceDeLoyer(n + 1, x)).toBeLessThanOrEqual(chanceDeLoyer(n, x));
+  });
+  /** Ce que répond cette famille à chaque loyer. */
+  const repond = (e: EtatJeu, prix: number): boolean | null => { const r = S.accepterFamille(e, famille(e).id, { prix }); return r.ok ? !!famille(r.etat).terre : null; };
+  it('le sort est écrit d’avance : un seul seuil, le même après rechargement ; refusé, ils reprennent la route et la zone reste libre', () => {
+    const e = peindre(attente, 'louer', pre(12, 10));
+    const o = offre(e) as S.OffreDeZone;
+    const reponses = Array.from({ length: Math.floor((o.max - 1) / 10) }, (_, i) => repond(e, 1 + i * 10));
+    const n = reponses.indexOf(false);
+    expect(n).toBeGreaterThan(0);
+    expect(reponses.slice(n).every((x) => x !== true)).toBe(true);
+    const lu = M.deserialiser(M.serialiser(e));
+    expect(lu.ok && repond(lu.etat, 1 + n * 10)).toBe(false);
+    const parti = ok(S.accepterFamille(e, famille(e).id, { prix: 1 + n * 10 }));
+    expect(parti.avis).toMatch(/reprennent la route : ce loyer est trop haut/);
+    expect(famille(parti.etat).etape).toBe('repart');
+    expect(zone(parti.etat).famille).toBeUndefined();
+    expect(non(S.accepterFamille(e, famille(e).id, { prix: 0 }))).toMatch(/Choisis un prix/);
+  });
+  it('une autre zone, à un autre prix : c’est elle qu’ils prennent', () => {
+    const e = peindre(peindre(attente, 'louer', pre(12, 10), 90), 'louer', autourDeLaVide, 90);
+    const o = offre(e) as S.OffreDeZone;
+    expect(o.zones).toHaveLength(2);
+    const autre = S.offreProposee(e, famille(e).id, { zoneId: o.zones[1]!, prix: 60 })!;
+    expect(autre).toMatchObject({ zoneId: o.zones[1], prix: 60 });
+    expect(autre.chance).toBeGreaterThan(o.chance);
+    const q = ok(S.accepterFamille(e, famille(e).id, { zoneId: o.zones[1]!, prix: 5 })).etat;
+    expect(S.lesZones(q)!.find((z) => z.famille === famille(q).id)).toMatchObject({ id: o.zones[1], prix: 5 });
+    expect(non(S.accepterFamille(e, famille(e).id, { zoneId: 'terre-x' }))).toMatch(/plus libre/);
+  });
+  it('changer le loyer : baisser passe toujours, monter une fois par saison ; refusé, ils s’en vont et le pays en parle', () => {
+    const louee = installee(ok(S.accepterFamille(peindre(attente, 'louer', autourDeLaVide, 60), famille(attente).id)).etat);
+    const { id } = famille(louee);
+    const bail = (e: EtatJeu): S.VueLoyer => S.lireFamilles(e)!.familles[0]!.bail!;
+    expect(bail(louee)).toMatchObject({ actuel: 60, monte: false });
+    const monte = ok(S.changerLoyer(louee, id, 62)).etat;
+    expect(famille(monte).terre).toMatchObject({ loyer: 62 });
+    expect(zone(monte).prix).toBe(62);
+    expect(non(S.changerLoyer(monte, id, 64))).toMatch(/cette saison/);
+    // Baisser puis remonter ne donne pas une hausse de plus.
+    const baisse = ok(S.changerLoyer(monte, id, 20)).etat;
+    expect(non(S.changerLoyer(baisse, id, 30))).toMatch(/cette saison/);
+    expect(baisse.simulation!.pieces).toBe(louee.simulation!.pieces);
+    const lu = M.deserialiser(M.serialiser(baisse));
+    expect(lu.ok && familles(lu.etat)[0]!.terre).toEqual(famille(baisse).terre);
+    expect(bail(S.avancer(baisse, 24 * 15)).monte).toBe(false);
+    const trop = ok(S.changerLoyer(louee, id, loyerAuPlus(bail(louee).moyens)));
+    expect(trop.avis).toMatch(/s’en vont/);
+    expect(famille(trop.etat)).toMatchObject({ etape: 'repart' });
+    const v = (e: EtatJeu): S.EtatVillage => e.simulation!.familles!.village!;
+    expect(v(trop.etat).estime).toBeLessThan(v(louee).estime);
+    expect(v(trop.etat).reputation).toBeLessThan(v(louee).reputation);
+    verifierLeVillage(louee, trop.etat, 'départ', 'loyer');
+    expect(S.lireFamilles(installee(ok(S.accepterFamille(riche(peindre(attente, 'vendre', pre(12, 10))), famille(attente).id)).etat))!.familles[0]!.bail).toBeUndefined();
+  });
+  it('un loyer haut, mais accepté, ne fâche pas une famille aisée', () => {
+    const e0 = peindre(attente, 'louer', autourDeLaVide, 60);
+    const e1 = avecSim(e0, { familles: { ...e0.simulation!.familles!, familles: familles(e0).map((f) => ({ ...f, metier: 'forgeron' as const, bourse: 300 })) } });
+    let e = auRang(regler(installee(ok(S.accepterFamille(e1, famille(e1).id)).etat), { libre: 0, depuis: 0 }), 2, 6);
+    const loyer = Math.round(S.lireFamilles(e)!.familles[0]!.bail!.max * 0.8);
+    e = avecSim(e, { familles: { ...e.simulation!.familles!, familles: familles(e).map((f) => ({ ...f, terre: { ...f.terre!, loyer } })) } });
+    for (let k = 0; k < 60; k++) e = S.avancer(e, 24);
+    expect(famille(e).compte!.colere).toBe(0);
+    expect(famille(e).compte!.part?.cause).not.toBe('impots');
+    expect(famille(e).compte!.faim).toBe(0);
   });
 });

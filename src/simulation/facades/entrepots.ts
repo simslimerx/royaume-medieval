@@ -18,4 +18,5 @@ export { type DemandeDeTerre, activerTerres, effacerTerre, lesZones, peindreTerr
 export type { Terre } from '../contrat';
 export { partSansRienFaire } from '../temps-perdu';
 export { type SorteZone, type Zone, zoneDe } from '../zones';
-export { type Accueil, type Conseil, type OffreDeZone, type VueRachat, aPayer, accepterFamille, accueilDe, conseilPrix, essayerZone, lireRachat, racheterTerre } from '../louer-vendre';
+export { type Accueil, type Conseil, type OffreDeZone, type Proposition, type VueLoyer, type VueRachat, aPayer, accepterFamille, accueilDe, chanceDuLoyer, chancesTemoins, changerLoyer, conseilPrix, essayerZone, lireRachat, offreProposee, racheterTerre } from '../louer-vendre';
+export { chanceDeRachat } from '../acceptation';

@@ -1,4 +1,4 @@
-import { JOURS_ANNEE } from '../carte/contrat';
+import { JOURS_ANNEE, SAISONS } from '../carte/contrat';
 import type { EtatJeu, Masque } from '../jeu/contrat';
 import { type PlanMaison, prixCase } from '../modele';
 import { boiteMaison, contoursMonde } from '../modele/etat';
@@ -11,16 +11,18 @@ import { estFait } from './bati';
 import { LOYER, METIERS_FAMILLES, PARCELLE, VENUE } from './donnees/familles';
 import { POIDS } from './donnees/impots';
 import type { Famille, TerreFamille } from './familles-etat';
-import { changer, comptantDe, eauDe, examiner, installer, loger, pretAEntendre, produitDe, refusLogement, trouver } from './familles';
+import { changer, comptantDe, eauDe, examiner, installer, loger, pretAEntendre, prixDeMaison, produitDe, refuser, refusLogement, trouver } from './familles';
 import { tauxVoulus, vitIci } from './familles-compte';
 import { valeurMaison } from './familles-maisons';
 import type { Parcelle } from './familles-plans';
-import { MINUTES_JOUR, type Monde, entrees } from './monde';
-import { RACHAT, prixConseille, repondreRachat } from './rachat';
+import { type Moyens, TEMOINS, acceptent, chanceDeLoyer, chanceDeRachat, chanceDeVente, loyerAuPlus, venteAuPlus } from './acceptation';
+import { aisance } from './familles-vie';
+import { MINUTES_JOUR, type Monde, entrees, nouvelId } from './monde';
+import { RACHAT, prixConseille } from './rachat';
 import { type ResultatTache, commander } from './taches';
 import { ecrireZones, estATous, lesZones, zonesDuMonde } from './terres';
-import { partirDIci, prendreMaison } from './village';
-import { type SorteZone, type Zone, prendreZone, rendreZone, zoneDe } from './zones';
+import { devenirLocataire, inscrire, partirDuLoyer } from './village';
+import { type SorteZone, type Zone, peindreZone, prendreZone, rendreZone, zoneDe } from './zones';
 import { coinDeMaison } from './zones-formes';
 
 /**
@@ -34,23 +36,26 @@ const nombre = (n: number): string => String(Math.round(n)).replace(/\B(?=(\d{3}
 
 // ───────────── Les prix ─────────────
 
-/** On accepte jusqu'à tant de plus que le prix conseillé : le même « au plus » que pour un rachat. */
-const VENTE_AU_PLUS = 1 + RACHAT.auPlus;
 /** Ce que gagne la moins riche des familles qui passent : le loyer conseillé doit convenir à toutes. */
 const GAIN_MINIMUM = Math.min(...METIERS_FAMILLES.map((x) => x.produit));
 const casesDu = (m: Masque): Iterable<{ x: number; y: number }> => casesDes(m.lignes.entries());
 const sols = new WeakMap<Masque, number>();
 /** Une terre vaut toujours pareil : on ne la compte qu'une fois. */
 const valeurDuSol = (etat: EtatJeu, m: Masque): number => { let s = sols.get(m); if (s === undefined) { s = 0; for (const c of casesDu(m)) s += prixCase(etat, c.x, c.y); sols.set(m, s); } return s; };
-export interface Conseil { /** À louer : pas un loyer n'est porté avant le rang de paysan libre. */ plusTard?: true; conseille: number; /** Au-delà, personne ne vient. */ auPlus: number }
+export interface Conseil { /** À louer : pas un loyer n'est porté avant le rang de paysan libre. */ plusTard?: true; conseille: number; /** À la limite de ce que peut une famille modeste. */ auPlus: number; /** À partir de là, même une famille aisée refuse toujours. */ plafond: number }
+/** Les chances, de 0 à 1, qu'une famille modeste et qu'une famille aisée acceptent ce prix : on le fixe avant de savoir qui viendra. */
+export const chancesTemoins = (sorte: ALouer, prix: number, conseille: number): { modeste: number; aisee: number } => {
+  const de = (x: Moyens): number => (sorte === 'louer' ? chanceDeLoyer(prix, x) : chanceDeVente(prix, conseille, x.aisance));
+  return { modeste: de(TEMOINS.modeste), aisee: de(TEMOINS.aisee) };
+};
 /** Le prix que le jeu conseille. À vendre : la terre, et la maison du joueur qui s'y trouve. À louer, pour un an : la part de la page Impôts, sur ce que gagne une famille modeste. */
 export function conseilPrix(etat: EtatJeu, sorte: ALouer, masque: Masque): Conseil {
   if (sorte === 'vendre') {
     const conseille = Math.max(1, Math.round(valeurDuSol(etat, masque) + maisonsDans(etat, masque).reduce((s, h) => s + valeurDeLaMaison(etat, h.maison.id), 0)));
-    return { conseille, auPlus: Math.floor(conseille * VENTE_AU_PLUS) };
+    return { conseille, auPlus: Math.floor(conseille * (1 + RACHAT.auPlus)), plafond: venteAuPlus(conseille, TEMOINS.aisee.aisance) };
   }
   const auPlus = Math.floor((GAIN_MINIMUM * POIDS.supportable) / 100);
-  return { conseille: Math.min(auPlus, Math.round((GAIN_MINIMUM * (tauxVoulus(etat.simulation?.familles).loyer || LOYER.taux * 100)) / 100)), auPlus, ...((etat.simulation?.richesse?.rang ?? 1) < LOYER.rang && { plusTard: true as const }) };
+  return { conseille: Math.min(auPlus, Math.round((GAIN_MINIMUM * (tauxVoulus(etat.simulation?.familles).loyer || LOYER.taux * 100)) / 100)), auPlus, plafond: loyerAuPlus(TEMOINS.aisee), ...((etat.simulation?.richesse?.rang ?? 1) < LOYER.rang && { plusTard: true as const }) };
 }
 
 // ───────────── Ce qu'il y a dans une zone ─────────────
@@ -126,66 +131,135 @@ function aLeurTaille(p: Parcelle, f: Pick<Famille, 'surface'>): Parcelle {
 // ───────────── Une famille se présente ─────────────
 
 const prixDe = (etat: EtatJeu, z: Zone & { sorte: ALouer }): number => z.prix ?? conseilPrix(etat, z.sorte, z.masque).conseille;
-/** Pourquoi ces gens-là n'en veulent pas à ce prix ; null : il leur va. */
-function tropCher(etat: EtatJeu, z: Zone & { sorte: ALouer }, f: Famille): string | null {
-  const prix = prixDe(etat, z);
-  if (z.sorte === 'louer') return prix * 100 > produitDe(f) * POIDS.supportable ? 'Le loyer est trop haut pour eux.' : null;
-  if (prix > conseilPrix(etat, 'vendre', z.masque).auPlus) return 'Le prix est trop haut.';
-  return comptantDe(f, prix).peutAcheter ? null : `Ils n’ont que ${nombre(f.bourse)} pièces : il en faut ${nombre(comptantDe(f, prix).comptant)}, le tiers du prix.`;
+const moyensDe = (f: Famille): Moyens => ({ gains: produitDe(f), aisance: aisance(f) });
+type ZoneADonner = Zone & { sorte: ALouer };
+/** Ce que ces gens-là ont de chances d'accepter ; `non` : ce qui l'empêche tout à fait. */
+function jugerPrix(etat: EtatJeu, z: ZoneADonner, f: Famille, prix: number): { chance: number; max: number; conseille: number; non?: string } {
+  const x = moyensDe(f);
+  const { conseille } = conseilPrix(etat, z.sorte, z.masque);
+  if (z.sorte === 'louer') { const chance = chanceDeLoyer(prix, x); return { chance, conseille, max: loyerAuPlus(x), ...(!chance && { non: 'Le loyer est trop haut pour eux.' }) }; }
+  const max = venteAuPlus(conseille, x.aisance);
+  const { comptant, peutAcheter } = comptantDe(f, prix);
+  if (!peutAcheter) return { chance: 0, conseille, max, non: `Ils n’ont que ${nombre(f.bourse)} pièces : il en faut ${nombre(comptant)}, le tiers du prix.` };
+  const chance = chanceDeVente(prix, conseille, x.aisance);
+  return { chance, conseille, max, ...(!chance && { non: 'Le prix est trop haut.' }) };
 }
-/** La zone qu'ils demandent : une de celles qui leur vont, selon leur rang d'arrivée. `raison` : pourquoi aucune ne va. */
-function zonePour(etat: EtatJeu, zones: readonly Zone[], f: Famille): { zone: Zone & { sorte: ALouer }; accueil: Exclude<Accueil, { raison: string }> } | { raison: string } | null {
+type ZonePourEux = { zone: ZoneADonner; accueil: Exclude<Accueil, { raison: string }> };
+/** Les zones où ils pourraient vivre, leur préférée d'abord : une de celles qu'ils peuvent payer, selon leur rang d'arrivée. `raison` : pourquoi aucune ne va. */
+function zonesPour(etat: EtatJeu, zones: readonly Zone[], f: Famille): readonly ZonePourEux[] | { raison: string } | null {
   const libres = zones.filter(seDonne).filter((z) => z.famille === undefined).sort((a, b) => (a.id < b.id ? -1 : 1));
   if (!libres.length) return null;
   let raison = '';
-  const bonnes = libres.flatMap((zone) => {
+  const [oui, cheres]: [ZonePourEux[], ZonePourEux[]] = [[], []];
+  for (const zone of libres) {
     const accueil = accueilDe(etat, zone);
-    const non = 'raison' in accueil ? accueil.raison : tropCher(etat, zone, f);
-    if (non !== null || 'raison' in accueil) { raison ||= non!; return []; }
-    return [{ zone, accueil }];
-  });
-  return bonnes.length ? bonnes[f.numero % bonnes.length]! : { raison };
+    if ('raison' in accueil) raison ||= accueil.raison;
+    else (jugerPrix(etat, zone, f, prixDe(etat, zone)).chance > 0 ? oui : cheres).push({ zone, accueil });
+  }
+  const n = oui.length ? f.numero % oui.length : 0;
+  const l = [...oui.slice(n), ...oui.slice(0, n), ...cheres];
+  return l.length ? l : { raison };
 }
-/** Le matin, avant de se mettre en route : y a-t-il une zone pour eux ? */
-export const uneZonePour = (m: Monde, f: Famille): boolean => { const r = m.sim.terres && zonePour(m.etat, zonesDuMonde(m) ?? [], f); return !!r && 'zone' in r; };
+/** Le matin, avant de se mettre en route : y a-t-il une zone pour eux, à un prix qui peut leur aller ? */
+export const uneZonePour = (m: Monde, f: Famille): boolean => { const r = m.sim.terres && zonesPour(m.etat, zonesDuMonde(m) ?? [], f); return !!r && !('raison' in r) && jugerPrix(m.etat, r[0]!.zone, f, prixDe(m.etat, r[0]!.zone)).chance > 0; };
 
-export interface OffreDeZone { zoneId: string; sorte: ALouer; surface: number; /** Le prix, ou le loyer d'un an. */ prix: number; /** À vendre : ce qu'ils paient tout de suite. */ comptant: number; /** Dans ta maison ; sinon ils bâtissent. */ maison: boolean; ou: Vec; phrase: string }
+/** Ce que le joueur leur propose, à la place de ce qu'ils demandent : une autre zone, un autre prix. */
+export interface Proposition { zoneId?: string; prix?: number }
+export interface OffreDeZone {
+  zoneId: string; sorte: ALouer; surface: number; /** Le prix, ou le loyer d'un an. */ prix: number; /** À vendre : ce qu'ils paient tout de suite. */ comptant: number; /** Dans ta maison ; sinon ils bâtissent. */ maison: boolean; ou: Vec; phrase: string;
+  /** De 0 à 1, ce qu'ils ont de chances d'accepter ; refusé, ils s'en vont. */
+  chance: number; /** Pourquoi ils refuseraient à coup sûr. */ non?: string; conseille: number; /** À partir de là, ils refusent toujours. */ max: number;
+  /** Toutes les zones qui peuvent leur aller, leur préférée d'abord. */ zones: readonly string[];
+}
 /** Ce que demandent ceux qui attendent ta réponse ; `raison` : ce qui les en empêche. Null : dans ce pays, la terre se trace à la main. */
-export function lireOffre(etat: EtatJeu, f: Famille): OffreDeZone | { raison: string } | null {
+export function lireOffre(etat: EtatJeu, f: Famille, voulu: Proposition = {}): OffreDeZone | { raison: string } | null {
   const zones = lesZones(etat);
   if (!zones || !pretAEntendre(f)) return null;
-  const r = zonePour(etat, zones, f);
+  const r = zonesPour(etat, zones, f);
   if (!r) return { raison: 'Peins une zone à louer ou à vendre : ils la regarderont.' };
   if ('raison' in r) return r;
-  const { zone, accueil } = r;
-  const [prix, surface] = [prixDe(etat, zone), nombreCases(zone.masque)];
+  const { zone, accueil } = r.find((x) => x.zone.id === voulu.zoneId) ?? r[0]!;
+  const [prix, surface] = [voulu.prix ?? prixDe(etat, zone), nombreCases(zone.masque)];
   const { comptant } = comptantDe(f, prix);
   const ou = milieuDe(zone.masque);
   const quoi = 'maisonId' in accueil ? `ta maison et ses ${surface} m²` : `ta terre de ${surface} m²`;
   const phrase = zone.sorte === 'louer' ? `Ils veulent louer ${quoi}, pour ${nombre(prix)} pièces par an${(etat.simulation?.richesse?.rang ?? 1) < LOYER.rang ? ', dès que tu seras paysan libre' : ''}.`
     : `Ils veulent acheter ${quoi}, ${nombre(prix)} pièces${comptant < prix ? ` : ${nombre(comptant)} tout de suite, le reste sur leur récolte, en deux ans` : ''}.`;
-  return { zoneId: zone.id, sorte: zone.sorte, surface, prix, comptant, maison: 'maisonId' in accueil, ou, phrase };
+  return { zoneId: zone.id, sorte: zone.sorte, surface, prix, comptant, maison: 'maisonId' in accueil, ou, phrase, zones: r.map((x) => x.zone.id), ...jugerPrix(etat, zone, f, prix) };
 }
+/** La même, pour l'écran, avec ce que le joueur est en train de régler. */
+export const offreProposee = (etat: EtatJeu, id: string, voulu: Proposition): OffreDeZone | null => { const f = etat.simulation?.familles?.familles.find((x) => x.id === id); const o = f && lireOffre(etat, f, voulu); return o && 'prix' in o ? o : null; };
 /** Une case de la zone, vers le milieu. */
 function milieuDe(m: Masque): Vec { const l = [...casesDu(m)]; const c = l[Math.floor(l.length / 2)]!; return { x: c.x + 0.5, y: c.y + 0.5 }; }
-/** « Accepter » : ils prennent cette zone, au prix que tu as mis. */
-export const accepterFamille = (recu: EtatJeu, id: string): ResultatTache =>
-  commander(recu, (m) => {
+const prixPossible = (n: number): boolean => Number.isSafeInteger(n) && n >= 1;
+/** « Proposer » : au prix dit, ils prennent la zone, ou reprennent la route. Ce qui empêcherait de les installer se dit d'abord, sans que rien ne se joue. */
+export function accepterFamille(recu: EtatJeu, id: string, voulu: Proposition = {}): ResultatTache {
+  if (voulu.prix !== undefined && !prixPossible(voulu.prix)) return { ok: false, raison: 'Choisis un prix.' };
+  let conclue: { f: Famille; zone: ZoneADonner; prix: number } | null = null;
+  const pris = commander(recu, (m) => {
     const f = trouver(m, id);
     if (!pretAEntendre(f)) return { raison: 'Ils ne sont plus là.' };
-    const r = zonePour(m.etat, zonesDuMonde(m) ?? [], f);
-    if (!r) return { raison: 'Peins d’abord une zone à louer ou à vendre.' };
-    if ('raison' in r) return r;
+    const l = zonesPour(m.etat, zonesDuMonde(m) ?? [], f);
+    if (!l) return { raison: 'Peins d’abord une zone à louer ou à vendre.' };
+    if ('raison' in l) return l;
+    const r = voulu.zoneId === undefined ? l[0] : l.find((x) => x.zone.id === voulu.zoneId);
+    if (!r) return { raison: 'Cette zone n’est plus libre.' };
     const { zone: z, accueil } = r;
     const vendre = z.sorte === 'vendre';
-    const prix = prixDe(m.etat, z);
+    const prix = voulu.prix ?? prixDe(m.etat, z);
+    const { non } = jugerPrix(m.etat, z, f, prix);
+    if (non) return { raison: non };
     const conclu = { prix: vendre ? prix : 0, ...(!vendre && { loyer: prix }) };
     const dit = 'maisonId' in accueil ? loger(m, f, accueil.maisonId, vendre, conclu) : installer(m, f, vendre ? 'vendue' : 'loue', aLeurTaille(accueil.parcelle, f), conclu);
-    const ici = !('raison' in dit) && vendre ? trouver(m, id) : undefined;
-    if (ici?.terre) changer(m, { ...ici, terre: { ...ici.terre, convenu: prix } });
-    // Ils ont pu s'en retourner, à cause de ton habit : la zone reste libre.
-    if (!('raison' in dit) && trouver(m, id)?.terre) ecrireZones(m, prendreZone(zonesDuMonde(m)!, z.id, id, !('maisonId' in accueil)));
+    if ('raison' in dit) return dit;
+    const ici = trouver(m, id);
+    // Ils ont pu s'en retourner, à cause de ton habit : la zone reste libre, et rien ne s'est joué.
+    if (!ici?.terre) return dit;
+    conclue = { f, zone: z, prix };
+    if (vendre) changer(m, { ...ici, terre: { ...ici.terre, convenu: prix } });
+    ecrireZones(m, prendreZone(zonesDuMonde(m)!.map((x) => (x.id === z.id ? { ...x, prix } : x)), z.id, id, !('maisonId' in accueil)));
     return dit;
+  });
+  if (!pris.ok || !conclue) return pris;
+  const { f, zone, prix } = conclue as { f: Famille; zone: ZoneADonner; prix: number };
+  if (acceptent(jugerPrix(recu, zone, f, prix).chance, f.numero, `${f.id}/${zone.id}`)) return pris;
+  return commander(recu, (m) => refuser(m, trouver(m, id)!, zone.sorte === 'louer' ? 'ce loyer est trop haut' : 'ce prix est trop haut'));
+}
+
+// ───────────── Changer le loyer ─────────────
+
+export interface VueLoyer { /** Ce qu'ils paient en ce moment, par an. */ actuel: number; /** À partir de là, ils refusent toujours. */ max: number; moyens: Moyens; /** Le loyer est déjà monté cette saison : il ne peut que baisser. */ monte: boolean; plusTard: boolean }
+/** De quoi changer leur loyer ; null : ils n'en ont pas, ou ne sont pas encore chez eux. */
+export function lireLoyer(etat: EtatJeu, f: Famille, paye: number, saison: number): VueLoyer | null {
+  if (!etat.simulation?.terres || !vitIci(f) || vendue(f)) return null;
+  const moyens = moyensDe(f);
+  return { actuel: Math.round(f.terre!.loyer ?? paye), max: loyerAuPlus(moyens), moyens, monte: f.terre!.monte === saison, plusTard: (etat.simulation.richesse?.rang ?? 1) < LOYER.rang };
+}
+/** Les chances qu'ils acceptent ce loyer : baisser leur va toujours. */
+export const chanceDuLoyer = (v: VueLoyer, loyer: number): number => (loyer <= v.actuel ? 1 : chanceDeLoyer(loyer, v.moyens));
+export const saisonDe = (m: Pick<Monde, 'climat'>): number => m.climat.annee * 4 + SAISONS.indexOf(m.climat.saison);
+/** Le loyer qu'ils paient aujourd'hui : convenu, ou celui de la page Impôts. */
+const payeDe = (m: Monde, f: Famille): number => f.terre?.loyer ?? Math.round((produitDe(f) * (tauxVoulus(m.sim.familles).loyer ?? 0)) / 100);
+export const vueLoyer = (m: Monde, f: Famille): VueLoyer | null => lireLoyer({ ...m.etat, simulation: m.sim as never }, f, payeDe(m, f), saisonDe(m));
+/** Un autre loyer, pour une famille qui loue déjà. Plus bas : ils acceptent toujours. Plus haut : la jauge ; s'ils refusent, ils s'en vont. */
+export const changerLoyer = (recu: EtatJeu, id: string, loyer: number): ResultatTache =>
+  commander(recu, (m) => {
+    const f = trouver(m, id);
+    const v = f && vueLoyer(m, f);
+    if (!f || !v || !vitIci(f)) return { raison: 'Ils ne te louent rien.' };
+    if (!prixPossible(loyer)) return { raison: 'Choisis un loyer.' };
+    if (loyer === v.actuel && f.terre!.loyer !== undefined) return { raison: 'C’est déjà leur loyer.' };
+    const hausse = loyer > v.actuel;
+    if (hausse && v.monte) return { raison: 'Leur loyer a déjà monté cette saison : attends la prochaine.' };
+    const chance = chanceDuLoyer(v, loyer);
+    if (!acceptent(chance, f.numero, `${f.id}/loyer/${saisonDe(m)}`)) {
+      partirDuLoyer(m, f, 1 - chance);
+      return { avis: `Les ${f.nom} trouvent ce loyer trop haut : ils s’en vont.` };
+    }
+    changer(m, { ...f, terre: { ...f.terre!, loyer, ...(hausse && { monte: saisonDe(m) }) } });
+    const zones = zonesDuMonde(m)!;
+    if (zones.some((z) => z.famille === id)) ecrireZones(m, zones.map((z) => (z.famille === id ? { ...z, prix: loyer } : z)));
+    return { avis: `Les ${f.nom} acceptent : ${nombre(loyer)} pièces par an.` };
   });
 
 // ───────────── Une famille s'en va ─────────────
@@ -263,41 +337,67 @@ export function maisonFermee(etat: EtatJeu, p: Vec): string | null {
 
 const vendue = (f: Famille): boolean => f.terre?.facon === 'vendue' || !!f.terre?.vendue;
 const saZone = (zones: readonly Zone[] | null, f: Famille): Zone | undefined => zones?.find((z) => z.famille === f.id && z.sorte === 'vendre');
-export interface VueRachat { /** Le prix conseillé : le moins qu'ils acceptent. */ conseille: number; /** Ce qu'ils te doivent encore, retiré de ce que tu paies. */ du: number; /** Ils viennent de refuser : jours avant de redemander. */ attendre: number }
-/** De quoi racheter une terre vendue ; null : elle ne se rachète pas. */
+export interface VueRachat {
+  /** Le prix conseillé. */ conseille: number; /** Ce qu'ils ont payé : en dessous, ils refusent toujours. */ plancher: number; aisance: number;
+  /** Ce qu'ils te doivent encore, retiré de ce que tu paies. */ du: number; /** Ils viennent de refuser : jours avant de redemander. */ attendre: number;
+  /** Le loyer qu'ils te paieront ensuite, pour un an. */ loyer: number;
+}
+/** Leur terre d'avant les zones peintes : le rectangle tracé à la main, ou le sol de la maison vendue. */
+function masqueDAvant(etat: EtatJeu, t: TerreFamille): Masque {
+  const { largeur, hauteur } = etat.carte!.possede;
+  const lignes: number[][] = masqueVide(largeur, hauteur).lignes.map(() => []);
+  const h = etat.maisons.find((x) => x.id === t.maisonId);
+  const b = t.parcelle ? { x0: t.parcelle.x, y0: t.parcelle.y, x1: t.parcelle.x + t.parcelle.l, y1: t.parcelle.y + t.parcelle.h } : h ? boiteMaison(h) : null;
+  if (b) for (let y = Math.max(0, Math.floor(b.y0)); y < Math.min(hauteur, Math.ceil(b.y1)); y++) lignes[y] = [Math.max(0, Math.floor(b.x0)), Math.min(largeur, Math.ceil(b.x1))];
+  return { largeur, hauteur, lignes };
+}
+/** De quoi racheter une terre vendue, par une zone peinte ou avant elles ; null : elle ne se rachète pas. */
 export function lireRachat(etat: EtatJeu, f: Famille): VueRachat | null {
-  const z = vitIci(f) && vendue(f) ? saZone(lesZones(etat), f) : undefined;
-  if (!z || !vitIci(f)) return null;
+  const zones = lesZones(etat);
+  if (!zones || !vitIci(f) || !vendue(f)) return null;
+  const z = saZone(zones, f);
   const { pas } = etat.simulation!;
   const t = f.terre!;
-  const valeur = valeurDuSol(etat, z.masque) + (t.maisonId === undefined ? valeurMaison(etat, f) : valeurDeLaMaison(etat, t.maisonId));
+  const valeur = !z && t.maisonId !== undefined ? prixDeMaison(etat, t.maisonId) : valeurDuSol(etat, z?.masque ?? masqueDAvant(etat, t)) + (t.maisonId === undefined ? valeurMaison(etat, f) : valeurDeLaMaison(etat, t.maisonId));
   const depuis = t.refus === undefined ? null : (pas - t.refus) / MINUTES_JOUR;
+  // Jamais moins que ce qu'ils ont payé : vendre au plus cher puis racheter aussitôt rapporterait des pièces.
+  const plancher = Math.max(1, Math.ceil(t.prix ?? 0), Math.ceil(t.convenu ?? 0));
+  const loyer = Math.min(conseilPrix(etat, 'louer', z?.masque ?? masqueVide(1, 1)).conseille, Math.floor(loyerAuPlus(moyensDe(f)) / 2));
   return {
-    // Jamais moins que ce qu'ils ont payé : vendre au plus cher puis racheter aussitôt rapporterait des pièces.
-    conseille: Math.max(Math.ceil(t.prix ?? 0), Math.ceil(t.convenu ?? 0), prixConseille(valeur, (pas - t.depuis) / (JOURS_ANNEE * MINUTES_JOUR), f.compte.bonheur)), du: Math.ceil(t.du ?? 0),
+    conseille: Math.max(plancher, prixConseille(valeur, (pas - t.depuis) / (JOURS_ANNEE * MINUTES_JOUR), f.compte.bonheur)), plancher, aisance: aisance(f), du: Math.ceil(t.du ?? 0), loyer: Math.max(1, loyer),
     attendre: depuis === null ? 0 : Math.max(0, Math.ceil(RACHAT.redemander - depuis)),
   };
 }
 /** Ce que le joueur sort vraiment de sa bourse pour cette offre. */
 export const aPayer = (offre: number, v: Pick<VueRachat, 'du'>): number => Math.max(0, Math.round(offre) - v.du);
-/** « Offrir » : au prix conseillé ou plus, ils acceptent, et s'en vont ; la terre et la maison sont de nouveau à lui. Moins : ils refusent, et s'en souviennent douze jours. */
+/**
+ * « Offrir » : s'ils acceptent, la terre et la maison sont de nouveau au joueur, et ils y restent, locataires (décision du créateur). Les pièces vont dans
+ * leur bourse. S'ils refusent, ils restent chez eux, et s'en souviennent douze jours.
+ */
 export const racheterTerre = (recu: EtatJeu, id: string, offre: number): ResultatTache =>
   commander(recu, (m) => {
     const f = trouver(m, id);
-    const v = f && lireRachat(m.etat, f);
+    const v = f && lireRachat({ ...m.etat, simulation: m.sim as never }, f);
     if (!f || !v || !vitIci(f)) return { raison: 'Cette terre ne se rachète pas.' };
+    if (!prixPossible(offre)) return { raison: 'Choisis un prix.' };
     const prix = aPayer(offre, v);
     if (prix > m.sim.pieces) return { raison: `Il te manque ${nombre(Math.ceil(prix - m.sim.pieces))} pièces.` };
-    const r = repondreRachat(offre, v.conseille, Infinity, f.terre!.refus === undefined ? null : (m.sim.pas - f.terre!.refus) / MINUTES_JOUR);
-    if (!r.oui) {
-      if (v.attendre) return { raison: r.raison };
+    if (v.attendre) return { raison: `Ils viennent de refuser : redemande dans ${v.attendre} jour${v.attendre > 1 ? 's' : ''}.` };
+    if (!acceptent(chanceDeRachat(offre, v), f.numero, `${f.id}/rachat/${f.terre!.refus ?? 0}`)) {
       changer(m, { ...f, terre: { ...f.terre!, refus: m.sim.pas } });
-      return { avis: `Les ${f.nom} refusent : ils en veulent ${nombre(v.conseille)} pièces au moins. Tu pourras redemander dans ${RACHAT.redemander} jours.` };
+      return { avis: `Les ${f.nom} refusent, et gardent leur terre. Tu pourras redemander dans ${RACHAT.redemander} jours.` };
     }
-    const z = saZone(zonesDuMonde(m), f)!;
-    partirDIci(m, f, 'rachat');
-    const l = m.sim.familles!.laissees?.find((x) => x.id === `laissee-${f.numero}`);
-    if (l) prendreMaison(m, l, prix);
-    ecrireZones(m, rendreZone(zonesDuMonde(m)!, z.id));
-    return { avis: `Les ${f.nom} acceptent${prix ? ` ${nombre(prix)} pièces` : ''}, et s’en vont. Cette terre est de nouveau à toi.` };
+    const zones = zonesDuMonde(m)!;
+    const masque = saZone(zones, f)?.masque ?? masqueDAvant(m.etat, f.terre!);
+    const r = devenirLocataire(m, f, v.loyer);
+    if ('raison' in r) return r;
+    m.sim.pieces -= prix;
+    inscrire(m, { piecesRecues: prix });
+    const ici = trouver(m, id)!;
+    changer(m, { ...ici, bourse: ici.bourse + prix });
+    // La zone reste prise, et devient une zone à louer, avec une maison à toi.
+    const sans = zones.filter((z) => z.famille !== id);
+    const peinte = peindreZone(sans, { id: zones.find((z) => z.famille === id)?.id ?? nouvelId(m, 'terre'), sorte: 'louer', prix: v.loyer }, masque);
+    if (!('raison' in peinte)) ecrireZones(m, prendreZone(peinte.zones, peinte.zones.at(-1)!.id, id));
+    return { avis: `Les ${f.nom} acceptent${prix ? ` ${nombre(prix)} pièces` : ''}. La terre est de nouveau à toi : ils y restent, et te paieront ${nombre(v.loyer)} pièces par an.` };
   });

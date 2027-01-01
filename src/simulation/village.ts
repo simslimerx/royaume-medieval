@@ -25,6 +25,7 @@ import { attraitsDe, avancerEstime, avancerReputation, bonsTraitements, estimePa
 import { changer, cheminsDe, ecrire, marcher, produitDe, repartir, trouver } from './familles';
 import {
   metierAuVillage, type Alentours, type CauseBonheur, type Ecriture, type LieuCommun, anneeDe, causesBonheur, communsPres, direDernier, enClair, enGrace, gardienDe, jourDeVersement, joursDeVivres, lieuxCommunsDe, manqueDuJour, nourritureDe, ouvrirCompte, patienceDe, poidsPour, quEmporte, tauxPour, tauxVoulus, unJour, verser, villageDe, vitIci,
+  poidsRessenti,
 } from './familles-compte';
 import type { CauseDepart, CompteFamille, EtatVillage, FaitVillage, Famille, LivreVillage, MaisonLaissee, ZonePosee } from './familles-etat';
 import { type Jugement, type Taux, joursAvantDeMenager, jugementDe, leverImpots, lireTable, tauxLu } from './impots';
@@ -42,7 +43,7 @@ import { type ResultatTache, commander } from './taches';
 
 const rangDe = (m: Pick<Monde, 'sim'>): number => m.sim.richesse?.rang ?? 1;
 const ecrireVillage = (m: Monde, v: Partial<EtatVillage>): void => ecrire(m, { village: { ...villageDe(m.sim.familles), ...v } });
-function inscrire(m: Monde, l: Ecriture): void {
+export function inscrire(m: Monde, l: Ecriture): void {
   const livre = { ...villageDe(m.sim.familles).livre } as { -readonly [K in keyof LivreVillage]: number };
   for (const [k, v] of Object.entries(l) as [keyof LivreVillage, number][]) livre[k] += v;
   ecrireVillage(m, { livre });
@@ -59,7 +60,7 @@ function barbierDe(m: Pick<Monde, 'sim'>): Vec | undefined {
   if (!b) return undefined;
   return b === 'toi' ? m.sim.familles!.familles.find((f) => f.chemins?.['chezToi']?.length)?.chemins!['chezToi']!.at(-1) : b.chemins?.['entree']?.[0];
 }
-const alentours = (m: Pick<Monde, 'sim' | 'jour'>, f: Famille, communs: readonly LieuCommun[]): Alentours => ({ ...((b) => b && { barbier: b })(barbierDe(m)), communs, voisins: m.sim.familles!.familles, estime: villageDe(m.sim.familles).estime, poids: Math.min(poidsActuel(m, f, communs), f.compte?.poids ?? 0), pas: m.sim.pas, jour: Math.floor(m.jour) });
+const alentours = (m: Pick<Monde, 'sim' | 'jour'>, f: Famille, communs: readonly LieuCommun[]): Alentours => ({ ...((b) => b && { barbier: b })(barbierDe(m)), communs, voisins: m.sim.familles!.familles, estime: villageDe(m.sim.familles).estime, poids: poidsRessenti(f, Math.min(poidsActuel(m, f, communs), f.compte?.poids ?? 0)), pas: m.sim.pas, jour: Math.floor(m.jour) });
 
 // ───────────── Le temps ─────────────
 
@@ -131,7 +132,7 @@ export function partirDIci(m: Monde, f: Famille & { compte: CompteFamille }, cau
   const reste = m.sim.familles!.familles.filter(vitIci).length;
   // Renvoyée, le bruit en a couru le jour où tu l'as dit : il ne compte pas deux fois.
   // Rachetée de bon gré, rien ne se dit au loin.
-  const reputation = cause === 'renvoi' || cause === 'rachat' ? v.reputation : marquerDepart(v.reputation, v.parties, reste + v.parties, f.compte.poids);
+  const reputation = cause === 'renvoi' || cause === 'rachat' || cause === 'loyer' ? v.reputation : marquerDepart(v.reputation, v.parties, reste + v.parties, f.compte.poids);
   const { du: _du, part: _part, ...terre } = f.terre!;
   // Ce qui n'est pas encore payé redevient au joueur : ne se rachète que la part payée.
   const payee = f.terre!.prix !== undefined ? { ...terre, prix: Math.max(0, f.terre!.prix - (f.terre!.du ?? 0)), ...(terre.convenu && { convenu: Math.max(0, terre.convenu - (f.terre!.du ?? 0)) }) } : terre;
@@ -207,11 +208,15 @@ export const racheterMaison = (recu: EtatJeu, id: string): ResultatTache =>
 /** La maison laissée devient au joueur, à ce prix. */
 export function prendreMaison(m: Monde, l: MaisonLaissee, prix: number): void {
   m.sim.pieces -= prix;
+  ecrire(m, { laissees: m.sim.familles!.laissees!.filter((x) => x !== l) });
+  inscrire(m, { piecesRachat: prix });
+  reprendreMurs(m, l);
+}
+/** Ses murs, ses meubles et son jardin prennent un numéro du joueur. Rend celui de la maison. */
+function reprendreMurs(m: Monde, l: MaisonLaissee): string | undefined {
   const etat = etatLaissee(l, m.sim.pas);
   // Son nom vient avec elle, et une pancarte pour le porter : la leur, contre ses murs.
   const sonNom = nomDonne(m.etat, cleMaison(l.maison.id));
-  ecrire(m, { laissees: m.sim.familles!.laissees!.filter((x) => x !== l) });
-  inscrire(m, { piecesRachat: prix });
   let maisonId = l.terre.maisonId;
   if (l.terre.facon !== 'maison') {
     // Tout prend un numéro du joueur : plus rien n'y porte le nom de la famille.
@@ -234,6 +239,7 @@ export function prendreMaison(m: Monde, l: MaisonLaissee, prix: number): void {
   }
   // Elle a vieilli sans personne : son toit est à refaire, et cela se voit.
   if (maisonId) vieillirToit(m, maisonId, etat);
+  return maisonId;
 }
 
 // ───────────── Aider ─────────────
@@ -344,6 +350,35 @@ export const renvoyerFamille = (recu: EtatJeu, id: string): ResultatTache =>
     marquer(m, { quoi: 'renvoi', nom: f.nom, estime: estime - v.estime, reputation: reputation - v.reputation }, { estime, reputation });
     return { avis: `Les ${f.nom} ont ${Math.ceil((pas - m.sim.pas) / MINUTES_JOUR)} jours pour partir.` };
   });
+/** Ton nouveau loyer ne leur va pas : ils s'en vont. Plus il était hors de leur portée, plus cela revient à les renvoyer, et plus le pays en parle. */
+export function partirDuLoyer(m: Monde, f: Famille & { compte: CompteFamille }, tort: number): void {
+  const v = villageDe(m.sim.familles);
+  const estime = v.estime + (marquerEstime(v.estime, 'renvoi') - v.estime) * tort;
+  const reputation = Math.max(0, v.reputation + REPUTATION_EVENEMENTS.renvoi * tort);
+  ecrireVillage(m, { estime, reputation });
+  partirDIci(m, f, 'loyer');
+}
+/**
+ * Le joueur a racheté leur terre : ils y restent, et la louent (décision du créateur). Leur maison, leurs meubles et leur jardin deviennent au joueur ;
+ * ils vivent désormais « dans une maison à toi ». Rend une phrase si l'on ne peut pas.
+ */
+export function devenirLocataire(m: Monde, f: Famille & { compte: CompteFamille }, loyer: number): { raison: string } | { maisonId: string } {
+  const t = f.terre!;
+  let { maisonId } = t;
+  if (f.maison) {
+    maisonId = reprendreMurs(m, { id: '', numero: f.numero, de: f.nom, terre: { facon: 'vendue', ...(t.parcelle && { parcelle: t.parcelle }), depuis: t.depuis }, maison: f.maison, meubles: (f.meubles ?? []).filter((x) => !/\/coffre$/.test(x.id)), exterieurs: f.exterieurs ?? [], traces: f.traces ?? [], depuis: m.sim.pas, ...(f.chemins?.['entree']?.[0] && { entree: f.chemins['entree'][0] }) });
+  }
+  if (maisonId === undefined) return { raison: 'Ils n’ont pas encore de maison.' };
+  const { maison: _maison, meubles: _meubles, exterieurs: _exterieurs, traces: _traces, chantier: _chantier, ...reste } = f;
+  const locataire = { ...reste, terre: { facon: 'maison' as const, maisonId, loyer, depuis: t.depuis } };
+  changer(m, locataire);
+  // La marche lit l'état : elle y voit encore leurs murs sans porte tant qu'on ne le lui dit pas.
+  m.etat = { ...m.etat, simulation: { ...m.etat.simulation!, familles: m.sim.familles! } };
+  const chemins = cheminsDe(m, locataire);
+  if (!(chemins['sol'] ?? chemins['feu'])) return { raison: 'On ne peut pas entrer chez eux : ouvre un passage jusqu’à leur porte.' };
+  changer(m, { ...locataire, chemins });
+  return { maisonId };
+}
 const chezElle = (f: Famille): boolean => f.terre?.facon === 'vendue' || !!f.terre?.vendue;
 /** « Refuser » l'aide demandée : ils se débrouilleront, ou non. */
 export const refuserAide = (recu: EtatJeu, id: string): ResultatTache =>
@@ -498,7 +533,7 @@ export const lireEstime = parEtat((recu: EtatJeu): VueEstime | null => {
   const v = villageDe(s);
   const siens = s.familles.filter(vitIci);
   const communs = lieuxCommunsDe(m.etat).filter((x) => siens.some((f) => communsPres([x], f).length));
-  const poids = siens.length ? siens.reduce((n, f) => n + Math.min(poidsActuel(m, f, communs), f.compte.poids), 0) / siens.length : 0;
+  const poids = siens.length ? siens.reduce((n, f) => n + poidsRessenti(f, Math.min(poidsActuel(m, f, communs), f.compte.poids)), 0) / siens.length : 0;
   const pannes = Math.min(ESTIME_COMMUNS.lieux, communs.filter((x) => enPanne(x.etat)).length);
   const gratuits = prixDuCommun(rangDe(m), tauxVoulus(s)) === 0 ? Math.min(ESTIME_COMMUNS.lieux, communs.length - pannes) : 0;
   const [e, r]: [LigneEstime[], LigneEstime[]] = [[], []];
@@ -607,7 +642,7 @@ export const lireCommuns = parEtat((recu: EtatJeu): VueCommuns | null => {
 
 export interface VueCompte {
   /** Repas pris au commun, et ce que vaut tout ce qu'ils y ont pris. */
-  commun?: { repas: number; valeur: number };
+  commun?: { repas: number; /** Les mêmes repas, en jours pour toute la famille. */ jours: number; valeur: number };
   bonheur: number;
   /** « Contents », « Ça va », « Malheureux ». */
   humeur: string;
@@ -639,7 +674,7 @@ export interface VueCompte {
   avant?: CompteFamille['an'];
   cote: number;
 }
-const CAUSES: Readonly<Record<CauseDepart, string>> = { impots: 'l’impôt est trop lourd', faim: 'ils ne mangent pas à leur faim', toit: 'leur maison prend l’eau', malheur: 'ils ne sont pas heureux ici', renvoi: 'tu les as renvoyés', dette: 'ils ne peuvent plus rendre leur dette', rachat: 'tu as racheté leur terre' };
+const CAUSES: Readonly<Record<CauseDepart, string>> = { impots: 'l’impôt est trop lourd', faim: 'ils ne mangent pas à leur faim', toit: 'leur maison prend l’eau', malheur: 'ils ne sont pas heureux ici', renvoi: 'tu les as renvoyés', dette: 'ils ne peuvent plus rendre leur dette', rachat: 'tu as racheté leur terre', loyer: 'ton loyer était trop haut pour eux' };
 export function lireCompte(m: Monde, f: Famille): VueCompte | null {
   if (!vitIci(f)) return null;
   const communs = lieuxCommunsDe(m.etat);
@@ -657,7 +692,7 @@ export function lireCompte(m: Monde, f: Famille): VueCompte | null {
   return {
     bonheur: c.bonheur, humeur: c.bonheur >= BONHEUR.content ? 'Contents' : c.bonheur >= BONHEUR.triste ? 'Ça va' : 'Malheureux', cause: dit?.quoi ?? '', causes, vivres: Math.floor(joursDeVivres(f, m.sim.pas)), parAn: Math.round((produitDe(f) * poidsActuel(m, f, communs)) / 100),
     ...(c.dernier && { dernier: direDernier(c.dernier) }), ...(f.terre?.du && { du: Math.ceil(f.terre.du) }), toitFuit: c.toit >= TOIT.fuit, demande: !!c.demande?.ouverte, don: { jours: Math.min(AIDE.jours, jours), quoi: l.map((x) => enClair(x.r, x.q)).join(', '), possible: jours >= 1 },
-    ...(m.sim.terres && { commun: { repas: c.commun?.repas ?? 0, valeur: Math.round(c.commun?.valeur ?? 0) } }),
+    ...(m.sim.terres && { commun: { repas: c.commun?.repas ?? 0, jours: (c.commun?.repas ?? 0) / (3 * Math.max(1, f.membres.length)), valeur: Math.round(c.commun?.valeur ?? 0) } }),
     argent: lireArgent(m, f), cadeau: { quoi: cadeauDe(m, f).dit, ...(refus && { refus }) }, renvoyable: !chezElle(f) && p?.cause !== 'renvoi',
     ...(p && { part: { jours: reste, phrase: `Les ${f.nom} partiront dans ${reste} jour${reste > 1 ? 's' : ''} : ${CAUSES[p.cause]}.` } }), an: c.an, ...(c.avant && { avant: c.avant }), cote: Math.round(c.cote),
   };
