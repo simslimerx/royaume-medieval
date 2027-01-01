@@ -5,7 +5,9 @@ import { instantDe } from '../modele/croissance';
 import { maisonsPres, sauvagesPres } from '../modele/monde';
 import type { Vec } from '../rendu/contrat';
 import type { Consigne, MarqueSol, Personne, ZoneDeTravail } from './contrat';
-import { type Monde, memoire, publier, version } from './monde';
+import { type Monde, memoire, publier } from './monde';
+import { estFait } from './bati';
+import { FRUITIERS } from './donnees/travaux';
 import { REPLANTER, ouReplanter } from './replanter';
 import { estPrise } from './terres';
 import { type Travail, auTravail, estInaccessible, raisonBlocage } from './travaux';
@@ -55,14 +57,14 @@ export function travailReplanter(m: Monde, id: string): Travail | null {
 const aReplanter = (m: Monde, c: Consigne): MarqueSol[] => (c.travaux.includes('replanter') ? m.sim.marques.filter((x) => estCoupe(x) && (!c.zone || dansLaZone(c.zone, x))) : []);
 /** Combien d'arbres attendent, là où il doit replanter. */
 export const nombreAReplanter = (m: Monde, c: Consigne): number => aReplanter(m, c).length;
-const foretVue = memoire<ReadonlySet<string>>();
-/** Les arbres que « Replanter » a remis dans cette zone, petits et grands. */
-export const arbresReplantes = (m: Pick<Monde, 'etat' | 'sim'>, z: ZoneDeTravail): ExterieurPose[] => {
-  const ids = foretVue([m.sim.faits, version(m.sim.faits ?? [])], () => new Set((m.sim.faits ?? []).flatMap((f) => (f.foret ? [f.id] : []))));
-  return ids.size ? m.etat.exterieurs.filter((e) => ids.has(e.id) && dansLaZone(z, e)) : [];
-};
-/** Y a-t-il dans cette zone un arbre que le joueur a planté lui-même ? */
-export const arbresPlantesIci = (m: Pick<Monde, 'etat' | 'sim'>, z: ZoneDeTravail): boolean => m.etat.exterieurs.some((e) => dansLaZone(z, e) && estArbre(e.type));
+/**
+ * Les arbres plantés dans cette zone, par le joueur ou par « Replanter », petits et grands : ils s'y coupent comme ceux du pays (décision du
+ * créateur, 1er janvier). Pas un arbre fruitier : on l'y cueille. Un arbre à choisir un par un se coupe toujours.
+ */
+export const arbresPlantes = (m: Pick<Monde, 'etat' | 'sim'>, z: ZoneDeTravail): ExterieurPose[] =>
+  m.etat.exterieurs.filter((e) => Math.abs(e.x - z.x) <= z.rayon + 1 && Math.abs(e.y - z.y) <= z.rayon + 1 && estArbre(e.type) && !Object.hasOwn(FRUITIERS, e.type) && dansLaZone(z, e) && estAMoi(m.etat, e.x, e.y) && !estPrise(m, e) && estFait(m.etat, e.id));
+/** Y a-t-il dans cette zone un arbre fruitier planté ? */
+export const fruitiersIci = (m: Pick<Monde, 'etat'>, z: ZoneDeTravail): boolean => m.etat.exterieurs.some((e) => Object.hasOwn(FRUITIERS, e.type) && dansLaZone(z, e));
 /** Le prochain arbre à remettre, le plus proche d'abord. */
 export function replanterPour(m: Monde, p: Personne, c: Consigne): Travail | null {
   const loin = (x: Vec): number => Math.hypot(x.x - p.x, x.y - p.y);
@@ -87,7 +89,7 @@ export function replanter(m: Monde, t: Travail, heures: number): boolean {
   const avant = new Set(m.etat.exterieurs);
   m.etat = r.etat as EtatJeu;
   const e = m.etat.exterieurs.find((y) => !avant.has(y))!;
-  if (m.sim.faits) m.sim.faits = [...m.sim.faits, { id: e.id, genre: 'exterieur', type: e.type, x: e.x, y: e.y, qualite: 1, offert: true, plante: instantDe(m.etat), foret: true }];
+  if (m.sim.faits) m.sim.faits = [...m.sim.faits, { id: e.id, genre: 'exterieur', type: e.type, x: e.x, y: e.y, qualite: 1, offert: true, plante: instantDe(m.etat) }];
   publier(m);
   return true;
 }

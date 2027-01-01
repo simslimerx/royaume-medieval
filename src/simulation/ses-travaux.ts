@@ -18,7 +18,7 @@ import { refusDePecher } from './peche';
 import { assezDeBois, ceQuiArrete, dispoDe, planchesQuiManquent, nulNeSEnCharge } from './production';
 import { type Fait, type Pastille, couleurs } from './sommaire';
 import { entrepotDe, lieuDeLaConsigne, pourCeDepot, refusDeRemplir, remplirSelonSaListe, vueEntrepots } from './entrepots';
-import { arbresPlantesIci, arbresReplantes, nombreAReplanter, replanterPour } from './replante';
+import { arbresPlantes, fruitiersIci, nombreAReplanter, replanterPour } from './replante';
 import { type Travail, raisonBlocage, repondA, tousLesTravaux, travailDe } from './travaux';
 
 /** SES TRAVAUX, UN PAR UN : ce qu'il en fait, ou ce qu'il attend. La couleur vient de `sommaire.ts` ; ici, les faits. */
@@ -65,8 +65,8 @@ function faitDe(m: Monde, p: Personne, c: Consigne, tous: readonly Travail[]): F
   }
   if (c.travaux.includes('abattre')) {
     if (assezDeBois(m)) return repos('Il y a assez de bois');
-    if (c.zone && arbresReplantes(m, c.zone).length) return { phrase: 'Les arbres replantés grandissent encore', possible: false, viendra: true };
-    if (c.zone && arbresPlantesIci(m, c.zone)) return { phrase: 'Il n’y a que des arbres plantés par toi dans sa zone : il n’y touche pas', possible: false };
+    if (c.zone && arbresPlantes(m, c.zone).length) return { phrase: 'Les arbres plantés dans sa zone grandissent encore', possible: false, viendra: true };
+    if (c.zone && fruitiersIci(m, c.zone)) return { phrase: 'Il n’y a que des arbres fruitiers dans sa zone : il n’y touche pas', possible: false };
     return { phrase: c.zone ? 'Plus un arbre à couper dans sa zone' : 'Aucun arbre à couper : montre-lui où', possible: false };
   }
   if (c.travaux.includes('chasser')) return repos(m.climat.saison === 'printemps' ? 'Au printemps, on laisse les bêtes' : 'Souffle entre deux parties de chasse');

@@ -458,8 +458,6 @@ export interface Fait {
   offert?: true;
   /** Un arbre : l'instant où il a été mis en terre, en minutes du calendrier (`src/modele/croissance.ts`). Absent : adulte. */
   plante?: number;
-  /** Remis par « Replanter » après une coupe : grand, il se coupe comme un arbre du pays. Ceux que le joueur plante lui-même, jamais sans son ordre. */
-  foret?: true;
   /** Payé au prix d'aujourd'hui. Absent, pour ce dont le prix a changé : à l'ancien (`ANCIENS_PRIX`). */
   tarif?: 2;
   /** Le joueur l'a enlevé à ce pas ; il a quelques heures pour changer d'avis (`DELAI_DEMOLITION`). */
