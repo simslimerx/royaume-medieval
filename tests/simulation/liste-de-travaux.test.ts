@@ -4,7 +4,7 @@ import { avecSim, donner } from '../../src/jeu/banc/ferme';
 import { domaine, engagerA, epandre, sansSouci, vider } from '../../src/jeu/banc/entrepots';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
-import { brancher, ok } from './joueur';
+import { brancher, ok, proches, rallier } from './joueur';
 
 /** Transformer une ressource : seulement qui l'a dans sa liste, ou qui produit tout seul (décision du créateur, 31 décembre). */
 brancher();
@@ -91,7 +91,8 @@ describe('dix bûches restent, et chaque travail dit où il en est', () => {
     const e = confier(avec(0), AUBIN, ['scier']);
     expect(S.sesTravaux(e, AUBIN)).toEqual([{ couleur: 'rouge', phrase: 'Plus de bois à scier, et personne n’en coupe' }]);
     expect(S.alertes(e).find((a) => a.id === `liste:${AUBIN}`)?.phrase).toBe('Aubin attend. Plus de bois à scier, et personne n’en coupe.');
-    const f = ok(S.donnerConsignes(e, COLIN, [{ travaux: ['abattre'], zone: { ...p(24, 22), rayon: 60 } }])).etat;
+    expect(S.sesTravaux(ok(S.donnerConsignes(e, COLIN, [{ travaux: ['abattre'], zone: { ...p(24, 22), rayon: 5 } }])).etat, AUBIN)).toEqual([{ couleur: 'rouge', phrase: 'Plus de bois à scier, et Colin n’a plus d’arbre à couper' }]);
+    const f = ok(S.donnerConsignes(rallier(e, proches(e, 'arbre', 1)[0]!), COLIN, [{ travaux: ['abattre'], zone: { ...p(24, 22), rayon: 120 } }])).etat;
     expect(S.sesTravaux(f, AUBIN)).toEqual([{ couleur: 'jaune', phrase: 'Attend du bois : Colin en coupe' }]);
     expect(S.alertes(f).some((a) => a.id === `liste:${AUBIN}`)).toBe(false);
   });

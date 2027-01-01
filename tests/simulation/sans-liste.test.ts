@@ -58,7 +58,9 @@ describe('scier : ce que dit sa liste, et l’outil qui manque', () => {
   it('le bois qui reste est gardé, et un autre en coupe : il attend, en jaune, sans alerte', () => {
     for (const bois of [4, 11]) {
       let e = pays(bois, 'hache');
-      const a = M.blocsVisibles(e, { x0: 0, y0: 0, x1: 200, y1: 200 }).flatMap(({ bx, by }) => M.sauvagesDuBloc(e, bx, by)).find((s) => s.sorte === 'arbre')!;
+      const a = M.blocsVisibles(e, { x0: 0, y0: 0, x1: 200, y1: 200 }).flatMap(({ bx, by }) => M.sauvagesDuBloc(e, bx, by)).find((s) => s.sorte === 'arbre' && M.constructible(M.carteDe(e)!, Math.floor(s.x), Math.floor(s.y)))!;
+      // Sur sa terre : ailleurs, personne n'y toucherait.
+      e = rallier(e, a);
       e = ok(S.donnerConsignes(ok(S.donnerConsignes(e, 'ouvrier-0', [{ travaux: ['abattre'], zone: { x: a.x, y: a.y, rayon: 10 } }])).etat, 'ouvrier-1', [{ travaux: ['scier'] }])).etat;
       expect(S.sesTravaux(e, 'ouvrier-1')[0]).toEqual({ couleur: 'jaune', phrase: 'Attend du bois : Colin en coupe' });
       expect(S.alertes(e).filter((x) => x.id === 'liste:ouvrier-1')).toEqual([]);
