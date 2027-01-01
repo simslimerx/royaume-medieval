@@ -10,7 +10,7 @@ import { type MeubleAVendre, meublesAVendre, meublesDuMarchand } from './mobilie
 import { outilsAVendre, vendreOutils } from './outils';
 import { aFiler, champDans } from './champs';
 import { manqueEnTout } from './chantiers';
-import { ATTENDUES, PRODUITES_ICI, COFFRE, COFFRE_ATTENDU, COFFRE_METAL, COFFRE_RARE, HALTE, MARCHAND } from './donnees/commerce';
+import { ATTENDUES, PRODUITES_ICI, COFFRE, COFFRE_ATTENDU, COFFRE_METAL, COFFRE_RARE, HALTE, MARCHAND, MOBILIER } from './donnees/commerce';
 import { ID_JOUEUR } from './donnees/depart';
 import { IDS_HABITS } from './donnees/habits';
 import { COUPLE, ELEVAGE, type EspeceElevage } from './donnees/elevage';
@@ -167,7 +167,7 @@ export function envoyerMarchand(m: Monde): void {
   ajouterA(m.sim.personnes, {
     id: nouvelId(m, 'marchand'), nom: MARCHAND.nom, statut: 'libre', vocation: 'copiste', ordres: [], consignes: [], autonome: false, x: entree.x, y: entree.y, metiers: {}, porte: {},
     besoins: { faim: 0, sommeil: 0, froid: 0, repos: 0 }, moral: 1, regime: [], sante: 1, activite: { genre: 'oisif', etape: 'faire' }, chemin: [],
-    etal: { etape: 'aller', sortie: entree, depuis: m.sim.pas, bourse: MARCHAND.bourse, coffre: charger(m, jour), achetes: {}, ...(m.sim.ranges && { meubles: meublesDuMarchand(m) }) },
+    etal: { etape: 'aller', sortie: entree, depuis: m.sim.pas, bourse: MARCHAND.bourse, coffre: charger(m, jour), achetes: {}, ...(MOBILIER.etal && m.sim.ranges && { meubles: meublesDuMarchand(m) }) },
   });
 }
 /** Toute la halte tient-elle là ? Dehors, au sec, sans mur, objet, arbre, champ ni maison en projet dessous. */
@@ -317,7 +317,7 @@ export function lireCommerce(etat: EtatJeu): VueMarchand | null {
   const gardes = [...new Set(m.sim.stocks.flatMap((s) => (s.genre === 'foyer' ? [] : entrees(s.contenu).map(([r]) => r))))].filter((r) => ilAchete(r, !!m.sim.vin)).flatMap((r) => direNonAVendre(m, r) ?? []);
   return {
     ...(gardes.length && { gardes }), date: `${SAISONS[c.saison]}, jour ${c.jourDeSaison}`, dans: la ? 0 : dans, la: !!la, ...(la && { jusqua: fermeture(m, la.etal!) }), ...(la && !devantLEtal(m, la) && { raison: TROP_LOIN }),
-    pieces: m.sim.pieces, bourse: la?.etal!.bourse ?? MARCHAND.bourse, ...(m.sim.marchandDoit && { doit: m.sim.marchandDoit }), ...(la?.etal!.rendu && { rendu: la.etal!.rendu }), vendre, acheter: la ? entrees(la.etal!.coffre).map(([ressource, q]) => ({ ressource, prix: prixVente(ressource) * faveur.achat, quantite: q })) : [], achetes, faveur, aVendre: la ? meublesAVendre(m, la.etal!.bourse) : [], ...(m.sim.ranges && { meubles: la?.etal!.meubles ?? [] }),
+    pieces: m.sim.pieces, bourse: la?.etal!.bourse ?? MARCHAND.bourse, ...(m.sim.marchandDoit && { doit: m.sim.marchandDoit }), ...(la?.etal!.rendu && { rendu: la.etal!.rendu }), vendre, acheter: la ? entrees(la.etal!.coffre).map(([ressource, q]) => ({ ressource, prix: prixVente(ressource) * faveur.achat, quantite: q })) : [], achetes, faveur, aVendre: la ? meublesAVendre(m, la.etal!.bourse) : [], ...(MOBILIER.etal && m.sim.ranges && { meubles: la?.etal!.meubles ?? [] }),
   };
 }
 /** Jours de nourriture qui resteraient après cet échange. */

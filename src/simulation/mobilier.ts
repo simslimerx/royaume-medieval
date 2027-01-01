@@ -14,7 +14,7 @@ import type { Contenu, Etal, Fait, MeubleEtal, MeubleRange, Personne } from './c
 import { MARCHAND, MOBILIER, SE_VENDENT } from './donnees/commerce';
 import { RANGEMENTS_MINERAUX } from './donnees/fours';
 import { ID_JOUEUR } from './donnees/depart';
-import { meubleDeFamille } from './familles-union';
+import { maisonsPrises, meubleDeFamille } from './familles-union';
 import { type Monde, nouvelId, publier, remplacer, retirer, vue, ajouterA } from './monde';
 import { lire } from './lecture';
 import { devantLEtal } from './ordres';
@@ -41,7 +41,9 @@ const grenierDe = (h: PlanMaison): number => MOBILIER.grenier * h.pieces.reduce(
 const prisDans = (ranges: readonly MeubleRange[], id: string): number => ranges.reduce((s, r) => s + (r.maisonId === id ? encombrement(r) : 0), 0);
 /** La maison couverte la plus proche où il tient encore ; une phrase sinon. */
 function maisonPour(m: Monde, x: Pick<MeublePose, 'type' | 'l' | 'h'>, p: Vec): PlanMaison | string {
-  const couvertes = m.etat.maisons.filter((h) => estCouverte(m.etat, h));
+  // Jamais chez une famille que l'on loge : il serait sous son toit, pas sous le tien.
+  const prises = maisonsPrises(m.etat);
+  const couvertes = m.etat.maisons.filter((h) => estCouverte(m.etat, h) && !prises.has(h.id));
   if (!couvertes.length) return DEHORS;
   const libres = couvertes.filter((h) => prisDans(m.sim.ranges!, h.id) + encombrement(x) <= grenierDe(maisonDebout(m.etat, h)) + 1e-6);
   return libres.sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0] ?? 'Il n’y a plus de place sous ton toit : ressors ou vends un meuble.';
@@ -55,6 +57,20 @@ export function placeSousCeToit(m: Monde, maisonId: string | null | undefined, t
 export function maisonPourRanger(m: Monde, x: Pick<MeublePose, 'type'>): PlanMaison | null {
   const h = m.sim.ranges ? maisonPour(m, x, m.sim.personnes.find((p) => p.id === ID_JOUEUR) ?? { x: 0, y: 0 }) : null;
   return h && typeof h !== 'string' ? h : null;
+}
+/** Pourquoi un meuble livré ne tiendrait sous aucun de tes toits ; null : il y tient. `file` : tout ce qui arrivera, lui compris, dans l'ordre des livraisons. */
+export function refusDeLivrer(m: Monde, x: Pick<MeublePose, 'type'>, file: readonly Pick<MeublePose, 'type'>[] = [x]): string | null {
+  const ici = m.sim.personnes.find((p) => p.id === ID_JOUEUR) ?? { x: 0, y: 0 };
+  const h = maisonPour(m, x, ici);
+  if (typeof h === 'string') return h;
+  const ranges = [...(m.sim.ranges ?? [])];
+  const plusTard = { ...m, sim: { ...m.sim, ranges } } as Monde;
+  for (const [i, a] of file.entries()) {
+    const la = maisonPour(plusTard, a, ici);
+    if (typeof la === 'string') return 'La place qui reste sous ton toit est promise à tes autres commandes.';
+    ranges.push({ id: `attendu-${i}`, type: a.type, modele: 0, graine: 0, finition: finitionNeuve(a.type), qualite: 1, maisonId: la.id, depuis: m.sim.pas });
+  }
+  return null;
 }
 /** Ce que vaut un meuble neuf, avec sa finition : matériaux et travail. */
 export function valeur({ type, finition, l, h }: Pick<Decrit, 'type' | 'finition' | 'l' | 'h'>): number {
@@ -321,7 +337,7 @@ export const acheterMeuble = (etat: EtatJeu, id: string): ResultatTache =>
     if (!m.sim.ranges) return { raison: PAS_ACTIF };
     const a = aLetal(m);
     if (typeof a === 'string') return { raison: a };
-    const x = a.e.meubles?.find((y) => y.id === id);
+    const x = MOBILIER.etal ? a.e.meubles?.find((y) => y.id === id) : undefined;
     if (!x) return { raison: 'Il ne l’a plus.' };
     if (m.sim.pieces < x.prix) return { raison: `Il te manque ${Math.ceil(x.prix - m.sim.pieces)} pièces.` };
     const h = maisonPour(m, x, a.p);

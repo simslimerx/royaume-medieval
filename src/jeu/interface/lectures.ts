@@ -337,6 +337,7 @@ export const reparerCommun = sure('reparerCommun', S.reparerCommun, REFUS);
 export const refusLogement = sure('refusLogement', S.refusLogement, 'Touche une de tes maisons.');
 export const prixDeMaison = sure('prixDeMaison', S.prixDeMaison, 0);
 export const empieteChezEux = sure('empieteChezEux', S.empieteChezEux, null);
+export const activerMobilier = sure('activerMobilier', S.activerMobilier, REFUS);
 export const activerFamilles = sure('activerFamilles', S.activerFamilles, REFUS);
 export const refuserFamille = sure('refuserFamille', S.refuserFamille, REFUS);
 export const installerFamille = sure('installerFamille', S.installerFamille, REFUS);

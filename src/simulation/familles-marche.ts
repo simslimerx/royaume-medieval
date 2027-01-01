@@ -32,7 +32,7 @@ import { MARCHAND } from './donnees/commerce';
 import { heuresDAbri } from './meteo';
 import { MINUTES_JOUR, type Monde, nouvelId, noter, parEtat, quantite, remplacer, saisonLe } from './monde';
 import { finitionNeuve } from '../economie';
-import { maisonPourRanger, valeur as valeurMeuble } from './mobilier';
+import { maisonPourRanger, refusDeLivrer, valeur as valeurMeuble } from './mobilier';
 import { poserASol } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { type Regard, deplaire, malusDe, refusDeTenue, regardDeFamille, seVendAToi } from './tenue';
@@ -439,7 +439,8 @@ function payerLOuvrage(m: Monde, id: string, prix: number): void {
 
 // ───────────── Commander ─────────────
 
-function tenirCommandes(m: Monde): void {
+/** Ce qui est prêt arrive sous ton toit ; rien tant que personne n'a rien commandé. */
+export function tenirCommandes(m: Monde): void {
   const v = villageDe(m.sim.familles);
   if (!v.commandes?.length) return;
   const reste: Commande[] = [];
@@ -467,6 +468,12 @@ const joursPourLui = (m: Pick<Monde, 'sim'>, f: Installee, vaut: number): number
   const devant = (villageDe(m.sim.familles).commandes ?? []).filter((c) => c.famille === f.id).length;
   return COMMANDE.attente[Math.min(COMMANDE.attente.length, Math.max(1, m.sim.richesse?.rang ?? 1)) - 1]! + devant * 2 + Math.max(1, Math.ceil(vaut / COMMANDE.valeurParJour));
 };
+/** Ce qui arrivera sous ton toit, ce meuble compris, dans l'ordre où `tenirCommandes` le rangera : nuit après nuit, puis dans l'ordre des commandes. */
+function fileDesLivraisons(m: Monde, type: string, x: { f: Installee; vaut: number }): readonly { type: string }[] {
+  const prochaine = m.sim.pas + ((EVOLUER.nuit - m.heure + 24) % 24) * 60;
+  const nuit = (pret: number): number => Math.max(0, Math.ceil((pret - prochaine) / MINUTES_JOUR - 1e-6));
+  return [...(villageDe(m.sim.familles).commandes ?? []), { type, pret: m.sim.pas + joursPourLui(m, x.f, x.vaut) * MINUTES_JOUR }].sort((a, b) => nuit(a.pret) - nuit(b.pret));
+}
 function refusCommande(m: Monde, type: string): string | null {
   const x = maitreDe(m, type);
   if (!x) return 'Personne au village ne sait le faire.';
@@ -475,7 +482,8 @@ function refusCommande(m: Monde, type: string): string | null {
   if (!m.sim.ranges) return 'Tu ne peux pas encore ranger de meuble.';
   if ((villageDe(m.sim.familles).commandes ?? []).filter((c) => c.famille === x.f.id).length >= COMMANDE.max) return `Les ${x.f.nom} ont déjà trop d’ouvrage : attends qu’ils aient fini.`;
   if (disponible(m, x.f) < x.vaut) return `C’est un trop gros ouvrage pour les ${x.f.nom} en ce moment.`;
-  if (!m.etat.maisons.some((h) => estCouverte(m.etat, h))) return 'Il faut une maison couverte pour le recevoir.';
+  const place = refusDeLivrer(m, { type }, fileDesLivraisons(m, type, x));
+  if (place) return place;
   if (m.sim.pieces < x.prix) return `Il te manque ${nombre(Math.ceil(x.prix - m.sim.pieces))} pièces.`;
   return null;
 }

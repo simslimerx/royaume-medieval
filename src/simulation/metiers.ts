@@ -8,12 +8,14 @@ import { quantiteEnClair } from '../economie';
 import type { Vec } from '../rendu/contrat';
 import { ecrireAttelage } from './attelage';
 import { estCouverte, estFait } from './bati';
-import { manqueEnTout } from './chantiers';
+import { besoinDe, manqueEnTout } from './chantiers';
 import type { Contenu, EspeceBete, IdCulture, Personne, Simulation } from './contrat';
 import { BETES } from './donnees/attelage';
 import { APPRENTISSAGE, SANTE } from './donnees/besoins';
 import { CUISINIER } from './donnees/cuisine';
+import { SANS_METIER } from './donnees/chantiers';
 import { ID_JOUEUR } from './donnees/depart';
+import { METIERS_A_LEUR_TOUR, TOUR } from './donnees/embauche';
 import type { IdAtelier } from './donnees/fours';
 import { MAITRE } from './donnees/legendes';
 import { AIDES, CARRIERE, CHANTIERS_DE, EFFETS, OUVRAGES, PRESENCE, RECONNUS } from './donnees/metiers';
@@ -26,7 +28,7 @@ import { estFemme, metierPour } from './embauche';
 import { entrer } from './garde-manger';
 import { ardeurDApprenti } from './lecons';
 import { lire } from './lecture';
-import { DT, type Monde, noter, quantite, remplacer, mettre } from './monde';
+import { DT, type Monde, noter, quantite, remplacer, mettre, vue } from './monde';
 import { entend } from './ordres';
 import { outilDuTravail, outilPour } from './outils';
 import { santeDeLaSoif } from './soif';
@@ -336,9 +338,13 @@ const UTILES: Readonly<Partial<Record<IdMetier, (m: Monde) => boolean>>> = {
   boutiquier: (m) => voisins(m) >= METIERS_VILLAGE.boutiquier.familles,
   banquier: (m) => voisins(m) >= METIERS_VILLAGE.banquier.familles && (m.sim.richesse?.rang ?? 1) >= PRETEURS.banquier.rang,
 };
+/** Un chantier ouvert que seul quelqu'un de ce métier peut faire. Tout l'ouvrage du vannier se fait aussi sans métier : le moindre panier l'appelle, comme un tonneau le tonnelier. */
+const attendu = (m: Monde, x: IdMetier): boolean => { const e = vue(m); return m.sim.chantiers.some((c) => { const b = besoinDe(e, c); return b?.metier === x && (x === 'vannier' || b.niveau > SANS_METIER.niveau); }); };
 /** Les métiers qui serviraient aujourd'hui, et que personne à la solde du joueur ne sait déjà. Jamais un métier qui attend son ouvrage. */
-export const metiersUtiles = (m: Monde): IdMetier[] =>
-  (Object.keys(UTILES) as IdMetier[]).filter((x) => METIERS[x].attend === undefined && !m.sim.personnes.some((p) => p.statut === 'solde' && (p.metiers[x] ?? 0) >= 1) && UTILES[x]!(m));
+export const metiersUtiles = (m: Monde): IdMetier[] => {
+  const manque = (x: IdMetier): boolean => METIERS[x].attend === undefined && !m.sim.personnes.some((p) => p.statut === 'solde' && (p.metiers[x] ?? 0) >= 1);
+  return [...(Object.keys(UTILES) as IdMetier[]).filter((x) => manque(x) && UTILES[x]!(m)), ...(TOUR.voie === 'ouvrage' ? METIERS_A_LEUR_TOUR.filter((x) => manque(x) && attendu(m, x)) : [])];
+};
 /** Le métier du prochain journalier utile, à tour de rôle ; null : personne ne servirait. */
 export function journalierUtile(m: Monde, tour: number): IdMetier | null {
   const l = metiersUtiles(m);

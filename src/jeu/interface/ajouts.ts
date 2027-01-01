@@ -58,6 +58,9 @@ export const ROLES_BRANCHES: boolean = reste('roles');
 /** L'habit au niveau des gens (chapitre 6), qui a besoin des rôles : `#eteins=tenue`. */
 export const TENUE_BRANCHEE: boolean = ROLES_BRANCHES && reste('tenue');
 
+/** Commander un meuble au village ; un meuble tout fait attend sous ton toit : `#eteins=mobilier`. */
+export const MOBILIER_BRANCHE: boolean = reste('mobilier');
+
 /** Meubles et objets du dehors sans usage pour le moment : leur notice promettrait ce que le jeu ne fait pas encore. */
 export const CACHES: ReadonlySet<string> = new Set([
   ...(OUTILS_BRANCHES ? [] : ['meule_affuter', 'enclume', 'soufflet_forge']),

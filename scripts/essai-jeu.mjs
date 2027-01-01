@@ -8516,7 +8516,7 @@ async function preparerMarche() {
   const ans = {};
   let q = e;
   for (let a = 1; a <= 10; a++) { for (let j = 0; j < 48; j++) q = S.avancer(q, 24); if ([1, 4, 10].includes(a)) ans[a] = texte(D.jusqua(q, (x) => x.horloge.heure > 13 && x.horloge.heure < 15, 48)); }
-  e = S.activerMobilier({ ...e, simulation: { ...e.simulation, pieces: 3000 } }).etat;
+  e = { ...e, simulation: { ...e.simulation, pieces: 3000 } };
   e = F.donner(F.donner(F.donner(e, 'pain', 150, { x: d.o.x + 12, y: d.o.y + 10 }), 'planches', 12, { x: d.o.x + 13, y: d.o.y + 9 }), 'laine', 6, { x: d.o.x + 14, y: d.o.y + 9 });
   e = F.engager(e, 'paysan', { x: d.o.x + 10, y: d.o.y + 8 });
   e = D.jusqua(e, (x) => S.lireAuVillage(x).bras?.etape === 'demande' && x.horloge.heure > 9 && x.horloge.heure < 12, 24 * 30);
@@ -11085,7 +11085,7 @@ async function espace() {
   M.brancherCarte(c.generateur, c.climatPour);
   const d = D.domaine();
   let e = V.auDebutDe(V.unVillage(6), 'ordinaire');
-  e = S.activerMobilier({ ...e, simulation: { ...e.simulation, pieces: 3000, familles: { ...e.simulation.familles, prochaine: Number.MAX_SAFE_INTEGER } } }).etat;
+  e = { ...e, simulation: { ...e.simulation, pieces: 3000, familles: { ...e.simulation.familles, prochaine: Number.MAX_SAFE_INTEGER } } };
   e = F.donner(F.donner(e, 'pain', 150, { x: d.o.x + 12, y: d.o.y + 10 }), 'laine', 40, { x: d.o.x + 14, y: d.o.y + 9 });
   e = F.engager(e, 'paysan', { x: d.o.x + 10, y: d.o.y + 8 });
   e = D.jusqua(e, (x) => x.horloge.heure > 14 && x.horloge.heure < 16, 48);
