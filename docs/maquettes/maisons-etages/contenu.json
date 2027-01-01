@@ -1,6 +1,6 @@
 {
  "titre": "La mise à jour des maisons",
- "cle": "maquette-maisons-2-ch1",
+ "cle": "maquette-maisons-3-ch3",
  "recherche": "Maquette interactive d’un jeu de village médiéval vu de dessus : deux téléphones côte à côte, le jeu d’aujourd’hui et la proposition. On y essaie les étages, le grenier, le sous-sol et le balcon des maisons, puis on copie ses choix.",
  "chapitres": [
   {
@@ -10,15 +10,15 @@
      "id": "carte",
      "nom": "Les toits fermés",
      "dit": "Deux maisons ont des étages, la chaumière n’en a pas.",
-     "avant": "Lucarnes. Et refais les images selon nos designs.",
-     "fait": "Les lucarnes ont maintenant les vraies tuiles du jeu, leur ombre et leur fenêtre. L’étage plus petit dépasse du toit d’à côté."
+     "avant": "À changer : est-ce que tout fonctionne en mode Regarder et en mode Agir ?",
+     "fait": "Oui, dans les deux. En Regarder, tu choisis l’étage à regarder. En Agir, c’est pareil, et toucher le plancher d’un étage y enverra ton personnage."
     },
     {
      "id": "zoom",
      "nom": "Quand tu zoomes",
      "dit": "Les boutons apparaissent tout seuls près des maisons. Touche G, 1, 0 ou −1. Recule : tout se referme.",
-     "avant": "Le zoom montre les boutons.",
-     "fait": "Aucun toit ne s’ouvre sans que tu touches."
+     "avant": "À changer : un petit effet doux quand les boutons apparaissent.",
+     "fait": "Les boutons glissent et apparaissent en douceur. Agrandis le téléphone de droite, puis recule et rapproche-toi pour le voir."
     }
    ]
   },
@@ -28,23 +28,50 @@
     {
      "id": "echelles",
      "nom": "Les échelles",
-     "dit": "Quatre niveaux de richesse. Touche 1, 0 ou −1 : l’échelle est toujours au même endroit, et on monte tout droit.",
-     "avant": "Avec une échelle, on peut monter direct entre les étages.",
-     "fait": "Une seule échelle traverse toute la maison, du sous-sol au grenier."
+     "dit": "Quatre niveaux de richesse. Touche 1, 0 ou −1 : l’échelle est toujours au même endroit, et on monte tout droit."
     },
     {
      "id": "escaliers",
      "nom": "Les escaliers",
-     "dit": "Essaie les trois formes, simple ou double, et les sept niveaux de richesse.",
-     "avant": "Droit et rond, qui tourne à 90, simple et double, avec des richesses.",
-     "fait": "Droit, en coin (il tourne à 90 degrés) et rond, du bois simple au marbre et or."
+     "dit": "Essaie les trois formes, simple ou double, et les sept niveaux de richesse."
     },
     {
      "id": "places",
      "nom": "Chacun sa place",
-     "dit": "Touche 1, 0 et −1. Chaque escalier arrive à un endroit, et le suivant part d’ailleurs.",
-     "avant": "Les escaliers ne peuvent pas être superposés.",
-     "fait": "Le jeu refusera de poser un escalier au-dessus d’un autre, et dira pourquoi."
+     "dit": "Touche 1, 0 et −1. Chaque escalier arrive à un endroit, et le suivant part d’ailleurs."
+    }
+   ]
+  },
+  {
+   "nom": "Les étages",
+   "ecrans": [
+    {
+     "id": "etage",
+     "nom": "Tout le village à l’étage",
+     "dit": "Les deux maisons à étage montrent leur étage en même temps.",
+     "avant": "Modèle 5, et on voit le toit de ce qui n’a pas d’étage.",
+     "fait": "La chaumière garde son toit. La partie de la grande maison qui n’a pas d’étage garde le sien aussi."
+    },
+    {
+     "id": "gout",
+     "nom": "Bâtir à ton goût",
+     "dit": "Essaie les boutons du bas : aucun étage, petit ou grand, puis les murs et le plancher.",
+     "avant": "Chaque étage est optionnel, et on personnalise les murs et le plancher.",
+     "fait": "Chaque étage a ses propres murs et son propre plancher, différents du bas si tu veux."
+    },
+    {
+     "id": "balcon",
+     "nom": "Le balcon, d’en haut",
+     "dit": "Un plancher sur des poteaux, une balustrade, et une porte pour y aller.",
+     "avant": "Une balustrade avec les poteaux, et du sol dessus.",
+     "fait": "La balustrade est nouvelle, dans le bois du jeu."
+    },
+    {
+     "id": "dessous",
+     "nom": "Le balcon, d’en bas",
+     "dit": "On marche dessous, à l’ombre, entre les poteaux.",
+     "avant": "Cela crée une ombre en dessous lorsqu’on marche.",
+     "fait": "L’ombre est là, avec quelqu’un dedans."
     }
    ]
   }
@@ -57,7 +84,8 @@
    "reponses": [
     "Oui, il dépasse du toit d’à côté, avec son ombre",
     "Non, un seul toit pour toute la maison"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 1,
@@ -66,7 +94,8 @@
    "reponses": [
     "Le jeu, tout seul, dès qu’il y a un étage",
     "Moi, une par une, où je veux"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 1,
@@ -75,7 +104,8 @@
    "reponses": [
     "Oui, quand elles deviennent plus riches",
     "Non, seulement moi"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 1,
@@ -84,7 +114,8 @@
    "reponses": [
     "Tout se referme, les toits reviennent",
     "Ça reste ouvert jusqu’à ce que je touche"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 2,
@@ -93,7 +124,8 @@
    "reponses": [
     "L’échelle prend peu de place, l’escalier monte plus vite et avec de grosses charges",
     "Seulement l’apparence et la place"
-   ]
+   ],
+   "choisie": 1
   },
   {
    "chapitre": 2,
@@ -102,7 +134,8 @@
    "reponses": [
     "Deux personnes se croisent sans attendre, et il vaut plus cher",
     "Seulement à faire beau"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 2,
@@ -111,7 +144,8 @@
    "reponses": [
     "Du niveau 5, le bois sculpté",
     "Dès le premier, en bois simple"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 2,
@@ -120,6 +154,62 @@
    "reponses": [
     "Oui, sur place, comme on améliore un meuble",
     "Non, il faut le démolir et le refaire"
+   ],
+   "choisie": 0
+  },
+  {
+   "chapitre": 3,
+   "cle": "plus",
+   "texte": "Combien d’étages au plus, sans compter le grenier ?",
+   "reponses": [
+    "Deux",
+    "Un seul",
+    "Autant que je veux"
+   ]
+  },
+  {
+   "chapitre": 3,
+   "cle": "porte",
+   "texte": "Est-ce que les murs du bas comptent ?",
+   "reponses": [
+    "Oui : torchis et bois portent un étage, la pierre en porte deux",
+    "Non : tous les murs portent pareil"
+   ]
+  },
+  {
+   "chapitre": 3,
+   "cle": "chantier",
+   "texte": "Comment on bâtit un étage ?",
+   "reponses": [
+    "Un vrai chantier : on ôte le toit, on monte les murs, on remet le toit. On peut habiter le bas pendant ce temps",
+    "Plus simple : l’étage se bâtit sous le toit, sans rien ôter"
+   ]
+  },
+  {
+   "chapitre": 3,
+   "cle": "toit",
+   "texte": "L’ancien toit, quand on ajoute un étage ?",
+   "reponses": [
+    "Ses matériaux servent pour le nouveau",
+    "Il est perdu, il faut en payer un neuf"
+   ]
+  },
+  {
+   "chapitre": 3,
+   "cle": "richesse",
+   "texte": "Un étage est offert à partir de quel niveau de richesse ?",
+   "reponses": [
+    "Du niveau 3",
+    "Dès le début"
+   ]
+  },
+  {
+   "chapitre": 3,
+   "cle": "balcon",
+   "texte": "Que peut-on mettre sur un balcon ?",
+   "reponses": [
+    "Tout ce qui va dehors : banc, table, fleurs, linge",
+    "Rien, on y marche seulement"
    ]
   }
  ]

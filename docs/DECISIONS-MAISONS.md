@@ -41,6 +41,19 @@ Trois morceaux : les maisons qui vieillissent et les ruines, le grenier, les ét
 
 Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 degrés, rond en colimaçon), simple ou double (double dès le niveau 5) ; échelles des niveaux 1 à 4 (branches, planches, bois solide, avec rampe) ; escaliers des niveaux 3 à 9 (bois, bois à rampe, bois sculpté, pierre, pierre de taille, marbre, marbre et or).
 
+## Ses choix, tour 2, chapitres 1 et 2 (copiés de la maquette, mot à mot)
+
+- J’accepte : Les échelles ; Les escaliers ; Chacun sa place
+- On change : Les toits fermés (Question serait le tout fonctionne en mode regarder et en mode agir ?) ; Quand tu zoomes (Petit effet smooth lors d'apparaître les boutons)
+- Un étage plus petit que le bas : on doit le voir d’en haut ? Oui, il dépasse du toit d’à côté, avec son ombre.
+- Les lucarnes, qui les met ? Le jeu, tout seul, dès qu’il y a un étage.
+- Les familles du village peuvent-elles bâtir des étages ? Oui, quand elles deviennent plus riches.
+- Quand tu recules, loin de la maison ? Tout se referme, les toits reviennent.
+- Échelle ou escalier, quelle différence ? Seulement l’apparence et la place.
+- À quoi sert un escalier double ? Deux personnes se croisent sans attendre, et il vaut plus cher.
+- L’escalier double est offert à partir de quand ? Du niveau 5, le bois sculpté.
+- Changer un escalier pour un plus riche ? Oui, sur place, comme on améliore un meuble.
+
 ## Pas décidé
 
 Qui entretient, et avec quoi ; ce que changent les états ; comment il est prévenu ; ce qu'on fait d'une ruine ; le coût d'un étage ; combien d'étages au plus.
