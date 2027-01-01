@@ -56,6 +56,8 @@ export interface TerreFamille {
   readonly part?: number;
   /** Zone peinte à louer : le loyer d'un an convenu, en pièces. Il remplace le taux de la page Impôts. */
   readonly loyer?: number;
+  /** Vendue dans une zone peinte, au prix que le joueur a fixé : laissée, elle ne se reprend pas au rabais. */
+  readonly convenu?: true;
   /** Pas où ils ont refusé de revendre leur terre. */
   readonly refus?: number;
   readonly depuis: number;
@@ -321,7 +323,7 @@ function terreLue(v: unknown): TerreFamille | null {
   const maisonId = texte(v['maisonId']);
   const facon = v['facon'] as FaconFamille;
   if (facon === 'maison' ? !maisonId : !parcelle) return null;
-  return { facon, ...(parcelle && { parcelle }), ...(maisonId && { maisonId }), ...(v['vendue'] === true && { vendue: true as const }), ...(fini(v['prix']) && { prix: Math.max(0, v['prix']) }), ...(fini(v['du']) && v['du'] > 0 && { du: v['du'], part: fini(v['part']) && v['part'] > 0 ? v['part'] : v['du'] / 16 }), ...(fini(v['loyer']) && { loyer: Math.max(0, v['loyer']) }), ...(fini(v['refus']) && { refus: v['refus'] }), depuis: fini(v['depuis']) ? v['depuis'] : 0 };
+  return { facon, ...(parcelle && { parcelle }), ...(maisonId && { maisonId }), ...(v['vendue'] === true && { vendue: true as const }), ...(fini(v['prix']) && { prix: Math.max(0, v['prix']) }), ...(fini(v['du']) && v['du'] > 0 && { du: v['du'], part: fini(v['part']) && v['part'] > 0 ? v['part'] : v['du'] / 16 }), ...(fini(v['loyer']) && { loyer: Math.max(0, v['loyer']) }), ...(v['convenu'] === true && { convenu: true as const }), ...(fini(v['refus']) && { refus: v['refus'] }), depuis: fini(v['depuis']) ? v['depuis'] : 0 };
 }
 /** Un plan se dessine sans rien vérifier : on ne garde que ceux qui ont tout ce qu'il faut. */
 const estPlan = (v: unknown): v is PlanMaison =>

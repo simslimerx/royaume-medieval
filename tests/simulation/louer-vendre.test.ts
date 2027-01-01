@@ -181,6 +181,17 @@ describe('racheter une terre vendue', () => {
       expect(99999 - q.simulation!.pieces + Math.ceil(famille(e).terre!.du ?? 0)).toBeGreaterThanOrEqual(auPlus);
     }
   });
+  it('partie d’elle-même, sa maison ne se reprend pas au rabais : pas de gain à la faire fuir', () => {
+    const { auPlus } = S.conseilPrix(attente, 'vendre', zone(peindre(attente, 'vendre', autourDeLaVide), 'vendre').masque);
+    const avant = riche(peindre(attente, 'vendre', autourDeLaVide, auPlus), 9000);
+    const e = installee(ok(S.accepterFamille(avant, famille(avant).id)).etat);
+    // Chassée par l'impôt, au rang 5, elle part ainsi ; ici, le départ est noté à la main, sans retour possible.
+    const q = jusqua(regler(e, { part: { pas: e.simulation!.pas, cause: 'renvoi' } }), (x) => !!x.simulation!.familles!.laissees?.length, 24 * 20);
+    const l = S.lireFamilles(q)!.laissees[0]!;
+    expect(l.prix).toBeGreaterThanOrEqual(Math.floor(auPlus * 0.97));
+    const r = M.deserialiser(M.serialiser(q));
+    expect(r.ok && S.lireFamilles(r.etat)!.laissees[0]!.prix).toBe(l.prix);
+  });
   it('louée avec ma maison : elle ne s’enlève pas tant qu’ils y vivent', () => {
     const e = riche(peindre(attente, 'louer', autourDeLaVide, 80));
     const l = installee(ok(S.accepterFamille(e, famille(e).id)).etat);

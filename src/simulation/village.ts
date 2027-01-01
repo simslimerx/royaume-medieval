@@ -157,7 +157,9 @@ export function prixLaissee(etat: EtatJeu, l: MaisonLaissee): number {
   // Prise par un prêteur : au prix où il l'a prise, moins ce qu'elle s'abîme.
   if (l.saisie && l.terre.prix) return Math.max(1, Math.round(l.terre.prix * etatLaissee(l, etat.simulation!.pas)));
   const neuve = l.terre.facon === 'maison' ? valeurDeLOrigine(etat, l) : valeurChezEux(etat, l);
-  return Math.max(1, Math.round(LAISSEE.part * (neuve * etatLaissee(l, etat.simulation!.pas) + (l.terre.facon === 'vendue' ? (l.terre.prix ?? 0) : 0))));
+  // Vendue au prix du joueur : jamais moins que ce qu'ils ont payé, à l'usure près. Sans cela, la vendre cher puis les chasser par l'impôt rapporterait.
+  const paye = l.terre.convenu ? Math.ceil((l.terre.prix ?? 0) * etatLaissee(l, etat.simulation!.pas)) : 0;
+  return Math.max(1, paye, Math.round(LAISSEE.part * (neuve * etatLaissee(l, etat.simulation!.pas) + (l.terre.facon === 'vendue' ? (l.terre.prix ?? 0) : 0))));
 }
 const valeurDeLOrigine = (etat: EtatJeu, l: MaisonLaissee): number => {
   const h = etat.maisons.find((x) => x.id === l.terre.maisonId);

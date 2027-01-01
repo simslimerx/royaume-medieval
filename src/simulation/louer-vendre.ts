@@ -178,6 +178,8 @@ export const accepterFamille = (recu: EtatJeu, id: string): ResultatTache =>
     const prix = prixDe(m.etat, z);
     const conclu = { prix: vendre ? prix : 0, ...(!vendre && { loyer: prix }) };
     const dit = 'maisonId' in accueil ? loger(m, f, accueil.maisonId, vendre, conclu) : installer(m, f, vendre ? 'vendue' : 'loue', aLeurTaille(accueil.parcelle, f), conclu);
+    const ici = !('raison' in dit) && vendre ? trouver(m, id) : undefined;
+    if (ici?.terre) changer(m, { ...ici, terre: { ...ici.terre, convenu: true } });
     // Ils ont pu s'en retourner, à cause de ton habit : la zone reste libre.
     if (!('raison' in dit) && trouver(m, id)?.terre) ecrireZones(m, prendreZone(zonesDuMonde(m)!, z.id, id, !('maisonId' in accueil)));
     return dit;
