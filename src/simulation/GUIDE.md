@@ -238,7 +238,7 @@ Les autres ont froid quelques jours, sans mourir. L'alerte `toit` doit donc rest
 
 ## Brancher les ouvriers
 
-Au palier complet seulement. Avant les familles (étape 4), ceux qu'on engage sont des **journaliers de passage** : il en vient un quand on peut le loger et le nourrir. Leurs métiers viennent à tour de rôle (`TOURS`, `donnees/embauche.ts`). Pour le menuisier, le vannier, l'ébéniste, le brodeur et le doreur, un seul réglage, `TOUR.voie` : `garder` (à leur tour, même sans ouvrage), `ouvrage` (quand un chantier les attend), `paysan` (à leur tour, le paysan gardant son rythme d'avant).
+Au palier complet seulement. Avant les familles (étape 4), ceux qu'on engage sont des **journaliers de passage** : il en vient un quand on peut le loger et le nourrir. Leurs métiers viennent à tour de rôle (`TOURS`, `donnees/embauche.ts`). Pour le menuisier, le vannier, l'ébéniste, le brodeur et le doreur, un seul réglage, `TOUR.voie` : `garder` (à leur tour, même sans ouvrage), `ouvrage` (le choix du créateur : quand un chantier les attend, par `metiersUtiles`), `paysan` (à leur tour, le paysan gardant son rythme d'avant).
 
 ### (a) Interface
 

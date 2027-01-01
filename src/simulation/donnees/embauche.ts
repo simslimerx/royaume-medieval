@@ -22,8 +22,8 @@ export const TOURS = {
   /** À leur tour, et le paysan revient aussi souvent qu'avant : un passage sur deux ou trois ; les autres attendent davantage. */
   paysan: [...METIERS_JOURNALIERS, 'menuisier', 'paysan', 'vannier', 'ebeniste', 'paysan', 'brodeur', 'doreur', 'paysan'],
 } as const satisfies Readonly<Record<string, readonly IdMetier[]>>;
-/** LE RÉGLAGE, un seul mot à changer : `garder`, `ouvrage` ou `paysan`. */
-export const TOUR: { voie: keyof typeof TOURS } = { voie: 'garder' };
+/** LE RÉGLAGE, un seul mot à changer : `garder`, `ouvrage` (choix du créateur, 1er janvier) ou `paysan`. */
+export const TOUR: { voie: keyof typeof TOURS } = { voie: 'ouvrage' };
 /** Habileté d'un journalier dans son métier, et à la terre. */
 export const HABILETE_JOURNALIER = { metier: 1.05, terre: 0.85 };
 export const NOMS_JOURNALIERS = ['Aubin', 'Perrin', 'Colas', 'Thibaut', 'Guillot', 'Renaud', 'Martin', 'Josse', 'Lubin', 'Raoul', 'Simon', 'Hugues', 'Evrard', 'Denis', 'Gautier', 'Mahieu', 'Robin', 'Ancel', 'Bertin', 'Lambert'] as const;

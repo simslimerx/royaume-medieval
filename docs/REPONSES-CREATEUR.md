@@ -718,7 +718,10 @@ Réponse du créateur : « Oui, le sel est un bonus ». Avant, dans une partie d
 
 ### Le menuisier, le brodeur et les meubles commandés (réponses du créateur, 1er janvier)
 
-- **Ouvriers, à tour de rôle** : le menuisier et le brodeur se présentent comme les sept autres métiers de journaliers, même sans ouvrage pour eux. Même règle pour le vannier, l'ébéniste et le doreur. Le tour compte douze passages au lieu de sept : chacun revient donc moins souvent, le paysan compris. Pas le pêcheur, qui n'a pas encore d'ouvrage à lui. Mesuré sur quarante ans, avec de quoi loger et nourrir, et en engageant chaque fois : un paysan tous les 21 jours au lieu de 13, un autre métier du tour tous les 62 au lieu de 38 ; en refusant toujours, 69 au lieu de 42, et 208 au lieu de 128. Avec un avis au babillard, le prochain qui passe est du métier que l'on cherche.
+- **Ouvriers, quand un ouvrage les attend** (1er janvier) : le menuisier, le brodeur, le vannier, l'ébéniste et le doreur se présentent quand un chantier a besoin d'eux, comme le tonnelier. Le tour des sept d'avant ne change pas : un paysan tous les 13 jours, un autre métier du tour tous les 38, si l'on engage chaque fois.
+  - Son premier choix, le même jour, avait été « à tour de rôle », même sans ouvrage. Le paysan ne serait alors revenu que tous les 21 jours : prévenu, il a accepté de revenir à « quand un ouvrage les attend ».
+  - Mesuré, une fois le chantier ouvert, en engageant chaque fois : le menuisier vient en 5 jours environ quand peu d'autres métiers sont utiles ; en 59 jours en moyenne, 113 au pire, dans un pays où douze le sont, car les métiers utiles passent chacun à leur tour. Un avis au babillard évite l'attente : le prochain qui passe est du métier que l'on cherche.
+  - Pas le pêcheur, qui n'a pas encore d'ouvrage à lui.
 - **Famille de brodeur** : elle vient d'elle-même, rarement, dans un village déjà formé ; et par une annonce (280 pièces).
 
 Choix faits en construisant, à confirmer :
