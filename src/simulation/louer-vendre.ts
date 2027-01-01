@@ -38,7 +38,9 @@ const VENTE_AU_PLUS = 1 + RACHAT.auPlus;
 /** Ce que gagne la moins riche des familles qui passent : le loyer conseillé doit convenir à toutes. */
 const GAIN_MINIMUM = Math.min(...METIERS_FAMILLES.map((x) => x.produit));
 const casesDu = (m: Masque): Iterable<{ x: number; y: number }> => casesDes(m.lignes.entries());
-const valeurDuSol = (etat: EtatJeu, m: Masque): number => { let s = 0; for (const c of casesDu(m)) s += prixCase(etat, c.x, c.y); return s; };
+const sols = new WeakMap<Masque, number>();
+/** Une terre vaut toujours pareil : on ne la compte qu'une fois. */
+const valeurDuSol = (etat: EtatJeu, m: Masque): number => { let s = sols.get(m); if (s === undefined) { s = 0; for (const c of casesDu(m)) s += prixCase(etat, c.x, c.y); sols.set(m, s); } return s; };
 export interface Conseil { conseille: number; /** Au-delà, personne ne vient. */ auPlus: number }
 /** Le prix que le jeu conseille. À vendre : la terre, et la maison du joueur qui s'y trouve. À louer, pour un an : la part de la page Impôts, sur ce que gagne une famille modeste. */
 export function conseilPrix(etat: EtatJeu, sorte: ALouer, masque: Masque): Conseil {
@@ -228,13 +230,16 @@ export function empieteSurUneZone(avant: EtatJeu, apres: EtatJeu): string | null
   const meubles = change(avant.meubles, apres.meubles, memePose);
   const affaires: Touche[] = [...change(avant.exterieurs, apres.exterieurs, memePose).map((x) => autour(x.x, x.y, Math.min(1, rayonGenant(x)))), ...meubles.filter((x) => x.maisonId === null).map((x) => autour(x.x, x.y, 0.2))];
   const terrain = avant.carte?.possede !== apres.carte?.possede;
-  if (!murs.length && !affaires.length && !meubles.length && !terrain) return null;
+  const dalles = avant.dallages !== apres.dallages;
+  const solEn = (e: EtatJeu, x: number, y: number): string => [[0, 0], [1, 0], [0, 1], [1, 1]].map(([i, j]) => e.dallages?.find((q) => contientCase(q.cases, 2 * x + i!, 2 * y + j!))?.sol ?? '').join();
+  if (!dalles && !murs.length && !affaires.length && !meubles.length && !terrain) return null;
   const touche = (z: Zone, l: readonly Touche[]): boolean => l.some((b) => { for (let y = Math.floor(b.y0); y <= Math.floor(b.y1); y++) for (let x = Math.floor(b.x0); x <= Math.floor(b.x1); x++) if (contientCase(z.masque, x, y)) return true; return false; });
   for (const z of prises) {
     const f = avant.simulation?.familles?.familles.find((x) => x.id === z.famille);
     if (!f) continue;
     const dedans = f.terre?.maisonId !== undefined && meubles.some((x) => x.maisonId === f.terre!.maisonId);
     if (terrain) for (const c of casesDu(z.masque)) if (!contientCase(apres.carte!.possede, c.x, c.y)) return `Les ${f.nom} vivent sur cette terre : tu ne peux pas la rendre.`;
+    if (dalles && (z.sorte === 'vendre' || z.leurMaison)) for (const c of casesDu(z.masque)) if (solEn(avant, c.x, c.y) !== solEn(apres, c.x, c.y)) return `Cette terre est aux ${f.nom} : tu ne peux rien y changer.`;
     if (z.sorte === 'louer' && !z.leurMaison) { if (dedans || touche(z, affaires)) return `Chez les ${f.nom}, tu peux changer les murs, mais pas les meubles ni les affaires.`; } else if (dedans || touche(z, murs) || touche(z, affaires)) return z.sorte === 'vendre' ? `Cette terre est aux ${f.nom} : tu ne peux rien y changer.` : `Les ${f.nom} ont bâti ici eux-mêmes : tu ne peux rien y changer.`;
   }
   return null;

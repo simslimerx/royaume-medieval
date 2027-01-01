@@ -46,6 +46,11 @@ describe('une famille prend une zone peinte', () => {
     // Dans leur jardin, hors du rectangle : rien ne se bâtit.
     expect(S.empieteChezEux(e, batir({ x: d.pre.x + 12, y: d.pre.y + 2 })(e))).toMatch(/tu ne peux rien y changer/);
     expect(S.empieteChezEux(e, batir({ x: d.pre.x + 25, y: d.pre.y + 2 })(e))).toBeNull();
+    // Ni chemin, ni champ ; et toucher ce bout de jardin ouvre leur carte.
+    const sol = ok(M.peindreSol(e, carre(2 * (d.pre.x + 11), 2 * (d.pre.y + 1), 2, 2), 'gravier')).etat;
+    expect(S.empieteChezEux(e, sol)).toMatch(/tu ne peux rien y changer/);
+    expect(S.familleEn(e, d.pre.x + 12.5, d.pre.y + 2.5)?.id).toBe(f.id);
+    expect(S.lireFamilles(e)!.familles[0]!.terre).toBe(`Terre louée, ${forme.length} m²`);
   });
   it('une petite zone leur suffit : sept mètres sur sept ; plus étroit, personne ne vient', () => {
     const e = ok(S.accepterFamille(peindre(attente, 'louer', pre(7, 7)), famille(attente).id)).etat;

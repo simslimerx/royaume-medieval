@@ -85,6 +85,7 @@ export function creerFamilles(o: Outils): Rubrique {
   };
   /** Ce que l'on offre pour chaque terre ; absent : le prix conseillé. */
   const offres = new Map<string, number>();
+  const long = (e: HTMLElement): HTMLElement => { e.classList.add('long-r'); return e; };
   /** Leur terre est vendue : la racheter, à son prix. */
   function racheter(f: VueFamille): HTMLElement[] {
     const { rachat: r } = f;
@@ -95,7 +96,7 @@ export function creerFamilles(o: Outils): Rubrique {
     const { bouton, question } = std.demanderOui({ question: `Offrir ${enPieces(offre)} aux ${f.nom} ?`, cout, sous: 'S’ils acceptent, ils s’en vont', sansRetour: true, empeche: cout > pieces(etat),
       bouton: { texte: 'Offrir', cle: `racheter-terre/${f.id}`, dit: `Offrir ${enPieces(offre)} pour racheter leur terre`, clair: true, faire: () => void o.agir((e) => racheterTerre(e, f.id, offre)) } });
     return [std.ligne({ titre: 'Racheter leur terre', sous: `Prix conseillé : ${enPieces(r.conseille)}${r.du ? `. Ils te doivent ${nombre(r.du)} : tu paies ${nombre(cout)}` : ''}`, ...(cout > pieces(etat) && { note: 'Tu n’as pas assez de pièces' }) }),
-      h('div', 'offre-std', o.compteur({ cle: `rachat/${f.id}`, nom: 'Ton offre', valeur: offre, min: 1, max: 99999, regler: (n) => { offres.set(f.id, n); o.peindre(); } }), bouton), ...question];
+      h('div', 'offre-std', long(o.compteur({ cle: `rachat/${f.id}`, nom: 'Ton offre', valeur: offre, min: 1, max: 99999, regler: (n) => { offres.set(f.id, n); o.peindre(); } })), bouton), ...question];
   }
   function fiche(f: VueFamille): (HTMLElement | null)[] {
     const { compte: c, chantier: t } = f;

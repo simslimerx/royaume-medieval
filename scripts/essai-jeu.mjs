@@ -8320,6 +8320,78 @@ async function preparerDomaine() {
   await v.close();
   return (domaineFamille = { pre: d.pre, maison: d.maison, vide: d.vide, o: d.o, texte: JSON.stringify({ nom: 'Le domaine', partie: M.serialiser(e) }) });
 }
+/** Une terre peinte à vendre : la question avant de vendre, puis le rachat, sur leur petite carte et dans Voisins. */
+async function vendreTerre(vue) {
+  const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  const [M, c, D, S, F] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/jeu/banc/domaine.ts', '/src/simulation/index.ts', '/src/jeu/banc/ferme.ts'].map((x) => v.ssrLoadModule(x)));
+  M.brancherCarte(c.generateur, c.climatPour);
+  const d = D.domaine({ graine: 1 });
+  const ok = (r) => { if (!r.ok) throw new Error(r.raison); return r.etat; };
+  const texte = (nom, e) => JSON.stringify({ nom, partie: M.serialiser(e) });
+  let e = D.quandIlsAttendent(d.e);
+  e = F.avecSim(e, { familles: { ...e.simulation.familles, familles: D.familles(e).map((f) => ({ ...f, bourse: 420 })) } });
+  // Un L : la maison va dans le grand côté, le petit bout est à leur jardin.
+  const cases = [];
+  for (let y = 0; y < 14; y++) for (let x = 0; x < (y < 6 ? 15 : 9); x++) cases.push({ x: d.pre.x + x, y: d.pre.y + 1 + y });
+  e = ok(S.peindreTerre(e, { sorte: 'vendre', cases }));
+  const id = D.familles(e)[0].id;
+  const chez = D.jusqua(ok(S.accepterFamille(e, id)), (x) => !!D.familles(x)[0].compte && x.horloge.heure > 10 && x.horloge.heure < 12, 24 * 40);
+  const textes = [texte('À vendre', e), texte('Vendue', chez)];
+  await v.close();
+  let o = await paysNeuf(vue, 'vendreterre', undefined, textes[0]);
+  let { page, lire, photo } = o;
+  const carte = async () => (await page.locator('.carte-famille').innerText()).replace(/\s+/g, ' ');
+  const f = () => lire(() => window.jeu.session.partie.etat.simulation.familles.familles[0]);
+  const ouvrir = async () => { await lire((x) => { const { session: q } = window.jeu; q.partie.reglerVitesse(0); q.changerOutil('agir'); q.familles.ouvrir(x); }, id); await page.waitForSelector('.carte-famille:visible', { timeout: 8000 }); await o.attendre(900); };
+  await ouvrir();
+  await taper(o, '.carte-famille [data-cle="voir-terre"]');
+  await o.attendre(1200);
+  verifier(/Ils veulent acheter ta terre \d+ m², \d+ pièces/.test(await carte()), `ils la demandent (${await carte()})`);
+  await photo('ils-la-demandent');
+  await taper(o, '.carte-famille [data-cle="accepter"]');
+  await page.waitForSelector('.carte-famille [data-cle="question/oui"]', { timeout: 5000 });
+  verifier(/Vendre cette terre \? Pour \d+ pièces\. Elle ne sera plus à toi/.test(await carte()) && (await f()).etape === 'attend', `« Accepter » demande « Oui » (${await carte()})`);
+  await photo('vendre');
+  await o.attendre(700);
+  await taper(o, '.carte-famille [data-cle="question/oui"]');
+  await o.attendre(500);
+  verifier((await f()).terre?.facon === 'vendue', 'la terre est vendue');
+  await o.contexte.close();
+  o = await paysNeuf(vue, 'vendreterre-rachat', undefined, textes[1]);
+  ({ page, lire, photo } = o);
+  await o.autour({ x: d.pre.x + 7, y: d.pre.y + 9 }, 10);
+  await o.attendre(1500);
+  await photo('chez-eux');
+  await ouvrir();
+  await taper(o, '.carte-famille .infos-gens');
+  await o.attendre(600);
+  await photo('le-i');
+  await taper(o, '.carte-famille [data-cle="racheter-terre"]');
+  await o.attendre(500);
+  verifier(/Racheter leur terre Prix conseillé : .* pièces.*Ils te doivent/.test(await carte()), `le prix conseillé (${await carte()})`);
+  await photo('racheter');
+  await taper(o, '.carte-famille [data-cle="prix/moins"]');
+  await o.attendre(300);
+  await taper(o, '.carte-famille [data-cle="rachat/oui"]');
+  await o.attendre(900);
+  await photo('racheter-oui');
+  await taper(o, '.carte-famille [data-cle="question/non"]');
+  await o.attendre(300);
+  await lire(() => window.jeu.session.familles.fermer());
+  await versPage(o, 'Gens', 'Voisins');
+  await lire((x) => document.querySelector(`[data-cle="famille-fiche/${x}"]`)?.click(), id);
+  await o.attendre(600);
+  await lire((x) => document.querySelector(`[data-cle="racheter-terre/${x}"]`)?.click(), id);
+  await o.attendre(700);
+  await lire((x) => document.querySelector(`[data-cle="racheter-terre/${x}"]`)?.scrollIntoView({ block: 'center' }), id);
+  await photo('voisins');
+  await lire((x) => document.querySelector(`[data-cle="oui/racheter-terre/${x}"]`)?.click(), id);
+  await o.attendre(600);
+  verifier((await f2(lire)) === 'repart', 'rachetée : ils s’en vont');
+  await o.contexte.close();
+  console.log(`Une terre se vend, puis se rachète (${vue}).`);
+}
+const f2 = (lire) => lire(() => window.jeu.session.partie.etat.simulation.familles.familles[0].etape);
 /** Une famille se présente : sa petite carte, sa parcelle tracée au doigt, la maison qu'elle bâtit elle-même, la page rechargée en plein chantier, puis sa journée, caméra à la suite. */
 async function installer(vue) {
   const d = await preparerDomaine();
@@ -11143,7 +11215,7 @@ async function espace() {
   console.log('Espace relance le temps après un clic, et n’appuie que sur ce que l’on a choisi au clavier.');
 }
 
-const SPECIALES = ['espace', 'rebatir', 'barreordi', 'equipement', 'productions', 'touches', 'vitesse', 'champsdujour', 'fichemoi', 'defilantes', 'doigtleve', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'pendant', 'glisser', 'sols', 'personnage', 'recolte', 'chantier', 'ouvertures', 'longe', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'atelier', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots', 'lieux'];
+const SPECIALES = ['vendreterre', 'espace', 'rebatir', 'barreordi', 'equipement', 'productions', 'touches', 'vitesse', 'champsdujour', 'fichemoi', 'defilantes', 'doigtleve', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'pendant', 'glisser', 'sols', 'personnage', 'recolte', 'chantier', 'ouvertures', 'longe', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'atelier', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots', 'lieux'];
 let echec = null;
 try {
   for (const vue of SPECIALES.includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
@@ -11168,7 +11240,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) { await debutant(v); await personnage(v); }
   if (!options.vue || options.vue === 'recolte') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['equipement', equipement], ['productions', productions], ['mafamille', maFamille], ['pendant', pendant], ['barreordi', barreOrdi], ['touches', touchesOrdi], ['vitesse', vitesseTenue], ['champsdujour', champsDuJour], ['fichemoi', ficheMoi], ['defilantes', defilantes], ['doigtleve', doigtLeve], ['installer', installer], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['longe', longe], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['atelier', atelier], ['atelier', gabarit], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['rebatir', rebatir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo], ['lieux', lieux]]) if (!options.vue || options.vue === nom || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur', ...(nom === 'lieux' ? ['petit'] : [])]) await jouer(v);
+  for (const [nom, jouer] of [['equipement', equipement], ['productions', productions], ['mafamille', maFamille], ['pendant', pendant], ['barreordi', barreOrdi], ['touches', touchesOrdi], ['vitesse', vitesseTenue], ['champsdujour', champsDuJour], ['fichemoi', ficheMoi], ['defilantes', defilantes], ['doigtleve', doigtLeve], ['installer', installer], ['vendreterre', vendreTerre], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['longe', longe], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['atelier', atelier], ['atelier', gabarit], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['rebatir', rebatir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo], ['lieux', lieux]]) if (!options.vue || options.vue === nom || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur', ...(nom === 'lieux' ? ['petit'] : [])]) await jouer(v);
   if (!options.vue || options.vue === 'espace') await espace();
   if (!options.vue || options.vue === 'cartes') await cartesGens();
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();

@@ -2,8 +2,10 @@ import type { EtatJeu, ExterieurPose, MeublePose, TracePose } from '../jeu/contr
 import type { PlanMaison } from '../modele/plan';
 import type { BatiMaison, Fait } from './contrat';
 import type { EtatFamilles, Famille, MaisonLaissee } from './familles-etat';
+import { contientCase } from '../modele/masque';
 import { etatMarche } from './agrandir';
 import { venantDe } from './monde';
+import { lesZones } from './terres';
 
 /**
  * Les deux listes réunies : ce qui est au joueur, et ce que les familles ont bâti. SEULS le dessin (`avecFamilles`) et la marche (`avecObstacles`) les
@@ -198,5 +200,5 @@ export function meubleDeFamille(etat: EtatJeu, x: MeublePose): boolean {
   if (x.maisonId) return occupants(etat).some((f) => f.terre?.maisonId === x.maisonId);
   return chezUneFamille(etat, x.x, x.y);
 }
-/** Cette case est-elle dans la parcelle d'une famille ? */
-export const chezUneFamille = (etat: EtatJeu, x: number, y: number): boolean => occupants(etat).some(({ terre }) => { const p = terre?.parcelle; return !!p && x >= p.x && x < p.x + p.l && y >= p.y && y < p.y + p.h; });
+/** Cette case est-elle dans la parcelle d'une famille, ou dans la zone peinte qu'elle a prise ? */
+export const chezUneFamille = (etat: EtatJeu, x: number, y: number): boolean => occupants(etat).some(({ terre }) => { const p = terre?.parcelle; return !!p && x >= p.x && x < p.x + p.l && y >= p.y && y < p.y + p.h; }) || !!lesZones(etat)?.some((z) => z.famille !== undefined && contientCase(z.masque, Math.floor(x), Math.floor(y)));

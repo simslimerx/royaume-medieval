@@ -6,7 +6,7 @@ import { type Case, carteDe, contoursMonde, coutMarche, estAMoi, estBuisson, est
 import { boiteMaison } from '../modele/etat';
 import { contient, distancePolygone, projeter } from '../modele/geometrie';
 import { boiteTrace, maisonsAutour, objetsAutour, tracesAutour } from '../modele/index-spatial';
-import { contientCase } from '../modele/masque';
+import { contientCase, nombreCases } from '../modele/masque';
 import { constructible, gene, rayonSauvage, sauvagesPres } from '../modele/monde';
 import { rayonGenant, segmentsTrace } from '../modele/regles';
 import type { PlanMaison } from '../modele/plan';
@@ -47,6 +47,7 @@ import { type ResultatTache, commander } from './taches';
 import { type Regard, deplaire, direAttente, habitDemande, refusDeTenue, regardDeFamille } from './tenue';
 import { eauLaPlusProche, estCreusee } from './terre';
 import { trouverEntree } from './visites';
+import { lesZones } from './terres';
 import { toutEmporter } from './habits';
 import { inscrireAuLivre } from './lignee';
 import { compterDot, quitterLaMaison } from './succession';
@@ -704,7 +705,12 @@ export const nommerFamille = (recu: EtatJeu, id: string, nom: string): ResultatT
 
 /** À qui est cette case ? */
 export const familleEn = (recu: EtatJeu, x: number, y: number): Famille | null =>
-  recu.simulation?.familles?.familles.find((f) => { const p = f.terre?.parcelle; return p && x >= p.x && x < p.x + p.l && y >= p.y && y < p.y + p.h; }) ?? null;
+  recu.simulation?.familles?.familles.find((f) => { const p = f.terre?.parcelle; return p && x >= p.x && x < p.x + p.l && y >= p.y && y < p.y + p.h; }) ?? dansSaZone(recu, x, y);
+/** Le reste de sa zone, autour de la maison que le joueur lui loue ou lui a vendue, ou de sa parcelle. */
+function dansSaZone(recu: EtatJeu, x: number, y: number): Famille | null {
+  const id = lesZones(recu)?.find((z) => z.famille !== undefined && contientCase(z.masque, Math.floor(x), Math.floor(y)))?.famille;
+  return id === undefined || pieceSous(recu, { x, y }) ? null : recu.simulation!.familles?.familles.find((f) => f.id === id) ?? null;
+}
 /** La famille qui vit dans cette maison du joueur. */
 export const familleDansMaison = (recu: EtatJeu, maisonId: string): Famille | null => recu.simulation?.familles?.familles.find((f) => f.terre?.maisonId === maisonId) ?? null;
 /** Ce geste a-t-il touché à la terre ou à la maison d'une famille ? La phrase, ou null. On ne regarde que ce qui a changé. */
@@ -809,6 +815,8 @@ function direLoyer(m: Monde, f: Famille): string {
   if (!Object.keys(tauxPour(f, tauxVoulus(s), m.sim.richesse?.rang ?? 1, pas, false)).length) return 'Tu ne leur prends rien.';
   return c?.dernier ? `Dernier loyer : ${direDernier(c.dernier)}.` : 'Le loyer se porte tous les six jours : en pièces s’ils en ont, sinon en grain ou en ouvrage.';
 }
+/** Toute sa zone, ou sa parcelle tracée à la main. */
+const surfaceDe = (etat: EtatJeu, f: Famille): number => { const z = lesZones(etat)?.find((x) => x.famille === f.id); const p = f.terre!.parcelle!; return z ? nombreCases(z.masque) : p.l * p.h; };
 const voir = (m: Monde, f: Famille): VueFamille => {
   const adultes = f.membres.filter((x) => x.metier);
   const chef = f.membres[0]!;
@@ -832,7 +840,7 @@ const voir = (m: Monde, f: Famille): VueFamille => {
     gouts: `${COULEURS[f.gouts.couleur].nom}, ${GOUTS[f.gouts.aime]}`, couleur: COULEURS[f.gouts.couleur].teinte, bourse: f.bourse, surface: f.surface, loyer: f.terre?.loyer ?? compte?.parAn ?? loyerParAn(f, (tauxVoulus(m.sim.familles).loyer ?? 0) / 100), loyerDit: direLoyer(m, f), etape: f.etape, phrase, ...(reste !== undefined && { reste }),
     ou: vus[0] ? { x: vus[0].x, y: vus[0].y } : (fondateur ?? f.sortie), ...(fondateur && { fondateur: chef.nom }),
     membres: f.membres.map((x, i) => { const age = ageDe(x, m.sim.pas); return { id: x.id, nom: x.nom, age, quoi: vus[i]?.metier ?? '', fait: vus[i]?.phrase ?? '' }; }),
-    ...(t && { terre: t.facon === 'maison' ? (t.vendue ? `Maison achetée${t.prix ? ` ${t.prix} pièces` : ''}` : 'Dans une maison à toi') : `${t.facon === 'loue' ? 'Terre louée' : `Terre achetée${t.prix ? ` ${t.prix} pièces` : ''}`}, ${t.parcelle!.l * t.parcelle!.h} m²` }),
+    ...(t && { terre: t.facon === 'maison' ? (t.vendue ? `Maison achetée${t.prix ? ` ${t.prix} pièces` : ''}` : 'Dans une maison à toi') : `${t.facon === 'loue' ? 'Terre louée' : `Terre achetée${t.prix ? ` ${t.prix} pièces` : ''}`}, ${surfaceDe(m.etat, f)} m²` }),
     ...(etape && c!.fait < c!.maison && { chantier: { numero: etape.rang + 1, nom: ETAPES_CHANTIER[etape.rang]!.nom, part: Math.min(1, c!.fait / c!.maison), jours } }),
     ...(t?.parcelle && { parcelle: t.parcelle }), ...((f.maison ?? t?.maisonId) !== undefined && { maisonId: t?.maisonId ?? f.maison!.id }), ...(compte && { compte }),
     ...((o) => o && { offre: o })(lireOffre(m.etat, f)), ...((r) => r && { rachat: r })(lireRachat(m.etat, f)),
