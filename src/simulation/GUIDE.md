@@ -1210,7 +1210,7 @@ Aucun réglage à allumer. **`simulation.vin` est absent tant qu'aucun vin n'a �
 - **À la fête** (`offreVin`, `vinDeFete`) : le joueur choisit, `aucun` d'avance. `ordinaire` : un dixième de tonnelet par convive, moitié plus d'entrain ; `meilleur` : des bouteilles entières, les plus vieilles, le double. Tous servis ou personne. `lancerFete(etat, choix)` refuse s'il en manque ; aux noces (`choisirVinDesNoces`, `EtatLignee.noces.vin`), on trinque alors à l'eau. À l'écran : `ligneDuVin` (`royaume/fete.ts`).
 - **Les familles** en achètent selon le degré de leur maison (`VIN_FAMILLES`), à l'étal du joueur ou chez le boutiquier : +3 de bonheur, −3 si une maison aisée n'en trouve plus, jamais sous 40.
 - **Le marchand** en apporte quatre tonnelets à son premier passage de chaque saison, à qui a de la vigne plantée, au moins un rang debout, ET s'y est mis : rangs plantés ou soignés, pressoir ou déjà du vin (`seMetAuVin`), et le rachète au prix de son âge.
-- **À l'écran** : `lireVin(etat)` (millésimes, qualité, verres par jour, s'il manque) attend sa place dans Royaume ; `direLeVin(etat, objetId)` est déjà dans la fiche du tonneau. Dessins : planche `vin` de `scripts/apercu-chantiers.mjs`.
+- **À l'écran** : `lireVin(etat)` (millésimes, qualité, verres par jour, s'il manque) attend sa place dans Royaume ; `direLeVin(etat, objetId)` est déjà dans la fiche du tonneau. Dessins : planche `vin` de `scripts/apercu-chantiers.mjs`. Essais : `tests/simulation/vin.test.ts`, `vin-bouteilles.test.ts`, et la vue `vin` (`npm run essai -- --vue=vin`), dont les parties viennent de `src/jeu/banc/vin.ts`.
 
 ## Triche (pour essayer)
 
