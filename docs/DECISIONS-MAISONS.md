@@ -37,7 +37,7 @@ Trois morceaux : les maisons qui vieillissent et les ruines, le grenier, les ét
 - « Je veux différente catégorie de richesse d'escalier et de echelle. Escalier droit et rond qui tourne a 90. Simple et double »
 - « Comment compte tu séparer le tout par chapitre » : sept chapitres de maquette, acceptés par « Oui » : vu de la carte ; échelles et escaliers ; les étages ; le grenier ; le sous-sol ; les maisons qui vieillissent ; les ruines.
 - « Rajoute un 8e chapitre concernant de nouveaux meuble », « Et un autre sur la gestion dune maison » : neuf chapitres.
-- « Est ce que la cave a vin peut faire parti du grenier » : question posée par lui ; conseillé au sous-sol, à trancher.
+- « Est ce que la cave a vin peut faire parti du grenier » : puis « Rajoute le avec le sous sol on parlera comment gérer le tout dans le chapitre concerné » : la cave à vin va avec le sous-sol ; comment la gérer se décide au chapitre 5.
 
 Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 degrés, rond en colimaçon), simple ou double (double dès le niveau 5) ; échelles des niveaux 1 à 4 (branches, planches, bois solide, avec rampe) ; escaliers des niveaux 3 à 9 (bois, bois à rampe, bois sculpté, pierre, pierre de taille, marbre, marbre et or).
 

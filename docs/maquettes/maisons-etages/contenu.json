@@ -1,5 +1,5 @@
 {
- "titre": "La mise à jour des maisons, chapitre 1",
+ "titre": "La mise à jour des maisons",
  "cle": "maquette-maisons-2-ch1",
  "recherche": "Maquette interactive d’un jeu de village médiéval vu de dessus : deux téléphones côte à côte, le jeu d’aujourd’hui et la proposition. On y essaie les étages, le grenier, le sous-sol et le balcon des maisons, puis on copie ses choix.",
  "chapitres": [
@@ -19,6 +19,32 @@
      "dit": "Les boutons apparaissent tout seuls près des maisons. Touche G, 1, 0 ou −1. Recule : tout se referme.",
      "avant": "Le zoom montre les boutons.",
      "fait": "Aucun toit ne s’ouvre sans que tu touches."
+    }
+   ]
+  },
+  {
+   "nom": "Échelles et escaliers",
+   "ecrans": [
+    {
+     "id": "echelles",
+     "nom": "Les échelles",
+     "dit": "Quatre niveaux de richesse. Touche 1, 0 ou −1 : l’échelle est toujours au même endroit, et on monte tout droit.",
+     "avant": "Avec une échelle, on peut monter direct entre les étages.",
+     "fait": "Une seule échelle traverse toute la maison, du sous-sol au grenier."
+    },
+    {
+     "id": "escaliers",
+     "nom": "Les escaliers",
+     "dit": "Essaie les trois formes, simple ou double, et les sept niveaux de richesse.",
+     "avant": "Droit et rond, qui tourne à 90, simple et double, avec des richesses.",
+     "fait": "Droit, en coin (il tourne à 90 degrés) et rond, du bois simple au marbre et or."
+    },
+    {
+     "id": "places",
+     "nom": "Chacun sa place",
+     "dit": "Touche 1, 0 et −1. Chaque escalier arrive à un endroit, et le suivant part d’ailleurs.",
+     "avant": "Les escaliers ne peuvent pas être superposés.",
+     "fait": "Le jeu refusera de poser un escalier au-dessus d’un autre, et dira pourquoi."
     }
    ]
   }
@@ -58,6 +84,42 @@
    "reponses": [
     "Tout se referme, les toits reviennent",
     "Ça reste ouvert jusqu’à ce que je touche"
+   ]
+  },
+  {
+   "chapitre": 2,
+   "cle": "vitesse",
+   "texte": "Échelle ou escalier, quelle différence ?",
+   "reponses": [
+    "L’échelle prend peu de place, l’escalier monte plus vite et avec de grosses charges",
+    "Seulement l’apparence et la place"
+   ]
+  },
+  {
+   "chapitre": 2,
+   "cle": "double",
+   "texte": "À quoi sert un escalier double ?",
+   "reponses": [
+    "Deux personnes se croisent sans attendre, et il vaut plus cher",
+    "Seulement à faire beau"
+   ]
+  },
+  {
+   "chapitre": 2,
+   "cle": "des",
+   "texte": "L’escalier double est offert à partir de quand ?",
+   "reponses": [
+    "Du niveau 5, le bois sculpté",
+    "Dès le premier, en bois simple"
+   ]
+  },
+  {
+   "chapitre": 2,
+   "cle": "ameliorer",
+   "texte": "Changer un escalier pour un plus riche ?",
+   "reponses": [
+    "Oui, sur place, comme on améliore un meuble",
+    "Non, il faut le démolir et le refaire"
    ]
   }
  ]
