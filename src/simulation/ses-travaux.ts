@@ -2,6 +2,7 @@ import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu } from '../jeu/contrat';
 import type { Alerte } from './alertes';
 import type { Consigne, GenreTravail, Personne } from './contrat';
+import { ID_JOUEUR } from './donnees/depart';
 import { OUTILS_VRAIS } from './donnees/outils';
 import { SCIAGE } from './donnees/chantiers';
 import { TRAVAUX } from './donnees/travaux';
@@ -21,7 +22,7 @@ import { entrepotDe, lieuDeLaConsigne, pourCeDepot, refusDeRemplir, remplirSelon
 import { vivresHorsDuCommun } from './cuisine';
 import { arbresPlantes, fruitiersIci, nombreAReplanter, replanterPour } from './replante';
 import { horsDuCommun } from './fours';
-import { type Travail, raisonBlocage, repondA, tousLesTravaux, travailDe } from './travaux';
+import { type Travail, auTravail, raisonBlocage, repondA, tousLesTravaux, travailDe } from './travaux';
 
 /** SES TRAVAUX, UN PAR UN : ce qu'il en fait, ou ce qu'il attend. La couleur vient de `sommaire.ts` ; ici, les faits. */
 
@@ -36,11 +37,16 @@ function faitDe(m: Monde, p: Personne, c: Consigne, tous: readonly Travail[]): F
   if (metier) return { phrase: `Il faut être ${METIERS[metier].nom}`, possible: false };
   const tout = tous.filter((t) => repondA(t, c) && (t.pour === undefined || t.pour === p.id));
   // « Ranger » accompagne un bouquet : un tas sans place n'arrête pas « Tenir les champs ».
-  const l = c.travaux.length > 1 && !tout.some((t) => faisable(m, p, t)) ? tout.filter((t) => t.genre !== 'ranger') : tout;
+  const ouverts = c.travaux.length > 1 && !tout.some((t) => faisable(m, p, t)) ? tout.filter((t) => t.genre !== 'ranger') : tout;
+  // Toutes les places y sont prises : ce n'est pas son tour qu'il attend. Une seule bûche par terre, et un autre la porte.
+  const pris = ouverts.filter((t) => auTravail(m, t.cle, p.id) >= t.ensemble);
+  const l = ouverts.filter((t) => !pris.includes(t));
   const bon = l.find((t) => faisable(m, p, t));
   if (bon) return possible(sansOutil(m, p, bon));
   if ((['abattre', 'enlever_rocher', 'debroussailler'] as const).some((g) => aPrendreIci(m, p, c, g).length)) return possible();
   if (l.length) return { phrase: raisonBlocage(m, l[0]!, p.id, false) ?? raisonOutil(m, l[0]!, p.id) ?? '', possible: false, viendra: l.some((t) => t.fait > 0) };
+  const autre = pris[0] && !c.travaux.some((g) => g === 'abattre' || g === 'scier' || g === 'approvisionner') ? m.sim.personnes.find((q) => q.id !== p.id && q.activite.cle === pris[0]!.cle) : undefined;
+  if (autre) return repos(autre.id === ID_JOUEUR ? 'Ton personnage s’en occupe' : `${autre.nom} s’en occupe`);
   if (c.travaux.includes('approvisionner')) {
     const l = lieuDeLaConsigne(m, c);
     if (c.depot && !l) return { phrase: 'Ce dépôt n’est plus là', possible: false };

@@ -60,6 +60,23 @@ describe('sans liste, personne ne transforme', () => {
   });
 });
 
+describe('une seule bûche par terre, et un autre la porte déjà', () => {
+  it('sa ligne ne dit pas « Attend son tour » : elle dit qui s’en occupe, ou ce qui manque vraiment', () => {
+    let e = sansSouci(vider({ ...D.e, horloge: { ...D.e.horloge, jour: 60, heure: 7, vitesse: 1 } }));
+    e = epandre(engagerA(engagerA(e, 'paysan', p(16, 13), 0), 'cuisinier', p(17, 13), 1), 'bois', 1, p(16, 14));
+    const tas = e.simulation!.stocks.find((s) => s.genre === 'sol' && (s.contenu.bois ?? 0) > 0)!;
+    const a = (x: EtatJeu, id: string, q: Partial<S.Personne>): EtatJeu => avecSim(x, { personnes: x.simulation!.personnes.map((y) => (y.id === id ? { ...y, ...q } : y)) });
+    const dit = (x: EtatJeu): [string, string] => { const [l] = S.sesTravaux(x, COLIN); return [l!.couleur, l!.phrase]; };
+    const range = a(e, COLIN, { consignes: [{ travaux: ['ranger'] }] });
+    const portee = (x: EtatJeu): EtatJeu => a(x, AUBIN, { activite: { genre: 'porter', etape: 'aller', cle: `g:${tas.id}`, depuis: 0 } as never });
+    expect(dit(range)[0]).toBe('bleu');
+    const nom = e.simulation!.personnes.find((q) => q.id === AUBIN)!.nom;
+    expect(dit(portee(range))).toEqual(['gris', `${nom} s’en occupe`]);
+    const coupe = a(e, COLIN, { consignes: [{ travaux: ['abattre', 'ranger'], zone: { x: p(16, 14).x, y: p(16, 14).y, rayon: 6 } }] });
+    expect(dit(portee(coupe))[0]).not.toBe('bleu');
+  });
+});
+
 describe('les planches d’un chantier', () => {
   const chantier = (): EtatJeu => {
     const e = depart();
@@ -113,7 +130,7 @@ describe('dix bûches restent, et chaque travail dit où il en est', () => {
 
 it('des planches à garder et rien de confié : le jeu le dit à l’ouverture, jusqu’au premier travail donné', () => {
   const e = depart();
-  expect(S.direLesListes(e)).toMatch(/Donne à chacun ses travaux/);
+  expect(S.direLesListes(e)).toMatch(/Donne une liste à chaque employé/);
   expect(S.alertes(e).filter((a) => a.id === 'listes')).toHaveLength(1);
   expect(S.direLesListes(confier(e, COLIN, ['scier']))).toBeNull();
   expect(S.direLesListes(ok(S.reglerFabrication(e, COLIN, true)).etat)).toBeNull();
