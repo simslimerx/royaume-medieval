@@ -63,7 +63,7 @@ const COMPTE: Readonly<Record<string, string>> = {
   'familles-marche.ts lireAuVillage': 'affichage ; la vente passe par `aVendre`', 'alertes.ts feuEnCourt': 'le bois, jamais mis de côté', 'depots.ts choixDeCase': 'choix d’une case, ne prend rien', 'garde-manger.ts total': 'ce qui se mange',
   'montagne.ts tailleEnCours': 'la pierre taillée, qu’aucun atelier ne demande', 'soif.ts libre': 'la pierre et le bois du puits', 'soif.ts creuserDeSoiMeme': 'la pierre et le bois du puits',
   'travaux.ts semailles': 'les graines, jamais mises de côté', 'travaux.ts feuDAbord': 'le bois, jamais mis de côté', 'travaux.ts sciage': 'les planches, qu’aucun atelier ne demande', 'travaux.ts buchesAPrendre': 'le bois', 'travaux.ts refusDeScier': 'le bois', 'travaux.ts nombreOutils': 'les outils',
-  'travaux.ts raisonBlocage': 'la phrase, avec `laissePour`', 'collecte.ts manque': 'le bois, jamais mis de côté',
+  'travaux.ts raisonBlocage': 'la phrase, avec `laissePour`', 'ses-travaux.ts faitDe': 'le bois, jamais mis de côté', 'collecte.ts manque': 'le bois, jamais mis de côté',
   'village.ts cadeauDe': '`enAvons` est `libreDe`',
   'fours.ts chaleurLibre': 'le charbon, jamais mis de côté',
   'bijoux.ts bijouxLibres': 'les bijoux finis, qu’aucun atelier ne demande', 'bijoux.ts lireBijoux': 'les bijoux finis', 'bijoux.ts prendreUnBijou': 'les bijoux finis',
@@ -91,7 +91,7 @@ const SOMME: Readonly<Record<string, string>> = {
   'commerce.ts aVendre': 'retire ce qui est mis de côté', 'production.ts dispoDe': 'le foin et le blé des bêtes',
   'chantiers.ts disponible': 'devis et phrases ; on porte à un chantier par `laissePour`', 'chantiers.ts obstacleDe': 'en a-t-on déjà vu : si une matière existe ici, pas combien', 'etages.ts apercuEffondrement': 'affichage',
   'commerce.ts nourritureApres': 'ce qui se mange', 'cuisine.ts rassembler': 'ce qui se mange', 'embauche.ts attraitDe': 'ce qui se mange', 'richesse.ts rationsEnReserve': 'ce qui se mange', 'travaux.ts rationsDesStocks': 'ce qui se mange', 'rangement.ts chercherLot': 'les herbes',
-  'attelage.ts alertesBetes': 'le foin', 'attelage.ts refusAchat': 'le foin', 'lecture.ts boisDeChauffage': 'le bois', 'outils.ts recollerOutils': 'les outils',
+  'attelage.ts foinGarde': 'le foin', 'attelage.ts refusAchat': 'le foin', 'lecture.ts boisDeChauffage': 'le bois', 'outils.ts recollerOutils': 'les outils',
   'bijoux.ts enReserve': 'les bijoux finis, qu’aucun atelier ne demande', 'habits.ts enReserve': 'ce qui se porte, qu’aucun atelier ne demande', 'roles.ts tenirRoles': 'ce qui se porte', 'prets.ts toucheAuGage': 'les bijoux en gage',
   'fours.ts placeDuVin': 'le vin, qu’aucun atelier ne demande', 'vin.ts tenirVin': 'le vin',
 };

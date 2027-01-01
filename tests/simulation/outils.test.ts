@@ -220,7 +220,7 @@ describe('à l’ouvrage', () => {
   it('à deux pour une hache : celle-ci reste au joueur, l’autre se taille la sienne en bois', () => {
     const base = avecOutils(allume(nouvelle(1)), cinq());
     const moi = base.simulation!.personnes[0]!;
-    let e = avecSim(base, { personnes: [moi, { ...moi, id: 'compagnon', nom: 'Aubin', statut: 'solde', ordres: [], consignes: [] }] });
+    let e = avecSim(base, { personnes: [moi, { ...moi, id: 'compagnon', nom: 'Aubin', statut: 'solde', ordres: [], consignes: [{ travaux: ['abattre'] }] }] });
     e = designerProche(e, 'arbre', 'abattre').e;
     for (const s of proches(e, 'arbre', 6).slice(1)) { const x = S.designer(rallier(e, s), { genre: 'abattre', sauvageId: s.id }); if (x.ok) e = x.etat; }
     expect(S.trousse(e, 'compagnon').find((x) => x.outil === 'hache')?.raison).toBe('Il lui manque une hache : il s’en taille une en bois.');

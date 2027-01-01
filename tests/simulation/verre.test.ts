@@ -65,11 +65,11 @@ describe('le four de verrier', () => {
   });
   it('un verrier s’y met sans un ordre, s’il a le sable ET le charbon ; il ne prend pas celui que tu gardes', () => {
     const matiere = { sable: 9, charbon: 6 };
-    expect(fait(jusqua(lieu(['verrier'], matiere), (x) => fait(x, 'verre') > 0), 'verre')).toBe(6);
+    expect(fait(jusqua(quiProduisent(lieu(['verrier'], matiere)), (x) => fait(x, 'verre') > 0), 'verre')).toBe(6);
     // Pas assez de charbon : rien ne commence, et rien ne reste bloqué à demi chargé.
-    const court = jours(lieu(['verrier'], { sable: 9, charbon: 5 }), 2);
+    const court = jours(quiProduisent(lieu(['verrier'], { sable: 9, charbon: 5 })), 2);
     expect([four(court).fournee, S.quantiteDe(court, 'sable')]).toEqual([undefined, 9]);
-    const e = lieu(['verrier'], matiere, ['aire_depot']);
+    const e = quiProduisent(lieu(['verrier'], matiere, ['aire_depot']));
     const garde = jours(ok(S.reglerEntrepot(e, `objet/${e.exterieurs.at(-1)!.id}`, 'charbon', 6)).etat, 2);
     expect([four(garde).fournee, S.quantiteDe(garde, 'charbon')]).toEqual([undefined, 6]);
   });

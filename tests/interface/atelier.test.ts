@@ -13,6 +13,8 @@ import { telephone } from './outils';
 
 /** La fenêtre d'un atelier, avec les réglages d'une vraie partie (`peupler`). */
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+/** Le banc coche « Produire tout seul » à qui il engage ; ici, personne ne l'a. */
+const sansConfier = (e: EtatJeu): EtatJeu => { const { fabrication: _f, ...simulation } = e.simulation!; return { ...e, simulation }; };
 let seul: PaysAteliers;
 let garni: PaysAteliers;
 beforeAll(() => {
@@ -40,7 +42,7 @@ describe('ce qu’elle dit', () => {
   it('avec l’artisan : son nom, son métier, l’interrupteur ; l’enclume, elle, attend toujours un ordre', () => {
     expect(lire(quiProduisent(garni.e), 'metier_tisser')).toMatchObject({ dit: 'Aubin, tisserand', sans: null, seul: { nom: 'Aubin', actif: true } });
     // Sans qu'on le lui ait confié, il ne s'y met pas, et la fenêtre dit quoi faire.
-    expect(lire(garni.e, 'metier_tisser')).toMatchObject({ seul: null, pasSeul: 'Ajoute-le aux travaux d’Aubin, dans Gens' });
+    expect(lire(sansConfier(garni.e), 'metier_tisser')).toMatchObject({ seul: null, pasSeul: 'Ajoute-le aux travaux d’Aubin, dans Gens' });
     expect(lire(garni.e, 'enclume')).toMatchObject({ dit: 'Aubin, forgeron', seul: null, pasSeul: 'Ici, toujours sur ton ordre' });
   });
   it('les durées : en heures jusqu’à vingt, puis en jours de dix heures', () => {
@@ -127,7 +129,7 @@ describe('toujours en garder', () => {
     const e = ok(S.reglerAtelier(quiProduisent(garni.e), id('metier_tisser'), false)).etat;
     expect(garde(e).empeche).toMatch(/tant qu’Aubin attend tes ordres/);
     expect(garde(seul.e).empeche).toMatch(/Fabriquer ce qui manque/);
-    expect(garde(garni.e).empeche).toBe('Ce travail n’est pas dans la liste d’Aubin : ajoute-le dans Gens');
+    expect(garde(sansConfier(garni.e)).empeche).toBe('Ce travail n’est pas dans la liste d’Aubin : ajoute-le dans Gens');
     const aubin = garni.e.simulation!.personnes.find((q) => q.vocation === 'tisserand')!.id;
     const [confie, seulement] = [{ ...garni.e, simulation: { ...garni.e.simulation!, personnes: garni.e.simulation!.personnes.map((q) => (q.id === aubin ? { ...q, consignes: [{ travaux: ['ouvrager' as const] }] } : q)) } }, ok(S.reglerFabrication(garni.e, aubin, true)).etat];
     for (const e of [confie, seulement]) expect(garde(e).empeche).toBeUndefined();

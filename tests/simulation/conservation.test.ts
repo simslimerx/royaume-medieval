@@ -5,7 +5,7 @@ import type { IdRessource } from '../../src/donnees/ressources';
 import { RESSOURCES_DE_CASE } from '../../src/donnees/cases';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { equiper, legroupe, paysDeChasse, poserLeJoueur } from '../../src/jeu/banc/chasse';
-import { domaine, engagerA, epandre, garnir, sansSouci, vider } from '../../src/jeu/banc/entrepots';
+import { domaine, engagerA, quiProduisent, epandre, garnir, sansSouci, vider } from '../../src/jeu/banc/entrepots';
 import { type P, auJour, avecSim, batiTout, donner } from '../../src/jeu/banc/ferme';
 import { unVillage } from '../../src/jeu/banc/village';
 import * as M from '../../src/modele';
@@ -270,7 +270,7 @@ describe('rien ne se crée ni ne disparaît, jour après jour', () => {
     const a = creerAlea(700 + graine);
     let e = base(a.entier(20, 200));
     e = batiTout(ok(M.poserMeuble(e, { type: 'table_couture', point: p(5.6, 7.6), angle: 0 })).etat);
-    e = loger(engagerA(engagerA(e, 'tailleur', p(8, 13), 0), 'transporteur', p(11, 13), 1));
+    e = quiProduisent(loger(engagerA(engagerA(e, 'tailleur', p(8, 13), 0), 'transporteur', p(11, 13), 1)));
     // Sans les trente niveaux : tout s'y coud, jusqu'à l'habit de haute noblesse.
     { const { richesse: _r, ...s } = e.simulation!; e = { ...e, simulation: s }; }
     for (const [i, [r, q]] of ([['tissu', 60], ['peaux', 12], ['laine', 24], ['teinture', 24], ['cuir', 6], ['fourrures', 12], ['or', 3], ['bijoux', 2], ['bijoux_couronne', 1], ['bijoux_emeraude', 2], ['bijoux_bracelet_or', 1]] as const).entries()) e = epandre(e, r, q, p(18, 14 + i * 3));
