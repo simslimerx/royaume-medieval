@@ -22,8 +22,13 @@
 .faits-std dd { margin: 0; font-weight: 600; }
 
 /* ── Ses outils ────────────────────────────────────────── */
-.outils-std .cases-std:not(.places-porte, .choix-porte) > .case-std { gap: 5px; padding-inline: 5px 3px; }
-.outils-std .cases-std:not(.places-porte, .choix-porte) > .case-std b { font-size: 13.5px; letter-spacing: -0.02em; }
+.std-r .tuiles-outil > .case-std { gap: 5px; padding-inline: 5px 3px; }
+.std-r .tuiles-outil > .case-std b { font-size: 13.5px; letter-spacing: -0.02em; }
+@media (max-width: 345px), (orientation: landscape) and (min-width: 640px) and (max-width: 899px) {
+  .std-r .tuiles-outil > .case-std { gap: 4px; padding-inline: 3px 2px; }
+  .std-r .tuiles-outil > .case-std > :is(canvas, .icone) { width: 23px; height: 23px; }
+  .std-r .tuiles-outil > .case-std b { font-size: 12px; letter-spacing: -0.03em; }
+}
 .royaume .outils-std h3 { margin: 0; padding: 8px 0 3px; font: 600 13px var(--sans, inherit); color: var(--encre-douce); }
 
 /* ── Ses travaux : la couleur du numéro, et sa phrase ──── */
