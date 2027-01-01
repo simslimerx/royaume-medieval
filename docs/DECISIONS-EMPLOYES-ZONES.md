@@ -75,7 +75,7 @@ Elle réunit : le sommaire par employé et ses couleurs ; Travaux (zone peinte, 
 
 Page HTML interactive, « l'ancienne version à gauche et la nouvelle à droite », côte à côte, avec « une petite barre en haut » pour choisir la situation : « quand tu peins, voici comme ça ; quand un ouvrier manque de quoi, voici comme ça ». « Toutes les situations possibles ». Elle couvre la page Gens et la page Voisins, pour qu'il valide tout le fonctionnement.
 
-Créée le 31 décembre, privée : https://claude.ai/artifact/34BCDZ3HaaXqsBy2ETqvZ6. Le vrai jeu des deux côtés, 33 situations, neuf employés, trois questions ; ses réponses sont attendues.
+Créée le 31 décembre, privée : https://claude.ai/artifact/34BCDZ3HaaXqsBy2ETqvZ6. Le vrai jeu des deux côtés, séparée par chapitre à sa demande (1er janvier), 42 situations jusqu'au chapitre 5, neuf employés, sept questions ; ses réponses sont attendues. Le chapitre 6 s'y ajoute dès qu'il est construit.
 
 ## OÙ EN EST LA CONSTRUCTION (branche `claude/essai-employes-zones`)
 
@@ -83,8 +83,8 @@ Créée le 31 décembre, privée : https://claude.ai/artifact/34BCDZ3HaaXqsBy2ET
 - Étape 2 (page Gens) : construite, APPROUVÉE par lui le 31 décembre. Couleurs, Outils, copier une liste, `listes-laissees.ts`.
 - Étape 3 (zones de travail) : construite, APPROUVÉE par lui le 31 décembre. `zone-peinte.ts`, `zone-de-travail.ts`, `dictee.ts` (peindre, carte des zones).
 - Étape 4 (zones commune et personnelle) : construite, à lui présenter dans la maquette. `terres.ts`, `au-commun.ts`, `dictee.ts` (`peindreTerres`), `construire/zones.ts`.
+- Étape 5 (transporteur) : construite, à lui présenter dans la maquette. `Consigne.depot`, `remplirSelonSaListe`, `reglerTransit` (`entrepots.ts`), `arrivee` (`ramassage.ts`), `replante.ts`. Choisi par prudence, PAS décidé par lui (questions dans la maquette) : on ne dépose au transit que s'il n'est pas plus loin que le vrai dépôt ; replanter ne coûte rien ; les souches d'avant comptent aussi ; un bâtiment avec un atelier ne peut pas être un transit.
 - Étape 6 (louer, vendre, racheter) : construite sur `claude/essai-louer-vendre`, à lui présenter. `louer-vendre.ts`, `dictee.ts` (le prix), `compteurPrix.ts`, `carteFamille.ts`, `royaume/familles.ts`.
-- Étape 5 : à brancher. Les règles pures existent (`zones.ts`, `zones-formes.ts`, `rachat.ts`, `replanter.ts`).
 - À la toute fin, une seule fois : refaire les empreintes (`*-identite.test.ts`, `socle-chapitre-4`, `chapitre-4-allume`), après avoir prouvé que seules les règles voulues les changent.
 
 ## CHOIX PRUDENTS DE L'ÉTAPE 6, À LUI DEMANDER (rien de ceci n'est décidé)

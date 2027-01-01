@@ -41,7 +41,7 @@ export const ZONE_PEINTE = { max: 6000 };
 /** Avis au plus sur un panneau. */
 export const AVIS_MAX = 12;
 /** Ce que l'on peut confier à quelqu'un, par ordre permanent ou par avis, dans l'ordre où le proposer. */
-export const TRAVAUX_A_CONFIER: readonly GenreTravail[] = ['abattre', 'enlever_rocher', 'becher', 'semer', 'apporter_graines', 'desherber', 'recolter', 'cueillir', 'batir', 'apporter_materiaux', 'ranger', 'garnir_feu', 'glaner', 'debroussailler', 'arracher_souche', 'scier', 'conserver', 'ouvrager', 'fondre', 'trier', 'cuisiner', 'forger_outil',
+export const TRAVAUX_A_CONFIER: readonly GenreTravail[] = ['abattre', 'replanter', 'enlever_rocher', 'becher', 'semer', 'apporter_graines', 'desherber', 'recolter', 'cueillir', 'batir', 'apporter_materiaux', 'ranger', 'approvisionner', 'garnir_feu', 'glaner', 'debroussailler', 'arracher_souche', 'scier', 'conserver', 'ouvrager', 'fondre', 'trier', 'cuisiner', 'forger_outil',
   'arroser', 'pailler', 'fumer_champ', 'soigner', 'tondre', 'faucher_foin', 'botteler', 'recolter_ruche', 'tailler_vigne', 'vendanger', 'puiser', 'reparer', 'entretenir_outil', 'poser',
   'pecher', 'poser_collet', 'relever_collet', 'chasser',
   'creuser', 'extraire', 'prospecter', 'tailler', 'creuser_terre', 'remblayer'];

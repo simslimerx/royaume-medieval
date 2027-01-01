@@ -51,7 +51,7 @@ export interface FileJoueur {
 type Rendu = { ok: true; etat: EtatJeu; avis?: string } | { ok: false; raison: string };
 
 const ICONE_TRAVAIL: Readonly<Record<string, NomIcone>> = {
-  abattre: 'agir', scier: 'couper', becher: 'jardin', semer: 'jardin', desherber: 'jardin', recolter: 'ble', vendanger: 'legumes', tailler_vigne: 'couper', cueillir: 'ble', ranger: 'reserve', approvisionner: 'reserve', apporter_materiaux: 'reserve', apporter_graines: 'jardin', batir: 'construire', poser: 'meubler', debroussailler: 'serpe',
+  abattre: 'agir', scier: 'couper', becher: 'jardin', semer: 'jardin', desherber: 'jardin', recolter: 'ble', vendanger: 'legumes', tailler_vigne: 'couper', cueillir: 'ble', ranger: 'reserve', approvisionner: 'reserve', replanter: 'jardin', apporter_materiaux: 'reserve', apporter_graines: 'jardin', batir: 'construire', poser: 'meubler', debroussailler: 'serpe',
   puiser: 'goutte', extraire: 'pioche', creuser: 'pioche', effondrer: 'pioche', fondre: 'eclair', ouvrager: 'marteau', recolter_ruche: 'agir', trier: 'marteau',
   chasser: 'arc', equiper: 'marteau', dresser: 'sabot', garnir_feu: 'soleil', soigner: 'poule', tondre: 'couper', boucherie: 'sabot', fumer_champ: 'pelle', pailler: 'foin', faucher_foin: 'foin', botteler: 'foin', fabriquer_outil: 'construire', afficher: 'plume', lire_avis: 'plume',
 };

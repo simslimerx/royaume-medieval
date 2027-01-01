@@ -1,6 +1,7 @@
 import { relireTerres } from './terres';
 import { METIERS, type IdMetier } from '../donnees/metiers';
 import { TOITS } from '../donnees/materiaux';
+import { ficheExterieur } from '../donnees/exterieur';
 import { MEUBLES } from '../donnees/meubles';
 import { RESSOURCES } from '../donnees/ressources';
 import type { Masque, MeublePose } from '../jeu/contrat';
@@ -31,7 +32,7 @@ import { relireCases } from './cases';
 import { relireTriche } from './triche-etat';
 import { relireCases as relireZone } from './zone-peinte';
 import { relireListes } from './listes-laissees';
-import { relireCollecte, relireEntrepots, relireFabrication } from './entrepots-etat';
+import { lieuLu, relireCollecte, relireEntrepots, relireFabrication } from './entrepots-etat';
 import { relireLieux } from './noms-lieux-etat';
 import { ETAPES_CHANTIER } from './donnees/chantiers';
 import type { Motif } from './chemin';
@@ -140,8 +141,8 @@ function ordre(b: Brut, id: string): Ordre | null {
 const consignes = (v: unknown): Consigne[] =>
   liste(v).flatMap((b): Consigne[] => {
     const travaux = Array.isArray(b['travaux']) ? b['travaux'].filter((g): g is GenreTravail => typeof g === 'string' && Object.hasOwn(TRAVAUX, g)) : [];
-    const [zone, parcelleId] = [b['zone'], texte(b['parcelleId'])];
-    return travaux.length ? [{ travaux, ...(point(zone) && { zone: relireZone((zone as unknown as Brut)['cases']) ?? { x: zone.x, y: zone.y, rayon: positif((zone as unknown as Brut)['rayon'], 1) } }), ...(parcelleId && { parcelleId }) }] : [];
+    const [zone, parcelleId, depot] = [b['zone'], texte(b['parcelleId']), lieuLu(b['depot'])];
+    return travaux.length ? [{ travaux, ...(point(zone) && { zone: relireZone((zone as unknown as Brut)['cases']) ?? { x: zone.x, y: zone.y, rayon: positif((zone as unknown as Brut)['rayon'], 1) } }), ...(parcelleId && { parcelleId }), ...(depot && { depot }) }] : [];
   });
 const PLAINTES_LUES: readonly Plainte['raison'][] = ['impaye', 'faim', 'froid', 'sans_toit', 'epuise'];
 function contratLu(c: Brut): ContratOuvrier {
@@ -384,7 +385,7 @@ export function lireSimulation(v: unknown): Simulation | null {
     objets.add(id);
     return [{ id, depuis: positif(b['depuis']), cueilli: positif(b['cueilli']), fait: positif(b['fait']) }];
   });
-  const marques = lire<MarqueSol>(v['marques'], (b, id) => (point(b) ? { id, genre: parmi(b['genre'], ['souche', 'terre_nue'] as const, 'terre_nue'), x: b.x, y: b.y, rayon: positif(b['rayon'], 0.5), depuis: positif(b['depuis']) } : null));
+  const marques = lire<MarqueSol>(v['marques'], (b, id) => (point(b) ? { id, genre: parmi(b['genre'], ['souche', 'terre_nue'] as const, 'terre_nue'), x: b.x, y: b.y, rayon: positif(b['rayon'], 0.5), depuis: positif(b['depuis']), ...(texte(b['arbre']) && (b['arbre'] === '?' || ficheExterieur(texte(b['arbre'])!)?.categorie === 'arbre') && { arbre: texte(b['arbre'])! }), ...(positif(b['fait']) > 0 && { fait: positif(b['fait']) }), ...(b['replante'] === true && { replante: true as const }) } : null));
   const bilan = estObjet(v['bilan']) ? v['bilan'] : {};
   // Seulement ceux que donne `nouvelId` : une réserve porte le numéro de son meuble, compté par le modèle.
   const numeros = [...ids].map((id) => Number(/^(?:avis|bete|bache|enclos|pre|charge|charrette|brouette|endroit|journalier|marchand|marque|occasion|ordre|roche|parcelle|lettre|messager|tache|sol)-(\d+)$/.exec(id)?.[1] ?? 0)).filter(Number.isSafeInteger);

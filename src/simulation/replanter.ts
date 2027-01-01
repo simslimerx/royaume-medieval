@@ -9,6 +9,8 @@ export const REPLANTER = {
   ecart: 2.2,
   /** Endroits essayés avant de renoncer. */
   essais: 24,
+  /** Heures pour mettre un jeune arbre en terre. */
+  heures: 1,
 } as const;
 
 /**

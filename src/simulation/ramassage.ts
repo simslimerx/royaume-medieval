@@ -9,7 +9,7 @@ import { ENTREPOTS, MATIERES_FRAGILES, RAMASSAGE, RECOLTES } from './donnees/ent
 import { PERTE_A_DIRE } from './donnees/rangement';
 import { AVEC_ARTICLE, FRAGILES } from './donnees/ressources';
 import { DISTANCE_REFERENCE, PERTE_AU_SOL } from './donnees/travaux';
-import { aDegager, aRemplir, allees, chargeProbable, deLaCle, enRouteVers, enStock, entrepotDe, entrepotQuiManque, libreDans, lieuDuStockId, manqueA, placeOuverte, tropDe, vaPrendre } from './entrepots';
+import { aDegager, aRemplir, allees, chargeProbable, deLaCle, enRouteVers, enStock, entrepotDe, entrepotQuiManque, libreDans, lieuDuStockId, manqueA, placeOuverte, porteLesDepots, transitEnPassant, tropDe, vaPrendre } from './entrepots';
 import { pieceSous } from '../modele';
 import { tasDesBetes } from './elevage';
 import { maisonsPrises } from './familles-union';
@@ -105,7 +105,12 @@ export function phrasePromise(m: Monde, s: Stock): string | null {
 // ───────────── Où poser, et dans quel ordre ─────────────
 
 /** Où porter cela : l'entrepôt à qui il en manque, sinon la réserve ordinaire. */
-export const arrivee = (m: Monde, r: IdRessource, q: number, p: Vec, sauf?: string): Stock | null => entrepotQuiManque(m, r, p, sauf) ?? reservePour(m, r, q, p);
+export function arrivee(m: Monde, r: IdRessource, q: number, p: Vec, sauf?: string): Stock | null {
+  const droit = entrepotQuiManque(m, r, p, sauf) ?? reservePour(m, r, q, p, !!m.sim.entrepots?.some((e) => e.transit));
+  // Chacun laisse au dépôt de transit ce qu'il porte, s'il passe devant ; celui qui remplit les dépôts va tout droit.
+  const qui = sauf === undefined ? undefined : m.sim.personnes.find((x) => x.id === sauf);
+  return (qui && porteLesDepots(qui) ? null : transitEnPassant(m, r, p, droit)) ?? droit;
+}
 const [pertesVues, pertesCommunes] = [memoire<Map<string, number>>(), memoire<Map<string, number>>()];
 /** Part de ce tas qui se perd chaque jour. */
 function perte(m: Monde, s: Stock, r: IdRessource): number {

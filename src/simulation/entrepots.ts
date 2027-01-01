@@ -8,7 +8,7 @@ import { estFemme } from './embauche';
 import { forceAvec, portage } from './attelage';
 import { meubleDe } from './bati';
 import { PHRASES_MOTIF } from './chemin';
-import type { Personne, Priorite, Stock } from './contrat';
+import type { Consigne, Personne, Priorite, Stock } from './contrat';
 import { CAPACITE_PORTAGE } from './donnees/besoins';
 import { CARAVANE } from './donnees/caravane';
 import { ID_JOUEUR } from './donnees/depart';
@@ -18,7 +18,7 @@ import { ENTREPOTS } from './donnees/entrepots';
 import { FOURNEES } from './donnees/rangement';
 import { AVEC_ARTICLE } from './donnees/ressources';
 import type { Entrepot, LieuEntrepot, RegleEntrepot } from './entrepots-etat';
-import { ouTrouver } from './fours';
+import { ateliersPoses, ouTrouver } from './fours';
 import { leBatiment, nomDuBatiment } from './noms-lieux';
 import { MINUTES_JOUR, type Monde, RIEN, entrees, memoire, nouvelId, quantite, total, version } from './monde';
 import { commentSeFabrique, fabricationDe } from './production';
@@ -276,6 +276,8 @@ export function libreDans(m: Monde, s: Stock, r: IdRessource, sauf?: string): { 
   }
   if (s.genre === 'sol') return { q: s.baluchon && tientDansLeSac(r) ? 0 : partLibre(m, s, r, sauf), rang: 1 };
   const l = lieuDuStockId(m.etat, s.id);
+  // Rien ne reste dans un dépôt de transit : on y prend avant d'aller ailleurs.
+  if (l && entrepotDe(m, l)?.transit) return { q: Math.max(0, la - enPartance(m, s.id, r, sauf)), rang: 1 };
   // Une auge, un fumoir, la caravane : ce qu'il y a là y reste. Un ornement aussi. Le poisson une fois fumé, lui, s'emporte.
   if (!l) return r === 'poisson_fume' && FOURNEES[conteneursDe(m.etat).get(s.id)?.type ?? '']?.quoi === 'frais' ? { q: Math.max(0, la - enPartance(m, s.id, r, sauf)), rang: 2 } : rien;
   const parti = enPartance(m, s.id, r, sauf);
@@ -368,7 +370,7 @@ export function travailEntrepot(m: Monde, cle: string): Travail | null {
   const c = deLaCle(cle);
   const e = c && m.sim.entrepots?.find((x) => x.id === c.id);
   const l = e && lieuxDeRangement(m.etat).get(cleDe(m.etat, e.lieu));
-  return l && (c!.ressource === '*' || (c!.trop ? e.regles[c!.ressource]?.max !== undefined : e.regles[c!.ressource]?.garder)) ? travailVers(cle, l) : null;
+  return l && (c!.ressource === '*' || (c!.trop ? e.transit || e.regles[c!.ressource]?.max !== undefined : e.regles[c!.ressource]?.garder)) ? travailVers(cle, l) : null;
 }
 
 // ───────────── Le trop-plein ─────────────
@@ -377,6 +379,8 @@ const tropVus = memoire<readonly { e: Entrepot; l: LieuDeRangement; r: IdRessour
 /** Les ressources qui passent leur « au plus », sans compter ce que l'on emporte déjà. */
 const debordent = (m: Monde): ReturnType<typeof tropVus> => tropVus([m.sim.stocks, version(m.sim.stocks), m.sim.entrepots, lieuxDeRangement(m.etat), m.etat.maisons], () => [...regles(m)].flatMap(([cle, e]) => {
   const l = lieuxDeRangement(m.etat).get(cle);
+  // D'un dépôt de transit, tout s'en va.
+  if (l && e.transit) return [...new Set(l.meubles.flatMap((k) => entrees(stockDe(m, k.id)?.contenu ?? {}).map(([r]) => r)))].flatMap((r) => (enStock(m, l, r) >= Math.min(0.5, ENTREPOTS.miettes) ? [{ e, l, r, max: 0 }] : []));
   return l ? (Object.entries(e.regles) as [IdRessource, RegleEntrepot][]).flatMap(([r, { max }]) => (max !== undefined && enStock(m, l, r) - max >= ENTREPOTS.miettes - 1e-6 ? [{ e, l, r, max }] : [])) : [];
 }));
 /** Ce qu'il y a de trop ici, une fois parti ce que d'autres viennent prendre. */
@@ -384,12 +388,18 @@ export function tropDe(m: Monde, id: string, r: IdRessource, sauf?: string): num
   const x = debordent(m).find((t) => t.e.id === id && t.r === r);
   return x ? Math.max(0, enStock(m, x.l, r) - x.max - x.l.meubles.reduce((n, k) => n + enPartance(m, k.id, r, sauf), 0)) : 0;
 }
+/** Un atelier est posé dans ce bâtiment. */
+const aUnAtelier = (m: Monde, l: LieuDeRangement): boolean => l.maisonId !== undefined && !!m.sim.fours && ateliersPoses(m).some((e) => pieceSous(m.etat, e)?.maison.id === l.maisonId);
 /** Où porter ce trop-plein : l'entrepôt à qui il en manque, sinon le rangement le plus proche qui en veut bien. Null : nulle part, et il reste où il est, jamais par terre. */
-function ailleurs(m: Monde, l: LieuDeRangement, r: IdRessource, sauf?: string): Stock | null {
+function ailleurs(m: Monde, l: LieuDeRangement, r: IdRessource, sauf?: string, ordre: readonly LieuDeRangement[] = []): Stock | null {
+  // Ses dépôts à lui d'abord, dans l'ordre de sa liste : celui à qui il en manque, puis celui qui a la place. Un atelier ne reçoit que ce qu'on y garde.
+  for (const x of ordre) if (x !== l && manqueA(m, x, r, sauf) >= ENTREPOTS.miettes - 1e-6) { const s = meublePour(m, x, r, l); if (s) return s; }
   const manque = entrepotQuiManque(m, r, l, sauf);
   if (manque) return manque;
+  for (const x of ordre) if (x !== l && !estTransit(m, x) && !aUnAtelier(m, x)) { const s = meublePour(m, x, r, l); if (s) return s; }
   let [mieux, d]: [Stock | null, number] = [null, ENTREPOTS.loin];
   for (const x of lieuxDeRangement(m.etat).values()) {
+    if (estTransit(m, x)) continue;
     const e = Math.hypot(x.x - l.x, x.y - l.y);
     const s = x !== l && e < d ? meublePour(m, x, r, l) : null;
     if (s) [mieux, d] = [s, e];
@@ -397,16 +407,47 @@ function ailleurs(m: Monde, l: LieuDeRangement, r: IdRessource, sauf?: string): 
   return mieux;
 }
 /** Le travail d'emporter un trop-plein ; null : rien ne déborde, ou il n'y a de place nulle part ailleurs. */
-export function aDegager(m: Monde, p: Personne): Travail | null {
+export function aDegager(m: Monde, p: Personne, de?: string): Travail | null {
   if (!m.sim.entrepots || m.sim.importances.approvisionner === 0) return null;
   const loin = (l: Vec): number => Math.hypot(l.x - p.x, l.y - p.y);
-  for (const { e, l, r } of [...debordent(m)].sort((a, b) => loin(a.l) - loin(b.l))) {
-    if (tropDe(m, e.id, r, p.id) < ENTREPOTS.miettes - 1e-6) continue;
+  for (const { e, l, r } of [...debordent(m)].sort((a, b) => Number(!!b.e.transit) - Number(!!a.e.transit) || loin(a.l) - loin(b.l))) {
+    if ((de !== undefined && e.id !== de) || tropDe(m, e.id, r, p.id) < (e.transit ? 0.5 : ENTREPOTS.miettes) - 1e-6) continue;
     const s = l.meubles.map((k) => stockDe(m, k.id)).filter((x) => !!x && !estInaccessible(m, x.id) && libreDans(m, x, r, p.id).q >= 0.5).sort((a, b) => quantite(b!.contenu, r) - quantite(a!.contenu, r))[0];
-    const vers = s && ailleurs(m, l, r, p.id);
+    const vers = s && ailleurs(m, l, r, p.id, sesDepots(m, p));
     if (vers) return travailVers(cleTrop(e.id, r), vers, { ressource: r, de: s.id, vers: vers.id });
   }
   return null;
+}
+// ───────────── Le transit, et les dépôts d'une liste ─────────────
+
+export const estTransit = (m: Pick<Monde, 'etat' | 'sim'>, l: Pick<LieuDeRangement, 'cle'> | undefined): boolean => !!entrepotDe(m, l)?.transit;
+/** Le dépôt dont parle un de ses travaux ; absent : il n'est plus là. */
+export const lieuDeLaConsigne = (m: Pick<Monde, 'etat'>, c: Pick<Consigne, 'depot'>): LieuDeRangement | undefined => (c.depot ? lieuxDeRangement(m.etat).get(cleDe(m.etat, c.depot)) : undefined);
+/** Les dépôts de sa liste, dans l'ordre. */
+const sesDepots = (m: Monde, p: Personne): LieuDeRangement[] => p.consignes.flatMap((c) => (c.travaux.includes('approvisionner') ? lieuDeLaConsigne(m, c) ?? [] : []));
+/** Porter est son affaire : il ne dépose pas au transit, il le vide. */
+export const porteLesDepots = (p: Pick<Personne, 'vocation' | 'statut' | 'consignes'>): boolean => p.statut === 'solde' && (p.vocation === 'transporteur' || p.consignes.some((c) => c.travaux.includes('approvisionner')));
+/** Ce que demande « Remplir les dépôts », ou « Remplir la Forge ». Le dernier peu attend que le reste de sa liste soit fait (`reste`). */
+export function remplirSelonSaListe(m: Monde, p: Personne, c: Consigne, reste = false): Travail | null {
+  if (!c.travaux.includes('approvisionner') || !m.sim.entrepots) return null;
+  const e = c.depot ? entrepotDe(m, lieuDeLaConsigne(m, c)) : undefined;
+  if (c.depot && !e) return null;
+  if (e?.transit) return aDegager(m, p, e.id);
+  return aRemplir(m, p, reste ? 'reste' : 'entame', e?.id) ?? (c.depot ? null : aDegager(m, p));
+}
+/** Ce travail est-il pour ce dépôt-là ? */
+export const pourCeDepot = (m: Pick<Monde, 'etat' | 'sim'>, c: Consigne, cle: string): boolean => !c.depot || deLaCle(cle)?.id === entrepotDe(m, lieuDeLaConsigne(m, c))?.id;
+/** Le dépôt de transit où laisser cela en passant, s'il n'est pas plus loin que sa vraie place, `droit` ; null : il y va tout droit. */
+export function transitEnPassant(m: Monde, r: IdRessource, p: Vec, droit: Stock | null): Stock | null {
+  if (!m.sim.entrepots?.some((e) => e.transit)) return null;
+  let [mieux, d]: [Stock | null, number] = [null, droit ? Math.hypot(droit.x - p.x, droit.y - p.y) : ENTREPOTS.loin];
+  for (const { l, e } of entrepotsRegles(m)) {
+    if (!e.transit) continue;
+    const s = meublePour(m, l, r, p);
+    const x = s ? Math.hypot(s.x - p.x, s.y - p.y) : Infinity;
+    if (x <= d) [mieux, d] = [s, x];
+  }
+  return mieux;
 }
 /** L'entrepôt à qui il manque de cette ressource, et qui a la place : le plus prioritaire, puis le plus proche. */
 export function entrepotQuiManque(m: Monde, r: IdRessource, p: Vec, sauf?: string): Stock | null {
@@ -425,6 +466,7 @@ export function entrepotQuiManque(m: Monde, r: IdRessource, p: Vec, sauf?: strin
 
 // ───────────── Le monde change ─────────────
 
+const sansTransit = ({ transit: _transit, ...e }: Entrepot): Entrepot => e;
 const additionner = (a: Entrepot['regles'], b: Entrepot['regles']): Entrepot['regles'] => {
   const res: Partial<Record<IdRessource, RegleEntrepot>> = { ...a };
   for (const [r, x] of Object.entries(b) as [IdRessource, RegleEntrepot][]) {
@@ -465,7 +507,7 @@ export function accorderEntrepots(m: Monde): void {
     const cle = cleDe(etat, lieu);
     const deja = res.get(cle);
     if (lieu !== e.lieu || deja) change = true;
-    res.set(cle, deja ? avecPriorite({ ...deja, regles: additionner(deja.regles, e.regles) }, Math.max(deja.priorite ?? 2, e.priorite ?? 2) as Priorite) : lieu === e.lieu ? e : { ...e, lieu });
+    res.set(cle, deja ? avecPriorite({ ...sansTransit(deja), ...(deja.transit && e.transit && { transit: true as const }), regles: additionner(deja.regles, e.regles) }, Math.max(deja.priorite ?? 2, e.priorite ?? 2) as Priorite) : lieu === e.lieu ? e : { ...e, lieu });
   }
   if (change) m.sim.entrepots = res.size ? [...res.values()] : undefined;
   else accordes = de;
@@ -497,11 +539,12 @@ const piecesDe = (etat: EtatJeu, maisonId: string): string[] => parIdentifiant(e
 
 const PAS_ICI = 'Il n’y a pas de rangement ici : pose d’abord un meuble qui garde des choses.';
 const lieuDit = (m: Monde, cle: string): LieuDeRangement | undefined => lieuxDeRangement(m.etat).get(cle);
-function ecrire(m: Monde, l: LieuDeRangement, r: Entrepot['regles']): void {
+function ecrire(m: Monde, l: LieuDeRangement, r: Entrepot['regles'], transit = false): void {
   const e = entrepotDe(m, l);
   const autres = (m.sim.entrepots ?? []).filter((x) => x !== e);
   const lieu: LieuEntrepot = l.maisonId === undefined ? { genre: 'objet', objetId: l.objetId! } : { genre: 'maison', maisonId: l.maisonId, pieces: piecesDe(m.etat, l.maisonId) };
-  if (Object.keys(r).length) m.sim.entrepots = e ? m.sim.entrepots!.map((x) => (x === e ? { ...e, regles: r } : x)) : [...autres, { id: nouvelId(m, 'entrepot'), lieu, regles: r }];
+  const suite = transit ? { transit: true as const } : {};
+  if (transit || Object.keys(r).length) m.sim.entrepots = e ? m.sim.entrepots!.map((x) => (x === e ? { ...sansTransit(e), ...suite, regles: r } : x)) : [...autres, { id: nouvelId(m, 'entrepot'), lieu, regles: r, ...suite }];
   else if (e) m.sim.entrepots = autres.length ? autres : undefined;
 }
 /** Une règle de plus, changée, ou ôtée (`garder` à 0). Le reste de la règle ne bouge pas. */
@@ -515,12 +558,23 @@ function poser(regles: Entrepot['regles'], r: IdRessource, garder: number | unde
   const { [r]: _avant, ...autres } = regles;
   return !garder && max === undefined ? autres : { ...regles, [r]: { ...(garder && { garder }), ...(max !== undefined && { max }) } };
 }
+const EN_TRANSIT = 'C’est un dépôt de transit : rien n’y reste. Touche « Non » pour y garder des choses.';
+/** « Dépôt de transit », oui ou non. Oui : ses quantités à garder s'effacent, rien n'y reste plus. */
+export const reglerTransit = (etat: EtatJeu, cle: string, oui: boolean): ResultatTache =>
+  commander(etat, (m) => {
+    const l = lieuDit(m, cle);
+    if (!l) return { raison: PAS_ICI };
+    if (oui && aUnAtelier(m, l)) return { raison: 'Il y a un atelier ici : ce qu’il fait et ce qu’il lui faut doivent pouvoir y rester.' };
+    if (oui !== estTransit(m, l)) ecrire(m, l, {}, oui);
+    return undefined;
+  });
 const avecPriorite = ({ priorite: _priorite, ...e }: Entrepot, n: Priorite): Entrepot => (n === 2 ? e : { ...e, priorite: n });
 /** « Garde 60 bûches ici. » `cle` : celle du lieu (`lireEntrepots`). 0 : ce n'est plus réglé. */
 export const reglerEntrepot = (etat: EtatJeu, cle: string, r: IdRessource, garder: number): ResultatTache =>
   commander(etat, (m) => {
     const l = lieuDit(m, cle);
     if (!l) return { raison: PAS_ICI };
+    if (estTransit(m, l)) return { raison: EN_TRANSIT };
     if (!Object.hasOwn(RESSOURCES, r)) return { raison: 'Cette ressource n’existe pas.' };
     if (!Number.isFinite(garder) || garder < 0) return { raison: 'Choisis une quantité.' };
     const e = entrepotDe(m, l);
@@ -538,6 +592,7 @@ export const limiterEntrepot = (etat: EtatJeu, cle: string, r: IdRessource, max:
   commander(etat, (m) => {
     const l = lieuDit(m, cle);
     if (!l) return { raison: PAS_ICI };
+    if (estTransit(m, l)) return { raison: EN_TRANSIT };
     if (!Object.hasOwn(RESSOURCES, r)) return { raison: 'Cette ressource n’existe pas.' };
     if (max !== null && (!Number.isFinite(max) || max < 0)) return { raison: 'Choisis une quantité.' };
     if (!l.meubles.some((k) => accepteLa(m, k, r))) return { raison: phraseAucunMeuble(m, r) };
@@ -566,6 +621,7 @@ export const garderAujourdhui = (etat: EtatJeu, cle: string): ResultatTache =>
   commander(etat, (m) => {
     const l = lieuDit(m, cle);
     if (!l) return { raison: PAS_ICI };
+    if (estTransit(m, l)) return { raison: EN_TRANSIT };
     const la = new Set(l.meubles.flatMap((k) => entrees(stockDe(m, k.id)?.contenu ?? {}).map(([r]) => r)));
     const vus = [...la].map((r) => [r, Math.floor(enStock(m, l, r) + 1e-6)] as const).filter(([, q]) => q > 0);
     if (!vus.length) return { raison: 'Il n’y a rien ici pour le moment.' };
@@ -625,6 +681,8 @@ export interface VueEntrepot extends Vec {
   occupe: number;
   capacite: number;
   priorite: Priorite;
+  /** Dépôt de transit ; `bloque` : ce qui n'a de place nulle part ailleurs. */
+  transit?: { bloque?: string };
   /** Quantités réglées, et celles qui sont là. */
   reglees: number;
   tenues: number;
@@ -741,11 +799,12 @@ function vueLieu(m: Monde, l: LieuDeRangement): VueEntrepot {
   return {
     cle: l.cle, ...(e && { id: e.id }), nom: nomDeLEntrepot(m.etat, l), x: l.x, y: l.y, ...(l.maisonId !== undefined && { maisonId: l.maisonId }), ...(l.objetId !== undefined && { objetId: l.objetId }),
     occupe: l.meubles.reduce((n, k) => n + total(stockDe(m, k.id)?.contenu ?? {}), 0), capacite: l.meubles.reduce((n, k) => n + contenance(k), 0), priorite: e?.priorite ?? 2,
+    ...(e?.transit && { transit: ((r) => (r ? { bloque: `Plus de place ailleurs pour ${AVEC_ARTICLE[r]} : pose un rangement de plus.` } : {}))(debordent(m).find((x) => x.e === e && !ailleurs(m, l, x.r))?.r) }),
     reglees: g.length, tenues: g.filter(([r, x]) => bonCompte(enStock(m, l, r), x)).length,
   };
 }
 /** Tous les lieux où l'on peut régler des quantités : les réglés d'abord. */
-export const vueEntrepots = (m: Monde): VueEntrepot[] => (m.sim.seulement ? [] : [...lieuxDeRangement(m.etat).values()].map((l) => vueLieu(m, l)).sort((a, b) => Number(b.reglees > 0) - Number(a.reglees > 0)));
+export const vueEntrepots = (m: Monde): VueEntrepot[] => (m.sim.seulement ? [] : [...lieuxDeRangement(m.etat).values()].map((l) => vueLieu(m, l)).sort((a, b) => Number(b.reglees > 0 || !!b.transit) - Number(a.reglees > 0 || !!a.transit)));
 /** Il y en a plus que le « au plus » : cela s'en va, ou n'a pas d'autre place. */
 const direTrop = (m: Monde, l: LieuDeRangement, r: IdRessource, n: number): string => (ailleurs(m, l, r) ? `Il y en a ${n} de trop : tes gens les porteront ailleurs.` : `Il y en a ${n} de trop, mais il n’y a de place nulle part ailleurs.`);
 export function ficheEntrepot(m: Monde, cle: string): FicheEntrepot | null {
@@ -767,4 +826,13 @@ export function ficheEntrepot(m: Monde, cle: string): FicheEntrepot | null {
   });
   const autres = (Object.keys(RESSOURCES) as IdRessource[]).flatMap((r) => (e?.regles[r] || !l.meubles.some((k) => accepteLa(m, k, r)) ? [] : [{ ressource: r, nom: RESSOURCES[r].nom, quantite: enStock(m, l, r), auPlus: gardeAuPlus(m, l, r, g) }])).sort((a, b) => b.quantite - a.quantite);
   return { ...vueLieu(m, l), lignes, autres };
+}
+
+/** Un dépôt à confier à un employé : réglé, ou de transit. */
+export interface DepotAConfier { depot: LieuEntrepot; cle: string; nom: string; transit: boolean; atelier: boolean }
+export const depotsAConfier = (m: Monde): DepotAConfier[] => entrepotsRegles(m).map(({ l, e }) => ({ depot: e.lieu, cle: l.cle, nom: nomDeLEntrepot(m.etat, l), transit: !!e.transit, atelier: aUnAtelier(m, l) })).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+/** Le dépôt d'un travail, tel qu'on le nomme aujourd'hui ; null : il n'est plus là. */
+export function depotConfie(m: Monde, depot: LieuEntrepot): Pick<DepotAConfier, 'cle' | 'nom' | 'transit'> | null {
+  const l = lieuDeLaConsigne(m, { depot });
+  return l ? { cle: l.cle, nom: nomDeLEntrepot(m.etat, l), transit: estTransit(m, l) } : null;
 }
