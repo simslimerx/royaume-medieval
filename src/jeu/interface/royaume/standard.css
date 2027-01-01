@@ -177,6 +177,7 @@
 .large-lieu.clair, :root[data-moment='nuit'] .large-lieu.clair { color: var(--encre); }
 .large-lieu.clair::before { border-color: var(--trait); background: var(--fond); }
 .entrepot-r .suite-r { margin-top: 0; }
+.entrepot-r .transit-lieu { margin: 10px 0; }
 .comment-lieu { padding: 0 0 5px; font-size: 13px; line-height: 1.35; }
 /* Les cases, à regarder : dix par ligne, le fond monte avec ce qu'elles gardent. */
 .petites-cases { display: grid; grid-template-columns: repeat(10, minmax(0, 28px)); gap: 4px; padding: 8px 0 4px; }

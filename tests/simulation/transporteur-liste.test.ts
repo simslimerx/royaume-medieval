@@ -130,6 +130,17 @@ describe('replanter', () => {
     const lu = M.deserialiser(M.serialiser(e));
     expect(lu.ok && lu.etat.simulation!.marques).toEqual(e.simulation!.marques);
   });
+  it('jamais dans une maison, ni contre son mur', () => {
+    // Des souches tout autour de la halle, et une dessous.
+    const murs = [p(4, 2.5), p(9, 7), p(15, 7), p(2.5, 8), p(9, 12.5)];
+    let e = avecSim(sansSouci(D.e), { marques: murs.map((m, i) => ({ id: `marque-${700 + i}`, genre: 'souche' as const, ...m, rayon: 0.3, depuis: 0, arbre: 'chene' })) });
+    e = ok(S.donnerConsignes(engagerA(e, 'paysan', p(18, 16)), 'ouvrier-0', [{ travaux: ['replanter'] }])).etat;
+    const avant = e.exterieurs.length;
+    e = jusque(e, 40, () => false);
+    const neufs = e.exterieurs.slice(avant);
+    expect(neufs.length).toBeGreaterThan(1);
+    for (const n of neufs) expect(n.x < D.o.x + 2.1 || n.x > D.o.x + 15.9 || n.y < D.o.y + 2.1 || n.y > D.o.y + 12.9, JSON.stringify(n)).toBe(true);
+  });
   it('sans ce travail, personne ne replante', () => {
     const d = foret();
     let e = ok(S.designer(d.e, { genre: 'abattre', sauvageId: d.arbres[0]!.id })).etat;

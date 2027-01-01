@@ -138,7 +138,7 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
     presser(q.bouton, !!f.transit);
     const non = std.bouton({ texte: 'Non', cle: 'entrepot/transit/non', dit: 'Dépôt de transit : non', clair: true, faire: () => { if (f.transit) regler_(false); } });
     presser(non, !f.transit);
-    return h('section', '', std.rangees([], '', [std.ligne({ titre: 'Dépôt de transit', sous: f.transit ? { court: 'Rien n’y reste', entier: 'Tes gens y déposent en passant. Celui qui remplit les dépôts le vide vers les autres, dans l’ordre de sa liste.' } : 'On y dépose, rien n’y reste', ...(f.transit?.bloque && { note: f.transit.bloque }), boutons: [non, q.bouton] }), ...q.question]));
+    return h('section', 'transit-lieu', std.rangees([], '', [std.ligne({ titre: 'Dépôt de transit', sous: f.transit ? { court: 'Rien n’y reste', entier: 'Tes gens y déposent en passant. Celui qui remplit les dépôts le vide vers les autres, dans l’ordre de sa liste.' } : 'On y dépose, rien n’y reste', ...(f.transit?.bloque && { note: f.transit.bloque }), boutons: [non, q.bouton] }), ...q.question]));
   }
   function aGarder(f: FicheEntrepot): HTMLElement | null {
     if (f.transit) return null;

@@ -2,7 +2,7 @@ import type { EtatJeu } from '../jeu/contrat';
 import { ficheExterieur } from '../donnees/exterieur';
 import { estAMoi, poserExterieur } from '../modele';
 import { instantDe } from '../modele/croissance';
-import { sauvagesPres } from '../modele/monde';
+import { maisonsPres, sauvagesPres } from '../modele/monde';
 import type { Vec } from '../rendu/contrat';
 import type { Consigne, MarqueSol, Personne } from './contrat';
 import { type Monde, MINUTES_JOUR, memoire, publier, remplacer } from './monde';
@@ -20,6 +20,10 @@ import { dansLaZone } from './zone-peinte';
 export const ARBRE_INCONNU = '?';
 /** Un arbre a été coupé là, et rien ne l'a remplacé. */
 export const estCoupe = (x: MarqueSol): boolean => !x.replante && (x.genre === 'souche' || x.arbre !== undefined);
+/** Jamais collé à une maison (m). */
+const DU_MUR = 2;
+/** Le modèle écarte de lui-même un arbre qui gêne : poussé contre un mur ou une clôture, ce n'est plus l'endroit voulu. */
+const resteLa = (r: ReturnType<typeof poserExterieur>, p: Vec): boolean => { const e = r.ok ? r.etat.exterieurs.at(-1) : undefined; return !!e && Math.hypot(e.x - p.x, e.y - p.y) < 0.05; };
 const estArbre = (type: string): boolean => ficheExterieur(type)?.categorie === 'arbre';
 /** Des souches par dizaines : la place se cherche une seule fois, tant que rien n'est posé ni bâti. */
 const placesVues = memoire<Map<string, { type: string; x: number; y: number } | null>>();
@@ -34,7 +38,7 @@ function placePour(m: Monde, x: MarqueSol): { type: string; x: number; y: number
   const connu = x.arbre !== undefined && x.arbre !== ARBRE_INCONNU ? x.arbre : undefined;
   const type = connu ?? [...sauvages.filter((s) => s.sorte === 'arbre' && estArbre(s.type)), ...poses].sort((a, b) => loin(a) - loin(b))[0]?.type ?? 'chene';
   const champ = (p: Vec): boolean => m.sim.parcelles.some((c) => c.cases.some((k) => Math.abs(k.x + 0.5 - p.x) < 1.5 && Math.abs(k.y + 0.5 - p.y) < 1.5));
-  const libre = (p: Vec): boolean => estAMoi(m.etat, p.x, p.y) && !estPrise(m, p) && !champ(p) && !m.sim.stocks.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < 1) && poserExterieur(m.etat, { type, point: p }).ok;
+  const libre = (p: Vec): boolean => estAMoi(m.etat, p.x, p.y) && !estPrise(m, p) && !champ(p) && !m.sim.stocks.some((s) => Math.hypot(s.x - p.x, s.y - p.y) < 1) && !maisonsPres(m.etat.maisons, { x0: p.x, y0: p.y, x1: p.x, y1: p.y }, DU_MUR).length && resteLa(poserExterieur(m.etat, { type, point: p }), p);
   // La souche encore en terre garde son pied.
   const troncs: Vec[] = [...sauvages.filter((s) => s.sorte !== 'buisson'), ...poses];
   const la = ouReplanter(x, troncs, (p) => (x.genre !== 'souche' || loin(p) >= x.rayon + 0.5) && libre(p), [...x.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) | 0, 7));
