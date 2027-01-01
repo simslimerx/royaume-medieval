@@ -21,7 +21,7 @@ type EnCours =
   | { genre: 'terre'; sorte: SorteZone; /** La zone que l'on repeint. */ id?: string; a?: string; /** C'est peint : reste à dire à qui. */ qui: boolean; /** À louer ou à vendre : c'est peint, reste à fixer le prix. */ prix?: ReglageTerre; /** Le prix déjà réglé, si l'on revient au pinceau. */ voulu?: number; rendre(faite: boolean): void }
   | { genre: 'carte'; /** Ceux que l'on a cochés : on ne voit que leurs zones. Au départ, personne. */ coches: ReadonlySet<string>; rendre(): void };
 /** Le prix que l'on fixe ; `raison` : ce qui retiendrait encore les familles d'y venir. */
-export interface ReglageTerre { valeur: number; conseille: number; auPlus: number; raison?: string }
+export interface ReglageTerre { plusTard?: true; valeur: number; conseille: number; auPlus: number; raison?: string }
 /** Une couleur par employé, loin de l'herbe et du doré du pinceau. Au-delà, on tourne autour du cercle des teintes : jamais deux fois la même. */
 const COULEURS = ['#2f6fd0', '#e0572e', '#8a3fb0', '#12a5a0', '#d63f86', '#f2f2ea', '#7a4a22', '#e8b400'] as const;
 function couleurDe(i: number): string {
@@ -313,7 +313,7 @@ export class Dictee {
     }
     if (e.genre === 'terre') {
       if (e.qui) return 'À qui est cette zone ?';
-      if (e.prix) return `${e.sorte === 'louer' ? 'Loyer par an' : 'Prix de vente'}. Le jeu conseille ${nombre(e.prix.conseille)}\u00a0pièces. Au-delà de ${nombre(e.prix.auPlus)}, personne ne viendra.${e.prix.raison ? ` Personne ne viendra encore : ${e.prix.raison.charAt(0).toLowerCase()}${e.prix.raison.slice(1)}` : ''}`;
+      if (e.prix) return `${e.sorte === 'louer' ? `Loyer par an${e.prix.plusTard ? ', payé dès que tu seras paysan libre' : ''}` : 'Prix de vente'}. Le jeu conseille ${nombre(e.prix.conseille)}\u00a0pièces. Au-delà de ${nombre(e.prix.auPlus)}, personne ne viendra.${e.prix.raison ? ` Personne ne viendra encore : ${e.prix.raison.charAt(0).toLowerCase()}${e.prix.raison.slice(1)}` : ''}`;
       if (this.ailleurs) return 'Cette terre n’est pas à toi : elle ne se peint pas.';
       const n = this.peintes.size;
       if (e.sorte === 'commune') return n ? `Zone commune, ${n}\u00a0m². Tes employés se servent de ce qui s’y trouve.` : 'Rien n’est commun : tes employés n’ont plus accès à tes réserves ni à tes ateliers.';

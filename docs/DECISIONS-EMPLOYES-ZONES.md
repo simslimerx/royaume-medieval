@@ -75,7 +75,7 @@ Elle réunit : le sommaire par employé et ses couleurs ; Travaux (zone peinte, 
 
 Page HTML interactive, « l'ancienne version à gauche et la nouvelle à droite », côte à côte, avec « une petite barre en haut » pour choisir la situation : « quand tu peins, voici comme ça ; quand un ouvrier manque de quoi, voici comme ça ». « Toutes les situations possibles ». Elle couvre la page Gens et la page Voisins, pour qu'il valide tout le fonctionnement.
 
-Créée le 31 décembre, privée : https://claude.ai/artifact/34BCDZ3HaaXqsBy2ETqvZ6. Le vrai jeu des deux côtés, séparée par chapitre à sa demande (1er janvier), 42 situations jusqu'au chapitre 5, neuf employés, sept questions ; ses réponses sont attendues. Le chapitre 6 s'y ajoute dès qu'il est construit.
+Créée le 31 décembre, privée : https://claude.ai/artifact/34BCDZ3HaaXqsBy2ETqvZ6. Le vrai jeu des deux côtés, séparée par chapitre à sa demande (1er janvier), six chapitres, 54 situations, neuf employés, quatorze questions rangées par chapitre ; ses réponses sont attendues.
 
 ## OÙ EN EST LA CONSTRUCTION (branche `claude/essai-employes-zones`)
 

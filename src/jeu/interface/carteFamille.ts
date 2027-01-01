@@ -58,7 +58,7 @@ export function creerCarteFamille(session: Session, peintre: Peintre): Pick<Cart
     const o = v.offre;
     const refuser = { nom: 'Refuser', cle: 'refuser', dit: `Refuser les ${v.nom}`, faire: puis(() => f.refuser()) };
     if (o && 'raison' in o) return question() ?? encadre('Ils veulent une terre', [`${sansPoint(o.raison)}. ${reste}`], `${v.phrase} ${o.raison}`, [refuser, { nom: 'Peindre', cle: 'choisir-ou', dit: 'Peindre une zone à louer ou à vendre', faire: () => f.choisirOu() }]);
-    if (o) return question() ?? encadre(o.sorte === 'louer' ? 'Ils veulent louer ta terre' : 'Ils veulent acheter ta terre', [`${o.surface} m², ${enPieces(o.prix)}${o.sorte === 'louer' ? ' par an' : ''}. ${reste}`], `${o.phrase} ${v.loyerDit}`, [refuser, { nom: 'Accepter', cle: 'accepter', dit: `Accepter : ${o.phrase}`, faire: puis(() => f.accepter()) }]);
+    if (o) return question() ?? encadre(o.sorte === 'louer' ? 'Ils veulent louer ta terre' : 'Ils veulent acheter ta terre', [`${o.surface} m², ${enPieces(o.prix)}${o.sorte === 'louer' ? ` par an${/^Pas de loyer/.test(v.loyerDit) ? ', dès paysan libre' : ''}` : ''}. ${reste}`], `${o.phrase} ${v.loyerDit}`, [refuser, { nom: 'Accepter', cle: 'accepter', dit: `Accepter : ${o.phrase}`, faire: puis(() => f.accepter()) }]);
     return question() ?? encadre('Ils veulent s’installer', [reste], `${v.phrase} ${v.loyerDit}`, [
       { nom: 'Refuser', cle: 'refuser', dit: `Refuser les ${v.nom}`, faire: puis(() => f.refuser()) }, { nom: 'Choisir où', cle: 'choisir-ou', dit: `Choisir où vivront les ${v.nom}`, faire: () => f.choisirOu() },
     ]);

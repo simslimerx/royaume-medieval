@@ -64,6 +64,8 @@ describe('peindre, puis le prix', () => {
     const { conseille, auPlus } = t.s.dictee.terre!.prix!;
     expect(t.s.dictee.terre!.prix!.valeur).toBe(conseille);
     expect(t.s.dictee.phrase()).toContain(`Le jeu conseille ${conseille}`);
+    // Le loyer n'est porté qu'à partir de ce rang : on le dit en le fixant.
+    expect(t.s.dictee.phrase()).toContain('payé dès que tu seras paysan libre');
     expect(t.s.dictee.zone).toBe(false);
     t.s.dictee.fixerPrix(auPlus);
     expect(t.s.dictee.quitter()).toBe(true);

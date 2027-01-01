@@ -41,7 +41,7 @@ const casesDu = (m: Masque): Iterable<{ x: number; y: number }> => casesDes(m.li
 const sols = new WeakMap<Masque, number>();
 /** Une terre vaut toujours pareil : on ne la compte qu'une fois. */
 const valeurDuSol = (etat: EtatJeu, m: Masque): number => { let s = sols.get(m); if (s === undefined) { s = 0; for (const c of casesDu(m)) s += prixCase(etat, c.x, c.y); sols.set(m, s); } return s; };
-export interface Conseil { conseille: number; /** Au-delà, personne ne vient. */ auPlus: number }
+export interface Conseil { /** À louer : pas un loyer n'est porté avant le rang de paysan libre. */ plusTard?: true; conseille: number; /** Au-delà, personne ne vient. */ auPlus: number }
 /** Le prix que le jeu conseille. À vendre : la terre, et la maison du joueur qui s'y trouve. À louer, pour un an : la part de la page Impôts, sur ce que gagne une famille modeste. */
 export function conseilPrix(etat: EtatJeu, sorte: ALouer, masque: Masque): Conseil {
   if (sorte === 'vendre') {
@@ -49,7 +49,7 @@ export function conseilPrix(etat: EtatJeu, sorte: ALouer, masque: Masque): Conse
     return { conseille, auPlus: Math.floor(conseille * VENTE_AU_PLUS) };
   }
   const auPlus = Math.floor((GAIN_MINIMUM * POIDS.supportable) / 100);
-  return { conseille: Math.min(auPlus, Math.round((GAIN_MINIMUM * (tauxVoulus(etat.simulation?.familles).loyer || LOYER.taux * 100)) / 100)), auPlus };
+  return { conseille: Math.min(auPlus, Math.round((GAIN_MINIMUM * (tauxVoulus(etat.simulation?.familles).loyer || LOYER.taux * 100)) / 100)), auPlus, ...((etat.simulation?.richesse?.rang ?? 1) < LOYER.rang && { plusTard: true as const }) };
 }
 
 // ───────────── Ce qu'il y a dans une zone ─────────────
@@ -159,7 +159,7 @@ export function lireOffre(etat: EtatJeu, f: Famille): OffreDeZone | { raison: st
   const { comptant } = comptantDe(f, prix);
   const ou = milieuDe(zone.masque);
   const quoi = 'maisonId' in accueil ? `ta maison et ses ${surface} m²` : `ta terre de ${surface} m²`;
-  const phrase = zone.sorte === 'louer' ? `Ils veulent louer ${quoi}, pour ${nombre(prix)} pièces par an.`
+  const phrase = zone.sorte === 'louer' ? `Ils veulent louer ${quoi}, pour ${nombre(prix)} pièces par an${(etat.simulation?.richesse?.rang ?? 1) < LOYER.rang ? ', dès que tu seras paysan libre' : ''}.`
     : `Ils veulent acheter ${quoi}, ${nombre(prix)} pièces${comptant < prix ? ` : ${nombre(comptant)} tout de suite, le reste sur leur récolte, en deux ans` : ''}.`;
   return { zoneId: zone.id, sorte: zone.sorte, surface, prix, comptant, maison: 'maisonId' in accueil, ou, phrase };
 }
