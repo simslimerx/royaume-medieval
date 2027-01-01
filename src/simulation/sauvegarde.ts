@@ -263,7 +263,7 @@ export function lireSimulation(v: unknown): Simulation | null {
   const faits = uniques(liste(v['faits']).flatMap((b): Fait[] => {
     const [id, type, f] = [texte(b['id']), texte(b['type']), finition(b['finition'])];
     if (!id || !type || !point(b)) return [];
-    return [{ id, genre: parmi(b['genre'], ['meuble', 'exterieur', 'trace'] as const, 'meuble'), type, x: b.x, y: b.y, ...(fini(b['mesure']) && { mesure: positif(b['mesure']) }), qualite: part(b['qualite'], 1), ...(f && { finition: f }), ...(b['tarif'] === 2 && { tarif: 2 as const }), ...(b['offert'] === true && { offert: true as const }), ...(fini(b['enTrop']) && { enTrop: positif(b['enTrop']) }), ...(fini(b['plante']) && { plante: positif(b['plante']) }) }];
+    return [{ id, genre: parmi(b['genre'], ['meuble', 'exterieur', 'trace'] as const, 'meuble'), type, x: b.x, y: b.y, ...(fini(b['mesure']) && { mesure: positif(b['mesure']) }), qualite: part(b['qualite'], 1), ...(f && { finition: f }), ...(b['tarif'] === 2 && { tarif: 2 as const }), ...(b['foret'] === true && { foret: true as const }), ...(b['offert'] === true && { offert: true as const }), ...(fini(b['enTrop']) && { enTrop: positif(b['enTrop']) }), ...(fini(b['plante']) && { plante: positif(b['plante']) }) }];
   }));
   /** La maison qui tient debout pendant qu'on l'agrandit. Illisible : on l'oublie, et la maison se montre entière. */
   const debout = (x: unknown): PlanMaison | null => {

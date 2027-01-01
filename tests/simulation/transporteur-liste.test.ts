@@ -141,6 +141,26 @@ describe('replanter', () => {
     expect(neufs.length).toBeGreaterThan(1);
     for (const n of neufs) expect(n.x < D.o.x + 2.1 || n.x > D.o.x + 15.9 || n.y < D.o.y + 2.1 || n.y > D.o.y + 12.9, JSON.stringify(n)).toBe(true);
   });
+  it('grand, l’arbre replanté se coupe à son tour ; celui que tu as planté, jamais', () => {
+    const zone = S.zonePeinte(Array.from({ length: 144 }, (_, i) => ({ x: D.o.x + 30 + (i % 12), y: D.o.y + 14 + Math.floor(i / 12) })))!;
+    const planter = (foret: boolean, plante: number): EtatJeu => {
+      const e = ok(M.poserExterieur(sansSouci(vider({ ...D.e, horloge: { ...D.e.horloge, jour: 60, heure: 7, vitesse: 1 } })), { type: 'chene', point: p(36, 20) })).etat;
+      const a = e.exterieurs.at(-1)!;
+      const f = avecSim(e, { faits: [...e.simulation!.faits!, { id: a.id, genre: 'exterieur', type: a.type, x: a.x, y: a.y, qualite: 1, plante, ...(foret && { foret: true as const }) }] });
+      return ok(S.donnerConsignes(engagerA(donner(f, 'outils', 4, p(10, 13)), 'bucheron', p(28, 18)), 'ouvrier-0', [{ travaux: ['abattre'], zone }])).etat;
+    };
+    const debout = (e: EtatJeu): boolean => e.exterieurs.some((x) => x.type === 'chene');
+    const vieux = -5 * 48 * 1440;
+    expect(debout(jusque(planter(true, vieux), 40, (x) => !debout(x)))).toBe(false);
+    const mien = jusque(planter(false, vieux), 24, () => false);
+    expect(debout(mien)).toBe(true);
+    expect(S.sesTravaux(mien, 'ouvrier-0')[0]).toMatchObject({ couleur: 'rouge', phrase: expect.stringMatching(/plantés par toi/) });
+    const jeune = planter(true, 59 * 1440);
+    expect(S.sesTravaux(jeune, 'ouvrier-0')[0]).toMatchObject({ couleur: 'jaune', phrase: 'Les arbres replantés grandissent encore' });
+    // Et celui qui scie ne croit plus qu'il en viendra.
+    const deux = ok(S.donnerConsignes(ok(S.reglerEntrepot(engagerA(mien, 'paysan', p(28, 18), 1), `maison/${D.halle}`, 'planches', 10)).etat, 'ouvrier-1', [{ travaux: ['scier'] }])).etat;
+    expect(S.sesTravaux(deux, 'ouvrier-1')[0]).toMatchObject({ couleur: 'rouge', phrase: 'Plus de bois à scier, et Colin n’a plus d’arbre à couper' });
+  });
   it('sans ce travail, personne ne replante', () => {
     const d = foret();
     let e = ok(S.designer(d.e, { genre: 'abattre', sauvageId: d.arbres[0]!.id })).etat;

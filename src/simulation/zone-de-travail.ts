@@ -13,7 +13,7 @@ import { METIER_VOULU, TRAVAUX_A_CONFIER } from './donnees/embauche';
 import { tousLesTravaux } from './travaux';
 import { bergeSous } from './peche';
 import { bonnePlace } from './pieges';
-import { estCoupe } from './replante';
+import { arbresReplantes, estCoupe } from './replante';
 import { dansLaZone } from './zone-peinte';
 
 const CHAMPS: readonly GenreTravail[] = ['becher', 'semer', 'apporter_graines', 'desherber', 'recolter'];
@@ -31,6 +31,7 @@ export function travauxIci(etat: EtatJeu, z: ZoneDeTravail): GenreTravail[] {
     else if (estBuisson(s)) r.add('debroussailler');
   }
   if (m.sim.parcelles.some((p) => p.cases.some((c) => la({ x: c.x + 0.5, y: c.y + 0.5 })))) for (const g of CHAMPS) r.add(g);
+  if (arbresReplantes(m, z).length) r.add('abattre').add('replanter');
   if (m.sim.marques.some((x) => estCoupe(x) && la(x))) r.add('replanter');
   if (m.sim.chantiers.some((c) => la(c))) r.add('batir').add('apporter_materiaux');
   for (const s of m.sim.stocks) if (la(s)) {

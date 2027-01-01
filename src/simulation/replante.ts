@@ -1,11 +1,11 @@
-import type { EtatJeu } from '../jeu/contrat';
+import type { EtatJeu, ExterieurPose } from '../jeu/contrat';
 import { ficheExterieur } from '../donnees/exterieur';
 import { estAMoi, poserExterieur } from '../modele';
 import { instantDe } from '../modele/croissance';
 import { maisonsPres, sauvagesPres } from '../modele/monde';
 import type { Vec } from '../rendu/contrat';
-import type { Consigne, MarqueSol, Personne } from './contrat';
-import { type Monde, MINUTES_JOUR, memoire, publier, remplacer } from './monde';
+import type { Consigne, MarqueSol, Personne, ZoneDeTravail } from './contrat';
+import { type Monde, memoire, publier, version } from './monde';
 import { REPLANTER, ouReplanter } from './replanter';
 import { estPrise } from './terres';
 import { type Travail, auTravail, estInaccessible, raisonBlocage } from './travaux';
@@ -55,6 +55,14 @@ export function travailReplanter(m: Monde, id: string): Travail | null {
 const aReplanter = (m: Monde, c: Consigne): MarqueSol[] => (c.travaux.includes('replanter') ? m.sim.marques.filter((x) => estCoupe(x) && (!c.zone || dansLaZone(c.zone, x))) : []);
 /** Combien d'arbres attendent, là où il doit replanter. */
 export const nombreAReplanter = (m: Monde, c: Consigne): number => aReplanter(m, c).length;
+const foretVue = memoire<ReadonlySet<string>>();
+/** Les arbres que « Replanter » a remis dans cette zone, petits et grands. */
+export const arbresReplantes = (m: Pick<Monde, 'etat' | 'sim'>, z: ZoneDeTravail): ExterieurPose[] => {
+  const ids = foretVue([m.sim.faits, version(m.sim.faits ?? [])], () => new Set((m.sim.faits ?? []).flatMap((f) => (f.foret ? [f.id] : []))));
+  return ids.size ? m.etat.exterieurs.filter((e) => ids.has(e.id) && dansLaZone(z, e)) : [];
+};
+/** Y a-t-il dans cette zone un arbre que le joueur a planté lui-même ? */
+export const arbresPlantesIci = (m: Pick<Monde, 'etat' | 'sim'>, z: ZoneDeTravail): boolean => m.etat.exterieurs.some((e) => dansLaZone(z, e) && estArbre(e.type));
 /** Le prochain arbre à remettre, le plus proche d'abord. */
 export function replanterPour(m: Monde, p: Personne, c: Consigne): Travail | null {
   const loin = (x: Vec): number => Math.hypot(x.x - p.x, x.y - p.y);
@@ -79,7 +87,7 @@ export function replanter(m: Monde, t: Travail, heures: number): boolean {
   const avant = new Set(m.etat.exterieurs);
   m.etat = r.etat as EtatJeu;
   const e = m.etat.exterieurs.find((y) => !avant.has(y))!;
-  if (m.sim.faits) m.sim.faits = [...m.sim.faits, { id: e.id, genre: 'exterieur', type: e.type, x: e.x, y: e.y, qualite: 1, offert: true, plante: instantDe(m.etat) }];
+  if (m.sim.faits) m.sim.faits = [...m.sim.faits, { id: e.id, genre: 'exterieur', type: e.type, x: e.x, y: e.y, qualite: 1, offert: true, plante: instantDe(m.etat), foret: true }];
   publier(m);
   return true;
 }

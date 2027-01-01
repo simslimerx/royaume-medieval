@@ -24,7 +24,8 @@ import { pecherOuPieger } from './peche-de-chaque-jour';
 import { collecter } from './collecte';
 import { assezDeBois } from './production';
 import { estPorteur, livraison, rangerAuRepos, travailDuPorteur } from './ramassage';
-import { replanterPour } from './replante';
+import { arbresReplantes, replanterPour } from './replante';
+import { jeuneDe } from '../modele/croissance';
 import { type Designation, ajouterTache, preparer } from './designation';
 import { rangAuRepos, rangDuVigneron } from './treilles';
 import { attendSonOutil } from './outils-attente';
@@ -239,20 +240,21 @@ const avantUnFilon = (m: Monde, p: Personne, t: Travail | null): Travail | null 
 const remplirFauteDeMieux = (m: Monde, p: Personne): Travail | null => (m.sim.entrepots && p.statut === 'solde' && p.autonome ? aRemplir(m, p, 'reste') ?? aDegager(m, p) : rangerAuRepos(m, p)) ?? rangAuRepos(m, p);
 const SORTES = { abattre: 'arbre', enlever_rocher: 'rocher', debroussailler: 'buisson' } as const;
 /** Dans cette zone, ce qu'on peut couper ou enlever et que personne n'a encore désigné, du plus près au plus loin. Assez de bois : plus un arbre pour ses gens (décision du créateur) ; le personnage du joueur, lui, continue tant qu'on ne lui dit pas d'arrêter. */
-export function aPrendreIci(m: Monde, p: Personne, c: Consigne, genre: keyof typeof SORTES): readonly { id: string }[] {
+export function aPrendreIci(m: Monde, p: Personne, c: Consigne, genre: keyof typeof SORTES): readonly { id: string; /** Un arbre replanté, et non du pays. */ replante?: true }[] {
   const { zone } = c;
   if (!zone || !c.travaux.includes(genre) || (genre === 'abattre' && p.statut !== 'joueur' && assezDeBois(m))) return [];
   const { x, y, rayon } = zone;
   const loin = (s: Vec): number => Math.hypot(s.x - p.x, s.y - p.y);
-  return sauvagesPres(m.etat, { x0: x - rayon, y0: y - rayon, x1: x + rayon, y1: y + rayon }, 0)
-    .filter((q) => q.sorte === SORTES[genre] && (genre !== 'debroussailler' || estBuisson(q)) && dansLaZone(zone, q) && estAMoi(m.etat, q.x, q.y) && !m.sim.taches.some((t) => t.sauvageId === q.id))
+  const replantes = genre === 'abattre' ? arbresReplantes(m, zone).filter((e) => !jeuneDe(m.etat, e) && !m.sim.taches.some((t) => t.exterieurId === e.id)).map((e) => ({ id: e.id, x: e.x, y: e.y, replante: true as const })) : [];
+  return [...replantes, ...sauvagesPres(m.etat, { x0: x - rayon, y0: y - rayon, x1: x + rayon, y1: y + rayon }, 0)
+    .filter((q) => q.sorte === SORTES[genre] && (genre !== 'debroussailler' || estBuisson(q)) && dansLaZone(zone, q) && estAMoi(m.etat, q.x, q.y) && !m.sim.taches.some((t) => t.sauvageId === q.id))]
     .sort((a, b) => loin(a) - loin(b));
 }
 /** « Coupe du bois ici chaque jour » : rien n'est désigné dans la zone, on y désigne soi-même le plus proche. */
 function choisirDansLaZone(m: Monde, p: Personne, c: Consigne): Travail | null {
   for (const genre of ['abattre', 'enlever_rocher', 'debroussailler'] as const) {
     const s = aPrendreIci(m, p, c, genre)[0];
-    const n = s && preparer(m.etat, { genre, sauvageId: s.id } as Designation);
+    const n = s && preparer(m.etat, { genre, ...(s.replante ? { exterieurId: s.id } : { sauvageId: s.id }) } as Designation);
     if (!n || 'raison' in n) continue;
     // D'abord vérifier que c'est faisable, sans quoi on désignerait toute la forêt.
     const cle = `t:${ajouterTache(m, n, 2)}`;

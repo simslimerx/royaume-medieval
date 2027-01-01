@@ -18,15 +18,15 @@ import { refusDePecher } from './peche';
 import { assezDeBois, ceQuiArrete, dispoDe, planchesQuiManquent, nulNeSEnCharge } from './production';
 import { type Fait, type Pastille, couleurs } from './sommaire';
 import { entrepotDe, lieuDeLaConsigne, pourCeDepot, refusDeRemplir, remplirSelonSaListe, vueEntrepots } from './entrepots';
-import { nombreAReplanter, replanterPour } from './replante';
+import { arbresPlantesIci, arbresReplantes, nombreAReplanter, replanterPour } from './replante';
 import { type Travail, raisonBlocage, repondA, tousLesTravaux, travailDe } from './travaux';
 
 /** SES TRAVAUX, UN PAR UN : ce qu'il en fait, ou ce qu'il attend. La couleur vient de `sommaire.ts` ; ici, les faits. */
 
 const DES_CHAMPS: ReadonlySet<GenreTravail> = new Set(['becher', 'semer', 'apporter_graines', 'desherber', 'recolter', 'faucher_foin', 'botteler', 'vendanger', 'tailler_vigne']);
 const D_ATELIER: ReadonlySet<GenreTravail> = new Set(['ouvrager', 'fondre', 'trier', 'conserver', 'tailler']);
-/** Quelqu'un d'autre a ce travail dans sa liste. */
-const unAutre = (m: Monde, p: Personne, l: readonly GenreTravail[]): Personne | undefined => m.sim.personnes.find((q) => q.id !== p.id && q.statut !== 'libre' && q.consignes.some((c) => c.travaux.some((g) => l.includes(g))));
+/** A-t-il encore un arbre à couper, chez lui ou choisi par le joueur ? Assez de bois : il s'y remettra dès qu'il en manque. */
+const peutCouper = (m: Monde, q: Personne): boolean => assezDeBois(m) || tousLesTravaux(m).some((t) => t.genre === 'abattre' && (t.pour === undefined || t.pour === q.id) && q.consignes.some((c) => repondA(t, c))) || q.consignes.some((c) => aPrendreIci(m, q, c, 'abattre').length > 0);
 const possible = (phrase = ''): Fait => ({ phrase, possible: true });
 const repos = (phrase: string): Fait => ({ phrase, possible: false, repos: true });
 function faitDe(m: Monde, p: Personne, c: Consigne, tous: readonly Travail[]): Fait {
@@ -53,17 +53,20 @@ function faitDe(m: Monde, p: Personne, c: Consigne, tous: readonly Travail[]): F
   if (c.travaux.includes('scier')) {
     if (planchesQuiManquent(m) < 1) return repos('Il y a assez de planches');
     // Du bois, il y en a : ce qui l'arrête est ailleurs (plus de place, ou un bois que l'on garde).
-    const qui = unAutre(m, p, ['abattre']);
-    const coupe = !!qui || p.consignes.some((x) => x.travaux.includes('abattre'));
+    const ceux = m.sim.personnes.filter((q) => q.id !== p.id && q.statut !== 'libre' && q.consignes.some((x) => x.travaux.includes('abattre')));
+    const qui = ceux.find((q) => peutCouper(m, q)) ?? ceux[0];
+    const coupe = qui ? peutCouper(m, qui) : p.consignes.some((x) => x.travaux.includes('abattre'));
     // Ce bois-là est gardé, et quelqu'un en coupe : il attend, c'est tout.
     const arret = horsDesFeux(m, 'bois') >= SCIAGE.bois && !(coupe && dispoDe(m)('bois') < SCIAGE.bois) ? ceQuiArrete(m, p, ['scier']) : null;
     if (arret) return { phrase: arret.phrase.replace(/\.$/, ''), possible: false, viendra: arret.etat === 'attente' };
     return coupe
       ? { phrase: qui ? `Attend du bois : ${qui.nom} en coupe` : 'Attend du bois : il en coupera', possible: false, viendra: true }
-      : { phrase: 'Plus de bois à scier, et personne n’en coupe', possible: false };
+      : { phrase: qui ? `Plus de bois à scier, et ${qui.nom} n’a plus d’arbre à couper` : 'Plus de bois à scier, et personne n’en coupe', possible: false };
   }
   if (c.travaux.includes('abattre')) {
     if (assezDeBois(m)) return repos('Il y a assez de bois');
+    if (c.zone && arbresReplantes(m, c.zone).length) return { phrase: 'Les arbres replantés grandissent encore', possible: false, viendra: true };
+    if (c.zone && arbresPlantesIci(m, c.zone)) return { phrase: 'Il n’y a que des arbres plantés par toi dans sa zone : il n’y touche pas', possible: false };
     return { phrase: c.zone ? 'Plus un arbre à couper dans sa zone' : 'Aucun arbre à couper : montre-lui où', possible: false };
   }
   if (c.travaux.includes('chasser')) return repos(m.climat.saison === 'printemps' ? 'Au printemps, on laisse les bêtes' : 'Souffle entre deux parties de chasse');
