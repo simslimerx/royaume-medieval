@@ -100,7 +100,7 @@ const vus = new WeakMap<Zone, { de: readonly unknown[]; r: Accueil }>();
 /** Le même examen, gardé une heure tant que rien n'a bougé autour : l'écran le demande à chaque image. */
 export function accueilDe(etat: EtatJeu, z: Zone): Accueil {
   const sim = etat.simulation!;
-  const de = [Math.floor(sim.pas / 60), etat.maisons, etat.exterieurs, etat.traces, etat.dallages, etat.carte, sim.parcelles, sim.elevage?.pres, sim.familles?.familles.length, sim.familles?.laissees, sim.chantiers.length];
+  const de = [Math.floor(sim.pas / 60), etat.maisons, etat.exterieurs, etat.traces, etat.dallages, etat.carte, sim.parcelles, sim.elevage?.pres, sim.familles?.familles.length, sim.familles?.laissees, sim.chantiers.length, etat.meubles, sim.faits];
   const vu = vus.get(z);
   if (vu && vu.de.every((x, i) => x === de[i])) return vu.r;
   const r = examinerZone(etat, z.masque);

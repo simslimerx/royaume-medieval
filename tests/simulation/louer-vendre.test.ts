@@ -203,6 +203,13 @@ describe('racheter une terre vendue', () => {
     const r = M.deserialiser(M.serialiser(q));
     expect(r.ok && S.lireFamilles(r.etat)!.laissees[0]!.prix).toBe(l.prix);
   });
+  it('un meuble choisi, pas encore posé : la maison ne se donne pas ; enlevé, elle se donne aussitôt', () => {
+    const e = riche(peindre(attente, 'louer', autourDeLaVide, 80));
+    const h = e.maisons.find((x) => x.id === d.vide)!;
+    const avec = ok(M.poserMeuble(e, { type: 'coffre', point: { x: h.x + 1, y: h.y + 1.5 } })).etat as EtatJeu;
+    expect(non(S.accepterFamille(avec, famille(avec).id))).toMatch(/meuble n’y est pas encore posé/);
+    expect(S.accepterFamille({ ...avec, meubles: e.meubles }, famille(avec).id).ok).toBe(true);
+  });
   it('louée avec ma maison : elle ne s’enlève pas tant qu’ils y vivent', () => {
     const e = riche(peindre(attente, 'louer', autourDeLaVide, 80));
     const l = installee(ok(S.accepterFamille(e, famille(e).id)).etat);
