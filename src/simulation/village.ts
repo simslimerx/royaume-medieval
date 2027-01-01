@@ -134,7 +134,7 @@ export function partirDIci(m: Monde, f: Famille & { compte: CompteFamille }, cau
   const reputation = cause === 'renvoi' || cause === 'rachat' ? v.reputation : marquerDepart(v.reputation, v.parties, reste + v.parties, f.compte.poids);
   const { du: _du, part: _part, ...terre } = f.terre!;
   // Ce qui n'est pas encore payé redevient au joueur : ne se rachète que la part payée.
-  const payee = f.terre!.prix !== undefined ? { ...terre, prix: Math.max(0, f.terre!.prix - (f.terre!.du ?? 0)) } : terre;
+  const payee = f.terre!.prix !== undefined ? { ...terre, prix: Math.max(0, f.terre!.prix - (f.terre!.du ?? 0)), ...(terre.convenu && { convenu: Math.max(0, terre.convenu - (f.terre!.du ?? 0)) }) } : terre;
   const plan = f.maison ?? m.etat.maisons.find((h) => h.id === terre.maisonId);
   const aUnNom = !!f.maison && nomDonne(m.etat, cleMaison(f.maison.id)) !== undefined;
   const laissee: MaisonLaissee | null = plan && (f.maison || terre.vendue) ? {
@@ -153,12 +153,12 @@ export function partirDIci(m: Monde, f: Famille & { compte: CompteFamille }, cau
 /** L'état d'une maison laissée, de 1 le jour du départ à la ruine. */
 export const etatLaissee = (l: MaisonLaissee, pas: number): number => { const j = Math.max(0, pas - l.depuis) / MINUTES_JOUR; return j <= LAISSEE.jours ? 1 - ((1 - LAISSEE.fin) * j) / LAISSEE.jours : Math.max(LAISSEE.ruine, LAISSEE.fin - ((LAISSEE.fin - LAISSEE.ruine) * (j - LAISSEE.jours)) / LAISSEE.jours); };
 /** Ce qu'on en demande : la moitié de ce qu'elle vaut dans l'état où elle est, et la moitié de la terre qu'ils avaient payée. */
-export function prixLaissee(etat: EtatJeu, l: MaisonLaissee): number {
+export function prixLaissee(etat: EtatJeu, l: MaisonLaissee, pour: 'joueur' | 'famille' = 'joueur'): number {
   // Prise par un prêteur : au prix où il l'a prise, moins ce qu'elle s'abîme.
   if (l.saisie && l.terre.prix) return Math.max(1, Math.round(l.terre.prix * etatLaissee(l, etat.simulation!.pas)));
   const neuve = l.terre.facon === 'maison' ? valeurDeLOrigine(etat, l) : valeurChezEux(etat, l);
   // Vendue au prix du joueur : jamais moins que ce qu'ils ont payé, même en attendant (seul le toit vieillit). Sans cela, la vendre cher puis les chasser par l'impôt rapporterait.
-  const paye = l.terre.convenu ? Math.ceil(l.terre.prix ?? 0) : 0;
+  const paye = pour === 'joueur' ? Math.ceil(l.terre.convenu ?? 0) : 0;
   return Math.max(1, paye, Math.round(LAISSEE.part * (neuve * etatLaissee(l, etat.simulation!.pas) + (l.terre.facon === 'vendue' ? (l.terre.prix ?? 0) : 0))));
 }
 const valeurDeLOrigine = (etat: EtatJeu, l: MaisonLaissee): number => {
@@ -181,7 +181,7 @@ export function reprendre(m: Monde, f: Famille, l: MaisonLaissee, de: Vec): Fami
   const but = entree ?? l.maison;
   const chemin = marcher(m, de, { x: but.x, y: but.y, portee: entree ? 0.8 : 2.5 });
   if (!chemin) return null;
-  const prix = Math.min(f.bourse, prixLaissee(m.etat, l));
+  const prix = Math.min(f.bourse, prixLaissee(m.etat, l, 'famille'));
   const aUnNom = nomDonne(m.etat, cleMaison(l.maison.id)) !== undefined;
   ecrire(m, { laissees: m.sim.familles!.laissees!.filter((x) => x !== l) });
   inscrire(m, { piecesRachat: prix, piecesVenues: prix });

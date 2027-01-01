@@ -179,7 +179,7 @@ export const accepterFamille = (recu: EtatJeu, id: string): ResultatTache =>
     const conclu = { prix: vendre ? prix : 0, ...(!vendre && { loyer: prix }) };
     const dit = 'maisonId' in accueil ? loger(m, f, accueil.maisonId, vendre, conclu) : installer(m, f, vendre ? 'vendue' : 'loue', aLeurTaille(accueil.parcelle, f), conclu);
     const ici = !('raison' in dit) && vendre ? trouver(m, id) : undefined;
-    if (ici?.terre) changer(m, { ...ici, terre: { ...ici.terre, convenu: true } });
+    if (ici?.terre) changer(m, { ...ici, terre: { ...ici.terre, convenu: prix } });
     // Ils ont pu s'en retourner, à cause de ton habit : la zone reste libre.
     if (!('raison' in dit) && trouver(m, id)?.terre) ecrireZones(m, prendreZone(zonesDuMonde(m)!, z.id, id, !('maisonId' in accueil)));
     return dit;
@@ -271,7 +271,7 @@ export function lireRachat(etat: EtatJeu, f: Famille): VueRachat | null {
   const depuis = t.refus === undefined ? null : (pas - t.refus) / MINUTES_JOUR;
   return {
     // Jamais moins que ce qu'ils ont payé : vendre au plus cher puis racheter aussitôt rapporterait des pièces.
-    conseille: Math.max(Math.ceil(t.prix ?? 0), prixConseille(valeur, (pas - t.depuis) / (JOURS_ANNEE * MINUTES_JOUR), f.compte.bonheur)), du: Math.ceil(t.du ?? 0),
+    conseille: Math.max(Math.ceil(t.prix ?? 0), Math.ceil(t.convenu ?? 0), prixConseille(valeur, (pas - t.depuis) / (JOURS_ANNEE * MINUTES_JOUR), f.compte.bonheur)), du: Math.ceil(t.du ?? 0),
     attendre: depuis === null ? 0 : Math.max(0, Math.ceil(RACHAT.redemander - depuis)),
   };
 }

@@ -5,6 +5,8 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import { domaine, familles, jusqua, quandIlsAttendent } from '../../src/jeu/banc/domaine';
 import { auRang, regler } from '../../src/jeu/banc/village';
 import { avecSim } from '../../src/jeu/banc/ferme';
+import { ouvrir } from '../../src/simulation/monde';
+import { prixLaissee, reprendre } from '../../src/simulation/village';
 import { brancher } from './joueur';
 
 /** LOUER ET VENDRE une terre peinte (étape 6 des zones). */
@@ -191,6 +193,13 @@ describe('racheter une terre vendue', () => {
     expect(l.prix).toBe(auPlus);
     // Attendre qu'elle s'abîme n'y change rien.
     expect(S.lireFamilles({ ...q, simulation: { ...q.simulation!, pas: q.simulation!.pas + 48 * 1440 } })!.laissees[0]!.prix).toBe(auPlus);
+    // Une autre famille la reprend, puis s'en va : le prix reste attaché à la maison.
+    const m = ouvrir(q);
+    const autre = { ...famille(e), id: 'famille-77', numero: 77, nom: 'Picard', bourse: 50 };
+    const chezPicard = reprendre(m, autre, q.simulation!.familles!.laissees![0]!, { x: d.pre.x, y: d.pre.y })!;
+    expect(chezPicard.terre).toMatchObject({ convenu: auPlus });
+    expect(chezPicard.terre!.prix).toBeUndefined();
+    expect(prixLaissee(q, { ...q.simulation!.familles!.laissees![0]!, terre: chezPicard.terre! })).toBe(auPlus);
     const r = M.deserialiser(M.serialiser(q));
     expect(r.ok && S.lireFamilles(r.etat)!.laissees[0]!.prix).toBe(l.prix);
   });
