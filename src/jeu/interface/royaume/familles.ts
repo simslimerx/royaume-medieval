@@ -1,6 +1,6 @@
 import { h } from '../dom';
 import { icone } from '../icones';
-import { type VueFamille, type VueFamilles, type VueLaissee, appelerFamille, cleDeLeurMaison, donnerVivres, gens, lieuDe, lireFamilles, nomDonne, nomDuLieu, maisonsVides, offrirCadeau, racheterMaison, refuserAide, refuserFamille, renvoyerFamille, reparerLeurToit } from '../lectures';
+import { type VueFamille, type VueFamilles, type VueLaissee, aPayer, accepterFamille, appelerFamille, cleDeLeurMaison, donnerVivres, gens, lieuDe, lireFamilles, nomDonne, nomDuLieu, maisonsVides, offrirCadeau, pieces, racheterMaison, racheterTerre, refuserAide, refuserFamille, renvoyerFamille, reparerLeurToit } from '../lectures';
 import { insecables } from '../mode';
 import type { EtatJeu } from '../../contrat';
 import type { Outils, Rubrique } from './outils';
@@ -33,6 +33,7 @@ export function souciDe(f: VueFamille): Souci | null {
 export function creerFamilles(o: Outils): Rubrique {
   const { std, nombre } = o;
   const qui = creerQui(o);
+  const enPieces = (n: number): string => `${nombre(n)} pièce${n > 1 ? 's' : ''}`;
   let vue: VueFamilles | null = null;
   let etat: EtatJeu | null = null;
   /** `ou` : une même image ne peut pas être à deux endroits de la page. */
@@ -63,11 +64,14 @@ export function creerFamilles(o: Outils): Rubrique {
     const { placer } = o;
     const refus = std.demanderOui({ question: `Refuser les ${f.nom} ?`, sous: f.fondateur ? `${f.fondateur} reste à ton service` : 'Ils reprennent la route aussitôt', sansRetour: true,
       bouton: { texte: 'Refuser', cle: `refuser/${f.id}`, dit: `Refuser les ${f.nom}`, clair: true, faire: () => void o.agir((e) => refuserFamille(e, f.id)) } });
+    const { offre } = f;
+    const prendre = offre && 'prix' in offre ? std.demanderOui({ question: 'Vendre cette terre ?', sous: `Pour ${enPieces(offre.prix)}. Elle ne sera plus à toi`, sansRetour: offre.sorte === 'vendre', bouton: { texte: 'Accepter', cle: `accepter/${f.id}`, dit: `Accepter : ${offre.phrase}`, faire: () => void o.agir((e) => accepterFamille(e, f.id)) } }) : null;
     const encore = f.reste === undefined ? 'en chemin' : `encore ${pluriel(f.reste, 'jour')}`;
     return h('div', 'candidat-std', std.ligne({ dessin: portrait('demande', f), titre: `Les ${f.nom}, ${f.metier.toLowerCase()}`, sous: { court: `${majuscule(f.fortune)}, ${pluriel(f.ames, 'âme')}, ${encore}`, entier: `${majuscule(f.fortune)}, ${pluriel(f.ames, 'âme')}. ${f.phrase}` },
-      boutons: [placer && o.peutAgir ? std.bouton({ texte: 'Placer', cle: `placer/${f.id}`, dit: `Choisir où vivront les ${f.nom}`, faire: () => placer(f.id) }) : null] }),
+      boutons: [prendre ? (o.peutAgir ? prendre.bouton : null) : placer && o.peutAgir ? std.bouton({ texte: offre ? 'Peindre' : 'Placer', cle: `placer/${f.id}`, dit: offre ? 'Peindre une zone à louer ou à vendre' : `Choisir où vivront les ${f.nom}`, faire: () => placer(f.id) }) : null] }),
+      offre ? h('p', 'doux', insecables('raison' in offre ? offre.raison : offre.phrase)) : null,
       f.fondateur ? h('p', 'doux', insecables(`${f.fondateur} travaille pour toi : tu perds un ouvrier, tu gagnes un voisin.`)) : null,
-      h('div', 'offre-std', o.peutAgir ? refus.bouton : null, voir), ...refus.question);
+      h('div', 'offre-std', o.peutAgir ? refus.bouton : null, voir), ...refus.question, ...(prendre?.question ?? []));
   }
 
   // ── Chacune, et sa fiche
@@ -79,6 +83,20 @@ export function creerFamilles(o: Outils): Rubrique {
     const cle = brute ? cleDeLeurMaison(brute) : null;
     return !etat || cle === null || !lieuDe(etat, cle) ? undefined : nomDonne(etat, cle) ?? (brute!.maison && brute!.terre?.facon !== 'maison' ? 'Sans nom' : nomDuLieu(etat, cle));
   };
+  /** Ce que l'on offre pour chaque terre ; absent : le prix conseillé. */
+  const offres = new Map<string, number>();
+  /** Leur terre est vendue : la racheter, à son prix. */
+  function racheter(f: VueFamille): HTMLElement[] {
+    const { rachat: r } = f;
+    if (!r || !etat || !o.peutAgir) return [];
+    if (r.attendre) return [std.ligne({ titre: 'Racheter leur terre', sous: `Ils viennent de refuser : redemande dans ${pluriel(r.attendre, 'jour')}` })];
+    const offre = offres.get(f.id) ?? r.conseille;
+    const cout = aPayer(offre, r);
+    const { bouton, question } = std.demanderOui({ question: `Offrir ${enPieces(offre)} aux ${f.nom} ?`, cout, sous: 'S’ils acceptent, ils s’en vont', sansRetour: true, empeche: cout > pieces(etat),
+      bouton: { texte: 'Offrir', cle: `racheter-terre/${f.id}`, dit: `Offrir ${enPieces(offre)} pour racheter leur terre`, clair: true, faire: () => void o.agir((e) => racheterTerre(e, f.id, offre)) } });
+    return [std.ligne({ titre: 'Racheter leur terre', sous: `Prix conseillé : ${enPieces(r.conseille)}${r.du ? `. Ils te doivent ${nombre(r.du)} : tu paies ${nombre(cout)}` : ''}`, ...(cout > pieces(etat) && { note: 'Tu n’as pas assez de pièces' }) }),
+      h('div', 'offre-std', o.compteur({ cle: `rachat/${f.id}`, nom: 'Ton offre', valeur: offre, min: 1, max: 99999, regler: (n) => { offres.set(f.id, n); o.peindre(); } }), bouton), ...question];
+  }
   function fiche(f: VueFamille): (HTMLElement | null)[] {
     const { compte: c, chantier: t } = f;
     const renvoi = c?.renvoyable && o.peutAgir ? std.demanderOui({ question: `Renvoyer les ${f.nom} ?`, sous: 'Ils auront douze jours pour partir. Le village ne te le pardonnera pas de sitôt, et on en parlera au loin.', sansRetour: true,
@@ -106,6 +124,7 @@ export function creerFamilles(o: Outils): Rubrique {
         renvoi?.bouton ?? null,
         std.voir(`famille/${f.id}`, `les ${f.nom}`, f.ou)),
       c && o.peutAgir ? h('p', 'doux mot-std', insecables(sansPoint(c.cadeau.refus?.replace(/^Il te faut/, 'Pour leur offrir quelque chose, il te faut') ?? `Un cadeau à leur goût : ${c.cadeau.quoi}`))) : null,
+      ...racheter(f),
       renvoi?.question.length ? h('div', 'sous-gestes', ...renvoi.question) : null,
     ];
   }

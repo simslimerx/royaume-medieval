@@ -35,6 +35,7 @@ import { JOURS_VERSEMENT } from './donnees/impots';
 import { direDernier, enGrace, lieuxCommunsDe, tauxPour, tauxVoulus } from './familles-compte';
 import { enPanne } from './communs';
 import { type VueCompte, type VueLaissee, aReprendre, alertesVillage, lireCompte, lireLaissees, reprendre, tenirVillage } from './village';
+import { type OffreDeZone, type VueRachat, empieteSurUneZone, lireOffre, lireRachat, uneZonePour } from './louer-vendre';
 import { ouFaireLesCourses } from './familles-marche';
 import { PAR_MINUTE, ageDe, etapeDeLeurMaison, gensDesFamilles, longueurDe, surLeTrajet } from './familles-vie';
 import { aUnePorte, batiDe, coutCase, pointCase } from './grille';
@@ -138,7 +139,7 @@ function semer<T>(l: readonly T[], rond: (x: T) => { x: number; y: number; r: nu
   return (p) => par.get(`${Math.floor(p.x / 8)},${Math.floor(p.y / 8)}`) ?? aucun;
 }
 /** Pourquoi cette case ne va pas ; null : elle est libre. À préparer une fois pour tout un rectangle. */
-function examiner(m: EtatJeu, zone: { x0: number; y0: number; x1: number; y1: number }): (c: Case) => string | null {
+export function examiner(m: EtatJeu, zone: { x0: number; y0: number; x1: number; y1: number }): (c: Case) => string | null {
   const carte = carteDe(m)!;
   const murs = [...maisonsAutour(m, zone, 2), ...maisonsAutour({ ...m, maisons: m.enceintes ?? [] }, zone, 2)].map((h) => ({ boite: boiteMaison(h), contours: contoursMonde(h) }));
   const sauvages = sauvagesPres(m, zone).filter(gene);
@@ -171,7 +172,7 @@ function examiner(m: EtatJeu, zone: { x0: number; y0: number; x1: number; y1: nu
   };
 }
 /** L'eau la plus proche d'un point : un puits bâti, ou une rive. Null au-delà de ce rayon. */
-function eauDe(m: EtatJeu, p: Vec, rayon: number): { x: number; y: number; distance: number; puits: boolean } | null {
+export function eauDe(m: EtatJeu, p: Vec, rayon: number): { x: number; y: number; distance: number; puits: boolean } | null {
   const puits = m.exterieurs.filter((x) => EAU.puits.includes(x.type) && estFait(m, x.id)).map((x) => ({ x: x.x, y: x.y, distance: Math.hypot(x.x - p.x, x.y - p.y), puits: true })).sort((a, b) => a.distance - b.distance)[0];
   const rive = eauLaPlusProche(m, { x: Math.floor(p.x) + 0.5, y: Math.floor(p.y) + 0.5 }, rayon);
   const r = puits && (!rive || puits.distance <= rive.distance) ? puits : rive ? { x: rive.x, y: rive.y, distance: rive.distance, puits: false } : (puits ?? null);
@@ -256,12 +257,12 @@ function empechement(m: Monde): string | null {
   return null;
 }
 /** Il faut de l'eau à portée, et de quoi les mettre. Cherché le matin seulement, quand quelqu'un est prêt à venir. */
-function accueilPossible(m: Monde, surface: number): 'eau' | 'place' | null {
+function accueilPossible(m: Monde, f: Famille): 'eau' | 'place' | null {
   const joueur = m.sim.personnes.find((p) => p.id === ID_JOUEUR);
   if (!joueur) return 'place';
   const chez = m.etat.maisons.find((h) => estCouverte(m.etat, h)) ?? joueur;
   if (!eauDe(m.etat, chez, VENUE.eau)) return 'eau';
-  return aReprendre(m) || maisonsVides(m.etat).length || placeLibre(m.etat, surface) ? null : 'place';
+  return aReprendre(m) || maisonsVides(m.etat).length || uneZonePour(m, f) || placeLibre(m.etat, f.surface) ? null : 'place';
 }
 const partir = (f: Famille, points: readonly Vec[], etape: EtapeFamille, pas: number): Famille => ({ ...f, etape, depuis: pas, trajet: { points, depuis: pas, fin: pas + Math.ceil(longueurDe(points) / PAR_MINUTE) } });
 /** Un chemin à pied entre deux points, tel que n'importe qui le prendrait. Les portes barrées arrêtent. */
@@ -301,7 +302,7 @@ function seMettreEnRoute(m: Monde): void {
   const numero = s.venues + 1;
   const noms = new Set(s.familles.map((f) => f.nom));
   const f0 = tirer(m.etat.carte!.graine, numero, m.sim.pas, noms, s.appel?.metier);
-  if (accueilPossible(m, f0.surface)) return;
+  if (accueilPossible(m, f0 as Famille)) return;
   const joueur = m.sim.personnes.find((p) => p.id === ID_JOUEUR)!;
   // Il vient chez toi : là où tu es, si tu es près de ta maison ; sinon devant ta porte.
   const chez = m.etat.maisons.find((h) => estCouverte(m.etat, h));
@@ -336,7 +337,7 @@ export function fonderUneFamille(m: Monde, p: Personne, plus: { bourse?: number;
   const numero = s.venues + 1;
   const metier = METIERS_FAMILLES.some((x) => x.metier === p.vocation) ? p.vocation : 'paysan';
   const f = tirer(m.etat.carte!.graine, numero, m.sim.pas, new Set(s.familles.map((x) => x.nom)), metier);
-  if (accueilPossible(m, f.surface)) return false;
+  if (accueilPossible(m, f as Famille)) return false;
   const elle = estFemme(p);
   const a = f.membres[0]!;
   const l = PRENOMS[elle ? 'homme' : 'femme'];
@@ -575,10 +576,10 @@ export function trierParcelle(recu: EtatJeu, id: string, p: Parcelle): TriParcel
   return { ...base, refusees, valide: !raison, ...(raison && { raison }), prix, ...comptantDe(f, prix) };
 }
 /** Un tiers comptant, tout de suite ; qui a de quoi paie tout. */
-const comptantDe = (f: Pick<Famille, 'bourse'>, prix: number): { comptant: number; peutAcheter: boolean } => { const tiers = Math.ceil(prix * CREDIT.comptant); return { comptant: f.bourse >= prix ? prix : tiers, peutAcheter: f.bourse >= tiers }; };
+export const comptantDe = (f: Pick<Famille, 'bourse'>, prix: number): { comptant: number; peutAcheter: boolean } => { const tiers = Math.ceil(prix * CREDIT.comptant); return { comptant: f.bourse >= prix ? prix : tiers, peutAcheter: f.bourse >= tiers }; };
 /** Ce qui reste dû, et la part de chaque versement : seize en deux ans. */
 const aCredit = (prix: number, comptant: number): Pick<TerreFamille, 'du' | 'part'> => (prix > comptant ? { du: prix - comptant, part: (prix - comptant) / ((CREDIT.ans * JOURS_ANNEE) / JOURS_VERSEMENT) } : {});
-const pretAEntendre = (f: Famille | undefined): f is Famille => f?.etape === 'attend' || f?.etape === 'arrive';
+export const pretAEntendre = (f: Famille | undefined): f is Famille => f?.etape === 'attend' || f?.etape === 'arrive';
 /** Ce que coûte une annonce pour ce métier : les frais de route. */
 const fraisDeRoute = (metier: IdMetier): number => METIERS[metier].salaire * ANNONCE.salaires;
 /** Ceux qui ne passent jamais d'eux-mêmes : une annonce, payée, les a fait venir. */
@@ -603,26 +604,31 @@ export const installerFamille = (recu: EtatJeu, id: string, facon: Exclude<Facon
     if (!pretAEntendre(f)) return { raison: PARTIS };
     const t = trierParcelle(m.etat, id, p)!;
     if (!t.valide) return { raison: t.raison!, ...(t.refusees.length && { zone: t.refusees.slice(0, 1).map((c) => ({ x: c.x + 0.5, y: c.y + 0.5 })) }) };
-    const non = refusDHabit(m, f);
-    if (non) return non;
-    if (facon === 'vendue' && !t.peutAcheter) return { raison: `Ils n’ont que ${f.bourse} pièces : il en faut ${t.comptant}, le tiers du prix. Loue-la-leur, ou trace plus petit.` };
-    const ici = f.etape === 'arrive' ? enCours(m, f) : delaOuIlEst(m, f);
-    const de = ici.trajet!.points.at(-1)!;
-    // La rue : le côté où l'on arrive par le chemin le plus court.
-    const cotes = ([0, 1, 2, 3] as const).flatMap((cote): { cote: Cote; d: number }[] => { const c = marcher(m, de, { ...devant(p, cote), portee: 0.8 }); return c ? [{ cote, d: longueurDe(c) }] : []; }).sort((a, b) => a.d - b.d);
-    if (!cotes.length) return { raison: 'On ne peut pas y aller à pied : ouvre un passage, ou trace ailleurs.' };
-    const chez = chezEux(f, p, cotes[0]!.cote, maisonsDesFamilles(m.etat));
-    const { entree, ...bati } = chez;
-    const chemin = marcher(m, de, { ...entree, portee: 0.8 });
-    if (!chemin) return { raison: 'On ne peut pas y aller à pied : ouvre un passage, ou trace ailleurs.' };
-    const terre: TerreFamille = { facon, parcelle: p, depuis: m.sim.pas, ...(facon === 'vendue' && { prix: t.prix, ...aCredit(t.prix, t.comptant) }) };
-    const parti = quitterLaSolde(m, ici);
-    if (!parti) return { raison: PARTIS };
-    deplaire(m, quiVeutVenir(m, f));
-    if (facon === 'vendue') m.sim.pieces += t.comptant;
-    changer(m, partir({ ...parti, ...bati, terre, bourse: f.bourse - (facon === 'vendue' ? t.comptant : 0), chemins: { entree: [entree] } }, [...chemin, entree], 'emmenage', m.sim.pas));
-    return { avis: facon === 'vendue' ? `Les ${f.nom} t’achètent cette terre : ${direVente(t.prix, t.comptant)}` : `Les ${f.nom} vont s’installer ici. Ils bâtiront eux-mêmes.` };
+    return installer(m, f, facon, p, { prix: t.prix });
   });
+/** Le marché conclu, sur ce rectangle : la rue, la maison, et la route. `loyer` : celui convenu pour une zone peinte. Rien ne change si c'est refusé. */
+export function installer(m: Monde, f: Famille, facon: Exclude<FaconFamille, 'maison'>, p: Parcelle, { prix, loyer }: { prix: number; loyer?: number }): { raison: string } | { avis: string } {
+  const t = { prix, ...comptantDe(f, prix) };
+  const non = refusDHabit(m, f);
+  if (non) return non;
+  if (facon === 'vendue' && !t.peutAcheter) return { raison: `Ils n’ont que ${f.bourse} pièces : il en faut ${t.comptant}, le tiers du prix. Loue-la-leur, ou trace plus petit.` };
+  const ici = f.etape === 'arrive' ? enCours(m, f) : delaOuIlEst(m, f);
+  const de = ici.trajet!.points.at(-1)!;
+  // La rue : le côté où l'on arrive par le chemin le plus court.
+  const cotes = ([0, 1, 2, 3] as const).flatMap((cote): { cote: Cote; d: number }[] => { const c = marcher(m, de, { ...devant(p, cote), portee: 0.8 }); return c ? [{ cote, d: longueurDe(c) }] : []; }).sort((a, b) => a.d - b.d);
+  if (!cotes.length) return { raison: 'On ne peut pas y aller à pied : ouvre un passage, ou trace ailleurs.' };
+  const chez = chezEux(f, p, cotes[0]!.cote, maisonsDesFamilles(m.etat));
+  const { entree, ...bati } = chez;
+  const chemin = marcher(m, de, { ...entree, portee: 0.8 });
+  if (!chemin) return { raison: 'On ne peut pas y aller à pied : ouvre un passage, ou trace ailleurs.' };
+  const terre: TerreFamille = { facon, parcelle: p, depuis: m.sim.pas, ...(facon === 'vendue' && { prix: t.prix, ...aCredit(t.prix, t.comptant) }), ...(loyer !== undefined && { loyer }) };
+  const parti = quitterLaSolde(m, ici);
+  if (!parti) return { raison: PARTIS };
+  deplaire(m, quiVeutVenir(m, f));
+  if (facon === 'vendue') m.sim.pieces += t.comptant;
+  changer(m, partir({ ...parti, ...bati, terre, bourse: f.bourse - (facon === 'vendue' ? t.comptant : 0), chemins: { entree: [entree] } }, [...chemin, entree], 'emmenage', m.sim.pas));
+  return { avis: facon === 'vendue' ? `Les ${f.nom} t’achètent cette terre : ${direVente(t.prix, t.comptant)}` : `Les ${f.nom} vont s’installer ici. Ils bâtiront eux-mêmes.` };
+}
 const direVente = (prix: number, comptant: number): string => (prix > comptant ? `${comptant} pièces tout de suite, et ${prix - comptant} sur leur récolte, en deux ans.` : `${prix} pièces.`);
 /** De quoi l'acheter : ce que vaut cette maison, et le tiers comptant. */
 export const venteMaison = (recu: EtatJeu, id: string, maisonId: string): { prix: number; comptant: number; peutAcheter: boolean } | null => { const f = recu.simulation?.familles?.familles.find((x) => x.id === id); if (!f) return null; const prix = prixDeMaison(recu, maisonId); return { prix, ...comptantDe(f, prix) }; };
@@ -648,28 +654,31 @@ export const logerFamille = (recu: EtatJeu, id: string, maisonId: string, vendre
   commander(recu, (m) => {
     const f = trouver(m, id);
     if (!pretAEntendre(f)) return { raison: PARTIS };
-    const refus = refusLogement(m.etat, maisonId);
-    if (refus) return { raison: refus };
-    const non = refusDHabit(m, f);
-    if (non) return non;
-    const prix = vendre ? prixDeMaison(m.etat, maisonId) : 0;
-    const { comptant, peutAcheter } = comptantDe(f, prix);
-    if (vendre && !peutAcheter) return { raison: `Ils n’ont que ${f.bourse} pièces : il en faut ${comptant}, le tiers du prix. Loue-la-leur.` };
-    const ici = f.etape === 'arrive' ? enCours(m, f) : delaOuIlEst(m, f);
-    const logee: Famille = { ...ici, terre: { facon: 'maison', maisonId, depuis: m.sim.pas, ...(vendre && { vendue: true as const, prix, ...aCredit(prix, comptant) }) }, bourse: f.bourse - (vendre ? comptant : 0) };
-    const chemins = cheminsDe(m, logee);
-    const [entree] = chemins['entree'] ?? [];
-    const chemin = entree && marcher(m, ici.trajet!.points.at(-1)!, { ...entree, portee: 0.8 });
-    if (!entree || !chemin || !(chemins['sol'] ?? chemins['feu'])) return { raison: 'On ne peut pas y entrer : ouvre un passage jusqu’à sa porte.' };
-    const parti = quitterLaSolde(m, logee);
-    if (!parti) return { raison: PARTIS };
-    deplaire(m, quiVeutVenir(m, f));
-    if (vendre) m.sim.pieces += comptant;
-    changer(m, partir({ ...parti, chemins }, [...chemin, entree], 'emmenage', m.sim.pas));
-    // Seules les familles déjà logées quand les pancartes sont arrivées en reçoivent une (`offrirPancartes`).
-    m.sim.lieux = { ...m.sim.lieux, offertes: true };
-    return { avis: vendre ? `Les ${f.nom} t’achètent cette maison : ${direVente(prix, comptant)}` : `Les ${f.nom} vont vivre dans cette maison.` };
+    return loger(m, f, maisonId, vendre, { prix: vendre ? prixDeMaison(m.etat, maisonId) : 0 });
   });
+/** Le marché conclu, dans cette maison. `loyer` : celui convenu pour une zone peinte. */
+export function loger(m: Monde, f: Famille, maisonId: string, vendre: boolean, { prix, loyer }: { prix: number; loyer?: number }): { raison: string } | { avis: string } {
+  const refus = refusLogement(m.etat, maisonId);
+  if (refus) return { raison: refus };
+  const non = refusDHabit(m, f);
+  if (non) return non;
+  const { comptant, peutAcheter } = comptantDe(f, prix);
+  if (vendre && !peutAcheter) return { raison: `Ils n’ont que ${f.bourse} pièces : il en faut ${comptant}, le tiers du prix. Loue-la-leur.` };
+  const ici = f.etape === 'arrive' ? enCours(m, f) : delaOuIlEst(m, f);
+  const logee: Famille = { ...ici, terre: { facon: 'maison', maisonId, depuis: m.sim.pas, ...(vendre && { vendue: true as const, prix, ...aCredit(prix, comptant) }), ...(loyer !== undefined && { loyer }) }, bourse: f.bourse - (vendre ? comptant : 0) };
+  const chemins = cheminsDe(m, logee);
+  const [entree] = chemins['entree'] ?? [];
+  const chemin = entree && marcher(m, ici.trajet!.points.at(-1)!, { ...entree, portee: 0.8 });
+  if (!entree || !chemin || !(chemins['sol'] ?? chemins['feu'])) return { raison: 'On ne peut pas y entrer : ouvre un passage jusqu’à sa porte.' };
+  const parti = quitterLaSolde(m, logee);
+  if (!parti) return { raison: PARTIS };
+  deplaire(m, quiVeutVenir(m, f));
+  if (vendre) m.sim.pieces += comptant;
+  changer(m, partir({ ...parti, chemins }, [...chemin, entree], 'emmenage', m.sim.pas));
+  // Seules les familles déjà logées quand les pancartes sont arrivées en reçoivent une (`offrirPancartes`).
+  m.sim.lieux = { ...m.sim.lieux, offertes: true };
+  return { avis: vendre ? `Les ${f.nom} t’achètent cette maison : ${direVente(prix, comptant)}` : `Les ${f.nom} vont vivre dans cette maison.` };
+}
 /** Le lieu où ils vivent (`noms-lieux.ts`) ; null : ils n'ont pas encore de maison. */
 export const cleDeLeurMaison = (f: Pick<Famille, 'terre' | 'maison'>): string | null => (f.terre?.facon === 'maison' ? (f.terre.maisonId === undefined ? null : cleMaison(f.terre.maisonId)) : f.maison ? cleMaison(f.maison.id) : null);
 /** Leur nom ne se change que si leur maison a sa pancarte (décision 10) ; sans elle, il se lit, et c'est tout. */
@@ -702,6 +711,8 @@ export const familleDansMaison = (recu: EtatJeu, maisonId: string): Famille | nu
 export function empieteChezEux(avant: EtatJeu, apres: EtatJeu): string | null {
   const l = occupants(avant).filter((f) => f.terre);
   if (!l.length || avant === apres) return null;
+  const zone = empieteSurUneZone(avant, apres);
+  if (zone) return zone;
   const neufs = <T extends { id: string }>(a: readonly T[] = [], b: readonly T[] = []): T[] => { if (a === b) return []; const la = new Set(a); return b.filter((x) => !la.has(x)); };
   const boites = [
     ...[...neufs(avant.maisons, apres.maisons), ...neufs(avant.enceintes, apres.enceintes)].map(boiteMaison),
@@ -768,6 +779,10 @@ export interface VueFamille {
   /** Fondée par un ouvrier du joueur, qui attend sa réponse. */
   fondateur?: string;
   compte?: VueCompte;
+  /** Elle attend ta réponse : la zone peinte qu'elle demande, ou ce qui l'en empêche. Absent : on trace sa terre à la main. */
+  offre?: OffreDeZone | { raison: string };
+  /** Sa terre vendue peut se racheter. */
+  rachat?: VueRachat;
 }
 export interface VueFamilles {
   /** Les maisons laissées, à racheter. */
@@ -814,12 +829,13 @@ const voir = (m: Monde, f: Famille): VueFamille => {
     : compte?.part ? compte.part.phrase : compte?.demande ? `Il leur manque ${AIDE.jours} jours de pain.` : compte?.toitFuit ? 'Leur toit fuit.' : `Ils vivent chez eux.${((t) => t && ` ${t}`)(direAttente(m, f))}`;
   return {
     id: f.id, nom: f.nom, metier, fortune: FORTUNES.find(([a]) => f.bourse >= a)![chef.sexe === 'femme' ? 2 : 1], ames: f.membres.length, enfants: f.membres.length - adultes.length, caractere: CARACTERES[f.caractere].nom, caracterePhrase: CARACTERES[f.caractere].phrase,
-    gouts: `${COULEURS[f.gouts.couleur].nom}, ${GOUTS[f.gouts.aime]}`, couleur: COULEURS[f.gouts.couleur].teinte, bourse: f.bourse, surface: f.surface, loyer: compte?.parAn ?? loyerParAn(f, (tauxVoulus(m.sim.familles).loyer ?? 0) / 100), loyerDit: direLoyer(m, f), etape: f.etape, phrase, ...(reste !== undefined && { reste }),
+    gouts: `${COULEURS[f.gouts.couleur].nom}, ${GOUTS[f.gouts.aime]}`, couleur: COULEURS[f.gouts.couleur].teinte, bourse: f.bourse, surface: f.surface, loyer: f.terre?.loyer ?? compte?.parAn ?? loyerParAn(f, (tauxVoulus(m.sim.familles).loyer ?? 0) / 100), loyerDit: direLoyer(m, f), etape: f.etape, phrase, ...(reste !== undefined && { reste }),
     ou: vus[0] ? { x: vus[0].x, y: vus[0].y } : (fondateur ?? f.sortie), ...(fondateur && { fondateur: chef.nom }),
     membres: f.membres.map((x, i) => { const age = ageDe(x, m.sim.pas); return { id: x.id, nom: x.nom, age, quoi: vus[i]?.metier ?? '', fait: vus[i]?.phrase ?? '' }; }),
     ...(t && { terre: t.facon === 'maison' ? (t.vendue ? `Maison achetée${t.prix ? ` ${t.prix} pièces` : ''}` : 'Dans une maison à toi') : `${t.facon === 'loue' ? 'Terre louée' : `Terre achetée${t.prix ? ` ${t.prix} pièces` : ''}`}, ${t.parcelle!.l * t.parcelle!.h} m²` }),
     ...(etape && c!.fait < c!.maison && { chantier: { numero: etape.rang + 1, nom: ETAPES_CHANTIER[etape.rang]!.nom, part: Math.min(1, c!.fait / c!.maison), jours } }),
     ...(t?.parcelle && { parcelle: t.parcelle }), ...((f.maison ?? t?.maisonId) !== undefined && { maisonId: t?.maisonId ?? f.maison!.id }), ...(compte && { compte }),
+    ...((o) => o && { offre: o })(lireOffre(m.etat, f)), ...((r) => r && { rachat: r })(lireRachat(m.etat, f)),
   };
 };
 /** Tout ce que l'écran montre des familles. Null : réglage éteint. */

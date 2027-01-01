@@ -1,3 +1,4 @@
+import { maisonFermee } from './louer-vendre';
 import { recevoirCaravane } from './caravane';
 import { accorderRoche } from './montagne';
 import { type Climat, COTE_DEPART } from '../carte/contrat';
@@ -370,6 +371,8 @@ export function allerA(etat: EtatJeu, point: Vec, etage?: number): ResultatAller
   const carte = carteDe(etat);
   if (!etat.simulation || !carte) return echec(AILLEURS);
   if (!Number.isFinite(point.x) || !Number.isFinite(point.y) || point.x < 0 || point.y < 0 || point.x >= carte.cote || point.y >= carte.cote) return echec('Cet endroit est hors du pays.');
+  const chez = etage === undefined || etage >= -1 ? maisonFermee(etat, point) : null;
+  if (chez) return echec(`Cette maison est aux ${chez} : on se promène chez eux, mais on n’entre pas.`);
   const m = ouvrir(etat);
   // On a pu bâtir sur lui depuis la dernière minute.
   degager(m);

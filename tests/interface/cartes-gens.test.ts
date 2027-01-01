@@ -5,6 +5,7 @@ import { climatPour, generateur } from '../../src/carte';
 import { ALIX, domaine, familles, jusqua, plait, quandIlsAttendent, unFoyer } from '../../src/jeu/banc/domaine';
 import { avecSim, donner } from '../../src/jeu/banc/ferme';
 import { auRang, regler, unVillage } from '../../src/jeu/banc/village';
+import { sansZones } from '../../src/jeu/banc/commun';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { creerCarteFamille, etatMaison, loyerCourt, terreCourte } from '../../src/jeu/interface/carteFamille';
 import { casesDe, creerCarteRencontre, motCourt } from '../../src/jeu/interface/carteRencontre';
@@ -204,7 +205,7 @@ describe('une famille', () => {
     expect(c.cles()).toEqual(['suivre', 'nommer']);
   });
   it('ils veulent venir : Refuser demande « Oui », dans le même cadre, et un double toucher n’y répond pas', () => {
-    const e = quandIlsAttendent(domaine().e);
+    const e = sansZones(quandIlsAttendent(domaine().e));
     const { id, nom } = premiere(e);
     const c = ouvrir(e, 'famille', id);
     expect(c.texte()).toMatch(/Ils veulent s’installer Encore 3 jours Refuser Choisir où .+ (enfants?|Sans enfant) \d+ \S+ \d+ m² Voulus \d+ Loyer\/an$/);

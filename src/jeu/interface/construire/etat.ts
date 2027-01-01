@@ -317,6 +317,7 @@ export class Construire {
         break;
       case 'commun': return tracerZone(s);
       case 'perso': { const id = m.cle.split('/')[1]; return tracerZone(s, 'personnelle', id === 'nouvelle' ? undefined : id); }
+      case 'a-prendre': { const id = m.cle.split('/')[1]; return tracerZone(s, m.cle.split('/')[0] as 'louer' | 'vendre', id === 'nouvelle' ? undefined : id); }
       case 'pont':
         s.prendrePont(m.entree!.id);
         break;

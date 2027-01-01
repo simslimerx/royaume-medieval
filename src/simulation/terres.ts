@@ -8,6 +8,7 @@ import { maisonsPrises } from './familles-union';
 import type { Personne, Stock, Terre } from './contrat';
 import type { IdRessource } from '../donnees/ressources';
 import { ID_JOUEUR } from './donnees/depart';
+import { tenirLesPrises } from './louer-vendre';
 import { type Monde, nouvelId } from './monde';
 import { type ResultatTache, commander } from './taches';
 import { type Droits, type SorteZone, type Zone, droits, effacerZone, laisserLaMaison, peindreZone, zoneDe, zonesDeDepart } from './zones';
@@ -36,8 +37,9 @@ function zonesDe(liste: readonly Terre[], possede: Masque): readonly Zone[] {
 const enTerres = (zones: readonly Zone[]): Terre[] => zones.map(({ masque, ...z }) => ({ ...z, cases: enCases(masque) }));
 /** Les zones du pays ; null : on n'en a pas (partie d'avant, ou réglage éteint). */
 export const lesZones = (etat: Lu): readonly Zone[] | null => (etat.simulation?.terres && etat.carte ? zonesDe(etat.simulation.terres.liste, etat.carte.possede) : null);
-const zonesDuMonde = (m: Pick<Monde, 'etat' | 'sim'>): readonly Zone[] | null => (m.sim.terres && m.etat.carte ? zonesDe(m.sim.terres.liste, m.etat.carte.possede) : null);
-const ecrire = (m: Monde, zones: readonly Zone[]): void => void (m.sim.terres = { ...m.sim.terres!, liste: enTerres(zones) });
+export const zonesDuMonde = (m: Pick<Monde, 'etat' | 'sim'>): readonly Zone[] | null => (m.sim.terres && m.etat.carte ? zonesDe(m.sim.terres.liste, m.etat.carte.possede) : null);
+/** Garde ces zones dans le pays. */
+export const ecrireZones = (m: Monde, zones: readonly Zone[]): void => void (m.sim.terres = { ...m.sim.terres!, liste: enTerres(zones) });
 
 // ───────────── Qui a le droit ─────────────
 
@@ -52,14 +54,14 @@ export function droitsDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, ou: Vec): 
 }
 /** Par terre, le bois mort, le foin et les petites pierres sont à tout le monde, partout (décision du créateur). */
 const PAR_TERRE: ReadonlySet<IdRessource> = new Set(['bois', 'pierre', 'paille', 'fourrage']);
-const aTous = (s: Pick<Stock, 'genre'>, r?: IdRessource): boolean => s.genre === 'sol' && r !== undefined && PAR_TERRE.has(r);
+export const estATous = (s: Pick<Stock, 'genre'>, r?: IdRessource): boolean => s.genre === 'sol' && r !== undefined && PAR_TERRE.has(r);
 /** Peut-il se servir dans cette réserve, ou à cet atelier ? */
 export const peutSeServir = (m: Pick<Monde, 'etat' | 'sim'>, p: Personne, s: Vec & { genre?: Stock['genre'] }, r?: IdRessource): boolean =>
-  !m.sim.terres || (s.genre !== undefined && aTous({ genre: s.genre }, r)) || droitsDe(m, p, s).servir;
+  !m.sim.terres || (s.genre !== undefined && estATous({ genre: s.genre }, r)) || droitsDe(m, p, s).servir;
 /** Au joueur seul, ou à quelqu'un d'autre : ses employés ne s'y servent pas. Ce qu'on prend pour l'ouvrage de tous se prend d'abord ailleurs. */
 export function estPrive(m: Pick<Monde, 'etat' | 'sim'>, s: Vec & { genre?: Stock['genre'] }, r?: IdRessource): boolean {
   const zones = zonesDuMonde(m);
-  return !!zones && chezLui(m, s) && !(s.genre !== undefined && aTous({ genre: s.genre }, r)) && zoneDe(zones, s)?.sorte !== 'commune';
+  return !!zones && chezLui(m, s) && !(s.genre !== undefined && estATous({ genre: s.genre }, r)) && zoneDe(zones, s)?.sorte !== 'commune';
 }
 /** Terre d'une famille : plus rien n'y est au joueur. */
 export const estPrise = (m: Pick<Monde, 'etat' | 'sim'>, s: Vec): boolean => { const zones = zonesDuMonde(m); return !!zones && zoneDe(zones, s)?.famille !== undefined; };
@@ -94,15 +96,16 @@ function casesDe(m: Monde, maisonId: string): Masque {
 }
 /** Une fois par heure : la première maison du joueur devient à lui ; la zone de quelqu'un qui est parti s'en va avec lui. */
 export function tenirTerres(m: Monde): void {
+  if (!m.sim.terres || !m.etat.carte) return;
+  tenirLesPrises(m);
   const { terres } = m.sim;
-  if (!terres || !m.etat.carte) return;
   if (terres.liste.some((t) => t.a !== undefined && t.a !== ID_JOUEUR && !m.sim.personnes.some((p) => p.id === t.a && p.statut !== 'libre'))) {
     m.sim.terres = { ...terres, liste: terres.liste.filter((t) => t.a === undefined || t.a === ID_JOUEUR || m.sim.personnes.some((p) => p.id === t.a && p.statut !== 'libre')) };
   }
   if (m.sim.terres!.maison) return;
   const h = m.etat.maisons.find((x) => !m.sim.chantiers.some((c) => c.id === x.id) && !maisonsPrises(m.etat).has(x.id));
   if (!h) return;
-  ecrire(m, laisserLaMaison(zonesDuMonde(m)!, nouvelId(m, 'terre'), casesDe(m, h.id), ID_JOUEUR));
+  ecrireZones(m, laisserLaMaison(zonesDuMonde(m)!, nouvelId(m, 'terre'), casesDe(m, h.id), ID_JOUEUR));
   m.sim.terres = { ...m.sim.terres!, maison: true };
 }
 
@@ -123,8 +126,10 @@ export const peindreTerre = (etat: EtatJeu, d: DemandeDeTerre): ResultatTache =>
     const zones = zonesDuMonde(m);
     if (!zones) return { raison: 'Les zones ne servent pas encore ici.' };
     const { possede } = m.etat.carte!;
-    const dues = (m.sim.familles?.familles ?? []).flatMap((f) => (f.terre?.parcelle ? [f.terre.parcelle] : []));
-    const bonnes = d.cases.filter((c) => contientCase(possede, c.x, c.y) && !dues.some((q) => c.x >= q.x && c.x < q.x + q.l && c.y >= q.y && c.y < q.y + q.h));
+    const dues = [...(m.sim.familles?.familles ?? []), ...(m.sim.familles?.laissees ?? [])].flatMap((f) => (f.terre?.parcelle ? [f.terre.parcelle] : []));
+    // Une maison où vit une famille sans zone, d'avant les zones, ne se peint pas davantage.
+    const prises = [...maisonsPrises(m.etat)].filter((id) => m.etat.maisons.some((h) => h.id === id)).map((id) => casesDe(m, id));
+    const bonnes = d.cases.filter((c) => contientCase(possede, c.x, c.y) && !dues.some((q) => c.x >= q.x && c.x < q.x + q.l && c.y >= q.y && c.y < q.y + q.h) && !prises.some((q) => contientCase(q, c.x, c.y)));
     if (!bonnes.length) return { raison: d.cases.length ? 'Cette terre n’est pas à toi.' : 'Peins au moins une case.' };
     if (d.a !== undefined && !m.sim.personnes.some((p) => p.id === d.a && p.statut !== 'libre')) return { raison: 'Cette personne ne travaille pas pour toi.' };
     const par = new Map<number, number[]>();
@@ -135,14 +140,14 @@ export const peindreTerre = (etat: EtatJeu, d: DemandeDeTerre): ResultatTache =>
     const prix = d.sorte === 'louer' || d.sorte === 'vendre' ? d.prix ?? avant?.prix : undefined;
     const r = peindreZone(zones, { id: avant?.id ?? nouvelId(m, 'terre'), sorte: d.sorte, ...(a !== undefined && { a }), ...(prix !== undefined && { prix: Math.max(0, Math.round(prix)) }) }, geste);
     if ('raison' in r) return r;
-    ecrire(m, r.zones);
+    ecrireZones(m, r.zones);
     return undefined;
   });
 export const effacerTerre = (etat: EtatJeu, id: string): ResultatTache =>
   commander(etat, (m) => {
     const r = effacerZone(zonesDuMonde(m) ?? [], id);
     if ('raison' in r) return r;
-    ecrire(m, r.zones);
+    ecrireZones(m, r.zones);
     return { avis: 'Cette terre n’est plus qu’à toi.' };
   });
 /** Relit une sauvegarde ; rien de lisible : absent, et `activerTerres` recommence. */

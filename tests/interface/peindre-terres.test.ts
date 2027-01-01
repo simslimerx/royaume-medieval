@@ -2,14 +2,14 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { creerExemple } from '../../src/jeu/interface/royaume/exemple';
 import { modelesDe, motDe } from '../../src/jeu/interface/construire/modeles';
-import { COMMUN, PERSO, sectionsDe } from '../../src/jeu/interface/construire/sections';
+import { COMMUN, LOUER, PERSO, VENDRE, sectionsDe } from '../../src/jeu/interface/construire/sections';
 import { tracerZone } from '../../src/jeu/interface/construire/zones';
 import * as S from '../../src/simulation';
 import { telephone } from './outils';
 
 /** Construire, Zones : peindre la zone commune et les zones personnelles (`dictee.ts`). */
 let village: EtatJeu;
-beforeAll(() => { const e = creerExemple('village'); const r = S.activerTerres({ ...e, simulation: { ...e.simulation!, pas: Math.max(1, e.simulation!.pas) } }); if (!r.ok) throw new Error(r.raison); village = r.etat; }, 120000);
+beforeAll(() => { const e = creerExemple('village'); const r = S.activerTerres({ ...e, simulation: { ...e.simulation!, pas: Math.max(1, e.simulation!.pas) } }); if (!r.ok) throw new Error(r.raison); village = { ...r.etat, simulation: { ...r.etat.simulation!, familles: r.etat.simulation!.familles ?? { familles: [], venues: 0 } } }; }, 120000);
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
 type Tel = ReturnType<typeof telephone>;
@@ -24,11 +24,11 @@ const peindre = (t: Tel): void => {
 };
 
 describe('peindre à qui est la terre', () => {
-  it('le tiroir offre les deux zones, avec leurs explications', () => {
+  it('le tiroir offre les quatre zones, avec leurs explications', () => {
     const t = telephone(village);
     const c = sectionsDe(etat(t)).find((s) => s.id === 'zones')!.cases.map((x) => x.id);
-    expect(c).toEqual(['mon-terrain', 'commun', 'perso']);
-    for (const q of [COMMUN, PERSO]) {
+    expect(c).toEqual(['mon-terrain', 'commun', 'perso', 'louer', 'vendre']);
+    for (const q of [COMMUN, PERSO, LOUER, VENDRE]) {
       const m = modelesDe(t.s, q.quoi)[0]!;
       expect([motDe(q.quoi, m), m.infos!.map(([x]) => x)]).toEqual(['Peindre', ['C’est quoi', 'Pourquoi', 'Comment']]);
     }

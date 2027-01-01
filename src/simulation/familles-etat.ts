@@ -54,6 +54,10 @@ export interface TerreFamille {
   /** Achetée à crédit : ce qu'ils doivent encore, qu'ils rendent sur leur récolte, et la part de chaque versement. */
   readonly du?: number;
   readonly part?: number;
+  /** Zone peinte à louer : le loyer d'un an convenu, en pièces. Il remplace le taux de la page Impôts. */
+  readonly loyer?: number;
+  /** Pas où ils ont refusé de revendre leur terre. */
+  readonly refus?: number;
   readonly depuis: number;
 }
 /** Un trajet marché à pied : ils partent au pas `depuis` et sont arrivés au pas `fin`. */
@@ -86,7 +90,7 @@ export interface AnneeFamille {
   readonly maison: number;
 }
 export const ANNEE_VIDE: AnneeFamille = { produit: 0, mange: 0, besoins: 0, impots: 0, rendu: 0, recu: 0, gagne: 0, depense: 0, maison: 0 };
-export type CauseDepart = 'impots' | 'faim' | 'toit' | 'malheur' | 'renvoi' | 'dette';
+export type CauseDepart = 'impots' | 'faim' | 'toit' | 'malheur' | 'renvoi' | 'dette' | 'rachat';
 /** Pris dans les réserves communes, quand elle n'avait plus rien : des repas, et ce qu'ils valaient (pièces). */
 export interface AuCommun { readonly repas: number; readonly valeur: number }
 /** Ce que tient une famille installée. Tout y est compté en pièces, au prix des choses : c'est de la récolte et de l'ouvrage, pas de l'argent. */
@@ -317,7 +321,7 @@ function terreLue(v: unknown): TerreFamille | null {
   const maisonId = texte(v['maisonId']);
   const facon = v['facon'] as FaconFamille;
   if (facon === 'maison' ? !maisonId : !parcelle) return null;
-  return { facon, ...(parcelle && { parcelle }), ...(maisonId && { maisonId }), ...(v['vendue'] === true && { vendue: true as const }), ...(fini(v['prix']) && { prix: Math.max(0, v['prix']) }), ...(fini(v['du']) && v['du'] > 0 && { du: v['du'], part: fini(v['part']) && v['part'] > 0 ? v['part'] : v['du'] / 16 }), depuis: fini(v['depuis']) ? v['depuis'] : 0 };
+  return { facon, ...(parcelle && { parcelle }), ...(maisonId && { maisonId }), ...(v['vendue'] === true && { vendue: true as const }), ...(fini(v['prix']) && { prix: Math.max(0, v['prix']) }), ...(fini(v['du']) && v['du'] > 0 && { du: v['du'], part: fini(v['part']) && v['part'] > 0 ? v['part'] : v['du'] / 16 }), ...(fini(v['loyer']) && { loyer: Math.max(0, v['loyer']) }), ...(fini(v['refus']) && { refus: v['refus'] }), depuis: fini(v['depuis']) ? v['depuis'] : 0 };
 }
 /** Un plan se dessine sans rien vérifier : on ne garde que ceux qui ont tout ce qu'il faut. */
 const estPlan = (v: unknown): v is PlanMaison =>
@@ -413,7 +417,7 @@ const chantierLu = (c: unknown): ChantierFamille =>
     ? { fait: Math.max(0, c['fait']), debout: fini(c['debout']) ? c['debout'] : c['maison'] * 0.5, couverte: fini(c['couverte']) ? c['couverte'] : c['maison'] * 0.85, maison: c['maison'] }
     : { fait: 0, debout: 45, couverte: 75, maison: 90 };
 const nombres = <T extends object>(v: unknown, vide: T): T => (estObjet(v) ? (Object.fromEntries(Object.entries(vide).map(([k, d]) => [k, fini(v[k]) ? Math.max(0, v[k]) : d])) as T) : vide);
-const CAUSES: readonly unknown[] = ['impots', 'faim', 'toit', 'malheur', 'renvoi', 'dette'];
+const CAUSES: readonly unknown[] = ['impots', 'faim', 'toit', 'malheur', 'renvoi', 'dette', 'rachat'];
 const cent = (v: unknown, defaut: number): number => (fini(v) ? Math.min(100, Math.max(0, v)) : defaut);
 /** Une table par ressource : ce qui ne se lit pas est laissé. */
 const parRessource = <T>(v: Brut, un: (x: unknown) => T | null): Partial<Record<IdRessource, T>> => Object.fromEntries(Object.entries(v).flatMap(([k, x]) => { const y = Object.hasOwn(RESSOURCES, k) ? un(x) : null; return y === null ? [] : [[k, y]]; })) as Partial<Record<IdRessource, T>>;

@@ -1,4 +1,5 @@
 import { ID_JOUEUR, ordonner } from './lectures';
+import { creerCompteurPrix } from './compteurPrix';
 import { bouton, h } from './dom';
 import { icone } from './icones';
 import { insecables } from './mode';
@@ -56,7 +57,9 @@ export function creerOrdres(s: Session): { element: HTMLElement; rafraichir(): v
       return b;
     })));
   }
-  const element = h('div', 'dictee', texte, legende, aQui, peindre, effacer, vider, choisir, prevenir, finir);
+  /** Une zone à louer ou à vendre est peinte : à quel prix ? */
+  const prix = creerCompteurPrix();
+  const element = h('div', 'dictee', texte, legende, aQui, prix.element, peindre, effacer, vider, choisir, prevenir, finir);
   return {
     element,
     rafraichir() {
@@ -70,7 +73,9 @@ export function creerOrdres(s: Session): { element: HTMLElement; rafraichir(): v
       vider.disabled = effacer.disabled = !s.dictee.cases?.acceptees.length;
       const { terre } = s.dictee;
       choisir.disabled = (e.genre === 'zone' && !e.zone) || (!!terre && terre.id === undefined && !s.dictee.cases?.acceptees.length);
-      choisir.textContent = !terre ? 'Choisir cette zone' : terre.sorte === 'personnelle' && s.dictee.cases?.acceptees.length ? 'À qui ?' : 'Garder';
+      choisir.textContent = !terre ? 'Choisir cette zone' : terre.prix || !s.dictee.cases?.acceptees.length ? 'Garder' : { commune: 'Garder', personnelle: 'À qui ?', louer: 'Le loyer', vendre: 'Le prix' }[terre.sorte];
+      prix.element.hidden = !terre?.prix;
+      if (terre?.prix) { const p = terre.prix; choisir.hidden = choisir.disabled = false; prix.montrer({ nom: terre.sorte === 'louer' ? 'Loyer par an' : 'Prix de vente', valeur: p.valeur, min: 1, max: p.auPlus, regler: (n) => s.dictee.fixerPrix(n) }); }
       aQui.hidden = !terre?.qui;
       if (terre?.qui) peindreAQui(terre.a); else quiVus = '';
       prevenir.hidden = !s.dictee.attend;
@@ -80,7 +85,7 @@ export function creerOrdres(s: Session): { element: HTMLElement; rafraichir(): v
       texte.hidden = carte;
       document.documentElement.toggleAttribute('data-carte-zones', e.genre === 'carte');
       if (carte) peindreLegende(); else ouverte = false;
-      finir.textContent = terre?.qui ? 'Repeindre' : e.genre === 'zone' || terre ? 'Annuler' : e.genre === 'carte' ? 'Fermer' : 'C’est tout';
+      finir.textContent = terre?.qui || terre?.prix ? 'Repeindre' : e.genre === 'zone' || terre ? 'Annuler' : e.genre === 'carte' ? 'Fermer' : 'C’est tout';
     },
   };
 }

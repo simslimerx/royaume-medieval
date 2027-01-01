@@ -21,6 +21,8 @@ export type Quoi =
   | { genre: 'mon-terrain' }
   | { genre: 'commun' }
   | { genre: 'perso' }
+  /** Une zone à louer ou à vendre : une famille la prendra. */
+  | { genre: 'a-prendre'; zone: 'louer' | 'vendre' }
   | { genre: 'pont' }
   | { genre: 'travail'; travail: Travail };
 export interface Case {
@@ -64,6 +66,8 @@ export const MAISON: Case = { id: 'maison', nom: 'Maison', section: 'maison', qu
 export const MON_TERRAIN: Case = { id: 'mon-terrain', nom: 'Mon terrain', section: 'zones', quoi: { genre: 'mon-terrain' } };
 export const COMMUN: Case = { id: 'commun', nom: 'Zone commune', section: 'zones', quoi: { genre: 'commun' } };
 export const PERSO: Case = { id: 'perso', nom: 'Zone personnelle', section: 'zones', quoi: { genre: 'perso' } };
+export const LOUER: Case = { id: 'louer', nom: 'À louer', section: 'zones', quoi: { genre: 'a-prendre', zone: 'louer' } };
+export const VENDRE: Case = { id: 'vendre', nom: 'À vendre', section: 'zones', quoi: { genre: 'a-prendre', zone: 'vendre' } };
 export const PONT: Case = { id: 'pont', nom: 'Pont', section: 'terrain', quoi: { genre: 'pont' } };
 export const deSorte = (section: IdSection, s: Sorte): Case => ({ id: s.id, nom: s.nom, section, quoi: { genre: 'sorte', sorte: s } });
 
@@ -73,7 +77,7 @@ const dehorsDans = (etat: EtatJeu, section: IdSection, ...ids: string[]): Case[]
 function casesDe(etat: EtatJeu, id: IdSection): Case[] {
   if (id === 'recents') return [];
   if (id === 'maison') return [MAISON, ...dehorsDans(etat, 'maison', 'd-hutte_branches'), ...(['mur', 'sol', 'toit', 'porte', 'fenetre', 'portillon'] as const).map(matiere).filter((c) => 'sorte' in c.quoi && versionsOffertes(etat, c.quoi.sorte).length > 0)];
-  if (id === 'zones') return etat.carte ? [MON_TERRAIN, ...(etat.simulation?.familles || etat.simulation?.terres ? [COMMUN] : []), ...(etat.simulation?.terres ? [PERSO] : [])] : [];
+  if (id === 'zones') return etat.carte ? [MON_TERRAIN, ...(etat.simulation?.familles || etat.simulation?.terres ? [COMMUN] : []), ...(etat.simulation?.terres ? [PERSO, ...(etat.simulation.familles ? [LOUER, VENDRE] : [])] : [])] : [];
   if (id === 'terrain') return !etat.carte ? [] : [
     travail('debroussailler', 'Défricher'), ...(terrassementActif(etat) ? [travail('creuser', 'Creuser'), travail('remblayer', 'Combler')] : []), PONT,
     ...(etat.simulation?.montagne ? [travail('galerie', 'Mine'), travail('carriere', 'Carrière'), travail('salle', 'Demeure creusée')] : []),

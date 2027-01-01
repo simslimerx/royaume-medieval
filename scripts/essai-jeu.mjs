@@ -8330,7 +8330,6 @@ async function installer(vue) {
   const carte = async () => (await page.locator('.carte-famille').innerText()).replace(/\s+/g, ' ');
   const vitesse = (v) => lire((x) => window.jeu.session.partie.reglerVitesse(x), v);
   const pere = () => lire(() => window.jeu.session.familles.lire(window.jeu.session.partie.etat.simulation.familles.familles[0].id).ou);
-  const toucherBarre = (texte) => t.bouton(texte, '.outils');
   await vitesse(0);
   await o.autour(await pere(), 7);
   await o.attendre(2500);
@@ -8343,7 +8342,7 @@ async function installer(vue) {
   await taper(o, '.annonce-visiteur');
   await page.waitForSelector('.carte-famille:visible', { timeout: 8000 });
   await o.attendre(1500);
-  verifier(/Ils veulent s’installer Encore \d+ jours? Refuser Choisir où/.test(await carte()) && /\d+ m² Voulus \d+ Loyer\/an$/.test(await carte()) && /(enfants?|Sans enfant) \d+ \S+ /.test(await carte()), `la demande dit tout (${await carte()})`);
+  verifier(/Ils veulent une terre .*peins une zone à louer ou à vendre\. Encore \d+ jours? Refuser Peindre/.test(await carte()) && /\d+ m² Voulus \d+ Loyer\/an$/.test(await carte()) && /(enfants?|Sans enfant) \d+ \S+ /.test(await carte()), `la demande dit tout (${await carte()})`);
   verifier(/attendent ta réponse/.test(await page.locator('.carte-famille').getAttribute('aria-label')), 'la phrase entière reste à la voix');
   await photo('demande');
   // « Refuser » : ils partiraient pour de bon, la question d'abord ; « Non » la retire.
@@ -8366,52 +8365,41 @@ async function installer(vue) {
   await o.autour(p, 6);
   await t.toucher(await o.m(p.x, p.y));
   await page.waitForSelector('.carte-famille:visible', { timeout: 8000 });
+  // Une zone à louer, peinte au doigt depuis Construire, puis son loyer.
+  const pere0 = (await f()).id;
   await taper(o, '.carte-famille [data-cle="choisir-ou"]');
-  await o.attendre(500);
-  verifier(await lire(() => window.jeu.session.partie.etat.horloge.vitesse === 0), 'le temps attend pendant qu’on trace');
+  await page.waitForSelector('.fort-k:visible', { timeout: 8000 });
+  await o.attendre(1200);
+  await photo('a-louer');
+  await taper(o, '.fort-k');
+  await page.waitForSelector('.dictee:visible', { timeout: 8000 });
+  verifier(await lire(() => window.jeu.session.partie.etat.horloge.vitesse === 0), 'le temps attend pendant qu’on peint');
   const { pre } = d;
-  const voulu = (await f()).surface;
-  const milieu = { x: pre.x + 9, y: pre.y + 9 };
-  await o.autour(milieu, 11);
-  // Trop petit, puis sur la maison : refusé, et l'on sait pourquoi.
-  await o.peindre({ x: pre.x + 2.5, y: pre.y + 2.5 }, { x: pre.x + 6.5, y: pre.y + 6.5 });
-  verifier(/trop petit/.test(await o.bandeau()), `trop petit se dit (${await o.bandeau()})`);
-  await photo('trop-petit');
-  await toucherBarre('Donner');
-  verifier((await f()).etape === 'attend', 'rien n’est donné');
-  await o.autour({ x: d.o.x + 5, y: d.o.y + 8 }, 11);
-  await o.peindre({ x: d.o.x + 1.2, y: d.o.y + 4.2 }, { x: d.o.x + 13.8, y: d.o.y + 15.8 });
-  verifier(/maison ou d’un mur|Un arbre|posé ici|clôture|pas à toi/.test(await o.bandeau()), `sur la maison, c’est refusé (${await o.bandeau()})`);
-  await photo('sur-la-maison');
-  // La bonne.
-  const [l, h] = [13, Math.ceil(voulu / 13)];
   const a = { x: pre.x + 3, y: pre.y + 2 };
-  const milieuP = { x: a.x + l / 2, y: a.y + h / 2 };
+  const milieuP = { x: a.x + 6.5, y: a.y + 6.5 };
+  const dictee = async () => (await page.locator('.dictee').innerText()).replace(/\s+/g, ' ');
   await o.autour(milieuP, 11);
-  await o.peindre({ x: a.x + 0.2, y: a.y + 0.2 }, { x: a.x + l - 0.2, y: a.y + h - 0.2 });
-  verifier(new RegExp(`${l * h} m²`).test(await o.bandeau()) && !/trop|pas à toi/.test(await o.bandeau()), `la parcelle convient (${await o.bandeau()})`);
-  await photo('parcelle');
-  await toucherBarre('Vendre');
+  for (const y of [2.5, 6, 9.5]) await o.peindre({ x: a.x + 2.2, y: a.y + y }, { x: a.x + 10.8, y: a.y + y });
+  verifier(/Zone à louer, \d+ m²/.test(await dictee()), `la zone est peinte (${await dictee()})`);
+  await photo('zone-peinte');
+  await t.bouton('Le loyer', '.dictee');
+  await o.attendre(500);
+  verifier(/Loyer par an\. Le jeu conseille \d+ pièces/.test(await dictee()), `le loyer conseillé (${await dictee()})`);
+  const loyer = () => lire(() => window.jeu.session.dictee.terre.prix.valeur);
+  const conseille = await loyer();
+  await taper(o, '.dictee [data-cle="prix/plus"]');
   await o.attendre(300);
-  verifier(/tout de suite, le reste sur leur récolte, en deux ans|pièces, une fois/.test(await o.bandeau()), `vendre donne un prix, un tiers comptant (${await o.bandeau()})`);
-  await photo('vendre');
-  await toucherBarre('Maison vide');
-  await o.attendre(300);
-  await o.autour({ x: d.o.x + 28, y: d.o.y + 5 }, 9);
-  await t.toucher(await o.m(d.o.x + 29, d.o.y + 4.5));
-  verifier(/cette maison/.test(await o.bandeau()), `la maison vide se choisit (${await o.bandeau()})`);
-  await photo('maison-vide');
-  await toucherBarre('Vendre');
-  await o.attendre(300);
-  verifier(/tout de suite, le reste sur leur récolte|pièces, une fois/.test(await o.bandeau()), `la vendre dit son prix (${await o.bandeau()})`);
-  await photo('vendre-la-maison');
-  await toucherBarre('Louer');
-  await toucherBarre('Une terre');
-  await o.autour(milieuP, 11);
-  await o.peindre({ x: a.x + 0.2, y: a.y + 0.2 }, { x: a.x + l - 0.2, y: a.y + h - 0.2 });
-  // Sur ordinateur, Entrée vaut « Donner », comme le bouton le montre.
-  if (vue === 'ordinateur') await page.keyboard.press('Enter');
-  else await toucherBarre('Donner');
+  verifier((await loyer()) > conseille, 'le compteur monte');
+  await photo('le-loyer');
+  await t.bouton('Garder', '.dictee');
+  await o.attendre(800);
+  await photo('a-louer-libre');
+  await lire((id) => { const { session: q } = window.jeu; q.changerOutil('agir'); q.familles.ouvrir(id); }, pere0);
+  await page.waitForSelector('.carte-famille:visible', { timeout: 8000 });
+  await o.attendre(1000);
+  verifier(/Ils veulent louer ta terre \d+ m², \d+ pièces par an/.test(await carte()), `ils la demandent (${await carte()})`);
+  await photo('ils-la-demandent');
+  await taper(o, '.carte-famille [data-cle="accepter"]');
   await o.attendre(500);
   verifier((await f()).etape === 'emmenage' && (await f()).terre.facon === 'loue', 'ils y vont');
   await vitesse(1);
@@ -8798,7 +8786,7 @@ async function prets(vue) {
   await lire(() => { const f = window.jeu.session.partie.etat.simulation.familles.familles.find((x) => x.fondateur); window.jeu.session.familles.ouvrir(f.id); });
   await page.waitForSelector('.carte-famille:visible', { timeout: 8000 });
   await o.attendre(1500);
-  verifier(/(Il|Elle) partira de chez toi/.test(await carte()) && /Choisir où/.test(await carte()) && /travaille pour toi depuis deux ans/.test(await page.locator('.carte-famille').getAttribute('aria-label')), `l’ouvrier demande une terre (${await carte()})`);
+  verifier(/(Il|Elle) partira de chez toi/.test(await carte()) && /Peindre/.test(await carte()) && /travaille pour toi depuis deux ans/.test(await page.locator('.carte-famille').getAttribute('aria-label')), `l’ouvrier demande une terre (${await carte()})`);
   await photo('fonder-une-famille');
   await o.contexte.close();
   // La roue du moulin.

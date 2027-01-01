@@ -1,3 +1,4 @@
+import { nombre } from '../../economie';
 import { direCout, fautDemander } from './demander';
 import type { QuestionCarte } from './questionCarte';
 import { bijouADemander, questionBijou } from './rangeeBijoux';
@@ -7,16 +8,17 @@ import { contient, versMonde } from '../../modele/geometrie';
 import { pieceSous } from '../../modele';
 import type { Marque } from '../contrat';
 import type { Action } from './actions';
-import { COMMUN } from './construire/sections';
+import { COMMUN, LOUER, VENDRE } from './construire/sections';
 import {
   type ResultatTache, type TriParcelle, type TriZone, type VueFamille, type VueLaissee, cleDeLeurMaison, creerZoneCommune, donnerVivres, familleEn, gens, installerFamille, laisseeEn, lireCommuns, lireFamilles, lireLaissees, logerFamille, maisonsDesFamilles, maisonsVides, peutSeNommer, racheterMaison, refusLogement,
-  refuserAide, offrirCadeau, refuserFamille, renvoyerFamille, repondreBras, repondreEmprunt, reparerLeurToit, trierParcelle, trierZone, venteMaison,
+  refuserAide, offrirCadeau, refuserFamille, renvoyerFamille, repondreBras, repondreEmprunt, reparerLeurToit, trierParcelle, trierZone, venteMaison, aPayer, accepterFamille, lesZones, racheterTerre,
 } from './lectures';
 import type { GesteOutil } from './outils/types';
 import type { Session } from './session';
 
 /** Doigt et souris : à combien de pixels, et de mètres au moins, une personne répond. */
 const [PRES, PORTEE] = [0.7, 20];
+const enPieces = (n: number): string => `${nombre(n)} pièce${n > 1 ? 's' : ''}`;
 type Facon = 'loue' | 'vendue' | 'maison';
 /** `vendre` : la maison touchée leur est vendue, et non louée. `zone` : on ne trace pas la terre d'une famille, mais une zone commune. */
 export interface TraceParcelle { id: string; facon: Facon; tri: TriParcelle | null; maisonId: string | null; vendre?: boolean; zone?: { tri: TriZone | null } }
@@ -29,9 +31,11 @@ export class Familles {
   /** La petite carte ouverte ; `details` : ses membres, son caractère, ses goûts. */
   carte: { id: string; details: boolean } | null = null;
   /** La question posée dans la petite carte, avant « Oui ». */
-  private question: 'racheter' | 'renvoyer' | 'refuser' | 'bijou' | null = null;
+  private question: 'racheter' | 'renvoyer' | 'refuser' | 'bijou' | 'vendre' | 'terre' | null = null;
   /** Celui que l'on veut offrir, tant que la question est posée. */
   private bijou: IdBijou | null = null;
+  /** Ce que l'on offre pour racheter leur terre, tant que le compteur est ouvert. */
+  offre: number | null = null;
   trace: TraceParcelle | null = null;
   /** Le membre que la caméra suit. */
   suivi: string | null = null;
@@ -100,6 +104,7 @@ export class Familles {
     if (!this.lire(id) && !this.lireLaissee(id)) return;
     this.suivi = null;
     this.question = null;
+    this.offre = null;
     this.s.maFamille.fermer();
     this.carte = { id, details };
     this.noms = false;
@@ -154,6 +159,14 @@ export class Familles {
       const f = this.lire();
       return f && (f.etape === 'arrive' || f.etape === 'attend') ? { titre: `Refuser les ${f.nom} ?`, texte: f.fondateur ? `${f.fondateur} reste à ton service` : 'Ils reprennent la route aussitôt' } : null;
     }
+    if (this.question === 'vendre') {
+      const o = this.lire()?.offre;
+      return o && 'prix' in o ? { titre: 'Vendre cette terre ?', texte: `Pour ${enPieces(o.prix)}. Elle ne sera plus à toi` } : null;
+    }
+    if (this.question === 'terre') {
+      const [f, prix] = [this.lire(), this.coutDuRachat()];
+      return f && prix !== null ? { titre: `Offrir ${enPieces(this.offre!)} aux ${f.nom} ?`, texte: prix ? direCout(prix) : 'Tu n’as rien à payer : ils te le doivent', dit: `${direCout(prix)}. S’ils acceptent, ils s’en vont, et la terre est de nouveau à toi.` } : null;
+    }
     if (this.question === 'bijou') {
       const b = this.bijoux().find((x) => x.ressource === this.bijou);
       return b ? questionBijou(b) : null;
@@ -170,6 +183,8 @@ export class Familles {
     this.question = null;
     if (question === 'renvoyer') this.faire(renvoyerFamille);
     else if (question === 'bijou') this.faire((e, id) => offrirCadeau(e, id, this.bijou!));
+    else if (question === 'vendre') { if (this.faire(accepterFamille)) this.fermer(); }
+    else if (question === 'terre') { const n = this.offre!; if (this.faire((e, id) => racheterTerre(e, id, n))) this.offre = null; }
     else if (this.faire(question === 'refuser' ? refuserFamille : racheterMaison)) this.fermer();
   }
   /** Ils demandent un ouvrier : le leur prêter quelques jours, ou non. */
@@ -184,6 +199,28 @@ export class Familles {
       if (this.faire(racheterMaison)) this.fermer();
     } else this.question = this.question === 'racheter' ? null : 'racheter';
   }
+  /** « Accepter » : ils prennent la zone peinte. Vendre ne se reprend pas : une question d'abord. */
+  accepter(): void {
+    const o = this.lire()?.offre;
+    if (!o || !('prix' in o)) return;
+    if (o.sorte === 'vendre') this.question = this.question === 'vendre' ? null : 'vendre';
+    else if (this.faire(accepterFamille)) this.fermer();
+  }
+  /** « Voir » : la carte va à la zone qu'ils demandent. */
+  voirLaZone(): void {
+    const o = this.lire()?.offre;
+    if (!o || !('prix' in o)) return;
+    const r = Math.max(8, Math.sqrt(o.surface));
+    this.s.camera.recadrer({ x0: o.ou.x - r, y0: o.ou.y - r, x1: o.ou.x + r, y1: o.ou.y + r }, { marge: 0 });
+  }
+  /** Ouvre ou ferme le compteur du rachat, sur le prix conseillé. */
+  basculerOffre(): void { const r = this.lire()?.rachat; this.question = null; this.offre = this.offre === null && r ? r.conseille : null; }
+  reglerOffre(n: number): void { this.offre = n; this.question = null; }
+  /** Ce que l'on sortirait de sa bourse pour cette offre ; null : rien à racheter. */
+  coutDuRachat(): number | null { const r = this.lire()?.rachat; return r && this.offre !== null ? aPayer(this.offre, r) : null; }
+  /** « Offrir » : la famille s'en ira s'il est assez haut, toujours une question d'abord. */
+  offrirPourLaTerre(): void { if (this.coutDuRachat() !== null) this.question = 'terre'; }
+
   /** La caméra suit le père, puis chacun à son tour ; toucher la carte l'arrête. */
   suivre(): void {
     const f = this.lire();
@@ -208,6 +245,9 @@ export class Familles {
     const f = this.lire();
     this.carte = null;
     if (!f) return void s.version++;
+    // Là où l'on peint les zones, c'est dans Construire que cela se choisit : une famille prend une zone, plus un rectangle.
+    const zones = lesZones(this.etat);
+    if (zones) return s.ouvrirCase(zones.some((z) => z.sorte === 'vendre' && z.famille === undefined) && !zones.some((z) => z.sorte === 'louer' && z.famille === undefined) ? VENDRE : LOUER);
     s.nouvelleAction();
     s.changerOutil('regarder');
     s.partie.suspendre();
