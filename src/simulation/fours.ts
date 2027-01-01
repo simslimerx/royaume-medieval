@@ -272,7 +272,7 @@ function avancerFile(m: Monde, objetId?: string): void {
     const { libre, chaleur } = libresPourLaFile(m);
     // Celui dont le composant vient de sortir passe le premier : c'est pour lui qu'on l'a fait.
     const l = (etat(m).file ?? []).filter((x) => x.objetId === id && memeCote(x.recette, recette) && !(arretee && x.id === la.commande));
-    const o = [...l.filter((x) => x.acquis), ...l.filter((x) => !x.acquis)].find((x) => { const r = recetteDe(x.recette); return !!r && !fauteDeMetier(m, r) && !sansPlace(m, e, r) && (!attendSonComposant(m, x) || composantPourRien(m, x, libre, chaleur)) && !matiereQuiManque(r, x.recette, avecAcquis(m, x, libre), chaleur); });
+    const o = [...l.filter((x) => x.acquis), ...l.filter((x) => !x.acquis)].find((x) => { const r = recetteDe(x.recette); return !!r && !fauteDeMetier(m, r) && !sansPlace(m, e, r) && (!tenuParSonComposant(m, x) || composantPourRien(m, x, libre, chaleur)) && !matiereQuiManque(r, x.recette, avecAcquis(m, x, libre), chaleur); });
     if (!o) continue;
     // Tout lui est venu d'ailleurs : les pièces qui attendaient encore leur matière ne servent plus à rien.
     if (o.combien === 1 && attendSonComposant(m, o)) ecrireFile(m, etat(m).file!.filter((x) => x.afin !== o.id));
@@ -325,7 +325,7 @@ export const GARDE_EN_TOUT = 12;
 /** Il n'attend plus que son tour, dans un atelier où l'on travaille : ce qui est à lui ne gêne personne pour rien. */
 function presquePret(m: Monde, o: OuvrageEnFile, e: Pose, r: RecetteFour): boolean {
   const { libre, chaleur } = libresPourLaFile(m);
-  if (attendSonComposant(m, o) || fauteDeMetier(m, r) || sansPlace(m, e, r) || neSertPas(m, e) || matiereQuiManque(r, o.recette, avecAcquis(m, o, libre), chaleur)) return false;
+  if (tenuParSonComposant(m, o) || fauteDeMetier(m, r) || sansPlace(m, e, r) || neSertPas(m, e) || matiereQuiManque(r, o.recette, avecAcquis(m, o, libre), chaleur)) return false;
   const la = fourneeIci(m, e.id, o.recette);
   const t = la && travailFour(m, la.id);
   return !t || !blocageFour(m, t);
@@ -459,6 +459,8 @@ export function direNonAVendre(m: Pick<Monde, 'sim'>, x: IdRessource): string | 
 const sansPlace = (m: Monde, e: Pose, r: RecetteFour): boolean => r.meuble !== undefined && !placeSousCeToit(m, e.maisonId, r.meuble);
 /** Son composant se fait encore, ou attend son tour. */
 const attendSonComposant = (m: Monde, o: OuvrageEnFile): boolean => etat(m).fournees.some((f) => f.afin === o.id) || (etat(m).file ?? []).some((x) => x.afin === o.id);
+/** Et il ne peut pas commencer avant : son composant occupe la même place. Ce qui se fait à côté (`aCote`) commence dès qu'il y a de quoi faire un tour : les bouteilles n'attendent pas la dernière cuvée. */
+const tenuParSonComposant = (m: Monde, o: OuvrageEnFile): boolean => [...etat(m).fournees, ...(etat(m).file ?? [])].some((x) => x.afin === o.id && memeCote(x.recette, o.recette));
 /** Ses composants attendent tous une matière qui n'est plus là, et personne n'y travaille : s'il a tout par ailleurs, il n'a pas à les attendre. */
 const composantPourRien = (m: Monde, o: OuvrageEnFile, libre: (x: IdRessource) => number, chaleur: () => number): boolean =>
   !etat(m).fournees.some((f) => f.afin === o.id) && (etat(m).file ?? []).every((x) => { const r = x.afin === o.id ? recetteDe(x.recette) : undefined; return !r || matiereQuiManque(r, x.recette, avecAcquis(m, x, libre), chaleur) !== null; });

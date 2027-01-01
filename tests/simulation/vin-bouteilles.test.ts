@@ -111,6 +111,18 @@ describe('au pressoir', () => {
     const x = jusqua(e, (y) => fait(y, 'vin_bouteille') === 4, 24 * 16);
     expect([fait(x, 'vin'), x.simulation!.bilan.utilise.bouteilles, x.simulation!.fours!.file]).toEqual([8, 4, undefined]);
   });
+  it('« Les deux » pour neuf tours : les bouteilles commencent dès la première cuvée, même si le raisin de la seconde s’est gâté', () => {
+    const { e: e0, c, pressoir } = cave(0);
+    let e = engager(donner(donner(e0, 'bouteilles', 40, c), 'raisin', 32, { x: c.x + 2, y: c.y }), 'vigneron', { x: c.x + 3, y: c.y });
+    e = ok(S.commanderAvecDabord(e, { objetId: pressoir, recette: 'vin_bouteille', combien: 9 })).etat;
+    e = jusqua(e, (y) => fait(y, 'vin_bouteille') >= 24, 24 * 20);
+    for (let h = 0; h < 24 * 6; h++) e = S.avancer(e, 1);
+    verifierComptes(e);
+    // Ni une troisième cuvée commandée toute seule, ni une bouteille de trop.
+    const { fournees, file = [] } = e.simulation!.fours!;
+    expect([...fournees, ...file].filter((x) => x.recette === 'vin').length).toBeLessThanOrEqual(1);
+    expect(fait(e, 'vin_bouteille')).toBeLessThanOrEqual(36);
+  });
   it('une mise en bouteilles arrêtée n’empêche pas de presser', () => {
     const { e: e0, c, pressoir } = cave(0);
     let e = ok(S.lancerFournee(e0, { objetId: pressoir, recette: 'vin_bouteille' })).etat;
