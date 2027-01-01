@@ -18,6 +18,7 @@ import { refusDePecher } from './peche';
 import { assezDeBois, ceQuiArrete, dispoDe, planchesQuiManquent, nulNeSEnCharge } from './production';
 import { type Fait, type Pastille, couleurs } from './sommaire';
 import { entrepotDe, lieuDeLaConsigne, pourCeDepot, refusDeRemplir, remplirSelonSaListe, vueEntrepots } from './entrepots';
+import { vivresHorsDuCommun } from './cuisine';
 import { arbresPlantes, fruitiersIci, nombreAReplanter, replanterPour } from './replante';
 import { type Travail, raisonBlocage, repondA, tousLesTravaux, travailDe } from './travaux';
 
@@ -75,6 +76,8 @@ function faitDe(m: Monde, p: Personne, c: Consigne, tous: readonly Travail[]): F
   if (c.travaux.includes('pecher')) { const refus = refusDePecher(m); if (refus) return repos(refus.replace(/\.$/, '')); if (!m.sim.taches.some((t) => t.genre === 'pecher' && t.pour === p.id)) return repos('Attend que ça morde de nouveau'); }
   if (c.travaux.includes('poser_collet')) return repos('Les collets sont tendus, on attend le matin');
   if (m.climat.saison === 'hiver' && c.travaux.some((g) => DES_CHAMPS.has(g))) return repos('Les champs dorment jusqu’au printemps');
+  const prive = c.travaux.includes('cuisiner') ? vivresHorsDuCommun(m, p) : null;
+  if (prive) return { phrase: prive.replace(/\.$/, ''), possible: false };
   const arret = c.travaux.some((g) => D_ATELIER.has(g)) ? ceQuiArrete(m, p, c.travaux) : null;
   if (arret) return { phrase: arret.phrase.replace(/\.$/, ''), possible: false, viendra: arret.etat === 'attente' };
   return repos('Rien à y faire pour le moment');

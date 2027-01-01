@@ -90,7 +90,9 @@ describe('ce que l’ouvrage prend autour', () => {
     const e = confier(ouvrir(donner(donner(batiTout(ok(M.poserMeuble(depart(), { type: 'foyer', point: p(9, 8) })).etat), 'legumes', 40, p(16, 8)), 'bois', 12, p(9, 13))), AUBIN, ['cuisiner']);
     const cuit = (x: EtatJeu): number => x.simulation!.bilan.mange?.legumes ?? 0;
     expect(cuit(passer(e, 24))).toBeGreaterThan(0);
-    expect(cuit(passer(reduire(e, 9, 8), 24))).toBe(0);
+    const sans = passer(reduire(e, 9, 8), 24);
+    expect(cuit(sans)).toBe(0);
+    expect(S.sesTravaux(sans, AUBIN)[0]).toMatchObject({ couleur: 'rouge', phrase: expect.stringMatching(/pas dans une zone commune/) });
     expect(cuit(passer(aColin(reduire(e, 9, 8), 16, 8), 24))).toBe(0);
   }, 60_000);
 });

@@ -212,7 +212,7 @@ export function essayerRecette(m: Monde, p: Personne, id: IdRecette, rations: nu
   const aide = (genre: GenreEffet): number => (r.feu === 'aucun' && genre !== 'temps_cuisine' ? 0 : effetIci(m.etat, genre, feu, logementDuFeu(m, feu)));
   const tire = rendement(h) * (1 + aide('rations'));
   const x = rassembler(m, feu, r, rations, tire, 1 - aide('aromates'), p);
-  if ('manque' in x && m.sim.terres && p.statut !== 'joueur' && !('manque' in rassembler(m, feu, r, rations, tire, 1 - aide('aromates')))) return { raison: 'Les vivres sont tout près du feu, mais pas dans une zone commune : tes employés n’y touchent pas.' };
+  if ('manque' in x && m.sim.terres && p.statut !== 'joueur' && !('manque' in rassembler(m, feu, r, rations, tire, 1 - aide('aromates')))) return { raison: HORS_DU_COMMUN };
   if ('manque' in x) return { raison: `Il manque ${lister([...new Set(x.manque.map((i) => NOMS_INGREDIENTS[i] ?? 'un ingrédient'))])} près du feu, pour ${Math.ceil(rations)} ration${rations > 1 ? 's' : ''}.` };
   // Une grande marmite ne prend pas quatre fois plus de temps qu'une petite.
   return { feu, prises: x.prises, heures: r.heures * Math.sqrt(Math.max(0.5, rations / 4)) * (h === undefined ? CUISINIER.lenteur : 1 / Math.max(0.3, h)) * (1 - aide('temps_cuisine')) };
@@ -227,6 +227,15 @@ export function choisirMenu(m: Monde, p: Personne, rations: number): { recette: 
   });
   const note = (r: IdRecette): number => (seul ? -recetteDe(r).palier : recetteDe(r).palier) - (r === dernier && !seul ? 0.5 : 0);
   return bons.sort((a, b) => note(b.recette) - note(a.recette))[0] ?? null;
+}
+
+const HORS_DU_COMMUN = 'Les vivres sont tout près du feu, mais pas dans une zone commune : tes employés n’y touchent pas.';
+/** Il n'a rien à cuisiner parce que les vivres d'à côté ne sont pas à tous : la phrase qui le dit. */
+export function vivresHorsDuCommun(m: Monde, p: Personne): string | null {
+  if (!m.sim.terres || !m.sim.cuisine) return null;
+  const n = siens(m).length;
+  if (rationsPretes(m.sim) >= CUISINIER.recommence * n || choisirMenu(m, p, CUISINIER.parBouche * n)) return null;
+  return IDS_RECETTES.some((r) => { const x = essayerRecette(m, p, r, CUISINIER.parBouche * n); return 'raison' in x && x.raison === HORS_DU_COMMUN; }) ? HORS_DU_COMMUN : null;
 }
 
 /** Ce que le cuisinier fera : le plat imposé si l'on a de quoi, sinon son choix. */
