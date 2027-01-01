@@ -718,7 +718,7 @@ export function alerteEntrepots(m: Monde): { cause: string; phrase: string; lieu
   // « Il manque », « il y a en trop », ou les deux à la fois.
   const quoi = trop === vus.length ? `il y a ${vus.length} choses en trop` : trop ? `${vus.length} quantités ne vont pas` : `il manque ${vus.length} choses à garder`;
   const debut = vus.length === 1 ? `${nom} : ${trop ? `il y a trop ${deNu(pire.r)}` : `il manque ${partitif(pire.r)}`}` : lieux.length === 1 ? `${nom} : ${quoi}` : `${quoi.charAt(0).toUpperCase()}${quoi.slice(1)} dans ${lieux.length} lieux`;
-  return { cause: pire.cause, lieux, phrase: `${debut}. ${vus.length === 1 || deTous ? raison : `Pour ${AVEC_ARTICLE[pire.r]}${lieux.length > 1 ? ` (${leLieuDeLEntrepot(m.etat, pire.l)})` : ''} : ${raison.charAt(0).toLowerCase()}${raison.slice(1)}`}` };
+  return { cause: pire.cause, lieux, phrase: `${debut}. ${vus.length === 1 || deTous ? raison : `Pour ${AVEC_ARTICLE[pire.r]}${lieux.length > 1 ? ` (${leLieuDeLEntrepot(m.etat, pire.l)})` : ''} : ${(m.sim.personnes.some((p) => raison.startsWith(p.nom)) ? raison.charAt(0) : raison.charAt(0).toLowerCase())}${raison.slice(1)}`}` };
 }
 /** « Halle », « Maison 2 », « Bûcher »… Un bâtiment dit son nom (`noms-lieux.ts`) ; un rangement seul dehors ne se nomme pas. */
 export function nomDeLEntrepot(etat: EtatJeu, l: LieuDeRangement): string {

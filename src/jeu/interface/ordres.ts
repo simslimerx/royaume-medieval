@@ -29,7 +29,7 @@ export function creerOrdres(s: Session): { element: HTMLElement; rafraichir(): v
     vue = [l, coches, ouverte];
     const eux = l.filter((g) => coches.has(g.id));
     const lui = eux.length === 1 ? eux[0] : undefined;
-    const dit = !eux.length ? 'Choisir qui voir' : lui?.nom ?? (eux.length === l.length ? `Tous les employés (${l.length})` : `${eux.length} employés`);
+    const dit = !eux.length ? 'Choisir qui voir' : lui?.nom ?? (eux.length === l.length ? `Tous (${l.length})` : `${eux.length} employés`);
     const barre = bouton('barre-zones', () => { ouverte = !ouverte; peindreLegende(); }, carre(lui?.couleur ?? null), h('b', '', dit), icone('retour'));
     barre.setAttribute('aria-expanded', String(ouverte));
     const ligne = (id: string | null, nom: string, couleur: string | null): HTMLElement => {

@@ -3,7 +3,9 @@ import type { EtatJeu } from '../jeu/contrat';
 import type { Alerte } from './alertes';
 import type { Consigne, GenreTravail, Personne } from './contrat';
 import { OUTILS_VRAIS } from './donnees/outils';
+import { SCIAGE } from './donnees/chantiers';
 import { TRAVAUX } from './donnees/travaux';
+import { horsDesFeux } from './stocks';
 import { lire } from './lecture';
 import type { Monde } from './monde';
 import { aPrendreIci } from './ordres';
@@ -11,15 +13,16 @@ import { outilDuTravail, raisonOutil } from './outils';
 import { faisable } from './outils-a-soi';
 import { METIERS } from '../donnees/metiers';
 import { METIER_VOULU } from './donnees/embauche';
-import { saitLeMetier } from './zone-de-travail';
+import { saitLeMetier, travauxIci } from './zone-de-travail';
 import { refusDePecher } from './peche';
-import { assezDeBois, planchesQuiManquent, seFabrique } from './production';
+import { assezDeBois, ceQuiArrete, planchesQuiManquent, nulNeSEnCharge } from './production';
 import { type Fait, type Pastille, couleurs } from './sommaire';
 import { type Travail, raisonBlocage, repondA, tousLesTravaux, travailDe } from './travaux';
 
 /** SES TRAVAUX, UN PAR UN : ce qu'il en fait, ou ce qu'il attend. La couleur vient de `sommaire.ts` ; ici, les faits. */
 
 const DES_CHAMPS: ReadonlySet<GenreTravail> = new Set(['becher', 'semer', 'apporter_graines', 'desherber', 'recolter', 'faucher_foin', 'botteler', 'vendanger', 'tailler_vigne']);
+const D_ATELIER: ReadonlySet<GenreTravail> = new Set(['ouvrager', 'fondre', 'trier', 'conserver', 'tailler']);
 /** Quelqu'un d'autre a ce travail dans sa liste. */
 const unAutre = (m: Monde, p: Personne, l: readonly GenreTravail[]): Personne | undefined => m.sim.personnes.find((q) => q.id !== p.id && q.statut !== 'libre' && q.consignes.some((c) => c.travaux.some((g) => l.includes(g))));
 const possible = (phrase = ''): Fait => ({ phrase, possible: true });
@@ -27,13 +30,18 @@ const repos = (phrase: string): Fait => ({ phrase, possible: false, repos: true 
 function faitDe(m: Monde, p: Personne, c: Consigne, tous: readonly Travail[]): Fait {
   const metier = c.travaux.every((g) => !saitLeMetier(p, g)) ? METIER_VOULU[c.travaux[0]!]?.[0] : undefined;
   if (metier) return { phrase: `Il faut être ${METIERS[metier].nom}`, possible: false };
-  const l = tous.filter((t) => repondA(t, c) && (t.pour === undefined || t.pour === p.id));
+  const tout = tous.filter((t) => repondA(t, c) && (t.pour === undefined || t.pour === p.id));
+  // « Ranger » accompagne un bouquet : un tas sans place n'arrête pas « Tenir les champs ».
+  const l = c.travaux.length > 1 && !tout.some((t) => faisable(m, p, t)) ? tout.filter((t) => t.genre !== 'ranger') : tout;
   const bon = l.find((t) => faisable(m, p, t));
   if (bon) return possible(sansOutil(m, p, bon));
   if ((['abattre', 'enlever_rocher', 'debroussailler'] as const).some((g) => aPrendreIci(m, p, c, g).length)) return possible();
   if (l.length) return { phrase: raisonBlocage(m, l[0]!, p.id, false) ?? raisonOutil(m, l[0]!, p.id) ?? '', possible: false, viendra: l.some((t) => t.fait > 0) };
   if (c.travaux.includes('scier')) {
     if (planchesQuiManquent(m) < 1) return repos('Il y a assez de planches');
+    // Du bois, il y en a : ce qui l'arrête est ailleurs (plus de place, ou un bois que l'on garde).
+    const arret = horsDesFeux(m, 'bois') >= SCIAGE.bois ? ceQuiArrete(m, p, ['scier']) : null;
+    if (arret) return { phrase: arret.phrase.replace(/\.$/, ''), possible: false, viendra: arret.etat === 'attente' };
     const qui = unAutre(m, p, ['abattre']);
     return qui || p.consignes.some((x) => x.travaux.includes('abattre'))
       ? { phrase: qui ? `Attend du bois : ${qui.nom} en coupe` : 'Attend du bois : il en coupera', possible: false, viendra: true }
@@ -45,9 +53,12 @@ function faitDe(m: Monde, p: Personne, c: Consigne, tous: readonly Travail[]): F
   }
   if (c.travaux.includes('chasser')) return repos(m.climat.saison === 'printemps' ? 'Au printemps, on laisse les bêtes' : 'Souffle entre deux parties de chasse');
   if (c.travaux.includes('pecher') && !c.zone) return { phrase: 'Peins-lui où pêcher, au bord de l’eau', possible: false };
+  if (c.travaux.includes('pecher') && !travauxIci(m.etat, c.zone!).includes('pecher')) return { phrase: 'Pas d’eau où pêcher dans sa zone', possible: false };
   if (c.travaux.includes('pecher')) { const refus = refusDePecher(m); if (refus) return repos(refus.replace(/\.$/, '')); if (!m.sim.taches.some((t) => t.genre === 'pecher' && t.pour === p.id)) return repos('Attend que ça morde de nouveau'); }
   if (c.travaux.includes('poser_collet')) return repos('Les collets sont tendus, on attend le matin');
   if (m.climat.saison === 'hiver' && c.travaux.some((g) => DES_CHAMPS.has(g))) return repos('Les champs dorment jusqu’au printemps');
+  const arret = c.travaux.some((g) => D_ATELIER.has(g)) ? ceQuiArrete(m, p, c.travaux) : null;
+  if (arret) return { phrase: arret.phrase.replace(/\.$/, ''), possible: false, viendra: arret.etat === 'attente' };
   return repos('Rien à y faire pour le moment');
 }
 /** « Se taille d'abord une hache » ; vide s'il a son outil. */
@@ -71,7 +82,8 @@ export function sesTravaux(etat: EtatJeu, personneId: string): Pastille[] {
 /** Des choses à garder qui se fabriquent, des employés, et pas un travail confié à personne : rien ne se fera. Surtout les parties d'avant, où ils fabriquaient sans qu'on le demande. */
 function rienDeConfie(m: Monde): boolean {
   const gens = m.sim.personnes.filter((p) => p.statut === 'solde');
-  return gens.length > 0 && !gens.some((p) => p.consignes.length || p.consignesEnAttente) && !m.sim.fabrication && !!m.sim.entrepots?.some((e) => (Object.keys(e.regles) as IdRessource[]).some((r) => e.regles[r]!.garder && seFabrique(r)));
+  // Un seul a sa liste : les autres attendent quand même, tant que ce qu'on veut garder n'est l'affaire de personne.
+  return gens.some((p) => !p.consignes.length && !p.consignesEnAttente) && !m.sim.fabrication && !!m.sim.entrepots?.some((e) => (Object.keys(e.regles) as IdRessource[]).some((r) => e.regles[r]!.garder && nulNeSEnCharge(m, r)));
 }
 export const LISTES_A_DONNER = 'Tes employés ne scient et ne fabriquent plus sans qu’on le leur demande. Donne à chacun ses travaux : Royaume, Gens, sa fiche, « Travaux ».';
 /** À dire à l'ouverture d'une partie ; null : rien à dire. */

@@ -104,6 +104,9 @@ function mains(m: Monde, v: Voie): Personne[] {
 /** Le moment où la main compte, dans une fournée lancée ainsi : à qui elle revient. */
 export const mainDeLaFournee = (m: Monde, f: Fournee): string | undefined => { const v = [...voies().values()].flat().find((x) => x.id === f.recette); return v && mains(m, v)[0]?.id; };
 
+/** Cela se fabrique, et personne ne s'en charge : ni dans une liste, ni en produisant tout seul. */
+export const nulNeSEnCharge = (m: Monde, r: IdRessource): boolean => { const l = voies().get(r); return !!l?.length && l.every((v) => !m.sim.personnes.some((p) => produit(m, p, v.genre))); };
+
 export const reglerFabrication = (etat: EtatJeu, personneId: string, actif: boolean): ResultatTache =>
   commander(etat, (m) => {
     const p = m.sim.personnes.find((x) => x.id === personneId);
@@ -436,6 +439,15 @@ export const fabricationDe = (m: Monde, r: IdRessource): EtatFabrication | null 
   const e = seFabrique(r) ? planDe(m).etats.get(r) : undefined;
   return e ? { etat: e.etat, phrase: typeof e.phrase === 'string' ? e.phrase : e.phrase(m), ...(e.chaine && { chaine: e.chaine(m) }) } : null;
 };
+/** Ce qui arrête quelqu'un à qui l'on a confié ces travaux-là : la raison de la première chose qui manque et qu'il saurait faire. Null : rien ne manque, ou cela se fait. */
+export function ceQuiArrete(m: Monde, p: Personne, travaux: readonly GenreTravail[]): EtatFabrication | null {
+  for (const { r } of cibles(m)) {
+    if (!(voies().get(r) ?? []).some((v) => { const l = metiersDe(v); return travaux.includes(v.genre) && (!l.length || connait(p, l)); })) continue;
+    const e = fabricationDe(m, r);
+    if (e && e.etat !== 'cours') return e;
+  }
+  return null;
+}
 /** La façon dont elle se fait ici, tant que l'atelier et les gens y sont ; null : personne, ou nulle part. */
 export function commentSeFabrique(m: Monde, r: IdRessource): string | null {
   for (const v of voies().get(r) ?? []) {

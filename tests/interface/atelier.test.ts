@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { climatPour, generateur } from '../../src/carte';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { type PaysAteliers, paysDAteliers } from '../../src/jeu/banc/ateliers';
+import { quiProduisent } from '../../src/jeu/banc/entrepots';
 import * as A from '../../src/jeu/interface/atelier';
 import { brancherCarte } from '../../src/modele';
 import * as S from '../../src/simulation';
@@ -37,7 +38,9 @@ describe('ce qu’elle dit', () => {
     expect(v.sections.map((s) => s.titre)).toEqual(['À fondre', 'Alliages']);
   });
   it('avec l’artisan : son nom, son métier, l’interrupteur ; l’enclume, elle, attend toujours un ordre', () => {
-    expect(lire(garni.e, 'metier_tisser')).toMatchObject({ dit: 'Aubin, tisserand', sans: null, seul: { nom: 'Aubin', actif: true } });
+    expect(lire(quiProduisent(garni.e), 'metier_tisser')).toMatchObject({ dit: 'Aubin, tisserand', sans: null, seul: { nom: 'Aubin', actif: true } });
+    // Sans qu'on le lui ait confié, il ne s'y met pas, et la fenêtre dit quoi faire.
+    expect(lire(garni.e, 'metier_tisser')).toMatchObject({ seul: null, pasSeul: 'Ajoute-le aux travaux d’Aubin, dans Gens' });
     expect(lire(garni.e, 'enclume')).toMatchObject({ dit: 'Aubin, forgeron', seul: null, pasSeul: 'Ici, toujours sur ton ordre' });
   });
   it('les durées : en heures jusqu’à vingt, puis en jours de dix heures', () => {
@@ -121,7 +124,7 @@ describe('toujours en garder', () => {
     expect(garde(f).garder).toBe(25);
   });
   it('dit pourquoi rien ne se fera : l’atelier attend tes ordres, ou toi seul peux le faire', () => {
-    const e = ok(S.reglerAtelier(garni.e, id('metier_tisser'), false)).etat;
+    const e = ok(S.reglerAtelier(quiProduisent(garni.e), id('metier_tisser'), false)).etat;
     expect(garde(e).empeche).toMatch(/tant qu’Aubin attend tes ordres/);
     expect(garde(seul.e).empeche).toMatch(/Fabriquer ce qui manque/);
     expect(garde(garni.e).empeche).toBe('Ce travail n’est pas dans la liste d’Aubin : ajoute-le dans Gens');

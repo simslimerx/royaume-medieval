@@ -9,6 +9,7 @@ import { origineMinerale } from '../../src/jeu/interface/royaume/donnees';
 import { utiliteDe, utiliteDehors } from '../../src/jeu/interface/utilite';
 import { ouvrageDe } from '../../src/jeu/moteur/vie';
 import * as M from '../../src/modele';
+import { quiProduisent } from '../../src/jeu/banc/entrepots';
 import * as S from '../../src/simulation';
 import { brancher, ok, pret, refus } from '../simulation/joueur';
 import { auJour, donner, engager, ferme, nourrir } from '../simulation/ferme';
@@ -45,7 +46,7 @@ describe('la fiche d’un atelier', () => {
   });
   it('avec une fileuse à soi : elle s’y met seule, et l’on peut dire d’attendre', () => {
     const { e: e0, c } = pays();
-    const e = engager(e0, 'fileuse', { x: c.x + 2.5, y: c.y + 7 });
+    const e = quiProduisent(engager(e0, 'fileuse', { x: c.x + 2.5, y: c.y + 7 }));
     const seul = (x: EtatJeu) => lireAtelier(x, id(e, 'rouet'))!.seul;
     expect(seul(e)).toEqual({ nom: 'Aubin', actif: true });
     expect(seul(ok(S.reglerAtelier(e, id(e, 'rouet'), false)).etat)).toEqual({ nom: 'Aubin', actif: false });

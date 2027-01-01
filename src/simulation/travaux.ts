@@ -881,6 +881,9 @@ export function raisonBlocage(m: Monde, t: Travail, sauf?: string, outil = true)
         const autre = c.genre === 'maison' ? alternatives(m.etat, c.id).find((x) => x.de && !x.bloque) : undefined;
         const ou = autre ? `, ou choisis ${NOMS_SIMPLES[autre.poste]}` : '';
         // Ce n'est pas un ennui, mais il n'y a rien à porter tant qu'elles ne sont pas sciées.
+        // Personne ne scie sans qu'on le lui demande ; le personnage du joueur, lui, le fait pour son chantier.
+        if (sciage(m) && !m.sim.personnes.some((q) => produit(m, q, 'scier') || (q.statut === 'joueur' && q.autonome && m.sim.travailSeul !== false)))
+          return `Il manque ${quantiteEnClair(r, Math.max(1, n ?? 1))} pour ce chantier, et personne ne scie : ajoute « ${TRAVAUX.scier.nom} » aux travaux de quelqu’un, dans Gens${ou}.`;
         if (sciage(m)) return `Il scie d’abord les planches : encore ${Math.max(1, n ?? 1)}${autre ? `. Pour aller plus vite, choisis ${NOMS_SIMPLES[autre.poste]}` : ''}.`;
         const obstacle = obstacleDe(m.etat, besoinDe(m.etat, c)!);
         if (!obstacle) return c.priorite < 3 && feuDAbord(m) ? `Le bois qui reste est gardé pour ton feu : abats un arbre${ou}.` : `Il manque ${quantiteEnClair(r, Math.max(1, n ?? 1))} pour ce chantier : il les scie lui-même, ${planchesParSciage(m.sim)} dans deux bûches. Abats un arbre${ou}.`;
@@ -1112,7 +1115,8 @@ export const champACeder = (m: Monde, p: Personne): Travail | null => {
 };
 /** Un champ à arroser : ni les arbres, ni un feu à éteindre. */
 export const champAArroser = (t: Travail): boolean => t.genre === 'arroser' && t.cle[0] === 'w' && !arroseDesArbres(t.cle);
-export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolean): Travail | null {
+/** `confie` : il l'a pris au babillard ; c'est le lui avoir demandé. */
+export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolean, confie = false): Travail | null {
   const siens = m.sim.personnes.filter((q) => q.statut !== 'libre').length;
   // Seul, il suit son idée ; à plusieurs, le premier libre court au champ dont la saison des semis se ferme.
   const semis = m.sim.parcelles.length && m.sim.personnes.some((q) => q.statut === 'solde') ? quiPressent(m).semis : AUCUN;
@@ -1135,7 +1139,7 @@ export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolea
   if (p.vie && petitAide(m, p) && !heureDAider(m.heure)) return null;
   // Un tas qui ne se range nulle part : `raisonBlocage` dirait pourquoi, mais seul le joueur a besoin de la phrase. Chacun la recalculait pour chaque tas, 190 000 fois par jour à trente personnes.
   const nullePart = (t: Travail): boolean => t.genre === 'ranger' && !t.transport && t.cle[0] === 'g';
-  const peutFaire = (t: Travail): boolean => !nullePart(t) && prendDeLuiMeme(m, p, t) && (t.pour === undefined || t.pour === p.id) && auTravail(m, t.cle, p.id) < t.ensemble && peutSienne(m, p, t);
+  const peutFaire = (t: Travail): boolean => !nullePart(t) && (confie || prendDeLuiMeme(m, p, t)) && (t.pour === undefined || t.pour === p.id) && auTravail(m, t.cle, p.id) < t.ensemble && peutSienne(m, p, t);
   const mieux = notes.find(({ t }) => peutFaire(t))?.t ?? null;
   // Une demi-heure pour mettre son lit en place : aucun champ n'en souffre, sauf la moisson de qui n'a plus rien à manger.
   const lit = mieux?.presse && !(faim && nourrit(mieux)) ? notes.find(({ t }) => t.couche && peutFaire(t))?.t : undefined;
@@ -1147,10 +1151,11 @@ export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolea
 }
 /**
  * Transformer une ressource ne se fait que si on le lui a confié, ou s'il produit tout seul : ce qui garnit un entrepôt, et les planches d'un
- * chantier. Celles-ci, le personnage du joueur les scie quand même : le chantier est le sien.
+ * chantier. Celles-ci, le personnage du joueur les scie quand même : le chantier est le sien. Couper un arbre non plus : « couper des arbres, ça, je
+ * ne veux pas » (décision du créateur), même quand c'est un autre qui l'a choisi dans sa zone.
  */
 const prendDeLuiMeme = (m: Monde, p: Personne, t: Travail): boolean =>
-  !(t.fabrique || (t.cle === 'q:1' && p.statut !== 'joueur')) || (p.autonome && veutFabriquer(m.sim, p)) || p.consignes.some((c) => repondA(t, c));
+  !(t.fabrique || ((t.cle === 'q:1' || t.genre === 'abattre') && p.statut !== 'joueur')) || (p.autonome && veutFabriquer(m.sim, p)) || p.consignes.some((c) => repondA(t, c));
 const poidsDe = (m: Monde, t: Travail): number => POIDS_IMPORTANCE[m.sim.importances[t.genre] ?? 2] * POIDS_IMPORTANCE[t.priorite];
 /**
  * L'ouvrage demandé qui passe avant un filon que l'on exploite de soi-même : tout ce qui se fait à la pioche (puits, galerie, rocher), et, pour le

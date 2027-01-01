@@ -279,7 +279,9 @@ export function lireAtelier(etat: EtatJeu, id: string): VueAtelier | null {
   const choses = l.map(({ o, r }) => choseDe(etat, f, o, r));
   const rangees = new Map<string, ChoseVue[]>();
   for (const c of choses) { const titre = sectionDe(c.recette, c.sort.ressource); rangees.set(titre, [...(rangees.get(titre) ?? []), c]); }
-  const ouvrier = etat.simulation!.personnes.find((p) => p.statut === 'solde' && metiers.includes(p.vocation) && p.metiers[p.vocation] !== undefined);
+  const gensDuMetier = etat.simulation!.personnes.filter((p) => p.statut === 'solde' && metiers.includes(p.vocation) && p.metiers[p.vocation] !== undefined);
+  // On ne transforme plus sans qu'on le demande : dans sa liste, ou « Produire tout seul ».
+  const ouvrier = gensDuMetier.find((p) => veutFabriquer(etat, p.id) || p.consignes.some((c) => c.travaux.includes('ouvrager') || c.travaux.includes('fondre')));
   const { fournee: q } = f;
   return {
     objetId: f.objetId, type: f.type, titre: TITRES[f.type]!, nom: f.nom, ou: { x: f.x, y: f.y }, qui,
@@ -289,7 +291,7 @@ export function lireAtelier(etat: EtatJeu, id: string): VueAtelier | null {
     ouvrage: q && recetteDe(q.recette) ? ouvrageDe(etat, f, q) : null,
     suite: f.file.map((o): SuiteVue => ({ id: o.id, recette: o.recette, nom: o.nom, sort: o.sort, fois: o.combien, etat: o.phrase, attend: o.attend !== 'tour', ...(o.afin && { afin: o.afin }), ...(o.pour !== undefined && { par: o.pour === ID_JOUEUR ? 'toi' : etat.simulation!.personnes.find((p) => p.id === o.pour)!.nom }) })),
     sections: ['', ...SECTIONS.map(([titre]) => titre)].flatMap((titre) => { const x = rangees.get(titre); return x ? [{ titre: titre || TITRES[f.type]!, choses: x }] : []; }),
-    seul: f.seul && ouvrier ? { nom: ouvrier.nom, actif: f.seul !== 'non' } : null, pasSeul: f.seul ? `Il faut ${un(metier)} à ta solde` : 'Ici, toujours sur ton ordre',
+    seul: f.seul && ouvrier ? { nom: ouvrier.nom, actif: f.seul !== 'non' } : null, pasSeul: f.seul && gensDuMetier[0] ? `Ajoute-le aux travaux ${VOYELLE.test(gensDuMetier[0].nom) ? 'd’' : 'de '}${gensDuMetier[0].nom}, dans Gens` : f.seul ? `Il faut ${un(metier)} à ta solde` : 'Ici, toujours sur ton ordre',
   };
 }
 

@@ -102,7 +102,7 @@ const etatVillage = (e: EtatJeu): S.EtatVillage => e.simulation!.familles!.villa
 /** Ce que l'étal du joueur a vendu aux familles depuis le début, au prix du catalogue. */
 const etalVendu = (e: EtatJeu): number => (Object.entries(etatVillage(e).etal ?? {}) as [IdRessource, { vendu?: number }][]).reduce((n, [r, x]) => n + (x.vendu ?? 0) * coutRessource(r), 0);
 /**
- * Les deux livres disent la même chose. `geste` : entre deux gestes du joueur, seuls le loyer et la part du meunier entrent, et l'étal sort. La farine laissée au moulin s'inscrit
+ * Les deux livres disent la même chose. `geste` : entre deux gestes du joueur, seuls le loyer et la part du meunier entrent ; l'étal sort, et ce qu'une famille qui n'a plus rien mange au commun (`au-commun.ts`). La farine laissée au moulin s'inscrit
  * chaque jour chez les familles, et n'arrive que par sacs entiers : la fraction en attente compte.
  */
 export function comparerLesLivres(a: EtatJeu, b: EtatJeu, ou: string, geste: string | null): void {
@@ -110,7 +110,7 @@ export function comparerLesLivres(a: EtatJeu, b: EtatJeu, ou: string, geste: str
   const [l, m] = [v.livre, w.livre];
   const de = (quoi: 'achete' | 'vendu'): number => valeur(b.simulation!.bilan[quoi]) - valeur(a.simulation!.bilan[quoi]);
   const mouture = ((w.mouture ?? 0) - (v.mouture ?? 0)) * coutRessource('farine');
-  const voulu = { achete: m.verse - l.verse - mouture + (geste === 'acheter' ? m.vendu - l.vendu : 0), vendu: geste === null ? etalVendu(b) - etalVendu(a) : m.recu - l.recu };
+  const voulu = { achete: m.verse - l.verse - mouture + (geste === 'acheter' ? m.vendu - l.vendu : 0), vendu: (geste === null ? etalVendu(b) - etalVendu(a) : 0) + m.recu - l.recu };
   for (const quoi of ['achete', 'vendu'] as const) if (Math.abs(de(quoi) - voulu[quoi]) > 1e-5) throw new Error(`${ou} : ${quoi === 'achete' ? 'entré chez le joueur' : 'sorti de chez le joueur'} pour ${de(quoi).toFixed(3)}, et ${voulu[quoi].toFixed(3)} au livre des familles`);
 }
 /** Tout, d'un coup : après un geste (son nom), ou après un moment qui passe (null). */

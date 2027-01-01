@@ -41,12 +41,14 @@ const ecrire = (m: Monde, zones: readonly Zone[]): void => void (m.sim.terres = 
 
 // ───────────── Qui a le droit ─────────────
 
+/** Dehors, au-delà de son terrain, la terre n'est à personne : ce que le chasseur ou le mineur y laisse se rapporte comme avant. */
+const chezLui = (m: Pick<Monde, 'etat'>, p: Vec): boolean => contientCase(m.etat.carte!.possede, Math.floor(p.x), Math.floor(p.y));
 const TOUT: Droits = { servir: true, batir: true, entrer: true };
 /** Le joueur, et les siens : sa famille a tout ce qu'il a. */
 const estLui = (p: Pick<Personne, 'statut' | 'vie' | 'contrat'>): boolean => p.statut === 'joueur' || (p.statut === 'solde' && !p.contrat);
 export function droitsDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, ou: Vec): Droits {
   const zones = zonesDuMonde(m);
-  return zones ? droits(zones, estLui(p) ? { genre: 'joueur' } : { genre: 'employe', id: p.id }, ou) : TOUT;
+  return zones && (chezLui(m, ou) || zoneDe(zones, ou)) ? droits(zones, estLui(p) ? { genre: 'joueur' } : { genre: 'employe', id: p.id }, ou) : TOUT;
 }
 /** Par terre, le bois mort, le foin et les petites pierres sont à tout le monde, partout (décision du créateur). */
 const PAR_TERRE: ReadonlySet<IdRessource> = new Set(['bois', 'pierre', 'paille', 'fourrage']);
@@ -57,7 +59,7 @@ export const peutSeServir = (m: Pick<Monde, 'etat' | 'sim'>, p: Personne, s: Vec
 /** Au joueur seul, ou à quelqu'un d'autre : ses employés ne s'y servent pas. Ce qu'on prend pour l'ouvrage de tous se prend d'abord ailleurs. */
 export function estPrive(m: Pick<Monde, 'etat' | 'sim'>, s: Vec & { genre?: Stock['genre'] }, r?: IdRessource): boolean {
   const zones = zonesDuMonde(m);
-  return !!zones && !(s.genre !== undefined && aTous({ genre: s.genre }, r)) && zoneDe(zones, s)?.sorte !== 'commune';
+  return !!zones && chezLui(m, s) && !(s.genre !== undefined && aTous({ genre: s.genre }, r)) && zoneDe(zones, s)?.sorte !== 'commune';
 }
 /** Terre d'une famille : plus rien n'y est au joueur. */
 export const estPrise = (m: Pick<Monde, 'etat' | 'sim'>, s: Vec): boolean => { const zones = zonesDuMonde(m); return !!zones && zoneDe(zones, s)?.famille !== undefined; };
@@ -68,7 +70,7 @@ export const estPrise = (m: Pick<Monde, 'etat' | 'sim'>, s: Vec): boolean => { c
 export const activerTerres = (etat0: EtatJeu): ResultatTache =>
   !etat0.carte || !etat0.simulation || etat0.simulation.terres ? { ok: true, etat: etat0 } : commander(etat0, (m) => {
     const neuf = m.sim.pas === 0 && !m.etat.maisons.length;
-    m.sim.terres = { liste: enTerres(zonesDeDepart(nouvelId(m, 'terre'), m.etat.carte!.possede)), ...(!neuf && { maison: true as const }) };
+    m.sim.terres = { liste: enTerres(zonesDeDepart('terre-depart', m.etat.carte!.possede)), ...(!neuf && { maison: true as const }) };
   });
 /** Les cases d'une maison, murs compris. */
 function casesDe(m: Monde, maisonId: string): Masque {

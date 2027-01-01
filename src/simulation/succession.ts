@@ -139,7 +139,9 @@ export function succeder(m: Monde, deces: boolean): string {
   oublierDeLaLignee(m, 'cours', 'promenade', 'rentre', 'noces', 'fete', 'invite', 'heritier', 'naissance', 'adoption', 'veuf', 'conjoint', 'mariage');
   const noms = new Map([[ID_JOUEUR, ancienId], [idHeritier, ID_JOUEUR]]);
   const sim = m.sim as unknown as Record<string, unknown>;
-  for (const k of Object.keys(sim)) if (k !== 'roles') sim[k] = renommerIds(sim[k], noms);
+  for (const k of Object.keys(sim)) if (k !== 'roles' && k !== 'terres') sim[k] = renommerIds(sim[k], noms);
+  // Sa maison est celle du maître de maison : elle passe à l'héritier, avec ce qu'il avait déjà à lui.
+  if (m.sim.terres) m.sim.terres = { ...m.sim.terres, liste: m.sim.terres.liste.map((t) => (t.a === idHeritier ? { ...t, a: ID_JOUEUR } : t)) };
   passerLaTenue(m, ancienId, idHeritier, noms);
   // Les listes du plan de travail sont à lui : jamais celles de l'état reçu.
   for (const k of ['personnes', 'stocks', 'taches', 'parcelles', 'fruitiers', 'marques', 'chantiers'] as const) sim[k] = [...(sim[k] as unknown[])];

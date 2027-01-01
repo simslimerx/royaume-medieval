@@ -967,10 +967,10 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   canvas.tabIndex = 0;
   canvas.addEventListener('pointerdown', () => canvas.focus({ preventScroll: true }));
 
-  const annoncer = (texte: string): void => {
+  const annoncer = (texte: string, suite?: { mot: string; faire(): void }): void => {
     const bandeau = h('div', 'bandeau', h('p', '', insecables(texte)),
       // La partie ne sera pas gardée : la façon de l'emporter est là, sous la main.
-      partie.stockagePerdu && bouton('', () => void copierPartie(racine, partie), 'Copier ma partie'), bouton('', () => bandeau.remove(), 'D’accord'));
+      partie.stockagePerdu && bouton('', () => void copierPartie(racine, partie), 'Copier ma partie'), suite && bouton('', () => { bandeau.remove(); suite.faire(); }, suite.mot), bouton('', () => bandeau.remove(), 'D’accord'));
     racine.append(bandeau);
   };
 
@@ -990,7 +990,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   ecrireTrace(dehors.cle, []);
   // Une partie d'avant : ses employés fabriquaient sans qu'on le demande.
   const listes = direLesListes(partie.etat);
-  if (listes) { annoncer(listes); listesDites = racine.lastElementChild; }
+  if (listes) { annoncer(listes, { mot: 'Voir mes gens', faire: () => ouvrirRoyaume('Gens') }); listesDites = racine.lastElementChild; }
 
   // La colonne d'abord : sa place compte dans le premier cadrage.
   bureau.rafraichir();

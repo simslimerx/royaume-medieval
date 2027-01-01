@@ -8973,15 +8973,18 @@ async function impots(vue) {
   await photo('zone-commune-liste');
   await t.main.clic('.fort-k');
   await o.attendre(400);
-  // Loin du bord : un doigt qui s'y attarde fait défiler la carte, et une machine lente s'y attarde.
-  await o.autour({ x: d.puits.x + 8, y: d.puits.y - 0.5 }, 13);
-  await o.peindre({ x: d.puits.x - 1.8, y: d.puits.y - 4.8 }, { x: d.puits.x + 17.8, y: d.puits.y + 3.8 });
-  verifier(/Pour tous : .*puits/.test(await o.bandeau()) && /four/.test(await o.bandeau()), `la zone dit ce qu’elle partage (${await o.bandeau()})`);
-  await photo('zone-tracee');
-  if (o.ordi) await page.keyboard.press('Enter');
-  else await t.main.finir();
-  await o.attendre(3500);
-  verifier((await village()).zones?.length === 1, 'la zone est là');
+  // Tout le terrain est commun au départ : on en efface un coin, et l'on garde le reste.
+  const commune = () => lire(() => window.jeu.session.partie.etat.simulation.terres.liste.filter((z) => z.sorte === 'commune').reduce((n, z) => n + z.cases.reduce((k, [, ...r]) => k + r.reduce((q, v, i) => q + (i % 2 ? v : -v), 0), 0), 0));
+  const tout = await commune();
+  await o.autour({ x: d.puits.x + 8, y: d.puits.y + 10 }, 13);
+  await page.locator('.dictee button', { hasText: /^Effacer$/ }).click();
+  await o.peindre({ x: d.puits.x + 2, y: d.puits.y + 8 }, { x: d.puits.x + 12, y: d.puits.y + 9 });
+  verifier(/Zone commune, \d+/.test((await page.locator('.dictee').innerText()).replace(/\s+/g, ' ')), 'la zone dit sa surface');
+  await photo('zone-peinte');
+  await page.locator('.dictee button', { hasText: /^Garder$/ }).click();
+  await o.attendre(1500);
+  const garde = await commune();
+  verifier(garde > 0 && garde < tout, `la zone est là, moins ce qu’on a effacé (${tout} puis ${garde})`);
   await photo('zone-commune');
   await ouvrirRoyaume('Domaine', 'Maisons');
   // D'un seul coup : la page se redessine chaque seconde, et un titre gardé en main peut être remplacé entre-temps.
@@ -8989,7 +8992,7 @@ async function impots(vue) {
   verifier(/Le puits/.test(await royaume()) && /Le four/.test(await royaume()), 'les lieux communs, dans Maisons');
   await photo('lieux-communs');
   await o.recharger();
-  verifier((await village()).zones?.length === 1 && (await village()).taux.loyer === taux.loyer, 'tout est là après un rechargement');
+  verifier((await commune()) === garde && (await village()).taux.loyer === taux.loyer, 'tout est là après un rechargement');
   await o.contexte.close();
   console.log(`Le loyer, les impôts, l’aide, le départ, le rachat et la zone commune (${vue}).`);
 }

@@ -466,7 +466,10 @@ describe('A5, les lieux communs', () => {
   };
   const place = (): { x: number; y: number; l: number; h: number } => ({ x: domaine().puits.x - 2, y: domaine().puits.y - 5, l: 20, h: 9 });
   it('trace une zone : le puits et ce qui s’y partage servent à tous ; trop petite, trop grande ou sur une famille, c’est refusé', () => {
-    const e = avecFour(unVillage());
+    // Le rectangle d'avant : une partie sans zones peintes (`terres.test.ts` pour les autres).
+    const f = avecFour(unVillage());
+    const { terres: _t, ...simulation } = f.simulation!;
+    const e: EtatJeu = { ...f, simulation };
     const p = place();
     expect(S.trierZone(e, p).lieux.map((x) => x.quoi).sort()).toEqual(['four', 'puits']);
     expect(S.trierZone(e, { ...p, l: 1, h: 2 }).raison).toMatch(/plus grande/);

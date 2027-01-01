@@ -31,7 +31,7 @@ import { BABILLARD } from './donnees/vocations';
 import { estOffert, niveauObjet } from './richesse';
 import type { EtapeFournee, EtatFours, Fournee, OuvrageEnFile } from './fours-etat';
 import { type Monde, MINUTES_JOUR, changer, entrees, estVide, froideur, noter, nouvelId, quantite, remplacer, vue } from './monde';
-import { assezPartout, dispoDe, intacte, lancerCeQuiManque, mainDeLaFournee, triVoulu } from './production';
+import { assezPartout, dispoDe, intacte, lancerCeQuiManque, mainDeLaFournee, produit, triVoulu } from './production';
 import { atelierFerme } from './atteindre';
 import { laissePour, libreDe, misDeCote, prendreLibre } from './cote';
 import { conteneursDe, estNourriture, placePour, poserASol, horsDesFeux } from './stocks';
@@ -460,13 +460,17 @@ function suivant(m: Monde, f: Fournee, q: number): void {
 
 // ───────────── Sans un ordre ─────────────
 
-/** Un ouvrier de ce métier est-il à la solde du joueur ? C'est lui qui fait marcher l'atelier ; le personnage du joueur, lui, attend qu'on le lui dise. */
-const tenuPar = (m: Monde, r: RecetteFour): boolean => m.sim.personnes.some((p) => p.statut === 'solde' && r.metiers.includes(p.vocation) && p.metiers[p.vocation] !== undefined);
+/** Il a le métier, et on le lui a confié : l'atelier est dans sa liste, ou il produit tout seul (décision du créateur, `production.ts`). */
+const sEnCharge = (m: Monde, p: Personne, r: RecetteFour): boolean => p.statut === 'solde' && r.metiers.includes(p.vocation) && p.metiers[p.vocation] !== undefined && produit(m, p, gesteDe(r));
+/** Un ouvrier fait-il marcher cet atelier ? Le personnage du joueur, lui, attend qu'on le lui dise. */
+const tenuPar = (m: Monde, r: RecetteFour): boolean => m.sim.personnes.some((p) => sEnCharge(m, p, r));
+/** Celui qui vendange presse son raisin, si c'est le joueur ou si la vigne est dans sa liste. */
+const vendangeur = (m: Monde): boolean => onVendange(m) && m.sim.personnes.some((p) => p.activite.cle?.startsWith('f:') && (p.statut === 'joueur' || p.consignes.some((c) => c.travaux.includes('vendanger'))));
 /**
  * Un FROMAGER à la solde, un égouttoir libre ou qui attend son lait : ce qu'il lui en faut encore est mis de côté d'abord, et les gens boivent le reste. Sans cela, le lait se
  * buvait avant que six seaux soient réunis. Un éleveur, qui sait aussi le faire, ne met rien de côté.
  */
-const fromagerLa = (m: Monde): boolean => m.sim.personnes.some((p) => p.statut === 'solde' && p.vocation === 'fromager' && p.metiers.fromager !== undefined);
+const fromagerLa = (m: Monde): boolean => m.sim.personnes.some((p) => p.vocation === 'fromager' && sEnCharge(m, p, RECETTES_FOUR.fromage));
 export function laitDeCote(m: Monde): number {
   if (!m.sim.fours || !fromagerLa(m)) return 0;
   const r: RecetteFour = RECETTES_FOUR.fromage;
@@ -507,7 +511,7 @@ function reserve(m: Monde, r: RecetteFour, cle: string, f: Fournee): Pick<Travai
   if (choisi !== undefined && !m.sim.personnes.some((p) => p.ordres.some((o) => o.cle === cle))) return { pour: choisi };
   if (f.auto && !m.sim.personnes.some((p) => p.ordres.some((o) => o.cle === cle))) { const qui = auTravail(m, cle)?.id ?? mainDeLaFournee(m, f); return qui === undefined ? {} : { pour: qui }; }
   if (!ATELIERS[r.atelier].seul || m.sim.personnes.some((p) => p.ordres.some((o) => o.cle === cle))) return {};
-  const l = m.sim.personnes.filter((p) => p.statut === 'solde' && r.metiers.includes(p.vocation) && p.metiers[p.vocation] !== undefined);
+  const l = m.sim.personnes.filter((p) => sEnCharge(m, p, r));
   const qui = l.find((p) => p.activite.cle === cle) ?? l.sort((a, b) => Math.max(...r.metiers.map((x) => b.metiers[x] ?? 0)) - Math.max(...r.metiers.map((x) => a.metiers[x] ?? 0)))[0];
   return qui ? { pour: qui.id } : {};
 }
@@ -532,7 +536,7 @@ function allerSeuls(m: Monde, retenu: Contenu): void {
   };
   for (const e of libres) for (const id of IDS_RECETTES_FOUR) {
     const r: RecetteFour = RECETTES_FOUR[id];
-    if (r.atelier !== e.type || r.surOrdre || r.jamaisSeule || !(tenuPar(m, r) || (id === 'vin' && onVendange(m))) || refusDeLancer(m, e, r) || assezPartout(m, r.produit.ressource)) continue;
+    if (r.atelier !== e.type || r.surOrdre || r.jamaisSeule || !(tenuPar(m, r) || (id === 'vin' && vendangeur(m))) || refusDeLancer(m, e, r) || assezPartout(m, r.produit.ressource)) continue;
     // Ce que les quantités à garder demanderont encore n'est pas à lui non plus.
     voulus ??= entrees(retenu).reduce((c, [x, q]) => changer(c, x, q), Object.fromEntries(manqueEnTout(vue(m)).map((x) => [x.ressource, x.voulu])) as Contenu);
     // Ce qu'un autre atelier attend déjà n'est plus libre non plus.
