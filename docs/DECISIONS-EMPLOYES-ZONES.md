@@ -185,3 +185,5 @@ Troisième tour : « J'accepte : La page Travaux ; Un employé est parti ; Chang
 **Partie à cause des impôts (1er janvier)** : « sa maison se rachète-t-elle aussi à plein prix ? » Réponse : « Elle sera décrépitude et oui ». Construit : plein prix, et toujours en mauvais état (la moitié de son état ; son toit est à refaire une fois reprise). Les états dessinés de toute la maison viendront avec l'idée « maisons qui vieillissent ».
 
 **La ligne « Ne fait rien X % » de la fiche** : retirée avec son accord (premier tour des menus épurés, dont le texte disait : « « Libre 8 % » est déjà à côté de son nom, alors « Ne fait rien » s'en va »). « Libre X % » reste dans la liste. « Carte des zones » ne change pas.
+
+**À savoir (vérificateur, tête 1ad85dc)** : tout le terrain étant commun à l'ouverture, le puits du joueur sert aussi aux familles du village. Dans une partie à deux familles, leur bonheur monte un peu (93 à 96 en 60 jours) et l'estime aussi (84 à 90). À dire au créateur. Peindre la zone commune ailleurs le reprend.

@@ -19,7 +19,8 @@ vi.mock('../../src/jeu/interface/ajouts', async (vrai) => ({ ...(await vrai<obje
  * REFAITES le 1er janvier pour « employés, zones et propriété » (chapitre 6, décisions du créateur). La preuve, contre la version 03a84616 : zones éteintes, et quatre champs qui ne
  * font qu'informer ôtés (`terres`, `eveil` : son temps libre ; `outils[].ou` : où l'outil est rangé ; `marques[].arbre` : quel arbre la souche portait ; et `fabrication`, réglage remplacé),
  * TOUTES les parties sans employé sont restées les mêmes, à l'octet, sur toute leur durée. Là où il y a un employé, la première différence est toujours une règle demandée : il ne coupe plus de
- * bois et ne fabrique plus sans que ce soit dans sa liste, et il a son propre outil, qu'il se taille au besoin.
+ * bois et ne fabrique plus sans que ce soit dans sa liste, et il a son propre outil, qu'il se taille au besoin ; avec une liste, il s'arrête aussi quand il y a assez de planches, et cuisine de lui-même.
+ * Preuve refaite à part par un vérificateur, heure par heure, sur neuf parties sans employé et huit avec.
  */
 const FICHIER = new URL('./chasse-identite.json', import.meta.url);
 const lire = (nom: string): Record<string, string> => (JSON.parse(readFileSync(new URL(`../interface/${nom}`, import.meta.url), 'utf8')) as { parties: Record<string, string> }).parties;
