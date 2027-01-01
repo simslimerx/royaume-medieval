@@ -145,7 +145,10 @@ try {
     await lecture.locator('#sommaire a').last().click();
     await lecture.waitForTimeout(900);
     verifier(await lecture.locator('article h2').last().isVisible() && await lecture.evaluate(() => scrollY > 300), `${nom} : un titre du sommaire fait défiler jusqu'à lui`);
-    verifier(!(await lecture.locator('article a[download]').count()), `${nom} : la page est la seule source, rien de périmé à télécharger`);
+// Un seul PDF, demandé par le créateur (1er janvier) : la mise à jour expliquée à un nouveau joueur. Rien d'autre à télécharger, et il est bien là.
+    const telecharges = await lecture.evaluate(() => [...document.querySelectorAll('article a[download]')].map((a) => a.getAttribute('href')));
+    verifier(telecharges.every((a) => a === 'docs/royaume-medieval-mise-a-jour.pdf'), `${nom} : rien de périmé à télécharger (${telecharges.join(', ')})`);
+    for (const a of telecharges) { const r = await lecture.request.get(new URL(a, `${base}${nom}.html`).href); verifier(r.ok() && (await r.body()).subarray(0, 5).toString() === '%PDF-', `${nom} : le PDF se télécharge (${r.status()})`); }
     await lecture.locator('.barre a').first().click();
     await lecture.waitForURL('**/index.html');
   }
