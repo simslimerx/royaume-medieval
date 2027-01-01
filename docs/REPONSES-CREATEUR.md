@@ -15,7 +15,7 @@
 14. Dangers : vols et bêtes, sans combat.
 15. Guerre : je te dirai plus tard.
 16. Religion : église et curé, partenaires.
-17. Saisons : comme aujourd'hui (pas de fêtes de saison).
+17. Saisons : comme aujourd'hui (pas de fêtes de saison). REMPLACÉ le 1er janvier : des fêtes de saison, au chapitre 7.
 18. Météo : visible et utile.
 19. Événements : oui, doux et annoncés.
 20. Chronique de la famille : oui.
@@ -714,6 +714,7 @@ Réponse du créateur : « Oui, le sel est un bonus ». Avant, dans une partie d
 
 - **Pays sans calcaire** : laisser, mais le dire. Pas de nouvelle source de chaux, le marchand n'en vend pas, et les recettes qui en demandent la gardent. Seuls le four de verrier et le four du village se font sans chaux.
 - **Pays sans eau** : pas de sable, donc pas de verre fait sur place ; il s'achète au marchand, et le jeu le dit.
+- **Où dire ce qu'un pays n'a pas** : version A. Une ligne en arrivant dans un pays neuf, pour le calcaire et l'eau seulement ; « Sans calcaire », « Sans eau » dans la liste des pays. Pour un pays déjà commencé, ce mot suffit. Rien à la création.
 - **Une famille appelée à qui ton habit ne convient pas** ne s'installe pas : elle repart, et ses pièces te sont rendues, une seule fois.
 
 ### Les montures des bijoux (réponses du créateur, 1er janvier)
@@ -763,4 +764,12 @@ Choix faits en construisant, à changer s'il le souhaite :
 - Le meilleur vin d'une fête, ce sont les plus vieilles bouteilles : deux verres par personne, en bouteilles entières. L'ordinaire vient du tonneau.
 - Aux noces, on peut choisir un vin que l'on n'a pas encore ; s'il en manque le jour venu, on trinque à l'eau, et la ligne le dit d'avance.
 - Faute d'eau, on n'ouvre jamais une bouteille. Les familles du village n'en achètent pas ; le marchand, si.
-- **À trancher** : dans un pays sans sable, on ne souffle pas de bouteilles et le marchand n'en vend pas de vides ; le vin en bouteilles y est donc impossible, et le jeu le dit. Faut-il que le marchand en vende, comme le verre ?
+- **Pays sans sable** (tranché le 1er janvier) : le marchand ne vend pas de bouteilles vides. Le vin en bouteilles y reste impossible, et le jeu le dit.
+
+### La clôture du chapitre 6 (réponses du créateur, 1er janvier)
+
+- **Fêtes de saison** : oui, au chapitre 7. Remplace la réponse 17 du 26 décembre.
+- **Habits qui s'usent** (réponse 53) et **« Quoi de neuf » dans le Menu** (réponse 11) : tous les deux au chapitre 7.
+- **Pays sans sable** : non, le marchand ne vend pas de bouteilles vides. On laisse ainsi.
+- **La page « Où en est le jeu »** : sa mise à jour part en ligne avec le morceau « employés et zones », pas avant.
+- **Les branches entièrement en ligne** : à supprimer. La liste et le mode d'emploi sont dans `docs/BRANCHES-A-RANGER.md`.
