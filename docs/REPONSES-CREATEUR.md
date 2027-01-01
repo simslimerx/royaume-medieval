@@ -732,6 +732,7 @@ Choix faits en construisant, à changer s'il le souhaite :
 - On met en bouteilles à côté de la cuve : le raisin qui attend et le vin qui se fait ne gênent pas.
 - C'est le plus vieux vin du tonneau qui va en bouteilles, et il garde son âge. Par terre, une bouteille ne perd rien et ne vieillit pas ; elle se bonifie dans un casier à vin, un cellier ou une cave voûtée.
 - « Toujours en garder » protège les bouteilles des repas. S'il en manque, quelqu'un du métier en remplit d'autres : c'est aussi un ordre.
+- Un tonneau est « vide » quand aucun rangement n'a plus un verre entier : un fond de tonneau ne garde pas les bouteilles fermées. Un tonneau encore plein, mais loin de la table, les garde fermées.
 - Le meilleur vin d'une fête, ce sont les plus vieilles bouteilles : deux verres par personne, en bouteilles entières. L'ordinaire vient du tonneau.
 - Aux noces, on peut choisir un vin que l'on n'a pas encore ; s'il en manque le jour venu, on trinque à l'eau, et la ligne le dit d'avance.
 - Faute d'eau, on n'ouvre jamais une bouteille. Les familles du village n'en achètent pas ; le marchand, si.
