@@ -308,7 +308,8 @@ export const commander = (etat: EtatJeu, objetId: string, recette: string, n: nu
 /** Ce que l'on répond, une fois commandé : où en est l'atelier après cet ordre. */
 export function direCommande(avant: VueAtelier, apres: VueAtelier, c: ChoseVue, n: number, pour?: string): string {
   if (!c.qui) return `C’est noté : ${c.par} s’y mettra en arrivant.`;
-  const parti = !avant.ouvrage && apres.ouvrage?.recette === c.recette;
+  // À côté d'une cuve pleine, il commence aussi tout de suite.
+  const parti = avant.ouvrage?.recette !== c.recette && apres.ouvrage?.recette === c.recette;
   const reste = apres.suite.filter((x) => x.recette === c.recette).at(-1);
   if (!parti) return reste?.attend ? 'C’est noté : il attendra ce qui manque.' : (avant.ouvrage?.fois ?? 0) < (apres.ouvrage?.fois ?? 0) ? `Ce sera fait ${apres.ouvrage!.fois} fois en tout.` : 'C’est ajouté à la suite.';
   const lui = c.mains.find((q) => q.id === pour) ?? c.qui;

@@ -4,7 +4,7 @@ import { TRANSFORMATIONS } from '../../src/donnees/recettes';
 import type { IdRessource } from '../../src/donnees/ressources';
 import { coutRessource } from '../../src/economie';
 import { RESSOURCES_DE_CASE } from '../../src/donnees/cases';
-import { lireAtelier, lireGarde, reglerGarde } from '../../src/jeu/interface/atelier';
+import { direCommande, lireAtelier, lireGarde, reglerGarde } from '../../src/jeu/interface/atelier';
 import { ficheDe } from '../../src/jeu/interface/fiches';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
@@ -85,7 +85,9 @@ describe('au pressoir', () => {
     let e = engager(donner(donner(e0, 'bouteilles', 8, c), 'raisin', 6, c), 'vigneron', c);
     e = jusqua(e, (x) => x.simulation!.fours!.fournees.some((f) => f.recette === 'vin' && (f.apporte.raisin ?? 0) > 5));
     const avant = e.simulation!.fours!.fournees.find((f) => f.recette === 'vin')!;
+    const vue = lireAtelier(e, pressoir)!;
     e = ok(S.commanderOuvrage(e, { objetId: pressoir, recette: 'vin_bouteille', combien: 2 })).etat;
+    expect(direCommande(vue, lireAtelier(e, pressoir)!, vue.sections.flatMap((s) => s.choses).find((x) => x.recette === 'vin_bouteille')!, 2)).toMatch(/s’y met, 2 fois\.$/);
     expect(four(e, pressoir).fournee).toMatchObject({ recette: 'vin_bouteille', fois: 2 });
     expect(four(e, pressoir).etat).toBe('charger');
     expect(lireAtelier(e, pressoir)!.note).toMatch(/^Pendant ce temps, /);

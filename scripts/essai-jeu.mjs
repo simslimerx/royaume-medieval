@@ -10817,14 +10817,27 @@ async function vinAuChoix(vue) {
     await ouvrirAtelier(o, d.lieux.pressoir);
     verifier(/Bouteilles.*Vin en bouteilles/i.test(net(await o.page.locator('.atelier').innerText())), 'le pressoir met en bouteilles');
     await photo(o, 'pressoir');
-    const r = await o.lire(() => window.jeu.session.partie.etat.exterieurs.find((x) => x.type === 'pressoir').id);
+    const sous = await o.lire(() => { const b = document.querySelector('.atelier [data-cle="commander/vin_bouteille"]'); b.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); });
+    verifier(sous, 'rien ne couvre « Commander »');
+    await o.attendre(400);
+    // Du doigt, jamais à la souris sur un téléphone : le jeu passerait en mode clavier, et la barre du bas pousserait le bouton entre l'appui et le lâcher.
+    const commander = o.page.locator('.atelier [data-cle="commander/vin_bouteille"]');
+    await (o.ordi ? commander.click() : commander.tap());
+    await o.attendre(500);
+    const commande = net(await o.page.locator('.atelier').innerText());
+    verifier(/Pendant ce temps, le vin se fait dans la cuve : encore \d jours/.test(commande) && await o.lire(() => window.jeu.session.partie.etat.simulation.fours.fournees.map((f) => f.recette).sort().join() === 'vin,vin_bouteille'), `on met en bouteilles à côté de la cuve (${commande})`);
+    verifier(/Tu t’y mets/.test(await o.lire(() => window.jeu.session.message?.texte ?? '')), 'et l’on dit que c’est commencé');
+    await o.lire(() => document.querySelector('.atelier [data-cle="ouvrage/cours"]').scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await photo(o, 'pressoir-deux');
     await o.page.keyboard.press('Escape');
-    verifier(!!r, 'un pressoir');
     await o.lire(() => { const { session: s } = window.jeu; const id = s.partie.etat.maisons.at(-1).id; if (!s.toits.has(id)) s.basculerToitDe(id); });
     await o.autour(d.lieux.casier, 3);
     await o.attendre(700);
     await o.t.derouler(await o.m(d.lieux.casier.x, d.lieux.casier.y));
+    await o.t.cran('Détails');
+    await o.attendre(300);
     await photo(o, 'casier');
+    { const dit = net(await o.page.locator('body').innerText()); verifier(/Casier à vin/.test(dit) && /12 bouteilles de vin/.test(dit) && /En bouteilles, il se bonifie deux fois plus vite : déjà 80 % de valeur en plus/.test(dit), `la fiche du casier (${dit.slice(0, 600)})`); }
     await o.contexte.close();
   }
   console.log(`Le vin : en bouteilles à côté de la cuve, au casier, et choisi pour une fête et des noces (${vue}).`);

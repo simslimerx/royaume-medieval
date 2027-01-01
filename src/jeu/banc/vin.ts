@@ -24,9 +24,11 @@ export function deuxFetes(bouteilles: number): EtatJeu {
 /** Le pressoir, où du raisin attend déjà, des bouteilles vides, et un casier où le vin vieillit. */
 export function deQuoiEmbouteiller(): { e: EtatJeu; pressoir: P; casier: P; logis: P } {
   const p = productions();
-  const casier = { x: p.logis.x + 0.2, y: p.logis.y - 1.3 };
-  const r = M.poserMeuble(p.e, { type: 'casier_vin', point: casier, angle: 0 });
-  if (!r.ok) throw new Error(r.raison);
+  // Loin du feu : au doigt, c'est lui que l'on ouvrirait.
+  const feux = p.e.meubles.filter((x) => x.type === 'foyer').map((x) => M.poseMonde(p.e, x));
+  const r = [[0, 1.5], [0.5, 2], [-0.5, 1], [0, 0.5], [1, 0.5], [-1, 2.5], [1, 2.5]].map(([x, y]) => ({ x: p.logis.x + x!, y: p.logis.y + y! })).filter((q) => feux.every((f) => Math.hypot(f.x - q.x, f.y - q.y) > 1.8))
+    .map((point) => M.poserMeuble(p.e, { type: 'casier_vin', point, angle: 0 })).find((x) => x.ok);
+  if (!r?.ok) throw new Error('Pas de place pour le casier');
   const id = r.etat.meubles.at(-1)!.id;
   let e = batiTout(r.etat);
   e = donner(servi(e, 5, 0, { x: p.lieux['pressoir']!.x + 3, y: p.lieux['pressoir']!.y + 2 }), 'bouteilles', 20, { x: p.lieux['pressoir']!.x + 3, y: p.lieux['pressoir']!.y + 3.5 });
