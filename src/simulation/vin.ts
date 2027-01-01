@@ -66,22 +66,22 @@ function boireLesJeunes(l: readonly Millesime[], q: number): Millesime[] {
   }
   return res;
 }
-/** Deux années qui n'en font plus qu'une, à l'âge moyen. */
-const meler = (a: Millesime, b: Millesime): Millesime => { const n = a.quantite + b.quantite; return { an: b.an, quantite: n, age: (a.age * a.quantite + b.age * b.quantite) / n }; };
-function mettreEnCave(m: Monde, l: readonly Millesime[], q: number): Millesime[] {
+/** Deux années qui n'en font plus qu'une, à l'âge moyen. Ce qui dépasse l'âge où l'on ne gagne plus rien ne compte pas : mêler ne crée pas de valeur. */
+const meler = (a: Millesime, b: Millesime, x: IdVin): Millesime => { const n = a.quantite + b.quantite; const utile = (y: Millesime): number => Math.min(y.age, (x === 'vin' ? VIN.max : VIN.bouteille.max) / VIN.parAn); return { an: b.an, quantite: n, age: (utile(a) * a.quantite + utile(b) * b.quantite) / n }; };
+function mettreEnCave(m: Monde, l: readonly Millesime[], q: number, x: IdVin): Millesime[] {
   const an = Math.floor(m.jour / JOURS_ANNEE);
   const dernier = l.at(-1);
   if (dernier?.an === an) return [...l.slice(0, -1), { an, quantite: dernier.quantite + q, age: (dernier.age * dernier.quantite) / (dernier.quantite + q) }];
   const res = [...l, { an, quantite: q, age: 0 }];
   if (res.length <= VIN.millesimes) return res;
-  return [meler(res[0]!, res[1]!), ...res.slice(2)];
+  return [meler(res[0]!, res[1]!, x), ...res.slice(2)];
 }
 /** Remet les millésimes d'accord avec ce qu'il y a vraiment : au tonneau, et en bouteilles. */
 function compterVin(m: Monde): void {
   for (const x of ['vin', 'vin_bouteille'] as const) {
     const l = anneesDe(m.sim.vin, x);
     const ecart = toutLeVin(m, x) - somme(l);
-    if (Math.abs(ecart) > 1e-6) ecrireAnnees(m, x, ecart > 0 ? mettreEnCave(m, l, ecart) : boireLesJeunes(l, -ecart));
+    if (Math.abs(ecart) > 1e-6) ecrireAnnees(m, x, ecart > 0 ? mettreEnCave(m, l, ecart, x) : boireLesJeunes(l, -ecart));
   }
 }
 /** Vendu au marchand : il prend un peu de chaque année, et paie la moyenne. À appeler avant que le vin ne parte. */
@@ -118,10 +118,10 @@ export function mettreEnBouteilles(m: Monde, tonnelets: number, bouteilles: numb
     const [n, age] = [(a.quantite * bouteilles) / q, Math.min(a.age, VIN.max / VIN.parAn)];
     const i = l.findIndex((b) => b.an === a.an);
     if (i < 0) l.push({ an: a.an, quantite: n, age });
-    else l[i] = meler(l[i]!, { an: a.an, quantite: n, age });
+    else l[i] = meler(l[i]!, { an: a.an, quantite: n, age }, 'vin_bouteille');
   }
   l = l.sort((a, b) => b.age - a.age);
-  while (l.length > VIN.millesimes) l = [meler(l[0]!, l[1]!), ...l.slice(2)];
+  while (l.length > VIN.millesimes) l = [meler(l[0]!, l[1]!, 'vin_bouteille'), ...l.slice(2)];
   ecrire(m, { millesimes: reste, bouteilles: l });
 }
 
@@ -137,11 +137,11 @@ const enAge = (m: Sim, p: Personne): boolean => p.vie?.ne === undefined || annee
 /** Un verre : un vingtième de tonnelet, ou ce que cela fait de bouteille. */
 const VERRE: Readonly<Record<IdVin, number>> = { vin: CUISINE.verre, vin_bouteille: CUISINE.verre * VIN.bouteille.parTonnelet };
 /**
- * Ce que l'on boit à table (décision du créateur) : le vin du tonneau tant qu'il en reste un verre où que ce soit, puis seulement les bouteilles, jamais sous ce que le joueur a dit de
+ * Ce que l'on boit à table (décision du créateur) : le vin du tonneau tant qu'il en reste un verre entier dans un seul rangement, où qu'il soit (des fonds de tonneau n'en font pas un), puis seulement les bouteilles, jamais sous ce que le joueur a dit de
  * garder (`gardeEnTout`). Ce qui est mis de côté pour un ouvrage n'est à personne d'autre (`cote.ts`).
  */
 const vinDeTable = (m: Monde): IdVin | null =>
-  enTout(m, 'vin') >= VERRE.vin - 1e-6 ? (libreDe(m, 'vin') >= VERRE.vin - 1e-6 ? 'vin' : null) : libreDe(m, 'vin_bouteille') - gardeEnTout(m, 'vin_bouteille') >= VERRE.vin_bouteille - 1e-6 ? 'vin_bouteille' : null;
+  m.sim.stocks.some((s) => s.genre !== 'foyer' && quantite(s.contenu, 'vin') >= VERRE.vin - 1e-6) ? (libreDe(m, 'vin') >= VERRE.vin - 1e-6 ? 'vin' : null) : libreDe(m, 'vin_bouteille') - gardeEnTout(m, 'vin_bouteille') >= VERRE.vin_bouteille - 1e-6 ? 'vin_bouteille' : null;
 /** Le rangement le plus proche où il en reste un verre. */
 function tonneauPres(m: Monde, p: Vec & { etage?: number | undefined }, x: IdVin): Stock | undefined {
   if (p.etage !== undefined) return undefined;

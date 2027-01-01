@@ -68,7 +68,7 @@ const COMPTE: Readonly<Record<string, string>> = {
   'fours.ts chaleurLibre': 'le charbon, jamais mis de côté',
   'bijoux.ts bijouxLibres': 'les bijoux finis, qu’aucun atelier ne demande', 'bijoux.ts lireBijoux': 'les bijoux finis', 'bijoux.ts prendreUnBijou': 'les bijoux finis',
   'habits.ts mettreSurLui': 'ce qui se porte, qu’aucun atelier ne demande', 'habits.ts parerDOffice': 'les bijoux finis', 'habits.ts vueHabits': 'ce qui se porte', 'tenue.ts direRemede': 'ce qui se porte', 'tenue.ts vuePlaces': 'ce qui se porte',
-  'vin.ts toutLeVin': 'le compte des années', 'vin.ts vinDeTable': 'en reste-t-il au tonneau ; le verre passe par `libreDe`',
+  'vin.ts toutLeVin': 'le compte des années',
 };
 it('on ne décide pas sur une matière que l’on n’a pas le droit de prendre : tous ceux qui comptent sont connus', () => {
   const dossier = join(__dirname, '../../src/simulation');

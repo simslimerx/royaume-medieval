@@ -161,6 +161,14 @@ describe('les années', () => {
     expect(m.sim.vin!.bouteilles).toEqual([{ an: 0, quantite: 4, age: 10 }]);
     expect(qualiteDe(10, 'vin_bouteille')).toBe(qualiteDe(14));
   });
+  it('mêler deux mises en bouteilles ne crée pas de valeur : ce qui dépasse le triple ne compte pas', () => {
+    const m = ouvrir(cave(10, 4).e);
+    const valeur = (): number => m.sim.vin!.bouteilles!.reduce((n, x) => n + x.quantite * qualiteDe(x.age, 'vin_bouteille'), 0);
+    m.sim.vin = { ...m.sim.vin!, millesimes: [{ an: 0, quantite: 10, age: 10 }], bouteilles: [{ an: 0, quantite: 4, age: 60 }] };
+    mettreEnBouteilles(m, 1, 4);
+    expect(m.sim.vin!.bouteilles).toHaveLength(1);
+    expect(valeur()).toBeCloseTo(4 * 3 + 4 * 2, 9);
+  });
   it('le marchand les paie à leur âge, un peu de chaque année ; le prix affiché est le prix pris', () => {
     const m = ouvrir(cave(0, 10).e);
     m.sim.vin = { ...m.sim.vin!, bouteilles: [{ an: 0, quantite: 6, age: 20 }, { an: 9, quantite: 4, age: 0 }] };
@@ -191,6 +199,18 @@ describe('aux repas', () => {
     expect(n.sim.bilan.mange.vin_bouteille).toBeCloseTo(0.2, 9);
     tenirVin(n);
     expect(n.sim.vin!.bouteilles!.map((x) => Math.round(x.quantite * 1e6) / 1e6)).toEqual([4, 3.8]);
+  });
+  it('des fonds de tonneau dont aucun ne fait un verre ne gardent pas les bouteilles fermées', () => {
+    const { e, c } = cave(0, 8);
+    const fonds = (un: number, deux: number): Monde => ouvrir(donner(donner(e, 'vin', un, c), 'vin', deux, { x: c.x + 6, y: c.y + 6 }));
+    const bu = (m: Monde): (number | undefined)[] => { const s = m.sim.stocks.find((x) => x.contenu.vin_bouteille)!; vinATable(m, { ...moi(m), x: s.x, y: s.y }); return [m.sim.bilan.mange.vin, m.sim.bilan.mange.vin_bouteille]; };
+    const vus = fonds(0.03, 0.02);
+    expect(vus.sim.stocks.filter((s) => s.contenu.vin).map((s) => s.contenu.vin)).toEqual([0.03, 0.02]);
+    const [vin, bouteille] = bu(vus);
+    expect(vin).toBeUndefined();
+    expect(bouteille).toBeCloseTo(0.2, 9);
+    // Un seul verre entier quelque part : c'est lui d'abord.
+    expect(bu(fonds(0.05, 0.02))[1]).toBeUndefined();
   });
   it('un tonneau encore plein, mais trop loin de la table, garde les bouteilles fermées', () => {
     const m = ouvrir(donner(cave(0, 8).e, 'vin', 3, { x: 3, y: 3 }));
