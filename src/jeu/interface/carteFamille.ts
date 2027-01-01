@@ -175,7 +175,8 @@ export function creerCarteFamille(session: Session, peintre: Peintre): Pick<Cart
     const rangees = plis(l, pli, (cle) => { pli = cle; carte.refaire(); });
     if (!c) return [rangees];
     const q = question();
-    if (q) return [rangees, q];
+    // Le rachat prend toute la carte : sur un téléphone couché, il serait caché sous les rangées.
+    if (q) return f.offre !== null ? [q] : [rangees, q];
     const grand = MA_FAMILLE_BRANCHEE ? v.membres.find((x) => peutPlaire(session.partie.etat, x.id)) : undefined;
     const aOffrir = f.bijoux();
     const b = bijoux.choisi(aOffrir);
@@ -185,7 +186,7 @@ export function creerCarteFamille(session: Session, peintre: Peintre): Pick<Cart
       ...(v.rachat ? [{ nom: 'Racheter', cle: 'racheter-terre', image: icone('commerce'), dit: v.rachat.attendre ? `Racheter leur terre : ils viennent de refuser, redemande dans ${pluriel(v.rachat.attendre, 'jour')}` : `Racheter la terre des ${v.nom}`, inactif: !!v.rachat.attendre, faire: puis(() => f.basculerOffre()) }] : []),
       ...(c.renvoyable ? [{ nom: 'Renvoyer', cle: 'renvoyer', image: icone('renvoyer'), dit: `Renvoyer les ${v.nom}`, ton: 'mal' as const, faire: puis(() => f.renvoyer()) }] : []),
     ];
-    if (v.rachat && f.offre !== null) return [rangees, rachat(v, v.rachat)];
+    if (v.rachat && f.offre !== null) return [rachat(v, v.rachat)];
     return [rangees, gestes(boutons), b ? phrase(`Offrir : ${b.nom}.`) : phrase(c.cadeau.refus ?? `Offrir : ${c.cadeau.quoi}, à leur goût.`, c.cadeau.refus ? 'mal' : ''), ...bijoux.dessiner(aOffrir, (x) => `Leur bonheur : +${x.bonheur}.`)];
   }
 

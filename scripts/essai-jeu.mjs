@@ -8378,6 +8378,7 @@ async function vendreTerre(vue) {
   await taper(o, '.carte-famille [data-cle="question/non"]');
   await o.attendre(300);
   await lire(() => window.jeu.session.familles.fermer());
+  await o.t.bouton('Royaume', '.outils');
   await versPage(o, 'Gens', 'Voisins');
   await lire((x) => document.querySelector(`[data-cle="famille-fiche/${x}"]`)?.click(), id);
   await o.attendre(600);
