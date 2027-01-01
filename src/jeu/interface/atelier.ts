@@ -1,6 +1,6 @@
 import type { IdMetier } from '../../donnees/metiers';
 import { METIERS } from '../../donnees/metiers';
-import { TRANSFORMATIONS } from '../../donnees/recettes';
+import { MONTURES, TRANSFORMATIONS } from '../../donnees/recettes';
 import { type IdRessource, RESSOURCES } from '../../donnees/ressources';
 import { coutRessource, nombre, quantiteEnClair } from '../../economie';
 import type { EtatJeu } from '../contrat';
@@ -95,7 +95,7 @@ export interface ChoseVue {
   dabord?: DabordVu;
 }
 /** « Il faut 2 coupons de tissu : les faire d'abord ». */
-export interface DabordVu { phrase: string; /** Le composant : « Tissu de laine, 2 fois ». */ nom: string; /** « 20 h de plus ». */ temps: string; /** Pièces de matières, pour lui seul. */ valeur: number; fois: number }
+export interface DabordVu { phrase: string; /** Le composant : « Tissu de laine, 2 fois ». */ nom: string; /** « d'abord cercle d'or et émeraude ». */ court: string; /** « 20 h de plus ». */ temps: string; /** Pièces de matières en plus de l'ouvrage, pour l'ensemble : celles du composant, moins ce qu'il remplace. */ valeur: number; /** « les deux », ou « le tout » quand il y en a plusieurs. */ tous: 'les deux' | 'le tout' }
 /** Combien on peut en faire avec ce que l'on a. */
 export const assezPour = (c: Pick<ChoseVue, 'matieres'>, n: number): boolean => c.matieres.every((m) => m.a >= m.faut * n - PETIT);
 export interface OuvrageVue {
@@ -165,9 +165,10 @@ export const TITRES: Readonly<Record<IdAtelier, string> & Record<string, string>
 };
 /** L'ordre des sections, et ce qu'elles rangent. Une recette que ce jeu n'a pas encore ne gêne pas. */
 const SECTIONS: readonly (readonly [string, readonly string[]])[] = [
-  ['Alliages', ['bronze', 'acier']], ['Tapis', ['tapis', 'tapis_laine']],
+  ['Alliages', ['bronze', 'acier']], ['Tapis', ['tapis', 'tapis_laine']], ['Bouteilles', ['vin_bouteille']],
   ['Contre le froid', ['habits_chauds', 'manteaux', 'capuchons']], ['Coiffes', ['chapeaux', 'chaperons']],
   ['Tête', []], ['Cou', []], ['Poignet', []], ['Doigt', []],
+  ['Montures', Object.keys(MONTURES)], ['Pierres à tailler', ['taille_lapis', 'taille_emeraude', 'taille_diamant']],
   ['Chefs-d’œuvre', ['coffret_etoiles', 'arbre_oiseaux', 'oeuf_nid', 'couronne_fete']],
 ];
 /** Un bijou se range selon l'endroit où il se porte : sa forme est dans les données, jamais devinée d'après son nom. */
@@ -176,7 +177,7 @@ export function sectionDe(recette: string, ressource: IdRessource): string {
   const forme = (TRANSFORMATIONS as Readonly<Partial<Record<IdRessource, { forme?: string }>>>)[ressource]?.forme;
   return (forme !== undefined && OU_SE_PORTE[forme]) || (SECTIONS.find(([, x]) => x.includes(recette))?.[0] ?? '');
 }
-type Recette = (typeof RECETTES_FOUR)[keyof typeof RECETTES_FOUR] & { metiers: readonly IdMetier[]; metierObligatoire?: true; surOrdre?: true; meuble?: string; ouvre?: string };
+type Recette = (typeof RECETTES_FOUR)[keyof typeof RECETTES_FOUR] & { metiers: readonly IdMetier[]; metierObligatoire?: true; surOrdre?: true; meuble?: string; ouvre?: string; ancienne?: true; ensemble?: true };
 const recetteDe = (id: string): Recette | undefined => (Object.hasOwn(RECETTES_FOUR, id) ? (RECETTES_FOUR[id as keyof typeof RECETTES_FOUR] as Recette) : undefined);
 /** Au-dessus du niveau : la ligne n'existe pas. */
 const auDessus = (etat: EtatJeu, r: Recette): boolean => r.ouvre !== undefined && !offreCle(etat, r.ouvre).permis;
@@ -200,23 +201,27 @@ function choseDe(etat: EtatJeu, f: VueFour, o: OffreFour, r: Recette): ChoseVue 
   const matieres = matieresDe(o);
   return {
     recette: o.recette, nom: o.nom, sort: o.sort, matieres, qui, mains, temps: dureeTotale(heures(l[0]), o.cuisson), detail: direDuree(heures(l[0]), o.cuisson), par: qui?.nom ?? un(r.metiers[0]!),
-    valeur: Math.round(matieres.reduce((n, m) => n + coutRessource(m.ressource) * m.faut, 0)), ...(f.mal && { empeche: f.mal }), ...((d) => d && { dabord: d })(!f.mal && matieres.filter((m) => m.a < m.faut).length === 1 ? dabordVu(etat, f.objetId, o.recette, 1) : null),
+    valeur: Math.round(matieres.reduce((n, m) => n + coutRessource(m.ressource) * m.faut, 0)), ...(f.mal && { empeche: f.mal }), ...((d) => d && { dabord: d })(!f.mal && (r.ensemble || matieres.filter((m) => m.a < m.faut).length === 1) && !assezPour({ matieres }, 1) ? dabordVu(etat, f.objetId, o.recette, 1) : null),
   };
 }
-const FEMININ = /^\d+ (barre|pièce|pelote|botte|pépite|peau|toison)/;
+const FEMININ = /^\d+ (barre|pièce|pelote|botte|pépite|peau|toison|monture|chaîne|pierre|émeraude)/;
+const enumerer = (l: readonly string[]): string => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} et ${l.at(-1)}`);
 /** Ce qui manque à cet ouvrage, et que l'atelier sait faire ; null : rien à proposer. `pour` : qui le fera. */
 export function dabordVu(etat: EtatJeu, objetId: string, recette: string, n: number, pour?: string): DabordVu | null {
   const d = lireDabord(etat, { recette, combien: n, ...(pour !== undefined && { pour }) });
   const f = d && lireFours(etat)?.fours.find((x) => x.objetId === objetId);
-  const o = f && f.offres.find((x) => x.recette === d.recette);
-  const r = d && recetteDe(d.recette);
-  if (!d || !f || !o || !r) return null;
-  const l = ceuxQuiPeuvent(etat, r.metiers, !!r.metierObligatoire);
-  const qui = l.find((q) => q.id === pour) ?? l[0];
-  const quoi = quantiteEnClair(d.ressource, d.manque);
+  const l = (d ? [d, ...(d.aussi ?? [])] : []).flatMap((c) => { const [o, r] = [f && f.offres.find((x) => x.recette === c.recette), recetteDe(c.recette)]; return o && r ? [{ c, o, r }] : []; });
+  if (!d || !f || l.length !== 1 + (d.aussi?.length ?? 0)) return null;
+  const quoi = enumerer(l.map(({ c }) => quantiteEnClair(c.ressource, c.manque)));
+  const travail = l.reduce((h, { c, r }) => {
+    const gens = ceuxQuiPeuvent(etat, r.metiers, !!r.metierObligatoire);
+    const qui = gens.find((q) => q.id === pour) ?? gens[0];
+    return h + c.fois * heuresPour(etat, { genre: genre(f), metier: qui?.metier ?? r.metiers[0]! }, c.ouvrage, qui?.id ?? '');
+  }, 0);
+  const matieres = (o: OffreFour): number => matieresDe(o).reduce((k, m) => k + coutRessource(m.ressource) * m.faut, 0);
   return {
-    phrase: `Il faut ${quoi} : ${d.manque > 1 ? 'les' : FEMININ.test(quoi) ? 'la' : 'le'} faire d’abord`, nom: `${d.nom}${d.fois > 1 ? `, ${d.fois} fois` : ''}`, fois: d.fois,
-    temps: `${dureeTotale(d.fois * heuresPour(etat, { genre: genre(f), metier: qui?.metier ?? r.metiers[0]! }, d.ouvrage, qui?.id ?? ''), d.fois * o.cuisson)} de plus`, valeur: Math.round(d.fois * matieresDe(o).reduce((k, m) => k + coutRessource(m.ressource) * m.faut, 0)),
+    phrase: `Il faut ${quoi} : ${l.length > 1 || d.manque > 1 ? 'les' : FEMININ.test(quoi) ? 'la' : 'le'} faire d’abord`, nom: enumerer(l.map(({ c }) => `${c.nom}${c.fois > 1 ? `, ${c.fois} fois` : ''}`)), court: l.length > 1 ? enumerer(l.map(({ c }) => petit(c.nom))) : petit(`${d.nom}${d.fois > 1 ? `, ${d.fois} fois` : ''}`),
+    temps: `${dureeTotale(travail, l.reduce((h, { c, o }) => h + c.fois * o.cuisson, 0))} de plus`, valeur: Math.round(l.reduce((k, { c, o }) => k + c.fois * matieres(o) - c.manque * coutRessource(c.ressource), 0)), tous: l.length > 1 ? 'le tout' : 'les deux',
   };
 }
 /** « Les deux » : le composant, puis l'ouvrage. */
@@ -306,12 +311,20 @@ export function lireAtelier(etat: EtatJeu, id: string): VueAtelier | null {
 
 /** Combien on peut encore en demander : neuf de chaque, celui qui est en cours compris. */
 export const encorePossible = (v: Pick<VueAtelier, 'ouvrage' | 'suite'>, recette: string): number => PAR_CHOSE - (v.ouvrage?.recette === recette ? v.ouvrage.fois : 0) - v.suite.reduce((n, s) => n + (s.recette === recette ? s.fois : 0), 0);
+/** Combien d'un coup : sans pièce d'avance, l'établi ne fait que neuf montures, et ne taille que neuf pierres, à la fois ; donc trois couronnes ou quatre colliers. `limite` : la pièce qui arrête, pour le dire. Une pièce que l'on n'a pas de quoi faire n'arrête rien : la commande l'attendra. */
+export function dUnCoup(v: Pick<VueAtelier, 'ouvrage' | 'suite' | 'sections'>, c: ChoseVue): { max: number; limite?: IdRessource } {
+  const max = Math.max(1, Math.min(PAR_CHOSE, encorePossible(v, c.recette)));
+  if (!recetteDe(c.recette)?.ensemble) return { max };
+  const pieces = c.matieres.flatMap((m) => { const p = v.sections.flatMap((s) => s.choses).find((x) => x.sort.ressource === m.ressource); return p && assezPour(p, 1) ? [{ m, n: Math.floor((m.a + encorePossible(v, p.recette)) / m.faut + PETIT) }] : []; }).sort((a, b) => a.n - b.n)[0];
+  return pieces && pieces.n < max ? { max: Math.max(1, pieces.n), limite: pieces.m.ressource } : { max };
+}
 /** `pour` : qui le joueur a choisi ; absent, quelqu'un du métier. */
 export const commander = (etat: EtatJeu, objetId: string, recette: string, n: number, pour?: string): Resultat => estConserve(recette) ? commanderConserve(etat, { objetId, quoi: quoiDe(recette), combien: n, ...(pour !== undefined && { pour }) }) : commanderOuvrage(etat, { objetId, recette, combien: n, ...(pour !== undefined && { pour }) });
 /** Ce que l'on répond, une fois commandé : où en est l'atelier après cet ordre. */
 export function direCommande(avant: VueAtelier, apres: VueAtelier, c: ChoseVue, n: number, pour?: string): string {
   if (!c.qui) return `C’est noté : ${c.par} s’y mettra en arrivant.`;
-  const parti = !avant.ouvrage && apres.ouvrage?.recette === c.recette;
+  // À côté d'une cuve pleine, il commence aussi tout de suite.
+  const parti = avant.ouvrage?.recette !== c.recette && apres.ouvrage?.recette === c.recette;
   const reste = apres.suite.filter((x) => x.recette === c.recette).at(-1);
   if (!parti) return reste?.attend ? 'C’est noté : il attendra ce qui manque.' : (avant.ouvrage?.fois ?? 0) < (apres.ouvrage?.fois ?? 0) ? `Ce sera fait ${apres.ouvrage!.fois} fois en tout.` : 'C’est ajouté à la suite.';
   const lui = c.mains.find((q) => q.id === pour) ?? c.qui;

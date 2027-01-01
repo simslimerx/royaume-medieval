@@ -3,10 +3,11 @@ import { type IdMetier, METIERS } from '../../../donnees/metiers';
 import { SAVOIR } from '../../../simulation/donnees/lignee';
 import { bouton, h, presser } from '../dom';
 import {
-  ID_JOUEUR, LONGUEUR_NOM, type Couleurs, DESSINS_FANION, type DessinFanion, TEINTES, type Teinte, choisirCouleurs, type VueAncien, type VueEnfant, type VueLignee, type VuePromis, adopter, choisirMetierEnfant, choisirSexe, demanderEnMariage, fixerNoces, lireChronique, lireLignee, PIERRE, choisirHeritier, donnerUneTerre, doter, lireAncien, lireArbre, passerLaMain, voulezPierre, neplusSouhaiter, nomDeMaisonPropose, nommerMaison, offrirA, prenomPropose, renommer, repondreAuParti, sePromener, souhaiterUnEnfant,
+  ID_JOUEUR, LONGUEUR_NOM, type Couleurs, DESSINS_FANION, type DessinFanion, TEINTES, type Teinte, choisirCouleurs, type VueAncien, type VueEnfant, type VueLignee, type VuePromis, adopter, choisirMetierEnfant, choisirSexe, choisirVinDesNoces, demanderEnMariage, fixerNoces, lireChronique, lireLignee, PIERRE, choisirHeritier, donnerUneTerre, doter, lireAncien, lireArbre, passerLaMain, voulezPierre, neplusSouhaiter, nomDeMaisonPropose, nommerMaison, offrirA, prenomPropose, renommer, repondreAuParti, sePromener, souhaiterUnEnfant,
 } from '../lectures';
 import { insecables } from '../mode';
 import type { EtatJeu } from '../../contrat';
+import { ligneDuVin } from './fete';
 import type { Outils, Rubrique, SujetGens } from './outils';
 import { creerQui } from './qui';
 import type { RangeeStandard } from './standard';
@@ -61,7 +62,8 @@ export function creerMaFamille(o: Outils): Rubrique {
     if (v.lettre) ajouter(std.ligne({ dessin: null, titre: `Le père ${v.lettre.famille} t’écrit`, mal: true, sous: { court: `Pour te présenter ${v.lettre.nom}, encore ${jours(v.lettre.reste)}`, entier: `Il voudrait te présenter ${v.lettre.nom}, ${ans(v.lettre.age)}. Encore ${jours(v.lettre.reste)} pour répondre.` }, boutons: [std.bouton({ texte: 'Lire', cle: 'lire-parti', dit: 'Lire la lettre', faire: () => aller({ genre: 'lettre' }) })] }));
     const { noces, adieu } = v;
     if (noces) ajouter(std.ligne({ titre: `Tes noces avec ${noces.nom}`, mal: noces.reculees, sous: `${noces.jours < 1 ? 'Aujourd’hui' : noces.jours === 1 ? 'Demain' : `Dans ${jours(noces.jours)}`}, à 15 h. Garde ${noces.invites} rations, une par invité`, ...(noces.reculees && { note: 'Il manquait de quoi nourrir tes invités' }) }),
-      o.peutAgir ? h('div', 'puces-r', ...noces.choix.map((n) => { const b = bouton('puce-r', () => void agir((x) => fixerNoces(x, n)), `Dans ${jours(n)}`); b.dataset.cle = `noces/${n}`; presser(b, noces.jours === n); return b; })) : null);
+      o.peutAgir ? h('div', 'puces-r', ...noces.choix.map((n) => { const b = bouton('puce-r', () => void agir((x) => fixerNoces(x, n)), `Dans ${jours(n)}`); b.dataset.cle = `noces/${n}`; presser(b, noces.jours === n); return b; })) : null,
+      ...(o.peutAgir && noces.vin ? ligneDuVin(noces.vin, 'noces', (x) => void agir((e) => choisirVinDesNoces(e, x)), true) : []));
     if (adieu) ajouter(std.ligne({ dessin: image('a-faire', adieu), titre: adieu.nom, sous: { court: adieu.phrase, entier: [adieu.phrase, ...adieu.lignes].join(' ') } }), h('div', 'offre-std', std.bouton({ texte: 'Sa fiche', cle: 'adieu/page', dit: `La fiche ${de(adieu.nom)}`, clair: true, faire: () => montrer(adieu.id) }), poserPierre(adieu, 'adieu/pierre')));
     return l;
   }

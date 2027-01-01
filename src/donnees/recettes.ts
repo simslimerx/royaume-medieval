@@ -102,6 +102,7 @@ const transformations = {
   fromage: { materiaux: { lait: 3 }, jours: 0.25, metier: 'eleveur', produit: 1, atelier: 'Laiterie' },
   biere: { materiaux: { ble: 3, bois: 1 }, jours: 0.5, metier: 'brasseur', produit: 2, atelier: 'Brasserie' },
   vin: { materiaux: { raisin: 4 }, jours: 0.5, metier: 'vigneron', produit: 2, atelier: 'Pressoir' },
+  vin_bouteille: { materiaux: { vin: 1, bouteilles: 4 }, jours: 0.15, metier: 'vigneron', produit: 4, atelier: 'Pressoir' },
   poisson_fume: { materiaux: { poisson: 2, bois: 1, sel: 0.5 }, jours: 0.25, metier: 'pecheur', produit: 2, atelier: 'Fumoir' },
   // Graines, chauffage et vitres à remplacer.
   legumes_serre: { materiaux: { graines_plants: 2, charbon: 1, verre: 0.1 }, jours: 1, metier: 'jardinier', produit: 4, atelier: 'Serre', objets: ['petite_serre', 'grande_serre'] },
@@ -157,6 +158,18 @@ export const BIJOUX = {
   bijoux_diamant: { nom: 'Diadème au diamant', forme: 'diademe', niveau: 8, materiaux: { or: 1, diamant: 1 }, jours: 5, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
   bijoux_couronne: { nom: 'Couronne à l’émeraude', forme: 'couronne', niveau: 8, materiaux: { or: 3, emeraude: 2 }, jours: 6, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
 } as const satisfies Partial<Record<IdRessource, Transformation & { nom: string; forme: FormeBijou; niveau: number }>>;
+/**
+ * Les montures : la part de métal d'un bijou à pierre, faite d'abord. Une pièce vaut son métal et son travail ; le prix d'un bijou, lui, reste celui de `BIJOUX`, qui compte déjà les deux.
+ * Combien il en faut pour chacun : `MONTAGES` (`src/simulation/donnees/fours.ts`).
+ */
+export const MONTURES = {
+  monture_cercle_argent: { nom: 'Cercle d’argent', materiaux: { argent: 2 }, jours: 0.8, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+  monture_anneau: { nom: 'Monture d’anneau', materiaux: { or: 1 }, jours: 0.8, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+  monture_chaine: { nom: 'Chaîne d’or', materiaux: { or: 1 }, jours: 1, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+  monture_cercle_or: { nom: 'Cercle d’or', materiaux: { or: 1 }, jours: 0.8, metier: 'orfevre', produit: 1, atelier: 'Orfèvrerie' },
+} as const satisfies Readonly<Partial<Record<IdRessource, Transformation & { nom: string }>>>;
+export type IdMonture = keyof typeof MONTURES;
+export const IDS_MONTURES = Object.keys(MONTURES) as readonly IdMonture[];
 export type IdBijou = keyof typeof BIJOUX;
 export const IDS_BIJOUX = Object.keys(BIJOUX) as readonly IdBijou[];
 /** Les chefs-d'œuvre d'orfèvre : des meubles, bâtis comme les autres, que l'on expose chez soi. */
@@ -164,7 +177,7 @@ export const CHEFS_D_OEUVRE = ['coffret_etoiles', 'arbre_oiseaux', 'oeuf_nid', '
 export const estBijou = (r: unknown): r is IdBijou => typeof r === 'string' && Object.hasOwn(BIJOUX, r);
 
 /** Une recette par ressource fabriquée seule. */
-export const TRANSFORMATIONS: Readonly<Record<keyof typeof transformations | IdBijou, Transformation>> = { ...transformations, ...BIJOUX };
+export const TRANSFORMATIONS: Readonly<Record<keyof typeof transformations | IdBijou | IdMonture, Transformation>> = { ...transformations, ...BIJOUX, ...MONTURES };
 
 // ---------------------------------------------------------------- Serres
 

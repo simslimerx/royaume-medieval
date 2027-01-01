@@ -716,6 +716,15 @@ Réponse du créateur : « Oui, le sel est un bonus ». Avant, dans une partie d
 - **Pays sans eau** : pas de sable, donc pas de verre fait sur place ; il s'achète au marchand, et le jeu le dit.
 - **Une famille appelée à qui ton habit ne convient pas** ne s'installe pas : elle repart, et ses pièces te sont rendues, une seule fois.
 
+### Les montures des bijoux (réponses du créateur, 1er janvier)
+
+Les bijoux à pierre se font en deux temps (version A, choisie le 31 décembre) : la monture et la pierre, puis le bijou. Ses choix, copiés de la page « Montures et cercle d'or » :
+
+- **Quand les montures paraissent** : une par une, avec le premier bijou qui s'en sert. Niveaux 19 (cercle d'argent), 20 (monture d'anneau), 22 (chaîne d'or) et 24 (cercle d'or).
+- **Le cercle d'or** : oui, un seul pour le bracelet à l'émeraude, la couronne et le diadème au diamant.
+- **Son nom** : « Cercle d'or ».
+- **Son image**, et celle du cercle d'argent : un vrai cercle ouvert, avec la place de la pierre.
+
 ### Le menuisier, le brodeur et les meubles commandés (réponses du créateur, 1er janvier)
 
 - **Ouvriers, quand un ouvrage les attend** (1er janvier) : le menuisier, le brodeur, le vannier, l'ébéniste et le doreur se présentent quand un chantier a besoin d'eux, comme le tonnelier. Le tour des sept d'avant ne change pas : un paysan tous les 13 jours, un autre métier du tour tous les 38, si l'on engage chaque fois.
@@ -732,3 +741,26 @@ Choix faits en construisant, à confirmer :
 - Commander un meuble au village marche dans toutes les parties. S'il n'y a plus de place sous le toit, on le dit avant de payer. Ce qui est payé arrive même si la dernière famille s'en va.
 - Le marchand n'apporte ni ne vend de meubles tant qu'aucun écran ne les montre.
 - Une maison copiée vient sans ses tapisseries ni ses trophées de chasse : ils ne se refont pas sur place.
+
+### Le vin en bouteilles, et le vin à la fête (1er janvier)
+
+Réponses du créateur, confirmées deux fois :
+
+- **La bouteille** : le vin y vieillit deux fois plus vite qu'au tonneau, jusqu'à trois fois sa valeur.
+- **Où** : au pressoir, sur ordre, mieux avec un vigneron, sans nouveau meuble. Un tonnelet et quatre bouteilles vides donnent quatre bouteilles de vin.
+- **Aux repas** : ses gens boivent aussi les bouteilles, seulement quand le tonneau est vide. Les tonnelets d'abord, toujours ; puis la bouteille la plus jeune.
+- **Une bouteille bue est perdue.**
+- **La fête** : une ligne, « Vin : aucun, ordinaire, le meilleur ». « Aucun » est coché d'avance ; l'ordinaire donne moitié plus d'entrain, le meilleur le double. La même ligne sert aux noces.
+
+Choix faits en construisant, à changer s'il le souhaite :
+
+- Sans vigneron, un tonnelet donne trois bouteilles au lieu de quatre, comme au pressoir.
+- On met en bouteilles à côté de la cuve : le raisin qui attend et le vin qui se fait ne gênent pas.
+- « Les deux » (presser, puis mettre en bouteilles) ne promet qu'une cuvée : huit fois au plus avec un vigneron, six sans lui. Au-delà, la fenêtre le dit.
+- C'est le plus vieux vin du tonneau qui va en bouteilles, et il garde son âge. Par terre, une bouteille ne perd rien et ne vieillit pas ; elle se bonifie dans un casier à vin, un cellier ou une cave voûtée.
+- « Toujours en garder » protège les bouteilles des repas. S'il en manque, quelqu'un du métier en remplit d'autres : c'est aussi un ordre.
+- Un tonneau est « vide » quand aucun rangement n'a plus un verre entier : un fond de tonneau ne garde pas les bouteilles fermées. Un tonneau encore plein, mais loin de la table, les garde fermées.
+- Le meilleur vin d'une fête, ce sont les plus vieilles bouteilles : deux verres par personne, en bouteilles entières. L'ordinaire vient du tonneau.
+- Aux noces, on peut choisir un vin que l'on n'a pas encore ; s'il en manque le jour venu, on trinque à l'eau, et la ligne le dit d'avance.
+- Faute d'eau, on n'ouvre jamais une bouteille. Les familles du village n'en achètent pas ; le marchand, si.
+- **À trancher** : dans un pays sans sable, on ne souffle pas de bouteilles et le marchand n'en vend pas de vides ; le vin en bouteilles y est donc impossible, et le jeu le dit. Faut-il que le marchand en vende, comme le verre ?

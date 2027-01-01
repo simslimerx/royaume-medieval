@@ -128,4 +128,4 @@ export * from './facades/prets';
 export * from './facades/lignee';
 export { lireFamilles, trierParcelle } from './lectures';
 export { candidatEnclos, enclosA, lireElevage, lireRuche, regionEnclos } from './lectures';
-export { lireDabord, lireEtages, lireFours, lireRichesse, lireSentiers, lireSoif } from './lectures';
+export { direUneCuvee, lireDabord, lireEtages, lireFours, lireRichesse, lireSentiers, lireSoif } from './lectures';

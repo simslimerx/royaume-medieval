@@ -129,6 +129,7 @@ lettre.ouvrir(s.partie.etat, id?);         // sans `id` : la première non lue ;
 
 - `lireAtelier(etat, id)` rend tout ce qu'elle montre, sans élément de page ; `lireGarde` lit « Toujours en garder ». Le dessin n'emploie que `creerStandard`.
 - Toucher et tenir ouvrent la même (`RecolteMinerale.derouler`, `nommer`) : `s.tiroir` vaut `recolte`, `s.recolte.atelier` dit lequel, `data-tiroir` vaut `atelier` sur `#jeu`. Le chevalet et le foyer gardent leur petit menu.
+- « Les deux », ou « Le tout » quand il manque plusieurs pièces (`DabordVu.tous`). `dUnCoup` arrête le compteur à neuf montures à la fois, et la phrase dessous le dit. Dans Réserves, la famille « Montures » vient de `parRubrique`.
 - Une recette fermée par le niveau (`ouvre`, `offreCle(...).permis`) n'a pas de ligne. Sa section se range dans `SECTIONS`, sinon sous le titre de l'atelier (`TITRES`).
 - **UN SEUL GABARIT pour tous les ateliers** (demande du créateur) : le dessin ne regarde jamais de quel atelier il s'agit. Ce qui ne s'applique pas garde sa place, éteint, et dit pourquoi. De haut en bas :
   1. **L'en-tête** : l'image de l'atelier, son nom, l'artisan sur une ligne (« Aubin, fondeur », « Toi, à défaut d'un boulanger », « Personne »).

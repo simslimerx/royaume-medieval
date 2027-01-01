@@ -1,0 +1,22 @@
+// Les quatre dessins de montures de la maquette, à placer dans src/rendu/ressources/biens.ts (mêmes outils que les bijoux : bague, forme, rond, trait, etincelle).
+const monture_anneau: Dessin = (t) => {
+  const o = t.metal(PALETTE.or);
+  bague(t, 0.12, 0.27, 0.12, o);
+  forme(t, rond(0, -0.24, 0.2, 0.15), o, { arete: 0.8 });
+  forme(t, rond(0, -0.25, 0.125, 0.085), assombrir(PALETTE.or, 0.6), { rond: 0.3 });
+  for (const s of [-1, 1]) forme(t, points(s * 0.13, -0.33, s * 0.2, -0.41, s * 0.2, -0.28), o, { ep: t.fin * 1.3 });
+};
+const monture_chaine: Dessin = (t) => {
+  const o = t.metal(PALETTE.or);
+  const n = t.detail ? 17 : 12;
+  for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; forme(t, rond(Math.cos(a) * 0.35, 0.02 + Math.sin(a) * 0.32, 0.055, 0.045, 1, 0.01, a), o, { rond: 0.4, ep: t.fin * 1.3 }); }
+  etincelle(t, 0.28, -0.3, 0.11);
+};
+const cercle = (c: string): Dessin => (t) => {
+  forme(t, [...ligne(-0.45, -0.02, -0.24, -0.14, 0, -0.18, 0.24, -0.14, 0.45, -0.02), ...ligne(0.42, 0.16, 0.24, 0.26, 0, 0.31, -0.24, 0.26, -0.42, 0.16)], t.metal(c), { arete: 0.8, graine: 2 });
+  trait(t, ligne(-0.4, 0.02, -0.2, 0.12, 0, 0.16, 0.2, 0.12, 0.4, 0.02), assombrir(c, 0.45), t.fin * 1.6);
+  forme(t, rond(0, 0.04, 0.075), assombrir(c, 0.6), { ep: t.fin * 1.4 });
+  etincelle(t, 0.3, -0.16, 0.12);
+};
+const monture_cercle_or = cercle(PALETTE.or);
+const monture_cercle_argent = cercle('#c9d2da');

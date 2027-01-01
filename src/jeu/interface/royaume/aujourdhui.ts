@@ -4,13 +4,13 @@ import { dessinerFile, fileRepliee } from '../fileBulle';
 import { direJour, iconeDuTemps } from '../ciel';
 import { h } from '../dom';
 import { icone } from '../icones';
-import { type VueMeteo, lancerFete, lireMeteo, lireRichesse } from '../lectures';
+import { type ChoixVin, type VueMeteo, lancerFete, lireMeteo, lireRichesse } from '../lectures';
 import { lieuxPleins } from './donnees-lieux';
 import type { Manque, Ouvrage, VueRoyaume } from './donnees';
 import { iconeRoyaume } from './icones';
 import { type LigneDuJour, aFaireDuJour, onTAttend } from './jour';
 import { ARRIVEE } from './lettre';
-import { type RepasDeFete, feter, repasDeFete } from './fete';
+import { type RepasDeFete, choisirVin, feter, ligneDuVin, repasDeFete, vinChoisi } from './fete';
 import { type DitAttente, lireTenue } from './donnees-habits';
 import type { Outils, Rubrique } from './outils';
 import { nomDePage } from './rubriques';
@@ -34,7 +34,9 @@ export function creerAujourdhui(o: Outils, page: () => VueRoyaume | null, niveau
   let vueFile = fileRepliee();
 
   const lire = (id: string, titre: string, lue: boolean, clair = true): HTMLElement => std.bouton({ texte: lue ? 'Relire' : 'Lire', cle: `lettre/${id}`, dit: `${lue ? 'Relire' : 'Lire'} : ${titre}`, clair, faire: () => o.lire(id) });
-  const fete = (l: LigneDuJour, clair: boolean): ReturnType<typeof feter> | null => (niveaux && l.alerte.id === 'fete' && o.peutAgir ? feter(std, repas, { texte: l.bouton, cle: `richesse/${l.alerte.id}`, dit: 'Fêter', clair, faire: () => void o.agir(lancerFete, 'C’est la fête !') }) : null);
+  /** Un autre vin : le coût et le bouton se relisent aussitôt. */
+  const servir = (vin: ChoixVin): void => { choisirVin(std, vin); if (repas) repas = lireRichesse(etatVu)?.feteDue ? repasDeFete(etatVu, vin) : null; o.peindre(); };
+  const fete = (l: LigneDuJour, clair: boolean): ReturnType<typeof feter> | null => (niveaux && l.alerte.id === 'fete' && o.peutAgir ? feter(std, repas, { texte: l.bouton, cle: `richesse/${l.alerte.id}`, dit: 'Fêter', clair, faire: () => { const vin = vinChoisi(std); if (o.agir((e) => lancerFete(e, vin), 'C’est la fête !')?.ok) servir('aucun'); } }) : null);
   /** Là où mène une alerte : la page, la petite carte ou l'endroit où elle se règle. Null : il n'y a rien à toucher. */
   function geste(l: LigneDuJour, clair: boolean): HTMLElement | null {
     const m = l.alerte;
@@ -78,7 +80,7 @@ export function creerAujourdhui(o: Outils, page: () => VueRoyaume | null, niveau
     const propose = niveaux ? richesse?.rangPropose : null;
     const aLire = v.courrier.find((l) => !l.lue && l.id !== propose?.lettreId);
     const lignes = onTAttend(v.aSavoir).filter((l) => l.alerte.id !== 'lettre' || !!aLire)
-      .map((l) => [std.ligne({ dessin: dessin(l.alerte, l.alerte.id === 'lettre' ? 'lettre' : 'savoir'), ...texte(l), ...pourquoi(l), boutons: [l.alerte.id === 'lettre' ? lire(aLire!.id, aLire!.titre, false) : geste(l, true)] }), ...(fete(l, true)?.question ?? [])]);
+      .map((l) => [std.ligne({ dessin: dessin(l.alerte, l.alerte.id === 'lettre' ? 'lettre' : 'savoir'), ...texte(l), ...pourquoi(l), boutons: [l.alerte.id === 'lettre' ? lire(aLire!.id, aLire!.titre, false) : geste(l, true)] }), ...((f) => (f ? [...ligneDuVin(repas?.vin, 'richesse/fete', servir), ...f.question] : []))(fete(l, true))]);
     const autres = lignes.slice(PREMIERES);
     // Une seule ligne de trop : la montrer prend autant de place que l'annoncer.
     if (autres.length < 2) return std.section('On t’attend', lignes.flat());
@@ -106,7 +108,7 @@ export function creerAujourdhui(o: Outils, page: () => VueRoyaume | null, niveau
     lire(etat: EtatJeu) {
       etatVu = etat;
       [meteo, richesse] = [lireMeteo(etat), niveaux ? lireRichesse(etat) : null];
-      repas = richesse?.feteDue ? repasDeFete(etat) : null;
+      repas = richesse?.feteDue ? repasDeFete(etat, vinChoisi(std)) : null;
       habit = niveaux ? lireTenue(etat).attente : null;
       return [meteo, richesse?.rangPropose, repas, habit];
     },

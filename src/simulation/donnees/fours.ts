@@ -1,6 +1,6 @@
 import { COFFRE_ATTENDU } from './commerce';
 import type { IdMetier } from '../../donnees/metiers';
-import { BIJOUX, IDS_BIJOUX, type IdBijou, type Quantites, RECETTES_MEUBLES } from '../../donnees/recettes';
+import { BIJOUX, IDS_BIJOUX, IDS_MONTURES, type IdBijou, type IdMonture, MONTURES, type Quantites, RECETTES_MEUBLES } from '../../donnees/recettes';
 import type { IdRessource } from '../../donnees/ressources';
 import type { IdCulture } from '../contrat';
 
@@ -94,7 +94,7 @@ export const ATELIERS: Readonly<Record<IdAtelier, FicheAtelier>> = {
   // Chapitre 6.
   pupitre_copiste: { nom: 'Pupitre de copiste', ton: 'ton pupitre', feminin: false, loinDesToits: 0, dedans: true, seul: true, mots: { tour: 'un livre', commencer: 'il reste à écrire et à relier', sortir: 'il reste à ranger le livre', lance: 'il y porte les peaux et le cuir, puis il écrit' } },
   // Rien n'y commence sans un ordre : l'or et les pierres servent aussi aux beaux meubles.
-  etabli_orfevre: { nom: 'Établi d’orfèvre', ton: 'ton établi d’orfèvre', feminin: false, loinDesToits: 0, dedans: true, feu: 8, raisonDuFeu: 'pour fondre l’or et l’argent', mots: { tour: 'un bijou', commencer: 'il reste à fondre et à sertir', sortir: 'il reste à ranger le bijou', lance: 'il y porte le métal et la pierre, puis il fond et sertit' } },
+  etabli_orfevre: { nom: 'Établi d’orfèvre', ton: 'ton établi d’orfèvre', feminin: false, loinDesToits: 0, dedans: true, feu: 8, raisonDuFeu: 'pour fondre l’or et l’argent', mots: { tour: 'un ouvrage', commencer: 'il reste à s’y mettre', sortir: 'il reste à ranger l’ouvrage', lance: 'il y porte le métal et les pierres, puis il s’y met' } },
 };
 /** Ce que l'on n'entame jamais de soi-même, sans un ordre du joueur : de quoi faire encore un lit, un banc ou un canapé (8 toisons au plus), et un feu. */
 export const SEULS: { readonly garde: Quantites; /** Un tour d'avance pour chaque atelier, jamais plus. */ readonly heures: readonly [number, number]; /** Seaux avec lesquels un fromager commence. */ readonly lait: number; /** Paniers de raisin avec lesquels on commence à remplir le pressoir. */ readonly raisin: number } = { garde: { laine: 8, suif: 1, peaux: 2, bois: 12 }, heures: [6, 18], lait: 0.5, raisin: 0.5 };
@@ -140,6 +140,12 @@ export interface RecetteFour {
   jamaisSeule?: true;
   /** « famille/identifiant » de `NIVEAUX_OBJETS` : elle attend ce niveau, si les niveaux sont allumés. */
   ouvre?: string;
+  /** Une façon de faire d'avant : ce qui est commencé ou commandé ainsi se finit, mais on ne la propose plus et rien ne s'y commence. Sa clé reste pour toujours. */
+  ancienne?: true;
+  /** Il lui faut plusieurs pièces de ce même atelier : s'il en manque plus d'une, on les propose ensemble (« Le tout »). */
+  ensemble?: true;
+  /** Elle se fait à côté de l'atelier, pas dedans : elle n'attend pas l'ouvrage qui l'occupe, et ne le fait pas attendre. Un seul à la fois de chaque côté. Ce qu'il reste à faire une fois tout apporté : « il reste à remplir les bouteilles ». */
+  aCote?: string;
   /** Elle donne un meuble tout fait, mis en réserve sous le toit, et non une matière. */
   meuble?: string;
 }
@@ -150,9 +156,36 @@ const bas = (nom: string, materiaux: Quantites, chaleur: number, ressource: IdRe
 const grand = (nom: string, materiaux: Quantites, chaleur: number, ressource: IdRessource, quantite: number, plus: Partial<RecetteFour> = {}): RecetteFour =>
   ({ atelier: 'four_fondeur', nom, materiaux, chaleur, ouvrage: 1.5, cuisson: 12, visites: 1, visite: 1, sortir: 0.5, produit: { ressource, quantite }, metiers: ['fondeur'], metierObligatoire: true, casse: 0, ...plus });
 
+/** Une pierre fine se dégrossit à terre, là où sont les brutes : ni four, ni établi. Ou à l'établi d'orfèvre, mêmes quantités et mêmes heures (`RECETTES_FOUR.taille_lapis`). */
+export interface RecettePierre { brute: IdRessource; nombre: number; heures: number }
+export const PIERRES = {
+  lapis_lazuli: { brute: 'lapis_brut', nombre: 6, heures: 4 },
+  emeraude: { brute: 'emeraude_brute', nombre: 12, heures: 4 },
+  diamant: { brute: 'diamant_brut', nombre: 23, heures: 4 },
+} as const satisfies Partial<Record<IdRessource, RecettePierre>>;
+export type IdPierre = keyof typeof PIERRES;
+export const IDS_PIERRES = Object.keys(PIERRES) as readonly IdPierre[];
 /** Un bijou à la fois : les quantités de la recette qui fixe son prix, et dix heures par jour d'ouvrage. Il s'ouvre à son niveau (`NIVEAUX_OBJETS.bijou`). */
 const joyau = (id: IdBijou): RecetteFour =>
   ({ atelier: 'etabli_orfevre', nom: BIJOUX[id].nom, materiaux: BIJOUX[id].materiaux, chaleur: 0, ouvrage: BIJOUX[id].jours * 10, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: id, quantite: 1 }, metiers: ['orfevre'], metierObligatoire: true, casse: 0, ouvre: `bijou/${id}` });
+/** Combien de montures pour chaque bijou à pierre. Les pierres, et le total des heures, sont ceux de `BIJOUX` : rien ne coûte plus qu'avant, on le fait en deux fois. */
+export const MONTAGES = {
+  bijoux_diademe_lapis: ['monture_cercle_argent', 1], bijoux: ['monture_anneau', 1], bijoux_collier_lapis: ['monture_chaine', 2], bijoux_emeraude: ['monture_chaine', 1],
+  bijoux_bracelet_emeraude: ['monture_cercle_or', 2], bijoux_couronne: ['monture_cercle_or', 3], bijoux_diamant: ['monture_cercle_or', 1],
+} as const satisfies Partial<Record<IdBijou, readonly [IdMonture, number]>>;
+/** La monture, puis la pierre : il reste à sertir. */
+const monte = (id: keyof typeof MONTAGES): RecetteFour => {
+  const [monture, n] = MONTAGES[id];
+  const pierres = Object.fromEntries(Object.entries(BIJOUX[id].materiaux).filter(([x]) => Object.hasOwn(PIERRES, x))) as Quantites;
+  return { ...joyau(id), materiaux: { [monture]: n, ...pierres }, ouvrage: BIJOUX[id].jours * 10 - n * MONTURES[monture].jours * 10, ensemble: true };
+};
+/** D'un trait, comme avant les montures : pour finir ce qu'une partie a déjà commencé ou commandé. */
+const dUnTrait = (id: keyof typeof MONTAGES): RecetteFour => ({ ...joyau(id), ancienne: true });
+const pieceDOrfevre = (ressource: IdRessource, nom: string, materiaux: Quantites, ouvrage: number, ouvre: string): RecetteFour =>
+  ({ atelier: 'etabli_orfevre', nom, materiaux, chaleur: 0, ouvrage, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource, quantite: 1 }, metiers: ['orfevre'], metierObligatoire: true, casse: 0, ouvre });
+/** Elle paraît avec le premier bijou qui s'en sert. */
+const monture = (id: IdMonture, premier: IdBijou): RecetteFour => pieceDOrfevre(id, MONTURES[id].nom, MONTURES[id].materiaux, MONTURES[id].jours * 10, `bijou/${premier}`);
+const taille = (id: IdPierre, nom: string): RecetteFour => pieceDOrfevre(id, nom, { [PIERRES[id].brute]: PIERRES[id].nombre }, PIERRES[id].heures, `matiere/${id}`);
 /** La meule tourne toute seule un jour durant : on ne fait que remplir la trémie et ensacher. */
 const moulin = (atelier: IdAtelier): RecetteFour => ({ atelier, nom: 'Farine', materiaux: { ble: 16 }, chaleur: 0, ouvrage: 1, cuisson: 20, visites: 1, visite: 0.5, sortir: 0.5, produit: { ressource: 'farine', quantite: 4 }, metiers: ['meunier'], casse: 0.2, garde: { ble: 24 } });
 
@@ -207,6 +240,8 @@ export const RECETTES_FOUR = {
   pain: { atelier: 'four_banal', nom: 'Pain', materiaux: { farine: 2, bois: 2 }, chaleur: 0, ouvrage: 6, cuisson: 8, visites: 1, visite: 0.5, sortir: 0.5, produit: { ressource: 'pain', quantite: 20 }, metiers: ['boulanger'], casse: 0.2 },
   biere: { atelier: 'cuve_biere', nom: 'Bière', materiaux: { ble: 12, bois: 4 }, chaleur: 0, ouvrage: 18, cuisson: 96, visites: 1, visite: 0.5, sortir: 1.5, produit: { ressource: 'biere', quantite: 8 }, metiers: ['brasseur'], casse: 0.2, garde: { ble: 60 } },
   vin: { atelier: 'pressoir', nom: 'Vin', materiaux: { raisin: 16 }, chaleur: 0, ouvrage: 17.5, cuisson: 96, visites: 2, visite: 0.5, sortir: 1.5, produit: { ressource: 'vin', quantite: 8 }, metiers: ['vigneron'], casse: 0.25 },
+  // Un tonnelet remplit quatre bouteilles. À côté de la cuve : ni le raisin qui attend, ni le vin qui se fait ne l'arrêtent. Sur ordre, ou pour une quantité à garder.
+  vin_bouteille: { atelier: 'pressoir', nom: 'Vin en bouteilles', materiaux: { vin: 1, bouteilles: 4 }, chaleur: 0, ouvrage: 1.5, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'vin_bouteille', quantite: 4 }, metiers: ['vigneron'], casse: 0.25, jamaisSeule: true, aCote: 'il reste à les remplir et à les boucher' },
   // Le fil d'abord, s'il y en a : le plus long est fait, et il ne sert encore qu'à cela.
   tissu_fil: { atelier: 'metier_tisser', nom: 'Tissu de fil', materiaux: { fil: 4 }, chaleur: 0, ouvrage: 7, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'tissu', quantite: 4 }, metiers: ['tisserand'], casse: 0.2 },
   tissu_laine: { atelier: 'metier_tisser', nom: 'Tissu de laine', materiaux: { laine: 4 }, chaleur: 0, ouvrage: 10, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'tissu', quantite: 4 }, metiers: ['tisserand'], casse: 0.2 },
@@ -249,14 +284,30 @@ export const RECETTES_FOUR = {
   bijou_bracelet_argent: joyau('bijoux_bracelet_argent'),
   bijou_anneau_or: joyau('bijoux_anneau_or'),
   bijou_collier_argent: joyau('bijoux_collier_argent'),
-  bijou_lapis: joyau('bijoux'),
+  bijou_lapis_monte: monte('bijoux'),
   bijou_bracelet_or: joyau('bijoux_bracelet_or'),
-  bijou_emeraude: joyau('bijoux_emeraude'),
-  bijou_collier_lapis: joyau('bijoux_collier_lapis'),
-  bijou_bracelet_emeraude: joyau('bijoux_bracelet_emeraude'),
-  bijou_diamant: joyau('bijoux_diamant'),
-  bijou_diademe_lapis: joyau('bijoux_diademe_lapis'),
-  bijou_couronne: joyau('bijoux_couronne'),
+  bijou_emeraude_montee: monte('bijoux_emeraude'),
+  bijou_collier_lapis_monte: monte('bijoux_collier_lapis'),
+  bijou_bracelet_emeraude_monte: monte('bijoux_bracelet_emeraude'),
+  bijou_diamant_monte: monte('bijoux_diamant'),
+  bijou_diademe_lapis_monte: monte('bijoux_diademe_lapis'),
+  bijou_couronne_montee: monte('bijoux_couronne'),
+  // Ce que l'on fait d'abord : les montures, et les pierres, qui se taillent aussi à terre.
+  monture_cercle_argent: monture('monture_cercle_argent', 'bijoux_diademe_lapis'),
+  monture_anneau: monture('monture_anneau', 'bijoux'),
+  monture_chaine: monture('monture_chaine', 'bijoux_collier_lapis'),
+  monture_cercle_or: monture('monture_cercle_or', 'bijoux_bracelet_emeraude'),
+  taille_lapis: taille('lapis_lazuli', 'Lapis-lazuli'),
+  taille_emeraude: taille('emeraude', 'Émeraude'),
+  taille_diamant: taille('diamant', 'Diamant'),
+  // Ces sept clés sont dans des sauvegardes : elles restent, pour finir ce qui y est commencé ou commandé.
+  bijou_lapis: dUnTrait('bijoux'),
+  bijou_emeraude: dUnTrait('bijoux_emeraude'),
+  bijou_collier_lapis: dUnTrait('bijoux_collier_lapis'),
+  bijou_bracelet_emeraude: dUnTrait('bijoux_bracelet_emeraude'),
+  bijou_diamant: dUnTrait('bijoux_diamant'),
+  bijou_diademe_lapis: dUnTrait('bijoux_diademe_lapis'),
+  bijou_couronne: dUnTrait('bijoux_couronne'),
 } as const satisfies Record<string, RecetteFour>;
 export type IdRecetteFour = keyof typeof RECETTES_FOUR;
 /**
@@ -281,15 +332,6 @@ export const SURVEILLER = {
 /** Fournées que l'on peut demander à la suite. */
 export const ENCORE_MAX = 9;
 
-/** Une pierre fine se dégrossit à terre, là où sont les brutes : ni four, ni établi. */
-export interface RecettePierre { brute: IdRessource; nombre: number; heures: number }
-export const PIERRES = {
-  lapis_lazuli: { brute: 'lapis_brut', nombre: 6, heures: 4 },
-  emeraude: { brute: 'emeraude_brute', nombre: 12, heures: 4 },
-  diamant: { brute: 'diamant_brut', nombre: 23, heures: 4 },
-} as const satisfies Partial<Record<IdRessource, RecettePierre>>;
-export type IdPierre = keyof typeof PIERRES;
-export const IDS_PIERRES = Object.keys(PIERRES) as readonly IdPierre[];
 export const METIERS_PIERRES: readonly IdMetier[] = ['orfevre', 'tailleur_pierre'];
 export const PIERRES_MAX = 99;
 
@@ -311,7 +353,7 @@ export const D_OU_VIENT: Readonly<Partial<Record<IdRessource, string>>> = {
   ...(Object.fromEntries(COFFRE_ATTENDU.map(([r]) => [r, 'le marchand en apporte de temps en temps'])) as Partial<Record<IdRessource, string>>),
   legumes_serre: 'fais-en pousser dans une serre, avec des graines',
   verre: 'fonds du sable dans un four de verrier, ou attends le marchand', bouteilles: 'souffle-en au four de verrier, avec du sable et du charbon',
-  fil: 'fais filer de la laine au rouet', fromage: 'fais-en avec du lait, à l’égouttoir', bougies: 'coule du suif dans un moule à chandelles', farine: 'mouds du blé à la meule à bras ou au moulin', pain: 'cuis-en au four du village, avec de la farine', biere: 'brasse-en dans une cuve à bière, avec du blé', vin: 'presse du raisin au pressoir', raisin: 'plante des rangs de vigne : ils en donnent à l’automne, dès la deuxième année', poterie: 'fais-en au four de potier, avec de l’argile', clous: 'forge-en à l’enclume, avec du fer et du charbon', livres: 'un copiste en écrit à son pupitre, avec des peaux et du cuir', marbre_poli: 'polis du marbre brut sur un banc de polisseur, ou attends le marchand', tissu: 'tisse de la laine, du fil ou du lin sur un métier à tisser', tapis: 'tisses-en sur un métier à tisser, ou attends le marchand', vetements: 'couds-en sur une table de couture, avec du tissu', habits_paysan: 'couds-en sur une table de couture, avec du tissu et de la laine', habits_chauds: 'couds-en sur une table de couture, avec des peaux, de la laine et du tissu', habits_metier: 'couds-en sur une table de couture, avec du tissu, du cuir et de la teinture', beaux_habits: 'couds-en sur une table de couture, avec du tissu, de la laine et de la teinture', habits_noblesse: 'couds-en sur une table de couture, avec du tissu, de la teinture et des fourrures', habits_cour: 'couds-en sur une table de couture, avec du tissu, de la teinture, des fourrures et de l’or', manteaux: 'couds-en sur une table de couture, avec des fourrures', capuchons: 'couds-en sur une table de couture, avec du tissu et de la laine', chapeaux: 'foules-en sur une table de couture, avec de la laine', chaperons: 'couds-en sur une table de couture, avec du tissu et de la teinture', lin: 'sème du lin : avec un métier à tisser, on le moissonne à filer', miel: 'les ruches en donnent à la fin de l’été',
-  ...(Object.fromEntries(IDS_BIJOUX.map((r) => [r, 'un orfèvre en fait à son établi'])) as Partial<Record<IdRessource, string>>),
+  fil: 'fais filer de la laine au rouet', fromage: 'fais-en avec du lait, à l’égouttoir', bougies: 'coule du suif dans un moule à chandelles', farine: 'mouds du blé à la meule à bras ou au moulin', pain: 'cuis-en au four du village, avec de la farine', biere: 'brasse-en dans une cuve à bière, avec du blé', vin: 'presse du raisin au pressoir', vin_bouteille: 'mets-en au pressoir : un tonnelet de vin et quatre bouteilles vides en donnent quatre', raisin: 'plante des rangs de vigne : ils en donnent à l’automne, dès la deuxième année', poterie: 'fais-en au four de potier, avec de l’argile', clous: 'forge-en à l’enclume, avec du fer et du charbon', livres: 'un copiste en écrit à son pupitre, avec des peaux et du cuir', marbre_poli: 'polis du marbre brut sur un banc de polisseur, ou attends le marchand', tissu: 'tisse de la laine, du fil ou du lin sur un métier à tisser', tapis: 'tisses-en sur un métier à tisser, ou attends le marchand', vetements: 'couds-en sur une table de couture, avec du tissu', habits_paysan: 'couds-en sur une table de couture, avec du tissu et de la laine', habits_chauds: 'couds-en sur une table de couture, avec des peaux, de la laine et du tissu', habits_metier: 'couds-en sur une table de couture, avec du tissu, du cuir et de la teinture', beaux_habits: 'couds-en sur une table de couture, avec du tissu, de la laine et de la teinture', habits_noblesse: 'couds-en sur une table de couture, avec du tissu, de la teinture et des fourrures', habits_cour: 'couds-en sur une table de couture, avec du tissu, de la teinture, des fourrures et de l’or', manteaux: 'couds-en sur une table de couture, avec des fourrures', capuchons: 'couds-en sur une table de couture, avec du tissu et de la laine', chapeaux: 'foules-en sur une table de couture, avec de la laine', chaperons: 'couds-en sur une table de couture, avec du tissu et de la teinture', lin: 'sème du lin : avec un métier à tisser, on le moissonne à filer', miel: 'les ruches en donnent à la fin de l’été',
+  ...(Object.fromEntries([...IDS_BIJOUX, ...IDS_MONTURES].map((r) => [r, 'un orfèvre en fait à son établi'])) as Partial<Record<IdRessource, string>>),
   cuivre: 'fonds d’abord du minerai de cuivre', etain: 'fonds d’abord du minerai d’étain', fer: 'fonds d’abord du minerai de fer',
 };

@@ -1,7 +1,7 @@
 import type { IdRessource } from '../donnees/ressources';
 import { fetePartagee } from './lignee';
 import { entrainDeFete } from './metiers';
-import { vinDeFete } from './vin';
+import { type ChoixVin, offreVin, vinDeFete } from './vin';
 import { nombre } from '../economie';
 import type { EtatJeu } from '../jeu/contrat';
 import type { Alerte } from './alertes';
@@ -250,8 +250,10 @@ export function servir(m: Monde, rations: number, feu: boolean): number {
   }
   return Math.max(0, faim);
 }
-/** Le joueur donne la fête d'un niveau gagné, la plus ancienne d'abord. Chacun mange à sa faim. Seul au pays : un bon repas, et c'est tout. */
-export const lancerFete = (etat: EtatJeu): ResultatTache =>
+/** Ceux qui viennent à la fête d'un niveau. */
+export const convivesDeLaFete = (m: Pick<Monde, 'sim'>): number => siens(m).length;
+/** Le joueur donne la fête d'un niveau gagné, la plus ancienne d'abord. Chacun mange à sa faim. Seul au pays : un bon repas, et c'est tout. `choix` : le vin servi ; sans rien dire, aucun. */
+export const lancerFete = (etat: EtatJeu, choix: ChoixVin = 'aucun'): ResultatTache =>
   commander(etat, (m) => {
     const r = m.sim.richesse;
     if (!r) return { raison: PAS_ACTIF };
@@ -261,13 +263,15 @@ export const lancerFete = (etat: EtatJeu): ResultatTache =>
     const feu = aDuFeu(vue(m));
     const faim = gens.length * FETE.rations;
     if (rationsEnReserve(m, feu) < faim - 1e-6) return { raison: `Il faut de quoi manger pour une fête : garde ${Math.ceil(faim)} ${faim > 1 ? 'rations' : 'ration'}.` };
+    const { raison } = offreVin(m, choix, gens.length);
+    if (raison) return { raison };
     servir(m, faim, feu);
     if (m.sim.lignee?.cours) fetePartagee(m);
-    const vin = vinDeFete(m, gens.length);
+    const vin = vinDeFete(m, gens.length, choix);
     m.sim.personnes = m.sim.personnes.map((p) => (p.statut === 'libre' ? p : { ...p, besoins: { ...p.besoins, faim: 0 }, moral: Math.min(1, p.moral + FETE.entrain * entrainDeFete(m) * vin) }));
     const { fetes: _fetes, ...garde } = r;
     m.sim.richesse = { ...garde, ...(reste.length > 0 && { fetes: reste }) };
-    return { avis: gens.length > 1 ? `On fête ton niveau : te voilà ${fiche(niveau).nom} ! Tout le monde mange à sa faim${vin > 1 ? ', et le vin coule' : ''}.` : `Te voilà ${fiche(niveau).nom} ! Tu t’offres un bon repas.` };
+    return { avis: gens.length > 1 ? `On fête ton niveau : te voilà ${fiche(niveau).nom} ! Tout le monde mange à sa faim${vin > 1 ? (choix === 'meilleur' ? ', et l’on ouvre tes vieilles bouteilles' : ', et le vin coule') : ''}.` : `Te voilà ${fiche(niveau).nom} ! Tu t’offres un bon repas.` };
   });
 
 // ───────────── Ce qu'il faut en dire ─────────────

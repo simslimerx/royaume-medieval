@@ -1,4 +1,4 @@
-import { IDS_BIJOUX } from '../../donnees/recettes';
+import { IDS_BIJOUX, IDS_MONTURES } from '../../donnees/recettes';
 import type { IdRessource } from '../../donnees/ressources';
 
 /** L'avoir, les trente niveaux et les six rangs (`docs/CONCEPTION-RICHESSE.md`). Aucune logique ici. */
@@ -81,9 +81,9 @@ export const COMPTE = {
   reserves: 0.2,
 } as const;
 /** Barres, or, argent et pierres fines, puis minerais et pierres bruts : rien ne s'y gâte, ils comptent tout entiers, où qu'ils soient (décision du créateur). Tout ce qui n'est nommé ni ici ni plus bas est un matériau. */
-export const DURABLES: ReadonlySet<IdRessource> = new Set<IdRessource>(['fer', 'cuivre', 'etain', 'plomb', 'bronze', 'acier', 'argent', 'or', 'lapis_lazuli', 'emeraude', 'diamant', ...IDS_BIJOUX, 'mithril', 'runite',
+export const DURABLES: ReadonlySet<IdRessource> = new Set<IdRessource>(['fer', 'cuivre', 'etain', 'plomb', 'bronze', 'acier', 'argent', 'or', 'lapis_lazuli', 'emeraude', 'diamant', ...IDS_BIJOUX, ...IDS_MONTURES, 'mithril', 'runite',
   'minerai_fer', 'minerai_cuivre', 'minerai_etain', 'minerai_plomb', 'minerai_argent', 'minerai_or', 'lapis_brut', 'emeraude_brute', 'diamant_brut', 'minerai_mithril', 'minerai_runite']);
 /** Les vivres qui se gardent. */
-export const SE_GARDENT: ReadonlySet<IdRessource> = new Set<IdRessource>(['ble', 'riz', 'farine', 'fromage', 'miel', 'biere', 'vin', 'poisson_fume']);
+export const SE_GARDENT: ReadonlySet<IdRessource> = new Set<IdRessource>(['ble', 'riz', 'farine', 'fromage', 'miel', 'biere', 'vin', 'vin_bouteille', 'poisson_fume']);
 /** Le frais, et ce qui sera bientôt mangé, semé ou brûlé : rien. La viande ou le poisson au sel comptent comme des vivres qui se gardent (`SALE`). */
 export const SANS_VALEUR: ReadonlySet<IdRessource> = new Set<IdRessource>(['pain', 'lait', 'legumes', 'legumes_serre', 'fruits', 'viande', 'poisson', 'paille', 'fourrage', 'graines_plants', 'oeufs', 'raisin']);

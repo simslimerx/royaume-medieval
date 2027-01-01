@@ -153,6 +153,8 @@ const NOURRITURE = {
   fromage: { nom: 'Fromage', unite: 'meule', compte: ['meule de fromage', 'meules de fromage'], niveau: 2 },
   biere: { nom: 'Bière', unite: 'tonnelet', compte: ['tonnelet de bière', 'tonnelets de bière'], niveau: 3 },
   vin: { nom: 'Vin', unite: 'tonnelet', compte: ['tonnelet de vin', 'tonnelets de vin'], niveau: 4 },
+  // Chapitre 6 : le vin que l'on garde (`vin_bouteille`, `vin.ts`). Un tonnelet en remplit quatre.
+  vin_bouteille: { nom: 'Vin en bouteilles', unite: 'bouteille', compte: ['bouteille de vin', 'bouteilles de vin'], niveau: 4 },
   viande: { nom: 'Viande', unite: 'quartier', compte: ['quartier de viande', 'quartiers de viande'], niveau: 2 },
   poisson_fume: { nom: 'Poisson fumé', unite: 'panier', compte: ['panier de poisson fumé', 'paniers de poisson fumé'], niveau: 3 },
   legumes_serre: { nom: 'Légumes de serre', unite: 'panier', compte: ['panier de légumes de serre', 'paniers de légumes de serre'], niveau: 5 },
@@ -196,6 +198,11 @@ const BIENS = {
   bijoux_bracelet_emeraude: { nom: 'Bracelets à l’émeraude', unite: 'bracelet', compte: ['bracelet à l’émeraude', 'bracelets à l’émeraude'], niveau: 7 },
   bijoux_diamant: { nom: 'Diadèmes au diamant', unite: 'diadème', compte: ['diadème au diamant', 'diadèmes au diamant'], niveau: 8 },
   bijoux_couronne: { nom: 'Couronnes à l’émeraude', unite: 'couronne', compte: ['couronne à l’émeraude', 'couronnes à l’émeraude'], niveau: 8 },
+  // Les montures : l'orfèvre les fait d'abord, puis y sertit la pierre (`MONTURES`, `recettes.ts`). Ce ne sont pas des bijoux : on ne les porte ni ne les offre.
+  monture_cercle_argent: { nom: 'Cercles d’argent', unite: 'cercle', compte: ['cercle d’argent', 'cercles d’argent'], niveau: 6 },
+  monture_anneau: { nom: 'Montures d’anneau', unite: 'monture', compte: ['monture d’anneau', 'montures d’anneau'], niveau: 7 },
+  monture_chaine: { nom: 'Chaînes d’or', unite: 'chaîne', compte: ['chaîne d’or', 'chaînes d’or'], niveau: 7 },
+  monture_cercle_or: { nom: 'Cercles d’or', unite: 'cercle', compte: ['cercle d’or', 'cercles d’or'], niveau: 7 },
   suif: { nom: 'Suif', unite: 'pain', compte: ['pain de suif', 'pains de suif'], niveau: 2 },
   cire: { nom: 'Cire', unite: 'pain', compte: ['pain de cire', 'pains de cire'], niveau: 2 },
 } satisfies Record<string, Fabriquee>;

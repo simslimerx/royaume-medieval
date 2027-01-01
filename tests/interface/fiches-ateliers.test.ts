@@ -21,7 +21,8 @@ const logis = { x: f.o.x + f.l + 7, y: f.o.y + 1 };
 /** Dehors, loin des toits ; un puits d'un côté, un canal de l'autre. */
 const la = { x: f.o.x + f.l + 9, y: f.o.y + 24 };
 const TYPES = Object.keys(ATELIERS) as IdAtelier[];
-const recettes = (type: IdAtelier) => IDS_RECETTES_FOUR.filter((id) => RECETTES_FOUR[id].atelier === type);
+/** Ce que l'atelier propose : pas les façons d'avant, gardées pour finir ce qui est commencé (`ancienne`, tenues par `montures.test.ts`). */
+const recettes = (type: IdAtelier) => IDS_RECETTES_FOUR.filter((id) => RECETTES_FOUR[id].atelier === type && !(RECETTES_FOUR[id] as RecetteFour).ancienne);
 
 /** Plus un arbre autour : il prendrait le vent du moulin, ou la place. */
 function sansArbres(e: EtatJeu, p: { x: number; y: number }): EtatJeu {

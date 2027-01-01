@@ -17,7 +17,7 @@ import { TRAVAUX } from './donnees/travaux';
 import { tasDesBetes } from './elevage';
 import { type LieuDeRangement, enRouteVers, enStock, entrepotDe, entrepotsRegles, gardeEnTout, libreDans, lieuDuStockId, lieuxDeRangement, placeOuverte, quantitesManquantes } from './entrepots';
 import { atelierFerme } from './atteindre';
-import { type Pose, ateliersPoses, attendue, malPlace, ouTrouver, pasEncore, recetteDe, resteAMettre } from './fours';
+import { type Pose, ateliersPoses, attendue, brutesPromises, fourneeIci, malPlace, memeCote, ouTrouver, pasEncore, recetteDe, resteAMettre } from './fours';
 import type { Fournee } from './fours-etat';
 import { type Monde, cachetDe, changer, entrees, froideur, memoire, nouvelId, quantite, version, vue } from './monde';
 import { nomDuRangement } from './rangement';
@@ -59,7 +59,8 @@ function voies(): ReadonlyMap<IdRessource, readonly Voie[]> {
   for (const id of IDS_RECETTES_FOUR) {
     const r: RecetteFour = RECETTES_FOUR[id];
     // La cire ne part en bougies que si le joueur le dit. Une tapisserie sort en meuble, jamais dans un entrepôt : on en tisserait sans fin.
-    if (!r.surOrdre && !r.meuble) ajouter({ sorte: 'four', id, produit: r.produit.ressource, matieres: entrees(r.materiaux), chaleur: r.chaleur, genre: ATELIERS[r.atelier].mots ? 'ouvrager' : 'fondre', recette: r });
+    // Une façon d'avant (`ancienne`) ne sert qu'à finir ce qui est commencé.
+    if (!r.surOrdre && !r.meuble && !r.ancienne) ajouter({ sorte: 'four', id, produit: r.produit.ressource, matieres: entrees(r.materiaux), chaleur: r.chaleur, genre: ATELIERS[r.atelier].mots ? 'ouvrager' : 'fondre', recette: r });
   }
   for (const p of IDS_PIERRES) ajouter({ sorte: 'tri', id: p, produit: p, matieres: [[PIERRES[p].brute, PIERRES[p].nombre]], chaleur: 0, genre: 'trier' });
   ajouter({ sorte: 'fumoir', id: 'fumoir', produit: 'poisson_fume', matieres: [['poisson', 1], ['bois', FOURNEES['fumoir']!.bois / FOURNEES['fumoir']!.parFournee]], chaleur: 0, genre: 'conserver' });
@@ -103,7 +104,7 @@ function mains(m: Monde, v: Voie): Personne[] {
   return l.sort((a, b) => don(b) - don(a));
 }
 /** Le moment où la main compte, dans une fournée lancée ainsi : à qui elle revient. */
-export const mainDeLaFournee = (m: Monde, f: Fournee): string | undefined => { const v = [...voies().values()].flat().find((x) => x.id === f.recette); return v && mains(m, v)[0]?.id; };
+export const mainDeLaFournee = (m: Monde, f: Fournee): string | undefined => { const r = recetteDe(f.recette); const v = [...voies().values()].flat().find((x) => x.id === f.recette || (r?.ancienne && x.recette?.atelier === r.atelier)); return v && mains(m, v)[0]?.id; };
 
 /** Cela se fabrique, et personne ne s'en charge : ni dans une liste, ni en produisant tout seul. */
 export const nulNeSEnCharge = (m: Monde, r: IdRessource): boolean => { const l = voies().get(r); return !!l?.length && l.every((v) => !m.sim.personnes.some((p) => produit(m, p, v.genre))); };
@@ -141,7 +142,7 @@ const SANS: Plan = { lancer: [], scier: false, tailler: false, fumer: false, tri
 interface Brouillon { dispo: Map<IdRessource, number>; libre: Map<IdRessource, number>; cours: Map<IdRessource, number>; retenu: Map<IdRessource, number>; lancer: { objetId: string; recette: string }[]; scier: boolean; tailler: boolean; fumer: boolean; trier: Set<IdPierre> }
 const copier = (b: Brouillon): Brouillon => ({ ...b, dispo: new Map(b.dispo), libre: new Map(b.libre), cours: new Map(b.cours), retenu: new Map(b.retenu), lancer: [...b.lancer], trier: new Set(b.trier) });
 /** Ce qui se mange passe avant le reste ; la bière après tout. */
-const rangDe = (r: IdRessource): number => (r === 'biere' || r === 'vin' ? 3 : r === 'farine' ? 1 : estNourriture(r) ? 0 : 2);
+const rangDe = (r: IdRessource): number => (r === 'biere' || r === 'vin' || r === 'vin_bouteille' ? 3 : r === 'farine' ? 1 : estNourriture(r) ? 0 : 2);
 
 const cibles = (m: Monde) => quantitesManquantes(m).filter((t) => seFabrique(t.r));
 const [planVu, planLu] = [memoire<Plan>(), memoire<Plan>()];
@@ -174,7 +175,7 @@ export const triVoulu = (m: Monde, p: IdPierre): boolean => planPour(m, p).trier
 export const fumageVoulu = (m: Monde): boolean => planPour(m, 'poisson_fume').fumer;
 
 /** « Le blé qui reste est gardé. » : le joueur a réglé qu'on en garde. */
-const FEMININES: ReadonlySet<IdRessource> = new Set(['argile', 'ardoise', 'emeraude', 'emeraude_brute', 'peaux', 'plumes', 'graines_plants', 'fourrures', 'bouteilles']);
+const FEMININES: ReadonlySet<IdRessource> = new Set(['argile', 'ardoise', 'emeraude', 'emeraude_brute', 'peaux', 'plumes', 'graines_plants', 'fourrures', 'bouteilles', 'monture_anneau', 'monture_chaine']);
 const resteGarde = (x: IdRessource): string => {
   const a = AVEC_ARTICLE[x];
   const [e, n] = [a.startsWith('la ') || FEMININES.has(x) ? 'e' : '', a.startsWith('les ')];
@@ -218,7 +219,9 @@ export const assezDeBois = (m: Monde): boolean => assezVu([cachetDe(m)], () => (
 function calculer(m: Monde): Plan {
   const fournees = m.sim.fours?.fournees ?? [];
   const poses = m.sim.fours ? ateliersPoses(m) : [];
-  const brut = dispoDe(m);
+  // Les pierres brutes d'un ouvrage commandé à l'établi sont à lui : une quantité à garder ne les prend pas.
+  const [dispoBrut, brutes] = [dispoDe(m), new Set<IdRessource>(IDS_PIERRES.map((p) => PIERRES[p].brute))];
+  const brut = (x: IdRessource): number => dispoBrut(x) - (brutes.has(x) ? brutesPromises(m, x) : 0);
   const b0: Brouillon = { dispo: new Map(), libre: new Map(), cours: new Map(), retenu: new Map(), lancer: [], scier: false, tailler: false, fumer: false, trier: new Set() };
   // Ce qui sortira de ce qui est déjà commencé.
   for (const f of fournees) {
@@ -336,7 +339,7 @@ function calculer(m: Monde): Plan {
       else if (v.sorte === 'fumoir') b.fumer = true;
       else if (v.sorte === 'tri') b.trier.add(v.id as IdPierre);
       else {
-        const libres = atelier.libres.filter((id) => !b.lancer.some((x) => x.objetId === id));
+        const libres = atelier.libres.filter((id) => !b.lancer.some((x) => x.objetId === id && memeCote(x.recette, v.id)));
         for (const objetId of libres.slice(0, prets)) b.lancer.push({ objetId, recette: v.id });
         if (!libres.length && !fournees.some((f) => f.recette === v.id)) return { b, note: 8, e: avec({ etat: 'cours', phrase: `${majuscule(ATELIERS[v.recette!.atelier].ton)} sert déjà : ce sera juste après.` }) };
       }
@@ -412,7 +415,7 @@ function atelierPour(m: Monde, v: Voie, poses: readonly Pose[]): { tous: string[
   if (!bons.length) return { note: 2, raison: malPlace(m, suivis[0]!)! };
   const ouverts = bons.filter((e) => !atelierFerme(m, e));
   if (!ouverts.length) return { note: 2, raison: atelierFerme(m, bons[0]!)! };
-  return { tous: ouverts.map((e) => e.id), libres: ouverts.filter((e) => !m.sim.fours!.fournees.some((f) => f.objetId === e.id)).map((e) => e.id) };
+  return { tous: ouverts.map((e) => e.id), libres: ouverts.filter((e) => !fourneeIci(m, e.id, v.id)).map((e) => e.id) };
 }
 function sansPersonne(m: Monde, v: Voie): string {
   const metiers = metiersDe(v);

@@ -66,6 +66,23 @@ describe('rien ne se crée ni ne disparaît : les productions du chapitre 6', ()
     expect(bilan(e, 'brule', 'charbon') + bilan(e, 'brule', 'charbon_bois')).toBeGreaterThan(0);
   });
 
+  it.each([1, 2, 3, 4])('presser et mettre en bouteilles à la fois : raisin, vin, bouteilles vides et pleines, lancés, commandés, gardés, abandonnés, démontés (graine %i)', (graine) => {
+    const a = creerAlea(1500 + graine);
+    let e = lieu(a.entier(20, 200), ['pressoir', 'pressoir', 'aire_depot'], ['vigneron', 'transporteur']);
+    for (const [i, type] of (['tonneau', 'casier_vin'] as const).entries()) e = ok(M.poserMeuble(e, { type, point: p(5 + 2.5 * i, 7.5), angle: 0 })).etat;
+    e = epandre(epandre(epandre(batiTout(e), 'raisin', a.entier(20, 50), p(16, 16), 20), 'bouteilles', a.entier(8, 30), p(16, 25), 10), 'vin', a.entier(2, 6), p(16, 29), 2);
+    const casier = S.lireEntrepots(e).find((l) => l.cle !== undefined && S.lireEntrepot(e, l.cle)?.autres.some((x) => x.ressource === 'vin_bouteille'));
+    if (casier && a.chance(0.5)) e = tenter(e, S.reglerEntrepot(e, casier.cle, 'vin_bouteille', a.entier(2, 12)));
+    e = jouer(e, a, 'vin en bouteilles', graine, 16, (x, h) => {
+      const f = S.lireFours(x)!.fours;
+      return f.length && h.chance(0.3) ? tenter(x, S.commanderOuvrage(x, { objetId: h.choix(f).objetId, recette: h.choix(['vin', 'vin_bouteille', 'vin_bouteille']), combien: h.entier(1, 3) })) : gestes(x, h, ['vin', 'vin_bouteille']);
+    });
+    expect(bilan(e, 'fabrique', 'vin_bouteille')).toBeGreaterThan(0);
+    // Un tonnelet et quatre vides à chaque fois.
+    expect(bilan(e, 'utilise', 'bouteilles')).toBeCloseTo(4 * bilan(e, 'utilise', 'vin'), 6);
+    expect(bilan(e, 'fabrique', 'vin_bouteille')).toBeLessThanOrEqual(bilan(e, 'utilise', 'bouteilles'));
+  });
+
   it.each([1, 2, 3, 4])('les serres : semer, chauffer ou non, récolter, renoncer, en toute saison (graine %i)', (graine) => {
     const a = creerAlea(1200 + graine);
     // Du plein été au plein hiver.

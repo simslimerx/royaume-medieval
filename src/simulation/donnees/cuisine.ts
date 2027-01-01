@@ -42,7 +42,7 @@ export const FEUX: Readonly<Record<string, readonly SorteFeu[]>> = {
 export type Ingredient = IdRessource | Exclude<IdCulture, 'ble' | 'legumes'> | 'legume' | 'grain' | 'froment';
 export const NOMS_INGREDIENTS: Readonly<Partial<Record<Ingredient, string>>> = {
   legume: 'des légumes', grain: 'du grain', froment: 'du blé', raves: 'des raves', choux: 'des choux', pois: 'des pois', oignons: 'des oignons', herbes: 'des herbes', seigle: 'du seigle', orge: 'de l’orge', avoine: 'de l’avoine', riz: 'du riz',
-  viande: 'de la viande', poisson: 'du poisson', poisson_fume: 'du poisson fumé', fromage: 'du fromage', pain: 'du pain', fruits: 'des fruits', miel: 'du miel', vin: 'du vin', biere: 'de la bière', farine: 'de la farine', lait: 'du lait', oeufs: 'des œufs',
+  viande: 'de la viande', poisson: 'du poisson', poisson_fume: 'du poisson fumé', fromage: 'du fromage', pain: 'du pain', fruits: 'des fruits', miel: 'du miel', vin: 'du vin', vin_bouteille: 'du vin en bouteilles', biere: 'de la bière', farine: 'de la farine', lait: 'du lait', oeufs: 'des œufs',
 };
 export interface LigneRecette {
   /** Au choix, le premier qu'on a en assez grande quantité. */

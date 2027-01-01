@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { IdMetier } from '../../src/donnees/metiers';
-import { BIJOUX, CHEFS_D_OEUVRE, type IdBijou, IDS_BIJOUX } from '../../src/donnees/recettes';
+import { BIJOUX, CHEFS_D_OEUVRE, type IdBijou, IDS_BIJOUX, IDS_MONTURES, MONTURES } from '../../src/donnees/recettes';
 import type { IdRessource } from '../../src/donnees/ressources';
 import { coutRessource } from '../../src/economie';
 import { ALIX, unFoyer, uneVieilleFamille } from '../../src/jeu/banc/domaine';
@@ -41,13 +41,22 @@ const auCoffre = (e: EtatJeu, contenu: S.Contenu): EtatJeu => avecSim(e, { stock
 const jai = (e: EtatJeu, r: IdRessource, q: number): EtatJeu => { const p = e.simulation!.personnes[0]!; return donner(e, r, q, { x: Math.round(p.x) + 2, y: Math.round(p.y) + 1 }); };
 const enTout = (e: EtatJeu, r: IdRessource): number => [...e.simulation!.stocks.map((s) => s.contenu), ...e.simulation!.personnes.map((p) => p.porte)].reduce((n, x) => n + (x[r] ?? 0), 0);
 const relu = (e: EtatJeu): EtatJeu => { const r = M.deserialiser(M.serialiser(e)); if (!r.ok) throw new Error(r.raison); expect(r.reparations).toEqual([]); return r.etat; };
-const RECETTES = Object.fromEntries(IDS_RECETTES_FOUR.flatMap((id) => (IDS_BIJOUX.includes(RECETTES_FOUR[id].produit.ressource as IdBijou) ? [[RECETTES_FOUR[id].produit.ressource, id]] : []))) as Record<IdBijou, S.IdRecetteFour>;
+const RECETTES = Object.fromEntries(IDS_RECETTES_FOUR.flatMap((id) => (!('ancienne' in RECETTES_FOUR[id] && RECETTES_FOUR[id].ancienne) && IDS_BIJOUX.includes(RECETTES_FOUR[id].produit.ressource as IdBijou) ? [[RECETTES_FOUR[id].produit.ressource, id]] : []))) as Record<IdBijou, S.IdRecetteFour>;
 
 describe('faire un bijou', () => {
   it('l’atelier suit la recette qui fixe le prix, à dix heures par jour ; ni mithril ni runite', () => {
     for (const r of IDS_BIJOUX) {
       const [four, prix] = [RECETTES_FOUR[RECETTES[r]], BIJOUX[r]];
-      expect([four.materiaux, four.produit, four.ouvrage]).toEqual([prix.materiaux, { ressource: r, quantite: prix.produit }, prix.jours * 10]);
+      // Ses montures comprises : le métal et les heures de chacune, puis l'assemblage.
+      const total: Record<string, number> = {};
+      let heures: number = four.ouvrage;
+      for (const [x, n] of Object.entries(four.materiaux) as [string, number][]) {
+        const m = Object.hasOwn(MONTURES, x) ? MONTURES[x as keyof typeof MONTURES] : undefined;
+        for (const [y, q] of m ? Object.entries(m.materiaux) : [[x, 1] as const]) total[y] = (total[y] ?? 0) + q * n;
+        if (m) heures += RECETTES_FOUR[x as keyof typeof MONTURES].ouvrage * n;
+      }
+      expect([total, four.produit, heures]).toEqual([prix.materiaux, { ressource: r, quantite: prix.produit }, prix.jours * 10]);
+      expect(four.ouvrage).toBeGreaterThan(0);
       expect(Object.keys(four.materiaux).some((x) => /mithril|runite/.test(x))).toBe(false);
     }
   });
@@ -170,9 +179,12 @@ describe('les niveaux', () => {
     expect(S.niveauObjet('meuble/etabli_orfevre')).toBe(10);
     expect(offres(au(8))).toEqual(['Anneau de cuivre']);
     expect(offres(au(16))).toEqual(['Anneau de cuivre', 'Bracelet de cuivre', 'Anneau d’argent', 'Bracelet d’argent', 'Collier d’argent']);
-    expect(offres(au(28))).toHaveLength(14);
+    // Quatorze bijoux, quatre montures, trois pierres : chaque pièce avec le premier bijou qui s'en sert.
+    expect(offres(au(28))).toHaveLength(21);
+    const montures = (n: number): string[] => offres(au(n)).filter((x) => IDS_MONTURES.some((r) => MONTURES[r].nom === x));
+    expect([18, 19, 20, 21, 22, 23, 24].map(montures)).toEqual([[], ['Cercle d’argent'], ['Cercle d’argent', 'Monture d’anneau'], ['Cercle d’argent', 'Monture d’anneau'], ['Cercle d’argent', 'Monture d’anneau', 'Chaîne d’or'], ['Cercle d’argent', 'Monture d’anneau', 'Chaîne d’or'], ['Cercle d’argent', 'Monture d’anneau', 'Chaîne d’or', 'Cercle d’or']]);
     const e = au(16);
-    expect(refus(S.lancerFournee(e, { objetId: objet(e, 'etabli_orfevre'), recette: 'bijou_diamant' }))).toBe('Cet ouvrage attend le niveau 27.');
+    expect(refus(S.lancerFournee(e, { objetId: objet(e, 'etabli_orfevre'), recette: 'bijou_diamant_monte' }))).toBe('Cet ouvrage attend le niveau 27.');
   });
 });
 
