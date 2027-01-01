@@ -149,6 +149,7 @@ export const actionsRoche = sure('actionsRoche', S.actionsRoche, []);
 export const lireRichesse = sure('lireRichesse', S.lireRichesse, null);
 export const lireEtages = sure('lireEtages', S.lireEtages, null);
 export const lireFours = sure('lireFours', S.lireFours, null);
+export const direUneCuvee = sure('direUneCuvee', S.direUneCuvee, null);
 export const lireDabord = sure('lireDabord', S.lireDabord, null);
 export const commanderAvecDabord = sure('commanderAvecDabord', S.commanderAvecDabord, REFUS);
 export const [finirAvecCelleCi, commanderOuvrage, avancerOuvrage, oublierOuvrage] = [sure('finirAvecCelleCi', S.finirAvecCelleCi, REFUS), sure('commanderOuvrage', S.commanderOuvrage, REFUS), sure('avancerOuvrage', S.avancerOuvrage, REFUS), sure('oublierOuvrage', S.oublierOuvrage, REFUS)];

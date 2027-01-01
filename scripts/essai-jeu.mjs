@@ -10741,7 +10741,7 @@ async function preparerVin() {
   M.brancherCarte(c.generateur, c.climatPour);
   const texte = (nom, e) => JSON.stringify({ nom, partie: M.serialiser(e) });
   const { e, ...lieux } = V.deQuoiEmbouteiller();
-  const r = { fetes: texte('Deux fêtes', V.deuxFetes(6)), sans: texte('Sans bouteilles', V.deuxFetes(0)), pressoir: texte('Le pressoir', e), lieux };
+  const r = { fetes: texte('Deux fêtes', V.deuxFetes(6)), sans: texte('Sans bouteilles', V.deuxFetes(0)), pressoir: texte('Le pressoir', e), presser: texte('De quoi presser', V.deQuoiPresser()), lieux };
   await v.close();
   return (caves = r);
 }
@@ -10838,6 +10838,22 @@ async function vinAuChoix(vue) {
     await o.attendre(300);
     await photo(o, 'casier');
     { const dit = net(await o.page.locator('body').innerText()); verifier(/Casier à vin/.test(dit) && /12 bouteilles de vin/.test(dit) && /En bouteilles, il se bonifie deux fois plus vite : déjà 80 % de valeur en plus/.test(dit), `la fiche du casier (${dit.slice(0, 600)})`); }
+    await o.contexte.close();
+    // « Les deux », jusqu'à ce que donne une cuvée ; au-delà, on dit combien.
+    o = await ouvrir(d.presser);
+    await o.t.bouton('Agir', '.outils');
+    await o.autour(d.lieux.pressoir, 5);
+    await o.attendre(700);
+    await ouvrirAtelier(o, d.lieux.pressoir);
+    const toucher = async (cle) => { const b = o.page.locator(`.atelier [data-cle="${cle}"]`); await b.evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await o.attendre(400); await (o.ordi ? b.click() : b.tap()); await o.attendre(300); };
+    const fenetre = async () => net(await o.page.locator('.atelier').innerText());
+    await toucher('chose/vin_bouteille');
+    for (let k = 1; k < 6; k++) await toucher('combien/+');
+    verifier(/Commander les deux/.test(await fenetre()), `six fois : une cuvée suffit (${await fenetre()})`);
+    await toucher('combien/+');
+    verifier(/Une seule cuvée à la fois : avec ce que tu as, demande-le 6 fois au plus/.test(await fenetre()) && !/Commander les deux/.test(await fenetre()), `sept fois : on dit combien (${await fenetre()})`);
+    await o.page.locator('.atelier .manque-r', { hasText: 'cuvée' }).evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await photo(o, 'une-cuvee');
     await o.contexte.close();
   }
   console.log(`Le vin : en bouteilles à côté de la cuve, au casier, et choisi pour une fête et des noces (${vue}).`);

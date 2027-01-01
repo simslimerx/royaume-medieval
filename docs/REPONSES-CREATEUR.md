@@ -756,6 +756,7 @@ Choix faits en construisant, à changer s'il le souhaite :
 
 - Sans vigneron, un tonnelet donne trois bouteilles au lieu de quatre, comme au pressoir.
 - On met en bouteilles à côté de la cuve : le raisin qui attend et le vin qui se fait ne gênent pas.
+- « Les deux » (presser, puis mettre en bouteilles) ne promet qu'une cuvée : huit fois au plus avec un vigneron, six sans lui. Au-delà, la fenêtre le dit.
 - C'est le plus vieux vin du tonneau qui va en bouteilles, et il garde son âge. Par terre, une bouteille ne perd rien et ne vieillit pas ; elle se bonifie dans un casier à vin, un cellier ou une cave voûtée.
 - « Toujours en garder » protège les bouteilles des repas. S'il en manque, quelqu'un du métier en remplit d'autres : c'est aussi un ordre.
 - Un tonneau est « vide » quand aucun rangement n'a plus un verre entier : un fond de tonneau ne garde pas les bouteilles fermées. Un tonneau encore plein, mais loin de la table, les garde fermées.

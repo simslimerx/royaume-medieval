@@ -8,7 +8,7 @@ import { creerChampNom } from '../champNom';
 import { estConserve, renonce } from '../conserves';
 import { bouton, h } from '../dom';
 import { icone } from '../icones';
-import { allerA, chercherMetier, gens, lieuDe, nomDonne, pancarteDuLieu, reglerAtelier, retirerAvis } from '../lectures';
+import { allerA, chercherMetier, direUneCuvee, gens, lieuDe, nomDonne, pancarteDuLieu, reglerAtelier, retirerAvis } from '../lectures';
 import { insecables, nouer } from '../mode';
 import { imageRessource, portrait } from '../royaume/images';
 import { entreeDehors, entreeMeuble } from '../meubler/rubriques';
@@ -210,6 +210,7 @@ export function tiroirAtelier(s: Session, peintre: Peintre, { ranger, babillard 
     return h('div', 'detail-atelier', cases(c), d ? h('p', 'sous-atelier', h('b', '', nouer(d.phrase)), h('br', ''), nouer(`${d.nom}, ${d.temps}`)) : manque ? phrase(dOuVient(etat(), manque.ressource)) : null, c.dit ? phrase(c.dit) : null, qui(c),
       h('div', 'acte-atelier', compteur('combien', `Combien, ${c.nom}`, String(combien), combien > 1 ? changer(combien - 1) : null, combien < max ? changer(combien + 1) : null), b), ...question,
       limite && combien >= max ? phrase(`${max} au plus d’un coup : l’établi fait neuf ${RESSOURCES[limite].compte[1]} à la fois.`) : null,
+      !d && !c.empeche && !assezPour(c, combien) ? ((x) => x && phrase(x, 'manque-r'))(direUneCuvee(etat(), { recette: c.recette, combien, ...((pour) => pour !== undefined && { pour })(pourQui(c)) })) : null,
       !d && !c.empeche && !assezPour(c, combien) ? phrase('Commandé, il attendra ce qui manque. Le reste passe avant.') : null, ...garde(c));
   }
   function ligne(c: ChoseVue): HTMLElement[] {

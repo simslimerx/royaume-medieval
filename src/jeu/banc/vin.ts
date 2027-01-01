@@ -21,6 +21,13 @@ export function deuxFetes(bouteilles: number): EtatJeu {
   const s = e.simulation!;
   return avecSim(e, { richesse: { ...s.richesse!, fetes: [s.richesse!.niveau], annonce: { niveau: s.richesse!.niveau, pas: s.pas } } });
 }
+/** Le même pays sans un tonnelet, avec du raisin et des bouteilles vides : « Les deux » presse, puis met en bouteilles. */
+export function deQuoiPresser(): EtatJeu {
+  const { e, pressoir } = deQuoiEmbouteiller();
+  const s = e.simulation!;
+  const vide = avecSim(e, { vin: { ...s.vin!, millesimes: [] }, fours: { ...s.fours!, fournees: [] }, stocks: s.stocks.map((x) => { const { vin: _vin, ...contenu } = x.contenu; return { ...x, contenu }; }) });
+  return donner(donner(vide, 'raisin', 16, { x: pressoir.x, y: pressoir.y + 3.5 }), 'bouteilles', 20, { x: pressoir.x + 1.5, y: pressoir.y + 3.5 });
+}
 /** Le pressoir, où du raisin attend déjà, des bouteilles vides, et un casier où le vin vieillit. */
 export function deQuoiEmbouteiller(): { e: EtatJeu; pressoir: P; casier: P; logis: P } {
   const p = productions();

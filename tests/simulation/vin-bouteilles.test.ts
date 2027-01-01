@@ -14,6 +14,7 @@ import type { Personne } from '../../src/simulation/contrat';
 import { FETE } from '../../src/simulation/donnees/richesse';
 import { RECETTES_FOUR } from '../../src/simulation/donnees/fours';
 import { VIN } from '../../src/simulation/donnees/vin';
+import { tenirFours } from '../../src/simulation/fours';
 import { type Monde, fermer, ouvrir } from '../../src/simulation/monde';
 import { attraitDuRangement } from '../../src/simulation/rangement';
 import { lireSimulation } from '../../src/simulation/sauvegarde';
@@ -111,10 +112,11 @@ describe('au pressoir', () => {
     const x = jusqua(e, (y) => fait(y, 'vin_bouteille') === 4, 24 * 16);
     expect([fait(x, 'vin'), x.simulation!.bilan.utilise.bouteilles, x.simulation!.fours!.file]).toEqual([8, 4, undefined]);
   });
-  it('« Les deux » pour neuf tours : les bouteilles commencent dès la première cuvée, même si le raisin de la seconde s’est gâté', () => {
+  it('une file d’avant, neuf tours et deux cuvées : les bouteilles commencent dès la première cuvée, même si le raisin de la seconde s’est gâté', () => {
     const { e: e0, c, pressoir } = cave(0);
     let e = engager(donner(donner(e0, 'bouteilles', 40, c), 'raisin', 32, { x: c.x + 2, y: c.y }), 'vigneron', { x: c.x + 3, y: c.y });
-    e = ok(S.commanderAvecDabord(e, { objetId: pressoir, recette: 'vin_bouteille', combien: 9 })).etat;
+    // On n'en promet plus autant : voici la file telle qu'une partie a pu l'écrire avant.
+    e = avecSim(e, { fours: { ...e.simulation!.fours!, file: [{ id: 'ouvrage-901', objetId: pressoir, recette: 'vin', combien: 2, afin: 'ouvrage-902' }, { id: 'ouvrage-902', objetId: pressoir, recette: 'vin_bouteille', combien: 9 }] } });
     e = jusqua(e, (y) => fait(y, 'vin_bouteille') >= 24, 24 * 20);
     for (let h = 0; h < 24 * 6; h++) e = S.avancer(e, 1);
     verifierComptes(e);
@@ -153,6 +155,44 @@ describe('le rangement', () => {
     const casier = m.sim.stocks.find((x) => x.objetId === e.meubles.find((y) => y.type === 'casier_vin')!.id)!;
     expect(attraitDuRangement(m, casier, 'vin_bouteille')).toBe(0.4);
     expect(attraitDuRangement(m, { ...casier, ...garde, id: 'k:ailleurs' } as typeof casier, 'vin_bouteille')).toBe(3);
+  });
+});
+
+describe('« Les deux » : presser, puis mettre en bouteilles', () => {
+  const plein = (sait: boolean): { e: EtatJeu; pressoir: string } => { const { e, c, pressoir } = cave(0); const x = donner(donner(e, 'raisin', 34, { x: c.x, y: c.y + 4 }), 'bouteilles', 40, c); return { e: sait ? engager(x, 'vigneron', c) : x, pressoir }; };
+  it.each([[true, 8], [false, 6]] as const)('un vigneron : %s ; jamais plus que ce que donne une cuvée, et on le dit', (sait, max) => {
+    const { e, pressoir } = plein(sait);
+    for (let n = 1; n <= max; n++) { expect(S.lireDabord(e, { recette: 'vin_bouteille', combien: n }), String(n)).toMatchObject({ recette: 'vin', fois: 1 }); expect(S.direUneCuvee(e, { recette: 'vin_bouteille', combien: n })).toBeNull(); }
+    for (let n = max + 1; n <= 9; n++) {
+      expect(S.lireDabord(e, { recette: 'vin_bouteille', combien: n }), String(n)).toBeNull();
+      expect(refus(S.commanderAvecDabord(e, { objetId: pressoir, recette: 'vin_bouteille', combien: n }))).toBe(`Une seule cuvée à la fois : avec ce que tu as, demande-le ${max} fois au plus pour presser d’abord.`);
+    }
+  });
+  it('sans assez de raisin ou de bouteilles vides, ce n’est pas la cuvée que l’on accuse', () => {
+    const { e, c } = cave(0);
+    expect(S.direUneCuvee(donner(e, 'bouteilles', 40, c), { recette: 'vin_bouteille', combien: 9 })).toBeNull();
+    expect(S.direUneCuvee(donner(donner(e, 'raisin', 34, c), 'bouteilles', 8, c), { recette: 'vin_bouteille', combien: 9 })).toBeNull();
+  });
+  it('deux porteurs partis pour le même tonnelet : celui qui revient chargé ne fait pas rayer ce qui est mis de côté ; un tonnelet vraiment disparu, si', () => {
+    const { e, pressoir } = cave(5);
+    const cas = (porte: number): number => {
+      const { pas } = e.simulation!;
+      const m = ouvrir(avecSim(e, {
+        fours: { ...e.simulation!.fours!, fournees: [{ id: 'fournee-900', objetId: pressoir, recette: 'vin_bouteille', etape: 'charger', priorite: 2, apporte: { vin: 1 }, fait: 0, commande: 'ouvrage-900', acquis: { vin: 1 }, depuis: pas }], file: [{ id: 'ouvrage-900', objetId: pressoir, recette: 'vin_bouteille', combien: 6, acquis: { vin: 6 }, depuis: pas }] },
+        personnes: e.simulation!.personnes.map((p) => (p.id === S.ID_JOUEUR ? { ...p, porte: porte ? { vin: porte } : {}, activite: { ...p.activite, genre: 'porter' as const, vers: 'fournee-900' } } : p)),
+      }));
+      tenirFours(m);
+      return m.sim.fours!.file!.find((o) => o.id === 'ouvrage-900')!.acquis!.vin!;
+    };
+    expect(cas(1)).toBe(6);
+    expect(cas(0)).toBe(5);
+  });
+  it.each([[true, 8, 32], [false, 6, 18]] as const)('un vigneron : %s ; la promesse est tenue jusqu’au bout, personne ne boit le vin mis de côté (%i tours, %i bouteilles)', (sait, n, attendu) => {
+    const { e: e0, pressoir } = plein(sait);
+    let e = ok(S.commanderAvecDabord(e0, { objetId: pressoir, recette: 'vin_bouteille', combien: n })).etat;
+    e = jusqua(e, (x) => fait(x, 'vin_bouteille') >= attendu, 24 * 16);
+    expect(fait(e, 'vin_bouteille')).toBe(attendu);
+    expect(e.simulation!.fours!.file ?? []).toEqual([]);
   });
 });
 
