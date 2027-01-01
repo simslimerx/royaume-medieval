@@ -176,7 +176,7 @@ export class Familles {
     }
     if (this.question === 'loyer') {
       const f = this.lire();
-      return f?.bail && this.loyer !== null ? { titre: `Demander ${enPieces(this.loyer)} par an ?`, texte: `Si les ${f.nom} refusent, ils s’en vont` } : null;
+      return f?.bail && this.loyer !== null ? { titre: `Demander ${enPieces(this.loyer)} par an ?`, texte: `Si les ${f.nom} refusent, ils partent à la fin de la saison` } : null;
     }
     if (this.question === 'bijou') {
       const b = this.bijoux().find((x) => x.ressource === this.bijou);

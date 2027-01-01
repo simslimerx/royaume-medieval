@@ -122,7 +122,7 @@ export function creerFamilles(o: Outils): Rubrique {
     if (!b || !o.peutAgir) return [];
     const loyer = loyers.get(f.id) ?? b.actuel;
     const hausse = loyer > b.actuel;
-    const { bouton, question } = std.demanderOui({ question: `Demander ${enPieces(loyer)} par an ?`, sous: `Si les ${f.nom} refusent, ils s’en vont`, sansRetour: hausse,
+    const { bouton, question } = std.demanderOui({ question: `Demander ${enPieces(loyer)} par an ?`, sous: `Si les ${f.nom} refusent, ils partent à la fin de la saison`, sansRetour: hausse,
       bouton: { texte: 'Demander', cle: `changer-loyer/${f.id}`, dit: `Demander ${enPieces(loyer)} par an aux ${f.nom}`, clair: true, inactif: loyer === b.actuel, faire: () => { if (o.agir((e) => changerLoyer(e, f.id, loyer))) loyers.delete(f.id); } } });
     return [std.ligne({ titre: 'Changer leur loyer', sous: b.monte ? 'Il a déjà monté cette saison : il ne peut que baisser' : `Aujourd’hui : ${enPieces(b.actuel)} par an. Une seule hausse par saison` }),
       reglage(`loyer/${f.id}`, { nom: 'Loyer par an', valeur: loyer, min: 1, max: Math.max(b.actuel, b.monte ? b.actuel : b.max), regler: (n) => { loyers.set(f.id, n); o.peindre(); } }, chanceDuLoyer(b, loyer)),

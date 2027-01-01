@@ -1,4 +1,4 @@
-import { JOURS_ANNEE } from '../carte/contrat';
+import { JOURS_ANNEE, JOURS_SAISON } from '../carte/contrat';
 import { type IdBijou, estBijou } from '../donnees/recettes';
 import type { IdRessource } from '../donnees/ressources';
 import { coutRessource, nombre } from '../economie';
@@ -351,13 +351,15 @@ export const renvoyerFamille = (recu: EtatJeu, id: string): ResultatTache =>
     marquer(m, { quoi: 'renvoi', nom: f.nom, estime: estime - v.estime, reputation: reputation - v.reputation }, { estime, reputation });
     return { avis: `Les ${f.nom} ont ${Math.ceil((pas - m.sim.pas) / MINUTES_JOUR)} jours pour partir.` };
   });
-/** Ton nouveau loyer ne leur va pas : ils s'en vont. Plus il était hors de leur portée, plus cela revient à les renvoyer, et plus le pays en parle. */
+/** Ton nouveau loyer ne leur va pas : ils s'en iront à la fin de la saison (décision du créateur), à l'ancien loyer d'ici là. Plus il était hors de leur portée, plus cela revient à les renvoyer, et plus le pays en parle. */
 export function partirDuLoyer(m: Monde, f: Famille & { compte: CompteFamille }, tort: number): void {
   const v = villageDe(m.sim.familles);
   const estime = v.estime + (marquerEstime(v.estime, 'renvoi') - v.estime) * tort;
   const reputation = Math.max(0, v.reputation + REPUTATION_EVENEMENTS.renvoi * tort);
   ecrireVillage(m, { estime, reputation });
-  partirDIci(m, f, 'loyer');
+  const reste = (JOURS_SAISON[m.climat.saison] - m.climat.jourDeSaison + 1) * MINUTES_JOUR - Math.round(m.heure * 60);
+  // Ils avaient déjà dit qu'ils partaient : ce jour-là tient, s'il vient avant.
+  changer(m, { ...f, compte: { ...f.compte, part: { pas: Math.min(f.compte.part?.pas ?? Infinity, m.sim.pas + reste), cause: 'loyer' } } });
 }
 /**
  * Le joueur a racheté leur terre : ils y restent, et la louent (décision du créateur). Leur maison, leurs meubles et leur jardin deviennent au joueur ;

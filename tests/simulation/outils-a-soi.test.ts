@@ -67,6 +67,19 @@ describe('chacun son outil', () => {
     expect(pris(fin(commun))).toBeLessThan(20);
     expect(pris(fin(ok(S.effacerTerre(commun, S.lesZones(commun)![0]!.id)).etat))).toBeGreaterThanOrEqual(20);
   });
+  it('un outil rangé hors du commun : personne n’y touche ; dans le commun, on le prend', () => {
+    const d = scier(depart([['hache', 'bois'], ['hache', 'bois']]), COLIN);
+    const commun = S.avancer(ok(S.activerTerres(avecSim(d, { terres: undefined } as Partial<S.Simulation>))).etat, 1 / 30);
+    expect(new Set(commun.simulation!.outils!.liste.map((o) => o.ou)).size).toBe(1);
+    const c = M.poseMonde(commun, commun.meubles.find((x) => x.id === D.caisse)!);
+    const prive = ok(S.peindreTerre(commun, { sorte: 'personnelle', a: S.ID_JOUEUR, cases: [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((x) => ({ x: Math.floor(c.x) + x, y: Math.floor(c.y) + y }))) })).etat;
+    expect(S.sesOutils(prive, COLIN)!.libres.every((o) => o.ferme && !o.prendra)).toBe(true);
+    // Il s'en taille une : trois haches. Commun, il prend celle qui est là : toujours deux.
+    expect(jusqua(prive, 24, (x) => haches(x).includes(COLIN)).simulation!.outils!.liste).toHaveLength(3);
+    expect(jusqua(commun, 24, (x) => haches(x).includes(COLIN)).simulation!.outils!.liste).toHaveLength(2);
+    const lu = M.deserialiser(M.serialiser(commun));
+    expect(lu.ok && lu.etat.simulation!.outils).toEqual(commun.simulation!.outils);
+  });
   it('pas une bûche : il part en ramasser deux', () => {
     const [d0, arbre] = [depart([['pelle', 'bois']], 0), unArbre()];
     const d = ok(S.ordonner(rallier(d0, arbre), COLIN, { genre: 'abattre', sauvageId: arbre.id })).etat;

@@ -21,7 +21,7 @@ import type { CommandeOutil, EtatOutils, OutilReel } from './outils-etat';
 import { abordStock, deposer, poserASol, prendre, horsDesFeux } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { travailDeLOrdre } from './outils-attente';
-import { prendAutour } from './terres';
+import { estPrive, peutSeServir, prendAutour } from './terres';
 import { type Travail, estInaccessible, nombreOutils, oterUnOutil, pres, raisonBlocage, sourceDe, travailDe } from './travaux';
 
 /**
@@ -73,6 +73,32 @@ function rendreLesOutils(m: Monde): void {
   if (commandes.some((c) => c.pour !== undefined && !la(c.pour))) ecrire(m, { commandes: commandes.filter((c) => c.pour === undefined || la(c.pour)) });
   if (permis && Object.keys(permis).some((id) => !la(id))) { const { permis: _p, ...reste } = etat(m); const l = Object.entries(permis).filter(([id]) => la(id)); m.sim.outils = { ...reste, ...(l.length && { permis: Object.fromEntries(l) }) }; }
 }
+/**
+ * Où est chaque outil. Les réserves n'en comptent que le nombre : on suit donc qui part et qui arrive, de minute en minute. La première fois, ce qui
+ * est à ses gens et le moins bon vont au commun ; le meilleur, à ce que le joueur garde pour lui.
+ */
+function situerLesOutils(m: Monde): void {
+  const places = m.sim.stocks.filter((s) => quantite(s.contenu, 'outils') >= 1 - 1e-6);
+  const { liste } = etat(m);
+  const reste = new Map(places.map((s) => [s.id, Math.floor(quantite(s.contenu, 'outils') + 1e-6)]));
+  const sans: OutilReel[] = [];
+  for (const o of liste) { const n = o.ou === undefined ? 0 : reste.get(o.ou) ?? 0; if (n > 0) reste.set(o.ou!, n - 1); else sans.push(o); }
+  const libres = places.filter((s) => reste.get(s.id)! > 0);
+  if (!sans.some((o) => o.ou !== undefined) && !libres.length) return;
+  const ferme = (s: Stock): number => Number(estPrive(m, s));
+  libres.sort((a, b) => ferme(a) - ferme(b));
+  const ou = new Map<string, string>();
+  const rang = (o: OutilReel): number => (o.a !== undefined && o.a !== ID_JOUEUR ? 0 : 100) + valeur(o);
+  for (const o of sans.sort((a, b) => rang(a) - rang(b))) { const s = libres.find((x) => reste.get(x.id)! > 0); if (!s) break; ou.set(o.id, s.id); reste.set(s.id, reste.get(s.id)! - 1); }
+  const perdus = new Set(sans.map((o) => o.id));
+  if (!sans.some((o) => o.ou !== ou.get(o.id))) return;
+  ecrire(m, { liste: liste.map((o) => { if (!perdus.has(o.id)) return o; const { ou: _ou, ...x } = o; const la = ou.get(o.id); return la === undefined ? x : { ...x, ou: la }; }) });
+}
+/** Rangé là où cette personne n'a pas le droit de se servir (décision du créateur : « Non, comme tes autres affaires »). */
+function horsDeSaPortee(m: Monde, p: Personne, o: OutilReel): boolean {
+  const s = m.sim.terres && o.ou !== undefined ? m.sim.stocks.find((x) => x.id === o.ou) : undefined;
+  return !!s && !peutSeServir(m, p, s, 'outils');
+}
 /** Achetés, forgés au four, vendus : le registre suit les réserves. Un outil inconnu est de fer, et c'est celui qui manque le plus ; on vend le moins bon de ce qu'on a en double. */
 export function accorderOutils(m: Monde): void {
   if (!m.sim.outils) return;
@@ -85,6 +111,7 @@ export function accorderOutils(m: Monde): void {
     const parti = [...liste].sort((a, b) => double(a) + valeur(a) - double(b) - valeur(b))[0]!;
     ecrire(m, { liste: liste.filter((o) => o !== parti) });
   }
+  if (m.sim.terres) situerLesOutils(m);
 }
 /** Combien le marchand en prend : il ne veut pas de ceux de bois. */
 export const outilsAVendre = (m: Monde): number => etat(m).liste.filter((o) => deMetal(o) && o.a === undefined).length;
@@ -187,9 +214,11 @@ function aPortee(m: Monde, p: Personne, g: OutilDuGeste): readonly OutilReel[] {
   if (p.statut === 'joueur') return l.filter((o) => o.a === undefined || o.a === p.id);
   const siens = l.filter((o) => o.a === p.id);
   if (siens.length) return siens;
-  const libres = l.filter((o) => o.a === undefined);
+  const sansMaitre = l.filter((o) => o.a === undefined);
+  const libres = sansMaitre.filter((o) => !horsDeSaPortee(m, p, o));
   const jusqua = ORDRE_QUALITES.indexOf(qualitePermise(m, p.id));
-  return (l.some((o) => o.a === ID_JOUEUR) ? libres : libres.slice(1)).filter((o) => ORDRE_QUALITES.indexOf(o.qualite) <= jusqua);
+  // Un outil que le joueur garde chez lui est déjà le sien.
+  return (l.some((o) => o.a === ID_JOUEUR) || libres.length < sansMaitre.length ? libres : libres.slice(1)).filter((o) => ORDRE_QUALITES.indexOf(o.qualite) <= jusqua);
 }
 /** L'outil que cette personne prend pour ce travail. Null : à mains nues, ou elle n'en a pas. */
 export function outilPour(m: Monde, p: Personne, t: Pick<Travail, 'cle' | 'genre'>): OutilReel | null {
@@ -645,7 +674,7 @@ export interface VueSesOutils {
   /** La meilleure qualité qu'il prend de lui-même. */
   jusqua: IdQualite;
   /** À personne : `prendra` dit s'il le prendrait de lui-même, le jour où il en a besoin. */
-  libres: readonly (VueOutil & { prendra: boolean })[];
+  libres: readonly (VueOutil & { prendra: boolean; /** Rangé hors d'une zone commune : il n'y touche pas. */ ferme?: true })[];
 }
 /** « Ses outils », dans sa fiche ; null : éteint, ou ce n'est pas un de ses gens. */
 export function sesOutils(recu: EtatJeu, personneId: string): VueSesOutils | null {
@@ -656,7 +685,7 @@ export function sesOutils(recu: EtatJeu, personneId: string): VueSesOutils | nul
   const range = (l: readonly OutilReel[]): OutilReel[] => [...l].sort((a, b) => IDS_OUTILS.indexOf(a.outil) - IDS_OUTILS.indexOf(b.outil) || valeur(b) - valeur(a));
   return {
     siens: range(liste.filter((o) => o.a === p.id)).map((o) => vue(o)), jusqua: qualitePermise(m, p.id),
-    libres: range(liste.filter((o) => o.a === undefined)).map((o) => ({ ...vue(o), prendra: aPortee(m, p, { outil: o.outil, requis: true }).includes(o) })),
+    libres: range(liste.filter((o) => o.a === undefined)).map((o) => ({ ...vue(o), prendra: aPortee(m, p, { outil: o.outil, requis: true }).includes(o), ...(horsDeSaPortee(m, p, o) && { ferme: true as const }) })),
   };
 }
 /** L'outil qu'elle tient pour le geste en cours ; null : aucun. */

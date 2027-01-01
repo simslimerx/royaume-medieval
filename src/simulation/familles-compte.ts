@@ -202,8 +202,8 @@ function suiteDe(c: CompteFamille, a: Alentours, f: Famille): Pick<CompteFamille
   const reste = preavis(c.colere, a.poids, patienceDe(f));
   const cause: CauseDepart = c.faim > 0 ? 'faim' : c.toit >= TOIT.fuit ? 'toit' : a.poids > 25 ? 'impots' : 'malheur';
   // L'impôt presse plus que le malheur : il fixe le jour. Le malheur, une fois dit, ne s'efface que s'ils vont mieux.
-  // Renvoyée, elle s'en ira au jour dit : rien ne l'avance ni ne l'efface.
-  const part = c.part?.cause === 'renvoi' || (c.part?.cause === 'dette' && c.dette) ? c.part : c.colere >= 1 ? { pas, cause: 'impots' as const } : reste !== null ? { pas: pas + Math.ceil(reste) * MINUTES_JOUR, cause: 'impots' as const }
+  // Renvoyée, ou partie pour un loyer, elle s'en ira au jour dit : rien ne l'avance ni ne l'efface.
+  const part = c.part?.cause === 'renvoi' || c.part?.cause === 'loyer' || (c.part?.cause === 'dette' && c.dette) ? c.part : c.colere >= 1 ? { pas, cause: 'impots' as const } : reste !== null ? { pas: pas + Math.ceil(reste) * MINUTES_JOUR, cause: 'impots' as const }
     : c.part && c.part.cause !== 'impots' && c.triste > 0 ? c.part : c.triste >= BONHEUR.patience ? { pas: pas + BONHEUR.preavis * MINUTES_JOUR, cause } : undefined;
   const d = c.demande;
   const bas = joursDeVivres({ ...f, compte: c }, pas) < AIDE.jours && (c.faim > 0 || c.an.produit < c.an.mange + c.an.besoins + c.an.impots);

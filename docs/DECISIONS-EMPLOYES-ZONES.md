@@ -151,3 +151,12 @@ Ses mots plus haut font foi. Choisi pour construire, PAS décidé mot à mot par
 - « Autre zone » : la famille choisit d'abord, le joueur peut lui proposer une autre de ses zones libres.
 - Le sort tient à la famille et à la sorte (louer, vendre, racheter), plus à la zone : repeindre ou proposer une autre zone ne le rejoue pas. Un rachat refusé ne se rejoue pas non plus au même prix : il faut offrir plus.
 - À LUI FAIRE DIRE (argent, trouvé par le vérificateur) : un loyer impossible chasse une locataire qui a bâti ; sa maison se rachète à moitié prix (621) et se revend (1297 conseillé, dont 185 de terre nue) : 676 pièces de gain, estime 65 puis 59. Le renvoi ordinaire donnait déjà autant, après 12 jours.
+
+## SES CHOIX, DEUXIÈME TOUR (1er janvier) : ils font foi
+
+« J'accepte » : tous les écrans revus (27), sauf **la page Travaux** : « Colle les de 50% encore » (les flèches et le x).
+- Une zone de coupe peinte par-dessus sa zone personnelle : l'employé y coupe aussi ses arbres plantés. « Oui, si tu as peint sa zone là. » (fruitiers et buissons toujours exclus)
+- La liste d'un employé parti REMPLACE celle de qui la reçoit, comme pour copier. Fait.
+- Un outil rangé hors de la zone commune : l'employé ne le prend pas. Fait : `OutilReel.ou` suit chaque outil d'une réserve à l'autre (`situerLesOutils`).
+- Loyer au-dessus de 225 : oui, selon la famille.
+- Un locataire qui refuse une hausse part à la fin de la saison, et non tout de suite. Fait : il reste à l'ancien loyer, et s'en va le premier matin de la saison d'après ; l'estime baisse au moment du refus.

@@ -232,7 +232,7 @@ export function accepterFamille(recu: EtatJeu, id: string, voulu: Proposition = 
 export interface VueLoyer { /** Ce qu'ils paient en ce moment, par an. */ actuel: number; /** À partir de là, ils refusent toujours. */ max: number; moyens: Moyens; /** Le loyer est déjà monté cette saison : il ne peut que baisser. */ monte: boolean; plusTard: boolean }
 /** De quoi changer leur loyer ; null : ils n'en ont pas, ou ne sont pas encore chez eux. */
 export function lireLoyer(etat: EtatJeu, f: Famille, paye: number, saison: number): VueLoyer | null {
-  if (!etat.simulation?.terres || !vitIci(f) || vendue(f)) return null;
+  if (!etat.simulation?.terres || !vitIci(f) || vendue(f) || f.compte.part?.cause === 'loyer') return null;
   const moyens = moyensDe(f);
   return { actuel: Math.round(f.terre!.loyer ?? paye), max: loyerAuPlus(moyens), moyens, monte: f.terre!.monte === saison, plusTard: (etat.simulation.richesse?.rang ?? 1) < LOYER.rang };
 }
@@ -242,10 +242,11 @@ export const saisonDe = (m: Pick<Monde, 'climat'>): number => m.climat.annee * 4
 /** Le loyer qu'ils paient aujourd'hui : convenu, ou celui de la page Impôts. */
 const payeDe = (m: Monde, f: Famille): number => f.terre?.loyer ?? Math.round((produitDe(f) * (tauxVoulus(m.sim.familles).loyer ?? 0)) / 100);
 export const vueLoyer = (m: Monde, f: Famille): VueLoyer | null => lireLoyer({ ...m.etat, simulation: m.sim as never }, f, payeDe(m, f), saisonDe(m));
-/** Un autre loyer, pour une famille qui loue déjà. Plus bas : ils acceptent toujours. Plus haut : la jauge ; s'ils refusent, ils s'en vont. */
+/** Un autre loyer, pour une famille qui loue déjà. Plus bas : ils acceptent toujours. Plus haut : la jauge ; s'ils refusent, ils s'en vont à la fin de la saison. */
 export const changerLoyer = (recu: EtatJeu, id: string, loyer: number): ResultatTache =>
   commander(recu, (m) => {
     const f = trouver(m, id);
+    if (f?.compte?.part?.cause === 'loyer') return { raison: 'Ils s’en vont déjà, à la fin de la saison.' };
     const v = f && vueLoyer(m, f);
     if (!f || !v || !vitIci(f)) return { raison: 'Ils ne te louent rien.' };
     if (!prixPossible(loyer)) return { raison: 'Choisis un loyer.' };
@@ -255,7 +256,7 @@ export const changerLoyer = (recu: EtatJeu, id: string, loyer: number): Resultat
     const chance = chanceDuLoyer(v, loyer);
     if (!acceptent(chance, f.numero, `${f.id}/loyer/${saisonDe(m)}`)) {
       partirDuLoyer(m, f, 1 - chance);
-      return { avis: `Les ${f.nom} trouvent ce loyer trop haut : ils s’en vont.` };
+      return { avis: `Les ${f.nom} trouvent ce loyer trop haut : ils partiront à la fin de la saison.` };
     }
     changer(m, { ...f, terre: { ...f.terre!, loyer, ...(hausse && { monte: saisonDe(m) }) } });
     const zones = zonesDuMonde(m)!;

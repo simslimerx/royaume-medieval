@@ -13,6 +13,8 @@ export interface OutilReel {
   readonly reparations: number;
   /** À qui il est (`outils-a-soi.ts`) : il ne le prête pas. Absent : à qui en a besoin. */
   readonly a?: string;
+  /** La réserve où il est rangé ; absent : on ne le sait pas encore, ou quelqu'un le porte. Suivi de minute en minute (`situerLesOutils`), dans un pays qui a des zones. */
+  readonly ou?: string;
 }
 export interface CommandeOutil {
   readonly id: string;
@@ -63,7 +65,7 @@ export function relireOutils(v: unknown): EtatOutils | undefined {
   const [premier, casse] = [date(p), date(brise)];
   const permis = Object.fromEntries(Object.entries(estObjet(v['permis']) ? v['permis'] : {}).flatMap(([id, q]) => { const x = cle(QUALITES, q); return id && x ? [[id, x] as const] : []; }));
   return {
-    liste: lire(v['liste'], (b, q) => ({ ...q, usure: nombre(b['usure']), reparations: Math.floor(nombre(b['reparations'])), ...(typeof b['a'] === 'string' && b['a'] && { a: b['a'] }) })),
+    liste: lire(v['liste'], (b, q) => ({ ...q, usure: nombre(b['usure']), reparations: Math.floor(nombre(b['reparations'])), ...(typeof b['a'] === 'string' && b['a'] && { a: b['a'] }), ...(typeof b['ou'] === 'string' && b['ou'] && { ou: b['ou'] }) })),
     commandes: lire(v['commandes'], (b, q) => ({ ...q, fait: nombre(b['fait']), ...(typeof b['pour'] === 'string' && b['pour'] && { pour: b['pour'] }) })),
     ...(Object.keys(permis).length && { permis }),
     ...(v['metal'] === true && { metal: true as const }), ...(premier && { premier }), ...(casse && { casse }),

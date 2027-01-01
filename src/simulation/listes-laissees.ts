@@ -3,7 +3,6 @@ import type { Alerte } from './alertes';
 import type { ListeLaissee, Personne } from './contrat';
 import { LISTES_LAISSEES } from './donnees/embauche';
 import { MINUTES_JOUR, type Monde, remplacer } from './monde';
-import { CONSIGNES_MAX } from './donnees/vocations';
 import { type ResultatTache, commander } from './taches';
 
 /** L'EMPLOYÉ PARTI OU ABSENT (décision du créateur) : sa liste reste et se donne à un autre ; malade ou prêté, elle l'attend, et le jeu le dit après une journée. */
@@ -16,7 +15,7 @@ export function laisserSaListe(m: Monde, p: Personne): void {
   m.sim.listesLaissees = [...(m.sim.listesLaissees ?? []).filter((x) => x.id !== p.id), l].slice(-LISTES_LAISSEES);
 }
 const oter = (m: Monde, id: string): void => { const l = m.sim.listesLaissees!.filter((x) => x.id !== id); m.sim.listesLaissees = l.length ? l : undefined; };
-/** La donner à quelqu'un : elle vient à la suite de la sienne. Sans personne : on l'oublie. */
+/** La donner à quelqu'un : elle remplace la sienne (décision du créateur). Sans personne : on l'oublie. */
 export const donnerListeLaissee = (etat: EtatJeu, id: string, personneId?: string): ResultatTache =>
   commander(etat, (m) => {
     const l = m.sim.listesLaissees?.find((x) => x.id === id);
@@ -24,10 +23,8 @@ export const donnerListeLaissee = (etat: EtatJeu, id: string, personneId?: strin
     if (personneId !== undefined) {
       const p = m.sim.personnes.find((x) => x.id === personneId && x.statut === 'solde');
       if (!p) return { raison: 'Cette personne ne travaille pas pour toi.' };
-      const liste = [...(p.consignesEnAttente?.liste ?? p.consignes), ...l.consignes];
-      if (liste.length > CONSIGNES_MAX) return { raison: `Cela fait trop de travaux à retenir pour ${p.nom} : ${CONSIGNES_MAX} au plus.` };
       const { consignesEnAttente: _avant, ...reste } = p;
-      remplacer(m.sim.personnes, { ...reste, consignes: liste });
+      remplacer(m.sim.personnes, { ...reste, consignes: l.consignes });
     }
     oter(m, id);
     return undefined;

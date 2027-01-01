@@ -7,6 +7,7 @@ import { auRang, regler } from '../../src/jeu/banc/village';
 import { avecSim } from '../../src/jeu/banc/ferme';
 import { ouvrir } from '../../src/simulation/monde';
 import { prixLaissee, reprendre } from '../../src/simulation/village';
+import { JOURS_SAISON } from '../../src/carte/contrat';
 import { brancher } from './joueur';
 import { verifierLeVillage } from './comptes';
 import { chanceDeLoyer, chanceDeVente, loyerAuPlus } from '../../src/simulation/acceptation';
@@ -329,12 +330,20 @@ describe('la jauge d’acceptation', () => {
     expect(lu.ok && familles(lu.etat)[0]!.terre).toEqual(famille(baisse).terre);
     expect(bail(S.avancer(baisse, 24 * 15)).monte).toBe(false);
     const trop = ok(S.changerLoyer(louee, id, loyerAuPlus(bail(louee).moyens)));
-    expect(trop.avis).toMatch(/s’en vont/);
-    expect(famille(trop.etat)).toMatchObject({ etape: 'repart' });
+    expect(trop.avis).toMatch(/à la fin de la saison/);
+    // Ils restent, à l'ancien loyer, jusqu'au premier matin de la saison d'après ; rien ne s'y rejoue.
+    expect(famille(trop.etat)).toMatchObject({ etape: 'installee', terre: { loyer: 60 }, compte: { part: { cause: 'loyer' } } });
+    expect(non(S.changerLoyer(trop.etat, id, 40))).toMatch(/s’en vont déjà/);
+    const jours = JOURS_SAISON[M.climatDe(trop.etat).saison] - M.climatDe(trop.etat).jourDeSaison;
+    const veille = S.avancer(trop.etat, jours * 24);
+    expect(M.climatDe(veille).saison).toBe(M.climatDe(trop.etat).saison);
+    expect(famille(veille).terre).toBeDefined();
+    const parti = S.avancer(veille, 24 + 8);
+    expect(M.climatDe(parti).saison).not.toBe(M.climatDe(veille).saison);
+    expect(familles(parti).some((f) => f.id === id && f.etape === 'installee')).toBe(false);
     const v = (e: EtatJeu): S.EtatVillage => e.simulation!.familles!.village!;
     expect(v(trop.etat).estime).toBeLessThan(v(louee).estime);
     expect(v(trop.etat).reputation).toBeLessThan(v(louee).reputation);
-    verifierLeVillage(louee, trop.etat, 'départ', 'loyer');
     expect(S.lireFamilles(installee(ok(S.accepterFamille(riche(peindre(attente, 'vendre', pre(12, 10))), famille(attente).id)).etat))!.familles[0]!.bail).toBeUndefined();
   });
   it('un loyer haut, mais accepté, ne fâche pas une famille aisée', () => {

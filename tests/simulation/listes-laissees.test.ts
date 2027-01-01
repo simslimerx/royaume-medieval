@@ -25,17 +25,13 @@ describe('renvoyé', () => {
     expect(lu.ok && lu.etat.simulation!.listesLaissees).toEqual(e.simulation!.listesLaissees);
     expect(S.alertes(e).filter((a) => a.id === `liste-laissee:${COLIN}`)).toHaveLength(1);
   });
-  it('donnée à un autre, elle vient après la sienne ; oubliée, plus rien', () => {
+  it('donnée à un autre, elle remplace la sienne ; oubliée, plus rien', () => {
     const e = ok(S.donnerListeLaissee(mettre(parti(), AUBIN, { consignes: [{ travaux: ['cuisiner'] }] }), COLIN, AUBIN)).etat;
-    expect(lui(e, AUBIN).consignes).toEqual([{ travaux: ['cuisiner'] }, ...LISTE]);
+    expect(lui(e, AUBIN).consignes).toEqual(LISTE);
     expect(e.simulation!.listesLaissees).toBeUndefined();
     const oubliee = ok(S.donnerListeLaissee(parti(), COLIN)).etat;
     expect([oubliee.simulation!.listesLaissees, lui(oubliee, AUBIN).consignes]).toEqual([undefined, []]);
     expect(refus(S.donnerListeLaissee(oubliee, COLIN, AUBIN))).toMatch(/plus là/);
-  });
-  it('trop de travaux : refusé, et la liste reste', () => {
-    const e = mettre(parti(), AUBIN, { consignes: Array.from({ length: 11 }, () => ({ travaux: ['ranger' as const] })) });
-    expect(refus(S.donnerListeLaissee(e, COLIN, AUBIN))).toMatch(/12 au plus/);
   });
   it('sans liste, rien à laisser', () => expect(ok(S.renvoyer(depart(), COLIN)).etat.simulation!.listesLaissees).toBeUndefined());
 });
