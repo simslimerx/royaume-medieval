@@ -334,6 +334,8 @@ describe('la jauge d’acceptation', () => {
     // Ils restent, à l'ancien loyer, jusqu'au premier matin de la saison d'après ; rien ne s'y rejoue.
     expect(famille(trop.etat)).toMatchObject({ etape: 'installee', terre: { loyer: 60 }, compte: { part: { cause: 'loyer' } } });
     expect(non(S.changerLoyer(trop.etat, id, 40))).toMatch(/s’en vont déjà/);
+    // Renvoyés, un loyer impossible ne les fait pas partir plus tôt.
+    expect(non(S.changerLoyer(ok(S.renvoyerFamille(louee, id)).etat, id, loyerAuPlus(bail(louee).moyens)))).toMatch(/déjà dit de partir/);
     const jours = JOURS_SAISON[M.climatDe(trop.etat).saison] - M.climatDe(trop.etat).jourDeSaison;
     const veille = S.avancer(trop.etat, jours * 24);
     expect(M.climatDe(veille).saison).toBe(M.climatDe(trop.etat).saison);

@@ -18,7 +18,7 @@ import { boisSec } from './roles';
 import { boireATable } from './soif';
 import { vinATable } from './vin';
 import { conteneursDe, prendre, rationsUnite, stockDe } from './stocks';
-import { prendAutour } from './terres';
+import { peutSeServir, prendAutour } from './terres';
 import { type ResultatTache, commander } from './taches';
 import { estInaccessible } from './travaux';
 
@@ -73,7 +73,7 @@ export function boire(m: Monde, p: Personne): number {
   if (p.statut === 'libre') return 0;
   for (const f of meublesActifs(m.etat, 'entrain_boisson', p, maisonDe(m, p))) {
     const s = stockDe(m, `k:${f.id}`);
-    const r = s && (['biere', 'vin'] as const).find((x) => quantite(s.contenu, x) > RIEN && !(x === 'vin' && m.sim.vin));
+    const r = s && (['biere', 'vin'] as const).find((x) => quantite(s.contenu, x) > RIEN && !(x === 'vin' && m.sim.vin) && peutSeServir(m, p, s, x));
     if (!s || !r) continue;
     const q = Math.min(CUISINE.verre, quantite(s.contenu, r));
     prendre(m, s, r, q);

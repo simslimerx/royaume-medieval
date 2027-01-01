@@ -688,7 +688,7 @@ Réponse du créateur : « Oui, le sel est un bonus ». Avant, dans une partie d
 
 - **Prêteur mal remboursé** : la règle des marchandises est GARDÉE telle quelle. Dès le premier défaut, si la bourse et la garantie ne suffisent pas, il prend aussi des marchandises ; pour les nouveaux prêts seulement ; jamais de vivres, d'outils ni de bois ; ce que garde un coffre est à l'abri. La page Prêts et l'Aide le disent avant qu'on emprunte. (Remplace « le prêteur ne prend que la garantie », du 26 décembre.)
 - **« Fabriquer ce qui manque aux entrepôts »** : la case reste décochée d'avance pour le personnage du joueur. Les ouvriers, eux, fabriquent tout seuls.
-- **Le PDF des chapitres**, périmé : lien retiré, fichier supprimé. La page « Où en est le jeu » est la seule source.
+- **Le PDF des chapitres**, périmé : lien retiré, fichier supprimé. La page « Où en est le jeu » est la seule source. *(1er janvier : un autre PDF, la mise à jour expliquée à un nouveau joueur, y est remis à sa demande : « possible de l'inclure dans la ligne ou en est le jeu le pdf ? » Il montre les écrans du jeu : à refaire quand ils changent.)*
 - **Chapitre 4** : validé.
 - **L'âne** : un transporteur ne le prend que si on le lui confie, comme la charrette. Confirmé.
 - **L'âge** : le personnage seul ne vieillit pas au-delà de 35 ans ; son âge repart quand il se marie ou adopte. Confirmé.

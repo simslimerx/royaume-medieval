@@ -247,6 +247,7 @@ export const changerLoyer = (recu: EtatJeu, id: string, loyer: number): Resultat
   commander(recu, (m) => {
     const f = trouver(m, id);
     if (f?.compte?.part?.cause === 'loyer') return { raison: 'Ils s’en vont déjà, à la fin de la saison.' };
+    if (f?.compte?.part?.cause === 'renvoi') return { raison: 'Tu leur as déjà dit de partir.' };
     const v = f && vueLoyer(m, f);
     if (!f || !v || !vitIci(f)) return { raison: 'Ils ne te louent rien.' };
     if (!prixPossible(loyer)) return { raison: 'Choisis un loyer.' };

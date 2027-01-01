@@ -4,6 +4,8 @@ Le projet, chapitre par chapitre. État au 30 décembre 2026.
 
 Version en ligne : **{{version}}**.
 
+**Pour un nouveau joueur :** [la mise à jour en images, à télécharger et à envoyer (PDF, 17 pages)](docs/royaume-medieval-mise-a-jour.pdf)
+
 ## Chapitre 1 · Construire une maison
 
 Versions : pas de numéro. Le numéro de version n’existait pas encore : le premier est v2.020.

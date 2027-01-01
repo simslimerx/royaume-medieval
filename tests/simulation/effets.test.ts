@@ -4,7 +4,7 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { trouverHalte } from '../../src/simulation/commerce';
-import { essayerRecette } from '../../src/simulation/cuisine';
+import { boire, essayerRecette } from '../../src/simulation/cuisine';
 import { effetIci } from '../../src/simulation/effets';
 import { fermer, ouvrir } from '../../src/simulation/monde';
 import { reserveConseillee } from '../../src/simulation/stocks';
@@ -90,6 +90,15 @@ describe('à table', () => {
     expect(plein.moral - sans).toBeCloseTo(0.02, 5);
     expect(plein.e.simulation!.bilan.mange.biere).toBeCloseTo(0.05, 6);
     expect(repas(['pichets_etain']).moral).toBeCloseTo(sans, 6);
+  });
+  it('les pichets du joueur : ses gens n’y boivent pas ; en commun, chacun son verre', () => {
+    const e = ok(S.activerTerres(maison(['pichets_etain'], { dans: { pichets_etain: { biere: 2 } } }))).etat;
+    const c = M.poseMonde(e, e.meubles.find((f) => f.type === 'pichets_etain')!);
+    const cases = [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((x) => ({ x: Math.floor(c.x) + x, y: Math.floor(c.y) + y })));
+    const verre = (x: EtatJeu, qui: Partial<S.Personne>): number => { const m = ouvrir(x); return boire(m, { ...moi(x), ...qui }); };
+    const ouvrier: Partial<S.Personne> = { id: 'ouvrier-0', statut: 'solde', contrat: {} as never };
+    const prive = ok(S.peindreTerre(e, { sorte: 'personnelle', a: S.ID_JOUEUR, cases })).etat;
+    expect([verre(e, ouvrier) > 0, verre(prive, ouvrier), verre(prive, {}) > 0]).toEqual([true, 0, true]);
   });
   it('vaisselier d’étain : le repas a meilleur goût', () => {
     const sans = repas([]).moral;

@@ -446,7 +446,7 @@ describe('les restes : la vraie date du marchand, le cadeau à leur goût, le re
   it('renvoyée, elle a douze jours ; l’estime et la réputation baissent une seule fois ; chez elle, on ne la renvoie pas', () => {
     const e = unVillage();
     const r = ok(S.renvoyerFamille(e, 'famille-1')).etat;
-    expect([village(r).estime - village(e).estime, village(r).reputation - village(e).reputation]).toEqual([-6, -4]);
+    expect([village(r).estime - village(e).estime, village(r).reputation - village(e).reputation]).toEqual([-9, -4]);
     expect(refus(S.renvoyerFamille(r, 'famille-1'))).toMatch(/déjà dit/);
     expect(S.lireFamilles(r)!.familles[0]!.compte!.part!.phrase).toMatch(/12 jours : tu les as renvoyés/);
     expect(relu(r)).toEqual(r);

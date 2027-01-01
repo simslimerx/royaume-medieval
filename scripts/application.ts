@@ -30,8 +30,8 @@ export function numeroVersion(): string {
   }
 }
 
-/** Icônes lues par le système au moment d'installer : inutiles hors ligne. */
-const HORS_CACHE = /masque|apple/;
+/** Icônes lues par le système au moment d’installer, et le PDF à envoyer (3 Mo) : inutiles hors ligne. */
+const HORS_CACHE = /masque|apple|\.pdf$/;
 
 export function application(): Plugin[] {
   const version = `${new Date().toISOString().slice(0, 19)}Z ${numeroVersion()}`;
