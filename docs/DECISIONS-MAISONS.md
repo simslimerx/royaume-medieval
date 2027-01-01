@@ -9,13 +9,13 @@ Trois morceaux : les maisons qui vieillissent et les ruines, le grenier, les ét
 - « Et rajoute aussi les étage et grenier dedans ce sera l'update maison »
 - « As tu une première présentation et plusieurs version des étages vue de la carte Comment on pourrais définir si une maison a plusieurs etage ? Et comment voir le monde si on est a l'étage supérieur ou inférieur ? 5 modèle ? »
 - « Va sur internet et trouvé des idee »
-- « Regarde runescape ou sacred 2 ou sims ou rimworld »
+- « Regarde [quatre autres jeux] » (noms retirés : règle du projet)
 - « Fais quoi modèle aussi si tu es capable plusieurs avec des variantes des jeux »
 
 ## Ses choix, tour 1 (copiés de la maquette, mot à mot)
 
 - Reconnaître une maison à étages : Lucarnes.
-- Voir les étages : modèle 5, À la Sims, tout le terrain.
+- Voir les étages : modèle 5 : tout le terrain montre le même étage.
 - Quand ton personnage monte l’escalier, l’écran le suit-il ? Oui, l’écran change d’étage avec lui.
 - L’étage peut-il dépasser la maison du dessous ? Non : même grandeur ou plus petit.
 - À quoi sert le grenier ? Garder au sec, y dormir, et tenir la maison plus chaude.
@@ -34,6 +34,12 @@ Trois morceaux : les maisons qui vieillissent et les ruines, le grenier, les ét
 - « Refait les nouvelles image en fonction de nos design. » : les images nouvelles se dessinent avec les pinceaux du jeu.
 
 - « Au niveau des escaliers et echelle. Si on met un echelle on peut monter direct entre les étages. Les escaliers eux ne peuvent etre superposer. » : une échelle traverse tous les étages au même endroit ; deux escaliers ne se posent jamais l'un au-dessus de l'autre.
+- « Je veux différente catégorie de richesse d'escalier et de echelle. Escalier droit et rond qui tourne a 90. Simple et double »
+- « Comment compte tu séparer le tout par chapitre » : sept chapitres de maquette, acceptés par « Oui » : vu de la carte ; échelles et escaliers ; les étages ; le grenier ; le sous-sol ; les maisons qui vieillissent ; les ruines.
+- « Rajoute un 8e chapitre concernant de nouveaux meuble », « Et un autre sur la gestion dune maison » : neuf chapitres.
+- « Est ce que la cave a vin peut faire parti du grenier » : question posée par lui ; conseillé au sous-sol, à trancher.
+
+Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 degrés, rond en colimaçon), simple ou double (double dès le niveau 5) ; échelles des niveaux 1 à 4 (branches, planches, bois solide, avec rampe) ; escaliers des niveaux 3 à 9 (bois, bois à rampe, bois sculpté, pierre, pierre de taille, marbre, marbre et or).
 
 ## Pas décidé
 

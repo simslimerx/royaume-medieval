@@ -1,21 +1,64 @@
 {
- "titre": "Maisons à étages, tour 2", "cle": "maquette-maisons-etages-2",
+ "titre": "La mise à jour des maisons, chapitre 1",
+ "cle": "maquette-maisons-2-ch1",
  "recherche": "Maquette interactive d’un jeu de village médiéval vu de dessus : deux téléphones côte à côte, le jeu d’aujourd’hui et la proposition. On y essaie les étages, le grenier, le sous-sol et le balcon des maisons, puis on copie ses choix.",
  "chapitres": [
-  {"nom": "Vu de la carte", "ecrans": [
-   {"id": "carte", "nom": "Les toits fermés", "dit": "Deux maisons ont des étages, la chaumière n’en a pas.", "avant": "Lucarnes. Et refais les images selon nos designs.", "fait": "Les lucarnes ont maintenant les vraies tuiles du jeu, leur ombre et leur fenêtre. L’étage plus petit dépasse du toit d’à côté."},
-   {"id": "zoom", "nom": "Quand tu zoomes", "dit": "Les boutons apparaissent tout seuls près des maisons. Touche G, 1, 0 ou −1. Recule : tout se referme.", "avant": "Le zoom montre les boutons.", "fait": "Aucun toit ne s’ouvre sans que tu touches."}]},
-  {"nom": "Monter, descendre", "ecrans": [
-   {"id": "etage", "nom": "Tout le village à l’étage", "dit": "Les deux maisons montrent leur étage. La partie sans étage garde son toit.", "avant": "Modèle 5, et on voit le toit de ce qui n’a pas d’étage.", "fait": "Chaque maison, et chaque partie de maison, montre son toit quand elle n’a pas l’étage regardé."},
-   {"id": "grenier", "nom": "Les greniers", "dit": "Le grain au sec, des paillasses pour dormir. La tour n’a pas de grenier : on voit son toit.", "avant": "Garder au sec, y dormir, et tenir la maison plus chaude.", "fait": "Les bords sont bas et sombres, sous la pente du toit, avec ses chevrons."},
-   {"id": "cave", "nom": "Le sous-sol", "dit": "Il passe sous le jardin et la rue. Il peut aller jusqu’au bout de ton terrain.", "avant": "Aussi grand qu’on veut, dans sa zone.", "fait": "Deux grandes pièces creusées plus loin que la maison."}]},
-  {"nom": "Bâtir l’étage", "ecrans": [
-   {"id": "gout", "nom": "Bâtir à ton goût", "dit": "Essaie les boutons du bas : pas d’étage, petit ou grand, les murs, le plancher, l’échelle ou l’escalier.", "avant": "Chaque étage est optionnel, et on choisit les murs et le plancher.", "fait": "L’échelle monte tout droit, au même endroit à chaque étage. Les escaliers ne se superposent jamais : chacun prend sa place."},
-   {"id": "balcon", "nom": "Le balcon, en haut", "dit": "Un plancher sur des poteaux, une balustrade, et une porte pour y aller.", "avant": "Une balustrade avec les poteaux, et du sol dessus.", "fait": "La balustrade est nouvelle, dans le bois du jeu."},
-   {"id": "dessous", "nom": "Le balcon, d’en bas", "dit": "On marche dessous, à l’ombre, entre les poteaux.", "avant": "Cela crée une ombre en dessous lorsqu’on marche.", "fait": "L’ombre est là, avec quelqu’un dedans."}]}],
+  {
+   "nom": "Vu de la carte",
+   "ecrans": [
+    {
+     "id": "carte",
+     "nom": "Les toits fermés",
+     "dit": "Deux maisons ont des étages, la chaumière n’en a pas.",
+     "avant": "Lucarnes. Et refais les images selon nos designs.",
+     "fait": "Les lucarnes ont maintenant les vraies tuiles du jeu, leur ombre et leur fenêtre. L’étage plus petit dépasse du toit d’à côté."
+    },
+    {
+     "id": "zoom",
+     "nom": "Quand tu zoomes",
+     "dit": "Les boutons apparaissent tout seuls près des maisons. Touche G, 1, 0 ou −1. Recule : tout se referme.",
+     "avant": "Le zoom montre les boutons.",
+     "fait": "Aucun toit ne s’ouvre sans que tu touches."
+    }
+   ]
+  }
+ ],
  "questions": [
-  {"chapitre": 3, "cle": "plus", "texte": "Combien d’étages au plus, sans compter le grenier ?", "reponses": ["Deux", "Un seul", "Autant que je veux"]},
-  {"chapitre": 3, "cle": "porte", "texte": "Est-ce que les murs du bas comptent ?", "reponses": ["Oui : torchis et bois portent un étage, la pierre en porte deux", "Non : tous les murs portent pareil"]},
-  {"chapitre": 3, "cle": "escalier", "texte": "Échelle ou escalier, quelle différence ?", "reponses": ["L’échelle prend peu de place, l’escalier monte plus vite et avec de grosses charges", "Seulement l’apparence et la place"]},
-  {"chapitre": 2, "cle": "creuser", "texte": "Creuser un sous-sol, qu’est-ce que ça donne ?", "reponses": ["Des jours de travail, et de la terre et de la pierre à garder", "Seulement des jours de travail"]}]
+  {
+   "chapitre": 1,
+   "cle": "petit",
+   "texte": "Un étage plus petit que le bas : on doit le voir d’en haut ?",
+   "reponses": [
+    "Oui, il dépasse du toit d’à côté, avec son ombre",
+    "Non, un seul toit pour toute la maison"
+   ]
+  },
+  {
+   "chapitre": 1,
+   "cle": "lucarnes",
+   "texte": "Les lucarnes, qui les met ?",
+   "reponses": [
+    "Le jeu, tout seul, dès qu’il y a un étage",
+    "Moi, une par une, où je veux"
+   ]
+  },
+  {
+   "chapitre": 1,
+   "cle": "voisins",
+   "texte": "Les familles du village peuvent-elles bâtir des étages ?",
+   "reponses": [
+    "Oui, quand elles deviennent plus riches",
+    "Non, seulement moi"
+   ]
+  },
+  {
+   "chapitre": 1,
+   "cle": "recul",
+   "texte": "Quand tu recules, loin de la maison ?",
+   "reponses": [
+    "Tout se referme, les toits reviennent",
+    "Ça reste ouvert jusqu’à ce que je touche"
+   ]
+  }
+ ]
 }

@@ -53,6 +53,14 @@ function scene(c: Ctx, objets: readonly ObjetScene[], bord: readonly Vec[]): voi
   c.restore();
 }
 
+/** L'ombre portée du jeu, qui se mélange à la scène : ici elle se pose d'un seul voile. */
+function ombre(c: Ctx, poly: readonly Vec[], hauteur: number): void {
+  const t = document.createElement('canvas'); t.width = c.canvas.width; t.height = c.canvas.height;
+  const k = t.getContext('2d')!; k.setTransform(c.getTransform()); k.fillStyle = '#1a1030';
+  ombreVolume(k, poly, hauteur, env);
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 0.45; c.drawImage(t, 0, 0); c.restore();
+}
+
 /** Un escalier de bois vu de dessus : les marches s'éclaircissent vers le haut. `angle` : vers où l'on monte. */
 function escalier(c: Ctx, x: number, y: number, angle: number, trou: boolean): void {
   const [L, W, n] = [2.3, 0.95, 9];
@@ -83,7 +91,7 @@ function lucarne(c: Ctx, x: number, y: number, nord: boolean, toit: string, grai
   const s = nord ? -1 : 1;
   const q = (...p: [number, number][]): Vec[] => { const r = v(...p).map((a) => ({ x: a.x, y: a.y * s })); return nord ? r.reverse() : r; };
   const entier = q([0, -0.95], [0.62, -0.35], [0.62, 0.5], [-0.62, 0.5], [-0.62, -0.35]);
-  ombreVolume(c, entier, 0.75, env);
+  ombre(c, entier, 0.75);
   const face = q([-0.48, 0.42], [0.48, 0.42], [0.48, 0.78], [-0.48, 0.78]);
   planches(c, face, { angle: 0, teinte: PALETTE.boisClair, largeur: 0.18, longueur: 2, graine });
   contourEncre(c, face, { ep: TRAIT.moyen, graine });
@@ -107,7 +115,7 @@ function balustrade(c: Ctx, a: Vec, b: Vec, graine: number): void {
   const [L, angle] = [Math.hypot(b.x - a.x, b.y - a.y), Math.atan2(b.y - a.y, b.x - a.x)];
   c.save(); c.translate((a.x + b.x) / 2, (a.y + b.y) / 2); c.rotate(angle);
   const r = rectangle(0, 0, L, 0.13);
-  ombreVolume(c, rectangle(0, 0, L, 0.1), 0.7, env);
+  ombre(c, rectangle(0, 0, L, 0.1), 0.7);
   for (let x = -L / 2 + 0.24; x < L / 2 - 0.1; x += 0.24) { const f = rectangle(x, 0, 0.085, 0.24); planches(c, f, { angle: Math.PI / 2, teinte: PALETTE.bois, largeur: 0.1, longueur: 1, graine: graine + Math.round(x * 9) }); contourEncre(c, f, { ep: TRAIT.detail, graine }); }
   planches(c, r, { angle: 0, teinte: PALETTE.boisClair, largeur: 0.15, longueur: 3, graine });
   biseau(c, r, 0.04, 0.9); contourEncre(c, r, { ep: TRAIT.moyen, graine });
@@ -116,7 +124,7 @@ function balustrade(c: Ctx, a: Vec, b: Vec, graine: number): void {
 function balcon(c: Ctx, o: Vec): void {
   const { x0, y0, x1, y1 } = BALCON;
   const sol = v([x0, y0], [x1, y0], [x1, y1], [x0, y1]).map((p) => ({ x: p.x + o.x, y: p.y + o.y }));
-  ombreVolume(c, sol, 2.4, env);
+  ombre(c, sol, 2.4);
   dessinerSol(c, { id: 'balcon', contour: sol, sol: 'bois', mur: '' } as Piece, sol, 77, env);
   contourEncre(c, sol, { ep: TRAIT.moyen, graine: 5 });
   const [e, f] = [{ x: sol[1]!.x, y: sol[1]!.y }, sol[2]!];
@@ -198,7 +206,7 @@ export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
     vues.set(n, image(cadre, MARGE, (c) => {
       const [objets, tour2] = maison(niveau, 0, n * 31);
       // Plus bas que l'étage regardé : le toit de la partie plus basse, et le balcon.
-      if (n > 0) { if (petit) toitEntier(c); if (avecBalcon) balcon(c, o); ombreVolume(c, tour2, n > 1 ? 2.6 : 1.3, env); }
+      if (n > 0) { if (petit) toitEntier(c); if (avecBalcon) balcon(c, o); ombre(c, tour2, n > 1 ? 2.6 : 1.3); }
       if (niveau.cave) { const terre = decaler(tour2, 0.5); ombreContact(c, terre, 0.3, 0.8); polygoneEncre(c, terre, '#3d2a1c', { ep: TRAIT.fort, graine: 8 }); ombreInterne(c, terre, 0.4, 0.8); }
       const bord = decaler(tour2, 0.16);
       scene(c, objets, bord);
@@ -223,7 +231,7 @@ export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
       const [objets, t] = maison(n, 1, 0, false);
       const bord = decaler(t, 0.5);
       // L'ombre de l'étage sur le toit d'à côté, plus bas.
-      c.save(); c.beginPath(); chemin(c, egout); c.clip(); ombreVolume(c, bord, 1.6, env); c.restore();
+      c.save(); c.beginPath(); chemin(c, egout); c.clip(); ombre(c, bord, 1.6); c.restore();
       scene(c, objets, bord);
     }
     if (avecBalcon) { lucarne(c, o.x + 5.1, o.y + 3.55, false, plan.toit, 3); lucarne(c, o.x + 7.2, o.y + 3.55, false, plan.toit, 8); lucarne(c, o.x + 4.6, o.y + 0.95, true, plan.toit, 12); }
