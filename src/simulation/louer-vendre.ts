@@ -238,6 +238,7 @@ export function empieteSurUneZone(avant: EtatJeu, apres: EtatJeu): string | null
     const f = avant.simulation?.familles?.familles.find((x) => x.id === z.famille);
     if (!f) continue;
     const dedans = f.terre?.maisonId !== undefined && meubles.some((x) => x.maisonId === f.terre!.maisonId);
+    if (f.terre?.maisonId !== undefined && avant.maisons.some((h) => h.id === f.terre!.maisonId) && !apres.maisons.some((h) => h.id === f.terre!.maisonId)) return `Les ${f.nom} vivent dans cette maison : tu ne peux pas l’enlever.`;
     if (terrain) for (const c of casesDu(z.masque)) if (!contientCase(apres.carte!.possede, c.x, c.y)) return `Les ${f.nom} vivent sur cette terre : tu ne peux pas la rendre.`;
     if (dalles && (z.sorte === 'vendre' || z.leurMaison)) for (const c of casesDu(z.masque)) if (solEn(avant, c.x, c.y) !== solEn(apres, c.x, c.y)) return `Cette terre est aux ${f.nom} : tu ne peux rien y changer.`;
     if (z.sorte === 'louer' && !z.leurMaison) { if (dedans || touche(z, affaires)) return `Chez les ${f.nom}, tu peux changer les murs, mais pas les meubles ni les affaires.`; } else if (dedans || touche(z, murs) || touche(z, affaires)) return z.sorte === 'vendre' ? `Cette terre est aux ${f.nom} : tu ne peux rien y changer.` : `Les ${f.nom} ont bâti ici eux-mêmes : tu ne peux rien y changer.`;
@@ -267,7 +268,8 @@ export function lireRachat(etat: EtatJeu, f: Famille): VueRachat | null {
   const valeur = valeurDuSol(etat, z.masque) + (t.maisonId === undefined ? valeurMaison(etat, f) : valeurDeLaMaison(etat, t.maisonId));
   const depuis = t.refus === undefined ? null : (pas - t.refus) / MINUTES_JOUR;
   return {
-    conseille: prixConseille(valeur, (pas - t.depuis) / (JOURS_ANNEE * MINUTES_JOUR), f.compte.bonheur), du: Math.ceil(t.du ?? 0),
+    // Jamais moins que ce qu'ils ont payé : vendre au plus cher puis racheter aussitôt rapporterait des pièces.
+    conseille: Math.max(Math.ceil(t.prix ?? 0), prixConseille(valeur, (pas - t.depuis) / (JOURS_ANNEE * MINUTES_JOUR), f.compte.bonheur)), du: Math.ceil(t.du ?? 0),
     attendre: depuis === null ? 0 : Math.max(0, Math.ceil(RACHAT.redemander - depuis)),
   };
 }

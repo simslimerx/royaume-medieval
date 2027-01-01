@@ -169,6 +169,23 @@ describe('racheter une terre vendue', () => {
     expect(S.empieteChezEux(e, batir({ x: d.pre.x + 11, y: d.pre.y + 9 })(e))).toBeNull();
     S.avancer(e, 30);
   });
+  it('vendue au plus cher puis rachetée aussitôt, comptant ou à crédit : pas une pièce de gagnée', () => {
+    const { auPlus } = S.conseilPrix(attente, 'vendre', zone(peindre(attente, 'vendre', autourDeLaVide), 'vendre').masque);
+    for (const bourse of [Math.ceil(auPlus / 3) + 20, 9000]) {
+      const avant = riche(peindre(attente, 'vendre', autourDeLaVide, auPlus), bourse);
+      const pris = ok(S.accepterFamille(avant, famille(avant).id)).etat;
+      const recu = pris.simulation!.pieces - avant.simulation!.pieces;
+      const e = avecSim(installee(pris), { pieces: 99999 });
+      const q = ok(S.racheterTerre(e, famille(e).id, rachat(e).conseille)).etat;
+      expect(recu + (famille(pris).terre!.du ?? 0)).toBe(auPlus);
+      expect(99999 - q.simulation!.pieces + Math.ceil(famille(e).terre!.du ?? 0)).toBeGreaterThanOrEqual(auPlus);
+    }
+  });
+  it('louée avec ma maison : elle ne s’enlève pas tant qu’ils y vivent', () => {
+    const e = riche(peindre(attente, 'louer', autourDeLaVide, 80));
+    const l = installee(ok(S.accepterFamille(e, famille(e).id)).etat);
+    expect(S.empieteChezEux(l, { ...l, maisons: l.maisons.filter((h) => h.id !== famille(l).terre!.maisonId) })).toMatch(/vivent|maison/);
+  });
   it('ma maison vendue : je n’y entre plus ; rachetée, elle est de nouveau à moi', () => {
     const e = vendre(autourDeLaVide);
     expect(non(S.allerA(e, { x: d.o.x + 29, y: d.o.y + 4 }) as S.ResultatTache)).toMatch(/on n’entre pas/);

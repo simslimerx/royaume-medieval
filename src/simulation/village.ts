@@ -331,7 +331,7 @@ const enAvons = (m: Pick<Monde, 'sim'>, r: IdRessource): number => libreDe(m, r)
 export const renvoyerFamille = (recu: EtatJeu, id: string): ResultatTache =>
   commander(recu, (m) => {
     const f = chezLui(m, id);
-    if (!f) return { raison: PARTIS };
+    if (!f) return { raison: m.sim.familles?.familles.some((x) => x.id === id && x.terre) ? 'Ils s’installent encore : attends que leur maison soit finie.' : PARTIS };
     if (chezElle(f)) return { raison: 'Ils sont chez eux : cette terre leur appartient.' };
     if (f.compte.part?.cause === 'renvoi') return { raison: 'Tu le leur as déjà dit.' };
     const v = villageDe(m.sim.familles);
