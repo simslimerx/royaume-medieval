@@ -1,0 +1,44 @@
+{
+  "titre": "Exemple",
+  "cle": "maquette-exemple-1",
+  "chapitres": [
+    {
+      "nom": "Mes gens",
+      "ecrans": [
+        {
+          "id": "gens",
+          "nom": "La page Mes gens",
+          "dit": "Une phrase simple : ce que l’on voit, et ce qui change."
+        },
+        {
+          "id": "fiche",
+          "nom": "Une fiche",
+          "dit": "Deuxième tour : on ajoute « avant » (sa réponse) et « fait » (ce que l’on a fait).",
+          "avant": "À changer : les boutons trop loin.",
+          "fait": "Corrigé : ils se touchent."
+        }
+      ]
+    }
+  ],
+  "questions": [
+    {
+      "chapitre": 1,
+      "cle": "exemple",
+      "texte": "Une question courte ?",
+      "reponses": [
+        "La réponse recommandée",
+        "L’autre réponse"
+      ]
+    },
+    {
+      "chapitre": 1,
+      "cle": "exemple2",
+      "texte": "Une question déjà répondue ?",
+      "reponses": [
+        "Oui",
+        "Non"
+      ],
+      "choisie": 1
+    }
+  ]
+}

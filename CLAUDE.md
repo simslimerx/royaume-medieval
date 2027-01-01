@@ -24,6 +24,7 @@ Ces notes sont lues au début de chaque séance de travail sur ce dépôt.
 - Les menus suivent le carnet `maquettes/DECISIONS-MENUS.md` (branche `claude/maquette-menus`) ; règle commune « Demander Oui » avant une dépense de 100 pièces ou plus ou un geste sans retour.
 
 ## Avant de changer un menu ou un affichage
+- La méthode entière, du cahier à la mise en ligne, et un modèle de page prêt à servir : `docs/METHODE-MAQUETTE.md` (le créateur veut la garder pour tous ses projets).
 - Présenter d'abord une maquette au créateur : une page HTML interactive, au format téléphone, avec à gauche le modèle actuel du jeu (tel qu'en ligne) et à côté le modèle proposé en trois versions. Il choisit, ensuite seulement on construit.
 - La maquette respecte les standards du carnet `maquettes/DECISIONS-MENUS.md`.
 - Tout ce qu'on montre au créateur pour qu'il juge un écran (maquette avant de construire, ou aperçu d'un écran construit) est une page HTML interactive où il touche et choisit lui-même : versions sélectionnables, boutons qui réagissent. Jamais une planche d'images seule ; des captures peuvent l'accompagner, pas la remplacer.
