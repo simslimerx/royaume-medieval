@@ -100,7 +100,7 @@ describe('la réponse, sur leur petite carte', () => {
   it('à louer : Accepter suffit, et la zone dit chez qui elle est', () => {
     const t = peinte('louer', 80);
     const c = carte(t);
-    expect(c.texte()).toMatch(/Ils veulent louer ta terre \d+ m², 80 pièces par an\. Encore \d jours? Refuser Accepter/);
+    expect(c.texte()).toMatch(/Ils veulent louer ta terre \d+ m², 80 pièces par an, dès paysan libre\. Encore \d jours? Refuser Accepter/);
     c.toucher('accepter');
     const [f] = familles(etat(t));
     expect(f).toMatchObject({ etape: 'emmenage', terre: { loyer: 80 } });
