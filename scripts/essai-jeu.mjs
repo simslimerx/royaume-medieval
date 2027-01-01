@@ -8978,11 +8978,11 @@ async function impots(vue) {
   const tout = await commune();
   // Téléphone couché, le petit panneau est au milieu, en haut : on efface plus bas.
   await o.autour({ x: d.puits.x + 8, y: d.puits.y + 4 }, 13);
-  await page.locator('.dictee button', { hasText: /^Effacer$/ }).click();
+  await taper(o, '.dictee button:text-is("Effacer")');
   await o.peindre({ x: d.puits.x + 2, y: d.puits.y + 8 }, { x: d.puits.x + 12, y: d.puits.y + 9 });
   verifier(/Zone commune, \d+/.test((await page.locator('.dictee').innerText()).replace(/\s+/g, ' ')), 'la zone dit sa surface');
   await photo('zone-peinte');
-  await page.locator('.dictee button', { hasText: /^Garder$/ }).click();
+  await taper(o, '.dictee button:text-is("Garder")');
   await o.attendre(1500);
   const garde = await commune();
   verifier(garde > 0 && garde < tout, `la zone est là, moins ce qu’on a effacé (${tout} puis ${garde})`);

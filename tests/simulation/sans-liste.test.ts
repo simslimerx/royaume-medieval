@@ -36,7 +36,8 @@ const tisse = (e0: EtatJeu): number => {
   return S.avancer(e, 30).simulation!.bilan.fabrique.tissu ?? 0;
 };
 it('un tisserand ne tisse que si on le lui a confié, ou s’il produit tout seul', () => {
-  const { e } = unAtelier('metier_tisser');
+  // Le banc coche « Produire tout seul » à qui il engage : ici, on part de rien.
+  const e = avecSim(unAtelier('metier_tisser').e, { fabrication: undefined });
   const lui = e.simulation!.personnes.find((p) => p.statut === 'solde')!;
   expect(tisse(e)).toBe(0);
   expect(tisse(ok(S.donnerConsignes(e, lui.id, [{ travaux: ['ouvrager'] }])).etat)).toBeGreaterThan(0);

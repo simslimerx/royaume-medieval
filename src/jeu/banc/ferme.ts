@@ -62,7 +62,7 @@ export function remplir(e: EtatJeu, type: string, r: IdRessource, q: number): Et
 }
 export function engager(e: EtatJeu, metier: IdMetier, p: P, id = `ouvrier-${metier}`): EtatJeu {
   const q = { ...nouvellePersonne({ id, nom: 'Aubin', statut: 'solde', vocation: metier, metiers: { [metier]: 1 }, x: p.x, y: p.y }), contrat: { salaire: 0, payeJusqua: 1e9, depuis: 0, abrite: 0 } };
-  return avecSim(e, { personnes: [...e.simulation!.personnes, q] });
+  return avecSim(e, { personnes: [...e.simulation!.personnes, q], fabrication: { ...e.simulation!.fabrication, oui: [...(e.simulation!.fabrication?.oui ?? []), id] } });
 }
 /** Du bois près du feu et du pain sous le toit : l'essai ne porte que sur les bêtes. */
 export const nourrir = (f: Ferme, e: EtatJeu, pain = 400): EtatJeu => donner(donner(e, 'pain', pain, { x: f.o.x + f.l + 9.5, y: f.o.y + 4.6 }), 'bois', 120, { x: f.o.x + f.l + 10.5, y: f.o.y + 4.6 });
