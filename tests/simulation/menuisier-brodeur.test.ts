@@ -122,6 +122,25 @@ describe('commander un meuble au village, dans un pays ouvert par le jeu', () =>
     for (let j = 0; j < 40 && S.lireAuVillage(q)!.commandes.length; j++) q = S.avancer(q, 24);
     expect(pour(q, 'table_bois').raison).toMatch(/plus de place sous ton toit/);
   });
+  it('un petit meuble prêt avant un gros ne lui prend pas le seul toit où il tenait', () => {
+    const e0 = ouvert();
+    const toits = S.reserveDeMeubles(e0)!.maisons;
+    expect(toits.length).toBeGreaterThan(1);
+    // De la place pour le gros sous le premier toit seulement, et un peu sous le second ; rien ailleurs. Un tapis tient la place que l'on veut.
+    const laisser = (libres: readonly number[]): EtatJeu => avecSim(e0, { ranges: toits.map((h, i): S.MeubleRange => ({ id: `tapis-${i}`, type: 'tapis', modele: 0, graine: 1, finition: 'brut', qualite: 1, l: 1, h: h.place - (libres[i] ?? 0), maisonId: h.id, depuis: 0 })) });
+    let essayes = 0;
+    for (const [gros, petit, a, b] of [['lit_planches', 'caisse', 2.03, 0.57], ['coffre_grain', 'ratelier_barres', 1.45, 0.83]] as const) for (const libres of [[a, b], [b, a]]) {
+      let q = laisser(libres);
+      if (pour(q, gros)?.raison !== undefined || !pour(q, gros)) continue;
+      q = ok(S.commanderMeuble(q, gros)).etat;
+      const r = S.commanderMeuble(q, petit);
+      if (r.ok) q = r.etat;
+      essayes++;
+      for (let j = 0; j < 60 && S.lireAuVillage(q)!.commandes.some((c) => !c.attend); j++) q = S.avancer(q, 24);
+      expect(S.lireAuVillage(q)!.commandes, `${gros}, ${petit}, ${libres.join(' et ')}`).toEqual([]);
+    }
+    expect(essayes).toBeGreaterThan(1);
+  });
   it('la dernière famille partie, le jeu dit encore que c’est livré, ou qu’il n’y a plus de place', () => {
     const partis = (x: EtatJeu): EtatJeu => avecSim(x, { familles: { ...x.simulation!.familles!, prochaine: Number.MAX_SAFE_INTEGER, familles: [] } });
     const ids = (x: EtatJeu): string[] => S.alertes(x).map((a) => a.id);

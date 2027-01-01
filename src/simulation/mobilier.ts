@@ -58,14 +58,14 @@ export function maisonPourRanger(m: Monde, x: Pick<MeublePose, 'type'>): PlanMai
   const h = m.sim.ranges ? maisonPour(m, x, m.sim.personnes.find((p) => p.id === ID_JOUEUR) ?? { x: 0, y: 0 }) : null;
   return h && typeof h !== 'string' ? h : null;
 }
-/** Pourquoi un meuble livré ne tiendrait sous aucun de tes toits ; null : il y tient. `attendus` : ceux déjà payés, qui prendront leur place d'abord. */
-export function refusDeLivrer(m: Monde, x: Pick<MeublePose, 'type'>, attendus: readonly Pick<MeublePose, 'type'>[] = []): string | null {
+/** Pourquoi un meuble livré ne tiendrait sous aucun de tes toits ; null : il y tient. `file` : tout ce qui arrivera, lui compris, dans l'ordre des livraisons. */
+export function refusDeLivrer(m: Monde, x: Pick<MeublePose, 'type'>, file: readonly Pick<MeublePose, 'type'>[] = [x]): string | null {
   const ici = m.sim.personnes.find((p) => p.id === ID_JOUEUR) ?? { x: 0, y: 0 };
   const h = maisonPour(m, x, ici);
   if (typeof h === 'string') return h;
   const ranges = [...(m.sim.ranges ?? [])];
   const plusTard = { ...m, sim: { ...m.sim, ranges } } as Monde;
-  for (const [i, a] of [...attendus, x].entries()) {
+  for (const [i, a] of file.entries()) {
     const la = maisonPour(plusTard, a, ici);
     if (typeof la === 'string') return 'La place qui reste sous ton toit est promise à tes autres commandes.';
     ranges.push({ id: `attendu-${i}`, type: a.type, modele: 0, graine: 0, finition: finitionNeuve(a.type), qualite: 1, maisonId: la.id, depuis: m.sim.pas });
