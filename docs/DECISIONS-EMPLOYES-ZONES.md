@@ -160,3 +160,5 @@ Ses mots plus haut font foi. Choisi pour construire, PAS décidé mot à mot par
 - Un outil rangé hors de la zone commune : l'employé ne le prend pas. Fait : `OutilReel.ou` suit chaque outil d'une réserve à l'autre (`situerLesOutils`).
 - Loyer au-dessus de 225 : oui, selon la famille.
 - Un locataire qui refuse une hausse part à la fin de la saison, et non tout de suite. Fait : il reste à l'ancien loyer, et s'en va le premier matin de la saison d'après ; l'estime baisse au moment du refus.
+
+Troisième tour : « J'accepte : La page Travaux ; Un employé est parti ; Changer le loyer plus tard. On change : rien. » Tous les écrans sont acceptés. L'accord de MISE EN LIGNE reste à lui demander, après les dernières vérifications.
