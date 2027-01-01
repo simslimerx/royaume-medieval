@@ -29,7 +29,7 @@ export type AnneeRecolte = keyof typeof RECOLTES.part;
 
 /** Ce que chacun apporte pour son loyer : son grain, ou son ouvrage. */
 export const LOYER_EN: Readonly<Partial<Record<IdMetier, IdRessource>>> = {
-  paysan: 'ble', bucheron: 'bois', boulanger: 'pain', tisserand: 'tissu', potier: 'poterie', meunier: 'farine', brasseur: 'biere', menuisier: 'planches', charpentier: 'planches', macon: 'pierre', forgeron: 'clous',
+  paysan: 'ble', bucheron: 'bois', boulanger: 'pain', tisserand: 'tissu', brodeur: 'tissu', potier: 'poterie', meunier: 'farine', brasseur: 'biere', menuisier: 'planches', charpentier: 'planches', macon: 'pierre', forgeron: 'clous',
 };
 
 /** Le bonheur, de 0 à 100 : ce qu'on ajoute à `base` (table C4 de la conception). */

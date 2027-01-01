@@ -80,7 +80,7 @@ const e = (n: number): string => (n > 1 ? 's' : '');
 // ───────────── Qui sont-ils ─────────────
 
 /** Une famille, tirée du numéro du pays et de son rang d'arrivée : relue ou rejouée, c'est toujours la même. */
-function tirer(graine: number, numero: number, pas: number, dejaPris: ReadonlySet<string>, appel?: IdMetier): Omit<Famille, 'etape' | 'depuis' | 'sortie' | 'trajet'> {
+function tirer(graine: number, numero: number, pas: number, dejaPris: ReadonlySet<string>, appel?: IdMetier, installees = 0): Omit<Famille, 'etape' | 'depuis' | 'sortie' | 'trajet'> {
   const a = creerAlea(Math.floor(hacher(graine, numero, 5005) * 2 ** 31) + numero);
   const id = `famille-${numero}`;
   const debut = Math.floor(a.suivant() * NOMS_FAMILLES.length);
@@ -88,7 +88,7 @@ function tirer(graine: number, numero: number, pas: number, dejaPris: ReadonlySe
   const nom = noms.find((n) => !dejaPris.has(n)) ?? noms[0]!;
   const choix = METIERS_FAMILLES.filter((x) => numero > 1 || x.surface <= SURFACE_PREMIERE);
   let t = a.suivant() * choix.reduce((s, x) => s + x.poids, 0);
-  const { metier, surface } = METIERS_FAMILLES.find((x) => x.metier === appel) ?? choix.find((x) => (t -= x.poids) < 0) ?? choix[0]!;
+  const { metier, surface } = METIERS_FAMILLES.find((x) => (appel ? x.metier === appel : x.rare && installees >= x.rare.familles && hacher(graine, numero, 5021) < x.rare.part)) ?? choix.find((x) => (t -= x.poids) < 0) ?? choix[0]!;
   const prenoms = new Set<string>();
   const prenom = (sexe: 'homme' | 'femme'): string => { const l = PRENOMS[sexe].filter((x) => !prenoms.has(x)); const p = a.choix(l); prenoms.add(p); return p; };
   const ne = (age: number): number => pas - Math.floor((age + a.suivant() * 0.9) * JOURS_ANNEE * MINUTES_JOUR);
@@ -302,7 +302,7 @@ function seMettreEnRoute(m: Monde): void {
   const s = etat(m);
   const numero = s.venues + 1;
   const noms = new Set(s.familles.map((f) => f.nom));
-  const f0 = tirer(m.etat.carte!.graine, numero, m.sim.pas, noms, s.appel?.metier);
+  const f0 = tirer(m.etat.carte!.graine, numero, m.sim.pas, noms, s.appel?.metier, s.familles.filter((f) => f.etape === 'installee').length);
   if (accueilPossible(m, f0 as Famille)) return;
   const joueur = m.sim.personnes.find((p) => p.id === ID_JOUEUR)!;
   // Il vient chez toi : là où tu es, si tu es près de ta maison ; sinon devant ta porte.
@@ -588,7 +588,7 @@ export const pretAEntendre = (f: Famille | undefined): f is Famille => f?.etape 
 /** Ce que coûte une annonce pour ce métier : les frais de route. */
 const fraisDeRoute = (metier: IdMetier): number => METIERS[metier].salaire * ANNONCE.salaires;
 /** Ceux qui ne passent jamais d'eux-mêmes : une annonce, payée, les a fait venir. */
-const appelee = (f: Famille): boolean => !f.fondateur && METIERS_FAMILLES.find((x) => x.metier === f.metier)?.poids === 0;
+const appelee = (f: Famille): boolean => !f.fondateur && METIERS_FAMILLES.some((x) => x.metier === f.metier && x.poids === 0 && !x.rare);
 /** Ce qu'ils attendent de ton habit quand ils viennent te demander une place. Un ouvrier qui fonde sa famille te connaît. */
 const quiVeutVenir = (m: Monde, f: Famille): Regard | null => (f.fondateur ? null : regardDeFamille(m, f));
 /** Ton habit leur déplaît. Ceux qu'une annonce a fait venir reprennent la route, et ce qu'elle a coûté t'est rendu (décision du créateur) ; une seule fois : ils ne sont plus là pour refuser encore. Null : ils veulent bien. */

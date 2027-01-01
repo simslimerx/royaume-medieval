@@ -111,6 +111,8 @@ export const MOBILIER = {
   occasion: 0.5,
   /** Un meuble neuf coûte plus cher chez lui que fait chez soi. */
   neuf: 1.3,
+  /** En apporte-t-il ? Non, tant qu'aucun écran ne les montre. */
+  etal: false as boolean,
   /** Combien il en apporte. */
   nombre: 3,
   /** Il apporte des meubles de ce niveau et du précédent : valeur du domaine à partir de laquelle il monte d'un niveau, depuis le niveau 2. */

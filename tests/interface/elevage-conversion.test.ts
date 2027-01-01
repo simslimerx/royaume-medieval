@@ -35,7 +35,9 @@ describe.each(Object.entries(parties))('une partie de la 4.049 : %s', (_n, texte
     // Les familles aussi ont leur place, vide (`tests/interface/familles.test.ts`) ; la météo et le rôle des meubles arrivent avec eux (`meteo.test.ts`, `roles.test.ts`).
     expect(p.simulation!.familles).toEqual({ familles: [], venues: 0 });
     // Les zones, elles, arrivent avec tout le terrain en commun (`terres.test.ts`).
-    const { elevage: _e, familles: _g, meteo: _m, roles: _r, terres: _t, ...reste } = p.simulation!;
+    const { elevage: _e, familles: _g, meteo: _m, roles: _r, terres: _t, ranges, ...reste } = p.simulation!;
+    // La réserve de meubles, vide (`menuisier-brodeur.test.ts`).
+    expect(ranges).toEqual([]);
     const { elevage: _f, ...nu } = peupler(e, false).simulation!;
     // L'habit offert au personnage (`tenue.test.ts`) : inscrit au départ, porté aussitôt. Rien d'autre dans les comptes.
     const { depart, utilise } = nu.bilan;

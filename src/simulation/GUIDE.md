@@ -238,7 +238,7 @@ Les autres ont froid quelques jours, sans mourir. L'alerte `toit` doit donc rest
 
 ## Brancher les ouvriers
 
-Au palier complet seulement. Avant les familles (étape 4), ceux qu'on engage sont des **journaliers de passage** : il en vient un quand on peut le loger et le nourrir.
+Au palier complet seulement. Avant les familles (étape 4), ceux qu'on engage sont des **journaliers de passage** : il en vient un quand on peut le loger et le nourrir. Leurs métiers viennent à tour de rôle (`TOURS`, `donnees/embauche.ts`). Pour le menuisier, le vannier, l'ébéniste, le brodeur et le doreur, un seul réglage, `TOUR.voie` : `garder` (à leur tour, même sans ouvrage), `ouvrage` (le choix du créateur : quand un chantier les attend, par `metiersUtiles`), `paysan` (à leur tour, le paysan gardant son rythme d'avant).
 
 ### (a) Interface
 
@@ -426,7 +426,7 @@ L'état du jeu contient ce que le joueur VEUT (maisons tracées, meubles et obje
 
 ## Brancher les meubles : ranger, vendre, acheter
 
-**Inactif par défaut.** `activerMobilier(etat)`, une fois après `commencer`. Fichier `mobilier.ts`, réglages `MOBILIER` dans `donnees/commerce.ts`.
+**Allumé dans tous les pays**, neufs ou anciens (`allumer`, `morceaux.ts` ; `#eteins=mobilier`) : sans lui, on ne peut ni commander un meuble au village, ni garder un trophée. `activerMobilier(etat)`, une fois après `commencer`. Le marchand n'en apporte ni n'en vend (`MOBILIER.etal`), tant qu'aucun écran ne les montre ; « Ranger » n'a pas d'écran non plus. Rien ne se range chez une famille que l'on loge. Fichier `mobilier.ts`, réglages `MOBILIER` dans `donnees/commerce.ts`.
 
 **Commander au fumoir et au séchoir** (`conserves.ts`) : `commanderConserve({ objetId, quoi, combien, pour })`, `oublierConserve`, `presserConserve`, `avancerConserve` ; lecture `lireConserves`. La file est dans `cuisine.conserves`, absente tant que le joueur n'y commande rien : la partie est alors la même à l'octet. Ce qui est commandé et dont on a de quoi passe d'abord ; le reste attend sans rien bloquer, et un ouvrier continue de fumer de lui-même.
 
@@ -1105,7 +1105,7 @@ Fichiers : `familles-marche.ts` (prix, courses, marchand, commandes, ouvriers pr
 - **Les prix** (`village.prix`, en part de la valeur) glissent de 0,05 par jour au plus vers `prixVise`, entre 0,7 et 1,5 ; caractère ± 10 % au moment de vendre.
 - **Les heures** : 3 h, la maison (le jour anniversaire) et les commandes prêtes ; 8 h, demander un ouvrier ; 10 h, les courses (tous les six jours, `jourDesCourses`) ; 12 h, le marchand s'il tient son étal ; 20 h, les prix et les clients.
 - **Le loyer** se paie en pièces si la bourse le permet (`GARDE_PIECES` y reste), sinon en récolte : `livre.piecesVersees` ou `livre.verse`, et `compte.dernier.pieces`.
-- **Vendre aux familles** : `reglerEtal(etat, ressource, { prix, garde } | null)`. **Acheter** : `acheterAuVillage`. **Commander** : `commanderMeuble` ; le meuble arrive dans `sim.ranges`. **Prêter un ouvrier** : la famille demande (`village.bras`, alerte `famille_bras:`), `repondreBras`, `rappelerBras` ; il est `autonome: false` pendant ce temps, avec un ordre `aller` chaque matin. Lire : `lireAuVillage(etat)`, `lireFamilles(etat).familles[i].compte.argent`.
+- **Vendre aux familles** : `reglerEtal(etat, ressource, { prix, garde } | null)`. **Acheter** : `acheterAuVillage`. **Commander** : `commanderMeuble` ; le meuble arrive dans `sim.ranges`, même si la dernière famille s'en est allée (`tenirCommandes`). **Prêter un ouvrier** : la famille demande (`village.bras`, alerte `famille_bras:`), `repondreBras`, `rappelerBras` ; il est `autonome: false` pendant ce temps, avec un ordre `aller` chaque matin. Lire : `lireAuVillage(etat)`, `lireFamilles(etat).familles[i].compte.argent`.
 - **La maison** : `ameliorations(etat, famille, budget)` rend une chose de mieux et son prix (la différence de `valeurChezEux`), dans l'ordre des envies. Payée d'abord avec `cote`, puis en pièces à un artisan du village, sinon au dehors. `agrandir` refait le plan avec `versMurs`. Les lits gardent leur identifiant : la journée en dépend. `poserAtelier` met l'atelier du métier dans la cour, s'il y a la place.
 - **Renvoyer, offrir** : `renvoyerFamille` (douze jours, −6 d'estime, −4 de réputation ; pas chez qui possède sa terre), `offrirCadeau` (`OFFRIR` : une chose par goût ; compte double).
 - **L'argent qui reste** : `depenserLeReste`, le jour anniversaire, après la maison (`PLAISIR_DU_RESTE`). Sans lui, un artisan seul entassait ses pièces sans fin.
@@ -1121,6 +1121,7 @@ Fichiers : `prets-etat.ts` (types, relecture, `detteDe`), `prets.ts` (prêteurs,
 - **Le niveau** : `avoirDe` et `richesseDe` enlèvent la dette. Emprunter ne fait jamais monter.
 - **Dettes des familles** : `compte.dette`, dans `familles-marche.ts` (`chercherUnPret`, `rendreSaDette`). Au joueur bourgeois elle demande (`village.emprunt`, `repondreEmprunt`), sinon elle va au marchand. `effacerDette` vaut un cadeau.
 - **Les trois métiers** : `metierAuVillage(m, metier)` rend la famille, ou `'toi'` si c'est un ouvrier du joueur. Le boutiquier vend sous l'identifiant `BOUTIQUE` dans les offres.
+- **Un métier rare** (`MetierDeFamille.rare`, le brodeur) : hors du tirage des autres, qui ne change donc pas ; il prend une part des demandes là où assez de familles vivent déjà. Il s'appelle aussi par une annonce.
 - **Fonder une famille** : `fonderUneFamille`. Tant que l'ouvrier attend, la famille porte `fondateur` : on ne la dessine pas, c'est lui que l'on voit. Jamais dans une partie sans famille installée.
 - **Le moulin à eau** : `versLEau(etat, type, point, angle, peut)` rend la place et l'angle qui mettent la roue dans l'eau.
 - **La ville** (A11) : `uneVille(etat, 35)` (`src/jeu/banc/village.ts`) recopie un village en trente-cinq familles. `node scripts/mesure-familles.mjs --ecran --cas=ville,ville-sans,ville-loin,ville-loin-sans [--format=ordinateur]` la mesure avec quarante ouvriers. À partir de trente personnes à l'écran (`FOULE`, `foule.ts`), qui passe sous un toit ou un arbre avance par pas de 90 ms ; et un morceau de carte n'est repeint que si quelqu'un y a bougé, ou si le bloc a été retouché juste là.

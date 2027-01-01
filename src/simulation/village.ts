@@ -30,7 +30,7 @@ import {
 import type { CauseDepart, CompteFamille, EtatVillage, FaitVillage, Famille, LivreVillage, MaisonLaissee, ZonePosee } from './familles-etat';
 import { type Jugement, type Taux, joursAvantDeMenager, jugementDe, leverImpots, lireTable, tauxLu } from './impots';
 import { poserAtelier } from './familles-maisons';
-import { type VueArgent, alertesMarche, lireArgent, tenirMarche } from './familles-marche';
+import { type VueArgent, alertesMarche, lireArgent, tenirCommandes, tenirMarche } from './familles-marche';
 import { lire } from './lecture';
 import { MINUTES_JOUR, type Monde, noter, parEtat, quantite } from './monde';
 import { NOURRITURE } from './donnees/ressources';
@@ -66,7 +66,8 @@ const alentours = (m: Pick<Monde, 'sim' | 'jour'>, f: Famille, communs: readonly
 
 /** Une fois par heure, après `tenirFamilles`. Rien tant que personne n'est installé. */
 export function tenirVillage(m: Monde): void {
-  if (!m.sim.familles!.familles.some((f) => f.etape === 'installee')) return;
+  // Plus personne : ce qui était commandé et payé arrive quand même.
+  if (!m.sim.familles!.familles.some((f) => f.etape === 'installee')) return tenirCommandes(m);
   const heure = Math.floor(m.heure);
   const jour = Math.floor(m.jour);
   const { pas } = m.sim;
@@ -737,6 +738,7 @@ export function alertesVillage(m: Monde): Alerte[] {
     if (debut < RECOLTES.annonce && a !== 'ordinaire') res.push({ id: 'famille_annee', niveau: a === 'disette' ? 'attention' : 'info', phrase: a === 'disette' ? 'Mauvaise année chez les familles : leurs récoltes seront maigres jusqu’à l’été prochain. Baisse l’impôt, ou garde de quoi les aider.' : 'Belle année chez les familles : leurs granges seront pleines.' });
     for (const x of lieuxCommunsDe(m.etat)) if (enPanne(x.etat) && siens.some((f) => communsPres([x], f).length)) res.push({ id: `famille_panne:${x.id}`, niveau: 'info', phrase: `${majuscule(NOMS_COMMUNS[x.quoi])} commun est en panne : remets-le en état.`, ou: { x: x.x, y: x.y } });
   }
-  if (siens.length) res.push(...alertesMarche(m));
+  // Plus personne : une commande livrée, ou qui attend de la place, se dit encore.
+  if (siens.length || s.village?.commandes?.length || s.village?.livres?.length) res.push(...alertesMarche(m));
   return res;
 }

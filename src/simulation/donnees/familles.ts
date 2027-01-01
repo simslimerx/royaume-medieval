@@ -53,6 +53,8 @@ export interface MetierDeFamille {
   produit: number;
   /** Tirages : un paysan vient plus souvent qu'un forgeron. */
   poids: number;
+  /** Hors du tirage : vient pourtant d'elle-même, pour cette part des demandes, là où tant de familles vivent déjà. À part, pour que les autres se présentent comme avant. */
+  rare?: { part: number; familles: number };
 }
 export const METIERS_FAMILLES: readonly MetierDeFamille[] = [
   { metier: 'paysan', surface: 400, produit: 900, poids: 3 },
@@ -70,6 +72,8 @@ export const METIERS_FAMILLES: readonly MetierDeFamille[] = [
   { metier: 'boutiquier', surface: 120, produit: 1250, poids: 0 },
   { metier: 'barbier', surface: 100, produit: 1150, poids: 0 },
   { metier: 'banquier', surface: 150, produit: 1500, poids: 0 },
+  // Par une annonce, ou d'elle-même, rarement, dans un village déjà formé (choix du créateur).
+  { metier: 'brodeur', surface: 120, produit: 1500, poids: 0, rare: { part: 1 / 16, familles: 4 } },
 ];
 /** La toute première demande une petite terre : à ce niveau, on n'a guère de place. */
 export const SURFACE_PREMIERE = 150;
