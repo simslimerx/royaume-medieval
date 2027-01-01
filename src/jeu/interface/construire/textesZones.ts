@@ -12,14 +12,14 @@ export const TEXTES_ZONES: Readonly<Record<SorteZone, { nom: string; lignes: rea
     ['Pourquoi', 'Les autres n’y touchent pas. Toi, tu peux tout y faire.'],
     ['Comment', 'Peins sa maison, puis choisis à qui elle est.'],
   ] },
-  louer: { nom: 'À louer', lignes: [
+  louer: { nom: 'Zone à louer', lignes: [
     ['C’est quoi', 'Une famille s’y installe et te paie un loyer.'],
     ['Pourquoi', 'La terre reste à toi. Ses affaires et ses meubles sont à elle.'],
-    ['Comment', 'Peins, puis fixe le loyer. Une famille se présente : tu acceptes ou tu refuses.'],
+    ['Comment', 'Peins, puis fixe le loyer. Une famille se présente : tu lui proposes la zone et le loyer, ou tu refuses.'],
   ] },
-  vendre: { nom: 'À vendre', lignes: [
+  vendre: { nom: 'Zone à vendre', lignes: [
     ['C’est quoi', 'Une famille l’achète, et ce n’est plus à toi.'],
-    ['Pourquoi', 'Tu reçois des pièces, mais tu n’y bâtis plus et tu n’y prends plus rien. Tu peux proposer de la racheter.'],
-    ['Comment', 'Peins, puis fixe le prix. Une famille se présente : tu acceptes ou tu refuses.'],
+    ['Pourquoi', 'Tu reçois des pièces, mais tu n’y bâtis plus et tu n’y prends plus rien. Tu peux proposer de la racheter : la famille reste, et te la loue.'],
+    ['Comment', 'Peins, puis fixe le prix. Une famille se présente : tu lui proposes la zone et le prix, ou tu refuses.'],
   ] },
 };

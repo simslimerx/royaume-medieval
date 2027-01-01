@@ -8347,11 +8347,11 @@ async function vendreTerre(vue) {
   await ouvrir();
   await taper(o, '.carte-famille [data-cle="voir-terre"]');
   await o.attendre(1200);
-  verifier(/Ils veulent acheter ta terre \d+ m², \d+ pièces/.test(await carte()), `ils la demandent (${await carte()})`);
+  verifier(/Ils veulent acheter ta terre \d+ m²\. Conseillé : \d+ pièces.*Chance qu’ils acceptent \d+ %/.test(await carte()), `ils la demandent (${await carte()})`);
   await photo('ils-la-demandent');
   await taper(o, '.carte-famille [data-cle="accepter"]');
   await page.waitForSelector('.carte-famille [data-cle="question/oui"]', { timeout: 5000 });
-  verifier(/Vendre cette terre \? Pour \d+ pièces\. Elle ne sera plus à toi/.test(await carte()) && (await f()).etape === 'attend', `« Accepter » demande « Oui » (${await carte()})`);
+  verifier(/Vendre cette terre \? Pour \d+ pièces\. S’ils acceptent, elle ne sera plus à toi/.test(await carte()) && (await f()).etape === 'attend', `« Accepter » demande « Oui » (${await carte()})`);
   await photo('vendre');
   await o.attendre(700);
   await taper(o, '.carte-famille [data-cle="question/oui"]');
@@ -8369,7 +8369,7 @@ async function vendreTerre(vue) {
   await photo('le-i');
   await taper(o, '.carte-famille [data-cle="racheter-terre"]');
   await o.attendre(500);
-  verifier(/Racheter leur terre Prix conseillé : .* pièces.*Ils te doivent/.test(await carte()), `le prix conseillé (${await carte()})`);
+  verifier(/Racheter leur terre Prix conseillé : .* pièces.*Chance qu’ils acceptent \d+ %/.test(await carte()), `le prix conseillé (${await carte()})`);
   await photo('racheter');
   await taper(o, '.carte-famille [data-cle="prix/moins"]');
   await o.attendre(300);
@@ -8389,11 +8389,27 @@ async function vendreTerre(vue) {
   await photo('voisins');
   await lire((x) => document.querySelector(`[data-cle="oui/racheter-terre/${x}"]`)?.click(), id);
   await o.attendre(600);
-  verifier((await f2(lire)) === 'repart', 'rachetée : ils s’en vont');
+  verifier((await f()).terre?.facon === 'maison' && (await f()).etape === 'installee', 'rachetée : ils restent, et louent');
+  await lire((x) => document.querySelector(`[data-cle="changer-loyer/${x}"]`)?.scrollIntoView({ block: 'center' }), id);
+  await o.attendre(400);
+  await photo('voisins-loyer');
+  await page.keyboard.press('Escape');
+  await o.attendre(500);
+  await lire(() => window.jeu.session.fermerTiroir?.());
+  await ouvrir();
+  await taper(o, '.carte-famille .infos-gens');
+  await o.attendre(600);
+  await taper(o, '.carte-famille [data-cle="changer-loyer"]');
+  await o.attendre(400);
+  await taper(o, '.carte-famille [data-cle="prix/plus"]');
+  await o.attendre(400);
+  await photo('loyer');
+  await taper(o, '.carte-famille [data-cle="loyer/oui"]');
+  await o.attendre(500);
+  verifier(/refusent, ils s’en vont/.test(await carte()), `monter le loyer demande « Oui » (${await carte()})`);
   await o.contexte.close();
   console.log(`Une terre se vend, puis se rachète (${vue}).`);
 }
-const f2 = (lire) => lire(() => window.jeu.session.partie.etat.simulation.familles.familles[0].etape);
 /** Une famille se présente : sa petite carte, sa parcelle tracée au doigt, la maison qu'elle bâtit elle-même, la page rechargée en plein chantier, puis sa journée, caméra à la suite. */
 async function installer(vue) {
   const d = await preparerDomaine();
@@ -8471,7 +8487,7 @@ async function installer(vue) {
   await lire((id) => { const { session: q } = window.jeu; q.changerOutil('agir'); q.familles.ouvrir(id); }, pere0);
   await page.waitForSelector('.carte-famille:visible', { timeout: 8000 });
   await o.attendre(1000);
-  verifier(/Ils veulent louer ta terre \d+ m², \d+ pièces par an/.test(await carte()), `ils la demandent (${await carte()})`);
+  verifier(/Ils veulent louer ta terre \d+ m², loyer par an.*Chance qu’ils acceptent \d+ % Refuser Proposer/.test(await carte()), `ils la demandent (${await carte()})`);
   await photo('ils-la-demandent');
   await taper(o, '.carte-famille [data-cle="accepter"]');
   await o.attendre(500);

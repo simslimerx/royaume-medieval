@@ -13,7 +13,7 @@ import type { Action } from './actions';
 import { COMMUN, LOUER, VENDRE } from './construire/sections';
 import {
   type ResultatTache, type TriParcelle, type TriZone, type VueFamille, type VueLaissee, cleDeLeurMaison, creerZoneCommune, donnerVivres, familleEn, gens, installerFamille, laisseeEn, lireCommuns, lireFamilles, lireLaissees, logerFamille, maisonsDesFamilles, maisonsVides, peutSeNommer, racheterMaison, refusLogement,
-  refuserAide, offrirCadeau, refuserFamille, renvoyerFamille, repondreBras, repondreEmprunt, reparerLeurToit, trierParcelle, trierZone, venteMaison, aPayer, accepterFamille, lesZones, racheterTerre,
+  refuserAide, offrirCadeau, refuserFamille, renvoyerFamille, repondreBras, repondreEmprunt, reparerLeurToit, trierParcelle, trierZone, venteMaison, aPayer, accepterFamille, lesZones, racheterTerre, type OffreDeZone, changerLoyer, offreProposee,
 } from './lectures';
 import type { GesteOutil } from './outils/types';
 import type { Session } from './session';
@@ -33,11 +33,15 @@ export class Familles {
   /** La petite carte ouverte ; `details` : ses membres, son caractère, ses goûts. */
   carte: { id: string; details: boolean } | null = null;
   /** La question posée dans la petite carte, avant « Oui ». */
-  private question: 'racheter' | 'renvoyer' | 'refuser' | 'bijou' | 'vendre' | 'terre' | null = null;
+  private question: 'racheter' | 'renvoyer' | 'refuser' | 'bijou' | 'vendre' | 'terre' | 'loyer' | null = null;
   /** Celui que l'on veut offrir, tant que la question est posée. */
   private bijou: IdBijou | null = null;
   /** Ce que l'on offre pour racheter leur terre, tant que le compteur est ouvert. */
   offre: number | null = null;
+  /** Le loyer que l'on va demander à ceux qui louent déjà, tant que le compteur est ouvert. */
+  loyer: number | null = null;
+  /** À ceux qui attendent : l'autre zone et l'autre prix que l'on va leur proposer. */
+  proposition: { zoneId?: string; prix?: number } = {};
   trace: TraceParcelle | null = null;
   /** Le membre que la caméra suit. */
   suivi: string | null = null;
@@ -106,7 +110,8 @@ export class Familles {
     if (!this.lire(id) && !this.lireLaissee(id)) return;
     this.suivi = null;
     this.question = null;
-    this.offre = null;
+    this.offre = this.loyer = null;
+    this.proposition = {};
     this.s.maFamille.fermer();
     this.carte = { id, details };
     this.noms = false;
@@ -162,12 +167,16 @@ export class Familles {
       return f && (f.etape === 'arrive' || f.etape === 'attend') ? { titre: `Refuser les ${f.nom} ?`, texte: f.fondateur ? `${f.fondateur} reste à ton service` : 'Ils reprennent la route aussitôt' } : null;
     }
     if (this.question === 'vendre') {
-      const o = this.lire()?.offre;
-      return o && 'prix' in o ? { titre: 'Vendre cette terre ?', texte: `Pour ${enPieces(o.prix)}. Elle ne sera plus à toi` } : null;
+      const o = this.offreVue();
+      return o ? { titre: 'Vendre cette terre ?', texte: `Pour ${enPieces(o.prix)}. S’ils acceptent, elle ne sera plus à toi` } : null;
     }
     if (this.question === 'terre') {
       const [f, prix] = [this.lire(), this.coutDuRachat()];
-      return f && prix !== null ? { titre: `Offrir ${enPieces(this.offre!)} aux ${f.nom} ?`, texte: prix ? direCout(prix) : 'Tu n’as rien à payer : ils te le doivent', dit: `${direCout(prix)}. S’ils acceptent, ils s’en vont, et la terre est de nouveau à toi.` } : null;
+      return f && prix !== null ? { titre: `Offrir ${enPieces(this.offre!)} aux ${f.nom} ?`, texte: prix ? direCout(prix) : 'Tu n’as rien à payer : ils te le doivent', dit: `${direCout(prix)}. S’ils acceptent, la terre est de nouveau à toi, et ils te la louent.` } : null;
+    }
+    if (this.question === 'loyer') {
+      const f = this.lire();
+      return f?.bail && this.loyer !== null ? { titre: `Demander ${enPieces(this.loyer)} par an ?`, texte: `Si les ${f.nom} refusent, ils s’en vont` } : null;
     }
     if (this.question === 'bijou') {
       const b = this.bijoux().find((x) => x.ressource === this.bijou);
@@ -185,8 +194,9 @@ export class Familles {
     this.question = null;
     if (question === 'renvoyer') this.faire(renvoyerFamille);
     else if (question === 'bijou') this.faire((e, id) => offrirCadeau(e, id, this.bijou!));
-    else if (question === 'vendre') { if (this.faire(accepterFamille)) this.fermer(); }
+    else if (question === 'vendre') { this.proposer(); }
     else if (question === 'terre') { const n = this.offre!; if (this.faire((e, id) => racheterTerre(e, id, n))) this.offre = null; }
+    else if (question === 'loyer') this.poserLoyer();
     else if (this.faire(question === 'refuser' ? refuserFamille : racheterMaison)) this.fermer();
   }
   /** Ils demandent un ouvrier : le leur prêter quelques jours, ou non. */
@@ -201,18 +211,43 @@ export class Familles {
       if (this.faire(racheterMaison)) this.fermer();
     } else this.question = this.question === 'racheter' ? null : 'racheter';
   }
-  /** « Accepter » : ils prennent la zone peinte. Vendre ne se reprend pas : une question d'abord. */
+  private vueOffre: { cle: readonly unknown[]; r: OffreDeZone | null } | null = null;
+  /** Ce qu'ils demandent, avec la zone et le prix que l'on est en train de leur proposer ; null : rien à leur proposer. */
+  offreVue(): OffreDeZone | null {
+    const id = this.carte?.id;
+    if (id === undefined || !this.lesZonesLa) return null;
+    const cle = [this.etat, id, this.proposition.zoneId, this.proposition.prix];
+    if (!this.vueOffre || this.vueOffre.cle.some((x, i) => x !== cle[i])) this.vueOffre = { cle, r: offreProposee(this.etat, id, this.proposition) };
+    return this.vueOffre.r;
+  }
+  reglerPrix(prix: number): void { this.proposition = { ...this.proposition, prix }; this.question = null; }
+  /** « Autre zone » : la suivante qui peut leur aller, à son prix, montrée sur la carte. */
+  autreZone(): void {
+    const o = this.offreVue();
+    if (!o) return;
+    this.proposition = { zoneId: o.zones[(o.zones.indexOf(o.zoneId) + 1) % o.zones.length]! };
+    this.question = null;
+    this.voirLaZone();
+  }
+  private proposer(): void { const voulu = this.proposition; if (this.faire((e, id) => accepterFamille(e, id, voulu))) this.fermer(); }
+  /** Ouvre ou ferme le compteur de leur loyer. */
+  basculerLoyer(): void { const b = this.lire()?.bail; this.question = this.offre = null; this.loyer = this.loyer === null && b ? b.actuel : null; }
+  reglerLoyer(n: number): void { this.loyer = n; this.question = null; }
+  private poserLoyer(): void { const n = this.loyer!; if (this.faire((e, id) => changerLoyer(e, id, n))) this.loyer = null; }
+  /** Baisser se fait tout de suite ; monter peut les faire partir : une question d'abord. */
+  demanderLoyer(): void { const b = this.lire()?.bail; if (!b || this.loyer === null) return; if (this.loyer > b.actuel) this.question = 'loyer'; else this.poserLoyer(); }
+  /** « Proposer » : ils prennent la zone peinte, ou s'en vont. Vendre ne se reprend pas : une question d'abord. */
   accepter(): void {
-    const o = this.lire()?.offre;
-    if (!o || !('prix' in o)) return;
+    const o = this.offreVue();
+    if (!o) return;
     if (o.sorte === 'vendre') this.question = this.question === 'vendre' ? null : 'vendre';
-    else if (this.faire(accepterFamille)) this.fermer();
+    else this.proposer();
   }
   private vue: { zone: unknown; r: readonly ZonePeinte[] } | null = null;
   /** La zone que demande la famille dont la carte est ouverte, à peindre par-dessus la carte ; null : aucune. */
   get zoneDemandee(): readonly ZonePeinte[] | null {
-    const o = this.carte && this.lesZonesLa ? this.lire()?.offre : null;
-    const z = o && 'prix' in o ? lesZones(this.etat)?.find((x) => x.id === o.zoneId) : undefined;
+    const o = this.offreVue();
+    const z = o ? lesZones(this.etat)?.find((x) => x.id === o.zoneId) : undefined;
     if (!z) return null;
     if (this.vue?.zone !== z) this.vue = { zone: z, r: [{ sens: 'ajout', acceptees: [...casesDes(z.masque.lignes.entries())], refusees: [], couleur: COULEURS_TERRES[z.sorte] }] };
     return this.vue.r;
@@ -220,17 +255,17 @@ export class Familles {
   private get lesZonesLa(): boolean { return !!this.etat.simulation?.terres; }
   /** « Voir la terre » : la carte va à la zone qu'ils demandent. */
   voirLaZone(): void {
-    const o = this.lire()?.offre;
-    if (!o || !('prix' in o)) return;
+    const o = this.offreVue();
+    if (!o) return;
     const r = Math.max(8, Math.sqrt(o.surface));
     this.s.camera.recadrer({ x0: o.ou.x - r, y0: o.ou.y - r, x1: o.ou.x + r, y1: o.ou.y + 2.5 * r }, { marge: 0 });
   }
   /** Ouvre ou ferme le compteur du rachat, sur le prix conseillé. */
-  basculerOffre(): void { const r = this.lire()?.rachat; this.question = null; this.offre = this.offre === null && r ? r.conseille : null; }
+  basculerOffre(): void { const r = this.lire()?.rachat; this.question = this.loyer = null; this.offre = this.offre === null && r ? r.conseille : null; }
   reglerOffre(n: number): void { this.offre = n; this.question = null; }
   /** Ce que l'on sortirait de sa bourse pour cette offre ; null : rien à racheter. */
   coutDuRachat(): number | null { const r = this.lire()?.rachat; return r && this.offre !== null ? aPayer(this.offre, r) : null; }
-  /** « Offrir » : la famille s'en ira s'il est assez haut, toujours une question d'abord. */
+  /** « Offrir » : s'ils acceptent, ils te la louent ; toujours une question d'abord. */
   offrirPourLaTerre(): void { if (this.coutDuRachat() !== null) this.question = 'terre'; }
 
   /** La caméra suit le père, puis chacun à son tour ; toucher la carte l'arrête. */
