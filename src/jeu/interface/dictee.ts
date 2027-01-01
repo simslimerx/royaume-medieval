@@ -202,16 +202,18 @@ export class Dictee {
     }
     return this.carte!.zones;
   }
-  private voisines: { zones: readonly ZoneDuPays[]; e: string; vues: readonly { zone: ZoneDuPays; peinte: ZonePeinte }[] } | null = null;
+  private voisines: { zones: readonly ZoneDuPays[]; e: string; vues: readonly { zone: ZoneDuPays; peinte: ZonePeinte }[]; /** La même liste d'une image à l'autre : sinon la carte croit que tout a changé, et ne se repose jamais. */ peintes: readonly ZonePeinte[] } | null = null;
   /** Les autres zones du pays, autour de celle que l'on peint : on voit où l'on est, et ce que l'on couvre. */
   private autresTerres(t: { sorte: SorteZone; id?: string }): readonly ZonePeinte[] {
-    return this.lireVoisines(t).map((v) => v.peinte);
+    this.lireVoisines(t);
+    return this.voisines!.peintes;
   }
   private lireVoisines(t: { sorte: SorteZone; id?: string }): readonly { zone: ZoneDuPays; peinte: ZonePeinte }[] {
     const zones = lesZones(this.s.partie.etat) ?? [];
     const cle = `${t.sorte}/${t.id ?? ''}`;
     if (this.voisines?.zones !== zones || this.voisines.e !== cle) {
-      this.voisines = { zones, e: cle, vues: zones.filter((z) => z.id !== t.id && (t.sorte !== 'commune' || z.sorte !== 'commune')).map((zone) => ({ zone, peinte: { sens: 'ajout', acceptees: [...casesDuMasque(zone.masque)], refusees: [], couleur: COULEURS_TERRES[zone.sorte], hachures: true } })) };
+      const vues = zones.filter((z) => z.id !== t.id && (t.sorte !== 'commune' || z.sorte !== 'commune')).map((zone) => ({ zone, peinte: { sens: 'ajout', acceptees: [...casesDuMasque(zone.masque)], refusees: [], couleur: COULEURS_TERRES[zone.sorte], hachures: true } as ZonePeinte }));
+      this.voisines = { zones, e: cle, vues, peintes: vues.map((v) => v.peinte) };
     }
     return this.voisines.vues;
   }

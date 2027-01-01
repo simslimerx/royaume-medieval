@@ -33,6 +33,14 @@ describe('peindre à qui est la terre', () => {
       expect([motDe(q.quoi, m), m.infos!.map(([x]) => x)]).toEqual(['Peindre', ['C’est quoi', 'Pourquoi', 'Comment']]);
     }
   });
+  it('rien ne bouge : la carte reçoit la même liste d’une image à l’autre, et peut se reposer', () => {
+    const t = telephone(village);
+    tracerZone(t.s, 'louer');
+    const l = t.s.dictee.zonesDeTous;
+    expect(l!.length).toBeGreaterThan(0);
+    expect(t.s.dictee.zonesDeTous).toBe(l);
+    expect(t.s.dictee.cases).toBe(t.s.dictee.cases);
+  });
   it('une zone personnelle : on peint, on dit à qui, et elle quitte le commun ; puis elle se repeint et se retire', () => {
     const t = telephone(village);
     const avant = cases(de(t, 'commune')[0]!);
