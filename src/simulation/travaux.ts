@@ -1,9 +1,10 @@
+import { ARBRE_INCONNU, estCoupe, replanter, travailReplanter } from './replante';
 import { estPrise, estPrive, peutSeServir } from './terres';
 import type { IdRessource } from '../donnees/ressources';
 import { memeEndroit } from './designation';
 import { idDuPied } from './lieux';
 import type { SauvageChange } from '../jeu/contrat';
-import { constructible, contoursMonde, estAMoi } from '../modele';
+import { constructible, contoursMonde, estAMoi, sauvageDe } from '../modele';
 import { ageDe, croissanceDe, instantDe } from '../modele/croissance';
 import { distancePolygone } from '../modele/geometrie';
 import { maisonsAutour, objetsAutour, parIdentifiant } from '../modele/index-spatial';
@@ -63,7 +64,7 @@ import { blocageElevage, dElevageSurOrdre, ouvrerElevage, placeGardee, travailEl
 import { blocageChasse, chasseSurOrdre, ouvrerChasse, travailChasse, travauxChasse } from './chasse';
 import { feuAEteindre } from './usure';
 import { attendLeBeau, blocageMeteo, ouvrerMeteo, travailMeteo, travauxMeteo } from './meteo';
-import { entrepotQuiManque, horsDeLaGarde, lieuDuStockId, placeReglee, travailEntrepot } from './entrepots';
+import { entrepotQuiManque, estTransit, horsDeLaGarde, lieuDuStockId, placeReglee, travailEntrepot } from './entrepots';
 import { dansLaZone } from './zone-peinte';
 import { faisable as peutSienne, outiller } from './outils-a-soi';
 import { fabriquePourGarder, fumageVoulu, produit, sciageVoulu, tailleVoulue, veutFabriquer } from './production';
@@ -167,7 +168,7 @@ function gardiens(m: Monde, r: IdRessource): readonly Gardien[] {
 /** Plus loin que tout. */
 const HORS_ENTREPOT = 1e6;
 /** Réserve la plus proche qui a de la place, sans compter celles qu'on ne peut pas atteindre. */
-export function reservePour(m: Monde, r: IdRessource, q: number, p: Vec): Stock | null {
+export function reservePour(m: Monde, r: IdRessource, q: number, p: Vec, horsTransit = false): Stock | null {
   let mieux: Stock | null = null;
   let d = Infinity;
   // Ce que l'on fabrique pour un entrepôt ne va dans la caravane ou le sac que faute de mieux : on ne l'en ressortirait plus, et l'on en referait sans fin.
@@ -175,7 +176,7 @@ export function reservePour(m: Monde, r: IdRessource, q: number, p: Vec): Stock 
   for (const { i, contenance, attrait, detour = 0 } of gardiens(m, r)) {
     const s = m.sim.stocks[i]!;
     const e = Math.hypot(s.x - p.x, s.y - p.y) * attrait + detour + (garde && !lieuDuStockId(m.etat, s.id) ? HORS_ENTREPOT : 0) + (m.sim.terres && estPrive(m, s) ? HORS_ENTREPOT : 0);
-    if (!(e < d)) continue;
+    if (!(e < d) || (horsTransit && estTransit(m, lieuDuStockId(m.etat, s.id)))) continue;
     const place = contenance === 'compter' ? placePour(m.etat, s, r) : sansCouper(r, Math.max(0, contenance - total(s.contenu) - (m.sim.elevage ? placeGardee(m, s, r) : 0)));
     if (place < Math.min(0.5, q) || estInaccessible(m, s.id) || (m.sim.entrepots && placeReglee(m, s, r, place) < Math.min(0.5, q)) || stockHorsDAtteinte(m, s, p)) continue;
     [mieux, d] = [s, e];
@@ -693,6 +694,7 @@ export function travailDe(m: Monde, cle: string | undefined): Travail | null {
     case 'd': return travailDuLot(m, cle);
     case 'r': return feuAEteindre(m, id);
     case 'm': return travailEntrepot(m, cle);
+    case 'R': return travailReplanter(m, id);
   }
   const s = stockDe(m, id);
   return !s ? null : cle[0] === 'g' ? rangement(m, s) : garnissage(m, s);
@@ -1177,6 +1179,7 @@ export function ouvrer(m: Monde, t: Travail, heures: number, soin = 1): boolean 
   if (t.cle[0] === 'n') return entretenirOutil(m, t, heures);
   if (t.cle[0] === 'j') return forgerOutil(m, t, heures);
   if (t.cle[0] === 'i') return apprendre(m, t, heures);
+  if (t.cle[0] === 'R') return replanter(m, t, heures);
   if (t.cle[0] === 'd') return ouvrerDuLot(m, t, heures, soin);
   if (t.cle[0] === 'o') {
     const taille = t.fait + heures;
@@ -1246,10 +1249,13 @@ function acheverTache(m: Monde, t: Tache): void {
   const deja = t.genre === 'abattre' ? quantite(t.produit, 'bois') - boisAVenir(m.sim, t) : 0;
   for (const [r, q] of entrees(t.produit)) if (r !== 'bois' || q > deja) recolter(m, r, r === 'bois' ? q - deja : q, t.x, t.y);
   if (t.genre === 'abattre') oublierLArbre(m.sim, t);
-  if (t.genre === 'arracher_souche') m.sim.marques = m.sim.marques.filter((x) => x.id !== t.marqueId);
+  // La souche partie, on sait encore qu'un arbre attend d'être remis là.
+  const ancienne = t.genre === 'arracher_souche' ? m.sim.marques.find((x) => x.id === t.marqueId) : undefined;
+  const arbre = t.genre === 'abattre' ? (t.exterieurId === undefined ? sauvageDe(m.etat, t.sauvageId!)?.type : m.etat.exterieurs.find((e) => e.id === t.exterieurId)?.type) : ancienne?.arbre ?? (ancienne && ARBRE_INCONNU);
+  if (ancienne) m.sim.marques = m.sim.marques.filter((x) => x !== ancienne);
   // Le pied d'un arbre trop jeune vient avec lui : pas de souche, donc pas de bûche en plus.
   const souche = t.genre === 'abattre' && (age?.fiche.souche ?? true);
-  ajouterA(m.sim.marques, { id: nouvelId(m, 'marque'), genre: souche ? 'souche' : 'terre_nue', x: t.x, y: t.y, rayon: t.genre === 'abattre' ? Math.max(0.2, t.rayon) : t.rayon, depuis: m.sim.pas });
+  ajouterA(m.sim.marques, { id: nouvelId(m, 'marque'), genre: souche ? 'souche' : 'terre_nue', x: t.x, y: t.y, rayon: t.genre === 'abattre' ? Math.max(0.2, t.rayon) : t.rayon, depuis: m.sim.pas, ...(arbre !== undefined && { arbre }), ...(ancienne?.replante && { replante: true as const }) });
   if (t.genre === 'arracher_souche') return;
   if (t.exterieurId !== undefined) {
     m.etat = { ...m.etat, exterieurs: m.etat.exterieurs.filter((e) => e.id !== t.exterieurId) };
@@ -1268,7 +1274,8 @@ export function regarnir(m: Monde): void {
 }
 /** L'herbe recouvre la terre nue. Une souche reste jusqu'à ce qu'on l'arrache. */
 export function repousser(m: Monde): void {
-  const reste = m.sim.marques.filter((x) => x.genre === 'souche' || m.sim.pas - x.depuis < REPOUSSE.terre_nue * MINUTES_JOUR);
+  const onReplante = m.sim.personnes.some((p) => p.consignes.some((c) => c.travaux.includes('replanter')));
+  const reste = m.sim.marques.filter((x) => x.genre === 'souche' || (onReplante && estCoupe(x)) || m.sim.pas - x.depuis < REPOUSSE.terre_nue * MINUTES_JOUR);
   if (reste.length !== m.sim.marques.length) m.sim.marques = reste;
 }
 export const nomCulture = (id: keyof typeof CULTURES): string => CULTURES[id].nom;

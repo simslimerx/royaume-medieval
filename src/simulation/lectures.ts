@@ -41,6 +41,7 @@ import * as sentier from './sentiers';
 import * as elevage from './elevage';
 import * as ruche from './ruches';
 import * as entrepot from './entrepots';
+import type { LieuEntrepot } from './entrepots-etat';
 import * as depot from './depots';
 import * as ramassage from './ramassage';
 import * as chasse from './chasse';
@@ -226,6 +227,10 @@ export const prisesDuGibier = sure('prisesDuGibier', () => chasse.prisesDuGibier
 const vueEntrepots = parEtat((etat: EtatJeu): entrepot.VueEntrepot[] => { const m = lecture.lire(etat); return m ? entrepot.vueEntrepots(m) : []; });
 /** Tous les lieux où l'on range, chacun avec ses quantités tenues : une pastille par lieu. */
 export const lireEntrepots = sure('lireEntrepots', () => vueEntrepots, vide);
+/** Les dépôts qu'on peut mettre dans la liste d'un employé. */
+export const lireDepotsAConfier = sure('lireDepotsAConfier', () => (etat: EtatJeu): entrepot.DepotAConfier[] => { const m = lecture.lire(etat); return m ? entrepot.depotsAConfier(m) : []; }, vide);
+/** Le dépôt d'un de ses travaux, et son nom d'aujourd'hui. */
+export const lireDepotConfie = sure('lireDepotConfie', () => (etat: EtatJeu, lieu: LieuEntrepot): Pick<entrepot.DepotAConfier, 'cle' | 'nom' | 'transit'> | null => { const m = lecture.lire(etat); return m && entrepot.depotConfie(m, lieu); }, nul);
 /** Un seul lieu, ressource par ressource, et pourquoi il en manque. `cle` : celle de `lireEntrepots`. Null : on n'y range rien. */
 export const lireEntrepot = sure('lireEntrepot', () => (etat: EtatJeu, cle: string): entrepot.FicheEntrepot | null => { const m = lecture.lire(etat); return m && entrepot.ficheEntrepot(m, cle); }, nul);
 const vuesCases = parEtat((etat: EtatJeu) => { const m = lecture.lire(etat); return m && entrepot.lieuxDeRangement(m.etat).size ? { m, par: new Map<string, depot.VueCases | null>() } : null; });

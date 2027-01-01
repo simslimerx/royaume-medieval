@@ -4,7 +4,7 @@ import { bouton, h, presser } from '../dom';
 import { casesLibres, cranMoins, cranPlus, direLieu, direLigne, donnerCase, partsDeCases, premierCran, retirerCase } from '../entrepots';
 import { icone } from '../icones';
 import { insecables } from '../mode';
-import { type FicheEntrepot, ID_JOUEUR, type LigneEntrepot, type VueCases, type VueEntrepot, garderAujourdhui, limiterEntrepot, lireCasesDuLieu, lireChoixDeCase, lireEntrepot, lireEntrepots, ordonner, prioriteEntrepot, reglerEntrepot } from '../lectures';
+import { type FicheEntrepot, ID_JOUEUR, type LigneEntrepot, type VueCases, type VueEntrepot, garderAujourdhui, limiterEntrepot, lireCasesDuLieu, lireChoixDeCase, lireEntrepot, lireEntrepots, ordonner, prioriteEntrepot, reglerEntrepot, reglerTransit } from '../lectures';
 import type { Outils, Rubrique } from './outils';
 
 /** Royaume, Domaine, Réserves : les lieux où l'on range, une ligne chacun ; et l'écran d'un lieu, ses cases et ce qu'on veut toujours y avoir. Rien n'est décidé ici : tout vient de `src/simulation/entrepots.ts`. */
@@ -50,10 +50,10 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
   /** Un lieu par ligne, ceux que l'on a réglés d'abord. */
   function liste(): { droite: string; dedans(): HTMLElement[] } | null {
     if (!lieux.length) return null;
-    const regles = lieux.filter((l) => l.reglees);
+    const regles = lieux.filter((l) => l.reglees || l.transit);
     return {
       droite: regles.length ? `${regles.length} réglée${regles.length > 1 ? 's' : ''}` : 'Rien de réglé',
-      dedans: () => [...regles, ...lieux.filter((l) => !l.reglees)].map((l) => o.std.ligne({
+      dedans: () => [...regles, ...lieux.filter((l) => !l.reglees && !l.transit)].map((l) => o.std.ligne({
         dessin: icone(l.maisonId === undefined ? 'reserve' : 'maison'), titre: l.nom, sous: direLieu(l),
         boutons: [o.std.bouton({ texte: 'Régler', cle: `entrepot/${l.cle}`, dit: `${l.nom} : ${direLieu(l)}. Quantités à garder`, clair: true, faire: () => ouvrirLieu(l.cle) })],
       })),
@@ -130,7 +130,18 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
     p.setAttribute('aria-label', dit);
     return p;
   };
-  function aGarder(f: FicheEntrepot): HTMLElement {
+  /** Oui ou non, juste avant les quantités : on y dépose en passant, rien n'y reste. */
+  function transit(f: FicheEntrepot): HTMLElement | null {
+    if (!o.peutAgir) return f.transit ? h('p', 'doux', 'Dépôt de transit') : null;
+    const regler_ = (oui: boolean): void => void o.agir((e) => reglerTransit(e, f.cle, oui), oui ? 'Tes gens y déposeront en passant.' : 'Ce n’est plus un dépôt de transit.');
+    const q = std.demanderOui({ bouton: { texte: 'Oui', cle: 'entrepot/transit/oui', dit: 'Dépôt de transit : oui', clair: !f.transit, faire: () => regler_(true) }, question: 'En faire un dépôt de transit ?', sous: 'Ses quantités à garder s’effacent', sansRetour: f.reglees > 0 && !f.transit });
+    presser(q.bouton, !!f.transit);
+    const non = std.bouton({ texte: 'Non', cle: 'entrepot/transit/non', dit: 'Dépôt de transit : non', clair: true, faire: () => { if (f.transit) regler_(false); } });
+    presser(non, !f.transit);
+    return h('section', '', std.rangees([], '', [std.ligne({ titre: 'Dépôt de transit', sous: f.transit ? { court: 'Rien n’y reste', entier: 'Tes gens y déposent en passant. Celui qui remplit les dépôts le vide vers les autres, dans l’ordre de sa liste.' } : 'On y dépose, rien n’y reste', ...(f.transit?.bloque && { note: f.transit.bloque }), boutons: [non, q.bouton] }), ...q.question]));
+  }
+  function aGarder(f: FicheEntrepot): HTMLElement | null {
+    if (f.transit) return null;
     const ajouter = (): HTMLElement[] => [h('div', 'puces-lieu', ...f.autres.map((a) => {
       const n = Math.floor(a.quantite + 1e-6);
       return puce(`ajout/${a.ressource}`, a.ressource, a.auPlus < 1 ? `${a.nom} : plus de place à promettre` : `Garder : ${a.nom}${n ? `, ${nombre(n)} ici` : ''}`, n ? `${a.nom}, ${nombre(n)}` : a.nom, () => { if (std.plis.ouvert('lieu-ajouter')) std.plis.basculer('lieu-ajouter'); regler(f, a.ressource, premierCran(a.quantite, a.auPlus)); }, a.auPlus < 1);
@@ -186,8 +197,8 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
     boutons.find((b) => b.dataset.cle === 'entrepot/aujourdhui')?.setAttribute('aria-label', 'Garder ce qu’il y a aujourd’hui');
     return h('div', 'std-r ecran-r entrepot-r', h('div', 'tete-lieu', retour, h('h2', '', f.nom), std.voir(`entrepot/${f.cle}`, f.nom, f)),
       h('p', `place-lieu ${plein ? 'manque-r' : 'doux'}`, `${plein ? 'Plein' : 'Place prise'} : ${nombre(Math.floor(f.occupe + 1e-6))} ${plein ? 'pour' : 'sur'} ${nombre(f.capacite)}`), std.jauge(f.occupe / Math.max(1, f.capacite), plein ? 'mal' : ''),
-      ...groupes().map(lesCases), aGarder(f), o.peutAgir && boutons.length ? h('div', 'deux-lieu', ...boutons) : null,
-      std.rangees([...(f.id !== undefined && o.peutAgir ? [{ cle: 'lieu-ordre', titre: 'Remplir ce lieu', droite: ordre, dedans: segments }] : []), { cle: 'lieu-comment', titre: 'Comment ça marche', dedans: () => COMMENT.map((t) => h('p', 'comment-lieu', t)) }], 'suite-r'));
+      ...groupes().map(lesCases), transit(f), aGarder(f), o.peutAgir && boutons.length && !f.transit ? h('div', 'deux-lieu', ...boutons) : null,
+      std.rangees([...(f.id !== undefined && !f.transit && o.peutAgir ? [{ cle: 'lieu-ordre', titre: 'Remplir ce lieu', droite: ordre, dedans: segments }] : []), { cle: 'lieu-comment', titre: 'Comment ça marche', dedans: () => COMMENT.map((t) => h('p', 'comment-lieu', t)) }], 'suite-r'));
   }
   return {
     get ouverte() { return cle !== null && fiche !== null; },
@@ -199,7 +210,7 @@ export function creerEntrepots(o: Outils): RubriqueEntrepots {
       // Le bâtiment n'est plus là : on revient à la page.
       if (!fiche) cle = null;
       const ronde = (q: number): number => Math.floor(q + 1e-6);
-      return [depots.map((d) => [d.objetId, d.cases.map((c) => [c.choix, c.ressource, ronde(c.quantite)])]), choix, lieux.map((l) => [l.cle, l.nom, l.reglees, l.tenues, l.priorite]), fiche && { ...fiche, occupe: ronde(fiche.occupe), lignes: fiche.lignes.map((l) => ({ ...l, quantite: ronde(l.quantite) })), autres: fiche.autres.map((l) => ({ ...l, quantite: ronde(l.quantite) })) }];
+      return [depots.map((d) => [d.objetId, d.cases.map((c) => [c.choix, c.ressource, ronde(c.quantite)])]), choix, lieux.map((l) => [l.cle, l.nom, l.reglees, l.tenues, l.priorite, l.transit]), fiche && { ...fiche, occupe: ronde(fiche.occupe), lignes: fiche.lignes.map((l) => ({ ...l, quantite: ronde(l.quantite) })), autres: fiche.autres.map((l) => ({ ...l, quantite: ronde(l.quantite) })) }];
     },
     corps: () => (fiche ? ecran(fiche) : h('div')),
     reculer() {

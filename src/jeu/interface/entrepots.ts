@@ -18,7 +18,7 @@ export const direTenues = (v: Pick<VueEntrepot, 'reglees' | 'tenues'>): string =
   !v.reglees ? 'Rien de réglé' : v.tenues === v.reglees ? (v.reglees > 1 ? `${v.reglees} quantités tenues` : 'La quantité est tenue') : !v.tenues ? `Aucune quantité tenue sur ${v.reglees}` : `${v.tenues} quantité${v.tenues > 1 ? 's' : ''} sur ${v.reglees} tenue${v.tenues > 1 ? 's' : ''}`;
 
 /** « En premier. 3 quantités sur 4 tenues » : la pastille d'un lieu. */
-export const direLieu = (v: Pick<VueEntrepot, 'reglees' | 'tenues' | 'priorite'>): string => `${v.reglees && v.priorite !== 2 ? `${v.priorite === 3 ? 'En premier' : 'En dernier'}. ` : ''}${direTenues(v)}`;
+export const direLieu = (v: Pick<VueEntrepot, 'reglees' | 'tenues' | 'priorite' | 'transit'>): string => v.transit ? 'Dépôt de transit' : `${v.reglees && v.priorite !== 2 ? `${v.priorite === 3 ? 'En premier' : 'En dernier'}. ` : ''}${direTenues(v)}`;
 /** « 34 sur 60 à garder, 80 au plus », « 12 ici, 20 au plus », « 5 ici, à porter ailleurs ». */
 export const direLigne = (l: Pick<LigneEntrepot, 'quantite' | 'garder' | 'max'>, nombre: (n: number) => string): string => {
   const la = nombre(Math.floor(l.quantite + 1e-6));

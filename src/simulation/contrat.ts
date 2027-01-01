@@ -24,7 +24,7 @@ import type { EtatFamilles } from './familles-etat';
 import type { EtatLignee, Vie } from './lignee-etat';
 import type { AEchelle, EtatEtages } from './etages-etat';
 import type { EtatSentiers } from './sentiers-etat';
-import type { Entrepot } from './entrepots-etat';
+import type { Entrepot, LieuEntrepot } from './entrepots-etat';
 import type { EtatLieux } from './noms-lieux-etat';
 import type { EtatMeteo } from './meteo-etat';
 import type { EtatRoles } from './roles-etat';
@@ -162,6 +162,8 @@ export interface Consigne {
   zone?: ZoneDeTravail;
   /** Seulement ce champ. */
   parcelleId?: string;
+  /** Seulement ce dépôt, pour `approvisionner` : on le remplit à ses quantités à garder ; un dépôt de transit, on le vide. */
+  depot?: LieuEntrepot;
 }
 
 /**
@@ -779,6 +781,12 @@ export interface MarqueSol {
   y: number;
   rayon: number;
   depuis: number;
+  /** L'arbre qui était là, pour « Replanter ». Absent : on ne l'a pas noté. */
+  arbre?: string;
+  /** Heures déjà passées à y replanter. */
+  fait?: number;
+  /** On a remis un arbre pour celui-là. */
+  replante?: true;
 }
 
 /** Un endroit où l'on a ramassé : il se regarnit tout seul après quelques jours (`REGARNIR`). */
@@ -809,6 +817,7 @@ export type GenreTravail = 'soigner' | GenreTache | 'creuser_terre' | 'remblayer
   | 'chasser' | 'equiper' | 'dresser'
   // Les transporteurs : regarnir un entrepôt.
   | 'approvisionner'
+  | 'replanter'
   // La météo : couvrir un champ de paille avant une gelée.
   | 'pailler'
   // La vigne : la taille de l'hiver, la vendange de l'automne.

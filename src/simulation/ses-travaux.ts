@@ -17,6 +17,8 @@ import { saitLeMetier, travauxIci } from './zone-de-travail';
 import { refusDePecher } from './peche';
 import { assezDeBois, ceQuiArrete, dispoDe, planchesQuiManquent, nulNeSEnCharge } from './production';
 import { type Fait, type Pastille, couleurs } from './sommaire';
+import { entrepotDe, lieuDeLaConsigne, pourCeDepot, refusDeRemplir, remplirSelonSaListe, vueEntrepots } from './entrepots';
+import { nombreAReplanter, replanterPour } from './replante';
 import { type Travail, raisonBlocage, repondA, tousLesTravaux, travailDe } from './travaux';
 
 /** SES TRAVAUX, UN PAR UN : ce qu'il en fait, ou ce qu'il attend. La couleur vient de `sommaire.ts` ; ici, les faits. */
@@ -37,6 +39,17 @@ function faitDe(m: Monde, p: Personne, c: Consigne, tous: readonly Travail[]): F
   if (bon) return possible(sansOutil(m, p, bon));
   if ((['abattre', 'enlever_rocher', 'debroussailler'] as const).some((g) => aPrendreIci(m, p, c, g).length)) return possible();
   if (l.length) return { phrase: raisonBlocage(m, l[0]!, p.id, false) ?? raisonOutil(m, l[0]!, p.id) ?? '', possible: false, viendra: l.some((t) => t.fait > 0) };
+  if (c.travaux.includes('approvisionner')) {
+    const l = lieuDeLaConsigne(m, c);
+    if (c.depot && !l) return { phrase: 'Ce dépôt n’est plus là', possible: false };
+    const e = entrepotDe(m, l);
+    if (c.depot ? !e : !m.sim.entrepots) return { phrase: 'Règle d’abord ses quantités à garder', possible: false };
+    if (remplirSelonSaListe(m, p, c, true)) return possible();
+    if (e?.transit) { const { bloque } = vueEntrepots(m).find((v) => v.id === e.id)?.transit ?? {}; return bloque ? { phrase: bloque.replace(/\.$/, ''), possible: false } : repos('Le transit est vide'); }
+    const manque = c.depot ? e && refusDeRemplir(m, p, e.id) : null;
+    return manque && !manque.startsWith('Tout est là') ? { phrase: manque.replace(/\.$/, ''), possible: false, viendra: true } : repos(c.depot ? 'Tout y est' : 'Tous les dépôts ont leur compte');
+  }
+  if (c.travaux.includes('replanter')) return replanterPour(m, p, c) ? possible() : repos(nombreAReplanter(m, c) ? 'Plus de place autour des souches' : 'Un arbre remis pour chaque arbre coupé');
   if (c.travaux.includes('scier')) {
     if (planchesQuiManquent(m) < 1) return repos('Il y a assez de planches');
     // Du bois, il y en a : ce qui l'arrête est ailleurs (plus de place, ou un bois que l'on garde).
@@ -72,7 +85,7 @@ function pastilles(m: Monde, p: Personne): Pastille[] {
   if (!p.consignes.length) return [];
   const tous = tousLesTravaux(m);
   const t = p.activite.ordre === undefined ? travailDe(m, p.activite.cle) : null;
-  const rang = t ? p.consignes.findIndex((c) => repondA(t, c)) : -1;
+  const rang = t ? p.consignes.findIndex((c) => repondA(t, c) && (t.genre !== 'approvisionner' || pourCeDepot(m, c, t.cle))) : -1;
   return couleurs(p.consignes.map((c, i) => (i === rang ? possible(`${TRAVAUX[t!.genre].fait[0]!.toUpperCase()}${TRAVAUX[t!.genre].fait.slice(1)}`) : faitDe(m, p, c, tous))), rang < 0 ? null : rang);
 }
 /** Une couleur et une phrase par travail de sa liste, dans l'ordre. */

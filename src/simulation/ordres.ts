@@ -18,12 +18,13 @@ import { allerAEtage, etageVise } from './etages';
 import { grilleDe, jointAPied, voieLibre } from './grille';
 import { type Monde, RIEN, quantite, raccourcir } from './monde';
 import { estNourriture, phraseSansPlace, placePour, stockDe } from './stocks';
-import { aDegager, aRemplir, deLaCle } from './entrepots';
+import { aDegager, aRemplir, deLaCle, remplirSelonSaListe } from './entrepots';
 import { dansLaZone } from './zone-peinte';
 import { pecherOuPieger } from './peche-de-chaque-jour';
 import { collecter } from './collecte';
 import { assezDeBois } from './production';
 import { estPorteur, livraison, rangerAuRepos, travailDuPorteur } from './ramassage';
+import { replanterPour } from './replante';
 import { type Designation, ajouterTache, preparer } from './designation';
 import { rangAuRepos, rangDuVigneron } from './treilles';
 import { attendSonOutil } from './outils-attente';
@@ -183,9 +184,11 @@ export function travailPermanent(m: Monde, p: Personne): Travail | null {
   const presse = champConfieQuiPresse(m, p);
   if (presse) return presse;
   for (const c of p.consignes) {
-    const t = lePlusUtile(m, p, (x) => repondA(x, c)) ?? choisirDansLaZone(m, p, c) ?? pecherOuPieger(m, p, c);
+    const t = lePlusUtile(m, p, (x) => repondA(x, c)) ?? choisirDansLaZone(m, p, c) ?? pecherOuPieger(m, p, c) ?? remplirSelonSaListe(m, p, c) ?? replanterPour(m, p, c);
     if (t) return t;
   }
+  // Tout est entamé : le dernier peu de ses dépôts.
+  for (const c of p.consignes) { const t = remplirSelonSaListe(m, p, c, true); if (t) return t; }
   return p.consignes.length ? champACeder(m, p) : null;
 }
 const travailDAvis = (m: Monde, p: Personne, a: Avis): Travail | null => {

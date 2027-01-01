@@ -13,6 +13,7 @@ import { METIER_VOULU, TRAVAUX_A_CONFIER } from './donnees/embauche';
 import { tousLesTravaux } from './travaux';
 import { bergeSous } from './peche';
 import { bonnePlace } from './pieges';
+import { estCoupe } from './replante';
 import { dansLaZone } from './zone-peinte';
 
 const CHAMPS: readonly GenreTravail[] = ['becher', 'semer', 'apporter_graines', 'desherber', 'recolter'];
@@ -24,11 +25,13 @@ export function travauxIci(etat: EtatJeu, z: ZoneDeTravail): GenreTravail[] {
   const r = new Set<GenreTravail>();
   for (const s of sauvagesPres(etat, { x0: z.x - z.rayon, y0: z.y - z.rayon, x1: z.x + z.rayon, y1: z.y + z.rayon }, 0)) {
     if (!la(s) || !estAMoi(etat, s.x, s.y)) continue;
-    if (s.sorte === 'arbre') r.add('abattre').add('glaner');
+    // Là où l'on coupera, on pourra replanter.
+    if (s.sorte === 'arbre') r.add('abattre').add('glaner').add('replanter');
     else if (s.sorte === 'rocher') r.add('enlever_rocher').add('glaner');
     else if (estBuisson(s)) r.add('debroussailler');
   }
   if (m.sim.parcelles.some((p) => p.cases.some((c) => la({ x: c.x + 0.5, y: c.y + 0.5 })))) for (const g of CHAMPS) r.add(g);
+  if (m.sim.marques.some((x) => estCoupe(x) && la(x))) r.add('replanter');
   if (m.sim.chantiers.some((c) => la(c))) r.add('batir').add('apporter_materiaux');
   for (const s of m.sim.stocks) if (la(s)) {
     if (s.genre === 'foyer') { r.add('garnir_feu'); if (m.sim.cuisine) r.add('cuisiner'); }
@@ -67,6 +70,9 @@ export function travauxAConfier(etat: EtatJeu, personneId?: string): readonly Ge
     ...(s?.peche ? [] : (['pecher', 'poser_collet', 'relever_collet'] as const)),
     ...(s?.soif ? [] : (['puiser'] as const)), ...(s?.meteo ? [] : (['pailler'] as const)), ...(s?.outils ? [] : (['entretenir_outil', 'forger_outil'] as const)), ...(s?.cuisine ? [] : (['cuisiner', 'conserver', 'arroser'] as const)), ...(s?.fours ? [] : (['ouvrager', 'fondre', 'trier'] as const)),
   ]);
+  // Un avis au babillard ne dit ni quel dépôt, ni où replanter : ces deux-là ne se donnent qu'à quelqu'un.
+  if (!s?.entrepots || personneId === undefined) sans.add('approvisionner');
+  if (!etat.carte || personneId === undefined) sans.add('replanter');
   const p = personneId === undefined ? undefined : s?.personnes.find((x) => x.id === personneId);
   return TRAVAUX_A_CONFIER.filter((g) => !sans.has(g) && (personneId === undefined || saitLeMetier(p, g)));
 }

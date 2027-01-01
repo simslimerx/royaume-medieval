@@ -21,6 +21,8 @@ export interface Entrepot {
   /** Absent : normale. 3 : servi d'abord. 1 : en dernier. */
   readonly priorite?: Priorite;
   readonly regles: Readonly<Partial<Record<IdRessource, RegleEntrepot>>>;
+  /** Dépôt de transit : chacun y dépose en passant, rien n'y reste, celui qui remplit les dépôts le vide vers les autres. Il n'a alors aucune quantité réglée. */
+  readonly transit?: true;
 }
 
 type Brut = Readonly<Record<string, unknown>>;
@@ -28,7 +30,7 @@ const estObjet = (v: unknown): v is Brut => typeof v === 'object' && v !== null 
 const texte = (v: unknown): v is string => typeof v === 'string' && v !== '';
 const compte = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 1;
 const plafond = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0;
-function lieuLu(v: unknown): LieuEntrepot | null {
+export function lieuLu(v: unknown): LieuEntrepot | null {
   if (!estObjet(v)) return null;
   if (v['genre'] === 'objet' && texte(v['objetId'])) return { genre: 'objet', objetId: v['objetId'] };
   if (v['genre'] === 'maison' && texte(v['maisonId'])) return { genre: 'maison', maisonId: v['maisonId'], pieces: Array.isArray(v['pieces']) ? v['pieces'].filter(texte) : [] };
@@ -45,9 +47,10 @@ export function relireEntrepots(v: unknown, ressources: object): readonly Entrep
       const regle: RegleEntrepot = { ...(compte(x['garder']) && { garder: Math.floor(x['garder']) }), ...(plafond(x['max']) && { max: Math.floor(x['max']) }), ...((compte(x['garder']) || plafond(x['max'])) && plafond(x['depuis']) && { depuis: x['depuis'] }) };
       return regle.garder === undefined && regle.max === undefined ? [] : [[r, regle] as const];
     })) as Entrepot['regles'];
-    if (!Object.keys(regles).length) return [];
+    const transit = b['transit'] === true;
+    if (!transit && !Object.keys(regles).length) return [];
     vus.add(id);
-    return [{ id, lieu, ...((b['priorite'] === 1 || b['priorite'] === 3) && { priorite: b['priorite'] }), regles }];
+    return [{ id, lieu, ...((b['priorite'] === 1 || b['priorite'] === 3) && { priorite: b['priorite'] }), regles: transit ? {} : regles, ...(transit && { transit: true as const }) }];
   });
   return l.length ? l : undefined;
 }
