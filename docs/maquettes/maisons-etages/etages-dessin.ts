@@ -24,8 +24,8 @@ const MARGE = 2;
 const env = { ...envPourHeure(13), pxParM: PX };
 const [HAUT, GAUCHE, BAS] = [0, -Math.PI / 2, Math.PI];
 type Pose = [type: string, x: number, y: number, angle: number, plus?: { modele?: number; l?: number; h?: number }];
-export interface Gout { taille: 'petit' | 'grand' | 'sans'; mur: string; sol: string; monte: 'echelle' | 'escalier'; echelle: number; /** La grande salle vidée, avec un seul escalier au milieu. */ essai: boolean; forme: Forme; double: boolean; niveau: number; /** Ce que l'on met au grenier. */ usage: 'grain' | 'dormir' | 'foin'; tuiles: 'bon' | 'vieilli' | 'troue' }
-export const GOUT: Gout = { taille: 'petit', mur: 'colombages', sol: 'bois', monte: 'echelle', echelle: 2, essai: false, forme: 'droit', double: false, niveau: 3, usage: 'grain', tuiles: 'bon' };
+export interface Gout { taille: 'petit' | 'grand' | 'sans'; mur: string; sol: string; monte: 'echelle' | 'escalier'; echelle: number; /** La grande salle vidée, avec un seul escalier au milieu. */ essai: boolean; forme: Forme; double: boolean; niveau: number; /** Ce que l'on met au grenier. */ usage: 'grain' | 'dormir' | 'foin'; tuiles: 'bon' | 'vieilli' | 'troue'; /** Le sous-sol : jusqu'où, ses murs, ce qu'on y met. */ fosse: 'maison' | 'jardin' | 'terre'; fini: 'mixte' | 'terre' | 'bois' | 'pierre'; reserve: 'vin' | 'vivres' | 'tresor' }
+export const GOUT: Gout = { taille: 'petit', mur: 'colombages', sol: 'bois', monte: 'echelle', echelle: 2, essai: false, forme: 'droit', double: false, niveau: 3, usage: 'grain', tuiles: 'bon', fosse: 'jardin', fini: 'mixte', reserve: 'vin' };
 export interface Image { c: HTMLCanvasElement; x: number; y: number; l: number; h: number }
 export interface Batie { id: string; type: string; centre: Vec; /** Ce que l'on voit à chaque étage ; absent : elle n'a pas cet étage. */ vues: Map<number, Image>; /** Toit fermé : lucarnes, étage plus petit, balcon. */ ferme: Image; /** Le toit entier, pour qui n'a pas l'étage regardé. */ toit: Image }
 
@@ -178,12 +178,25 @@ export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
     niveaux.set(2, { grenier: true, pieces: pieces('bois', 'bois'), ouvertures: passages, meubles: affaires[g.usage] });
   }
   if (tour) niveaux.set(1, { pieces: plan.pieces.map(({ id, contour: q }) => ({ id, contour: q, sol: 'bois', mur: 'pierre' })), ouvertures: plan.ouvertures.filter((x) => x.type === 'fenetre'), meubles: [['lit_bois', 1.5, 2.5, HAUT], ['tapis', 2.9, 3.4, 0, { l: 1.6, h: 1.1 }], ['coffre', 2.6, 4.55, BAS]] });
-  if (artisan) niveaux.set(-1, {
-    cave: true,
-    pieces: [{ id: 'c0', contour: salle, sol: 'pierre', mur: 'pierre' }, { id: 'c1', contour: chambre, sol: 'pierre', mur: 'pierre' }, { id: 'c2', contour: atelier, sol: 'terre_battue', mur: 'pierre' }, { id: 'c3', contour: v([4, 4.5], [9, 4.5], [9, 9.5], [4, 9.5]), sol: 'terre_battue', mur: 'pierre' }, { id: 'c4', contour: v([4, 9.5], [9, 9.5], [9, 14], [4, 14]), sol: 'terre_battue', mur: 'pierre' }].map((p) => (p.id === 'c2' ? { ...p, contour: v([0, 4.5], [4, 4.5], [4, 8], [0, 8]) } : p)),
-    ouvertures: [porte('a', 'c1', 4, 0.3), porte('b', 'c2', 0, 0.3), porte('c', 'c3', 0, 0.75), porte('d', 'c4', 0, 0.5)],
-    meubles: [['tonneau', 0.8, 0.8, 0], ['tonneau', 1.6, 0.8, 0, { modele: 1 }], ['tonneau', 2.4, 0.8, 0], ['casier_vin', 0.55, 2.4, GAUCHE], ['caisse', 6.3, 0.8, 0], ['caisse', 7.1, 0.8, 0], ['lanterne', 3, 2.2, 0], ['tonneau', 0.8, 5.4, 0], ['tonneau', 0.8, 6.3, 0], ['lanterne', 2.4, 6.4, 0], ['sacs_grain', 4.9, 8.7, 0], ['sacs_grain', 5.9, 8.7, 0.2], ['lanterne', 6.5, 6.6, 0], ['caisse', 8.3, 8.6, 0], ['jarre', 4.7, 13.3, 0], ['jarre', 5.3, 13.3, 0], ['lanterne', 6.5, 11.6, 0], ['coffre', 8.5, 12, -GAUCHE]], gens: [[2.6, 1.9, -1.3, 'boulanger']],
-  });
+  if (artisan) {
+    const rect = (x0: number, y0: number, x1: number, y1: number): Vec[] => v([x0, y0], [x1, y0], [x1, y1], [x0, y1]);
+    const habit = (roche: boolean): { sol: string; mur: string } => (g.fini === 'pierre' || (g.fini === 'mixte' && roche) ? { sol: 'pierre', mur: 'pierre' } : g.fini === 'bois' ? { sol: 'bois', mur: 'bois' } : { sol: 'terre_battue', mur: g.fini === 'terre' ? 'torchis' : 'pierre' });
+    const loin = g.fosse !== 'maison';
+    const tout = g.fosse === 'terre';
+    const coin: Record<Gout['reserve'], Pose[]> = {
+      vin: [['casier_vin', 1, 0.5, HAUT], ['casier_vin', 2.3, 0.5, HAUT], ['casier_vin', 3.6, 0.5, HAUT], ['tonneau', 0.7, 3.8, 0], ['tonneau', 1.5, 3.8, 0, { modele: 1 }], ['tonneau', 2.3, 3.8, 0], ['table_ronde', 1.9, 2.2, 0], ['tabouret', 1.05, 2.3, 0], ['tabouret', 2.7, 2.1, 0], ['lanterne', 1.9, 2.2, 0], ['tonneau', 6.3, 0.8, 0], ['tonneau', 7.1, 0.8, 0, { modele: 1 }], ['tonneau', 8.3, 2, 0], ['lanterne', 7.4, 2.6, 0]],
+      vivres: [['cellier', 1.4, 0.52, HAUT], ['saloir', 3.3, 0.75, 0], ['jarre', 0.6, 2, 0], ['jarre', 0.6, 2.6, 0], ['jarre', 0.6, 3.2, 0], ['caisse', 1.2, 3.9, 0], ['caisse', 2, 3.9, 0], ['sacs_grain', 3, 3.8, 0], ['lanterne', 2.4, 2.3, 0], ['garde_manger', 6.6, 0.55, HAUT], ['panier', 7.7, 0.8, 0], ['panier', 8.2, 1.4, 0], ['lanterne', 7.4, 2.6, 0]],
+      tresor: [['coffre_fort', 1, 0.6, HAUT], ['coffre_cloute', 2.4, 0.55, HAUT], ['coffre_serrure', 3.5, 0.55, HAUT], ['tapis', 2, 2.3, 0], ['lanterne', 2, 2.3, 0], ['coffre', 0.5, 3.4, GAUCHE], ['armoire', 6.7, 0.55, HAUT], ['lanterne', 7.4, 2.6, 0]],
+    };
+    niveaux.set(-1, {
+      cave: true,
+      pieces: [{ id: 'c0', contour: salle, ...habit(true) }, { id: 'c1', contour: chambre, ...habit(true) }, { id: 'c2', contour: rect(0, 4.5, 4, 8), ...habit(false) },
+        ...(loin ? [{ id: 'c3', contour: rect(4, 4.5, 9, 9.5), ...habit(false) }, { id: 'c4', contour: rect(4, 9.5, 9, 14), ...habit(false) }] : []),
+        ...(tout ? [{ id: 'c5', contour: rect(9, 4.5, 14, 9.5), ...habit(false) }, { id: 'c6', contour: rect(9, 9.5, 14, 14), ...habit(false) }, { id: 'c7', contour: rect(-1, 9.5, 4, 14), ...habit(false) }] : [])],
+      ouvertures: [porte('a', 'c1', 4, 0.3), porte('b', 'c2', 0, 0.3), ...(loin ? [porte('c', 'c3', 0, 0.75), porte('d', 'c4', 0, 0.5)] : []), ...(tout ? [porte('e', 'c5', 3, 0.5), porte('f', 'c6', 0, 0.5), porte('g', 'c7', 1, 0.5)] : [])],
+      meubles: [...coin[g.reserve], ['tonneau', 0.8, 5.4, 0], ['tonneau', 0.8, 6.3, 0], ['lanterne', 2.4, 6.4, 0], ['sacs_grain', 4.9, 8.7, 0], ['sacs_grain', 5.9, 8.7, 0.2], ['lanterne', 6.5, 6.9, 0], ['caisse', 8.3, 8.6, 0], ['jarre', 4.7, 13.3, 0], ['jarre', 5.3, 13.3, 0], ['lanterne', 6.5, 11.6, 0], ['coffre', 8.5, 12, -GAUCHE], ['lanterne', 11.5, 7, 0], ['lanterne', 11.5, 11.7, 0], ['lanterne', 1.5, 11.7, 0], ['caisse', 13, 5.3, 0], ['tonneau', 13.1, 13.2, 0]], gens: [[3.4, 2.6, -2.6, 'boulanger']],
+    });
+  }
 
   const monter = (c: Ctx, n: number): void => {
     if (artisan && g.essai) { if (n === 0) dessinerEscalier(c, o.x + 2.75, o.y + 2.35, { forme: g.forme, double: g.double, niveau: g.niveau }); return; }
@@ -207,7 +220,7 @@ export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
   const avecBalcon = artisan && g.taille !== 'sans';
   const vues = new Map<number, Image>();
   for (const [n, niveau] of niveaux) {
-    const cadre = niveau.cave ? { ...b, y1: o.y + 14 } : b;
+    const cadre = niveau.cave ? { x0: o.x - 1, y0: o.y, x1: o.x + 14, y1: o.y + 14 } : b;
     vues.set(n, image(cadre, MARGE, (c) => {
       const [objets, tour2] = maison(niveau, 0, n * 31);
       // Plus bas que l'étage regardé : le toit de la partie plus basse, et le balcon.
@@ -237,7 +250,25 @@ export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
         for (let x = z.x0 + 0.75, i = 0; x < z.x1; x += 1.3, i++) for (const y of [z.y0 + 0.45, o.y + 4.5 - 0.45]) { const s = rectangle(x, y, 0.16, 0.95); ombreContact(c, s, 0.06, 0.4); planches(c, s, { angle: Math.PI / 2, teinte: PALETTE.bois, largeur: 0.2, longueur: 3, graine: i }); biseau(c, s, 0.04, 0.8); contourEncre(c, s, { ep: TRAIT.fin, graine: i }); }
         c.restore();
       }
-      if (niveau.cave) { c.save(); c.beginPath(); chemin(c, bord); c.clip(); c.globalAlpha = 0.22; c.fillStyle = '#0d0814'; c.fillRect(b.x0 - 2, b.y0 - 2, 20, 20); c.restore(); }
+      if (niveau.cave) {
+        c.save(); c.beginPath(); chemin(c, bord); c.clip();
+        // Les étais : des poteaux qui tiennent le plafond de chaque grande pièce creusée hors de la maison.
+        for (const q of niveau.pieces.slice(3)) { const z = boite(q.contour); for (const [x, y] of [[z.x0 + 1.5, z.y0 + 1.4], [z.x1 - 1.5, z.y0 + 1.4], [z.x0 + 1.5, z.y1 - 1.4], [z.x1 - 1.5, z.y1 - 1.4]] as const) { const e = { x: o.x + x, y: o.y + y }; ombreContact(c, rectangle(e.x, e.y, 0.3, 0.3), 0.18, 0.6); dessinerPoteau(c, e, 0, 0.3, g.fini === 'pierre' ? PALETTE.pierre : PALETTE.bois, Math.round(x * 9 + y)); } }
+        // La nuit de sous terre, percée par les lanternes.
+        const nuit = document.createElement('canvas'); nuit.width = c.canvas.width; nuit.height = c.canvas.height;
+        const k = nuit.getContext('2d')!; k.fillStyle = '#0d0814'; k.globalAlpha = 0.62; k.fillRect(0, 0, nuit.width, nuit.height); k.globalAlpha = 1; k.setTransform(c.getTransform());
+        const feux = niveau.meubles.filter((m) => m[0] === 'lanterne' && niveau.pieces.some((q) => dansContour(q.contour, m[1], m[2])));
+        k.globalCompositeOperation = 'destination-out';
+        for (const [, x, y] of feux) { const l = k.createRadialGradient(o.x + x, o.y + y, 0.2, o.x + x, o.y + y, 3.1); l.addColorStop(0, '#000'); l.addColorStop(0.45, '#000a'); l.addColorStop(1, '#0000'); k.fillStyle = l; k.fillRect(o.x + x - 3.2, o.y + y - 3.2, 6.4, 6.4); }
+        c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(nuit, 0, 0); c.restore();
+        c.globalCompositeOperation = 'soft-light';
+        for (const [, x, y] of feux) { const l = c.createRadialGradient(o.x + x, o.y + y, 0, o.x + x, o.y + y, 2.4); l.addColorStop(0, PALETTE.lumiereChaude); l.addColorStop(1, '#ffc67e00'); c.fillStyle = l; c.fillRect(o.x + x - 2.5, o.y + y - 2.5, 5, 5); }
+        c.restore();
+        if (g.fosse === 'terre') {
+          // La borne : au-delà, c'est la terre d'une famille.
+          c.save(); c.strokeStyle = '#e0563a'; c.lineWidth = 0.13; c.setLineDash([0.45, 0.32]); c.beginPath(); c.moveTo(o.x + 14.75, o.y + 1); c.lineTo(o.x + 14.75, o.y + 15); c.stroke(); c.restore();
+        }
+      }
       monter(c, n);
       if (n === 0 && avecBalcon) sousBalcon(c, o);
     }));

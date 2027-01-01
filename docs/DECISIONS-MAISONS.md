@@ -66,6 +66,8 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - Un étage est offert à partir de quel niveau de richesse ? Du niveau 3.
 - Que peut-on mettre sur un balcon ? Tout ce qui va dehors : banc, table, fleurs, linge.
 
+- « Fait le prochain chapitre et je pourrais valider les 2 apres » : les chapitres 4 et 5 se valident ensemble.
+
 ## Pas décidé
 
 Qui entretient, et avec quoi ; ce que changent les états ; comment il est prévenu ; ce qu'on fait d'une ruine ; le coût d'un étage ; combien d'étages au plus.

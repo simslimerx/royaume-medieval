@@ -92,6 +92,32 @@
      "fait": "Une tache d’abord, avec l’avertissement. Ensuite l’eau tombe, et seulement ce qui est dessous s’abîme."
     }
    ]
+  },
+  {
+   "nom": "Le sous-sol",
+   "ecrans": [
+    {
+     "id": "cave",
+     "nom": "Le sous-sol",
+     "dit": "Il passe sous le balcon et la rue. La trappe d’aujourd’hui devient son entrée, et garde ce qu’elle contient.",
+     "avant": "Aussi grand qu’on veut, dans sa zone.",
+     "fait": "Deux grandes pièces creusées plus loin que la maison."
+    },
+    {
+     "id": "creuser",
+     "nom": "Creuser plus loin",
+     "dit": "Essaie les trois grandeurs et les trois sortes de murs. Tu creuses sous ta terre, jamais sous celle d’une famille.",
+     "avant": "Aussi grand qu’on veut, tant que c’est dans sa zone.",
+     "fait": "Des poteaux tiennent le plafond des grandes pièces. La ligne rouge montre où tu dois t’arrêter."
+    },
+    {
+     "id": "vin",
+     "nom": "La cave à vin",
+     "dit": "Essaie les trois usages : le vin, les vivres, ou ton trésor.",
+     "avant": "La cave à vin va avec le sous-sol.",
+     "fait": "Des casiers, des tonneaux, et une petite table pour goûter."
+    }
+   ]
   }
  ],
  "questions": [
@@ -279,6 +305,60 @@
    "reponses": [
     "Oui, s’il y a de la place au sec ailleurs",
     "Non, c’est à moi de le dire"
+   ]
+  },
+  {
+   "chapitre": 5,
+   "cle": "vin",
+   "texte": "Le vin au sous-sol ?",
+   "reponses": [
+    "Il se bonifie deux fois plus vite qu’en haut",
+    "Il se bonifie comme ailleurs"
+   ]
+  },
+  {
+   "chapitre": 5,
+   "cle": "creuser",
+   "texte": "Creuser, qu’est-ce que ça donne ?",
+   "reponses": [
+    "Des jours de travail, et de la terre et de la pierre à garder",
+    "Seulement des jours de travail"
+   ]
+  },
+  {
+   "chapitre": 5,
+   "cle": "etais",
+   "texte": "Les grandes pièces ont-elles besoin de poteaux ?",
+   "reponses": [
+    "Oui, et le jeu les place tout seul",
+    "Non, aucun poteau"
+   ]
+  },
+  {
+   "chapitre": 5,
+   "cle": "trappe",
+   "texte": "Une trappe dehors, pour descendre les tonneaux sans passer par la maison ?",
+   "reponses": [
+    "Oui, si je veux en bâtir une",
+    "Non, on passe toujours par la maison"
+   ]
+  },
+  {
+   "chapitre": 5,
+   "cle": "eau",
+   "texte": "Creuser tout près d’une rivière ou d’un lac ?",
+   "reponses": [
+    "Non, il faut rester à trois mètres de l’eau",
+    "Oui, partout"
+   ]
+  },
+  {
+   "chapitre": 5,
+   "cle": "sous",
+   "texte": "Combien de sous-sols, l’un sous l’autre ?",
+   "reponses": [
+    "Un seul",
+    "Deux"
    ]
   }
  ]
