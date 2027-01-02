@@ -1,0 +1,220 @@
+{
+ "titre": "Ce qui se déplace une fois bâti",
+ "cle": "essai-bouger-1",
+ "recherche": "Page d'essai d'un jeu de village médiéval : deux téléphones côte à côte. Ce qui peut encore se déplacer une fois la maison bâtie : murs, portes, fenêtres, sols, escaliers, meubles légers et lourds. On essaie, on accepte ou on demande un changement, et l'on répond à quelques questions.",
+ "chapitres": [
+  {
+   "nom": "La maison",
+   "ecrans": [
+    {
+     "id": "maison",
+     "nom": "La maison",
+     "dit": "Bâtie, elle ne se déplace plus : il n’y a pas de bouton « Déplacer », seulement « Démolir ». C’est déjà ainsi aujourd’hui. Tant qu’il n’y a que les piquets, elle se déplace encore."
+    },
+    {
+     "id": "mur",
+     "nom": "Un mur",
+     "dit": "Touche « Suite » pour voir les étapes. On tire le mur : le neuf se bâtit d’abord, l’ancien est démoli après. C’est déjà ainsi aujourd’hui."
+    },
+    {
+     "id": "porte",
+     "nom": "Une porte",
+     "dit": "À gauche, une porte bâtie se déplace d’un coup, gratuitement. À droite, la neuve se bâtit d’abord, puis l’ancienne est démolie. Tu peux aussi la tirer toi-même."
+    },
+    {
+     "id": "fenetre",
+     "nom": "Une fenêtre",
+     "dit": "Pareil que la porte : la neuve d’abord, l’ancienne après."
+    },
+    {
+     "id": "sol",
+     "nom": "Le sol",
+     "dit": "À gauche, un autre sol ne coûte rien. À droite, c’est un chantier : il faut les matériaux et du travail."
+    },
+    {
+     "id": "escalier",
+     "nom": "L’escalier",
+     "dit": "Il se détruit et se rebâtit. Le neuf d’abord, pour que personne ne reste bloqué en haut."
+    }
+   ]
+  },
+  {
+   "nom": "Les meubles",
+   "ecrans": [
+    {
+     "id": "leger",
+     "nom": "Un meuble léger",
+     "dit": "Une table de bois : elle se déplace, comme aujourd’hui."
+    },
+    {
+     "id": "lourd",
+     "nom": "Un meuble trop lourd",
+     "dit": "Un bain en pierre : à droite, plus de « Déplacer ». On touche « Démonter », et la moitié des matériaux revient."
+    },
+    {
+     "id": "feu",
+     "nom": "Les feux",
+     "dit": "Cheminées, âtres, fours et cuisinières sont maçonnés : ils se démontent, ils ne se déplacent pas."
+    },
+    {
+     "id": "lourds",
+     "nom": "Tous les lourds",
+     "dit": "Voici ma liste. Touche-les à droite : ils disent « Démonter ». À gauche, ils se déplacent tous."
+    },
+    {
+     "id": "legers",
+     "nom": "Ceux qui se portent encore",
+     "dit": "Même grands, ceux-ci se déplacent : lit à baldaquin, armoire, table de banquet, baignoire de cuivre, coffre-fort, métier à tisser, enclume."
+    }
+   ]
+  },
+  {
+   "nom": "Tu n’y avais pas pensé",
+   "ecrans": [
+    {
+     "id": "puits",
+     "nom": "Dehors : le puits",
+     "dit": "Ce qui est bâti dehors suit la même règle : puits, fontaine, statue, moulins, fours, serres, pressoir. À droite, « Démolir » au lieu de « Déplacer »."
+    }
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "chapitre": 1,
+   "cle": "gesteporte",
+   "texte": "Comment changer une porte ou une fenêtre de place ?",
+   "reponses": [
+    "Je la tire : la neuve se bâtit, et l’ancienne est démolie toute seule après",
+    "Je pose la neuve, et j’enlève l’ancienne moi-même"
+   ]
+  },
+  {
+   "chapitre": 1,
+   "cle": "deuxmurs",
+   "texte": "Plusieurs murs à refaire en même temps ?",
+   "reponses": [
+    "Un mur à la fois, pour garder une sortie et un toit",
+    "Tous ensemble, plus vite"
+   ]
+  },
+  {
+   "chapitre": 1,
+   "cle": "prixsol",
+   "texte": "Quand on remplace un sol ?",
+   "reponses": [
+    "Le neuf se paie en entier, et l’ancien rend la moitié de ses matériaux",
+    "Le neuf se paie en entier, et l’ancien est perdu"
+   ]
+  },
+  {
+   "chapitre": 1,
+   "cle": "modeleporte",
+   "texte": "Changer seulement le modèle d’une porte, au même endroit ?",
+   "reponses": [
+    "C’est une porte neuve à bâtir : l’ancienne reste en place jusqu’au bout",
+    "Gratuit et tout de suite"
+   ]
+  },
+  {
+   "chapitre": 2,
+   "cle": "marbre",
+   "texte": "Les meubles de pierre, de marbre et de brique (bains, bassin, comptoirs, évier, table et bureau de marbre, casiers de pierre, cave voûtée, cuve à bière) ?",
+   "reponses": [
+    "Trop lourds : ils se démontent",
+    "Ils se déplacent quand même"
+   ]
+  },
+  {
+   "chapitre": 2,
+   "cle": "coffres",
+   "texte": "Le coffre-fort scellé et l’armoire forte ?",
+   "reponses": [
+    "Scellés au sol : ils se démontent. Le coffre-fort simple se déplace",
+    "Tous les coffres se déplacent",
+    "Aucun coffre-fort ne se déplace"
+   ]
+  },
+  {
+   "chapitre": 2,
+   "cle": "grands",
+   "texte": "Les grands meubles de bois et les baignoires de métal ?",
+   "reponses": [
+    "Ils se déplacent",
+    "Trop lourds : ils se démontent"
+   ]
+  },
+  {
+   "chapitre": 2,
+   "cle": "pleins",
+   "texte": "Un meuble plein, comme un coffre ou une armoire ?",
+   "reponses": [
+    "Il se déplace avec ce qu’il contient",
+    "Il faut le vider d’abord"
+   ]
+  },
+  {
+   "chapitre": 2,
+   "cle": "demonterplein",
+   "texte": "Démonter un meuble lourd qui est plein ?",
+   "reponses": [
+    "Ce qu’il contient est posé à côté, après te l’avoir dit",
+    "Interdit tant qu’il est plein"
+   ]
+  },
+  {
+   "chapitre": 2,
+   "cle": "porter",
+   "texte": "Déplacer un meuble léger, ça se passe comment ?",
+   "reponses": [
+    "Tout de suite et gratuitement, comme aujourd’hui",
+    "Quelqu’un doit le porter, et cela prend du temps"
+   ]
+  },
+  {
+   "chapitre": 3,
+   "cle": "dehors",
+   "texte": "Ce qui est bâti dehors (puits, fontaine, moulin, four, serre) ?",
+   "reponses": [
+    "Comme la maison : on démolit et on rebâtit",
+    "Il se déplace, comme aujourd’hui"
+   ]
+  },
+  {
+   "chapitre": 3,
+   "cle": "clotures",
+   "texte": "Les clôtures, les murets et les haies ?",
+   "reponses": [
+    "Ils se déplacent encore : ils ne coûtent rien",
+    "On démolit et on rebâtit"
+   ]
+  },
+  {
+   "chapitre": 3,
+   "cle": "occupe",
+   "texte": "Quelqu’un dort dans la pièce, ou se sert du meuble ?",
+   "reponses": [
+    "Les travaux attendent qu’il ait fini",
+    "On commence tout de suite, il s’en va"
+   ]
+  },
+  {
+   "chapitre": 3,
+   "cle": "avis",
+   "texte": "Changer d’avis après avoir commandé ?",
+   "reponses": [
+    "Six heures de jeu pour annuler sans rien perdre, comme aujourd’hui",
+    "Pas de retour"
+   ]
+  },
+  {
+   "chapitre": 3,
+   "cle": "anciennes",
+   "texte": "Les maisons déjà bâties dans ta partie ?",
+   "reponses": [
+    "Elles suivent les nouvelles règles, et rien ne bouge ni ne se perd",
+    "Seulement les maisons neuves"
+   ]
+  }
+ ]
+}
