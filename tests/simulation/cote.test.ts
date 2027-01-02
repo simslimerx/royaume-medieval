@@ -34,6 +34,7 @@ const PREND: Readonly<Record<string, string>> = {
   'cuisine.ts': 'ce qui se mange, et le bois du feu', 'elevage.ts': 'ce que mangent les bêtes', 'rangement.ts': 'ce qui se conserve, et le bois du fumoir', 'richesse.ts': 'ce que l’on mange à la fête', 'soif.ts': 'ce que l’on boit',
   'au-commun.ts': 'ce qui se mange', 'roles.ts': 'le sel', 'montagne.ts': 'la pierre à tailler, qu’aucun atelier ne demande', 'travaux.ts': 'le bois et les outils', 'outils.ts': 'les outils cassés',
   'habits.ts': 'un habit ou un bijou fini, qu’aucun atelier ne demande', 'bijoux.ts': 'un bijou fini, qu’aucun atelier ne demande', 'vin.ts': 'ce que l’on boit, sous `libreDe` ; la fête passe par `prendreLibre`',
+  'incidents-maison.ts': 'le grain que mangent les souris, jamais mis de côté', 'maisons-temps.ts': 'les vivres qui se gâtent dans une maison délabrée et vide, jamais mis de côté',
   'prets.ts': 'une saisie : elle prend tout, et ce qui n’est plus là se raye (`rayerLesDisparus`)',
 };
 describe('une seule porte', () => {

@@ -36,7 +36,7 @@ export const PRECISION: Readonly<Record<string, string>> = {
   collets: 'Pose des collets et relève les prises', pecher: 'Peins d’abord où, au bord de l’eau', poser_collet: 'Dans les herbes, au bord des bois', chasser: 'Le petit gibier, hors du printemps',
   soins: 'Arrose, protège du gel, met le fumier', betes: 'Nourrit, soigne et tond', foin: 'Fauche les prés et fait les bottes', vigne: 'Taille en hiver, vendange en automne', mine: 'Creuse, sonde et exploite les filons', terre: 'Fossés, canaux et remblais', entretien: 'Les toits, les clôtures et les outils',
   arroser: 'Les champs et les jeunes arbres', pailler: 'Protège du gel', fumer_champ: 'Le fumier nourrit la terre', puiser: 'Remplit les cruches et les outres', prospecter: 'Cherche les filons', extraire: 'Sort le minerai', tailler: 'Des blocs pour bâtir',
-  entretenir_maison: 'La visite de l’année et les réparations',
+  entretenir_maison: 'La visite de l’année, les réparations',
   replanter: 'Un arbre pour chaque arbre coupé', approvisionner: 'Jusqu’à tes quantités à garder',
   planches: 'Deux bûches donnent des planches', cuisine: 'Prépare les repas de tout le monde',
   apporter_graines: 'Les porte au champ avant de semer', cueillir: 'Les fruits de tes arbres', apporter_materiaux: 'Sans construire', ranger: 'Ce qui traîne par terre', glaner: 'Branches, pierres et paille par terre', debroussailler: 'Enlève les buissons',

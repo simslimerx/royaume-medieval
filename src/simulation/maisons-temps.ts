@@ -1,12 +1,13 @@
+import { parIdentifiant } from '../modele/index-spatial';
 import type { Alerte } from './alertes';
 import { VIVRES_ABANDONNES } from './donnees/vieillir';
 import { etatSelon } from './donnees/demeures';
 import { changer as changerFamille, ecrire } from './familles';
 import { vitIci } from './familles-compte';
 import { alertesIncidents, passerIncidents } from './incidents-maison';
-import { type Monde, changer, entrees, noter, remplacer } from './monde';
+import { type Monde, entrees, noter } from './monde';
 import { alertesRuines, gaterSousLesRuines, tomber, tomberLaissee } from './ruines';
-import { conteneursDe, estNourriture } from './stocks';
+import { conteneursDe, estNourriture, prendre } from './stocks';
 import { ecrireIncidents, gardienDe, incidentsDe, passerUnJour, pertesDe, soinDe } from './vieillir';
 import { partirDIci } from './village';
 
@@ -37,13 +38,11 @@ function gaterChezPersonne(m: Monde): void {
   const conteneurs = conteneursDe(m.etat);
   for (const s of vides.size ? [...m.sim.stocks] : []) {
     if (!vides.has(conteneurs.get(s.id)?.maisonId ?? '')) continue;
-    let { contenu } = s;
     for (const [r, q] of entrees(s.contenu)) if (estNourriture(r)) {
       const p = q <= VIVRES_ABANDONNES.miettes ? q : q * VIVRES_ABANDONNES.delabree;
-      contenu = changer(contenu, r, -p);
+      prendre(m, parIdentifiant(m.sim.stocks).get(s.id)!, r, p);
       noter(m, 'perdu', r, p);
     }
-    if (contenu !== s.contenu) remplacer(m.sim.stocks, { ...s, contenu });
   }
 }
 /** Usée, une maison louée rapporte moins ; réparée, elle rapporte de nouveau son loyer entier. Ce que l'écran montre est ce qui est payé. */

@@ -6,9 +6,9 @@ import type { Alerte } from './alertes';
 import type { Stock } from './contrat';
 import { INCIDENTS, MOTS_INCIDENT } from './donnees/vieillir';
 import type { GenreIncident, IncidentMaison } from './incidents-etat';
-import { type Monde, changer, noter, nouvelId, quantite, remplacer } from './monde';
+import { type Monde, noter, nouvelId, quantite } from './monde';
 import { nomDuBatiment } from './noms-lieux';
-import { conteneursDe } from './stocks';
+import { conteneursDe, prendre } from './stocks';
 import type { Travail } from './travaux';
 import { CLE_MAISON, auPied, ecrireIncidents, gardienDe, incidentsDe, maisonsATenir } from './vieillir';
 
@@ -57,7 +57,7 @@ function manger(m: Monde, id: string): void {
   for (const r of INCIDENTS.souris.grains) for (const s of sesStocks(m, id)) {
     const q = Math.min(INCIDENTS.souris.parJour, quantite(s.contenu, r));
     if (q <= 0) continue;
-    remplacer(m.sim.stocks, { ...s, contenu: changer(s.contenu, r, -q) });
+    prendre(m, s, r, q);
     noter(m, 'perdu', r, q);
     return;
   }
