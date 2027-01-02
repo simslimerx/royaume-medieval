@@ -408,7 +408,7 @@ Le créateur a demandé d'appliquer les réponses recommandées sans redemander.
 - Le loyer se compte par an et se porte en huit fois, tous les six jours, chaque famille son jour. Il est toujours en récolte ou en ouvrage, jamais en pièces, tant que l'argent ne circule pas au village (lot suivant).
 - Une terre ou une maison se vend un tiers comptant ; le reste vient sur la récolte, en deux ans environ, un peu plus après une mauvaise année.
 - Une année sur six est une disette pour les familles (jamais deux de suite, jamais la première) ; tes propres champs ne changent pas.
-- Une maison laissée se rachète à la moitié de ce qu'elle vaut dans l'état où elle est. Passé un an, une famille de passage s'y installe d'elle-même, sans te demander.
+- Une maison laissée se rachète à la moitié de ce qu'elle vaut dans l'état où elle est. (Remplacé le 2 janvier : à son plein prix, moins l'usure du toit.) Passé un an, une famille de passage s'y installe d'elle-même, sans te demander.
 - Lieux communs : le puits, le four à pain et le fumoir ; le moulin viendra avec les ateliers. La taxe de marché attend le marché.
 - « Faire grâce » : pas deux à la fois.
 
@@ -773,3 +773,11 @@ Choix faits en construisant, à changer s'il le souhaite :
 - **Pays sans sable** : non, le marchand ne vend pas de bouteilles vides. On laisse ainsi.
 - **La page « Où en est le jeu »** : sa mise à jour part en ligne avec le morceau « employés et zones », pas avant.
 - **Les branches entièrement en ligne** : à supprimer. La liste et le mode d'emploi sont dans `docs/BRANCHES-A-RANGER.md`.
+
+### Une maison laissée se rachète à son plein prix (réponse du créateur, 2 janvier)
+
+Une famille partie d'elle-même laissait sa maison à moitié prix : la racheter puis la revendre rapportait 490 à 723 pièces. Réponse : « Fermer le gain ».
+
+- **La règle** : quelle que soit la raison du départ (faim, toit, malheur, dettes, impôts, loyer, renvoi), la maison se rachète à son plein prix, moins l'usure du toit.
+- **Les maisons déjà laissées** dans une ancienne partie gardent le prix qu'elles affichaient (choix fait en construisant) : un prix déjà lu ne double pas sans prévenir. La règle vaut pour les départs suivants.
+- **Une autre famille** qui la reprend après un an paie comme avant : ses pièces ne vont pas au joueur.
