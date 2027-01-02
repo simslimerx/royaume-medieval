@@ -190,6 +190,20 @@ describe('la maison change, le trou reste', () => {
     expect(creusees(e)).toBe(64);
     expect(batiMaisonDe(e, `${copie.id}^-1`)?.postes['fondations/creuser/terre'] ?? 0).toBe(0);
   });
+  it('deux maisons réunies par un mur : le sous-sol suit, et rien ne se recreuse', () => {
+    const L = finie();
+    const h0 = L.e.maisons.find((h) => h.id === L.id)!;
+    const droite = Math.max(...h0.pieces.flatMap((p) => p.contour.map((c) => c.x + h0.x)));
+    let e = L.e;
+    const coins = [[droite, 0], [droite + 5, 0], [droite + 5, 4], [droite, 4]].map(([x, y]) => ({ x: x!, y: L.o.y + y! }));
+    for (const i of [0, 1, 2]) { const r = M.poserMur(e, coins[i]!, coins[i + 1]!, { mur: 'bois', sol: 'bois' }); if (!r.ok) throw new Error(r.raison); e = r.etat; }
+    const h = e.maisons.find((x) => x.etages)!;
+    expect(h.salles!.length).toBeGreaterThan(h0.salles!.length);
+    e = S.avancer(e, 1 / 60);
+    expect(casesDuSousSol(h, -1).size).toBe(64);
+    expect(batiMaisonDe(e, `${h.id}^-1`)?.postes['fondations/creuser/terre']).toBe(16);
+    expect(creusees(e)).toBe(64);
+  });
   it('une échelle plus riche vers le sous-sol : l’ancienne sert jusqu’à ce que la neuve soit bâtie', () => {
     const L = finie();
     const h0 = L.e.maisons.find((h) => h.id === L.id)!;
