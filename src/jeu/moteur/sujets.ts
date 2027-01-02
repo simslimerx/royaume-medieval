@@ -317,7 +317,7 @@ export function poseFeuDeToit(plan: PlanMaison, force: number): Pose {
 }
 
 /** Un morceau d'une maison à étages. */
-export const poseEtage = (q: PieceEtage, plan: PlanMaison): Pose => ({ id: q.id, fixe: q.id, cle: q.cle, cleSansAngle: q.cle, sujet: q.sujet, x: plan.x, y: plan.y, angle: plan.angle });
+export const poseEtage = (q: PieceEtage, plan: PlanMaison): Pose => ({ id: q.id, fixe: q.cle, cle: q.cle, cleSansAngle: q.cle, sujet: q.sujet, x: plan.x, y: plan.y, angle: plan.angle });
 
 export const MARGE_SOL = 1.6;
 

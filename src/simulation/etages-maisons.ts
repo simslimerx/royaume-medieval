@@ -4,9 +4,10 @@ import type { EtatJeu, ExterieurPose } from '../jeu/contrat';
 import { versMonde } from '../modele/geometrie';
 import { GRENIER, NIVEAUX, appuiDe, niveauxDe, planDuNiveau } from '../modele/etages-maison';
 import { balconsDe, niveauxDeLiaison, partCouverte } from '../modele/chantier-etages';
-import type { Liaison, PlanMaison } from '../modele/plan';
+import { longueurBalustrade, modeleBalustrade } from '../modele/balustrade';
+import { type Liaison, MODELES_BALUSTRADE, type ModeleBalustrade, type PlanMaison } from '../modele/plan';
 import { batiMaisonDe } from './bati';
-import { HAUSSE, PRIX_DOUBLE, RECETTES_ECHELLES, RECETTES_ESCALIERS, RECETTE_LUCARNE, RESTE_DE_TOIT } from './donnees/etages-maisons';
+import { BALUSTRADES, HAUSSE, PRIX_DOUBLE, RECETTES_ECHELLES, RECETTES_ESCALIERS, RECETTE_LUCARNE, RESTE_DE_TOIT } from './donnees/etages-maisons';
 
 /**
  * Les étages d'une maison, pour de bon : ce qu'ils coûtent, s'ils sont bâtis, et comment on y monte. Pour les chantiers, chaque niveau est une
@@ -67,10 +68,12 @@ export function recetteLiaison({ forme, richesse, double }: Pick<Liaison, 'forme
   return double ? fois(r, PRIX_DOUBLE) : r;
 }
 const CLE_LIAISON = 'sols/liaison/';
+const CLE_BALUSTRADE = 'sols/balustrade/';
 const CLE_LUCARNE = 'toit/lucarne/simple';
 /** Une unité d'un poste propre aux étages, d'après sa clé ; null : ce n'en est pas un. Pour ce que rend une démolition. */
 export function recetteHaute(cle: string): Recette | null {
   if (cle === CLE_LUCARNE) return RECETTE_LUCARNE;
+  if (cle.startsWith(CLE_BALUSTRADE)) return BALUSTRADES[cle.slice(CLE_BALUSTRADE.length) as ModeleBalustrade]?.recette ?? null;
   const m = cle.startsWith(CLE_LIAISON) ? MODELE.exec(cle.slice(CLE_LIAISON.length)) : null;
   return m && recetteLiaison({ forme: m[1] as Liaison['forme'], richesse: Number(m[2]), ...(m[3] && { double: true as const }) });
 }
@@ -84,7 +87,17 @@ export function postesHauts(h: PlanMaison): PosteHaut[] {
   const ajouter = (cle: string, niveau: number, quantite = 1): void => { const p = res.get(cle); if (p) p.quantite += quantite; else res.set(cle, { cle, quantite, recette: recetteHaute(cle)!, niveau }); };
   for (const x of voleesDe(o.bas, o.n)) ajouter(`${CLE_LIAISON}${modeleDe(x)}`, x.richesse);
   if (o.bas.lucarnes?.length && o.n === Math.max(...niveauxDe(o.bas))) ajouter(CLE_LUCARNE, 2, o.bas.lucarnes.length);
+  const rampe = modeleBalustrade(o.bas, o.n);
+  const metres = rampe === 'simple' ? 0 : longueurBalustrade(o.bas, o.n);
+  if (rampe !== 'simple' && metres) ajouter(`${CLE_BALUSTRADE}${rampe}`, BALUSTRADES[rampe].niveau, metres);
   return [...res.values()];
+}
+/** La balustrade qui tient en ce moment : l'ancienne reste là jusqu'à ce que la neuve soit posée. */
+export function balustradeDebout(etat: EtatJeu, bas: PlanMaison, n: number): ModeleBalustrade | 'simple' {
+  const postes = etat.simulation?.batis && batiMaisonDe(etat, nomDuNiveauBati(bas.id, n))?.postes;
+  const voulue = modeleBalustrade(bas, n);
+  if (!postes || voulue === 'simple' || (postes[`${CLE_BALUSTRADE}${voulue}`] ?? 0) >= longueurBalustrade(bas, n) - 0.01) return voulue;
+  return MODELES_BALUSTRADE.find((m) => m !== voulue && (postes[`${CLE_BALUSTRADE}${m}`] ?? 0) > 0.01) ?? 'simple';
 }
 /** Le plancher des balcons de ce niveau, par sol (m²). */
 export function solsDesBalcons(h: PlanMaison): ReadonlyMap<string, number> {
@@ -117,7 +130,10 @@ export function niveauPret(etat: EtatJeu, maison: PlanMaison, n: number): boolea
   if (n === 0 || !etat.simulation?.batis) return true;
   const v = niveauxBatis(maison).find((x) => origines.get(x)!.n === n);
   const b = v && batiMaisonDe(etat, v.id);
-  return !!b && (!!b.debout?.pieces.length || estAcheve(v, b.postes));
+  if (!b) return false;
+  if (b.debout?.pieces.length || estAcheve(v, b.postes)) return true;
+  // Fini, et changé à l'instant : son chantier ne naît qu'à la prochaine minute. Le temps peut être arrêté bien plus longtemps.
+  return !etat.simulation.chantiers.some((c) => c.id === v.id) && Object.keys(b.postes).some((k) => k.startsWith('sols/sol/'));
 }
 /** Peut-on commencer ce niveau ? Seulement quand celui qui le porte est fini. */
 export const peutCommencer = (etat: EtatJeu, h: PlanMaison, porteurFini: (porteur: PlanMaison) => boolean): boolean => {

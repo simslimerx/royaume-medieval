@@ -50,7 +50,7 @@ export function planDuNiveau(plan: PlanMaison, n: number): PlanMaison | null {
   let r = m.get(n);
   if (!r) {
     const { dalles: _d, souvenirs: _s, ...cadre } = sansHauts(plan);
-    const { n: _n, dehors: _o, ...murs } = e;
+    const { n: _n, dehors: _o, balustrade: _r, ...murs } = e;
     m.set(n, (r = { ...cadre, ...murs }));
   }
   return r;
@@ -262,9 +262,11 @@ export function rendreNiveau(etat: EtatJeu, n: Niveau, vue: EtatJeu, maisonId?: 
   const finies = maisons.map((h) => {
     const e = touchees.has(h.id) ? etageDe(h, n) : undefined;
     const l = dehors.get(h.id);
-    if (!e || (!e.dehors && !l)) return h;
-    const { dehors: _o, ...nu } = e;
-    return avecEtage(h, n, { ...nu, ...(l && { dehors: l }) });
+    // La balustrade n'est pas dans la vue : elle reste ce qu'elle était, tant qu'il y a un plancher.
+    const garde = e?.dalles ? etageDe(maisonDe(etat, h.id)!, n)?.balustrade : undefined;
+    if (!e || (!e.dehors && !l && e.balustrade === garde)) return h;
+    const { dehors: _o, balustrade: _r, ...nu } = e;
+    return avecEtage(h, n, { ...nu, ...(l && { dehors: l }), ...(garde && { balustrade: garde }) });
   });
 
   const battants = new Set([...vueDuNiveau(etat, n, maisonId).maisons, ...vue.maisons, ...(vue.enceintes ?? [])].flatMap((m) => m.ouvertures.map((o) => o.id)));
@@ -288,7 +290,9 @@ export function fondreHauts(hote: PlanMurs, autres: readonly PlanMurs[]): Hauts 
   const etages = NIVEAUX.flatMap((n): EtageMaison[] => {
     const l = tous.flatMap((m) => { const e = planDuNiveau(m, n) as PlanMurs | null; return e ? [e] : []; });
     const dehors = tous.flatMap((m) => (etageDe(m, n)?.dehors ?? []).map(poser(m)));
-    return l.length ? [{ ...reunir(n, l, hote), ...(dehors.length && { dehors }) }] : [];
+    const otes = tous.flatMap((m) => (etageDe(m, n)?.balustrade?.otes ?? []).map((o) => (m === hote ? o : versLocal(hote, versMonde(m, o)))));
+    const modele = tous.map((m) => etageDe(m, n)?.balustrade?.modele).find((x) => x);
+    return l.length ? [{ ...reunir(n, l, hote), ...(dehors.length && { dehors }), ...((modele || otes.length) && { balustrade: { ...(modele && { modele }), ...(otes.length && { otes }) } }) }] : [];
   });
   const [liaisons, lucarnes] = [tous.flatMap((m) => (m.liaisons ?? []).map(poser(m))) as Liaison[], tous.flatMap((m) => (m.lucarnes ?? []).map(poser(m))) as Lucarne[]];
   return { ...(etages.length && { etages }), ...(liaisons.length && { liaisons }), ...(lucarnes.length && { lucarnes }) };
@@ -312,7 +316,8 @@ export function partagerHauts(plan: PlanMurs, parts: readonly PlanMurs[]): reado
       siens[chez(milieu(d.coins))]!.push(d);
     }
     const dehors = parts.map((_, i) => (e.dehors ?? []).filter((x) => chez(x) === i));
-    siens.forEach((l, i) => { if (l.length) etages[i]!.push({ ...reunir(e.n, l, plan), ...(dehors[i]!.length && { dehors: dehors[i]! }), ...(attente[i]!.length && { souvenirs: attente[i]! }), ...(sols[i]!.size && { dalles: ecrireCarreaux(sols[i]!) }) }); });
+    const rampe = (i: number): EtageMaison['balustrade'] => { const { modele } = e.balustrade ?? {}; const otes = (e.balustrade?.otes ?? []).filter((o) => chez(o) === i); return sols[i]!.size && (modele || otes.length) ? { ...(modele && { modele }), ...(otes.length && { otes }) } : undefined; };
+    siens.forEach((l, i) => { if (l.length) etages[i]!.push({ ...reunir(e.n, l, plan), ...(dehors[i]!.length && { dehors: dehors[i]! }), ...(rampe(i) && { balustrade: rampe(i)! }), ...(attente[i]!.length && { souvenirs: attente[i]! }), ...(sols[i]!.size && { dalles: ecrireCarreaux(sols[i]!) }) }); });
   }
   return parts.map((m, i) => {
     const [liaisons, lucarnes] = [(plan.liaisons ?? []).filter((x) => chez(x) === i), (plan.lucarnes ?? []).filter((x) => chez(x) === i)];

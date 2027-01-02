@@ -7,7 +7,7 @@ import type { Taux } from './impots';
 import type { ExterieurPose, HabitudePortail, MeublePose, Portail, TracePose } from '../jeu/contrat';
 import { MURS, SOLS, TOITS } from '../donnees/materiaux';
 import { estNiveau } from '../modele/etages-maison';
-import { FORMES_LIAISON, type PlanMaison, SANS_SOL } from '../modele/plan';
+import { FORMES_LIAISON, MODELES_BALUSTRADE, type PlanMaison, SANS_SOL } from '../modele/plan';
 import { versMurs } from '../modele/pont';
 import type { Vec } from '../rendu/contrat';
 import { CARACTERES, COULEURS, type Caractere, type Couleur, GOUTS, type Gout } from './donnees/familles';
@@ -364,7 +364,8 @@ function hautsAbimes(b: Brut): readonly string[] {
   const bon: Record<string, (x: Brut) => boolean> = {
     etages: (e) => estNiveau(e['n']) && Array.isArray(e['pieces']) && (!e['pieces'].length || estPlan({ ...b, pieces: e['pieces'], ouvertures: e['ouvertures'] })) && Array.isArray(e['ouvertures']) && mursEntiers(e) && liste(e['pieces']).every((p) => points(p['contour']).every(pres) && typeof p['sol'] === 'string' && (p['sol'] === SANS_SOL || Object.hasOwn(SOLS, p['sol'])) && typeof p['mur'] === 'string' && Object.hasOwn(MURS, p['mur'])) &&
       (e['dalles'] === undefined || (Array.isArray(e['dalles']) && e['dalles'].every((d: unknown) => estObjet(d) && dalleLisible(d)))) && (e['souvenirs'] === undefined || (Array.isArray(e['souvenirs']) && e['souvenirs'].every((s: unknown) => estObjet(s) && !!texte(s['id']) && typeof s['sol'] === 'string' && points(s['contour']).length > 2))) &&
-      (e['dehors'] === undefined || (Array.isArray(e['dehors']) && e['dehors'].every((x: unknown) => estObjet(x) && PLACEE(x) && ficheExterieur(String(x['type']))?.mode === 'pose'))),
+      (e['dehors'] === undefined || (Array.isArray(e['dehors']) && e['dehors'].every((x: unknown) => estObjet(x) && PLACEE(x) && ficheExterieur(String(x['type']))?.mode === 'pose'))) &&
+      (e['balustrade'] === undefined || (estObjet(e['balustrade']) && (e['balustrade']['modele'] === undefined || MODELES_BALUSTRADE.includes(e['balustrade']['modele'] as never)) && (e['balustrade']['otes'] === undefined || (Array.isArray(e['balustrade']['otes']) && e['balustrade']['otes'].every((o: unknown) => estObjet(o) && pres(o)))))),
     liaisons: (x) => PLACEE(x) && FORMES_LIAISON.includes(x['forme'] as never) && [x['de'], x['vers']].every((n) => n === 0 || estNiveau(n)) && (x['de'] as number) < (x['vers'] as number) && fini(x['richesse']),
     lucarnes: (x) => PLACEE(x) && Number.isInteger(x['modele']),
   };

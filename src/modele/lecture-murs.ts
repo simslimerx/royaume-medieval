@@ -5,7 +5,7 @@ import type { Vec } from '../rendu/contrat';
 import { avecEtage, enEtage, estNiveau, surBalcon, surPoteaux } from './etages-maison';
 import { estPoint } from './geometrie';
 import type { Numeroteur } from './graphe';
-import { type Coin, type EtageMaison, FORMES_LIAISON, type Liaison, type Lucarne, type Mur, type Ouverture, type PlanMaison, type PlanMurs, SANS_SOL, type Salle, type SalleOuverte, placerOuvertures } from './plan';
+import { type Coin, type EtageMaison, FORMES_LIAISON, MODELES_BALUSTRADE, type Liaison, type Lucarne, type Mur, type Ouverture, type PlanMaison, type PlanMurs, SANS_SOL, type Salle, type SalleOuverte, placerOuvertures } from './plan';
 import { coderMasque, decoderMasque } from './masque';
 import { accorder } from './pont';
 import { type Carreaux, caseDe, centreCase, ecrireCarreaux, lireCarreaux, partager } from './sols-dedans';
@@ -104,6 +104,14 @@ function lireHauts(plan: PlanMurs, b: Brut, o: OptionsLecture): PlanMurs {
       }];
     });
     if (dehors.length) fait = avecEtage(fait, e.n, { ...fait.etages!.find((x) => x.n === e.n)!, dehors });
+    const rampe = liste(b['etages']).find((x) => x['n'] === e.n)!['balustrade'] as Brut | undefined;
+    if (rampe !== undefined) {
+      const { modele, otes: lus } = (rampe && typeof rampe === 'object' ? rampe : {}) as Brut;
+      const bon = MODELES_BALUSTRADE.find((x) => x === modele);
+      const otes = liste(lus).flatMap((p): Vec[] => (estPoint(p) ? [{ x: p.x, y: p.y }] : []));
+      if ((modele !== undefined && !bon) || (lus !== undefined && otes.length !== (Array.isArray(lus) ? lus.length : -1)) || !(bon || otes.length)) o.reparer('Une balustrade abîmée a été réparée.');
+      if (bon || otes.length) fait = avecEtage(fait, e.n, { ...fait.etages!.find((x) => x.n === e.n)!, balustrade: { ...(bon && { modele: bon }), ...(otes.length && { otes }) } });
+    }
   }
   return fait;
 }

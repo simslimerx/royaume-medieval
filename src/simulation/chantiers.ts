@@ -123,7 +123,7 @@ export function planDe(maison: PlanMaison): ReadonlyMap<string, Poste> {
       p.set(cle, { cle, etape, quantite, materiaux: k === 1 ? materiaux : fois(materiaux, k), heures: r.jours * HEURES_JOURNEE * RYTHME_MAISON * part * k, metier: r.metier, niveau: niveauDe(d.poste, d.materiau) });
     }
   }
-  for (const { cle, quantite, recette, niveau } of postesHauts(maison)) p.set(cle, { cle, etape: cle.slice(0, cle.indexOf('/')) as IdEtape, quantite, materiaux: recette.materiaux, heures: recette.jours * HEURES_JOURNEE * RYTHME_MAISON, metier: recette.metier, niveau });
+  for (const { cle, quantite, recette, niveau } of postesHauts(maison)) p.set(cle, { cle, etape: cle.slice(0, cle.indexOf('/')) as IdEtape, quantite, materiaux: fois(recette.materiaux, k), heures: recette.jours * HEURES_JOURNEE * RYTHME_MAISON * k, metier: recette.metier, niveau });
   plans.set(maison, p);
   return p;
 }
@@ -796,9 +796,9 @@ export function suspendre(m: Monde, c: Chantier, la: boolean): void {
 }
 /** Matériaux d'une unité d'un poste, retrouvés par sa clé. */
 function materiauxDe(cle: string, id: string): Contenu {
-  const haut = recetteHaute(cle);
-  if (haut) return haut.materiaux;
   const k = hausseDuNom(id);
+  const haut = recetteHaute(cle);
+  if (haut) return fois(haut.materiaux, k);
   const [etape, poste, materiau] = cle.split('/') as [IdEtape, GenrePoste, string];
   try {
     const r = repartir(poste, materiau, recetteDe(poste, materiau).materiaux, k !== 1).find((x) => x.etape === etape)?.materiaux ?? {};

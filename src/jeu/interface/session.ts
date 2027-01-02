@@ -39,6 +39,7 @@ import { RecolteMinerale } from './minerai';
 import { batir } from './outils/batir';
 import { type CibleAgir } from './fiches';
 import { RegardEtages } from './etages';
+import { type Pan, panSous } from '../../modele/balustrade';
 import { liaisonSous, lucarneSous } from '../../modele/chantier-etages';
 import { ECHELLE_NIVEAUX, RegardNiveaux } from './niveaux-maison';
 import { MA_FAMILLE_BRANCHEE } from './ajouts';
@@ -247,7 +248,7 @@ export class Session implements EcouteurGestes {
   /** Bâtir : un sol peint ou un pont que l'on vient de toucher, pour le changer ou l'enlever. */
   solChoisi: { sol: string; ici: Vec; pont?: string } | null = null;
   /** Une échelle, un escalier ou une lucarne que l'on vient de toucher dans Construire. */
-  hautChoisi: { maisonId: string; liaisonId?: string; lucarneId?: string; ici: Vec } | null = null;
+  hautChoisi: { maisonId: string; liaisonId?: string; lucarneId?: string; /** Un pan de balustrade du niveau montré. */ pan?: Pan; ici: Vec } | null = null;
   /** Où l'on a touché le champ choisi. */
   ouChamp: Vec | null = null;
   /** Un champ que l'on vient de toucher dans Construire. */
@@ -1173,6 +1174,8 @@ export class Session implements EcouteurGestes {
     if (!this.niveaux.liste.length) return null;
     const x = liaisonSous(reel, p, this.niveaux.haut, this.camera.metres(6));
     if (x) return { maisonId: x.maison.id, liaisonId: x.liaison.id, ici: p };
+    const b = this.niveaux.n ? panSous(reel, this.niveaux.n, p, Math.max(0.3, this.camera.metres(16))) : null;
+    if (b) return { maisonId: b.maison.id, pan: b.pan, ici: p };
     const l = lucarneSous(reel, p);
     return l && !this.toitsOuverts().includes(l.maison.id) ? { maisonId: l.maison.id, lucarneId: l.lucarne.id, ici: p } : null;
   }

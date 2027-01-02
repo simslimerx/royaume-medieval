@@ -1,15 +1,14 @@
-import { arriveeDehors, balconsDe, boutLiaison, lucarnesVues, niveauxDeLiaison, partCouverte, piecesFermees } from '../../modele/chantier-etages';
+import { arriveeDehors, lucarnesVues, niveauxDeLiaison, partCouverte, piecesFermees } from '../../modele/chantier-etages';
 import { GRENIER, appuiDe, etageDe, niveauxDe, planDuNiveau } from '../../modele/etages-maison';
 import { type Liaison, type PlanMaison, contoursExterieurs, segmentsMur } from '../../modele/plan';
-import { lireCarreaux, caseDe, centreCase } from '../../modele/sols-dedans';
-import { projeter } from '../../modele/geometrie';
 import type { Env, ObjetScene, Vec } from '../contrat';
 import { contourEncre, TRAIT, tracer } from '../encre';
 import { boite, decaler, rectangle } from '../formes';
 import { PALETTE } from '../palette';
 import { planches } from '../textures';
 import { biseau, ombreContact, ombreInterne, placer } from '../volume';
-import { type FormeBalcon, dessinerBalcon, formeDuBalcon, ombreSousBalcon, ombrer } from './balcon';
+import { balconDe, bordsGardes, modeleBalustrade } from '../../modele/balustrade';
+import { dessinerBalcon, ombreSousBalcon, ombrer } from './balcon';
 import { dessinerArrivee, dessinerEchelle, dessinerEscalier } from './escaliers';
 import { creerMaison } from './index';
 import { dessinerLucarne } from './lucarnes';
@@ -28,24 +27,6 @@ type Ctx = CanvasRenderingContext2D;
 
 const nu = (p: PlanMaison): PlanMaison => ({ ...p, x: 0, y: 0, angle: 0 });
 const contourDe = (p: PlanMaison): Vec[][] => contoursExterieurs(segmentsMur({ ...p, pieces: piecesFermees(p) }));
-const formes = new WeakMap<PlanMaison, Map<number, FormeBalcon | null>>();
-/** Le balcon d'un niveau, prêt à peindre. */
-function balconDe(plan: PlanMaison, n: number): FormeBalcon | null {
-  let m = formes.get(plan);
-  if (!m) formes.set(plan, (m = new Map()));
-  let r = m.get(n);
-  if (r !== undefined) return r;
-  const l = balconsDe(plan, n);
-  r = null;
-  if (l.length) {
-    const sols = new Map([...lireCarreaux(etageDe(plan, n)!.dalles)].map(([k, sol]) => { const c = caseDe(k); const q = centreCase(c.x, c.y); return [`${q.x},${q.y}`, sol] as const; }));
-    const murs = segmentsMur(planDuNiveau(plan, n)!).filter((s) => s.type === 'exterieur');
-    const arrivees = (plan.liaisons ?? []).flatMap((x) => (x.dehors && x.vers === n ? [boutLiaison(x, 'tete')] : []));
-    r = formeDuBalcon(l.flatMap((b) => b.cases.map((q) => ({ q, sol: sols.get(`${q.x},${q.y}`) ?? 'bois' }))), (p) => murs.some((s) => projeter(p, s.a, s.b).d < 0.35), arrivees);
-  }
-  m.set(n, r);
-  return r;
-}
 /** Peint dans le repère de la maison ; `placer` tourne ensuite le tout, soleil compris. */
 const objet = (couche: ObjetScene['couche'], dessiner: (c: Ctx, env: Env) => void): ObjetScene => ({ couche, dessiner });
 function dansLiaison(c: Ctx, x: Liaison, f: () => void): void { c.save(); c.translate(x.x, x.y); c.rotate(x.angle); f(); c.restore(); }
@@ -67,7 +48,7 @@ function parDessusLeToit(plan: PlanMaison): ObjetScene[] {
   for (const n of niveauxDe(plan)) {
     if (n <= 0 || n === GRENIER) continue;
     const b = balconDe(plan, n);
-    if (b) res.push(objet('toit', (c, env) => dessinerBalcon(c, env, b, 77)));
+    if (b) res.push(objet('toit', (c, env) => dessinerBalcon(c, env, b, 77, bordsGardes(plan, n), modeleBalustrade(plan, n))));
     // Banc, fleurs et linge du balcon : à plat sur le toit, ils n'ont pas d'ombre au sol.
     for (const x of etageDe(plan, n)!.dehors ?? []) res.push(...creerExterieur(x.type, x.x, x.y, x.angle, x).map(({ dessinerOmbre: _o, ...o }): ObjetScene => ({ ...o, couche: 'toit' })));
     const ici = planDuNiveau(plan, n)!;
@@ -88,7 +69,8 @@ function enContrebas(plan: PlanMaison, n: number): ObjetScene[] {
   const au = appuiDe(plan, n);
   // La partie que l'étage ne couvre pas garde son toit.
   if (partCouverteAuSol(plan, au, n) < 0.985) res.push(...toitDe(planDuNiveau(plan, au)!).map((o): ObjetScene => ({ ...o, couche: 'sol' })));
-  if (b) res.push(objet('sol', (c, env) => dessinerBalcon(c, env, b, 77)));
+  const etage = n === GRENIER ? appuiDe(plan, n) : n;
+  if (b) res.push(objet('sol', (c, env) => dessinerBalcon(c, env, b, 77, bordsGardes(plan, etage), modeleBalustrade(plan, etage))));
   const bords = contourDe(ici);
   res.push(objet('sol', (c, env) => { for (const q of bords) ombrer(c, q, n === GRENIER ? 2.6 : 1.3, env); }));
   return res;
@@ -151,6 +133,6 @@ export function creerMorceauEtage(plan: PlanMaison, morceau: MorceauEtage, n = 0
 }
 /** Cette maison a-t-elle quelque chose à montrer là ? Pour ne rien demander au moteur sinon. */
 export const aCeMorceau = (plan: PlanMaison, morceau: MorceauEtage, n = 0): boolean =>
-  morceau === 'toit' ? niveauxDe(plan).some((k) => k > 0) : morceau === 'dehors' ? !!plan.liaisons?.some((x) => x.dehors) : morceau === 'dessous' ? n > 0 && !!etageDe(plan, n) : n === GRENIER || !!plan.liaisons?.length || (n === 0 && niveauxDe(plan).some((k) => k > 0 && balconsDe(plan, k).length > 0));
+  morceau === 'toit' ? niveauxDe(plan).some((k) => k > 0) : morceau === 'dehors' ? !!plan.liaisons?.some((x) => x.dehors) : morceau === 'dessous' ? n > 0 && !!etageDe(plan, n) : n === GRENIER || !!plan.liaisons?.length || (n === 0 && niveauxDe(plan).some((k) => k > 0 && !!balconDe(plan, k)));
 /** Ce que le dessin peut prendre de place autour de la maison (m). */
 export const MARGE_ETAGES = 4;

@@ -12,7 +12,8 @@ import { creerMaisonEnChantier } from '../../rendu/chantiers';
 import type { DessinChantier } from './sujets';
 import { estFait, etapeMaison, niveauPret } from '../../simulation';
 import { batiMaisonDe } from '../../simulation/bati';
-import { lireNom, niveauxBatis, nomDuNiveauBati, origineDe, posesDesBalcons, voleeFaite } from '../../simulation/etages-maisons';
+import { modeleBalustrade } from '../../modele/balustrade';
+import { balustradeDebout, lireNom, niveauxBatis, nomDuNiveauBati, origineDe, posesDesBalcons, voleeFaite } from '../../simulation/etages-maisons';
 import { venantDe } from '../../simulation/monde';
 
 /**
@@ -95,7 +96,10 @@ function cequiEstDebout(etat: EtatJeu, h: PlanMaison): { debout: PlanMaison; att
     if (!niveauPret(etat, h, n)) { debout = avecEtage(debout, n as Niveau, null); continue; }
     // Un étage que l'on change : ce qui tient encore, jusqu'à la fin des travaux.
     const ancien = batiMaisonDe(etat, nomDuNiveauBati(h.id, n))?.debout;
-    if (ancien && estEnMurs(ancien)) debout = avecEtage(debout, n as Niveau, { ...enEtage(n as Niveau, ancien), ...(etageDe(h, n)!.dehors && { dehors: etageDe(h, n)!.dehors! }) });
+    if (ancien && estEnMurs(ancien)) debout = avecEtage(debout, n as Niveau, { ...enEtage(n as Niveau, ancien), ...(etageDe(h, n)!.dehors && { dehors: etageDe(h, n)!.dehors! }), ...(etageDe(h, n)!.balustrade && { balustrade: etageDe(h, n)!.balustrade! }) });
+    // La balustrade choisie n'y est qu'une fois posée.
+    const [voulue, la] = [modeleBalustrade(h, n), balustradeDebout(etat, h, n)];
+    if (voulue !== la) { const { balustrade, ...nu } = etageDe(debout, n)!; const otes = balustrade?.otes; debout = avecEtage(debout, n as Niveau, { ...nu, balustrade: { ...(la !== 'simple' && { modele: la }), ...(otes && { otes }) } }); }
   }
   const faite = (x: Liaison): boolean => niveauxDeLiaison(h, x).every((n) => !n || voleeFaite(etat, h, x, n));
   const attendues = (h.liaisons ?? []).filter((x) => !faite(x));

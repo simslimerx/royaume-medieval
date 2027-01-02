@@ -16,6 +16,7 @@ import { enMainDepuisLaReserve } from './enReserve';
 import type { Modele } from './modeles';
 import { tracerZone } from './zones';
 import { mainHaute } from './hauts';
+import { RAISON_POTEAUX, poteauxPerdus } from '../../../modele/balustrade';
 import { type Case, type IdSection, type Section, ajouterRecent, caseDuModele, outilDe, sectionsDe } from './sections';
 
 /**
@@ -442,6 +443,10 @@ export class Construire {
     this.retrait = null;
     // On ne prend jamais que le prix que l'on a montré.
     if (this.prixPerime()) return;
+    // Des poteaux seuls, là-haut, ne portent rien : on cherchait sans doute la balustrade.
+    const n = s.partie.niveau;
+    const avant = s.partie.monde.maisons;
+    if (n && s.partie.reel.maisons.some((h) => poteauxPerdus(h, n) && !avant.some((x) => x.id === h.id && poteauxPerdus(x, n)))) { s.avis(RAISON_POTEAUX, 'limite', true); return s.vibrer(22); }
     if (s.nommer.perdraitTrace(() => this.terminer())) return;
     if (this.entame) this.noter(depuis);
     // « Touche Bâtir », « Tracé de 6 m »… : c'est fait.

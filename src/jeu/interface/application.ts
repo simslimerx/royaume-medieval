@@ -800,7 +800,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     const c = s.selection.cible;
     if ((s.tiroir === 'teinte' && c?.genre !== 'meuble') || (s.tiroir === 'meuble' && c?.genre !== 'meuble' && c?.genre !== 'exterieur' && c?.genre !== 'trace') || (s.tiroir === 'battants' && !(c && 'maisonId' in c)) || (s.tiroir === 'portail' && !s.selection.portail)) s.tiroir = null;
     // Ce que l'on changeait n'est plus là.
-    if (s.construire.liste?.change && !c) s.construire.reculer();
+    if (s.construire.liste?.change && !c && !s.hautChoisi) s.construire.reculer();
     let contenu: Contenu | null = null;
     if (s.tiroir) {
       if (ateliers()) contenu = atelier ??= tiroirAtelier(s, peintre, { babillard: poser('babillard', 'jardin'), ranger: () => s.ouvrirConstruire('ranger') });

@@ -22,6 +22,7 @@ import { nomDeZone } from '../dictee';
 import { TEXTES_ZONES } from './textesZones';
 import { type EnReserve, RIEN_A_PAYER, gardesDe, seulementEnReserve } from './enReserve';
 import { MATIERES, type Quoi } from './sections';
+import type { ModeleBalustrade } from '../../../modele/plan';
 import { type MainHaut, detailHaut, modelesHauts } from './hauts';
 
 /** Les modèles d'une case : ce que dit chaque ligne, et ce que coûte celle que l'on regarde. Sans DOM. */
@@ -42,6 +43,8 @@ export interface Modele {
   culture?: IdCulture;
   /** Un étage, une échelle, un escalier, une lucarne : ce que l'on prend en main, et son niveau. */
   haut?: { main: MainHaut; niveau: number };
+  /** Une balustrade de balcon, et son niveau. */
+  balustrade?: { modele: ModeleBalustrade | 'simple'; niveau: number };
   /** On le montre, sans en proposer un neuf : trop haut, déjà à soi, ou refusé. */
   acquis?: boolean;
   /** Il attend déjà, tout fait : le placer ne coûte rien. */
@@ -235,7 +238,7 @@ export interface Signe {
 export function niveauDuModele(etat: EtatJeu, m: Modele): number | null {
   if (m.perso) return null;
   const riche = auxNiveaux(etat);
-  if (m.haut) return riche ? m.haut.niveau : null;
+  if (m.haut || m.balustrade) return riche ? (m.haut ?? m.balustrade)!.niveau : null;
   if (m.entree && m.cle.startsWith('finition/')) {
     const vers = m.cle.slice(9) as IdFinition;
     const f = MEUBLES[m.entree.id];

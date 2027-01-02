@@ -6,7 +6,10 @@ import {
   retirerLucarne, retirerNiveau, sommetDe,
 } from '../../../modele/chantier-etages';
 import { centreDeGravite } from '../../../modele/geometrie';
-import { segmentsMur } from '../../../modele/plan';
+import { MODELES_BALUSTRADE, type ModeleBalustrade, type PlanMaison, segmentsMur } from '../../../modele/plan';
+import { balconDe, changerBalustrade, estOte, longueurBalustrade, modeleBalustrade, oterPan, remettrePan } from '../../../modele/balustrade';
+import { dessinerBalustrade } from '../../../rendu/maison/balcon';
+import { dessinerPoteau } from '../../../rendu/maison/murs';
 import type { Vec } from '../../../rendu/contrat';
 import { envPourHeure } from '../../../rendu/env';
 import { boite, rectangle } from '../../../rendu/formes';
@@ -16,7 +19,7 @@ import { PALETTE } from '../../../rendu/palette';
 import { rendreScene } from '../../../rendu/pipeline';
 import { planches, tuiles } from '../../../rendu/textures';
 import { recetteLiaison } from '../../../simulation';
-import { HAUSSE, NIVEAU_ETAGE, NOMS_ECHELLES, NOMS_ESCALIERS, NOMS_FORMES, RECETTE_LUCARNE } from '../../../simulation/donnees/etages-maisons';
+import { BALUSTRADES, HAUSSE, NIVEAU_ETAGE, NOMS_ECHELLES, NOMS_ESCALIERS, NOMS_FORMES, RECETTE_LUCARNE } from '../../../simulation/donnees/etages-maisons';
 import type { EtatJeu } from '../../contrat';
 import { sceneReference } from '../../moteur/scene';
 import { devisDuNiveau } from '../devis';
@@ -29,6 +32,7 @@ import { niveauDuJoueur } from '../tiroirs/offre';
 import type { Detail, Modele } from './modeles';
 import { enLignes, enTemps } from './modeles';
 import type { Case } from './sections';
+import type { Changement } from './changer';
 import type { Morceau } from '../outils/pinceau';
 import type { Ligne } from './ligne';
 import { enMorceaux } from './ligne';
@@ -167,12 +171,19 @@ export function apresHaut(s: Session, m: MainHaut, maisonId: string | undefined)
 
 // ───────────── Ce qui est posé ─────────────
 
-export function menuHaut(s: Session): { titre: string; sous?: string; richesse?: () => void; enlever: () => void } | null {
+export function menuHaut(s: Session): { titre: string; sous?: string; richesse?: () => void; modele?: () => void; remettre?: () => void; enlever?: () => void } | null {
   const c = s.hautChoisi;
   const m = c && s.partie.reel.maisons.find((x) => x.id === c.maisonId);
   if (!c || !m) return null;
   const faire = (f: (etat: EtatJeu) => ReturnType<typeof retirerLiaison>): boolean => s.appliquer(s.partie.surLeTout(f), false);
   if (c.lucarneId) return { titre: 'Lucarne', enlever: () => { if (faire((e) => retirerLucarne(e, m.id, c.lucarneId!))) s.hautChoisi = null; } };
+  if (c.pan) {
+    const [n, pan] = [s.niveaux.haut, c.pan];
+    if (!balconDe(m, n)?.pans.some((p) => p.milieu.x === pan.milieu.x && p.milieu.y === pan.milieu.y)) return null;
+    const sous = nomBalustrade(modeleBalustrade(m, n));
+    if (estOte(m, n, pan)) return { titre: 'Bord ouvert', sous: 'Sans balustrade', remettre: () => void faire((e) => remettrePan(e, m.id, n, pan)) };
+    return { titre: 'Balustrade', sous, modele: () => s.construire.changer('balustrade'), enlever: () => void faire((e) => oterPan(e, m.id, n, pan)) };
+  }
   const x = m.liaisons?.find((y) => y.id === c.liaisonId);
   if (!x) return null;
   const noms = x.forme === 'echelle' ? NOMS_ECHELLES : NOMS_ESCALIERS;
@@ -182,6 +193,38 @@ export function menuHaut(s: Session): { titre: string; sous?: string; richesse?:
     titre: `${NOMS_FORMES[x.forme]}${x.double ? ', double' : ''}`, sous: noms[x.richesse] ?? '',
     ...(mieux && { richesse: () => { if (faire((e) => enrichirLiaison(e, m.id, x.id, x.richesse + 1))) s.avis(`${noms[x.richesse + 1]} : c’est commandé.`, 'info', true); } }),
     enlever: () => { if (faire((e) => retirerLiaison(e, m.id, x.id))) s.hautChoisi = null; },
+  };
+}
+const nomBalustrade = (m: ModeleBalustrade | 'simple'): string => (m === 'simple' ? 'Bois simple' : BALUSTRADES[m].nom);
+/** Le modèle de la balustrade que l'on touche : tout le tour change. */
+export function changerLaBalustrade(s: Session): Changement | null {
+  const c = s.hautChoisi;
+  const n = s.niveaux.haut;
+  const plan = (): PlanMaison | undefined => s.partie.reel.maisons.find((x) => x.id === c?.maisonId);
+  if (!c?.pan || !plan()) return null;
+  const idDe = (m: Modele): ModeleBalustrade | 'simple' => m.cle.slice('balustrade/'.length) as ModeleBalustrade | 'simple';
+  const la = (): ModeleBalustrade | 'simple' => modeleBalustrade(plan()!, n);
+  return {
+    titre: 'Balustrade', mot: 'Changer',
+    modeles: () => (['simple', ...MODELES_BALUSTRADE] as const).map((id): Modele => ({
+      cle: `balustrade/${id}`, nom: nomBalustrade(id), looks: [], balustrade: { modele: id, niveau: id === 'simple' ? 1 : BALUSTRADES[id].niveau }, ...dispoDe(s.partie.etat, id === 'simple' ? 1 : BALUSTRADES[id].niveau),
+      infos: [['Où elle se pose', 'Sur tous les bords ouverts du balcon, toute seule.'], ['Ce qu’elle coûte', id === 'simple' ? 'Rien : elle est comprise avec le plancher.' : 'Elle se paie au mètre ; l’ancienne reste en place jusqu’à ce que la neuve soit posée.']],
+    })),
+    courant: () => (plan() ? { cle: `balustrade/${la()}`, look: 0 } : null),
+    detail(m) {
+      const id = idDe(m);
+      const h0 = plan();
+      if (!h0) return { temps: '', lignes: [] };
+      const metres = longueurBalustrade(h0, n);
+      const long = `${String(Math.round(metres * 10) / 10).replace('.', ',')}\u00a0m`;
+      const note = m.dispo.raison ? { note: m.dispo.raison } : {};
+      if (id === la()) return { temps: `Déjà là, ${long}`, lignes: [] };
+      if (id === 'simple') return { temps: `Gratuit, ${long}`, lignes: [] };
+      if (!vit(s.partie.etat)) return { temps: `Gratuit ici, ${long}`, lignes: [] };
+      const r = BALUSTRADES[id].recette;
+      return { temps: `${long}, ${enTemps(r.jours * metres * (HAUSSE[n] ?? 1))}`, lignes: enLignes(s.partie.etat, fois(r, metres * (HAUSSE[n] ?? 1))), ...note };
+    },
+    faire: (m) => s.appliquer(s.partie.surLeTout((e) => changerBalustrade(e, c.maisonId, n, idDe(m))), false),
   };
 }
 /** Ôter tout le niveau montré. */
@@ -239,7 +282,26 @@ function peindre(c: HTMLCanvasElement, m: MainHaut, nuit: boolean): void {
   else dessinerEscalier(g, 0, 0, { forme: m.forme, double: !!m.double, niveau: m.richesse });
   fini();
 }
+function peindreBalustrade(c: HTMLCanvasElement, modele: ModeleBalustrade | 'simple', nuit: boolean): void {
+  const g = c.getContext('2d')!;
+  const k = c.width / 1.5;
+  g.fillStyle = '#5f9a30';
+  g.fillRect(0, 0, c.width, c.height);
+  g.setTransform(k, 0, 0, k, c.width / 2, c.height / 2);
+  g.lineJoin = g.lineCap = 'round';
+  planches(g, rectangle(0, -0.5, 3, 1.1), { angle: 0, teinte: PALETTE.boisDore, largeur: 0.32, longueur: 2.4, graine: 4 });
+  dessinerBalustrade(g, envPourHeure(nuit ? 23 : 13, { pxParM: k }), { x: -1.3, y: 0.05 }, { x: 1.3, y: 0.05 }, 7, modele);
+  dessinerPoteau(g, { x: -0.55, y: 0.05 }, 0, 0.3, PALETTE.bois, 3);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+}
 export function imageHaute(peintre: Peintre, m: Modele, look: number | null): HTMLElement {
+  if (m.balustrade) {
+    const { modele } = m.balustrade;
+    const v = h('canvas', 'vignette');
+    v.setAttribute('aria-hidden', 'true');
+    peintre.poser(v, (canevas, nuit) => peindreOuNeutre(canevas, m.nom, () => peindreBalustrade(canevas, modele, nuit)), { nom: m.nom, cle: m.cle });
+    return v;
+  }
   const main = mainHaute(m, look);
   const t = h('canvas', 'vignette');
   t.setAttribute('aria-hidden', 'true');

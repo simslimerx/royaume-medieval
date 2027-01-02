@@ -179,7 +179,9 @@ function composer(s: Session): PetitMenu | null {
     const haut = s.hautChoisi && menuHaut(s);
     if (haut) return { titre: haut.titre, ...(haut.sous && { sous: haut.sous }), actions: [
       ...(haut.richesse ? [a('ameliorer', 'Améliorer', 'monter', haut.richesse)] : []),
-      a('supprimer', 'Enlever', 'supprimer', haut.enlever, { danger: true }),
+      ...(haut.modele ? [a('modele', 'Modèle', 'modele', haut.modele)] : []),
+      ...(haut.remettre ? [a('remettre', 'Remettre', 'valider', haut.remettre)] : []),
+      ...(haut.enlever ? [a('supprimer', haut.modele ? 'Enlever ce bout' : 'Enlever', 'supprimer', haut.enlever, { danger: true })] : []),
     ] };
     return s.champChoisi ? menuChamp(s, s.champChoisi) : null;
   }

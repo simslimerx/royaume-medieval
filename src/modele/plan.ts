@@ -114,6 +114,16 @@ export interface EtageMaison {
   readonly dalles?: readonly SolPeint[];
   /** Ce qui est posé sur son balcon (banc, pot de fleurs, linge), dans le repère de la maison ; `vueDuNiveau` le montre dans `exterieurs`. Absent : rien. */
   readonly dehors?: readonly ExterieurPose[];
+  /** La balustrade de son balcon. Absente : bois simple, tout autour. */
+  readonly balustrade?: Balustrade;
+}
+export const MODELES_BALUSTRADE = ['sculpte', 'pierre', 'fer'] as const;
+export type ModeleBalustrade = (typeof MODELES_BALUSTRADE)[number];
+export interface Balustrade {
+  /** Absent : bois simple. */
+  readonly modele?: ModeleBalustrade;
+  /** Le milieu de chaque pan ôté, dans le repère de la maison. */
+  readonly otes?: readonly Vec[];
 }
 export const FORMES_LIAISON = ['echelle', 'droit', 'tournant', 'rond'] as const;
 /** Une échelle ou un escalier, dans le repère de la maison. Une échelle traverse tous les niveaux de `de` à `vers` au même endroit. */

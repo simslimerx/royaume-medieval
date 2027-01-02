@@ -19,10 +19,11 @@ import { portailDe } from '../selection';
 import type { Session } from '../session';
 import { type Detail, type Modele, detailDe, modelesDeSorte, prixAuMetre, prixMatiere } from './modeles';
 import { MATIERES } from './sections';
+import { changerLaBalustrade } from './hauts';
 
 /** Changer une chose déjà bâtie : la même liste que pour bâtir, avec le prix pour toute la chose. Sans DOM. */
 
-export type Ouvre = 'mur' | 'sol' | 'toit' | 'modele' | 'porte' | 'fenetre' | 'ameliorer';
+export type Ouvre = 'mur' | 'sol' | 'toit' | 'modele' | 'porte' | 'fenetre' | 'ameliorer' | 'balustrade';
 export interface Changement {
   titre: string;
   /** « Changer » ce qui est là, ou « Poser » une porte dans un mur. */
@@ -291,6 +292,7 @@ function ameliorerMeuble(s: Session): Changement | null {
 export function changement(s: Session, quoi: Ouvre): Changement | null {
   if (quoi === 'porte' || quoi === 'fenetre') return percer(s, quoi);
   if (quoi === 'ameliorer') return ameliorerMeuble(s);
+  if (quoi === 'balustrade') return changerLaBalustrade(s);
   if (quoi === 'modele') return s.selection.cible?.genre === 'ouverture' ? ouverture(s) : modele(s);
   return matiere(s, quoi);
 }

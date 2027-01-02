@@ -128,7 +128,7 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
   // ───────────── Les cases ─────────────
   function image(m: Modele, c: Case | null, look = m.dessin ?? 0): HTMLElement {
     if (m.finition && m.entree) return imageMeuble(peintre, m.entree, look, m.finition);
-    if (m.haut) return imageHaute(peintre, m, look);
+    if (m.haut || m.balustrade) return imageHaute(peintre, m, look);
     if (m.entree && c?.quoi.genre !== 'pont') return vignette(peintre, m.entree, look);
     if (m.plan) {
       const { plan } = m;

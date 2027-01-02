@@ -5,7 +5,9 @@ import * as M from '../../src/modele';
 import * as C from '../../src/modele/chantier-etages';
 import * as S from '../../src/simulation';
 import { planDe } from '../../src/simulation/chantiers';
-import { niveauPret, niveauxBatis } from '../../src/simulation/etages-maisons';
+import { balustradeDebout, niveauPret, niveauxBatis } from '../../src/simulation/etages-maisons';
+import { BALUSTRADES, RECETTES_ESCALIERS } from '../../src/simulation/donnees/etages-maisons';
+import { changerBalustrade, longueurBalustrade } from '../../src/modele/balustrade';
 import { ID_JOUEUR } from '../../src/simulation/donnees/depart';
 import { comparer, ecarts } from './comptes';
 import { brancher, ok } from './joueur';
@@ -195,4 +197,39 @@ it('un pot de fleurs sur un balcon est un ouvrage : il se paie, se bâtit, se re
   e = S.avancer(e, 8);
   expect(S.estFait(e, id)).toBe(false);
   expect(comparer(compte, e, 'banc ôté')).toBeDefined();
+});
+
+it('la balustrade choisie se paie au mètre, 10 % de plus à l’étage ; l’ancienne tient jusque-là ; l’escalier compte la même hausse', () => {
+  let L = ajouter(logis({ mur: 'pierre', galerie: true }), 1);
+  const cases = Array.from({ length: 96 }, (_, i) => ({ x: L.o.x * 2 + (i % 16), y: (L.o.y + 6) * 2 + Math.floor(i / 16) }));
+  L = fini(monter({ ...L, e: aNiveau(L.e, 1, (v) => M.peindreSol(v, cases, 'bois')) }, { forme: 'droit', richesse: 3, point: { x: L.o.x + 2, y: L.o.y + 3 } }));
+  const metres = longueurBalustrade(maison(L), 1);
+  const avant = planDe(niveauxBatis(maison(L))[0]!);
+  expect([...avant.keys()].some((c) => c.includes('balustrade'))).toBe(false);
+  expect(avant.get('sols/liaison/droit-3')!.materiaux).toMatchObject({ planches: RECETTES_ESCALIERS[3]!.materiaux.planches! * 1.1 });
+  const e = S.avancer(ok(changerBalustrade(L.e, L.id, 1, 'pierre')).etat, 0.1);
+  const p = planDe(niveauxBatis(maison({ ...L, e }))[0]!).get('sols/balustrade/pierre')!;
+  expect(p.quantite).toBeCloseTo(metres, 9);
+  expect(p.materiaux.pierre).toBeCloseTo(BALUSTRADES.pierre.recette.materiaux.pierre! * 1.1, 9);
+  expect(e.simulation!.chantiers.map((c) => c.id)).toContain(`${L.id}^1`);
+  expect([balustradeDebout(e, maison({ ...L, e }), 1), niveauPret(e, maison({ ...L, e }), 1)]).toEqual(['simple', true]);
+  const f = fini({ ...L, e });
+  expect(balustradeDebout(f.e, maison(f), 1)).toBe('pierre');
+});
+
+it('temps arrêté, un étage fini que l’on change reste bâti : le chantier ne naît qu’à la minute suivante', () => {
+  // Une partie que l'on vient de rouvrir : rien n'y dit plus quel plan était debout.
+  const bati = fini(ajouter(logis({ mur: 'pierre' }), 1));
+  const relu = M.deserialiser(M.serialiser(bati.e));
+  if (!relu.ok) throw new Error('illisible');
+  const s = relu.etat.simulation!;
+  const L = { ...bati, e: { ...relu.etat, simulation: { ...s, batis: s.batis!.map(({ debout: _d, ...b }) => b) } } };
+  const change = aNiveau(L.e, 1, (v) => M.poserMur(v, { x: L.o.x + 4, y: L.o.y }, { x: L.o.x + 4, y: L.o.y + 6 }));
+  expect(niveauPret(change, maison({ ...L, e: change }), 1)).toBe(true);
+  expect(niveauPret(S.avancer(change, 0.1), maison({ ...L, e: change }), 1)).toBe(true);
+  // Un étage neuf, lui, n'est pas bâti, ni avant ni après cette minute ; commencé, pas davantage.
+  const neuf = ajouter(logis({ mur: 'bois', l: 5, h: 4 }), 1);
+  expect(niveauPret(neuf.e, maison(neuf), 1)).toBe(false);
+  let e = garnirChantier(neuf).e;
+  for (let j = 0; j < 8; j++) { for (const c of e.simulation!.chantiers) { const r = S.ordonner(e, ID_JOUEUR, { genre: 'chantier', chantierId: c.id }); if (r.ok) e = r.etat; } e = S.avancer(e, 6); expect(niveauPret(e, maison({ ...neuf, e }), 1)).toBe(false); }
 });

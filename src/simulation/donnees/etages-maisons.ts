@@ -1,5 +1,5 @@
 import type { Recette } from '../../donnees/recettes';
-import type { FORMES_LIAISON } from '../../modele/plan';
+import type { FORMES_LIAISON, ModeleBalustrade } from '../../modele/plan';
 
 /** Bâtir en hauteur : les nombres du créateur (`docs/DECISIONS-MAISONS.md`, tours 6 à 8), puis les recettes des échelles, escaliers et lucarnes. */
 
@@ -35,3 +35,10 @@ export const RECETTES_ESCALIERS: Readonly<Record<number, Recette>> = {
   9: { materiaux: { marbre: 20, or: 2, tissu: 4 }, jours: 15, metier: 'marbrier' },
 };
 export const RECETTE_LUCARNE: Recette = { materiaux: { planches: 8, clous: 1 }, jours: 1, metier: 'charpentier' };
+
+/** La balustrade d'un balcon, par mètre. Celle de bois simple est comprise avec le plancher. Même niveau que l'escalier de même matière ; le fer vient après la pierre. */
+export const BALUSTRADES: Readonly<Record<ModeleBalustrade, { nom: string; niveau: number; recette: Recette }>> = {
+  sculpte: { nom: 'Bois sculpté', niveau: 5, recette: { materiaux: { planches: 2, clous: 0.5 }, jours: 0.4, metier: 'menuisier' } },
+  pierre: { nom: 'Pierre', niveau: 6, recette: { materiaux: { pierre: 4 }, jours: 0.5, metier: 'macon' } },
+  fer: { nom: 'Fer forgé', niveau: 7, recette: { materiaux: { fer: 1, charbon: 1 }, jours: 0.5, metier: 'forgeron' } },
+};
