@@ -63,6 +63,8 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
     for (const id of panier.meubles) if (!vue?.aVendre.some((x) => x.id === id && !x.raison)) panier.meubles.delete(id);
   };
   const prix = (x: number): string => `${enPieces(x)}\u00a0${x >= 2 ? 'pièces' : 'pièce'}`;
+  /** « 1 000 pièces » passe à la ligne entre les deux mots : d'un seul tenant, la plus petite case couperait le second. */
+  const dansSaCase = (x: OffreMarchand): string => (x.ressource === 'lingot_or' ? prix(x.prix).replace(/\u00a0(?=pièce)/, ' ') : prix(x.prix));
   const note = (texte: string): HTMLElement => h('p', 'doux note-r', insecables(texte));
 
   /** Une chose à vendre ou à acheter ; la toucher ouvre son compteur dessous. */
@@ -73,7 +75,7 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
     const regler = (v: number): void => { panier[s][x.ressource] = Math.max(0, Math.min(max, v)); borner(); o.peindre(); };
     const combien = s === 'vendre' ? `Tu en as ${nombre(Math.floor(x.quantite + 1e-6))}${x.regle ? `. ${x.regle}${max ? '' : ' : c’est fait pour aujourd’hui'}` : ''}` : `Il en a ${nombre(max)}`;
     return {
-      cle: `offre/${s}/${x.ressource}`, dessin: o.dessinRes(`commerce-${s}`, x.ressource), gros: nom, petit: prix(x.prix), classe: 'vente-std', pale: !max, ...(n && { pastille: nombre(n) }),
+      cle: `offre/${s}/${x.ressource}`, dessin: o.dessinRes(`commerce-${s}`, x.ressource), gros: nom, petit: dansSaCase(x), classe: 'vente-std', pale: !max, ...(n && { pastille: nombre(n) }),
       dit: `${nom}, ${prix(x.prix)} par ${un.split(' ')[0]}. ${combien}.${n ? ` Dans ton panier : ${nombre(n)}.` : ''}`,
       detail: () => [std.ligne({ titre: `${prix(x.prix)} par ${un.split(' ')[0]}`, sous: combien, boutons: [o.compteur({ cle: `${s}/${x.ressource}`, nom, valeur: n, min: 0, max, regler }), x.auPlus !== undefined ? null : std.bouton({ texte: '+ 10', cle: `${s}/${x.ressource}/dix`, dit: `${nom} : 10 de plus`, clair: true, inactif: n >= max, faire: () => regler(n + 10) })] })],
     };
@@ -187,7 +189,7 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
     const l = betes(false);
     return [
       h('div', 'cadre-r', std.ligne({ dessin: o.marchand(), titre: 'Le marchand est en route', sous: quand })),
-      h('section', '', h('h2', '', 'Il t’achèterait'), liste.length ? std.cases('prix', liste.map((x) => ({ cle: `prix/${x.ressource}`, dessin: o.dessinRes('commerce-prix', x.ressource), gros: RESSOURCES[x.ressource].nom, petit: prix(x.prix), dit: `${RESSOURCES[x.ressource].nom}, ${prix(x.prix)}`, classe: 'vente-std' }))) : o.vide('Rien de ce que tu as pour le moment.'),
+      h('section', '', h('h2', '', 'Il t’achèterait'), liste.length ? std.cases('prix', liste.map((x) => ({ cle: `prix/${x.ressource}`, dessin: o.dessinRes('commerce-prix', x.ressource), gros: RESSOURCES[x.ressource].nom, petit: dansSaCase(x), dit: `${RESSOURCES[x.ressource].nom}, ${prix(x.prix)}`, classe: 'vente-std' }))) : o.vide('Rien de ce que tu as pour le moment.'),
         note(`Il a ${nombre(v.bourse)} pièces à dépenser à chaque passage.`), dette(v)),
       l.length ? h('section', '', h('h2', '', 'Il vendra'), std.rangees([{ cle: 'il-vendra', titre: 'Des bêtes et une charrette', dedans: () => l }])) : null,
     ];
