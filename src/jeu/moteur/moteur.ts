@@ -20,7 +20,7 @@ import { ancreTexteTrace } from '../../rendu/mobilier';
 import { type Boite, aire, boite, decaler, tourner } from '../../rendu/formes';
 import { REFLET_METAL } from '../../rendu/metaux';
 import { PALETTE, lireCouleur, melanger } from '../../rendu/palette';
-import { PALEUR_APRES, PALEUR_AVANT, VOILE_NUIT, vacillement } from '../../rendu/pipeline';
+import { PALEUR_APRES, PALEUR_AVANT, VOILE_NUIT, estDedans, vacillement } from '../../rendu/pipeline';
 import type { Affichage, Camera, EtatJeu, Marque, Masque, Moteur, TracePose } from '../contrat';
 import { type Fiche, type Livraison, type OmbreFaite, type Partie, type Variante, cleImage } from './atelier';
 import { BLOC, type Bloc, Cadence, Jeu, Reserve, type Soleil, UTILE, autourDesBlocs, retardSoleil, trousSous, unir } from './blocs';
@@ -46,6 +46,7 @@ import { enRoche } from './fouilles-dessin';
 import { HEURES_ECHELLE } from '../../simulation/donnees/montagne';
 import { PORTEE_LAMPE, lumieresRoche } from '../../rendu/terrain';
 import { Ciel, assombrir } from './ciel';
+import { type Murs, couper, voir } from './murs-lumiere';
 import { Foule, OMBRE_MAX, type PartGens, type Passant, lueurAura } from './foule';
 import { envDuFond, envDuJeu } from './heure';
 import { Chronometre, type Diagnostic, Finesse, PERIODE_VISEE, heureImage } from './diagnostic';
@@ -1689,6 +1690,7 @@ export class MoteurGl implements MoteurJeu {
     }
     this.solTroue = this.trouSol || !s.solPret || s.trous.some((q) => seTouchent(q, this.zone));
     this.releverEtiquettes(etat, affichage);
+    this.arreterAuxMurs(s, etat);
     for (const q of s.lumieres) {
       if (q.l.scintille) s.flammes.push(q.l);
       s.portees.push(porteeDe(q.l));
@@ -1939,6 +1941,29 @@ export class MoteurGl implements MoteurJeu {
     this.nouveauJeu(this.jeu.px);
     this.rendreJeu(this.prochain);
     this.prochain = null;
+  }
+
+  /** Les murs debout, et leurs portes comme on les voit : voir `murs-lumiere.ts`. Refaits avec la scène. */
+  private murs: Murs = { plans: [], ouverte: () => 0, toit: () => 1 };
+  /** Aucune lumière ne traverse un mur. Celles d'une pièce en ont déjà le contour. */
+  private arreterAuxMurs(s: Scene, etat: EtatJeu): void {
+    const plans = this.etageVise < -1 ? [] : maisonsPres(batis(etat), s.zone, 9).filter((m) => (this.vie.maisons.get(m.id)?.dessin.murs ?? 1) >= 1);
+    const etats = new Map<string, ReturnType<typeof etatsOuvertures>>();
+    const lire = (m: string): ReturnType<typeof etatsOuvertures> => { let e = etats.get(m); if (!e) etats.set(m, (e = etatsOuvertures(etat, plans.find((p) => p.id === m)!))); return e; };
+    const ouverte = (m: string, porte: string): number => { const v = this.battants.get(`${m}/${porte}`)?.v ?? lire(m)[porte]?.ouverture ?? 0; return Math.round(v * CRANS_BATTANT) / CRANS_BATTANT; };
+    this.murs = { plans, ouverte, toit: (m) => this.toits.get(m)?.t ?? 0, egouts: (m) => (this.toits.has(m.id) ? this.toitMonde(m) : []) };
+    if (this.foule) this.foule.murer = (p, r) => voir(p, r, this.murs);
+    if (!s.lumieres.length) return;
+    s.lumieres = s.lumieres.flatMap((q) => {
+      if (estDedans(q.l) || this.lueurs.liste.includes(q.l)) return [q];
+      const r = couper(q, this.murs);
+      if (r[0] !== q) s.cleLumieres += `M${r.map((x) => `${x.part.toFixed(2)}${[...x.l.decoupe!, ...(x.trous?.[0] ?? [])].map((p) => `${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join()}`).join('/')};`;
+      return r;
+    });
+  }
+  /** La lueur de son personnage, arrêtée par les murs elle aussi. */
+  private lueursDesGens(): LumierePosee[] {
+    return (this.foule?.vus ?? []).flatMap((v) => (v.aura ? couper({ l: lueurAura(v.aura), part: 1 }, this.murs) : []));
   }
 
   /** Envoie les lumières d'une scène à la carte graphique. */
@@ -4377,14 +4402,14 @@ export class MoteurGl implements MoteurJeu {
     const ambiance = versRvb(env.ambiance);
     const nuit = env.nuit > 0.004;
     const { monde } = this;
-    const lueurs = env.nuit > 0.02 && this.eclairee ? (this.foule?.vus ?? []).flatMap((v) => (v.aura ? [lueurAura(v.aura)] : [])) : [];
+    const lueurs = env.nuit > 0.02 && this.eclairee ? this.lueursDesGens() : [];
     this.fluxMobiles.vider();
-    for (const l of lueurs) ecrireLumiere(this.fluxMobiles, { l, part: 1 }, 0);
+    for (const q of lueurs) ecrireLumiere(this.fluxMobiles, q, 0);
     this.fluxMobiles.envoyer();
-    const mobiles = lueurs.map((l) => `${l.x.toFixed(2)},${l.y.toFixed(2)}`).join();
+    const mobiles = lueurs.map(({ l, part }) => `${l.x.toFixed(2)},${l.y.toFixed(2)}${l.decoupe ? `,${part.toFixed(2)},${distanceAuBord(l.decoupe, l).toFixed(3)},${l.decoupe.length}` : ''}`).join();
     const eclaire = env.nuit > 0.02 && (this.fluxLumieres.n > 0 || lueurs.length > 0) && !!this.eclairee && (!monde || monde.loin < 1);
     if (eclaire) {
-      this.peindreLumieres(env, ambiance, mobiles, lueurs.map(porteeDe));
+      this.peindreLumieres(env, ambiance, mobiles, lueurs.map((q) => porteeDe(q.l)));
       if (this.coins) gl.enable(gl.SCISSOR_TEST);
     }
 
@@ -4394,7 +4419,7 @@ export class MoteurGl implements MoteurJeu {
     const pres = jeu && (!monde || monde.loin < 1);
     this.fluxBlocs.vider();
     let lots: { tex: WebGLTexture; premier: number; nombre: number; eclaire: boolean; gain: number; /** Déjà rogné aux seuls rectangles à refaire. */ rogne?: boolean; place: Boite }[] = [];
-    const portees = eclaire ? [...this.eclairee!.portees, ...lueurs.map(porteeDe)].filter((p) => seTouchent(p, zone)) : [];
+    const portees = eclaire ? [...this.eclairee!.portees, ...lueurs.map((q) => porteeDe(q.l))].filter((p) => seTouchent(p, zone)) : [];
     const reelle = this.cam.echelle * this.ratio;
     let ox = L / 2 - this.cam.cx * reelle;
     let oy = H / 2 - this.cam.cy * reelle;

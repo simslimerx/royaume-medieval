@@ -1,9 +1,10 @@
-import type { Env } from '../../rendu/contrat';
+import type { Env, Vec } from '../../rendu/contrat';
 import type { Boite } from '../../rendu/formes';
 import { GRANDEUR, POSES, RAYON, RAYON_AURA, centreAuSol, dansLeMonde, dessinerAuraJoueur, dessinerPersonne, type OptionsPersonne, type Personne } from '../../rendu/personnages';
 import { seTouchent } from './camera';
 import { type Lit, peindreDormeur } from './dormeurs';
 import { type Atelier3D, Flux, type Surface } from './gl';
+import { sommetsEntoures, trianguler } from './triangles';
 
 /**
  * Les gens. Ils bougent à chaque image et ne passent ni par les ouvriers, ni par les blocs : chaque attitude est peinte une fois
@@ -223,6 +224,8 @@ export class Foule {
   private numero = 0;
   private image = 0;
   private aura = '';
+  /** Ce que les murs laissent voir de son aura, autour de ce point : des tours dans un carré de demi-côté `r`. Null : tout. */
+  murer: (p: { x: number; y: number }, r: number) => readonly Vec[][] | null = () => null;
   private rayonPoint = 1;
 
   constructor(private readonly outils: Atelier3D) {
@@ -616,6 +619,21 @@ export class Foule {
         p(0, 0); p(1, 1); p(0, 1);
       });
     };
+    /** Son aura s'arrête aux murs, comme toute lumière. */
+    const aura = ({ x, y, k }: NonNullable<Vu['aura']>): void => {
+      const r = DEMI * k * (1 - 1 / this.taille);
+      const tours = this.murer({ x, y }, r);
+      if (!tours) return quad(0, x, y, 0, k, 0);
+      const bord = 1 - 1 / this.taille;
+      const u = (v: number): number => ((v * bord + 1) / 2) * e;
+      for (const t of tours) {
+        const tour = sommetsEntoures(t, [])[0]!.map((q) => q.p);
+        for (const abc of trianguler([tour])) for (const [, i] of abc) {
+          const q = tour[i]!;
+          f.ajouter(q.x, q.y, u((q.x - x) / r), u((q.y - y) / r), 0, 1, 1);
+        }
+      }
+    };
     const lot = (nom: PartGens, poser: () => void): void => {
       const debut = f.sommets;
       poser();
@@ -627,7 +645,7 @@ export class Foule {
     lot('ombre', () => { for (const v of bloc) if (!v.couche) poser(v, (v.hauts ?? TRANCHES)[2]! * v.k); });
     for (const interieur of [true, false]) {
       const siens = bloc.filter((v) => v.interieur === interieur);
-      lot(interieur ? 'aurasDedans' : 'aurasDehors', () => { for (const v of siens) if (v.aura) quad(0, v.aura.x, v.aura.y, 0, v.aura.k, 0); });
+      lot(interieur ? 'aurasDedans' : 'aurasDehors', () => { for (const v of siens) if (v.aura) aura(v.aura); });
       lot(interieur ? 'dedans' : 'dehors', () => { for (const v of siens) poser(v, 0); });
     }
     // Par-dessus tout le reste : ce qu'on devine de lui sous un feuillage, et son point quand on recule.

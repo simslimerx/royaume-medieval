@@ -17,6 +17,10 @@ export interface LumierePosee {
   part: number;
   /** Places qu'elle n'éclaire pas : le toit fermé d'une halle, au-dessus de sa propre lanterne. Seulement sans `decoupe`. */
   trous?: readonly (readonly Vec[])[];
+  /** Une lampe du dehors que des murs arrêtent : découpée, elle n'est pas pour autant celle d'une pièce. */
+  dehors?: true;
+  /** Sa découpe se voit tout entière depuis la lampe (`murs-lumiere.ts`) : un éventail suffit à la remplir. */
+  etoile?: true;
 }
 
 export interface Plume {
@@ -42,16 +46,20 @@ export const FLAMMES_MAX = 128;
  *   - sinon la découpe. Convexe : des triangles du centre vers chaque côté, où la distance au côté adoucit le bord. En L, ou
  *     percée de trous : l'intérieur en triangles pleins, et un liseré d'un pixel le long du bord pour l'adoucir.
  */
-export function ecrireLumiere(f: Plume, { l, part, trous }: LumierePosee, flamme: number): void {
+export function ecrireLumiere(f: Plume, { l, part, trous, dehors, etoile }: LumierePosee, flamme: number): void {
   const [cr, cv, cb] = versRvb(l.couleur);
   const d = l.decoupe ?? (trous?.length ? carreDe(l, trous) : undefined);
   const remplit = d ? (l.remplit ?? 0) : 0;
   // Une lampe à trous passe toujours par sa découpe.
   const marge = trous?.length ? -1 : d ? distanceAuBord(d, l) : 1e6;
   const p = (x: number, y: number, sx: number, sy: number, bord: number, forme: number): void =>
-    f.ajouter(x, y, sx, sy, bord, forme, l.x, l.y, l.rayon, l.intensite, remplit, estDedans(l) ? 1 : 0, l.scintille ? flamme % FLAMMES_MAX : -1, marge, cr, cv, cb, part);
+    f.ajouter(x, y, sx, sy, bord, forme, l.x, l.y, l.rayon, l.intensite, remplit, !dehors && estDedans(l) ? 1 : 0, l.scintille ? flamme % FLAMMES_MAX : -1, marge, cr, cv, cb, part);
   if (l.rayon > 0 && !remplit) for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]] as const) p(x, y, 0, 0, 0, 0);
   if (!d) return;
+  if (etoile) {
+    for (const t of eventail(d, l)) for (const s of t) p(s.x, s.y, s.sx, s.sy, s.bord, 1);
+    return;
+  }
   if (trous?.length || !enConvexe(d)) {
     for (const t of remplir(d, trous ?? [])) for (const s of t) p(s.x, s.y, s.sx, s.sy, s.bord, 1);
     return;
@@ -91,18 +99,23 @@ interface SommetLumiere extends Vec {
   sy: number;
   bord: number;
 }
+/** Le tour d'une étoile, rempli depuis son centre, et son liseré. */
+function eventail(d: readonly Vec[], { x, y }: Vec): SommetLumiere[][] {
+  const tour = sommetsEntoures(d, [])[0]!;
+  const coeur: SommetLumiere = { x, y, sx: 0, sy: 0, bord: -1 };
+  return [...tour.map((a, i) => [coeur, dedans(a), dedans(tour[(i + 1) % tour.length]!)]), ...lisere(tour)];
+}
+type Entoure = ReturnType<typeof sommetsEntoures>[number];
+const dedans = (q: Entoure[number]): SommetLumiere => ({ ...q.p, sx: -q.n.x, sy: -q.n.y, bord: -1 });
+const dehorsDe = (q: Entoure[number]): SommetLumiere => ({ ...q.p, sx: q.n.x, sy: q.n.y, bord: 0 });
+const lisere = (t: Entoure): SommetLumiere[][] => t.flatMap((a, i) => { const b = t[(i + 1) % t.length]!; return [[dedans(a), dedans(b), dehorsDe(a)], [dehorsDe(a), dedans(b), dehorsDe(b)]]; });
 const remplis = new WeakMap<readonly Vec[], SommetLumiere[][]>();
 function remplir(d: readonly Vec[], trous: readonly (readonly Vec[])[]): SommetLumiere[][] {
   const vu = trous.length ? undefined : remplis.get(d);
   if (vu) return vu;
   const tours = sommetsEntoures(d, trous);
-  const dedans = (q: { p: Vec; n: Vec }): SommetLumiere => ({ ...q.p, sx: -q.n.x, sy: -q.n.y, bord: -1 });
   const res: SommetLumiere[][] = trianguler(tours.map((t) => t.map((q) => q.p))).map((t: Triangle) => t.map(([i, k]) => dedans(tours[i]![k]!)));
-  for (const t of tours) t.forEach((a, i) => {
-    const b = t[(i + 1) % t.length]!;
-    const dehors = (q: { p: Vec; n: Vec }): SommetLumiere => ({ ...q.p, sx: q.n.x, sy: q.n.y, bord: 0 });
-    res.push([dedans(a), dedans(b), dehors(a)], [dehors(a), dedans(b), dehors(b)]);
-  });
+  for (const t of tours) res.push(...lisere(t));
   if (!trous.length) remplis.set(d, res);
   return res;
 }
