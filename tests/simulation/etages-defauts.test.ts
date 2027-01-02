@@ -148,6 +148,14 @@ describe('ce que l’on bâtit se relit tel quel', () => {
   });
 });
 
+it('une maison copiée : ses escaliers se comptent là où ils mènent, rien n’y est déjà bâti', () => {
+  const L = fini(escalier(ajouter(logis(), M.GRENIER), 'grenier'));
+  const e = fait(C.commeEnBas(fait(C.poserLiaison(L.e, 0, { forme: 'echelle', richesse: 1, point: { x: L.o.x + 6, y: L.o.y + 4 }, mene: 'etage' })), L.id, 1));
+  expect(la(e, L).liaisons!.some((x) => x.bati === M.GRENIER)).toBe(true);
+  const r = fait(M.dupliquerMaison(e, L.id, { x: 0, y: 12 }));
+  const copie = r.maisons.find((h) => h.etages && h.id !== L.id)!;
+  expect(copie.liaisons!.some((x) => x.bati !== undefined || x.anciens)).toBe(false);
+});
 it('un étage glissé sous un grenier seulement commencé : l’escalier se compte à l’étage, et se bâtit', () => {
   let L = escalier(logis(), 'grenier');
   L = { ...L, e: aNiveau(L.e, M.GRENIER, (v) => M.poserMur(v, { x: L.o.x + 5, y: L.o.y + 1 }, { x: L.o.x + 7, y: L.o.y + 1 })) };

@@ -403,7 +403,7 @@ export function suivreEnHaut(etat: EtatJeu, m: MeublePose, maisons: readonly Pla
   if (!chez || (chez.id === m.maisonId && Math.hypot(d!.x - m.x, d!.y - m.y) < 1e-9 && Math.abs(pose.angle - chez.angle - m.angle) < 1e-9)) return m;
   return rattacherA(m, chez, pose);
 }
-/** Des identifiants neufs pour tout ce qui est en haut et en bas : la copie d'une maison. */
+/** Des identifiants neufs pour tout ce qui est en haut et en bas : la copie d'une maison. Rien n'y est encore bâti : ses escaliers oublient ce qu'ils étaient. */
 export function copierHauts(plan: PlanMaison, neuf: (genre: string) => string): Hauts {
   if (!aDesHauts(plan)) return {};
   const etages = (plan.etages ?? []).map((e): EtageMaison => {
@@ -419,5 +419,5 @@ export function copierHauts(plan: PlanMaison, neuf: (genre: string) => string): 
       ouvertures: e.ouvertures.map((o) => ({ ...o, id: neuf('ouverture'), pieceId: piece(o.pieceId), ...(o.murId !== undefined && { murId: mur(o.murId) }) })), ...(e.souvenirs && { souvenirs: e.souvenirs.map((s) => ({ ...s, id: neuf('piece') })) }), ...(e.dehors && { dehors: e.dehors.map((x) => ({ ...x, id: neuf('objet') })) }),
     };
   });
-  return { ...(etages.length && { etages }), ...(plan.liaisons && { liaisons: plan.liaisons.map((x) => ({ ...x, id: neuf('liaison') })) }), ...(plan.lucarnes && { lucarnes: plan.lucarnes.map((x) => ({ ...x, id: neuf('lucarne') })) }) };
+  return { ...(etages.length && { etages }), ...(plan.liaisons && { liaisons: plan.liaisons.map(({ bati: _b, anciens: _a, ...x }) => ({ ...x, id: neuf('liaison') })) }), ...(plan.lucarnes && { lucarnes: plan.lucarnes.map((x) => ({ ...x, id: neuf('lucarne') })) }) };
 }

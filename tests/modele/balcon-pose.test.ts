@@ -105,6 +105,20 @@ describe('le sol d’un balcon plante ses poteaux', () => {
     }
     expect(non(peindre(e, 15, 9.5, 18, 12))).toBe(C.RAISONS_ETAGE.ferme);
   });
+  it('entre deux maisons à étage : le balcon est à celle contre laquelle on l’a peint, sans combler l’écart', () => {
+    for (const [ecart, profond] of [[2, 1], [2, 1.5], [3, 2], [1.5, 1]] as const) {
+      let e = geler(ok(tracerPiece(maison(), p(3, 9 + ecart), p(11, 14 + ecart))).etat);
+      const moi = plan(maison()).id;
+      const face = e.maisons.find((h) => h.id !== moi)!.id;
+      e = fait(C.ajouterNiveau(e, face, 1));
+      const aire = (x: EtatJeu, id: string): number => C.balconsDe(x.maisons.find((h) => h.id === id)!, 1).reduce((t, b) => t + b.cases.length / 4, 0);
+      const mien = fait(peindre(e, 4, 9, 9, 9 + profond));
+      expect([aire(mien, moi), aire(mien, face)]).toEqual([5 * profond, 0]);
+      const sien = fait(peindre(e, 4, 9 + ecart - profond, 9, 9 + ecart));
+      expect([aire(sien, moi), aire(sien, face)]).toEqual([0, 5 * profond]);
+      rendu(mien);
+    }
+  });
   it('un arbre à la place des poteaux : on le dit, et rien n’est posé', () => {
     const e = fait(M.poserExterieur(maison(), { type: 'pommier', point: p(7, 10) }));
     const r = non(peindre(e, 5, 9, 9, 11));

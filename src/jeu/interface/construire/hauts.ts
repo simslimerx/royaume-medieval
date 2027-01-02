@@ -20,6 +20,8 @@ import { dessinerLucarne } from '../../../rendu/maison/lucarnes';
 import { PALETTE } from '../../../rendu/palette';
 import { planches, tuiles } from '../../../rendu/textures';
 import { recetteLiaison } from '../../../simulation';
+import { batiMaisonDe } from '../../../simulation/bati';
+import { nomDuNiveauBati } from '../../../simulation/etages-maisons';
 import { BALUSTRADES, HAUSSE, NIVEAU_ETAGE, NOMS_ECHELLES, NOMS_ESCALIERS, NOMS_FORMES, RECETTE_LUCARNE } from '../../../simulation/donnees/etages-maisons';
 import type { EtatJeu } from '../../contrat';
 import { type Devis, devisDeMaison, devisDuNiveau } from '../devis';
@@ -119,8 +121,12 @@ export function prixDIci(s: Session): Morceau[] | null {
     const a = appuiDe(m, n);
     const dessous = vieux && JSON.stringify(planDuNiveau(vieux, a)!.murs) !== JSON.stringify(planDuNiveau(m, a)!.murs) ? (a ? devisDuNiveau(e.etat, m.id, a) : devisDeMaison(e.etat, m)) : null;
     if (dessous) return [...enMorceaux(ensemble(devisDuNiveau(e.etat, m.id, n)?.lignes ?? [], dessous.lignes)), { texte: 'Poteaux compris' }];
-    return [...enMorceaux(devisDuNiveau(e.etat, m.id, n)?.lignes ?? []), ...(perdu ? [{ texte: etageDe(m, GRENIER) ? 'Le grenier monte, le toit d’avant est perdu' : 'Le toit d’avant est perdu' }] : [])];
+    return [...enMorceaux(avecLeBout(e.etat, m, n, devisDuNiveau(e.etat, m.id, n)?.lignes ?? [])), ...(perdu ? [{ texte: etageDe(m, GRENIER) ? 'Le grenier monte, le toit d’avant est perdu' : 'Le toit d’avant est perdu' }] : [])];
   });
+}
+/** Sous un grenier déjà bâti, l'échelle continue jusqu'à lui : ce bout de plus se paie avec l'étage. */
+function avecLeBout(etat: EtatJeu, m: PlanMaison, n: number, lignes: Devis['lignes']): Devis['lignes'] {
+  return n < GRENIER && etageDe(m, GRENIER) && batiMaisonDe(etat, nomDuNiveauBati(m.id, GRENIER)) ? ensemble(lignes, devisDuNiveau(etat, m.id, GRENIER)?.lignes ?? []) : lignes;
 }
 /** Deux devis à payer ensemble. */
 function ensemble(a: Devis['lignes'], b: Devis['lignes']): Devis['lignes'] {
@@ -195,7 +201,7 @@ export function menuCommence(s: Session): { titre: string; sous: string; copier?
       const r = commeEnBas(s.partie.reel, id, n);
       if (!r.ok) return s.avis(r.raison, 'limite');
       const d = s.vit ? devisDuNiveau(r.etat, id, n) : null;
-      const prix = d?.lignes.map((l) => `${l.voulu}\u00a0${RESSOURCES[l.ressource].nom.toLowerCase()}`).join(', ');
+      const prix = d && avecLeBout(r.etat, r.etat.maisons.find((x) => x.id === id)!, n, d.lignes).map((l) => `${l.voulu}\u00a0${RESSOURCES[l.ressource].nom.toLowerCase()}`).join(', ');
       s.construire.demander({ titre: 'Comme en bas ?', texte: `Les murs et les fenêtres d’en bas, d’un coup.${prix ? ` Il faut ${prix} ; ${d!.duree}.` : ''} Le toit d’avant est perdu.${etageDe(c.maison, GRENIER) ? ` Le grenier monte avec le toit. ${SOULEVER.texte}` : ''}`, faire: () => void s.appliquer(s.partie.surLeTout((e) => commeEnBas(e, id, n)), false) });
     },
   };
