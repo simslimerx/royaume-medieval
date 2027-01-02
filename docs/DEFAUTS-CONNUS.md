@@ -42,7 +42,8 @@
 
 - **Ce qui se passe :** on commande plusieurs habits avec juste assez de tissu. Le tissu posé à terre perd un peu chaque jour. Le dernier habit attend alors « tissu » pour un tout petit manque.
 - **Vérifié par un essai :** six coupons à terre, trois vêtements commandés. Deux sont faits. Le troisième attend encore vingt jours plus tard. Avec quatre coupons et deux vêtements, tout se fait.
-- **Corrigé le 2 janvier :** le tissu que demandent les ouvrages commandés ne s'use plus en les attendant. Ce que l'on a en trop s'use comme avant. Quatre, six ou dix coupons à terre : tous les vêtements se font.
+- **Corrigé le 2 janvier :** le tissu que demandent les ouvrages commandés ne s'use plus en les attendant. Ce que l'on a en trop s'use comme avant. Quatre, six ou dix coupons à terre : tous les vêtements se font, même s'il y a aussi des coupons gardés au coffre, ou sur une terre à toi.
+- **Sans limite de temps :** tant qu'un ouvrage est commandé, son tissu tient, même si personne ne peut le faire (cinq habits commandés sans laine : dix coupons ne s'usent pas). C'est voulu : sinon il se bloquerait de nouveau en attendant sa laine.
 - **Ce qui reste :** du tissu usé AVANT la commande manque toujours un peu. Le ranger dans un coffre reste utile.
 
 ### 3. « Revenir à la dernière version saine » peut ramener à l'accueil
@@ -93,7 +94,7 @@
 
 - **Ce qui se passe :** il est dans un enclos sans portail, avec des arbres qui ont soif. Il essaie d'aller chercher de l'eau, et recommence toutes les heures.
 - **Vérifié par un essai :** 36 minutes perdues par jour, pas un seau rempli. S'il est dehors et les arbres dedans : aucune minute perdue.
-- **Corrigé le 2 janvier :** il sait d'avance qu'il ne peut pas sortir, et n'essaie plus : 0 minute perdue. S'il y a un puits avec lui dans l'enclos, il arrose. Donné à ton personnage, l'ordre est refusé avec sa raison : « L'eau est hors d'atteinte : ouvre un passage jusqu'à elle. »
+- **Corrigé le 2 janvier :** il sait d'avance qu'il ne peut pas sortir, et n'essaie plus : 0 minute perdue, dans un petit enclos comme dans un grand (essayé jusqu'à 30 mètres sur 30). S'il y a un puits avec lui dans l'enclos, il arrose. Donné à ton personnage, l'ordre est refusé avec sa raison : « L'eau est hors d'atteinte : ouvre un passage jusqu'à elle. »
 
 ### 10. L'âne au bord des tas
 

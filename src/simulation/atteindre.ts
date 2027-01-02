@@ -4,7 +4,7 @@ import type { Vec } from '../rendu/contrat';
 import { placerOuvertures } from '../modele/plan';
 import { versMonde } from '../modele/geometrie';
 import { aSesOuvertures } from './bati';
-import { type But, CLOS_MAX, type Facons, type Motif, arrive, caseDeDepart, casesDuBut, lieuClos, relier } from './chemin';
+import { type But, CLOS_MAX, type Facons, type Motif, arrive, caseDeDepart, casesDuBut, grandLieuClos, lieuClos, relier } from './chemin';
 import { guesOuverts } from '../carte/gues';
 import type { Personne, Stock } from './contrat';
 import { ATELIERS, type IdAtelier } from './donnees/fours';
@@ -99,15 +99,25 @@ export function enfermeLoinDe(m: Monde, but: But, p: Personne): boolean {
   const g = grille(m);
   const ici = departDe(g, p);
   if (ici === null || arrive(g, p, but)) return false;
-  const gues = guesOuverts(m.climat);
-  const cle = `${ici}/${p.id}/${gues}/${barrees(m) && Math.floor(m.heure)}/${barrees(m)}`;
-  let par = clos.get(g);
-  if (!par) clos.set(g, (par = new Map()));
-  let la = par.get(cle);
-  if (la === undefined) par.set(cle, (la = lieuClos(g, ici, (x) => !!x.libre || portes().peutPasser(vue(m), p.id, x, m.heure), { gues: gues || aBout(p), enjambe: true })));
-  return !!la && !casesDuBut(g, but).some((k) => la.has(k));
+  const fermees = barrees(m);
+  const gues = guesOuverts(m.climat) || aBout(p);
+  const cle = `${gues}${fermees && `/${p.id}/${Math.floor(m.heure)}/${fermees}`}`;
+  let par = enclos.get(g);
+  if (!par) enclos.set(g, (par = new Map()));
+  let vus = par.get(cle);
+  if (!vus) par.set(cle, (vus = { large: new Set(), clos: [] }));
+  if (vus.large.has(ici)) return false;
+  let la = vus.clos.find((x) => x.has(ici));
+  if (!la) {
+    const r = grandLieuClos(g, ici, (x) => !fermees || !!x.libre || portes().peutPasser(vue(m), p.id, x, m.heure), { gues, enjambe: true });
+    if (!r.clos) { for (const k of r.cases) vus.large.add(k); return false; }
+    vus.clos.push((la = new Set(r.cases)));
+  }
+  const dedans = la;
+  return !casesDuBut(g, but).some((k) => dedans.has(k));
 }
-const clos = new WeakMap<Grille, Map<string, ReadonlySet<number> | null>>();
+/** Les lieux dont on a déjà fait le tour : ceux d'où l'on ne sort pas, et les cases d'où l'on est au large. */
+const enclos = new WeakMap<Grille, Map<string, { large: Set<number>; clos: ReadonlySet<number>[] }>>();
 /** La même question, les gués ouverts ou non. */
 function selon(m: Monde, g: Grille, but: But, de: Passant, ici: number, gues: boolean): Ferme | null {
   const fermees = de.statut === undefined ? '' : barrees(m);

@@ -69,7 +69,7 @@ const COMPTE: Readonly<Record<string, string>> = {
   'fours.ts chaleurLibre': 'le charbon, jamais mis de côté',
   'bijoux.ts bijouxLibres': 'les bijoux finis, qu’aucun atelier ne demande', 'bijoux.ts lireBijoux': 'les bijoux finis', 'bijoux.ts prendreUnBijou': 'les bijoux finis',
   'habits.ts mettreSurLui': 'ce qui se porte, qu’aucun atelier ne demande', 'habits.ts parerDOffice': 'les bijoux finis', 'habits.ts vueHabits': 'ce qui se porte', 'tenue.ts direRemede': 'ce qui se porte', 'tenue.ts vuePlaces': 'ce qui se porte',
-  'vin.ts toutLeVin': 'le compte des années', 'rangement.ts partQuiSUse': 'ce qui s’use : rien ne se prend',
+  'vin.ts toutLeVin': 'le compte des années',
 };
 it('on ne décide pas sur une matière que l’on n’a pas le droit de prendre : tous ceux qui comptent sont connus', () => {
   const dossier = join(__dirname, '../../src/simulation');
@@ -88,7 +88,7 @@ it('on ne décide pas sur une matière que l’on n’a pas le droit de prendre 
 
 /** LE SECOND FILET : chaque fonction qui additionne elle-même le contenu des stocks, sans passer par les comptes ci-dessus, et pourquoi elle ne décide pas sur ce qui est mis de côté. */
 const SOMME: Readonly<Record<string, string>> = {
-  'stocks.ts gater': 'ce qui se gâte', 'stocks.ts enTout': 'le compte lui-même', 'stocks.ts horsDesFeux': 'le compte lui-même', 'montagne.ts enTout': 'la pierre taillée, qu’aucun atelier ne demande', 'familles-marche.ts enReserve': 'affichage ; la vente passe par `aVendre`',
+  'stocks.ts gater': 'ce qui se gâte', 'rangement.ts partQuiSUse': 'ce qui s’use : rien ne se prend', 'stocks.ts enTout': 'le compte lui-même', 'stocks.ts horsDesFeux': 'le compte lui-même', 'montagne.ts enTout': 'la pierre taillée, qu’aucun atelier ne demande', 'familles-marche.ts enReserve': 'affichage ; la vente passe par `aVendre`',
   'commerce.ts aVendre': 'retire ce qui est mis de côté', 'production.ts dispoDe': 'le foin et le blé des bêtes',
   'chantiers.ts disponible': 'devis et phrases ; on porte à un chantier par `laissePour`', 'chantiers.ts obstacleDe': 'en a-t-on déjà vu : si une matière existe ici, pas combien', 'etages.ts apercuEffondrement': 'affichage',
   'commerce.ts nourritureApres': 'ce qui se mange', 'cuisine.ts rassembler': 'ce qui se mange', 'embauche.ts attraitDe': 'ce qui se mange', 'richesse.ts rationsEnReserve': 'ce qui se mange', 'travaux.ts rationsDesStocks': 'ce qui se mange', 'au-commun.ts mangerAuCommun': 'ce qui se mange', 'rangement.ts lotDe': 'les herbes', 'cote.ts libreLa': 'retire ce qui est mis de côté', 'rangement.ts vueConserves': 'affichage de la fenêtre du fumoir et du séchoir : ce qui se mange, les herbes, le bois, que la file ne met jamais de côté',

@@ -23,8 +23,9 @@ import { nomDuBatiment } from './noms-lieux';
 import { plusAuSel } from './roles';
 import type { Conserve, OrdreConserve } from './cuisine-etat';
 import { type Monde, changer, entrees, estVide, memoire, noter, quantite, remplacer, retirer, total, version } from './monde';
-import { prendAutour } from './terres';
-import { accepte, capaciteDe, casesDe, conteneursDe, deposer, horsDesFeux, prendre } from './stocks';
+import { estPrive, prendAutour } from './terres';
+import { accepte, capaciteDe, casesDe, conteneursDe, deposer, prendre } from './stocks';
+import { dispoDe } from './production';
 import { commandeDe } from './fours';
 
 /**
@@ -70,12 +71,17 @@ export function perteDe(m: Monde, s: Stock, r: IdRessource): number {
   const tenue = r === 'ble' || r === 'legumes' ? tenues(m, r).reduce((n, x) => n + x.part / x.tenue, 0) || 1 : 1;
   return Math.min(1, (force * tenue) / j);
 }
-/** Le tissu d'un ouvrage commandé ne s'use pas en l'attendant : sinon le dernier habit resterait bloqué pour un rien. La part des coupons qui s'use, le reste : 1 sans commande. */
-function partQuiSUse(m: Monde): number {
-  const promis = commandeDe(m, 'tissu');
-  if (!promis) return 1;
-  const la = horsDesFeux(m, 'tissu');
-  return la > promis ? 1 - promis / la : 0;
+/**
+ * Le tissu d'un ouvrage commandé ne s'use pas en l'attendant : sinon le dernier habit resterait bloqué pour un rien. Rend la part qui s'use dans chaque réserve : tout, sans commande.
+ * Ce qui est libre et que personne n'a commandé s'use comme avant (`dispoDe`, le même compte que la file) ; ce qui est promis, gardé ou attendu ailleurs tient. Ce que l'atelier n'a pas le droit de prendre ne lui sert pas : il s'use.
+ */
+function partQuiSUse(m: Monde): (s: Stock) => number {
+  const { file, cours } = commandeDe(m, 'tissu');
+  if (!file && !cours) return () => 1;
+  const prive = (s: Stock): boolean => !!m.sim.terres && estPrive(m, s, 'tissu');
+  const la = m.sim.stocks.reduce((n, s) => n + (s.genre !== 'foyer' && !prive(s) ? quantite(s.contenu, 'tissu') : 0), 0);
+  const part = la ? Math.min(1, Math.max(0, dispoDe(m, true)('tissu') - file) / la) : 1;
+  return (s) => (prive(s) ? 1 : part);
 }
 /** Une fois par jour, à la place de `gater` : ce qui est mal rangé se perd plus vite. */
 export function conserver(m: Monde): void {
@@ -86,7 +92,7 @@ export function conserver(m: Monde): void {
   const communes: Record<Commune, number> = { ble: 0, legumes: 0 };
   // Les parts se lisent avant de rien ôter : l'ordre des tas ne change pas le résultat.
   const use = partQuiSUse(m);
-  const pertes = m.sim.stocks.filter((s) => s.genre !== 'foyer').map((s) => ({ id: s.id, l: entrees(s.contenu).flatMap(([r, q]) => ((p) => (p > 0 ? [[r, (q < MIETTES ? q : q * p) * (r === 'tissu' ? use : 1)] as const] : []))(use || r !== 'tissu' ? perteDe(m, s, r) : 0)) }));
+  const pertes = m.sim.stocks.filter((s) => s.genre !== 'foyer').map((s) => ({ id: s.id, l: entrees(s.contenu).flatMap(([r, q]) => ((p) => (p > 0 ? [[r, (q < MIETTES ? q : q * p) * (r === 'tissu' ? use(s) : 1)] as const] : []))(r === 'tissu' && !use(s) ? 0 : perteDe(m, s, r))) }));
   const parts = { ble: tenues(m, 'ble'), legumes: tenues(m, 'legumes') };
   for (const { id, l } of pertes) {
     if (!l.length) continue;

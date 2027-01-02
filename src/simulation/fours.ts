@@ -472,13 +472,14 @@ const tenuParSonComposant = (m: Monde, o: OuvrageEnFile): boolean => [...etat(m)
 /** Ses composants attendent tous une matière qui n'est plus là, et personne n'y travaille : s'il a tout par ailleurs, il n'a pas à les attendre. */
 const composantPourRien = (m: Monde, o: OuvrageEnFile, libre: (x: IdRessource) => number, chaleur: () => number): boolean =>
   !etat(m).fournees.some((f) => f.afin === o.id) && (etat(m).file ?? []).every((x) => { const r = x.afin === o.id ? recetteDe(x.recette) : undefined; return !r || matiereQuiManque(r, x.recette, avecAcquis(m, x, libre), chaleur) !== null; });
-/** Ce que les ouvrages commandés attendent encore de cette matière. Ce qui s'est lancé tout seul ne compte pas. */
-export function commandeDe(m: Monde, x: IdRessource): number {
+/** Ce que les ouvrages commandés demandent encore de cette matière : `file`, ceux qui attendent, sans ce qui est déjà mis de côté pour eux ; `cours`, ceux que l'on charge. Ce qui s'est lancé tout seul ne compte pas. */
+export function commandeDe(m: Monde, x: IdRessource): { file: number; cours: number } {
   const f = m.sim.fours;
-  if (!f) return 0;
   const de = (recette: string): number => quantite(recetteDe(recette)?.materiaux ?? {}, x);
-  return (f.file ?? []).reduce((n, o) => n + de(o.recette) * o.combien, 0)
-    + f.fournees.reduce((n, o) => n + (o.auto || o.seule ? 0 : de(o.recette) * (o.encore ?? 0) + (o.etape === 'charger' ? Math.max(0, de(o.recette) - quantite(o.apporte, x)) : 0)), 0);
+  return {
+    file: (f?.file ?? []).reduce((n, o) => n + Math.max(0, de(o.recette) * o.combien - quantite(o.acquis ?? {}, x)), 0),
+    cours: (f?.fournees ?? []).reduce((n, o) => n + (o.auto || o.seule ? 0 : de(o.recette) * (o.encore ?? 0) + (o.etape === 'charger' ? Math.max(0, de(o.recette) - quantite(o.apporte, x)) : 0)), 0),
+  };
 }
 /** Ce qui est libre pour lui, avec ce qui a été mis de côté pour lui, s'il est encore là. */
 const avecAcquis = (m: Monde, o: OuvrageEnFile, libre: (x: IdRessource) => number) => (x: IdRessource): number => { const q = quantite(o.acquis ?? {}, x); return q ? Math.max(libre(x) + Math.min(q, enReserve(m, x)), Math.min(q, enReserve(m, x))) : libre(x); };

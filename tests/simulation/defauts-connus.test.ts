@@ -2,10 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { paysDAteliers, unAtelier } from '../../src/jeu/banc/ateliers';
 import { domaine as village, familles, jusqua, quandIlsAttendent } from '../../src/jeu/banc/domaine';
-import { avecSim, donner, engager } from '../../src/jeu/banc/ferme';
+import { avecSim, batiTout, donner, engager } from '../../src/jeu/banc/ferme';
 import { regler } from '../../src/jeu/banc/village';
 import { lireAtelier } from '../../src/jeu/interface/atelier';
-import { deserialiser, serialiser } from '../../src/modele';
+import { deserialiser, poserMeuble, serialiser } from '../../src/modele';
 import * as S from '../../src/simulation';
 import { RELIRE_LA_FILE } from '../../src/simulation/fours';
 import { brancher, ok } from './joueur';
@@ -27,6 +27,28 @@ describe('2. le tissu d’un ouvrage commandé ne s’use pas en l’attendant',
     const fin = jours(e, 2 * n + 2);
     expect([faits(fin), S.inventaire(fin).tissu ?? 0, vue(fin, a.id).file]).toEqual([n, 0, []]);
     verifierComptes(fin);
+  });
+  const trois = (e: EtatJeu): EtatJeu => jours(ok(S.commanderOuvrage(e, { objetId: a.id, recette: 'vetements', combien: 3 })).etat, 8);
+  it('des coupons gardés au coffre, et six à terre : les trois se font, sans toucher aux dix gardés', () => {
+    const pose = [-2, 2].flatMap((dx) => [-2, 0, 2].map((dy) => poserMeuble(a.e, { type: 'coffre', point: { x: a.p.x + dx, y: a.p.y + dy }, angle: 0 }))).find((r) => r.ok);
+    let e = vivant(batiTout(ok(pose!).etat));
+    const coffre = e.meubles.find((f) => f.type === 'coffre')!;
+    e = S.avancer(e, 1 / 60);
+    e = avecSim(e, { stocks: e.simulation!.stocks.map((s) => (s.id === `k:${coffre.id}` ? { ...s, contenu: { tissu: 10 } } : s)) });
+    expect(S.inventaire(e).tissu).toBe(10);
+    const l = S.lireEntrepots(e).find((x) => S.reglerEntrepot(e, x.cle, 'tissu', 10).ok)!;
+    e = ok(S.reglerEntrepot(donner(e, 'tissu', 6, tas), l.cle, 'tissu', 10)).etat;
+    const fin = trois(e);
+    expect([faits(fin), vue(fin, a.id).file]).toEqual([3, []]);
+    expect(S.inventaire(fin).tissu).toBeGreaterThan(9.5);
+  });
+  it('des coupons sur ta terre à toi, et six au commun : les trois se font, et les tiens s’usent', () => {
+    const loin = { x: a.p.x - 14, y: a.p.y + 6 };
+    const e0 = donner(donner(vivant(a.e), 'tissu', 10, loin), 'tissu', 6, tas);
+    const e = ok(S.peindreTerre(e0, { sorte: 'personnelle', a: S.ID_JOUEUR, cases: Array.from({ length: 25 }, (_, i) => ({ x: Math.floor(loin.x) - 2 + (i % 5), y: Math.floor(loin.y) - 2 + Math.floor(i / 5) })) })).etat;
+    const fin = trois(e);
+    expect(faits(fin)).toBe(3);
+    expect(S.inventaire(fin).tissu).toBeLessThan(9);
   });
   it('ce qui est en trop s’use comme avant ; sans commande, tout s’use', () => {
     const e = avecSim(donner(vivant(a.e), 'tissu', 10, tas), { personnes: a.e.simulation!.personnes.filter((p) => p.statut === 'joueur') });
