@@ -121,6 +121,8 @@ it('un bijou porté au coffre y entre vraiment, un par un, jusqu’à la derniè
   const fiche = ficheDe(e, { meubleId: c.id }, {})!;
   const ligne = fiche.lignes.find((l) => l.id === 'bijou/bijoux_anneau_or')!;
   expect([fiche.avance!.texte.replace(/\s/g, ' '), ligne.sorte, fiche.lignes[0]!.bouton]).toEqual(['0 pièce sur 1 500', 'proposee', 'Fermer']);
+  // Le petit menu garde ce nom tel quel : ni deux points, ni article à deviner.
+  expect(ligne.nom.replace(/\s/g, ' ')).toBe('Ranger 1 anneau d’or');
   e = (ligne.ordre!(e) as { etat: EtatJeu }).etat;
   for (let k = 0; k < 40 && dans(e, c.id) < 3; k++) { e = S.avancer(e, 0.1); expect(joyaux(e)).toBeCloseTo(n, 9); }
   expect(dans(e, c.id)).toBeGreaterThanOrEqual(3);
