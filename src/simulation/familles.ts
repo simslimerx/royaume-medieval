@@ -1,3 +1,4 @@
+import { RAISONS_TERRAIN, sousSolDessous } from '../modele/sous-sol-terrain';
 import { JOURS_ANNEE } from '../carte/contrat';
 import { guesOuverts } from '../carte/gues';
 import { type IdMetier, METIERS } from '../donnees/metiers';
@@ -160,6 +161,7 @@ export function examiner(m: EtatJeu, zone: { x0: number; y0: number; x1: number;
     if (!estAMoi(m, c.x, c.y)) return REFUS.a_toi;
     if (autres.some((a) => c.x >= a.x - 1 && c.x < a.x + a.l + 1 && c.y >= a.y - 1 && c.y < a.y + a.h + 1)) return REFUS.famille;
     if (estCreusee(m, c)) return REFUS.fosse;
+    if (sousSolDessous(m, c.x, c.y)) return RAISONS_TERRAIN.donner;
     const s = arbres(p).find((x) => Math.hypot(x.x - p.x, x.y - p.y) < x.r);
     if (s) return s.dit;
     if (batis(p).some(({ boite: b, contours }) => p.x > b.x0 - 2 && p.x < b.x1 + 2 && p.y > b.y0 - 2 && p.y < b.y1 + 2 && (contours.length ? contours.some((k) => contient(k, p) || distancePolygone(k, p) < PARCELLE.mur + 0.5) : true))) return REFUS.maison;

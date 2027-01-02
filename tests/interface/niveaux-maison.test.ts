@@ -72,16 +72,16 @@ describe('bâtir au doigt', () => {
     t.s.batirIci();
   };
   const action = (t: ReturnType<typeof devant>, id: string) => contexte(t.s).actions.find((a) => a.id === id)!;
-  it('plus de tuile Étage ; en posant, « Il mène où ? » : Étage, Grenier, et le sous-sol qui attend', () => {
+  it('plus de tuile Étage ; en posant, « Il mène où ? » : Étage, Grenier ou Sous-sol', () => {
     const t = devant(simple);
     expect(sectionsDe(t.s.partie.etat).flatMap((x) => x.cases).filter((c) => c.id.startsWith('h-')).map((c) => c.nom)).toEqual(['Escalier', 'Échelle', 'Lucarne']);
     t.tuile('h-escalier', 'haut/escalier-3');
     t.s.placement!.viser(t.c);
     const ou = () => contexte(t.s).actions.filter((a) => a.id.startsWith('mene-')).map((a) => [a.libelle, a.actif, !!a.eteint]);
     expect(consigne(t.s.main!)).toContain('mène où ?');
-    expect(ou()).toEqual([['Étage', true, false], ['Grenier', false, false], ['Sous-sol', false, true]]);
+    expect(ou()).toEqual([['Étage', true, false], ['Grenier', false, false], ['Sous-sol', false, false]]);
     action(t, 'mene-soussol').faire();
-    expect(t.s.message?.texte).toBe('Le sous-sol viendra bientôt.');
+    expect(ou().map((x) => x[1])).toEqual([false, false, true]);
     action(t, 'mene-grenier').faire();
     expect(ou().map((x) => x[1])).toEqual([false, true, false]);
     t.s.batirIci();

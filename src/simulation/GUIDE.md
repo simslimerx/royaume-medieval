@@ -1311,7 +1311,7 @@ Réglage `simulation.demeures`, posé par `activerDemeures` ; ÉTEINT (`MAISONS_
 
 ### Les sous-sols (lot 2)
 
-Réglage `simulation.demeures.creusements`, posé par `activerSousSols` ; ÉTEINT (`SOUS_SOLS_BRANCHES`), `#allume=maisons,soussols` pour l'essayer.
+Allumés avec les étages (`simulation.demeures`) : pas de réglage à part. `demeures.creusements` absent veut dire « rien de creusé », et l'on creuse quand même.
 
 - **Le trou est au TERRAIN** : `creusements.trous` garde, par niveau, les cases ouvertes du pays (`trous.ts`). La maison ôtée ou tombée, il reste ; retracer la même pièce ne recreuse rien et ne rend rien. Le poste `fondations/creuser/terre` du chantier `m^-1` n'en est que le reflet (`accorderFouilles`).
 - **Creuser** (`sous-sols.ts`) : un mètre carré après l'autre, de proche en proche ; un quart de journée chacun, le double à −2, quatre personnes au plus (`Travail.auPlus`), un outil en main. Ce qui sort ne dépend que de l'endroit (`sortieDe`) : pierre à coup sûr, argile ou sable parfois, charbon ou minerai de fer très rarement, jamais de terre. Nombres : `donnees/sous-sols.ts`.

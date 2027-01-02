@@ -17,8 +17,8 @@ it('le hameau des essais : deux sous-sols finis, un chantier à trois moments, e
     const l = S.avancer({ ...e, simulation: sim } as EtatJeu, 5).simulation!.vin!.millesimes;
     return l.reduce((t, x) => t + x.age * x.quantite, 0) / l.reduce((t, x) => t + x.quantite, 0);
   };
-  const { creusements: _c, ...sans } = h.e.simulation!.demeures!;
-  const enHaut = ans({ ...h.e, simulation: { ...h.e.simulation!, demeures: sans } } as EtatJeu);
+  const { demeures: _d, ...sans } = h.e.simulation!;
+  const enHaut = ans({ ...h.e, simulation: sans } as EtatJeu);
   expect(enHaut).toBeGreaterThan(0);
   expect(ans(h.e) / enHaut).toBeCloseTo(2, 5);
   for (const e of [h.e, h.debut, h.moitie, h.murs]) { const r = M.deserialiser(M.serialiser(e)); expect(r.ok && r.reparations).toEqual([]); if (r.ok) expect(JSON.parse(M.serialiser(r.etat))).toEqual(JSON.parse(M.serialiser(e))); }

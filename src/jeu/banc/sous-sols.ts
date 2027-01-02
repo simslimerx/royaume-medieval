@@ -1,7 +1,7 @@
 import type { EtatJeu } from '../contrat';
 import * as M from '../../modele';
 import * as C from '../../modele/chantier-etages';
-import { ID_JOUEUR, activerSousSols, avancer, ordonner } from '../../simulation';
+import { ID_JOUEUR, avancer, ordonner } from '../../simulation';
 import { nouvellePersonne } from '../../simulation/gens';
 import { casesCreusees } from '../../simulation/trous';
 import { type Logis, aNiveau, garnirChantier, hameau } from './etages';
@@ -14,7 +14,6 @@ function ok<T extends { ok: boolean }>(r: T): Extract<T, { ok: true }> {
 }
 /** Les demi-mètres d'un rectangle, `x`, `y`, `l` et `h` en mètres depuis `o`. */
 export const rectangle = (o: P, x: number, y: number, l: number, h: number): P[] => Array.from({ length: l * h * 4 }, (_, i) => ({ x: Math.round((o.x + x) * 2) + (i % (l * 2)), y: Math.round((o.y + y) * 2) + Math.floor(i / (l * 2)) }));
-export const allumer = (L: Logis): Logis => ({ ...L, e: ok(activerSousSols(L.e)).etat });
 /** Peint une zone à creuser. */
 export const zone = (L: Logis, n: M.Niveau, x: number, y: number, l: number, h: number, sol = 'bois'): Logis => ({ ...L, e: aNiveau(L.e, n, (v) => M.peindreSol(v, rectangle(L.o, x, y, l, h), sol)) });
 /** L'échelle ou l'escalier qui descend du niveau `n`. */
@@ -36,7 +35,6 @@ export function hameauSouterrain(): { e: EtatJeu; debut: EtatJeu; moitie: EtatJe
   let { e } = H;
   const coin = (id: string): P => { const m = e.maisons.find((x) => x.id === id)!; return { x: m.x, y: m.y }; };
   const logis = (id: string): Logis => ({ e, id, o: coin(id) });
-  e = ok(activerSousSols(e)).etat;
   // La voisine : une grande cave de pierre sous elle et sous la cour, une petite à côté, et un deuxième sous-sol.
   let V = descendre(logis(H.ids.voisine), 0, { x: 4.5, y: 3.5 });
   V = zone(V, -1, 0, 0, 6, 5, 'pierre');

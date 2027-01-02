@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { type Logis, aNiveau, fini, garnirChantier, logis, monter } from '../../src/jeu/banc/etages';
-import { avecSim, donner } from '../../src/jeu/banc/ferme';
+import { avecSim, batiTout, donner } from '../../src/jeu/banc/ferme';
 import * as M from '../../src/modele';
 import { casesDuSousSol } from '../../src/modele/sous-sol-terrain';
+import * as C from '../../src/modele/chantier-etages';
+import { dupliquerBati } from '../../src/modele/retouches';
 import * as S from '../../src/simulation';
+import { liaisonDebout, voleeFaite } from '../../src/simulation/etages-maisons';
 import type { Personne } from '../../src/simulation/contrat';
 import { relireCreusements } from '../../src/simulation/creusements-etat';
 import { heuresAuMetre } from '../../src/simulation/donnees/sous-sols';
@@ -19,11 +22,10 @@ import { brancher, ok } from './joueur';
 brancher();
 type P = { x: number; y: number };
 const cases = (o: P, x: number, y: number, l: number, h: number): P[] => Array.from({ length: l * h * 4 }, (_, i) => ({ x: Math.round((o.x + x) * 2) + (i % (l * 2)), y: Math.round((o.y + y) * 2) + Math.floor(i / (l * 2)) }));
-const allume = (L: Logis): Logis => ({ ...L, e: ok(S.activerSousSols(L.e)).etat });
 const zone = (L: Logis, n: M.Niveau, x: number, y: number, l: number, h: number): Logis => ({ ...L, e: aNiveau(L.e, n, (v) => M.peindreSol(v, cases(L.o, x, y, l, h), 'bois')) });
 const descendre = (L: Logis, n = 0, p = { x: 2, y: 2 }): Logis => monter(L, { point: { x: L.o.x + p.x, y: L.o.y + p.y }, mene: 'soussol' }, n);
 /** Un sous-sol de `l` × `h` commandé, et de quoi le bâtir. */
-const commande = (l = 4, h = 4): Logis => garnirChantier(zone(descendre(allume(logis({ mur: 'bois' }))), -1, 0, 0, l, h));
+const commande = (l = 4, h = 4): Logis => garnirChantier(zone(descendre(logis({ mur: 'bois' })), -1, 0, 0, l, h));
 const lui = (e: EtatJeu, id = ID_JOUEUR): Personne => e.simulation!.personnes.find((p) => p.id === id)!;
 const avecGens = (L: Logis, n: number): Logis => ({ ...L, e: avecSim(L.e, { personnes: [...L.e.simulation!.personnes, ...Array.from({ length: n }, (_, i) => nouvellePersonne({ id: `aide-${i}`, nom: `Aide ${i}`, statut: 'solde', vocation: 'paysan', metiers: {}, x: L.o.x + 3 + i, y: L.o.y + 9 }))] }) });
 /** Chacun retourne au chantier dès qu'il ne fait plus rien. */
@@ -110,7 +112,7 @@ describe('creuser', () => {
 
 describe('choisir la zone en plusieurs traits', () => {
   it('tant que rien n’est creusé, un trait de plus agrandit la même pièce ; ensuite, c’est une pièce de plus', () => {
-    let L = zone(descendre(allume(logis())), -1, 0, 0, 4, 3);
+    let L = zone(descendre(logis()), -1, 0, 0, 4, 3);
     L = zone(L, -1, 0, 3, 4, 2);
     expect(M.planDuNiveau(L.e.maisons.find((h) => h.id === L.id)!, -1)!.pieces).toHaveLength(1);
     expect(casesDuSousSol(L.e.maisons.find((h) => h.id === L.id)!, -1).size).toBe(80);
@@ -127,7 +129,7 @@ describe('la pierre qui sort', () => {
   };
   const transporteur = (L: Logis): Logis => ({ ...L, e: avecSim(L.e, { personnes: [...L.e.simulation!.personnes, nouvellePersonne({ id: 'porteur', nom: 'Porteur', statut: 'solde', vocation: 'transporteur', metiers: {}, x: L.o.x + 3, y: L.o.y + 9 })] }) });
   it('sans entrepôt : en tas devant la maison, tout y est, et le chantier n’a pas attendu', { timeout: 120_000 }, () => {
-    const L = transporteur(garnirChantier(zone(descendre(allume(logis({ mur: 'bois' }))), -1, 0, 0, 4, 4), { outils: 12 }));
+    const L = transporteur(garnirChantier(zone(descendre(logis({ mur: 'bois' })), -1, 0, 0, 4, 4), { outils: 12 }));
     const avant = pierre(L.e);
     const e = sortir(L);
     const attendu = sortieDesCases(e, casesDuSousSol(e.maisons.find((h) => h.id === L.id)!, -1), -1).pierre!;
@@ -137,7 +139,7 @@ describe('la pierre qui sort', () => {
     for (const t of tas) { expect(t.genre).toBe('sol'); expect(M.pieceSous(e, t)).toBeNull(); }
   });
   it('avec un entrepôt qui en veut : elle y va', { timeout: 120_000 }, () => {
-    let L = garnirChantier(zone(descendre(allume(logis({ mur: 'bois' }))), -1, 0, 0, 4, 4), { outils: 12 });
+    let L = garnirChantier(zone(descendre(logis({ mur: 'bois' })), -1, 0, 0, 4, 4), { outils: 12 });
     L = transporteur(fini({ ...L, e: ok(M.poserExterieur(L.e, { type: 'aire_depot', point: { x: L.o.x + 14, y: L.o.y + 4 } })).etat }));
     L = { ...L, e: avecSim(L.e, { demeures: { ...L.e.simulation!.demeures!, creusements: { trous: [] } }, batis: L.e.simulation!.batis!.filter((b) => b.id !== id1(L)), importances: { ...L.e.simulation!.importances, apporter_materiaux: 0 } }) };
     const e = sortir(L);
@@ -147,7 +149,7 @@ describe('la pierre qui sort', () => {
     expect(e.simulation!.stocks.some((s) => s.genre === 'reserve' && (s.contenu.pierre || s.contenu.argile || s.contenu.sable))).toBe(true);
   });
   it('de la pierre à coup sûr, parfois autre chose, jamais de terre ; toujours la même au même endroit', () => {
-    const { e } = allume(logis());
+    const { e } = logis();
     const carre = (x: number, y: number, l: number): number[] => { const r: number[] = []; for (let j = 0; j < 2 * l; j++) for (let i = 0; i < 2 * l; i++) r.push((2 * x + i + 8192) * 16384 + 2 * y + j + 8192); return r; };
     for (let i = 0; i < 40; i++) expect(sortieDesCases(e, carre(20 + i, 30 + 3 * i, 2), -1).pierre).toBeGreaterThanOrEqual(2);
     const grand = sortieDesCases(e, carre(100, 100, 100), -1);
@@ -175,6 +177,53 @@ describe('personne ne reste enfermé', () => {
   });
 });
 
+describe('la maison change, le trou reste', () => {
+  const finie = (): Logis => { const L = zone(descendre(logis({ mur: 'bois' })), -1, 0, 0, 4, 4); return { ...L, e: batiTout(L.e) }; };
+  it('une maison copiée ne vient pas avec son trou', () => {
+    const L = finie();
+    expect(creusees(L.e)).toBe(64);
+    const r = dupliquerBati(L.e, L.id, { x: 0, y: 14 });
+    if (!r.ok) throw new Error(r.raison);
+    const copie = r.etat.maisons.find((h) => !L.e.maisons.some((x) => x.id === h.id))!;
+    expect(M.niveauxDe(copie)).toContain(-1);
+    const e = S.avancer(r.etat, 1 / 60);
+    expect(creusees(e)).toBe(64);
+    expect(batiMaisonDe(e, `${copie.id}^-1`)?.postes['fondations/creuser/terre'] ?? 0).toBe(0);
+  });
+  it('une échelle plus riche vers le sous-sol : l’ancienne sert jusqu’à ce que la neuve soit bâtie', () => {
+    const L = finie();
+    const h0 = L.e.maisons.find((h) => h.id === L.id)!;
+    const r = C.enrichirLiaison(L.e, L.id, h0.liaisons![0]!.id, 4);
+    if (!r.ok) throw new Error(r.raison);
+    const voir = (e: EtatJeu): unknown => { const h = e.maisons.find((x) => x.id === L.id)!; const x = h.liaisons![0]!; return [x.richesse, voleeFaite(e, h, x, -1), liaisonDebout(e, h, x).richesse]; };
+    const e = S.avancer(r.etat, 1);
+    expect(voir(e)).toEqual([4, true, h0.liaisons![0]!.richesse]);
+    expect(voir(batiTout(e))).toEqual([4, true, 4]);
+  });
+  it('la maison démolie : ce qui était en bas remonte, meubles vidés et tas compris ; personne n’y reste', { timeout: 60_000 }, () => {
+    const L0 = finie();
+    const L = { ...L0, e: batiTout(aNiveau(L0.e, -1, (v) => M.poserMeuble(v, { type: 'tonneau', point: { x: L0.o.x + 3, y: L0.o.y + 3 }, angle: 0 }))) };
+    const tonneau = L.e.meubles.find((m) => m.type === 'tonneau' && m.auNiveau === -1)!.id;
+    const sim = L.e.simulation!;
+    const e0 = avecSim(L.e, {
+      stocks: [...sim.stocks.map((s) => (s.objetId === tonneau ? { ...s, contenu: { vin: 7 } } : s)), { id: 'sol-essai', genre: 'sol', x: L.o.x + 1.5, y: L.o.y + 3.5, etage: 9, contenu: { pierre: 5 } } as never],
+      personnes: sim.personnes.map((p) => (p.id === ID_JOUEUR ? { ...p, x: L.o.x + 2.5, y: L.o.y + 3.5, auNiveau: -1 } : p)),
+    });
+    const total = (e: EtatJeu, r: 'vin' | 'pierre'): number => e.simulation!.stocks.reduce((s, x) => s + (x.contenu[r] ?? 0), 0) + e.simulation!.personnes.reduce((s, p) => s + (p.porte[r] ?? 0), 0);
+    const avant = { vin: total(e0, 'vin'), pierre: total(e0, 'pierre') };
+    expect(avant.vin).toBe(7);
+    const r = M.supprimerMaison(e0, L.id);
+    if (!r.ok) throw new Error(r.raison);
+    let e = r.etat;
+    for (let i = 0; i < 120; i++) e = S.avancer(e, 1 / 60);
+    expect(total(e, 'vin')).toBeCloseTo(avant.vin, 1);
+    expect(total(e, 'pierre')).toBeGreaterThanOrEqual(avant.pierre);
+    expect(e.simulation!.stocks.filter((s) => (s.etage ?? 0) > 0)).toEqual([]);
+    expect(lui(e).auNiveau ?? 0).toBe(0);
+    expect(creusees(e)).toBe(64);
+  });
+});
+
 describe('chaque réserve à sa place', () => {
   it('les nombres acceptés par le créateur', () => {
     const an = 48;
@@ -193,9 +242,20 @@ describe('relire', () => {
     expect(relireCreusements('x')).toBeUndefined();
     expect(relireCreusements({ trous: [{ n: 4, plages: [[1, 1, 1]] }, { n: -1, plages: [[1, 2, 3], ['a'], [1, 2, -3], null] }, { n: -1, plages: [[9, 9, 9]] }] })).toEqual({ trous: [{ n: -1, plages: [[1, 2, 3]] }] });
   });
-  it('éteint : aucun champ de plus, et rien ne se creuse', () => {
-    const L = logis();
+  it('une partie déjà à étages, d’avant les sous-sols : le champ n’y est pas, et l’on y creuse', { timeout: 60_000 }, () => {
+    const L = logis({ mur: 'bois' });
     expect(L.e.simulation!.demeures).not.toHaveProperty('creusements');
-    expect(S.sousSolsActifs(S.avancer(L.e, 5))).toBe(false);
+    const lue = M.deserialiser(M.serialiser(S.avancer(L.e, 5)));
+    if (!lue.ok) throw new Error(lue.raison);
+    expect(lue.etat.simulation!.demeures).not.toHaveProperty('creusements');
+    const T = garnirChantier(zone(descendre({ ...L, e: lue.etat }), -1, 0, 0, 4, 4));
+    expect(casesCreusees(T.e, -1).size).toBe(0);
+    expect(casesCreusees(jusqua(T.e, (e) => creusees(e) >= 8), -1).size).toBeGreaterThanOrEqual(8);
+  });
+  it('éteint : aucun champ de plus, et rien ne se creuse', () => {
+    const { demeures: _d, ...sim } = logis().e.simulation!;
+    const e = { ...logis().e, simulation: sim } as EtatJeu;
+    expect(S.sousSolsActifs(S.avancer(e, 5))).toBe(false);
+    expect(S.avancer(e, 5).simulation).not.toHaveProperty('demeures');
   });
 });

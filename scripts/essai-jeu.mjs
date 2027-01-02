@@ -3260,7 +3260,7 @@ async function recolte(vue) {
 
 /** Un petit pays tout neuf, sur l'un des trois écrans, et de quoi y jouer. */
 /** Le morceau que chaque essai allume, tant qu'il est éteint dans le jeu. */
-const ALLUME = { cultures: 'cultures', entretien: 'cultures,peche,outils,usure', terre: 'cultures,peche,outils,usure,terre,attelage,montagne', 'batir-niveaux': 'niveaux', rangs: 'niveaux,metiers', etages: 'etages,fours', etagesmaison: 'maisons,niveaux', soussol: 'maisons,soussols,niveaux' };
+const ALLUME = { cultures: 'cultures', entretien: 'cultures,peche,outils,usure', terre: 'cultures,peche,outils,usure,terre,attelage,montagne', 'batir-niveaux': 'niveaux', rangs: 'niveaux,metiers', etages: 'etages,fours', etagesmaison: 'maisons,niveaux', soussol: 'maisons,niveaux' };
 /** Place le joueur à ce niveau de richesse : l'essai porte sur autre chose que ce qu'il faut pour y monter. */
 const auNiveau = (lire, n) => lire((k) => { const { session: s } = window.jeu; const e = s.partie.etat; s.partie.vivre({ ...e, simulation: { ...e.simulation, richesse: { ...e.simulation.richesse, niveau: k, rang: Math.ceil(k / 5) } } }); s.version++; }, n);
 async function paysNeuf(vue, prefixe, recit, texte) {
@@ -11574,9 +11574,12 @@ async function etagesMaison(vue) {
     await o.t.main.clic('.fort-k');
     await o.attendre(700);
     await photo(o, 'escalier-a-placer');
-    verifier(await o.lire(() => { const b = (x) => document.querySelector(`.outils [data-commande="mene-${x}"]`); return b('etage').getAttribute('aria-pressed') === 'true' && b('grenier').getAttribute('aria-pressed') === 'false' && b('soussol').getAttribute('aria-disabled') === 'true' && /mène où/.test(document.querySelector('.consigne').textContent); }), '« Il mène où ? » : Étage est choisi, le sous-sol attend');
+    verifier(await o.lire(() => { const b = (x) => document.querySelector(`.outils [data-commande="mene-${x}"]`); return b('etage').getAttribute('aria-pressed') === 'true' && b('grenier').getAttribute('aria-pressed') === 'false' && b('soussol').getAttribute('aria-pressed') === 'false' && /mène où/.test(document.querySelector('.consigne').textContent); }), '« Il mène où ? » : Étage est choisi, et l’on peut changer');
     await o.lire(() => document.querySelector('.outils [data-commande="mene-soussol"]').click());
-    verifier(/sous-sol/.test(await o.lire(() => window.jeu.session.message?.texte ?? '')), 'et il dit pourquoi');
+    await o.attendre(300);
+    verifier(await o.lire(() => document.querySelector('.outils [data-commande="mene-soussol"]').getAttribute('aria-pressed') === 'true'), 'le sous-sol se choisit aussi');
+    await o.lire(() => document.querySelector('.outils [data-commande="mene-etage"]').click());
+    await o.attendre(300);
     await batir(o);
     verifier((await logis(o, d.ids.chez)).liaisons.join() === 'rond 0-1' && (await colonne(o)).n === 1, `l’escalier est commandé, et l’écran y monte (${JSON.stringify(await logis(o, d.ids.chez))})`);
     await photo(o, 'etage-commence');

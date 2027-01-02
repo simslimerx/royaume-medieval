@@ -41,7 +41,7 @@ import { LIT_CARAVANE, MONTAGE } from './donnees/caravane';
 import { accorderRanges, faitDuRange, remettreEnReserve } from './mobilier';
 import { avecNiveaux, estToitPerdu, exterieursPartout, hausseDe, hausseDuNom, lireNom, niveauDuNom, niveauPret, origineDe, peutCommencer, postesHauts, quantiteReelle, recetteHaute, solsDesBalcons } from './etages-maisons';
 import { auSol } from './niveaux-grille';
-import { CLE_CREUSER, accorderFouilles, creuserDAvance, enFouille, piocher, posteAuSousSol, posteCreuser } from './sous-sols';
+import { CLE_CREUSER, accorderFouilles, creuserDAvance, enFouille, piocher, posteAuSousSol, posteCreuser, remonterLesTas } from './sous-sols';
 import { besoinAuMetre, estAuMetre, inscrireTraces, ouvrerAuMetre, placeAuMetre, totalAuMetre } from './ouvrages';
 
 /**
@@ -491,6 +491,7 @@ export function accorderChantiers(m: Monde, demolir = true): void {
   if (!demolir && intactes && regleesSansRien?.every((x, i) => x === recues[i])) return;
   const avant = demolir ? 0 : cachetDe(m);
   convertirPassages(m);
+  if (demolir) remonterLesTas(m);
   accorderFouilles(m, (h) => ({ id: h.id, pieces: h.pieces.map((p) => p.id), ...centreDeGravite(contoursMonde(h)), reperes: reperesDe(h), postes: {} }));
   if (m.etat.simulation!.batis !== m.sim.batis) publier(m);
   if (demolir) accorderMaisons(m);

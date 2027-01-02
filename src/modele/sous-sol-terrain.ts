@@ -21,6 +21,10 @@ export const RAISONS_TERRAIN = {
   eau: `L’eau est trop près : reste à ${['zéro', 'un', 'deux', 'trois'][LOIN_DE_LEAU]} mètres.`,
   roche: 'Ici, c’est de la roche : creuse plutôt une mine.',
   voisin: 'Le sous-sol d’une autre maison passe déjà ici.',
+  rendre: 'Ton sous-sol passe sous cette terre : garde-la.',
+  donner: 'Ton sous-sol passe sous cette terre : elle reste à toi.',
+  puits: 'Un sous-sol passe ici, dessous : le puits le percerait.',
+  canal: 'Un sous-sol est trop près : reste à trois mètres.',
 } as const;
 
 /** La terre d'une famille ne se lit que dans la simulation : elle se branche ici (`simulation/sous-sols.ts`). */
@@ -83,9 +87,9 @@ export function refusDeCreuser(etat: EtatJeu, n: number, cases: Iterable<number>
 }
 /** A-t-on commencé à creuser sous ces pièces ? Sans les règles du sous-sol (Atelier), ce qui est tracé est fait. */
 export function estEntame(etat: EtatJeu, n: number, plan: PlanMaison): boolean {
-  const trous = etat.simulation?.demeures?.creusements?.trous;
-  if (!trous) return true;
-  const la = trous.find((t) => t.n === n);
+  const demeures = etat.simulation?.demeures;
+  if (!demeures) return true;
+  const la = demeures.creusements?.trous.find((t) => t.n === n);
   const cases = casesDuPlan(plan);
   return !!la && la.plages.some(([y, x, l]) => { for (let i = 0; i < l; i++) if (cases.has(cleCase(x + i, y))) return true; return false; });
 }
@@ -102,4 +106,22 @@ export function refusDuSousSol(avant: EtatJeu, apres: EtatJeu, n: number): Faute
     if (f) return f;
   }
   return null;
+}
+
+const dessous = new WeakMap<EtatJeu['maisons'], ReadonlySet<string> | null>();
+/** Les mètres carrés du pays sous lesquels passe un sous-sol, creusé ou commandé ; null : il n'y en a aucun. */
+function metresCreuses(maisons: EtatJeu['maisons']): ReadonlySet<string> | null {
+  let r = dessous.get(maisons);
+  if (r === undefined) {
+    const l = maisons.flatMap((h) => [-1, -2].flatMap((n) => [...casesDuSousSol(h, n)]));
+    dessous.set(maisons, (r = l.length ? new Set(l.map((k) => { const c = caseDe(k); return `${c.x >> 1},${c.y >> 1}`; })) : null));
+  }
+  return r;
+}
+/** Un sous-sol passe-t-il sous ce mètre carré, ou à moins de `loin` mètres de lui ? Ce qui se fait au-dessus le demande : l'eau, un puits, une terre que l'on rend ou que l'on donne. */
+export function sousSolDessous(etat: Pick<EtatJeu, 'maisons'>, x: number, y: number, loin = 0): boolean {
+  const la = metresCreuses(etat.maisons);
+  if (!la) return false;
+  for (let j = -loin; j <= loin; j++) for (let i = -loin; i <= loin; i++) if (la.has(`${x + i},${y + j}`) && Math.hypot(Math.max(0, Math.abs(i) - 1), Math.max(0, Math.abs(j) - 1)) < Math.max(loin, 0.5)) return true;
+  return false;
 }

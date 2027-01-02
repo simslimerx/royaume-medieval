@@ -4,6 +4,7 @@ import { COTE_DALLE, type EtatJeu, type SauvageChange } from '../jeu/contrat';
 import { chezUneFamille } from './familles-union';
 import { type Case, PONT_MAX, carteDe, casesPinceauSol, constructible, contientCase, contoursMonde, estAMoi, peindreSol, poseMonde, tailleMeuble } from '../modele';
 import { contient, distancePolygone, projeter } from '../modele/geometrie';
+import { LOIN_DE_LEAU, RAISONS_TERRAIN, sousSolDessous } from '../modele/sous-sol-terrain';
 import { batisAutour, meublesDehorsAutour, objetsAutour, tracesAutour } from '../modele/index-spatial';
 import { gene, pointChezSoi, rayonSauvage, sauvagesPres } from '../modele/monde';
 import { mursMonde } from '../modele/murs-monde';
@@ -80,6 +81,7 @@ function juge(etat: EtatJeu, carte: Carte, cases: readonly CaseTerre[]): { creus
       const p = milieu(c);
       if (murs.some(([a, b]) => projeter(p, a, b).d < 0.75) || contours.some((k) => distancePolygone(k, p) < DEMI)) return REFUS.mur;
       if (pont(c)) return REFUS.pont;
+      if (sousSolDessous(etat, c.x, c.y, LOIN_DE_LEAU)) return RAISONS_TERRAIN.canal;
       if (lieux.some((l) => pres(l, p, l.rayon))) return REFUS.lieu;
       const s = sauvages.find((x) => pres(x, p, rayonSauvage(x)));
       if (s) return REFUS[s.sorte];

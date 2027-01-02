@@ -11,6 +11,7 @@ import { PHRASES_SAUVAGES, constructible, coteBrouillard, coteDe, estAMoi, estBu
 import { prixZone } from './prix-terrain';
 import { horsDeChezSoi } from './regles';
 import { type ResultatDetaille, echec } from './resultat';
+import { RAISONS_TERRAIN, sousSolDessous } from './sous-sol-terrain';
 
 /** Partie sur la carte : la créer, agrandir ou rendre son terrain, dissiper le brouillard. */
 
@@ -161,6 +162,7 @@ export function rendreTerrain(etat: EtatJeu, cases: Iterable<Case>): ResultatDet
     const y = parts[1]!.lignes.findIndex((l) => l.length);
     return echec('Ton terrain serait coupé en morceaux.', carreau({ x: parts[1]!.lignes[y]![0]!, y }));
   }
+  for (const c of casesDes(difference(carte.possede, possede))) if (sousSolDessous(etat, c.x, c.y)) return echec(RAISONS_TERRAIN.rendre, carreau(c));
   const suivant: EtatJeu = { ...etat, carte: { ...carte, possede } };
   // Ce qui était chez soi et ne le serait plus : on ne regarde qu'autour des cases rendues.
   const rendues = boiteMasque({ ...possede, lignes: masqueDe(difference(carte.possede, possede), cote) })!;

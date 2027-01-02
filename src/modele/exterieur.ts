@@ -12,6 +12,7 @@ import { NE_TOURNE_PAS, PORTEE_MURALE } from './muraux';
 import { geneObjetMural } from './raccrocher';
 import { borner, calerExterieur, calerPied, dansTerrain, empriseObjet, estGrand, estMural, fauteEmprise, fauteExterieur, fauteTrace, placeFranche, rayonTotal, tailleObjet } from './regles';
 import { type Faute, type OptionsGeste, IMMOBILE, INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, glisser, refuser, surPlace } from './resultat';
+import { RAISONS_TERRAIN, sousSolDessous } from './sous-sol-terrain';
 import { PAS_DE_TEXTE, type TraceEcrite, champTexte, texteRefuse } from './texte';
 import { LONGUEUR_TRACE_MIN, lisserTrace, longueurTrace } from './trace';
 
@@ -40,12 +41,14 @@ function accrocher(etat: EtatJeu, e: ExterieurPose): ExterieurPose | null {
 }
 
 /** L'objet à la place valable la plus proche de celle qu'il demande. */
+const PUITS: ReadonlySet<string> = new Set(['puits', 'puits_fortune']);
 function caler(etat: EtatJeu, e: ExterieurPose, rentrer = true): ExterieurPose | Faute {
   if (!estPoint(e) || !Number.isFinite(e.angle)) return { raison: POSITION_ILLISIBLE };
   if (estMural(e.type)) {
     const a = accrocher(etat, e);
     return a ? (geneObjetMural(etat, a) ?? a) : { raison: SANS_MUR, zone: [{ x: e.x, y: e.y }] };
   }
+  if (PUITS.has(e.type) && sousSolDessous(etat, Math.floor(e.x), Math.floor(e.y))) return { raison: RAISONS_TERRAIN.puits, zone: [{ x: e.x, y: e.y }] };
   const p = calerExterieur(etat, e, rentrer);
   return p ? { ...e, ...p } : (fauteExterieur(etat, e) ?? { raison: 'Il n’y a pas de place ici.' });
 }

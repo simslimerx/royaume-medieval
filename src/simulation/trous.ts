@@ -10,8 +10,8 @@ import type { Creusements, Trou } from './creusements-etat';
 
 type Lu = { simulation?: { demeures?: { creusements?: Creusements } } | undefined } | EtatJeu;
 export const creusementsDe = (etat: Lu): Creusements | undefined => etat.simulation?.demeures?.creusements;
-/** Les sous-sols sont-ils allumés dans ce pays ? */
-export const sousSolsActifs = (etat: Lu): boolean => creusementsDe(etat) !== undefined;
+/** Creuse-t-on dans ce pays ? Dès que les étages y sont ; `creusements` absent : rien n'y est encore creusé. */
+export const sousSolsActifs = (etat: Lu): boolean => !!etat.simulation?.demeures;
 
 const AUCUNE: ReadonlySet<number> = new Set();
 const lus = new WeakMap<Trou, ReadonlySet<number>>();

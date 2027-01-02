@@ -6,13 +6,13 @@ import { centreDeGravite, versMonde } from '../modele/geometrie';
 import { poserOuvertureAuPoint } from '../modele/ouvertures-murs';
 import { type PlanMaison, placerOuvertures, segmentsMur } from '../modele/plan';
 import { brancherTerresDeFamille, casesDuPlan, casesDuSousSol } from '../modele/sous-sol-terrain';
-import { caseDe } from '../modele/sols-dedans';
+import { caseDe, cleCase } from '../modele/sols-dedans';
 import { hacher } from '../rendu/alea';
 import { decaler } from '../rendu/formes';
 import type { Vec } from '../rendu/contrat';
 import type { But } from './chemin';
 import type { BatiMaison, Chantier, Contenu, Stock } from './contrat';
-import { type Creusements, SANS_TROU } from './creusements-etat';
+import type { Creusements } from './creusements-etat';
 import { AU_FRAIS, AU_SEC, GARDE_A_SA_PLACE, HERBES_AU_SEC, SORTIE, VIN_SOUS_TERRE, heuresAuMetre } from './donnees/sous-sols';
 import { estAcheve } from './etages-acheve';
 import { niveauxBatis, origineDe } from './etages-maisons';
@@ -20,10 +20,10 @@ import { batiMaisonDe } from './bati';
 import { chezUneFamille } from './familles-union';
 import { coutEn, grilleDe } from './grille';
 import { type Monde, entrees, memoireDe, noter } from './monde';
-import { solDuNiveau } from './niveaux-grille';
+import { niveauDuSol, solDuNiveau } from './niveaux-grille';
 import { PASSAGE_DE_CHANTIER } from './portes';
-import { type ResultatTache, commander } from './taches';
-import { carre, casesCreusees, enPlages, sousSolsActifs, trouDe } from './trous';
+import { poserASol } from './stocks';
+import { carre, casesCreusees, creusementsDe, enPlages, sousSolsActifs, trouDe } from './trous';
 
 /**
  * Creuser sous une maison. Le chantier est celui du niveau (`m^-1`, `etages-maisons.ts`) ; ses « fondations » sont la fouille : on ouvre la terre mètre
@@ -32,9 +32,6 @@ import { carre, casesCreusees, enPlages, sousSolsActifs, trouDe } from './trous'
  */
 brancherTerresDeFamille((etat, x, y) => chezUneFamille(etat, x, y));
 
-/** RÉGLAGE. Les sous-sols s'allument à part des autres morceaux de la mise à jour des maisons. */
-export const activerSousSols = (etat: EtatJeu): ResultatTache =>
-  sousSolsActifs(etat) || !etat.simulation?.demeures ? { ok: true, etat } : commander(etat, (m) => { ecrire(m, SANS_TROU); return undefined; });
 /** La partie et le plan de travail le savent aussitôt : la marche lit le trou. */
 function ecrire(m: Monde, creusements: Creusements): void {
   m.sim.demeures = { ...m.sim.demeures!, creusements };
@@ -42,7 +39,7 @@ function ecrire(m: Monde, creusements: Creusements): void {
 }
 function ouvrir(m: Monde, n: number, cases: Iterable<number>): void {
   const la = new Set([...casesCreusees(m.etat, n), ...cases]);
-  const { trous } = m.sim.demeures!.creusements!;
+  const trous = creusementsDe(m.etat)?.trous ?? [];
   ecrire(m, { trous: [...trous.filter((t) => t.n !== n), { n, plages: enPlages(la) }].sort((a, b) => b.n - a.n) });
 }
 
@@ -73,6 +70,14 @@ export function accorderFouilles(m: Monde, neuf: (h: PlanMaison) => BatiMaison):
     const suivant = { ...(b ?? neuf(v)), postes: { ...postes, ...(q > 0 && { [CLE_CREUSER]: q }) } };
     m.sim.batis = b ? m.sim.batis!.map((x) => (x === b ? suivant : x)) : [...m.sim.batis!, suivant];
   }
+}
+/** Le sous-sol n'est plus là, démoli ou ôté : ce qui y était par terre remonte, au même endroit. Rien ne se perd sous la terre. */
+export function remonterLesTas(m: Monde): void {
+  const perdus = m.sim.stocks.filter((s) => { const n = s.genre === 'sol' && (s.etage ?? 0) > 0 ? niveauDuSol(s.etage) : 0; return n < 0 && !m.etat.maisons.some((h) => casesDuSousSol(h, n).has(cleCase(Math.floor(s.x * 2), Math.floor(s.y * 2)))); });
+  if (!perdus.length) return;
+  const sans = ({ etage: _e, ...s }: Stock): Stock => s;
+  m.sim.stocks = m.sim.stocks.flatMap((s) => (perdus.includes(s) ? (s.baluchon ? [sans(s)] : []) : [s]));
+  for (const s of perdus) if (!s.baluchon) for (const [r, q] of entrees(s.contenu)) poserASol(m, r, q, s.x, s.y);
 }
 /** Une maison déjà faite l'est jusqu'au fond : son trou est au terrain. */
 export function creuserDAvance(m: Monde, maisons: readonly PlanMaison[]): void {

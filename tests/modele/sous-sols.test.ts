@@ -5,7 +5,8 @@ import * as M from '../../src/modele';
 import { rendreOutils } from '../../src/modele/balcon-pose';
 import * as C from '../../src/modele/chantier-etages';
 import { RAISONS_TERRAIN, casesDuSousSol, refusIci } from '../../src/modele/sous-sol-terrain';
-import { activerSousSols } from '../../src/simulation';
+import { devisTerrassement } from '../../src/simulation/terrassement';
+import { enPlages } from '../../src/simulation/trous';
 import { brancher } from '../simulation/joueur';
 
 brancher();
@@ -37,9 +38,7 @@ describe('choisir la zone d’un sous-sol', () => {
   });
   it('au pinceau, en plusieurs traits et dans l’ordre que l’on veut : une seule pièce, aux coins nets', () => {
     const L = logis();
-    const r0 = activerSousSols(monter(L, { point: { x: L.o.x + 2, y: L.o.y + 4 }, mene: 'soussol' }).e);
-    if (!r0.ok) throw new Error(r0.raison);
-    let e = r0.etat;
+    let { e } = monter(L, { point: { x: L.o.x + 2, y: L.o.y + 4 }, mene: 'soussol' });
     const vus = [1, 2.9, 4.8].map((y) => {
       const r = peindre(e, -1, M.casesPinceauSol(C.vueOutils(e, -1), [{ x: L.o.x + 1, y: L.o.y + y }, { x: L.o.x + 6, y: L.o.y + y }], 2));
       if (!r.ok) throw new Error(r.raison);
@@ -54,13 +53,25 @@ describe('choisir la zone d’un sous-sol', () => {
     const lu = M.deserialiser(M.serialiser(e));
     expect(lu.ok && lu.etat.maisons).toEqual(e.maisons);
   });
-  it('une deuxième zone contre la première : une pièce de plus, avec sa porte', () => {
+  it('une deuxième zone contre une pièce déjà creusée : une pièce de plus, avec sa porte', () => {
     const L = descendre();
-    const e = aNiveau(aNiveau(L.e, -1, (v) => M.peindreSol(v, cases(L.o, 0, 0, 5, 4), 'bois')), -1, (v) => M.peindreSol(v, cases(L.o, 5, 0, 6, 4), 'terre_battue'));
+    const un = aNiveau(L.e, -1, (v) => M.peindreSol(v, cases(L.o, 0, 0, 5, 4), 'bois'));
+    const creusee = { ...un, simulation: { ...un.simulation!, demeures: { ...un.simulation!.demeures!, creusements: { trous: [{ n: -1, plages: enPlages(casesDuSousSol(maison(un, L.id), -1)) }] } } } } as EtatJeu;
+    const e = aNiveau(creusee, -1, (v) => M.peindreSol(v, cases(L.o, 5, 0, 6, 4), 'terre_battue'));
     const s = M.planDuNiveau(maison(e, L.id), -1)!;
-    expect(s.pieces).toHaveLength(2);
+    expect(s.salles).toHaveLength(2);
     expect(s.ouvertures).toMatchObject([{ type: 'porte' }]);
     expect(casesDuSousSol(maison(e, L.id), -1).size).toBe(176);
+  });
+  it('à l’étage, rien de tout cela : la carte vue est la même, et une pièce trop loin est refusée', () => {
+    const L = logis();
+    const e = monter(L, { point: { x: L.o.x + 2, y: L.o.y + 2 } }).e;
+    for (const n of [0, 1, M.GRENIER] as const) expect(C.vueOutils(e, n).carte).toBe(e.carte);
+    expect(C.vueOutils(e, -1).carte).toMatchObject({ sousTerre: true });
+    let v = C.vueOutils(e, 1);
+    const coins = [[20, 0], [24, 0], [24, 4], [20, 4]].map(([x, y]) => ({ x: L.o.x + x!, y: L.o.y + y! }));
+    coins.forEach((a, i) => { const r = M.poserMur(v, a, coins[(i + 1) % 4]!, {}); if (!r.ok) throw new Error(r.raison); v = r.etat; });
+    expect(rendreOutils(e, 1, v).ok).toBe(false);
   });
   it('les murs se tracent aussi un à un, même plus loin que la maison', () => {
     const L = descendre();
@@ -126,5 +137,28 @@ describe('où l’on ne creuse pas', () => {
     const canal = (x: number): EtatJeu => ({ ...L.e, simulation: { ...L.e.simulation!, terrassement: { canaux: Array.from({ length: 20 }, (_, i) => ({ x: L.o.x + x, y: L.o.y - 5 + i })), fosses: [], remblais: [], projets: [], deblais: 0 } as never } });
     expect(peindre(canal(8), -1, cases(L.o, 0, 0, 5, 4)).ok).toBe(true);
     expect(peindre(canal(7), -1, cases(L.o, 0, 0, 5, 4))).toMatchObject({ ok: false, raison: RAISONS_TERRAIN.eau });
+  });
+});
+describe('ce que l’on fait au-dessus d’un sous-sol', () => {
+  const dessous = () => { const L = descendre(); return { ...L, e: aNiveau(L.e, -1, (v) => M.peindreSol(v, cases(L.o, 0, 0, 7, 12), 'bois')) }; };
+  it('la terre du dessus ne se rend pas ; celle d’à côté, oui', () => {
+    const L = dessous();
+    const p = L.e.carte!.possede;
+    const bande = (y: number): P[] => p.lignes.flatMap((l, j) => (j >= y ? Array.from({ length: l[1]! - l[0]! }, (_, i) => ({ x: l[0]! + i, y: j })) : []));
+    expect(M.rendreTerrain(L.e, bande(L.o.y + 11))).toMatchObject({ ok: false, raison: RAISONS_TERRAIN.rendre });
+    const r = M.rendreTerrain(L.e, bande(L.o.y + 12));
+    expect(r.ok || r.raison).not.toBe(RAISONS_TERRAIN.rendre);
+  });
+  it('un puits le percerait', () => {
+    const L = dessous();
+    expect(M.poserExterieur(L.e, { type: 'puits', point: { x: L.o.x + 3, y: L.o.y + 9 } })).toMatchObject({ ok: false, raison: RAISONS_TERRAIN.puits });
+    expect(M.poserExterieur(L.e, { type: 'puits', point: { x: L.o.x + 12, y: L.o.y + 9 } }).ok).toBe(true);
+  });
+  it('un canal reste à trois mètres, comme le sous-sol reste à trois mètres de l’eau', () => {
+    const L = dessous();
+    const e = { ...L.e, simulation: { ...L.e.simulation!, terrassement: { canaux: [], fosses: [], remblais: [], projets: [], deblais: 0 } as never } };
+    const a = (x: number) => devisTerrassement(e, [{ x: L.o.x + x, y: L.o.y + 9 }], 'creuser').raison;
+    expect([7, 9].map(a)).toEqual([RAISONS_TERRAIN.canal, RAISONS_TERRAIN.canal]);
+    expect(a(10)).not.toBe(RAISONS_TERRAIN.canal);
   });
 });

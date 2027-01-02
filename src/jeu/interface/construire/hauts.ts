@@ -19,7 +19,7 @@ import { dessinerEchelle, dessinerEscalier } from '../../../rendu/maison/escalie
 import { dessinerLucarne } from '../../../rendu/maison/lucarnes';
 import { PALETTE } from '../../../rendu/palette';
 import { planches, tuiles } from '../../../rendu/textures';
-import { recetteLiaison, sousSolsActifs } from '../../../simulation';
+import { recetteLiaison } from '../../../simulation';
 import { refusDuSousSol } from '../../../modele/sous-sol-terrain';
 import { batiMaisonDe } from '../../../simulation/bati';
 import { nomDuNiveauBati } from '../../../simulation/etages-maisons';
@@ -60,13 +60,12 @@ const dispoDe = (etat: EtatJeu, niveau: number): { dispo: Dispo; acquis?: true }
 const ligne = (etat: EtatJeu, cle: string, nom: string, niveau: number, haut: MainHaut, infos: Modele['infos'], looks: readonly string[] = []): Modele => ({ cle, nom, ...dispoDe(etat, niveau), looks, haut: { main: haut, niveau }, infos: infos! });
 export function modelesHauts(s: Session, quoi: QuoiHaut): Modele[] {
   const { etat } = s.partie;
-  const creuse = sousSolsActifs(s.partie.reel) ? ' Ou l’on descend creuser un sous-sol.' : '';
   switch (quoi) {
     case 'lucarne': return [ligne(etat, 'haut/lucarne', 'Lucarne', NIVEAU_ETAGE, { genre: 'haut', quoi: 'lucarne' }, [['À quoi cela sert', 'Une petite fenêtre dans le toit d’une maison à étage ou à grenier.'], ['Si tu n’en mets pas', 'Le jeu pose les siennes, et elles ne coûtent rien.']])];
-    case 'echelle': return Object.entries(NOMS_ECHELLES).map(([n, nom]) => ligne(etat, `haut/echelle-${n}`, nom, Number(n), { genre: 'haut', quoi: 'liaison', forme: 'echelle', richesse: Number(n) }, [['À quoi cela sert', `Monter d’un niveau au suivant. S’il n’y a rien au-dessus, tu y bâtis un étage ou un grenier.${creuse}`], ['Une personne à la fois', 'Celle qui est dessus finit ; puis celle qui porte une charge passe d’abord.']]));
+    case 'echelle': return Object.entries(NOMS_ECHELLES).map(([n, nom]) => ligne(etat, `haut/echelle-${n}`, nom, Number(n), { genre: 'haut', quoi: 'liaison', forme: 'echelle', richesse: Number(n) }, [['À quoi cela sert', 'Monter d’un niveau au suivant. S’il n’y a rien au-dessus, tu y bâtis un étage ou un grenier. Ou l’on descend creuser un sous-sol.'], ['Une personne à la fois', 'Celle qui est dessus finit ; puis celle qui porte une charge passe d’abord.']]));
     case 'escalier': return Object.entries(NOMS_ESCALIERS).map(([n, nom]) => {
       const double = Number(n) >= RICHESSES_LIAISON.double;
-      return ligne(etat, `haut/escalier-${n}`, nom, Number(n), { genre: 'haut', quoi: 'liaison', forme: 'droit', richesse: Number(n) }, [['À quoi cela sert', `Monter d’un niveau au suivant. S’il n’y a rien au-dessus, tu y bâtis un étage ou un grenier.${creuse} Dehors, il mène à un balcon.`], ['Se croiser', double ? 'Double, deux personnes s’y croisent.' : 'Une personne à la fois. Le double vient au niveau 5.']], [...LOOKS, ...(double ? LOOKS.map((x) => `${x}, double`) : [])]);
+      return ligne(etat, `haut/escalier-${n}`, nom, Number(n), { genre: 'haut', quoi: 'liaison', forme: 'droit', richesse: Number(n) }, [['À quoi cela sert', 'Monter d’un niveau au suivant. S’il n’y a rien au-dessus, tu y bâtis un étage ou un grenier. Ou l’on descend creuser un sous-sol. Dehors, il mène à un balcon.'], ['Se croiser', double ? 'Double, deux personnes s’y croisent.' : 'Une personne à la fois. Le double vient au niveau 5.']], [...LOOKS, ...(double ? LOOKS.map((x) => `${x}, double`) : [])]);
     });
   }
 }
@@ -160,15 +159,14 @@ export function commenceIci(s: Session): { maison: PlanMaison; n: Niveau; commen
   const commence = maison && estCommence(maison, n) ? etageDe(maison, n)!.commence : undefined;
   return maison && commence ? { maison, n: n as Niveau, commence } : null;
 }
-/** « Il mène où ? », pendant que l'on place un escalier : les deux réponses, celle qui vaut ici, et pourquoi l'autre ne se peut pas. */
+/** « Il mène où ? », pendant que l'on place un escalier : les trois réponses, celle qui vaut ici, et pourquoi les autres ne se peuvent pas. */
 export function ouMene(s: Session, m: Extract<MainHaut, { quoi: 'liaison' }>): { quoi: Destination; nom: string; actif: boolean; raison: string | null }[] {
-  const creuse = sousSolsActifs(s.partie.reel);
   const { guides, partie } = s;
   const id = guides.cible && 'maisonId' in guides.cible ? guides.cible.maisonId : pieceSous(partie.reel, s.placement?.ou ?? { x: NaN, y: NaN })?.maison.id;
   const h0 = partie.reel.maisons.find((x) => x.id === id) ?? s.niveaux.regardee();
   const d = h0 ? destinations(h0, etageDe(h0, partie.niveau) ? partie.niveau : 0) : { etage: null, grenier: null, soussol: null };
   const la = m.mene ?? (d.etage && !d.grenier ? 'grenier' : 'etage');
-  return [{ quoi: 'etage', nom: 'Étage', actif: la === 'etage', raison: d.etage }, { quoi: 'grenier', nom: 'Grenier', actif: la === 'grenier', raison: d.grenier }, { quoi: 'soussol', nom: 'Sous-sol', actif: creuse && la === 'soussol', raison: creuse ? d.soussol : 'Le sous-sol viendra bientôt.' }];
+  return [{ quoi: 'etage', nom: 'Étage', actif: la === 'etage', raison: d.etage }, { quoi: 'grenier', nom: 'Grenier', actif: la === 'grenier', raison: d.grenier }, { quoi: 'soussol', nom: 'Sous-sol', actif: la === 'soussol', raison: d.soussol }];
 }
 /** La réponse : ce que l'on place se refait aussitôt, au même endroit. */
 export function choisirOu(s: Session, mene: Destination): void {
