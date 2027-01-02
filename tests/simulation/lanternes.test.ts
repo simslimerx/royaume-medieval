@@ -12,6 +12,7 @@ import { relireLanternes } from '../../src/simulation/lanternes-etat';
 import { alertesLumiere, pleinAFaire, ouvrageDansLeNoir, pasDansLeNoir, tenirLumieres } from '../../src/simulation/lanternes';
 import { peutSeServir } from '../../src/simulation/terres';
 import { fermer, ouvrir, situer } from '../../src/simulation/monde';
+import { auPied, miner } from './mine-outils';
 
 /** Les lanternes qui s'épuisent, et ce que l'on porte au sous-sol. Un sous-sol fabriqué à la main : mêmes murs que le bas. */
 const textes = Object.values((JSON.parse(readFileSync(new URL('../interface/parties-v3-042.json', import.meta.url), 'utf8')) as { parties: Record<string, string> }).parties);
@@ -92,6 +93,19 @@ describe('une lanterne posée', () => {
     expect(regle(regle(dort, 'nuit'), 'auto').simulation!.demeures).not.toHaveProperty('lanternes');
     // Éteinte par choix, et vide : ce n'est pas une alerte.
     expect(alertesLumiere(ouvrir(regle(passer(regle(dort, 'nuit'), 24), 'eteinte')))).toEqual([]);
+  });
+  it('dans une demeure creusée sous la montagne : la même règle, pour toute la salle', () => {
+    const { e: e0, case_ } = auPied();
+    const creusees = [1, 2, 3, 4].flatMap((k) => [0, 1, 2].map((n) => ({ ...case_(k, n), forme: 'salle' as const, depuis: 0 })));
+    const r = activerDemeures(miner(e0, { creusees }));
+    if (!r.ok) throw new Error(r.raison);
+    const au = (k: number, n: number): { x: number; y: number } => ({ x: case_(k, n).x + 0.5, y: case_(k, n).y + 0.5 });
+    const avec = (ou: { x: number; y: number }, plus: object = {}): EtatJeu => ({
+      ...r.etat, meubles: [{ id: ID(0), type: 'lanterne', modele: 0, graine: 1, maisonId: null, ...au(3, 1), angle: 0 }],
+      simulation: { ...r.etat.simulation!, faits: [{ id: ID(0), genre: 'meuble', type: 'lanterne', ...au(3, 1), qualite: 0.5 }], personnes: [{ ...moi(r.etat), ...ou, chemin: [], activite: { genre: 'oisif', etape: 'faire' }, ...plus } as never] },
+    });
+    expect([avec(au(1, 0)), avec(au(1, 0), DORT), avec(au(-6, 0))].map((e) => Math.round(brulees(e, 3, 21)))).toEqual([3, 0, 0]);
+    expect(lireLanterne(avec(au(1, 0)), ID(0))!.quand).toBe('auto');
   });
   it('dehors, elle brûle toute la nuit sans personne, et ne se règle pas', () => {
     const p = pays([{}]);
