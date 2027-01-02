@@ -1,22 +1,53 @@
 {
-  "titre": "Essai des étages",
-  "cle": "essai-etages-1",
-  "recherche": "Page d'essai d'un jeu de village médiéval : deux téléphones côte à côte, le jeu d'aujourd'hui et le même avec les étages des maisons. On touche, on bâtit un étage, puis on accepte ou on demande un changement.",
-  "chapitres": [
-    { "nom": "Regarder", "ecrans": [
-      { "id": "hameau", "nom": "Le hameau vu du ciel", "dit": "Quatre maisons : la tienne en haut à gauche, une voisine avec étage et grenier, une maison à balcon en bas, et une chaumière basse." },
-      { "id": "etage", "nom": "L’étage de la voisine", "dit": "Touche G, 1 ou 0 pour changer de niveau. Recule : les boutons s’en vont et le toit se referme." },
-      { "id": "grenier", "nom": "Son grenier", "dit": "G est ouvert : le grenier, sous le toit, avec son coffre." },
-      { "id": "balcon", "nom": "Le balcon", "dit": "La maison à balcon, à l’étage. La balustrade se pose toute seule. G est grisé : elle n’a pas de grenier." }
-    ] },
-    { "nom": "Bâtir", "ecrans": [
-      { "id": "batir", "nom": "Ajouter un étage", "dit": "Dans Construire, la tuile Étage. Choisis Étage ou Grenier, place-le sur ta maison, puis bâtis : l’étage est commandé, et tes gens mettront des jours à le monter. Le sous-sol viendra avec le prochain morceau." },
-      { "id": "escalier", "nom": "Poser un escalier", "dit": "Choisis une forme et une richesse, puis place-le dans la maison." },
-      { "id": "lucarne", "nom": "Poser une lucarne", "dit": "La petite fenêtre du toit. Sans la tienne, le jeu en dessine." }
-    ] }
-  ],
-  "questions": [
-    { "chapitre": 1, "cle": "boutons", "texte": "Les boutons G, 1, 0 sont-ils faciles à toucher sur ton téléphone ?", "reponses": ["Oui, garde-les ainsi", "Trop petits", "Mal placés"] },
-    { "chapitre": 2, "cle": "facile", "texte": "Bâtir un étage, est-ce facile à comprendre ?", "reponses": ["Oui", "Non, je me suis perdu"] }
-  ]
+ "titre": "Essai des étages",
+ "cle": "essai-etages-2",
+ "recherche": "Page d'essai d'un jeu de village médiéval : deux téléphones côte à côte, le jeu d'aujourd'hui et le même avec un balcon à l'étage et ses quatre balustrades. On touche, on essaie, puis on accepte ou on demande un changement.",
+ "chapitres": [
+  {
+   "nom": "Les balustrades",
+   "ecrans": [
+    {
+     "id": "simple",
+     "nom": "Bois simple",
+     "dit": "Celle qui se pose toute seule, comprise avec le plancher."
+    },
+    {
+     "id": "sculpte",
+     "nom": "Bois sculpté",
+     "dit": "Niveau 5, par un menuisier : planches et clous."
+    },
+    {
+     "id": "pierre",
+     "nom": "Pierre",
+     "dit": "Niveau 6, par un maçon : de la pierre."
+    },
+    {
+     "id": "fer",
+     "nom": "Fer forgé",
+     "dit": "Niveau 7, par un forgeron : du fer et du charbon."
+    }
+   ]
+  },
+  {
+   "nom": "Le balcon",
+   "ecrans": [
+    {
+     "id": "balcon",
+     "nom": "Le sol et la balustrade",
+     "dit": "Ouvre Construire, puis Maison, Sol, et peins le balcon : ton doigt peut dépasser. Touche aussi la balustrade pour changer son modèle ou enlever un bout. Les poteaux qui se mettent tout seuls viendront dans la prochaine page."
+    }
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "chapitre": 1,
+   "cle": "modeles",
+   "texte": "Gardons-nous les quatre modèles ?",
+   "reponses": [
+    "Oui, les quatre",
+    "Non, j’écris lequel enlever"
+   ]
+  }
+ ]
 }

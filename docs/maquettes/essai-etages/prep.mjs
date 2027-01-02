@@ -4,7 +4,7 @@ const [M,c,E] = await Promise.all(['/src/modele/index.ts','/src/carte/index.ts',
 M.brancherCarte(c.generateur, c.climatPour);
 const { e: e0, ...r } = E.hameau();
 // De quoi bâtir aussi un étage de pierre.
-const { e } = E.garnirChantier({ e: e0, id: r.ids.chez, o: { x: r.chez.x - 30, y: r.chez.y + 5 } }, { pierre_taillee: 200, chaux: 100, mortier: 100, ardoise: 200, tuiles: 300 });
+const { e } = E.garnirChantier({ e: e0, id: r.ids.chez, o: { x: r.chez.x - 30, y: r.chez.y + 5 } }, { pierre_taillee: 200, chaux: 100, mortier: 100, ardoise: 200, tuiles: 300, fer: 60, charbon: 60 });
 const D = process.env.DEST;
 writeFileSync(D+'/base-nouveau.txt', M.serialiser(e));
 const s = e.simulation; const { demeures: _d, ...sim } = s;
