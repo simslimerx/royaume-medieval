@@ -211,7 +211,7 @@
 /* « 2 en réserve », au bas de l'image : déjà faits, il n'y a qu'à les placer. */
 .gardes-k { position: absolute; left: 2px; right: 2px; bottom: 26px; padding: 1px 2px; overflow: hidden; border-radius: 8px; background: #5f7f35; color: #fff; font-size: 10.5px; font-weight: 700; line-height: 1.2; text-align: center; pointer-events: none; }
 /* Sur un petit écran, le nom prend deux lignes : la pastille passe en haut, à la place du nombre de modèles. */
-@media (max-height: 600px) { .gardes-k.haut-k { top: 2px; bottom: auto; padding: 1px 0; font-size: 9.5px; letter-spacing: -0.03em; white-space: nowrap; } .case-k:has(> .haut-k) > .combien { display: none; } }
+@media (max-height: 600px) { .gardes-k.en-haut { inset: 2px 0 auto; padding: 1px 0; font-size: 9px; letter-spacing: -0.04em; white-space: nowrap; } .case-k:has(> .en-haut) > .combien { display: none; } }
 
 /* La bulle « i » : une question, sa réponse, et presque rien entre deux (demande du créateur). */
 .infos-k > .infos-meuble { display: grid; gap: 5px; }

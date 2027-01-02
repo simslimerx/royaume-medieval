@@ -11715,6 +11715,9 @@ async function meublesNeufs(vue) {
     await page.locator('.modif-k .case-m[data-cle="ranger"]').click(); await attendre(500);
     verifier((await garde()).length === avant.length + 1, 'la malle vide est rangée tout de suite');
     await photo('range');
+    const pastille = await lire(() => { const x = [...document.querySelectorAll('.gardes-k')].find((q) => q.offsetParent); const r = document.createRange(); r.selectNodeContents(x); const [t, b] = [r.getBoundingClientRect(), x.getBoundingClientRect()]; return { texte: x.textContent, gauche: t.left - b.left, droite: b.right - t.right }; });
+    verifier(pastille.gauche >= 1 && pastille.droite >= 1 && Math.abs(pastille.gauche - pastille.droite) < 2, `la pastille se lit en entier, au milieu (${JSON.stringify(pastille)})`);
+    console.log(taille, JSON.stringify(pastille));
     // « Annuler » le rend à sa place, et « Refaire » le range de nouveau.
     const pose = () => lire((id) => { const e = window.jeu.session.partie.etat; const c = [...document.querySelectorAll('.case-k')].find((x) => x.querySelector('b, span:last-child') && /Malle basse/.test(x.innerText)); return [e.meubles.some((m) => m.id === id), /en réserve/.test(c?.innerText ?? '')]; }, malle.id);
     await o.t.bouton('Annuler', '.haut');
