@@ -116,7 +116,8 @@ export interface EtageMaison {
   readonly dehors?: readonly ExterieurPose[];
   /** La balustrade de son balcon. Absente : bois simple, tout autour. */
   readonly balustrade?: Balustrade;
-  /** Commencé par un escalier, aucune pièce encore fermée : rien n'y compte. Absent : un niveau ordinaire. */
+  /** Commencé par un escalier, aucune pièce encore fermée : rien n'y compte. Sous un grenier déjà
+   *  là, il le reste tant qu'il ne le porte pas tout entier. Absent : un niveau ordinaire. */
   readonly commence?: Commence;
 }
 export const COMMENCES = ['etage', 'grenier'] as const;

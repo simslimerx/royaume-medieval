@@ -11674,6 +11674,16 @@ async function etagesMaison(vue) {
     await photo(o, 'poteaux-tires');
     await o.lire(() => window.jeu.session.annuler());
     verifier(await cases() === avantTirer, 'un seul Annuler reprend les poteaux et le plancher');
+    // La forme est libre : un bout de plus, autour du coin.
+    await o.lire(() => { const { session: s } = window.jeu; s.prendreSol('bois'); s.brosse.largeur = 2; });
+    await o.autour({ x: d.balcon.x + 1, y: d.balcon.y + 1.5 }, 6);
+    await o.t.glisser([await o.m(d.balcon.x + 3, d.balcon.y + 4.6), await o.m(d.balcon.x + 4.6, d.balcon.y + 4.6), await o.m(d.balcon.x + 4.6, d.balcon.y)]);
+    await o.attendre(300);
+    await photo(o, 'balcon-libre');
+    verifier(await cases() > avantTirer + 20, 'le balcon tourne autour du coin');
+    await batir(o);
+    await o.lire(() => { window.jeu.session.ouvrir(null); window.jeu.session.annuler(); });
+    verifier(await cases() === avantTirer, 'et s’annule d’un geste');
     await o.lire(() => { window.jeu.session.quitterConstruire(); window.jeu.session.niveaux.montrer(null); });
     // Le toit se referme en fondu.
     await o.attendre(1800);

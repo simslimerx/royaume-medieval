@@ -2,6 +2,7 @@ import { MEUBLES } from '../donnees/meubles';
 import type { EtatJeu, MeublePose } from '../jeu/contrat';
 import type { PlanMaison } from '../modele';
 import { parIdentifiant } from '../modele/index-spatial';
+import { niveauPret } from './etages-maisons';
 import { maisonsPrises } from './familles-union';
 import type { BatiMaison, Fait, IdEtape, MeubleRange } from './contrat';
 
@@ -20,13 +21,16 @@ export function faitDe(etat: EtatJeu, id: string): Fait | undefined {
 /** Ce meuble, cet objet ou ce tracé existe-t-il pour de bon ? */
 export const estFait = (etat: EtatJeu, id: string): boolean => !etat.simulation?.faits || faitDe(etat, id) !== undefined;
 
-const lits = new WeakMap<readonly MeublePose[], { faits: unknown; prises: unknown; lits: readonly MeublePose[] }>();
+const lits = new WeakMap<readonly MeublePose[], { faits: unknown; prises: unknown; hors: string; lits: readonly MeublePose[] }>();
 /** Les lits bâtis, dans l'ordre où on les a posés, sauf dans une maison que l'on loue à une famille. Gardés tant qu'aucun meuble n'est posé, retiré ni fini. */
 export function litsBatis({ etat }: { etat: EtatJeu }): readonly MeublePose[] {
   const faits = etat.simulation?.faits;
   const prises = maisonsPrises(etat);
+  // Un lit du grenier, pendant que l'on bâtit l'étage dessous, n'est plus un couchage.
+  const loin = etat.meubles.some((f) => f.auNiveau) ? etat.meubles.filter((f) => { const h = f.auNiveau && f.maisonId !== null ? etat.maisons.find((x) => x.id === f.maisonId) : undefined; return !!h && !niveauPret(etat, h, f.auNiveau!); }).map((f) => f.id) : [];
+  const hors = loin.join();
   let r = lits.get(etat.meubles);
-  if (!r || r.faits !== faits || r.prises !== prises) lits.set(etat.meubles, (r = { faits, prises, lits: etat.meubles.filter((f) => MEUBLES[f.type]?.categorie === 'lit' && estFait(etat, f.id) && !(f.maisonId !== null && prises.has(f.maisonId))) }));
+  if (!r || r.faits !== faits || r.prises !== prises || r.hors !== hors) lits.set(etat.meubles, (r = { faits, prises, hors, lits: etat.meubles.filter((f) => MEUBLES[f.type]?.categorie === 'lit' && !loin.includes(f.id) && estFait(etat, f.id) && !(f.maisonId !== null && prises.has(f.maisonId))) }));
   return r.lits;
 }
 /** Un meuble posé, d'après son identifiant. */

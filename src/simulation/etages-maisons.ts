@@ -129,6 +129,9 @@ export const estToitPerdu = (h: PlanMaison | undefined, cle: string): boolean =>
 /** Ses murs, son toit et son plancher sont faits : on y va, on y dort, on y range. Une fois prêt, il le reste pendant qu'on le change. Le bas : toujours. */
 export function niveauPret(etat: EtatJeu, maison: PlanMaison, n: number): boolean {
   if (n && estCommence(maison, n)) return false;
+  // Le grenier monte avec le toit : tant que l'étage neuf qui le portera n'est pas bâti, on n'y a plus accès.
+  const a = n > 0 ? appuiDe(maison, n) : 0;
+  if (a && !niveauPret(etat, maison, a)) return false;
   if (n === 0 || !etat.simulation?.batis) return true;
   const v = niveauxBatis(maison).find((x) => origines.get(x)!.n === n);
   const b = v && batiMaisonDe(etat, v.id);
@@ -137,6 +140,8 @@ export function niveauPret(etat: EtatJeu, maison: PlanMaison, n: number): boolea
   // Fini, et changé à l'instant : son chantier ne naît qu'à la prochaine minute. Le temps peut être arrêté bien plus longtemps.
   return !etat.simulation.chantiers.some((c) => c.id === v.id) && Object.keys(b.postes).some((k) => k.startsWith('sols/sol/'));
 }
+/** Un grenier bâti où plus rien ne monte, sous un étage venu s'intercaler : il faut un escalier de plus. */
+export const sansMontee = (etat: EtatJeu, h: PlanMaison): boolean => !!h.etages?.some((e) => e.n === GRENIER) && h.etages.length > 1 && niveauPret(etat, h, GRENIER) && !(h.liaisons ?? []).some((x) => niveauxDeLiaison(h, x).includes(GRENIER));
 /** Peut-on commencer ce niveau ? Seulement quand celui qui le porte est fini. */
 export const peutCommencer = (etat: EtatJeu, h: PlanMaison, porteurFini: (porteur: PlanMaison) => boolean): boolean => {
   const o = origines.get(h);

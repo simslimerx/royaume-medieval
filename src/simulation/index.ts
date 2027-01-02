@@ -130,7 +130,7 @@ export * from './facades/lignee';
 export { lireFamilles, trierParcelle } from './lectures';
 export { candidatEnclos, enclosA, lireElevage, lireRuche, regionEnclos } from './lectures';
 export { direUneCuvee, lireDabord, lireEtages, lireFours, lireRichesse, lireSentiers, lireSoif } from './lectures';
-export { niveauPret, recetteLiaison } from './etages-maisons';
+export { niveauPret, recetteLiaison, sansMontee } from './etages-maisons';
 export { niveauDuSol, solDuNiveau } from './niveaux-grille';
 export { niveauxDuPays, peutYMonter, plancherSous, volees } from './niveaux-marche';
 export type { Volee } from './niveaux-marche';

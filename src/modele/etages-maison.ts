@@ -30,7 +30,8 @@ export const niveauxDe = (plan: Pick<PlanMaison, 'etages'>): readonly number[] =
 /** Le niveau sur lequel repose celui-ci ; pour un sous-sol, celui qu'il porte. Il n'a pas besoin d'exister encore. */
 export function appuiDe(plan: Pick<PlanMaison, 'etages'>, n: number): number {
   const l = niveauxDe(plan);
-  return n > 0 ? Math.max(...l.filter((x) => x >= 0 && x < n)) : Math.min(...l.filter((x) => x <= 0 && x > n));
+  // Un étage que l'on commence ne porte encore rien : le grenier qui est au-dessus tient toujours sur le niveau d'avant.
+  return n > 0 ? Math.max(...l.filter((x) => x >= 0 && x < n && !etageDe(plan, x)?.commence)) : Math.min(...l.filter((x) => x <= 0 && x > n));
 }
 
 /** Une maison sans ses étages, ses escaliers ni ses lucarnes ; la même si elle n'en a pas. */
@@ -70,6 +71,7 @@ const commences = new WeakMap<PlanMaison, Map<number, boolean>>();
 export function estCommence(plan: PlanMaison, n: number): boolean {
   const e = n ? etageDe(plan, n) : undefined;
   if (!e) return false;
+  if (e.commence) return true;
   let m = commences.get(plan);
   if (!m) commences.set(plan, (m = new Map()));
   let r = m.get(n);
@@ -78,6 +80,13 @@ export function estCommence(plan: PlanMaison, n: number): boolean {
     m.set(n, (r = !p.pieces.some((x) => !estHalle(p, x.id))));
   }
   return r;
+}
+/** Cet étage commencé porterait-il tout le grenier qu'il y a au-dessus ? Vrai s'il n'y en a pas. */
+export function porteLeGrenier(plan: PlanMaison, n: Niveau): boolean {
+  const e = etageDe(plan, n);
+  if (!e || n >= GRENIER || !etageDe(plan, GRENIER)) return true;
+  const { commence: _c, ...nu } = e;
+  return e.pieces.length > 0 && tientDessus(avecEtage(plan, n, nu), GRENIER);
 }
 /** Les niveaux qui comptent : le bas, et ceux qui ne sont pas seulement commencés. */
 export const niveauxFaits = (plan: PlanMaison): readonly number[] => niveauxDe(plan).filter((n) => !estCommence(plan, n));
@@ -243,7 +252,7 @@ export function rendreNiveau(etat: EtatJeu, n: Niveau, vue: EtatJeu, maisonId?: 
       if ((n === 1 && etageDe(m, 2)) || (n === -1 && etageDe(m, -2))) return { ok: false, raison: DABORD, zone: contoursMonde(m).flat() };
       // Un étage que l'on commence n'a pas encore de murs : il attend.
       e = avant?.commence && etageCommence(n, avant.commence);
-    } else if (avant?.commence && !e.pieces.length && !e.commence) e = { ...e, commence: avant.commence };
+    } else if (avant?.commence && !e.commence && (!e.pieces.length || !porteLeGrenier(avecEtage(m, n, e), n))) e = { ...e, commence: avant.commence };
     let suite = avecEtage(m, n, e ?? null);
     // On l'avait commencé, et une pièce vient de s'y fermer : le sol peint d'avance est le sien. Ce qui en dépasse s'en va, il n'y a pas de terrasse.
     const ferme = !!avant?.commence && !estCommence(suite, n);
@@ -332,7 +341,7 @@ export function fondreHauts(hote: PlanMurs, autres: readonly PlanMurs[]): Hauts 
     const otes = tous.flatMap((m) => (etageDe(m, n)?.balustrade?.otes ?? []).map((o) => (m === hote ? o : versLocal(hote, versMonde(m, o)))));
     const modele = tous.map((m) => etageDe(m, n)?.balustrade?.modele).find((x) => x);
     // Un étage commencé reste commencé tant qu'aucune des maisons n'y a de pièce ; sinon, son sol peint d'avance s'en va.
-    const clos = l.some((m) => m.pieces.length);
+    const clos = l.some((m) => m.pieces.length) && !tous.some((m) => etageDe(m, n)?.commence && etageDe(m, GRENIER));
     const commence = clos ? undefined : tous.map((m) => etageDe(m, n)?.commence).find((x) => x);
     const nets = clos ? l.map((m) => { if (m.pieces.length) return m; const { dalles: _d, ...nu } = m; return nu; }) : l;
     return l.length ? [{ ...reunir(n, nets, hote), ...(commence && { commence }), ...(dehors.length && { dehors }), ...((modele || otes.length) && { balustrade: { ...(modele && { modele }), ...(otes.length && { otes }) } }) }] : [];
@@ -361,7 +370,7 @@ export function partagerHauts(plan: PlanMurs, parts: readonly PlanMurs[]): reado
     const dehors = parts.map((_, i) => (e.dehors ?? []).filter((x) => chez(x) === i));
     const rampe = (i: number): EtageMaison['balustrade'] => { const { modele } = e.balustrade ?? {}; const otes = (e.balustrade?.otes ?? []).filter((o) => chez(o) === i); return sols[i]!.size && (modele || otes.length) ? { ...(modele && { modele }), ...(otes.length && { otes }) } : undefined; };
     const mene = (i: number): boolean => !!e.commence && (sols[i]!.size > 0 || !!plan.liaisons?.some((x) => (x.vers === e.n || x.de === e.n) && chez(x) === i));
-    siens.forEach((l, i) => { if (l.length || mene(i)) etages[i]!.push({ ...(l.length ? reunir(e.n, l, plan) : etageCommence(e.n, e.commence!)), ...(e.commence && !l.some((x) => x.pieces.length) && { commence: e.commence }), ...(dehors[i]!.length && { dehors: dehors[i]! }), ...(rampe(i) && { balustrade: rampe(i)! }), ...(attente[i]!.length && { souvenirs: attente[i]! }), ...(sols[i]!.size && { dalles: ecrireCarreaux(sols[i]!) }) }); });
+    siens.forEach((l, i) => { if (l.length || mene(i)) etages[i]!.push({ ...(l.length ? reunir(e.n, l, plan) : etageCommence(e.n, e.commence!)), ...(e.commence && { commence: e.commence }), ...(dehors[i]!.length && { dehors: dehors[i]! }), ...(rampe(i) && { balustrade: rampe(i)! }), ...(attente[i]!.length && { souvenirs: attente[i]! }), ...(sols[i]!.size && { dalles: ecrireCarreaux(sols[i]!) }) }); });
   }
   return parts.map((m, i) => {
     const [liaisons, lucarnes] = [(plan.liaisons ?? []).filter((x) => chez(x) === i), (plan.lucarnes ?? []).filter((x) => chez(x) === i)];

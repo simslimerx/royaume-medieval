@@ -250,6 +250,11 @@ export class Nommer {
     else this.poserQuestion(texte, { titre, texte, efface: true, choix: [{ mot: 'Oui', voix: `Oui : ${titre.replace(' ?', '').toLowerCase()}. ${texte}`, faire }] });
     return true;
   }
+  /** Un « Oui » avant ce qui ne se défait pas d'un geste, même un outil en main : la même question que pour un nom perdu. */
+  confirmer(titre: string, texte: string, faire: () => void): void {
+    this.s.vibrer(12);
+    this.poserQuestion(texte, { titre, texte, efface: true, choix: [{ mot: 'Oui', voix: `Oui : ${titre.replace(' ?', '').toLowerCase()}. ${texte}`, faire }] });
+  }
   /** La même encore : on y renonce. */
   private poserQuestion(texte: string, q: QuestionLieu): void {
     this.question = this.question?.efface && this.question.texte === texte ? null : q;

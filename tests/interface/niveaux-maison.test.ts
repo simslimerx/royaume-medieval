@@ -332,6 +332,23 @@ describe('bâtir au doigt', () => {
     t.glisser([[L.o.x + 4, fond], [L.o.x + 4, fond + 1]]);
     expect(sols()).toBeGreaterThan(fini1 + 2);
   });
+  it('un étage sous un grenier : « Oui » avant de bâtir, et le grenier monte avec son coffre', () => {
+    const L = fini(monter(ajouter(logis({ mur: 'pierre' }), GRENIER), { richesse: 3, point: { x: simple.o.x + 6.5, y: simple.o.y + 1.5 } }));
+    const t = devant(L);
+    t.tuile('h-escalier', 'haut/escalier-3');
+    t.s.placement!.viser({ x: L.o.x + 3, y: L.o.y + 3 });
+    t.s.batirIci();
+    expect([niveauxDe(t.maison()), t.r.n, contexte(t.s).titre]).toEqual([[0, 1, GRENIER], 1, 'Étage']);
+    t.s.prendreMur();
+    for (const [x, y] of [[0, 0], [8, 0], [8, 6], [0, 6], [0, 0]] as const) t.toucher(L.o.x + x, L.o.y + y);
+    expect(lireLigne(t.s)!.morceaux.at(-1)!.texte).toBe('Le grenier monte, le toit d’avant est perdu');
+    t.s.construire.terminer();
+    expect([t.s.nommer.question?.titre, t.s.partie.enTrace]).toEqual(['Le grenier monte avec le toit ?', true]);
+    t.s.nommer.question!.choix[0]!.faire();
+    expect([t.s.partie.enTrace, t.maison().etages!.find((x) => x.n === 1)!.commence]).toEqual([false, undefined]);
+    t.s.annuler();
+    expect(t.maison().etages!.find((x) => x.n === 1)!.commence).toBe('etage');
+  });
   it('avant le niveau 3, une échelle ne commence pas un étage : on dit quand', () => {
     const e = { ...simple.e, simulation: { ...simple.e.simulation!, richesse: { ...simple.e.simulation!.richesse!, niveau: 2, rang: 1 } } } as EtatJeu;
     const t = devant(simple, e);

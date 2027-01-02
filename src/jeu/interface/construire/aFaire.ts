@@ -6,6 +6,7 @@ import type { Destination } from '../royaume/outils';
 import type { Dit } from '../royaume/standard';
 import type { Session } from '../session';
 import { enReserve } from './enReserve';
+import { casesHautes } from './hauts';
 import { type Case, caseDuModele } from './sections';
 import { tracerZone } from './zones';
 
@@ -32,7 +33,11 @@ export function lireAFaire(s: Session): Presse[] {
   };
   const { aPoser } = s.recolte;
   if (aPoser) ajouter('feu', 'Un foyer', 'Il te faut un feu avant l’hiver', meuble(aPoser.type));
-  for (const x of aFaireDuJour(lireRoyaume(etat)?.manques ?? [])) {
+  const manques = lireRoyaume(etat)?.manques ?? [];
+  // Rien ne monte plus au grenier : la tuile Escalier, tout de suite.
+  const escalier = manques.some((m) => m.id === 'grenier') && casesHautes(etat).find((c) => c.id === 'h-escalier');
+  if (escalier) l.push({ cle: 'grenier', titre: 'Un escalier', sous: 'Rien ne monte plus au grenier', case: escalier });
+  for (const x of aFaireDuJour(manques)) {
     if (x.geste === 'loger') ajouter(`loger/${x.alerte.id}`, 'Un lit de plus', x.titre, sansToit(etat) ? dehors('hutte_branches') : meuble('lit_planches'));
     else if (x.geste === 'abris' || x.geste === 'ranger') {
       const nom = /: pose (?:encore )?(.+)\.$/.exec(x.alerte.phrase.replace(/[\u00a0\u202f]/g, ' '))?.[1];

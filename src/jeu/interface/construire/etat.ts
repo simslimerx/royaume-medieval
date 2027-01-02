@@ -15,7 +15,7 @@ import { type Changement, type Ouvre, changement } from './changer';
 import { enMainDepuisLaReserve } from './enReserve';
 import type { Modele } from './modeles';
 import { tracerZone } from './zones';
-import { commenceIci, mainHaute, menuCommence } from './hauts';
+import { SOULEVER, commenceIci, grenierSouleve, mainHaute, menuCommence } from './hauts';
 import { RAISON_POTEAUX, poteauxPerdus } from '../../../modele/balustrade';
 import { type Case, type IdSection, type Section, ajouterRecent, caseDuModele, outilDe, sectionsDe } from './sections';
 
@@ -450,6 +450,8 @@ export class Construire {
     const avant = s.partie.monde.maisons;
     if (n && s.partie.reel.maisons.some((h) => poteauxPerdus(h, n) && !avant.some((x) => x.id === h.id && poteauxPerdus(x, n)))) { s.avis(RAISON_POTEAUX, 'limite', true); return s.vibrer(22); }
     if (s.nommer.perdraitTrace(() => this.terminer())) return;
+    // L'étage que l'on ferme soulève le grenier : on le dit, et l'on attend « Oui ».
+    if (!this.souleve && grenierSouleve(s)) return s.nommer.confirmer(SOULEVER.titre, SOULEVER.texte, () => { this.souleve = true; try { this.terminer(); } finally { this.souleve = false; } });
     if (this.entame) this.noter(depuis);
     // « Touche Bâtir », « Tracé de 6 m »… : c'est fait.
     if (s.partie.enTrace) s.nouvelleAction();
@@ -463,6 +465,8 @@ export class Construire {
     s.ouvrirConstruire(depuis?.section ?? this.section);
     s.message ??= message;
   }
+  /** « Oui », le grenier peut monter. */
+  private souleve = false;
   get caseEnCours(): Case | null {
     return this.depuis;
   }

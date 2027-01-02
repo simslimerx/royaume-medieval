@@ -112,14 +112,14 @@ export function prixDIci(s: Session): Morceau[] | null {
   const l = e.etat.maisons.filter((m) => etageDe(m, n) && JSON.stringify(etageDe(m, n)) !== avant.get(m.id));
   if (!l.length) return null;
   return l.flatMap((m): Morceau[] => {
-    if (estCommence(m, n)) return [...enMorceaux(enLignes(e.etat, sommeCommencee(m, n))), { texte: 'Ferme les murs, et le toit se refera' }];
+    if (estCommence(m, n)) return [...enMorceaux(enLignes(e.etat, sommeCommencee(m, n))), { texte: etageDe(m, n)!.pieces.length ? 'Trop petit pour porter le grenier' : 'Ferme les murs, et le toit se refera' }];
     const vieux = partie.monde.maisons.find((x) => x.id === m.id);
     const perdu = n !== GRENIER && partCouverte(m, appuiDe(m, n)) > (vieux ? partCouverte(vieux, appuiDe(m, n)) : 0) + 0.01;
     // Les poteaux d'un balcon se plantent au niveau du dessous : ils se paient avec son plancher, et l'on dit le temps du tout.
     const a = appuiDe(m, n);
     const dessous = vieux && JSON.stringify(planDuNiveau(vieux, a)!.murs) !== JSON.stringify(planDuNiveau(m, a)!.murs) ? (a ? devisDuNiveau(e.etat, m.id, a) : devisDeMaison(e.etat, m)) : null;
     if (dessous) return [...enMorceaux(ensemble(devisDuNiveau(e.etat, m.id, n)?.lignes ?? [], dessous.lignes)), { texte: 'Poteaux compris' }];
-    return [...enMorceaux(devisDuNiveau(e.etat, m.id, n)?.lignes ?? []), ...(perdu ? [{ texte: 'Le toit d’avant est perdu' }] : [])];
+    return [...enMorceaux(devisDuNiveau(e.etat, m.id, n)?.lignes ?? []), ...(perdu ? [{ texte: etageDe(m, GRENIER) ? 'Le grenier monte, le toit d’avant est perdu' : 'Le toit d’avant est perdu' }] : [])];
   });
 }
 /** Deux devis à payer ensemble. */
@@ -166,6 +166,12 @@ export function choisirOu(s: Session, mene: Destination): void {
   s.placement?.revoir(s.main);
   s.version++;
 }
+export const SOULEVER = { titre: 'Le grenier monte avec le toit ?', texte: 'Pendant les travaux, on n’y a plus accès : ce qu’il garde reste à sa place, et attend.' } as const;
+/** Ce que l'on a tracé ferme-t-il un étage sous un grenier déjà là ? */
+export const grenierSouleve = (s: Session): boolean => {
+  const { monde, reel, enTrace } = s.partie;
+  return enTrace && reel.maisons.some((h) => etageDe(h, GRENIER) && h.etages!.some((e) => e.n > 0 && e.n < GRENIER && !e.commence && !!monde.maisons.find((x) => x.id === h.id)?.etages?.find((x) => x.n === e.n)?.commence));
+};
 /** Ce que l'on peut faire d'un étage ou d'un grenier commencé, tant que l'on ne tient rien. */
 export function menuCommence(s: Session): { titre: string; sous: string; copier?: () => void; sol: () => void; mur?: () => void; oter: () => void } | null {
   const c = commenceIci(s);
@@ -175,7 +181,7 @@ export function menuCommence(s: Session): { titre: string; sous: string; copier?
   const oter = (): void => void oterNiveau(s, id);
   if (c.commence === 'grenier') return { titre: 'Grenier', sous: 'Pose le sol, c’est tout : le toit reste en place. L’escalier attend aussi.', sol, oter };
   return {
-    titre: nomDuNiveau(n), sous: 'Ferme les murs, et le toit se refera. L’escalier attend aussi.', sol, oter,
+    titre: nomDuNiveau(n), sous: etageDe(c.maison, GRENIER) ? 'Il doit porter tout le grenier : ferme des murs aussi grands que lui. L’escalier attend aussi.' : 'Ferme les murs, et le toit se refera. L’escalier attend aussi.', sol, oter,
     // Les mêmes murs qu'en bas, tant que le joueur n'en a pas pris d'autres dans la liste.
     mur: () => {
       const bas = planDuNiveau(c.maison, appuiDe(c.maison, n))!;
@@ -190,7 +196,7 @@ export function menuCommence(s: Session): { titre: string; sous: string; copier?
       if (!r.ok) return s.avis(r.raison, 'limite');
       const d = s.vit ? devisDuNiveau(r.etat, id, n) : null;
       const prix = d?.lignes.map((l) => `${l.voulu}\u00a0${RESSOURCES[l.ressource].nom.toLowerCase()}`).join(', ');
-      s.construire.demander({ titre: 'Comme en bas ?', texte: `Les murs et les fenêtres d’en bas, d’un coup.${prix ? ` Il faut ${prix} ; ${d!.duree}.` : ''} Le toit d’avant est perdu.`, faire: () => void s.appliquer(s.partie.surLeTout((e) => commeEnBas(e, id, n)), false) });
+      s.construire.demander({ titre: 'Comme en bas ?', texte: `Les murs et les fenêtres d’en bas, d’un coup.${prix ? ` Il faut ${prix} ; ${d!.duree}.` : ''} Le toit d’avant est perdu.${etageDe(c.maison, GRENIER) ? ` Le grenier monte avec le toit. ${SOULEVER.texte}` : ''}`, faire: () => void s.appliquer(s.partie.surLeTout((e) => commeEnBas(e, id, n)), false) });
     },
   };
 }

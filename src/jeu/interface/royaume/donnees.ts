@@ -12,6 +12,8 @@ import { MONTURES } from '../../../donnees/recettes';
 import { GROUPES, type IdRessource, RESSOURCES } from '../../../donnees/ressources';
 import { nombre, quantiteEnClair } from '../../../economie';
 import { estHalle, jourDe } from '../../../modele';
+import { boiteMaison } from '../../../modele/etat';
+import { sansMontee } from '../../../simulation';
 import { meublesDeMaison, parIdentifiant } from '../../../modele/index-spatial';
 import type { Vec } from '../../../rendu/contrat';
 import type { Personne as Apparence } from '../../../rendu/personnages';
@@ -522,6 +524,10 @@ export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
     const poses = etat.meubles.filter((m) => m.maisonId && !prises.has(m.maisonId) && estLit(m.type) && !estFait(etat, m.id)).length;
     manques.push({ id: 'lits', niveau: 'attention', phrase: poses < sansLit ? `Il manque ${pluriel(sansLit - poses, 'lit')} : bâtis une maison et pose un lit dedans.` : poses > 1 ? 'Tes lits sont posés : ils seront installés bientôt.' : 'Ton lit est posé : il sera installé bientôt.' });
   }
+
+  // Le grenier est monté avec le toit, et son escalier s'arrête maintenant à l'étage.
+  const coupe = vit ? etat.maisons.find((h) => sansMontee(etat, h)) : undefined;
+  if (coupe) { const b = boiteMaison(coupe); manques.push({ id: 'grenier', niveau: 'attention', phrase: 'Rien ne monte plus au grenier : pose un escalier à l’étage.', ou: { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 } }); }
 
   // Ce que l'on a, où c'est, et ce qu'un chantier réclame : une ressource jamais vue ni demandée ne se montre pas.
   const la = lignes(inventaire(etat));

@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
-import { type Logis, aNiveau, ajouter, fini, logis, monter } from '../../src/jeu/banc/etages';
+import { type Logis, aNiveau, ajouter, fini, garnirChantier, logis, monter } from '../../src/jeu/banc/etages';
 import { avecSim, auJour, donner } from '../../src/jeu/banc/ferme';
 import * as M from '../../src/modele';
 import * as C from '../../src/modele/chantier-etages';
 import * as S from '../../src/simulation';
 import type { Personne } from '../../src/simulation/contrat';
 import { ID_JOUEUR } from '../../src/simulation/donnees/depart';
+import { litsBatis } from '../../src/simulation/bati';
 import { nouvellePersonne } from '../../src/simulation/gens';
 import { solDuNiveau } from '../../src/simulation/niveaux-grille';
 import { volees } from '../../src/simulation/niveaux-marche';
@@ -154,5 +155,60 @@ describe('deux dans le même escalier', () => {
     let ensemble = false;
     jusqua(face({ forme: 'droit', richesse: 5, double: true }).e, (x) => lui(x).auNiveau === 1 && !lui(x, 'aubin').auNiveau, 60, (x) => { ensemble ||= dessus(x).length === 2; });
     expect(ensemble).toBe(true);
+  });
+});
+
+describe('un étage glissé sous un grenier habité', () => {
+  /** Un grenier bâti, avec un lit et une armoire à grain, où monte un escalier ou une échelle. */
+  const combles = (forme: 'echelle' | 'droit'): Logis => {
+    let L = ajouter(logis({ mur: 'bois' }), M.GRENIER);
+    L = monter(L, { forme, richesse: forme === 'echelle' ? 1 : 3, point: { x: L.o.x + 6, y: L.o.y + 2.5 }, mene: 'grenier' });
+    L = { ...L, e: aNiveau(L.e, M.GRENIER, (v) => M.poserMeuble(v, { type: 'lit_planches', point: { x: L.o.x + 1.2, y: L.o.y + 1.8 }, angle: 0 })) };
+    L = { ...L, e: aNiveau(L.e, M.GRENIER, (v) => M.poserMeuble(v, { type: 'coffre', point: { x: L.o.x + 3.5, y: L.o.y + 4.5 }, angle: 0 })) };
+    return garnirChantier(fini(L));
+  };
+  const la = (e: EtatJeu, L: Logis): M.PlanMaison => e.maisons.find((h) => h.id === L.id)!;
+  const ouvrir = (L: Logis, e: EtatJeu, forme: 'echelle' | 'droit' = 'echelle'): EtatJeu => ok(C.commeEnBas(ok(C.poserLiaison(e, 0, { forme, richesse: forme === 'echelle' ? 1 : 3, point: { x: L.o.x + 2.5, y: L.o.y + 3 }, mene: 'etage' })).etat as EtatJeu, L.id, 1)).etat as EtatJeu;
+  const litDEnHaut = (e: EtatJeu): string => e.meubles.find((m) => m.type === 'lit_planches' && m.auNiveau === M.GRENIER)!.id;
+  it('commencé, on y va toujours ; en travaux, plus personne, et le lit n’est plus un couchage ; à la fin tout y est encore', { timeout: 120_000 }, () => {
+    const L = combles('echelle');
+    const lit = litDEnHaut(L.e);
+    const la0 = jusqua(aller(L.e, { x: L.o.x + 2, y: L.o.y + 4 }, M.GRENIER), (x) => lui(x).auNiveau === M.GRENIER);
+    const commence = ok(C.poserLiaison(la0, 0, { forme: 'droit', richesse: 3, point: { x: L.o.x + 2.5, y: L.o.y + 3 }, mene: 'etage' })).etat as EtatJeu;
+    expect(lui(minute(commence)).auNiveau).toBe(M.GRENIER);
+    expect(litsBatis({ etat: commence }).some((m) => m.id === lit)).toBe(true);
+    let e = ouvrir(L, la0);
+    expect(litsBatis({ etat: e }).some((m) => m.id === lit)).toBe(false);
+    e = minute(minute(e));
+    expect(lui(e).auNiveau).toBeUndefined();
+    expect(S.niveauPret(e, la(e, L), M.GRENIER)).toBe(false);
+    // Enregistrer au milieu ne perd rien.
+    const r = M.deserialiser(M.serialiser(e));
+    expect(r.ok && [r.etat.maisons, r.etat.meubles, r.reparations]).toEqual([e.maisons, e.meubles, []]);
+    let compte = ecarts(e);
+    for (let j = 0; j < 160 && !S.niveauPret(e, la(e, L), 1); j++) {
+      for (const c of e.simulation!.chantiers) { const o = S.ordonner(e, ID_JOUEUR, { genre: 'chantier', chantierId: c.id }); if (o.ok) e = o.etat; }
+      e = S.avancer(e, 6);
+      compte = comparer(compte, e, `étage sous le grenier, ${j}`);
+      expect(lui(e).auNiveau === M.GRENIER && !S.niveauPret(e, la(e, L), 1)).toBe(false);
+    }
+    expect([S.niveauPret(e, la(e, L), 1), S.niveauPret(e, la(e, L), M.GRENIER)]).toEqual([true, true]);
+    expect(e.meubles.filter((m) => m.auNiveau === M.GRENIER)).toEqual(L.e.meubles.filter((m) => m.auNiveau === M.GRENIER));
+    expect(litsBatis({ etat: e }).some((m) => m.id === lit)).toBe(true);
+    // L'échelle, elle, traverse : on remonte.
+    expect(S.sansMontee(e, la(e, L))).toBe(false);
+  });
+  it('annulé, le grenier redescend où il était, et l’on y remonte ; un escalier, lui, s’arrête à l’étage, et le jeu le dit', () => {
+    const L = combles('droit');
+    const e = S.avancer(ouvrir(L, L.e), 2);
+    const annule = { ...e, maisons: L.e.maisons, meubles: L.e.meubles };
+    const compte = ecarts(e);
+    const apres = S.avancer(annule, 8);
+    comparer(compte, apres, 'étage annulé');
+    expect([S.niveauPret(apres, la(apres, L), M.GRENIER), volees(apres).some((v) => v.haut === M.GRENIER)]).toEqual([true, true]);
+    const bati = fini({ ...L, e: ouvrir(L, L.e, 'droit') }).e;
+    expect([S.niveauPret(bati, la(bati, L), M.GRENIER), S.sansMontee(bati, la(bati, L))]).toEqual([true, true]);
+    const remis = ok(C.poserLiaison(bati, 1, { forme: 'echelle', richesse: 3, point: { x: L.o.x + 4, y: L.o.y + 1.5 } })).etat as EtatJeu;
+    expect(S.sansMontee(remis, la(remis, L))).toBe(false);
   });
 });

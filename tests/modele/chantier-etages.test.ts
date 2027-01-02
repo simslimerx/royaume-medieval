@@ -218,8 +218,8 @@ describe('un étage commencé par son escalier', () => {
     expect(plan(monter(pierre, 1, 'droit', 'etage')).etages!.at(-1)).toEqual(M.etageCommence(2, 'etage'));
     expect(ou(etage(pierre, 2), 2)).toEqual([R.deux, null]);
     const combles = etage(maison(), M.GRENIER);
-    expect([ou(combles, 0), ou(combles, 3)]).toEqual([[R.grenier, null], [R.haut, R.haut]]);
-    expect(plan(monter(combles)).etages).toEqual(plan(combles).etages);
+    expect([ou(combles, 0), ou(combles, 3)]).toEqual([[null, null], [R.haut, R.haut]]);
+    expect(plan(monter(combles, 0, 'echelle', 'grenier')).etages).toEqual(plan(combles).etages);
     expect(ou(etageChoisi(), 1)).toEqual([R.ferme, R.ferme]);
     expect(plan(monter(pierre)).liaisons).toMatchObject([{ de: 0, vers: 1 }]);
   });
@@ -246,5 +246,27 @@ describe('un étage commencé par son escalier', () => {
     expect(M.etageDe(plan(relier(e)), 1)!.commence).toBe('etage');
     expect(M.etageDe(plan(relier(fait(C.ajouterNiveau(e, a, 1)))), 1)).not.toHaveProperty('commence');
     expect(b).not.toBe(a);
+  });
+  it('un étage sous un grenier : le grenier reste où il est tant que l’étage ne le porte pas tout entier, puis monte avec le toit', () => {
+    let e = grenierChoisi();
+    e = fait(peindre(e, 3, 3, 3, 4, 4));
+    e = fait(rendreOutils(e, 3, ok(M.poserMeuble(C.vueOutils(e, 3), { type: 'coffre', point: p(9, 4) })).etat));
+    const vieux = M.etageDe(plan(e), 3);
+    e = fait(C.poserLiaison(e, 0, { forme: 'droit', richesse: 3, point: p(9, 7), mene: 'etage' }));
+    expect(M.niveauxDe(plan(e))).toEqual([0, 1, 3]);
+    expect(plan(e).liaisons!.map((x) => [x.forme, x.de, x.vers])).toEqual([['echelle', 0, 3], ['droit', 0, 1]]);
+    expect([M.appuiDe(plan(e), 3), M.tientDessus(plan(e), 3)]).toEqual([0, true]);
+    rendu(e);
+    // Une pièce trop petite : l'étage reste commencé, rien ne bouge.
+    const petit = fait(tracer(e, 1, [[3, 3], [11, 3], [11, 8], [3, 8], [3, 3]]));
+    expect([M.estCommence(plan(petit), 1), M.etageDe(plan(petit), 1)!.pieces.length, C.partCouverte(plan(petit), 0), M.appuiDe(plan(petit), 3)]).toEqual([true, 1, 0, 0]);
+    rendu(petit);
+    expect(fait(rendreOutils(petit, 1, C.vueOutils(petit, 1))).maisons).toEqual(petit.maisons);
+    const grand = fait(C.commeEnBas(e, id(e), 1));
+    expect([M.estCommence(plan(grand), 1), M.appuiDe(plan(grand), 3), M.tientDessus(plan(grand), 3), C.partCouverte(plan(grand), 0)]).toEqual([false, 1, true, 1]);
+    // L'échelle traverse jusqu'au grenier ; ce qu'il garde n'a pas bougé.
+    expect(plan(grand).liaisons!.map((x) => [x.forme, x.de, x.vers])).toEqual([['echelle', 0, 3], ['droit', 0, 1]]);
+    expect([M.etageDe(plan(grand), 3), grand.meubles]).toEqual([vieux, e.meubles]);
+    rendu(grand);
   });
 });

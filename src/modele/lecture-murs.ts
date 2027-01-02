@@ -82,7 +82,7 @@ function lireHauts(plan: PlanMurs, b: Brut, o: OptionsLecture): PlanMurs {
     // « Aucune fenêtre au sous-sol. »
     const sombres = n < 0 ? lu.ouvertures.filter((x) => x.type !== 'fenetre') : lu.ouvertures;
     if (sombres.length !== lu.ouvertures.length) abime();
-    return [{ ...enEtage(n, { ...lu, ouvertures: sombres }), ...(commence && !lu.pieces.length && { commence }) }];
+    return [{ ...enEtage(n, { ...lu, ouvertures: sombres }), ...(commence && { commence }) }];
   }).sort((x, y) => x.n - y.n);
   const fini = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
   const place = (x: Brut, genre: string): { id: string; x: number; y: number; angle: number } | null => (estPoint(x) && typeof x['id'] === 'string' ? { id: o.identifier(x['id'], genre), x: x.x, y: x.y, angle: fini(x['angle']) ? x['angle'] : 0 } : abime());
