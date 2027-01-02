@@ -111,6 +111,14 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - « au niveau des ressources, les meme quantité ? », puis « 10 % materiaux et temps » : la hausse porte sur les matériaux ET le temps de travail, 10 % à l'étage et au grenier, 20 % au deuxième étage.
 - Les réponses collées en même temps sur le grenier (4) et le sous-sol (5) ne sont pas prises.
 
+## Ses choix, tour 7, « Pour le chapitre 1-3 » (mot à mot) : les trois chapitres sont acceptés au complet
+
+- J’accepte : Les toits fermés ; Quand tu zoomes ; Les tuiles dans Construire ; Poser tes lucarnes ; Les échelles ; L’escalier du dehors ; Combien ça coûte
+- On change : rien
+- Un escalier du dehors, où peut-il arriver ? À un balcon ou à une porte de l’étage.
+- Avec son entrée à part, peut-on louer l’étage à une famille ? Oui : elle habite en haut, et toi en bas.
+- Les réponses collées en même temps sur le grenier (4) et le sous-sol (5) ne sont pas prises.
+
 ## Pas décidé
 
 Qui entretient, et avec quoi ; ce que changent les états ; comment il est prévenu ; ce qu'on fait d'une ruine ; le coût d'un étage ; combien d'étages au plus.

@@ -24,9 +24,7 @@
     {
      "id": "lucarnes",
      "nom": "Poser tes lucarnes",
-     "dit": "Ce qui arrive après avoir touché la tuile Lucarne : touche le toit pour en poser une, touche-la pour l’ôter.",
-     "avant": "Nous aurons une tuile dans Construire ?",
-     "fait": "Oui : la tuile Lucarne, dans Construire, Maison. Tu l’as vue dans « Les tuiles dans Construire ». Cet écran montre ce qui arrive quand tu la touches."
+     "dit": "Ce qui arrive après avoir touché la tuile Lucarne : touche le toit pour en poser une, touche-la pour l’ôter."
     }
    ]
   },
@@ -51,9 +49,7 @@
     {
      "id": "dehors",
      "nom": "L’escalier du dehors",
-     "dit": "Il part du jardin et monte au balcon. Essaie les deux formes et les richesses. Touche 0 pour le voir d’en bas.",
-     "avant": "Des escaliers à l’extérieur, pour aller à l’étage ?",
-     "fait": "Oui, avec la même tuile Escalier. La barrière du balcon s’ouvre toute seule là où il arrive."
+     "dit": "Il part du jardin et monte au balcon. Essaie les deux formes et les richesses. Touche 0 pour le voir d’en bas."
     }
    ]
   },
@@ -83,9 +79,7 @@
     {
      "id": "cout",
      "nom": "Combien ça coûte",
-     "dit": "La même pièce, à chaque étage. Le sous-sol compte cinq jours pour creuser.",
-     "avant": "10 %, matériaux et temps.",
-     "fait": "La hausse compte maintenant pour les deux : 10 % de bois et de jours de plus à l’étage et au grenier, 20 % au deuxième étage. Au grenier, pas de murs à payer."
+     "dit": "La même pièce, à chaque étage. Le sous-sol compte cinq jours pour creuser."
     }
    ]
   },
@@ -255,7 +249,8 @@
    "reponses": [
     "À un balcon ou à une porte de l’étage",
     "Seulement à un balcon"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 2,
@@ -264,7 +259,8 @@
    "reponses": [
     "Oui : elle habite en haut, et toi en bas",
     "Non, une maison, une seule famille"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 3,
