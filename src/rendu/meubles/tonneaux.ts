@@ -85,7 +85,7 @@ function interieur(c: Ctx, R: number, stock: Stock, places: number, BOIS: string
 /** Un tonneau debout, ouvert. */
 function debout(c: Ctx, R: number, stock: Stock, places: number, BOIS: string): void {
   {
-    const q = ovale(-R * 0.98, R * 0.92, 0.215, 0.195, 2, 0, 0.3, 36); ombreContact(c, q, 0.06, 0.5); planches(c, q, { teinte: eclaircir(BOIS, 0.08), largeur: 0.1, longueur: 2, graine: 3, angle: 0.4 }); biseau(c, q, 0.014, 0.9); contourEncre(c, q, { ep: 0.022, graine: 3 });
+    const q = ovale(-R * 0.98, R * 0.92, R * 0.57, R * 0.53, 2, 0, 0.3, 36); ombreContact(c, q, 0.06, 0.5); planches(c, q, { teinte: eclaircir(BOIS, 0.08), largeur: 0.1, longueur: 2, graine: 3, angle: 0.4 }); biseau(c, q, 0.014, 0.9); contourEncre(c, q, { ep: 0.022, graine: 3 });
     const b = rectangleArrondi(-R * 0.98, R * 0.92, 0.3, 0.05, 0.01, 0.4 + Math.PI / 2); ombreContact(c, b, 0.02, 0.5); planches(c, b, { teinte: eclaircir(BOIS, 0.2), largeur: 0.06, longueur: 2, graine: 5, angle: 0.4 + Math.PI / 2 }); contourEncre(c, b, { ep: 0.014, graine: 4 });
   }
   const tour = ovale(0, 0, R, R, 1, 0, 0, 48);
@@ -136,8 +136,8 @@ function couche(c: Ctx, stock: Stock, BOIS: string): void {
   const OR = '#e0ac45'; const corps = rectangleArrondi(0, yr + 0.09, 0.062, 0.24, 0.018); ombreContact(c, corps, 0.05, 0.55); polygoneEncre(c, corps, OR, { ep: 0.018, graine: 2 }); filet(c, [{ x: -0.014, y: yr }, { x: -0.014, y: yr + 0.18 }], '#fff0b8', 0.01);
   const col = rectangleArrondi(0, yr + 0.005, 0.11, 0.045, 0.012); polygoneEncre(c, col, '#b98226', { ep: 0.016, graine: 2 }); const clef = rectangleArrondi(0, yr + 0.085, 0.2, 0.042, 0.02); ombreContact(c, clef, 0.03, 0.55); polygoneEncre(c, clef, OR, { ep: 0.016, graine: 3 }); for (const s of [-1, 1]) polygoneEncre(c, ovale(s * 0.1, yr + 0.085, 0.029, 0.029, 1, 0, 0, 18), OR, { ep: 0.014 }); polygoneEncre(c, ovale(0, yr + 0.085, 0.026, 0.026, 1, 0, 0, 18), '#f4d27a', { ep: 0.012 });
 }
-const cadre = (p: Plan, dessiner: (c: Ctx) => void, y = 0): ObjetScene[] => [objetMeuble(p, ovale(0, 0, p.l / 2 - 0.01, p.h / 2 - 0.01, 1, 0, 0, 40), (c) => poser(c, 0, y, 0, 1, () => dessiner(c)))];
+const cadre = (p: Plan, dessiner: (c: Ctx) => void, y = 0, k = 1): ObjetScene[] => [objetMeuble(p, ovale(0, 0, p.l / 2 - 0.01, p.h / 2 - 0.01, 1, 0, 0, 40), (c) => poser(c, 0, y, 0, k, () => dessiner(c)))];
 /** Le tonneau du jeu, à sa taille exacte. Seulement quand on sait ce qu'il garde. */
 export const petitTonneau = (p: Plan): ObjetScene[] => cadre(p, (c) => debout(c, 0.345, p.stock!, PLEIN_PETIT, p.teinte ?? CHENES[p.modele ? 1 : 0]));
-export const grosTonneau = (p: Plan): ObjetScene[] => cadre(p, (c) => debout(c, 0.49, stockDe(p, { fruits: 30 }), PLEIN_TONNEAU, CHENES[p.modele ? 1 : 0]));
+export const grosTonneau = (p: Plan): ObjetScene[] => cadre(p, (c) => debout(c, 0.36, stockDe(p, { fruits: 30 }), PLEIN_TONNEAU, CHENES[p.modele ? 1 : 0]), 0, 1.36);
 export const tonneauRobinet = (p: Plan): ObjetScene[] => cadre(p, (c) => couche(c, stockDe(p, { vin: 28 }), CHENES[p.modele ? 1 : 0]), -0.055);

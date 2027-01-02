@@ -18,6 +18,12 @@ const COFFRES = ['pot_cache', 'bourse_cuir', 'cassette', 'coffre_serrure', 'coff
 const bon = <T extends { ok: boolean }>(r: T): Extract<T, { ok: true }> => { if (!r.ok) throw new Error((r as unknown as { raison: string }).raison); return r as Extract<T, { ok: true }>; };
 export const allumer = (e: EtatJeu): EtatJeu => bon(S.activerDemeures(e)).etat;
 const mettre = (e: EtatJeu, contenus: ReadonlyMap<string, Partial<Record<IdRessource, number>>>): EtatJeu => avecSim(e, { stocks: e.simulation!.stocks.map((s) => (s.objetId !== undefined && contenus.has(s.objetId) ? { ...s, contenu: contenus.get(s.objetId)! } : s)) });
+/** Un tas d'or seul, sans coffre ni sac : tout l'or y est. */
+export function tasSeul(pieces: number): { e: EtatJeu; ou: P } {
+  const d = domaine(); const ou = { x: d.pre.x + 6, y: d.pre.y + 6 };
+  const e = S.avancer(batiTout(bon(M.poserMeuble(allumer(d.e), { type: 'tas_or', point: ou, angle: 0 })).etat), 0.02);
+  return { e: avecSim(e, { pieces }), ou };
+}
 /** Trois rangées de chaque réserve : vide, à moitié, pleine. */
 export function troisRangees(): { e: EtatJeu; rangees: Rangee[][]; pre: { x: number; y: number; l: number; h: number } } {
   const d = domaine(); let e = allumer(d.e);

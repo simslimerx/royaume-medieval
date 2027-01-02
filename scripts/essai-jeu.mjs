@@ -10853,7 +10853,8 @@ async function preparerPleines() {
   const texte = (nom, e) => JSON.stringify({ nom, partie: M.serialiser(e) });
   const { e, rangees, pre } = R.troisRangees();
   const coffres = Object.fromEntries([500, 5000, 46050].map((n) => { const t = R.tresor(n); return [n, { texte: texte(`Or ${n}`, t.e), coffres: t.coffres, tas: t.tas, sacs: t.sacs }]; }));
-  const r = { rangees: texte('Trois rangées', e), lieux: rangees, pre, coffres };
+  const tas = [500, 5000, 30000].map((n) => { const t = R.tasSeul(n); return { n, ou: t.ou, texte: texte(`Tas ${n}`, t.e) }; });
+  const r = { rangees: texte('Trois rangées', e), lieux: rangees, pre, coffres, tas };
   await v.close();
   return (pleines = r);
 }
@@ -10882,6 +10883,7 @@ async function reservesPleines(vue) {
     verifier((await montrees()) === 23, `une bouteille de moins se voit (${await montrees()})`);
     await photo(o, 'casier-23');
     await o.contexte.close();
+    for (const { n, ou, texte } of d.tas) { o = await ouvrir(texte); await o.autour(ou, 1.9); await photo(o, `tas-${n}`); await o.contexte.close(); }
     for (const [n, t] of Object.entries(d.coffres)) {
       o = await ouvrir(t.texte);
       const montre = () => o.lire(() => { const { recolte: r } = window.jeu.moteur; return [...r.gardes.values()].reduce((a, g) => a + (g.stock?.pieces ?? 0), 0); });
