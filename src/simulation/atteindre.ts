@@ -4,7 +4,7 @@ import type { Vec } from '../rendu/contrat';
 import { placerOuvertures } from '../modele/plan';
 import { versMonde } from '../modele/geometrie';
 import { aSesOuvertures } from './bati';
-import { type But, CLOS_MAX, type Facons, type Motif, arrive, caseDeDepart, casesDuBut, lieuClos, relier } from './chemin';
+import { type But, CLOS_MAX, type Facons, type Motif, arrive, caseDeDepart, casesDuBut, grandLieuClos, lieuClos, relier } from './chemin';
 import { guesOuverts } from '../carte/gues';
 import type { Personne, Stock } from './contrat';
 import { ATELIERS, type IdAtelier } from './donnees/fours';
@@ -90,6 +90,34 @@ export function horsDAtteinte(m: Monde, but: But, de: Passant): Ferme | null {
   const autre = dernierRecours({ besoins: de.besoins }, motif, gues);
   return autre ? selon(m, g, but, de, ici, autre.gues === true) : motif;
 }
+/**
+ * Il est enfermé, et ce but est dehors : même en enjambant ce qui s'enjambe, il n'en sort pas. `horsDAtteinte` regarde depuis le but ; quand le but est au large et que c'est LUI qui est
+ * enfermé, elle n'en sait rien et le laisse essayer.
+ */
+export function enfermeLoinDe(m: Monde, but: But, p: Personne): boolean {
+  if (but.etage !== undefined || p.etage !== undefined) return false;
+  const g = grille(m);
+  const ici = departDe(g, p);
+  if (ici === null || arrive(g, p, but)) return false;
+  const fermees = barrees(m);
+  const gues = guesOuverts(m.climat) || aBout(p);
+  const cle = `${gues}${fermees && `/${p.id}/${Math.floor(m.heure)}/${fermees}`}`;
+  let par = enclos.get(g);
+  if (!par) enclos.set(g, (par = new Map()));
+  let vus = par.get(cle);
+  if (!vus) par.set(cle, (vus = { large: new Set(), clos: [] }));
+  if (vus.large.has(ici)) return false;
+  let la = vus.clos.find((x) => x.has(ici));
+  if (!la) {
+    const r = grandLieuClos(g, ici, (x) => !fermees || !!x.libre || portes().peutPasser(vue(m), p.id, x, m.heure), { gues, enjambe: true });
+    if (!r.clos) { for (const k of r.cases) vus.large.add(k); return false; }
+    vus.clos.push((la = new Set(r.cases)));
+  }
+  const dedans = la;
+  return !casesDuBut(g, but).some((k) => dedans.has(k));
+}
+/** Les lieux dont on a déjà fait le tour : ceux d'où l'on ne sort pas, et les cases d'où l'on est au large. */
+const enclos = new WeakMap<Grille, Map<string, { large: Set<number>; clos: ReadonlySet<number>[] }>>();
 /** La même question, les gués ouverts ou non. */
 function selon(m: Monde, g: Grille, but: But, de: Passant, ici: number, gues: boolean): Ferme | null {
   const fermees = de.statut === undefined ? '' : barrees(m);
@@ -212,11 +240,19 @@ export function lieuFerme(m: Monde, t: Travail, sauf?: string): string | null {
   return motif && direFerme(nomDuLieu(m, t), motif);
 }
 
-/** Pourquoi personne n'ira à cet atelier ; null : quelqu'un y va. */
+/**
+ * Pourquoi personne n'ira à cet atelier ; null : quelqu'un y va. Une pièce sans issue est fermée même si l'artisan est resté dedans : rien ne lui parvient. Une cour close, elle,
+ * peut tenir toute la ferme : ceux qui y sont y travaillent.
+ */
 export function atelierFerme(m: Monde, e: Pose): string | null {
-  let motif: Ferme | null = null;
-  for (const p of m.sim.personnes) if (p.statut !== 'libre' && !(motif = horsDAtteinte(m, poste(e), p))) return null;
-  return motif && direFerme(nomDuType(e.type), motif);
+  let [motif, dedans]: [Ferme | null, boolean] = [null, false];
+  for (const p of m.sim.personnes) {
+    if (p.statut === 'libre') continue;
+    const x = horsDAtteinte(m, poste(e), p);
+    if (e.maisonId && (x === 'murs' || x === 'porte')) return direFerme(nomDuType(e.type), x);
+    if (x) motif ??= x; else dedans = true;
+  }
+  return motif && !dedans ? direFerme(nomDuType(e.type), motif) : null;
 }
 
 interface Nom { nom: string; feminin?: boolean; pluriel?: boolean }

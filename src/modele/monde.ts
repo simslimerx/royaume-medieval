@@ -234,11 +234,10 @@ export const estBuisson = (s: Pick<Sauvage, 'sorte' | 'type'>): boolean => s.sor
 /** Arbres, rochers et buissons empêchent de bâtir ; fougères et herbes disparaissent sous ce qu'on bâtit. */
 export const gene = (s: Pick<Sauvage, 'sorte' | 'type'>): boolean => s.sorte !== 'buisson' || estBuisson(s);
 
-const PLUS_TARD = 'au prochain chapitre.';
 /** Pourquoi on ne peut pas toucher à ce sauvage. */
 export const PHRASES_SAUVAGES: Record<Sauvage['sorte'], string> = {
-  arbre: `Cet arbre ne peut être abattu que par un bûcheron : il arrivera ${PLUS_TARD}`,
-  rocher: `Ce rocher ne peut être déplacé que par des carriers : ils arriveront ${PLUS_TARD}`,
+  arbre: 'Un arbre gêne : passe en Agir pour le couper.',
+  rocher: 'Un rocher gêne : passe en Agir pour le casser.',
   buisson: 'Un buisson gêne : débroussaille-le d’abord.',
 };
 export const zoneSauvage = (s: Sauvage): Vec[] => polygoneRegulier(s.x, s.y, rayonSauvage(s), 12);

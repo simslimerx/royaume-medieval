@@ -128,9 +128,10 @@ function pastilles(m: Monde, p: Personne): Pastille[] {
   const rang = t ? p.consignes.findIndex((c) => rentreSaCollecte(c, t) || (repondA(t, c) && (t.genre !== 'approvisionner' || pourCeDepot(m, c, t.cle)))) : -1;
   const pause = rang < 0 ? PAUSES[p.activite.genre] : undefined;
   const faits = p.consignes.map((c, i) => (i === rang ? possible(`${TRAVAUX[t!.genre].fait[0]!.toUpperCase()}${TRAVAUX[t!.genre].fait.slice(1)}`) : faitDe(m, p, c, tous)));
-  // Aucun de ses travaux n'est en cours : sous le premier qui l'attend, on dit ce qui l'en tient éloigné.
-  const premier = pause ? faits.findIndex((f) => f.possible && !f.repos && !f.phrase) : -1;
-  return couleurs(faits.map((f, i) => (i === premier ? { ...f, phrase: pause! } : f)), rang < 0 ? null : rang);
+  // Aucun de ses travaux n'est en cours : sous le premier qui l'attend, on dit ce qui l'en tient éloigné. Endormi, c'est vrai de tous : aucun n'attend son tour.
+  const attend = (f: Fait): boolean => f.possible && !f.repos && !f.phrase;
+  const premier = pause ? faits.findIndex(attend) : -1;
+  return couleurs(faits.map((f, i) => (i === premier || (p.activite.genre === 'dormir' && attend(f)) ? { ...f, phrase: pause! } : f)), rang < 0 ? null : rang);
 }
 /** Une couleur et une phrase par travail de sa liste, dans l'ordre. */
 export function sesTravaux(etat: EtatJeu, personneId: string): Pastille[] {

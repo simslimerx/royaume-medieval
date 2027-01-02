@@ -183,10 +183,10 @@ describe('nature sauvage', () => {
   const chezMoi = blocsVisibles(e, { x0: 80, y0: 80, x1: 120, y1: 150 }).flatMap(({ bx, by }) => sauvagesDuBloc(e, bx, by)).filter((s) => s.x > 85 && s.x < 115 && s.y > 85 && s.y < 145);
   const un = (sorte: string, type?: string) => chezMoi.find((s) => s.sorte === sorte && (!type || s.type === type))!;
   it('gêne la construction, avec la phrase de l’étape 3', () => {
-    for (const [sorte, mot] of [['arbre', 'bûcheron'], ['rocher', 'carriers']] as const) {
+    for (const [sorte, mot] of [['arbre', 'Un arbre gêne : passe en Agir pour le couper.'], ['rocher', 'Un rocher gêne : passe en Agir pour le casser.']] as const) {
       const s = un(sorte);
       const r = refus(tracerPiece(e, p(s.x - 1.5, s.y - 1.5), p(s.x + 1.5, s.y + 1.5)));
-      expect(r.raison).toMatch(/prochain chapitre|chevaucherait|lieu/);
+      expect(r.raison).toMatch(/passe en Agir|chevaucherait|lieu/);
       expect(refus(poserExterieur(e, { type: 'statue', point: s })).raison).toContain(mot);
       expect(refus(enleverSauvage(e, s.id)).raison).toContain(mot);
       expect(refus(deplacerSauvage(e, s.id, p(90, 90))).raison).toContain(mot);
@@ -234,7 +234,7 @@ describe('nature sauvage', () => {
     refus(debroussailler(e, []));
     const ailleurs = blocsVisibles(e, { x0: 60, y0: 150, x1: 124, y1: 200 }).flatMap(({ bx, by }) => sauvagesDuBloc(e, bx, by)).find((s) => estBuisson(s) && !estAMoi(e, s.x, s.y))!;
     expect(refus(debroussailler(e, ailleurs.id)).raison).toBe('Ce buisson n’est pas sur ton terrain.');
-    for (const sorte of ['arbre', 'rocher']) expect(refus(debroussailler(e, un(sorte).id)).raison).toContain('prochain chapitre');
+    for (const sorte of ['arbre', 'rocher']) expect(refus(debroussailler(e, un(sorte).id)).raison).toContain('passe en Agir');
     refus(debroussailler(etatInitial(), 's:0:0:0'));
   });
   it('une fougère ne gêne pas : elle disparaît sous la maison', () => {
@@ -244,7 +244,7 @@ describe('nature sauvage', () => {
     const libre = ok(debroussailler(e, rect(0, 0, 40, 70))).etat;
     const r = tracerPiece(libre, p(f.x - 0.8, f.y - 1), p(f.x + 0.8, f.y + 1));
     if (r.ok) expect(sauvagesDuBloc(r.etat, Math.floor(f.x / 32), Math.floor(f.y / 32)).some((s) => s.id === f.id)).toBe(false);
-    else expect(r.raison).toContain('prochain chapitre');
+    else expect(r.raison).toContain('passe en Agir');
   });
   it('se recalcule toujours pareil ; ce que l’étape 3 enlèvera ou déplacera est déjà lu', () => {
     const s = un('arbre');

@@ -343,11 +343,13 @@ export async function demarrer(racine: HTMLElement, montree: (app: Application |
       return { ok: false as const, raison: 'Ce pays n’a pas pu s’ouvrir.' };
     });
     if (r.ok) return jouer(r.etat, (depuis) => ouvrirPays(id, depuis && { depuis, reprise: true }), { ...o, caravaneRecue: !!r.etat.simulation?.caravane && !(brut as EtatJeu | null)?.simulation?.caravane, annonces: [r.avis, o.depuis ? undefined : r.reparations?.join(' ')].filter((x): x is string => !!x) });
-    // Occupé ailleurs, ou une copie de secours déjà essayée : rien d'autre à proposer.
-    if ('prise' in r || !fiche || o.reprise) return r.raison;
     const lu = brut as EtatJeu | null;
-    if (!lu && !(await secours.lire(id))) return r.raison;
-    const depuis = await proposer(lu && new Partie(lu), id, r.raison, { texte: 'Retour à l’accueil', faire() {} }, true);
+    // Le jeu est tombé en panne en jouant, et la sauvegarde ordinaire ne se lit plus : la version saine est déjà choisie, on l'ouvre.
+    const choisie = !lu && o.reprise ? o.depuis : undefined;
+    // Occupé ailleurs, ou une copie de secours déjà essayée : rien d'autre à proposer.
+    if ('prise' in r || !fiche || (o.reprise && !choisie)) return r.raison;
+    if (!lu && !choisie && !(await secours.lire(id))) return r.raison;
+    const depuis = choisie ?? (await proposer(lu && new Partie(lu), id, r.raison, { texte: 'Retour à l’accueil', faire() {} }, true));
     if (lu) {
       await pays.fermer();
       paysEnJeu = null;

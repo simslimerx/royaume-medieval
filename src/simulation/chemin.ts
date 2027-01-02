@@ -560,6 +560,11 @@ export function lieuClos(g: Grille, k: number, passe: (porte: Porte) => boolean,
   const r = estClos(g, new Set([k]), AUCUN, { passe, gues: !!facons.gues, enjambe: !!facons.enjambe });
   return r.clos ? new Set(r.vues.liste) : null;
 }
+/** La même question pour un grand lieu, aussi loin que la marche regarde : `clos` et tout ce lieu, ou les cases d'où l'on est au large. */
+export function grandLieuClos(g: Grille, k: number, passe: (porte: Porte) => boolean, facons: Facons = {}): { clos: boolean; cases: readonly number[] } {
+  const r = estClos(g, new Set([k]), AUCUN, { passe, gues: !!facons.gues, enjambe: !!facons.enjambe }, undefined, GRAND_CLOS.max);
+  return { clos: r.clos, cases: r.vues.liste };
+}
 /** Les cases d'où l'on s'arrête devant ce but, les mêmes que la recherche de chemin. */
 export function casesDuBut(g: Grille, but: But): number[] {
   if (but.cases) return [...but.cases];
