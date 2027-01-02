@@ -63,3 +63,4 @@ On fond 1 000 pièces, on pose le lingot, on le revend 1 000 pièces, et le livr
 - Le meuble : `pile_lingots`, trente lingots. Il se range aussi dans les coffres d’argent, aux places des bijoux.
 - `caravane.ts` n’achète rien (c’est la charrette du départ) : rien n’y a changé.
 - Essais : `tests/simulation/lingots.test.ts`, vue `lingot`.
+- Réuni avec la tête finale du lot 6 (da4ea565). Prêt à relire.
