@@ -36,8 +36,7 @@ function langues(f: Feu, t: number): (Vec & { r: number; clair: number })[] {
 }
 
 /** Ce qu'un feu peut éclairer : des rayons tout autour, arrêtés par le premier mur, sauf par une porte ouverte. Le mur touché est éclairé, pas ce qu'il cache. */
-function eclaire(f: Vec, portee: number): Path2D {
-  const { murs, portes } = mursSousSol;
+export function eclaire(f: Vec, portee: number, { murs, portes }: { murs: readonly (readonly [Vec, Vec])[]; portes: readonly Vec[] } = mursSousSol, epais = 0.17): Path2D {
   const pres = murs.filter(([a, b]) => Math.min(a.x, b.x) < f.x + portee && Math.max(a.x, b.x) > f.x - portee && Math.min(a.y, b.y) < f.y + portee && Math.max(a.y, b.y) > f.y - portee);
   const p = new Path2D();
   for (let i = 0; i < 360; i++) {
@@ -49,7 +48,7 @@ function eclaire(f: Vec, portee: number): Path2D {
       const t = ((a.x - f.x) * ey - (a.y - f.y) * ex) / det; const s = ((a.x - f.x) * dy - (a.y - f.y) * dx) / det;
       if (t < 0 || t >= loin || s < 0 || s > 1) continue;
       const [x, y] = [f.x + dx * t, f.y + dy * t];
-      if (!portes.some((q) => Math.hypot(q.x - x, q.y - y) < 0.45)) loin = t + 0.17;
+      if (!portes.some((q) => Math.hypot(q.x - x, q.y - y) < 0.45)) loin = t + epais;
     }
     p.lineTo(f.x + dx * loin, f.y + dy * loin);
   }
@@ -87,4 +86,16 @@ export function assombrirSousSol(c: Ctx, o: Vec, source: Source, qualite: number
     c.restore();
   }
   c.restore();
+}
+
+/** La grande salle, la nuit, avec une seule lanterne : les murs et le paravent arrêtent sa lumière. */
+export function nuitSalle(c: Ctx, feu: Vec, ecran: readonly (readonly [Vec, Vec])[], temps: number): void {
+  const coins: readonly Vec[] = [{ x: 0.08, y: 0.18 }, { x: 5.4, y: 0.18 }, { x: 5.4, y: 4.4 }, { x: 0.08, y: 4.4 }];
+  const murs = [...ecran, ...coins.map((p, i) => [p, coins[(i + 1) % 4]!] as const)]; const f: Feu = { ...feu, r: 4.6, clair: 1, vif: 0.35, graine: 2 };
+  const vu = eclaire(feu, 6, { murs, portes: [] }, 0.05);
+  nuit ??= document.createElement('canvas'); nuit.width = c.canvas.width; nuit.height = c.canvas.height;
+  const k = nuit.getContext('2d')!; k.fillStyle = '#0a0714e0'; k.fillRect(0, 0, nuit.width, nuit.height); k.setTransform(c.getTransform()); k.globalCompositeOperation = 'destination-out'; k.save(); k.clip(vu);
+  for (const q of langues(f, temps)) { const g = k.createRadialGradient(q.x, q.y, 0, q.x, q.y, q.r); g.addColorStop(0, alpha('#000000', q.clair)); g.addColorStop(0.6, alpha('#000000', q.clair * 0.8)); g.addColorStop(1, alpha('#000000', 0)); k.fillStyle = g; k.fillRect(q.x - q.r, q.y - q.r, q.r * 2, q.r * 2); } k.restore();
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(nuit, 0, 0); c.restore();
+  c.save(); c.clip(vu); const e = eclat(f, temps); for (const [mode, force] of [['soft-light', 0.7], ['multiply', 0.35]] as const) { c.globalCompositeOperation = mode; const g = c.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r); g.addColorStop(0, alpha('#ffe0a0', force * e)); g.addColorStop(0.5, alpha('#ffa548', force * e * 0.8)); g.addColorStop(1, alpha('#d0601c', 0)); c.fillStyle = g; c.fillRect(f.x - f.r, f.y - f.r, 2 * f.r, 2 * f.r); } c.restore();
 }

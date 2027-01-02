@@ -12,7 +12,7 @@ import { rendreTuile } from './tuiles-construire';
 import { TOTAL, dessinerChantier, dessinerDehors, etapeDe } from './chantier-soussol';
 import { type Temps, colorier, conseil, couleur, degres, mot as motChaleur } from './chaleur-dessin';
 import { type Incident, INCIDENTS, dessinerIncident } from './incidents-dessin';
-import { LANTERNES, type Source, assombrirSousSol, porteeDe } from './sombre-dessin';
+import { LANTERNES, type Source, assombrirSousSol, nuitSalle, porteeDe } from './sombre-dessin';
 import { SOLS, type Sol, VIVRES } from './decrepit-dessin';
 import { AGES, JOURS_REPARER, type Matiere, VIES, peindreAgee, soinDe } from './vieillir-dessin';
 import { CASIERS, dessinerCasier } from './casier-dessin';
@@ -20,7 +20,9 @@ import type { Dedans } from './pendu-dessin';
 import { ORS, RANGEMENTS, TONNEAUX, VIANDE } from './variantes-dessin';
 import { dessinerCoffres, repartir } from './coffres-dessin';
 import { ETATS, MEUBLES_VIEUX, SIGNES, ageMeuble, dessinerUsure } from './meubles-vieux';
-import { NEUFS } from './meubles-neufs';
+import { BANC, NEUFS, PARAVENT, PLIS, RICHESSES, dessinerNeufs } from './meubles-neufs';
+import { creerMeuble } from './rendu/meubles';
+import { envPourHeure } from './rendu/env';
 import { type Batie, GOUT, type Gout, type Image, batir } from './etages-dessin';
 
 /** MAQUETTE. Le vrai jeu, sur un pays d'exemple ; du côté « nouveau », les étages sont peints par-dessus la carte. Rien n'est enregistré. */
@@ -214,7 +216,7 @@ function habiller(): void {
   racine.classList.toggle('echelles', regle === 'echelles' || regle === 'grenier' || regle === 'fuite' || regle === 'vin');
   racine.classList.toggle('sans-etages', regle === 'vieillir' || regle === 'annees' || regle === 'ruine' || regle === 'neufs' || regle === 'coffres' || regle === 'casier' || regle === 'versions' || regle === 'usure' || regle === 'gerer' || regle === 'gout' || regle === 'escaliers' || regle === 'creuser' || regle === 'lucarnes' || regle === 'modeles' || regle === 'cout' || regle === 'ajout');
   touche.hidden = !(nouveau && regle === 'lucarnes');
-  colonne.classList.toggle('la', colonneLa); colonne.inert = !colonneLa; panneau.hidden = !(nouveau && !!regle); titre.hidden = !nouveau || n === null || regle === 'coffres' || regle === 'casier' || regle === 'versions' || regle === 'usure' || regle === 'vieillir' || regle === 'annees' || regle === 'ruine';
+  colonne.classList.toggle('la', colonneLa); colonne.inert = !colonneLa; panneau.hidden = !(nouveau && !!regle); titre.hidden = !nouveau || n === null || regle === 'coffres' || regle === 'casier' || regle === 'versions' || regle === 'usure' || regle === 'neufs' || regle === 'vieillir' || regle === 'annees' || regle === 'ruine';
   if (n !== null) titre.textContent = NOMS[n]! + (regle === 'chaleur' ? ` · ${enDegres ? `${degres(n, temps())}°` : motChaleur(degres(n, temps()))}` : '');
   const bouton = (mot: string, nom: string, actif: boolean, f: () => void, classe = 'niveau'): HTMLButtonElement => { const b = document.createElement('button'); b.type = 'button'; b.className = classe; b.textContent = mot; b.setAttribute('aria-label', nom); b.setAttribute('aria-pressed', String(actif)); b.onclick = f; return b; };
   const etages = [2, 1, 0, -1, -2].filter((x) => maisons.some((m) => m.vues.has(x)));
@@ -286,10 +288,13 @@ function habiller(): void {
     },
     neufs: () => {
       const l = (b: HTMLElement[]): HTMLElement => { const d = document.createElement('div'); d.append(...b); return d; };
-      const voir = (i: number) => () => { gout = { ...gout, modele: i }; rebatir(); habiller(); };
+      const voir = (i: number) => () => { gout = { ...gout, modele: i }; habiller(); };
       const b = NEUFS.map((x, i) => bouton(x.nom, x.nom, gout.modele === i, voir(i), ''));
-      const m = NEUFS[gout.modele];
-      return [dit(m ? `${m.nom}, niveau ${m.niveau}. ${m.dit}` : 'Huit meubles neufs. Touche un nom pour le voir de près.'), l(b.slice(0, 3)), l(b.slice(3, 6)), l([...b.slice(6), bouton('Voir les huit', 'Voir les huit', gout.modele < 0, voir(-1), '')])];
+      const m = NEUFS[gout.modele]; const q = RICHESSES[richesse]!;
+      const mot = !m ? 'Sept meubles neufs. Touche un nom pour le voir de près.' : gout.modele === BANC ? `${m.nom} ${q.nom.toLowerCase()}, niveau ${q.niveau}. ${q.dit}` : gout.modele === PARAVENT && lampe ? 'La lanterne n’éclaire que son côté : derrière le paravent, il fait noir.' : `${m.nom}, niveau ${m.niveau}. ${m.dit}`;
+      return [dit(mot), l(b.slice(0, 3)), l(b.slice(3, 6)), l([...b.slice(6), bouton('Voir les sept', 'Voir les sept', gout.modele < 0, voir(-1), '')]),
+        ...(gout.modele === BANC ? [l(RICHESSES.map((x, i) => bouton(x.nom, `Richesse : ${x.nom}`, richesse === i, () => { richesse = i; habiller(); }, '')))] : []),
+        ...(gout.modele === PARAVENT ? [l(([['', 'Le jour'], ['dessus', 'Lanterne derrière'], ['dessous', 'Devant']] as const).map(([x, mot2]) => bouton(mot2, mot2, lampe === x, () => { lampe = x; cle = ''; habiller(); }, '')))] : [])];
     },
     gerer: () => {
       const l = (nom: string, b: HTMLElement[]): HTMLElement => { const d = document.createElement('div'); if (nom) { const s = document.createElement('span'); s.textContent = nom; d.append(s); } d.append(...b); return d; };
@@ -433,6 +438,9 @@ const FAMILLES: Record<string, { v: typeof VIANDE; i: number; n: number; de: str
   viande: { v: VIANDE, i: 0, n: 9, de: 'quartiers' }, tonneaux: { v: TONNEAUX, i: 0, n: 27, de: 'mesures' }, ors: { v: ORS, i: 0, n: 12000, de: 'pièces' }, rangements: { v: RANGEMENTS, i: 0, n: 15, de: 'places prises' },
 };
 let famille = 'viande';
+/** Le banc-coffre, du plus simple au plus riche ; et la lanterne, d'un côté ou de l'autre du paravent. */
+let richesse = 1;
+let lampe: '' | 'dessus' | 'dessous' = '';
 /** Le meuble que l'on regarde vieillir ; -1 : les huit. */
 let meubleVu = -1;
 /** L'argent qui tombe petit à petit : une image à chaque poignée de pièces. */
@@ -469,11 +477,12 @@ function peindre(): void {
     const la2 = visee()?.id ?? ''; if (la2 !== regardee) { regardee = la2; habiller(); }
   }
   const w = camera.vue;
-  const k = JSON.stringify([casier, meubleVu, age, dedans, famille, FAMILLES[famille]!.i, FAMILLES[famille]!.n, w.cx, w.cy, w.echelle, camera.largeur, camera.hauteur, n, nouveau, gout]);
+  const k = JSON.stringify([richesse, lampe, casier, meubleVu, age, dedans, famille, FAMILLES[famille]!.i, FAMILLES[famille]!.n, w.cx, w.cy, w.echelle, camera.largeur, camera.hauteur, n, nouveau, gout]);
   const joue = nouveau && regle === 'chantier' && (n === -1 || n === 0);
   const bouge = nouveau && regle === 'incidents' && n === INCIDENTS[incident].n;
   const noir = nouveau && regle === 'sombre' && n === -1;
-  if (k === cle && !joue && !bouge && !noir) return;
+  const veille = nouveau && regle === 'neufs' && n === 0 && gout.modele === PARAVENT && !!lampe;
+  if (k === cle && !joue && !bouge && !noir && !veille) return;
   cle = k;
   const r = Math.min(2, devicePixelRatio || 1);
   toile.width = camera.largeur * r; toile.height = camera.hauteur * r;
@@ -511,10 +520,17 @@ function peindre(): void {
     const i = n === null ? null : m.vues.get(n);
     if (i) { poser(i); if (regle === 'chaleur' && couleurs && m.type === 'maison_artisan' && n !== null) { const h = app.session.partie.etat.maisons.find((q) => q.id === m.id)!; const o = camera.versEcran(h); c.save(); c.translate(o.x, o.y); c.scale(w.echelle, w.echelle); colorier(c, n, temps(), w.echelle, enDegres); c.restore(); } } else if (n === null || n > 0) poser(n !== null && m.type === 'maison_artisan' ? m.toit : m.ferme);
   }
-  if (((regle === 'coffres' || regle === 'usure') && n === 0) || ((regle === 'casier' || regle === 'versions') && n === -1)) {
+  if (((regle === 'coffres' || regle === 'usure' || regle === 'neufs') && n === 0) || ((regle === 'casier' || regle === 'versions') && n === -1)) {
     const o = camera.versEcran(app.session.partie.etat.maisons.find((q) => q.id === maisons.find((m) => m.type === 'maison_artisan')!.id)!);
     c.save(); c.translate(o.x, o.y); c.scale(w.echelle, w.echelle);
     if (regle === 'coffres') dessinerCoffres(c, 0, 0, gout.or, gout.ouvert, gout.parTerre);
+    else if (regle === 'neufs') {
+      dessinerNeufs(c, gout.modele, richesse);
+      if (gout.modele === PARAVENT && lampe) {
+        const feu = { x: 2.75, y: lampe === 'dessus' ? 1.05 : 3.55 }; for (const q of creerMeuble('lanterne', feu.x, feu.y, 0, { graine: 3 })) q.dessiner(c, { ...envPourHeure(13), pxParM: 110 });
+        const plis = PLIS.map((p) => ({ x: 2.75 + p.x * 1.45, y: 2.3 + p.y * 1.45 })); nuitSalle(c, feu, plis.slice(1).map((p, i) => [plis[i]!, p] as const), performance.now() / 1000);
+      }
+    }
     else if (regle === 'usure') dessinerUsure(c, 0, 0, meubleVu, ageMeuble(age));
     else if (regle === 'versions') { const q = FAMILLES[famille]!; q.v[q.i]!.dessiner(c, q.n, dedans); }
     else dessinerCasier(c, casier === 4 ? 1.94 : 2.05, casier === 3 ? 0.62 : casier === 4 ? 0.2 : 0.14, casier, gout.bouteilles, 1.32);

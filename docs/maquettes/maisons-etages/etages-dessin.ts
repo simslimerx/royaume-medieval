@@ -15,7 +15,6 @@ import { creerMeuble } from './rendu/meubles';
 import { PALETTE, assombrir, eclaircir } from './rendu/palette';
 import { creerPersonnage } from './rendu/personnages';
 import { rendreScene } from './rendu/pipeline';
-import { dessinerNeuf } from './meubles-neufs';
 import { type Forme, dessinerEchelle, dessinerEscalier, dessinerModeleEchelle } from './escaliers-dessin';
 import { ardoises, chaume, paille, planches, tuiles } from './rendu/textures';
 import { biseau, bomber, eclairerPan, ombreContact, ombreInterne, ombreVolume } from './rendu/volume';
@@ -248,7 +247,7 @@ export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
 
   const monter = (c: Ctx, n: number): void => {
     if (artisan && g.essai === 'coffres') return;
-    if (artisan && g.essai === 'neufs') { if (n === 0) { if (g.modele < 0) for (let i = 0; i < 8; i++) dessinerNeuf(c, i, o.x + 0.85 + (i % 4) * 1.25, o.y + (i < 4 ? 1.25 : 3.35), [0.72, 0.68, 0.62, 0.56, 0.72, 0.5, 0.8, 0.66][i]!); else dessinerNeuf(c, g.modele, o.x + 2.75, o.y + 2.3, 1.45); } return; }
+    if (artisan && g.essai === 'neufs') return;
     if (artisan && g.essai) { if (n === 0 && g.essai === 'echelles') { for (const i of g.modele < 0 ? [0, 1, 2, 3, 4] : [g.modele]) dessinerModeleEchelle(c, o.x + (g.modele < 0 ? 0.72 + i * 1.02 : 2.75), o.y + 2.35, i, g.echelle, g.modele < 0 ? 0.92 : 1.7); } else if (n === 0) dessinerEscalier(c, o.x + 2.75, o.y + 2.35, { forme: g.forme, double: g.double, niveau: g.niveau }); return; }
     const [dessus, dessous] = [[...niveaux.keys()].some((x) => x > n), [...niveaux.keys()].some((x) => x < n)];
     const e = artisan ? ECHELLE : tour ? { x: 3.9, y: 2.1 } : { x: 4.15, y: 2.2 };

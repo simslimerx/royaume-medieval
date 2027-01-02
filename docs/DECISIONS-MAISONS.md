@@ -278,6 +278,9 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - Comment poser l’or par terre ? Les cinq : je choisis en le posant.
 - Entretien sans matériaux : la visite de l'année ne demande que le temps de ses gens (remplace le douzième du prix proposé). S'il manque des gens, la maison attend un an avant de recommencer à vieillir.
 - Encore à revoir : Huit meubles neufs ; Les coffres qui se remplissent ; Cinq façons de poser l’or ; Cinq autres rangements ; La fiche d’une maison.
+- « me refaire le meuble lits superposé, les barriere vue de face » : refait vu du dessus. « enlever lit clos » : abandonné, il reste sept meubles neufs. Poulie refaite aussi (sac sous la roue).
+- « me refaire un meilleur visuel et plus de detail pour le poele de faience » : refait. « refaire visuel de banc coffre avec plusieurs niveau de richesse » : quatre richesses (simple, bon, beau, superbe ; niveaux 2, 4, 6, 8 proposés). « me refaire le paravent et s'assurer que cela coupe la lumiere aussi » : refait ; il arrête la lumière comme un mur.
+- « plus de detail dans la pouli » : refaite avec treuil, manivelle, corde tressée, roue à gorge, ferrures et sac de jute.
 
 ## Pas décidé
 

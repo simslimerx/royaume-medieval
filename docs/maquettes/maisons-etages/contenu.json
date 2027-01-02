@@ -213,10 +213,10 @@
    "ecrans": [
     {
      "id": "neufs",
-     "nom": "Huit meubles neufs",
-     "dit": "Touche un nom pour voir le meuble de près et lire à quoi il sert.",
-     "avant": "Un chapitre pour de nouveaux meubles.",
-     "fait": "Huit meubles pour le grenier, l’étage et le sous-sol. Aucun n’existe déjà dans le jeu."
+     "nom": "Sept meubles neufs",
+     "dit": "Touche le banc-coffre et change sa richesse. Touche le paravent et allume la lanterne.",
+     "avant": "« Plus de détail » pour le poêle, le banc-coffre, le paravent et la poulie.",
+     "fait": "Le poêle a ses carreaux peints un à un. Le banc-coffre a quatre richesses. Derrière le paravent, il fait noir. La poulie a son treuil, sa manivelle, sa corde tressée et ses ferrures."
     },
     {
      "id": "coffres",
@@ -977,7 +977,7 @@
    "cle": "neufs",
    "texte": "Quels meubles neufs garder ?",
    "reponses": [
-    "Les huit",
+    "Les sept",
     "Seulement les lits et la malle",
     "J’écris lesquels dans la case du haut"
    ],
