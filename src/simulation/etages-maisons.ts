@@ -79,7 +79,7 @@ export function recetteHaute(cle: string): Recette | null {
   return m && recetteLiaison({ forme: m[1] as Liaison['forme'], richesse: Number(m[2]), ...(m[3] && { double: true as const }) });
 }
 /** À quel niveau se paie chaque volée : celui des deux qui est le plus loin du bas. */
-const voleesDe = (bas: PlanMaison, n: number): Liaison[] => (bas.liaisons ?? []).filter((x) => { const l = niveauxDeLiaison(bas, x); return l.some((a, i) => i > 0 && (a > 0 ? a : l[i - 1]!) === n); });
+const voleesDe = (bas: PlanMaison, n: number): Liaison[] => (bas.liaisons ?? []).filter((x) => { const l = niveauxDeLiaison(bas, x); if (x.bati !== undefined) return l.length > 0 && n === x.bati; return l.some((a, i) => i > 0 && (a > 0 ? a : l[i - 1]!) === n); });
 /** Les postes qu'un niveau a en plus de ses murs, de ses sols et de son toit : ce qui y monte, et les lucarnes posées par le joueur sur le plus haut. */
 export function postesHauts(h: PlanMaison): PosteHaut[] {
   const o = origines.get(h);
@@ -151,8 +151,9 @@ export const peutCommencer = (etat: EtatJeu, h: PlanMaison, porteurFini: (porteu
   return !!porteur && porteurFini(porteur);
 };
 /** Cette échelle, cet escalier est-il bâti jusqu'à ce niveau ? Ceux d'un même modèle se bâtissent dans l'ordre où on les a posés. */
-export function voleeFaite(etat: EtatJeu, maison: PlanMaison, x: Liaison, n: number): boolean {
-  if (estCommence(maison, n)) return false;
+export function voleeFaite(etat: EtatJeu, maison: PlanMaison, x: Liaison, au: number): boolean {
+  if (estCommence(maison, au)) return false;
+  const n = x.bati ?? au;
   if (!etat.simulation?.batis) return true;
   const memes = voleesDe(maison, n).filter((y) => modeleDe(y) === modeleDe(x));
   return (batiMaisonDe(etat, nomDuNiveauBati(maison.id, n))?.postes[`${CLE_LIAISON}${modeleDe(x)}`] ?? 0) > memes.indexOf(x) + 0.5;

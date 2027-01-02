@@ -147,6 +147,8 @@ export interface Liaison {
   readonly double?: true;
   /** Contre le mur du dehors, jusqu'à un balcon ou une porte de l'étage ; ou la trappe du dehors d'un sous-sol. */
   readonly dehors?: true;
+  /** Bâti quand il menait plus haut, avant qu'un étage ne se glisse dessous : c'est à ce niveau-là qu'il est payé. */
+  readonly bati?: number;
 }
 /** Une lucarne posée par le joueur, dans le repère de la maison. S'il n'en met aucune, le jeu en dessine. */
 export interface Lucarne {

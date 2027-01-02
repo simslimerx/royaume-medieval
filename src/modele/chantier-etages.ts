@@ -210,6 +210,12 @@ export function niveauxDeLiaison(plan: PlanMaison, x: Liaison): readonly number[
   while (b < l.length - 1 && tient(l[b + 1]!)) b++;
   return b > a ? l.slice(a, b + 1) : [];
 }
+/** Un étage glissé sous le niveau où il menait : l'escalier déjà bâti arrive à la même hauteur, et reste compté là où on l'a payé. */
+function payeLa(plan: PlanMaison, x: Liaison): Liaison {
+  if (x.bati === undefined || (x.bati !== x.vers && etageDe(plan, x.bati))) return x;
+  const { bati: _b, ...nu } = x;
+  return nu;
+}
 /** Après un niveau ajouté ou ôté : les échelles s'allongent ou se raccourcissent, ce qui ne mène plus nulle part s'en va. */
 export function accorderLiaisons<T extends PlanMaison>(plan: T): T {
   const avant = plan.liaisons ?? [];
@@ -219,7 +225,7 @@ export function accorderLiaisons<T extends PlanMaison>(plan: T): T {
   const liaisons = avant.flatMap((x): Liaison[] => {
     // Un escalier monte d'un seul cran : si un niveau vient s'intercaler, ou s'en va, il mène au suivant.
     const monte = x.forme === 'echelle' && !x.dehors ? undefined : niveauxDe(plan).find((n) => n > x.de && (n === x.vers || !estCommence(plan, n)));
-    const y = monte === undefined || monte === x.vers ? x : { ...x, vers: monte };
+    const y = monte === undefined || monte === x.vers ? payeLa(plan, x) : payeLa(plan, { ...x, vers: monte, ...(monte < x.vers && { bati: x.bati ?? x.vers }) });
     const l = niveauxDeLiaison(plan, y);
     if (!l.length) return [];
     const [de, vers] = [l[0]!, l.at(-1)!];

@@ -7,7 +7,8 @@ import * as C from '../../src/modele/chantier-etages';
 import * as S from '../../src/simulation';
 import type { Personne } from '../../src/simulation/contrat';
 import { ID_JOUEUR } from '../../src/simulation/donnees/depart';
-import { litsBatis } from '../../src/simulation/bati';
+import { batiMaisonDe, litsBatis } from '../../src/simulation/bati';
+import { nomDuNiveauBati, voleeFaite } from '../../src/simulation/etages-maisons';
 import { nouvellePersonne } from '../../src/simulation/gens';
 import { solDuNiveau } from '../../src/simulation/niveaux-grille';
 import { volees } from '../../src/simulation/niveaux-marche';
@@ -197,6 +198,25 @@ describe('un étage glissé sous un grenier habité', () => {
     expect(litsBatis({ etat: e }).some((m) => m.id === lit)).toBe(true);
     // L'échelle, elle, traverse : on remonte.
     expect(S.sansMontee(e, la(e, L))).toBe(false);
+  });
+  it('l’escalier qui montait au grenier mène à l’étage tel quel : ni matériaux, ni travail, ni démolition ; et l’inverse', { timeout: 120_000 }, () => {
+    const L = combles('droit');
+    const cle = 'sols/liaison/';
+    const marches = (e: EtatJeu): number[] => [1, M.GRENIER].map((n) => Object.entries(batiMaisonDe(e, nomDuNiveauBati(L.id, n))?.postes ?? {}).filter(([k]) => k.startsWith(cle)).reduce((t, [, q]) => t + (q as number), 0));
+    const vers = (e: EtatJeu): number[] => la(e, L).liaisons!.map((x) => x.vers);
+    expect([marches(L.e), vers(L.e)]).toEqual([[0, 1], [M.GRENIER]]);
+    const ouvert = ouvrir(L, L.e, 'droit');
+    const sien = la(ouvert, L).liaisons!.find((x) => x.id === la(L.e, L).liaisons![0]!.id)!;
+    expect([sien.vers, voleeFaite(ouvert, la(ouvert, L), sien, 1)]).toEqual([1, true]);
+    const r = M.deserialiser(M.serialiser(ouvert));
+    expect(r.ok && [r.etat.maisons, r.reparations]).toEqual([ouvert.maisons, []]);
+    // Seul l'escalier neuf se paie.
+    const e = fini({ ...L, e: ouvert }).e;
+    expect([marches(e), voleeFaite(e, la(e, L), la(e, L).liaisons!.find((x) => x.id === sien.id)!, 1)]).toEqual([[1, 1], true]);
+    // L'étage ôté, il remonte au grenier, sans rien refaire.
+    const ote = ok(C.retirerNiveau(e, L.id, 1)).etat as EtatJeu;
+    const rendu = la(ote, L).liaisons!.find((x) => x.id === sien.id)!;
+    expect([rendu, voleeFaite(ote, la(ote, L), rendu, M.GRENIER)]).toEqual([la(L.e, L).liaisons![0], true]);
   });
   it('annulé, le grenier redescend où il était, et l’on y remonte ; un escalier, lui, s’arrête à l’étage, et le jeu le dit', () => {
     const L = combles('droit');

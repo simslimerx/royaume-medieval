@@ -6,7 +6,7 @@ import { BALCON_OCCUPE } from '../../src/modele/balcon-suivi';
 import * as C from '../../src/modele/chantier-etages';
 import { balconDe, longueurBalustrade } from '../../src/modele/balustrade';
 import type { ResultatDetaille } from '../../src/modele/resultat';
-import { avecPieces, geler, ok, p } from './outils';
+import { avecPieces, geler, ok, p, tracerPiece } from './outils';
 
 const fait = (r: ResultatDetaille): EtatJeu => geler(ok(r).etat);
 const non = (r: ResultatDetaille): string => { if (r.ok) throw new Error('Aurait dû être refusé'); return r.raison; };
@@ -90,6 +90,20 @@ describe('le sol d’un balcon plante ses poteaux', () => {
     let e = geler(avecPieces([3, 3, 11, 9]));
     e = fait(C.poserLiaison(e, 0, { forme: 'echelle', richesse: 3, point: p(5, 6), mene: 'etage' }));
     expect(non(peindre(e, 5, 9, 9, 11))).toBe(C.RAISONS_ETAGE.ferme);
+  });
+  it('un étage commencé : ce qui dépasse tombe, quelle que soit la longueur, même à côté d’une maison dont l’étage est fini', () => {
+    let e = maison();
+    e = geler(ok(tracerPiece(e, p(14, 3), p(19, 9))).etat);
+    const b = e.maisons.find((h) => h.id !== plan(maison()).id)!;
+    e = fait(C.poserLiaison(e, 0, { forme: 'echelle', richesse: 1, point: p(16, 6), mene: 'etage' }));
+    const la = (x: EtatJeu): M.PlanMaison => x.maisons.find((h) => h.id === b.id)!;
+    const autre = e.maisons.find((h) => h.id !== b.id)!;
+    for (const bout of [13.5, 12.5, 11]) {
+      const x = fait(peindre(e, bout, 4, 18, 8));
+      expect([C.balconsDe(la(x), 1).length, la(x).murs, x.maisons.find((h) => h.id === autre.id)]).toEqual([0, la(e).murs, autre]);
+      expect(M.etageDe(la(x), 1)!.dalles).toEqual(M.etageDe(la(fait(peindre(e, 14, 4, 18, 8))), 1)!.dalles);
+    }
+    expect(non(peindre(e, 15, 9.5, 18, 12))).toBe(C.RAISONS_ETAGE.ferme);
   });
   it('un arbre à la place des poteaux : on le dit, et rien n’est posé', () => {
     const e = fait(M.poserExterieur(maison(), { type: 'pommier', point: p(7, 10) }));

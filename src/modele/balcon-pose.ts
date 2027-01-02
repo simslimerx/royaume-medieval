@@ -111,7 +111,10 @@ function avecPoteaux(etat: EtatJeu, n: Niveau, vue: EtatJeu): { etat: EtatJeu; v
   if (!neuves.length && !gommees.length) return null;
   const chez = (h: PlanMaison, k: number): boolean => { const q = versLocal(h, point(k)); return porteUnPlancher(h, n, q) || !!lieuEn(planDuNiveau(h, n)!, q); };
   const vides = neuves.filter(([k]) => !hauts.some((h) => chez(h, k)));
-  const libres = vides.filter(([k]) => !hauts.some((h) => surLeBas(h, n, versLocal(h, point(k)))));
+  // Tant qu'un étage est commencé, rien ne se peint hors de ses murs : ni pour lui, ni, au passage, pour la maison d'à côté.
+  const ouverts = hauts.filter((h) => estCommence(h, n));
+  const dansUnOuvert = ouverts.some((h) => neuves.some(([k]) => porteUnPlancher(h, n, versLocal(h, point(k)))));
+  const libres = dansUnOuvert ? [] : vides.filter(([k]) => !hauts.some((h) => surLeBas(h, n, versLocal(h, point(k)))) && (!ouverts.length || pourraitPorter(etat, n, point(k))));
   if (!vides.length && !gommees.length) return null;
   const zone = vides.length ? [point(vides[0]![0])] : undefined;
   let projet: (Projet & { bouge: number }) | null = null;
@@ -154,7 +157,7 @@ function avecPoteaux(etat: EtatJeu, n: Niveau, vue: EtatJeu): { etat: EtatJeu; v
     projet = { maison: h, a, sols: new Map([...sols].filter(([k]) => voisins.some((b) => b.has(k)))), fondues: touchees, bouge };
   }
   // Ce qui dépasse d'un trait qui tient s'en va sans rien dire.
-  if (!projet) return !vides.length || vides.length < neuves.length ? null : { raison: !libres.length ? RAISONS_BALCON.toit : commence ? RAISONS_ETAGE.ferme : petit && libres.length < 4 ? RAISONS_BALCON.petit : RAISONS_ETAGE.poteaux, ...(zone && { zone }) };
+  if (!projet) return !vides.length || vides.length < neuves.length ? null : { raison: commence ? RAISONS_ETAGE.ferme : !libres.length ? RAISONS_BALCON.toit : petit && libres.length < 4 ? RAISONS_BALCON.petit : RAISONS_ETAGE.poteaux, ...(zone && { zone }) };
   const { maison: h, a, sols, fondues } = projet;
   const haut = planDuNiveau(h, n)!;
   // Il ne pend pas au-dessus du vide : au deuxième, ses poteaux tiennent sur un plancher du premier.
