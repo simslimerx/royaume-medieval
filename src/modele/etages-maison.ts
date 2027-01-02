@@ -138,7 +138,7 @@ export function vueDuNiveau(etat: EtatJeu, n: number, maisonId?: string): EtatJe
 }
 
 /** Un plan ramené dans le repère d'un autre ; lui-même s'il y est déjà. */
-function transporter(de: PlanMurs, vers: Pick<PlanMaison, 'x' | 'y' | 'angle'>): PlanMurs {
+export function transporter(de: PlanMurs, vers: Pick<PlanMaison, 'x' | 'y' | 'angle'>): PlanMurs {
   if (de.x === vers.x && de.y === vers.y && de.angle === vers.angle) return de;
   const f = <T extends Vec>(c: T): T => ({ ...c, ...versLocal(vers, versMonde(de, c)) });
   return { ...de, ...(de.dalles && { dalles: ecrireCarreaux(transposer(lireCarreaux(de.dalles), de, vers)) }), x: vers.x, y: vers.y, angle: vers.angle, coins: de.coins.map(f), pieces: de.pieces.map((p) => ({ ...p, contour: p.contour.map(f) })), ...(de.souvenirs && { souvenirs: de.souvenirs.map((s) => ({ ...s, contour: s.contour.map(f) })) }) };

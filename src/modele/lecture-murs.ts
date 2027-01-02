@@ -38,6 +38,8 @@ export interface OptionsLecture {
   reparer(phrase: string): void;
   /** Coin acceptable (dans le terrain). */
   bonCoin?(c: Vec): boolean;
+  /** Ce plan est celui d'un seul étage : son sol peint hors des pièces est un balcon, il se garde. */
+  balcons?: true;
 }
 const ABIMES = 'Des murs abîmés ont été réparés.';
 
@@ -129,7 +131,9 @@ function lireHauts(plan: PlanMurs, b: Brut, o: OptionsLecture): PlanMurs {
 
 /** Relit les murs de `b` dans `base`, avec ses étages. Null s'il n'en reste aucun. Ne lève jamais d'erreur. */
 export function lireMurs(base: Omit<PlanMaison, 'pieces' | 'ouvertures'>, b: Brut, o: OptionsLecture): PlanMurs | null {
-  const bas = lireUnNiveau(base, b, o);
+  const hors: Carreaux | undefined = o.balcons && new Map();
+  const bas = lireUnNiveau(base, b, o, hors);
+  if (bas && hors?.size) return lireHauts({ ...bas, dalles: ecrireCarreaux(new Map([...lireCarreaux(bas.dalles), ...hors])) }, b, o);
   return bas && lireHauts(bas, b, o);
 }
 function lireUnNiveau(base: Omit<PlanMaison, 'pieces' | 'ouvertures'>, b: Brut, { identifier, neuf, reparer, bonCoin }: OptionsLecture, hors?: Carreaux): PlanMurs | null {
