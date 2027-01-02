@@ -1,0 +1,63 @@
+{
+ "titre": "Essai de la lumière",
+ "cle": "essai-lumiere-1",
+ "recherche": "Page d'essai d'un jeu de village médiéval, la nuit : deux téléphones côte à côte, le jeu d'aujourd'hui et le même avec une lumière arrêtée par les murs, des flammes qui dansent et des sous-sols noirs. On regarde, puis on accepte ou on demande un changement.",
+ "chapitres": [
+  {
+   "nom": "La nuit",
+   "ecrans": [
+    {
+     "id": "dehors",
+     "nom": "Le lampadaire contre le mur",
+     "dit": "Le lampadaire est à droite de la maison, le toit est fermé. Dans le nouveau, sa lumière s’arrête au mur au lieu de passer sur le toit."
+    },
+    {
+     "id": "dedans",
+     "nom": "La même maison, toit ouvert",
+     "dit": "À gauche, la lumière du lampadaire entre à travers le mur. À droite, plus rien ne traverse. Regarde aussi les flammes qui dansent."
+    },
+    {
+     "id": "portes",
+     "nom": "Les portes ouvertes",
+     "dit": "La lanterne éclaire la pièce d’à côté et le devant de la maison, seulement par les portes ouvertes."
+    }
+   ]
+  },
+  {
+   "nom": "Le sous-sol",
+   "ecrans": [
+    {
+     "id": "rien",
+     "nom": "Descendre sans lumière",
+     "dit": "On voit à peine ses pieds, et on avance deux fois plus lentement. Aujourd’hui, il n’y a pas de sous-sol : à gauche, c’est le rez-de-chaussée."
+    },
+    {
+     "id": "torche",
+     "nom": "Avec une torche",
+     "dit": "Elle éclaire 2,4 mètres autour de toi, et elle bouge beaucoup."
+    },
+    {
+     "id": "simple",
+     "nom": "Avec une lanterne simple",
+     "dit": "2,8 mètres, une lumière plus calme."
+    },
+    {
+     "id": "superbe",
+     "nom": "Avec une lanterne superbe",
+     "dit": "5 mètres : on voit presque toute la pièce."
+    },
+    {
+     "id": "posees",
+     "nom": "Deux lanternes posées",
+     "dit": "Une par pièce : elles éclairent sans que personne ne les tienne."
+    },
+    {
+     "id": "fond",
+     "nom": "Le deuxième sous-sol",
+     "dit": "Noir noir : avec la même torche, plus rien autour."
+    }
+   ]
+  }
+ ],
+ "questions": []
+}
