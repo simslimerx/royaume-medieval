@@ -360,6 +360,7 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - Un grenier : « On doit s'assurer que la zone on peindre est la zone qui es defini par l'étage » : on ne peint que dans la zone du niveau ; ce qui dépasse ne se peint pas et ne se paie pas.
 - Un étage glissé sous un grenier déjà là : « Le grenier monte avec le toit, mais on n’y a plus accès pendant les travaux ». REMPLACE le refus.
 - « Lorsque il fait nuit dehors, la personne peut utiliser sa lampe pour s'éclairer » : la lampe équipée s’allume « Toute seule » la nuit dehors, et s’éteint en rentrant ou au jour ; ses gens, « Oui, eux aussi ». Un réglage « Au sous-sol seulement » pour épargner les bougies.
+- L’essai des étages est FINI : J’accepte : Un balcon de n’importe quelle forme ; À toi de peindre ; Tirer les poteaux ; La zone à peindre. On change : rien. Encore à revoir : rien.
 
 Dans ce cahier, quand deux lignes se contredisent, la plus récente (la plus basse) l’emporte.
 

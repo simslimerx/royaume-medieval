@@ -1,0 +1,124 @@
+{
+ "titre": "Essai des meubles neufs",
+ "cle": "essai-meubles-1",
+ "recherche": "Page d'essai d'un jeu de village médiéval : deux téléphones côte à côte, le jeu d'aujourd'hui et le même avec sept meubles neufs en quatre richesses, quatre présentoirs et de belles lanternes. On regarde, puis on accepte ou on demande un changement.",
+ "chapitres": [
+  {
+   "nom": "Les sept meubles",
+   "ecrans": [
+    {
+     "id": "lits",
+     "nom": "Les lits superposés",
+     "dit": "En haut : simple et bon. En bas : beau et superbe. Deux personnes dorment dans la place d’un lit."
+    },
+    {
+     "id": "malle",
+     "nom": "La malle basse",
+     "dit": "En haut : simple et bon. En bas : beau et superbe. Assez basse pour aller sous la pente du toit."
+    },
+    {
+     "id": "banc",
+     "nom": "Le banc-coffre",
+     "dit": "En haut : simple et bon. En bas : beau et superbe. On s’y assoit et on y range."
+    },
+    {
+     "id": "poele",
+     "nom": "Le poêle de faïence",
+     "dit": "En haut : simple et bon. En bas : beau et superbe. Il chauffe avec moitié moins de bois. On n’y cuisine pas."
+    },
+    {
+     "id": "paravent",
+     "nom": "Le paravent",
+     "dit": "En haut : simple et bon. En bas : beau et superbe. Il arrête la lumière."
+    },
+    {
+     "id": "panier",
+     "nom": "Le panier du chat",
+     "dit": "En haut : simple et bon. En bas : beau et superbe. Le chat éloignera les souris du grain."
+    },
+    {
+     "id": "poulie",
+     "nom": "La poulie simple",
+     "dit": "Contre le mur de la maison. Elle montera les grosses charges au grenier."
+    },
+    {
+     "id": "poulies",
+     "nom": "La poulie superbe",
+     "dit": "La même, dans la plus haute richesse."
+    }
+   ]
+  },
+  {
+   "nom": "Les présentoirs",
+   "ecrans": [
+    {
+     "id": "presentoirs1",
+     "nom": "Le comptoir à outils et le râtelier double",
+     "dit": "À gauche vides, à droite pleins : 12 outils sur le comptoir, 16 sur le râtelier."
+    },
+    {
+     "id": "presentoirs2",
+     "nom": "L’armurier et la table",
+     "dit": "Habits et bijoux sur l’armurier, en attendant les armures. Bijoux, nourriture et tissus sur la table."
+    }
+   ]
+  },
+  {
+   "nom": "Chez toi",
+   "ecrans": [
+    {
+     "id": "maison",
+     "nom": "Une maison simple, le jour",
+     "dit": "Tous les meubles neufs, dans leur version simple."
+    },
+    {
+     "id": "maisons",
+     "nom": "La même, superbe",
+     "dit": "Les mêmes meubles, dans la plus haute richesse."
+    },
+    {
+     "id": "nuitpoele",
+     "nom": "Le poêle, la nuit",
+     "dit": "Sa lumière sort en éventail de chaque côté et s’arrête aux murs."
+    },
+    {
+     "id": "nuitlits",
+     "nom": "La chambre, la nuit",
+     "dit": "Deux personnes dorment dans les lits superposés, et le paravent fait de l’ombre."
+    },
+    {
+     "id": "lanternes",
+     "nom": "Les quatre lanternes",
+     "dit": "En haut : simple et bon. En bas : beau et superbe. Plus elle est belle, plus elle éclaire loin et longtemps."
+    },
+    {
+     "id": "ranger",
+     "nom": "Ranger un meuble",
+     "dit": "Dans Construire, tu touches un meuble, puis « Ranger » : il va dans ta réserve, et tu le reposes ailleurs."
+    }
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "chapitre": 2,
+   "cle": "niveauxpresentoirs",
+   "texte": "À quel niveau offrir les présentoirs ?",
+   "reponses": [
+    "Table 8, comptoir 9, râtelier double 12, armurier 13",
+    "Plus tôt",
+    "Plus tard"
+   ]
+  },
+  {
+   "chapitre": 3,
+   "cle": "niveauxlanternes",
+   "texte": "À quel niveau offrir les belles lanternes ? La simple est au niveau 8.",
+   "reponses": [
+    "Bonne 11, belle 15, superbe 19",
+    "Plus tôt",
+    "Plus tard"
+   ]
+  }
+ ]
+}
