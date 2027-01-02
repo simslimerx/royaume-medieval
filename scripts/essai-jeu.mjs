@@ -11587,7 +11587,9 @@ async function etagesMaison(vue) {
     await photo(o, 'sol-commence');
     await batir(o);
     // Sur le plus petit téléphone, la colonne des niveaux couvrirait un coin de la maison.
-    if (width < 350 || height < 350) await o.autour({ x: d.chez.x + 0.9, y: d.chez.y + 1.4 }, 5.2);
+    if (width < 350) await o.autour({ x: d.chez.x + 0.9, y: d.chez.y + 1.4 }, 5.2);
+    // Couché, c’est la ligne du prix qui couvrirait ceux du bas ; reculer, lui, refermerait l’étage.
+    else if (height < 350) await o.autour({ x: d.chez.x, y: d.chez.y + 1.5 }, 4.5);
     await menu('Mur');
     for (const [x, y] of [[0.1, 0.1], [7, 0], [7.1, 6]]) await o.t.poser(await o.m(C.x + x, C.y + y));
     verifier(/Ferme les murs, et le toit se refera/.test(await ligne(o)), `ce qui manque (${await ligne(o)})`);
@@ -11676,7 +11678,7 @@ async function etagesMaison(vue) {
     verifier(await cases() === avantTirer, 'un seul Annuler reprend les poteaux et le plancher');
     // La forme est libre : un bout de plus, autour du coin.
     await o.lire(() => { const { session: s } = window.jeu; s.prendreSol('bois'); s.brosse.largeur = 2; });
-    await o.autour({ x: d.balcon.x + 1, y: d.balcon.y + 1.5 }, 6);
+    await o.autour({ x: d.balcon.x + 1, y: d.balcon.y + (height < 350 ? 3 : 1.5) }, height < 350 ? 4.5 : 6);
     await o.t.glisser([await o.m(d.balcon.x + 3, d.balcon.y + 4.6), await o.m(d.balcon.x + 4.6, d.balcon.y + 4.6), await o.m(d.balcon.x + 4.6, d.balcon.y)]);
     await o.attendre(300);
     await photo(o, 'balcon-libre');
