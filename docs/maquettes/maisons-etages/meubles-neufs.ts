@@ -13,13 +13,13 @@ const env = { ...envPourHeure(13), pxParM: 56 };
 export const RICHESSES = ['Simple', 'Bon', 'Beau', 'Superbe'] as const;
 /** Chaque meuble en quatre richesses : son niveau, et ce qui le distingue. */
 export const NEUFS: readonly { nom: string; dit: string; rangs: readonly (readonly [niveau: number, dit: string])[] }[] = [
-  { nom: 'Lits superposés', dit: 'Deux personnes dorment dans la place d’un seul lit.', rangs: [[2, 'Planches brutes, paille et couvertures de bure.'], [4, 'Bois ciré, vrais draps et couvertures de laine.'], [6, 'Poteaux tournés, courtepointes à carreaux et laiton.'], [8, 'Bois précieux, velours galonné d’or et fleurons dorés.']] },
-  { nom: 'Malle basse', dit: 'Un rangement assez bas pour aller sous la pente du toit.', rangs: [[2, 'Planches brutes, poignées de corde.'], [4, 'Bois ciré et trois bandes de fer.'], [6, 'Gainée de cuir, cloutée de laiton.'], [8, 'Marqueterie, coins d’or et serrure ornée d’un rubis.']] },
-  { nom: 'Banc-coffre', dit: 'On s’assoit dessus, on range dedans.', rangs: [[2, 'Des planches brutes et une corde pour lever le siège.'], [4, 'Bois ciré, accoudoirs et coussins de laine.'], [6, 'Dossier sculpté, velours capitonné et laiton.'], [8, 'Marqueterie, velours galonné d’or et glands.']] },
-  { nom: 'Poêle', dit: 'Il chauffe un étage entier avec peu de bois.', rangs: [[3, 'En brique et en terre, sur une dalle de pierre.'], [5, 'Carreaux vernis verts, tout unis.'], [7, 'Faïence bleue et blanche, peinte à la main.'], [9, 'Faïence de couleurs, moulure dorée et dalle de marbre.']] },
-  { nom: 'Paravent', dit: 'Il sépare une chambre en deux et arrête la lumière.', rangs: [[2, 'Un cadre de bois brut et de la toile de jute.'], [4, 'Bois ciré et toile de lin.'], [6, 'Toile verte brodée et charnières de laiton.'], [8, 'Laque noire, soie rouge et or.']] },
-  { nom: 'Panier du chat', dit: 'Le chat y dort, et les souris restent loin du grain.', rangs: [[1, 'Une caissette et un peu de paille.'], [3, 'Un panier d’osier garni de paille.'], [5, 'Osier fin et coussin de laine.'], [7, 'Bois doré, velours et glands : un vrai trône.']] },
-  { nom: 'Poulie', dit: 'Dehors, elle monte les grosses charges au grenier.', rangs: [[2, 'Deux bras, une roue et une corde tirée à la main.'], [4, 'Un treuil et sa manivelle : c’est moins dur.'], [6, 'Chêne, ferrures et corde de réserve.'], [8, 'Chêne sombre, ferrures de laiton : la plus solide.']] },
+  { nom: 'Lits superposés', dit: 'Deux personnes dorment dans la place d’un seul lit.', rangs: [[4, 'Planches brutes, paille et couvertures de bure.'], [7, 'Bois ciré, vrais draps et couvertures de laine.'], [11, 'Poteaux tournés, courtepointes à carreaux et laiton.'], [15, 'Bois précieux, velours galonné d’or et fleurons dorés.']] },
+  { nom: 'Malle basse', dit: 'Un rangement assez bas pour aller sous la pente du toit.', rangs: [[5, 'Planches brutes, poignées de corde.'], [8, 'Bois ciré et trois bandes de fer.'], [12, 'Gainée de cuir, cloutée de laiton.'], [16, 'Marqueterie, coins d’or et serrure ornée d’un rubis.']] },
+  { nom: 'Banc-coffre', dit: 'On s’assoit dessus, on range dedans.', rangs: [[6, 'Des planches brutes et une corde pour lever le siège.'], [9, 'Bois ciré, accoudoirs et coussins de laine.'], [13, 'Dossier sculpté, velours capitonné et laiton.'], [17, 'Marqueterie, velours galonné d’or et glands.']] },
+  { nom: 'Poêle', dit: 'Il chauffe un étage entier avec peu de bois.', rangs: [[9, 'En brique et en terre, sur une dalle de pierre.'], [12, 'Carreaux vernis verts, tout unis.'], [16, 'Faïence bleue et blanche, peinte à la main.'], [20, 'Faïence de couleurs, moulure dorée et dalle de marbre.']] },
+  { nom: 'Paravent', dit: 'Il sépare une chambre en deux et arrête la lumière.', rangs: [[8, 'Un cadre de bois brut et de la toile de jute.'], [11, 'Bois ciré et toile de lin.'], [15, 'Toile verte brodée et charnières de laiton.'], [19, 'Laque noire, soie rouge et or.']] },
+  { nom: 'Panier du chat', dit: 'Le chat y dort, et les souris restent loin du grain.', rangs: [[3, 'Une caissette et un peu de paille.'], [6, 'Un panier d’osier garni de paille.'], [10, 'Osier fin et coussin de laine.'], [14, 'Bois doré, velours et glands : un vrai trône.']] },
+  { nom: 'Poulie', dit: 'Dehors, elle monte les grosses charges au grenier.', rangs: [[7, 'Deux bras, une roue et une corde tirée à la main.'], [10, 'Un treuil et sa manivelle : c’est moins dur.'], [14, 'Chêne, ferrures et corde de réserve.'], [18, 'Chêne sombre, ferrures de laiton : la plus solide.']] },
 ];
 /** Le bois et le métal de chaque richesse. */
 const BOISERIE = ['#a58a66', '#8a5230', '#6e3722', '#54271f'] as const;
@@ -98,13 +98,15 @@ const DESSINS: readonly ((c: Ctx, richesse: number) => void)[] = [
     if (r) { const z = rectangleArrondi(0, h / 2 + 0.015, 0.12, 0.06, 0.015); ombreContact(c, z, 0.03, 0.5); polygoneEncre(c, z, or, { ep: 0.012, graine: 3 }); polygoneEncre(c, ovale(0, h / 2 + 0.015, 0.014, 0.014, 1, 0, 0, 10), '#2a1a14', { ep: 0.004 }); }
     else { c.strokeStyle = '#3a2a1c'; c.lineWidth = 0.05; c.beginPath(); c.arc(0, h / 2, 0.07, 0.1, 3.04); c.stroke(); c.strokeStyle = '#c9a873'; c.lineWidth = 0.028; c.stroke(); }
   },
-  // Poêle de faïence vu d'en haut : sa dalle de pierre, ses carreaux peints un à un, sa couronne, sa cheminée ronde au milieu, et ses quatre coins ouverts sur le feu.
+  // Poêle de faïence vu d'en haut : sa dalle de pierre, ses carreaux peints un à un, sa couronne, sa cheminée ronde au milieu, et le milieu de chaque face ouvert sur le feu.
   (c, r) => {
     const or = ['#6a6873', '#7d7b86', '#dba947', '#f0c24e'][r]!; const couleurs = [['#a8593a', '#a8593a'], ['#4f7f4a', '#5d8f55'], ['#3d6c9c', '#f2ecdd'], ['#2f5f93', '#f6efdc']][r]!;
     const dalle = rectangleArrondi(0, 0.1, 1.62, 1.66, 0.05); ombreContact(c, dalle, 0.06, 0.45); blocsPierre(c, dalle, { teinte: r === 3 ? '#ece6da' : '#a89d8c', largeur: r === 3 ? 0.55 : 0.42, hauteur: r === 3 ? 0.55 : 0.28, graine: 6 }); if (r === 3) { c.strokeStyle = or; c.lineWidth = 0.016; tracer(c, rectangleArrondi(0, 0.1, 1.52, 1.56, 0.04)); c.stroke(); } biseau(c, dalle, 0.025, 1); contourEncre(c, dalle, { ep: TRAIT.fin, graine: 2 });
-    // La lueur de la porte tombe sur la dalle.
-    const lueur = c.createRadialGradient(0, 0.62, 0, 0, 0.72, 0.5); lueur.addColorStop(0, alpha('#ffb04a', 0.75)); lueur.addColorStop(0.5, alpha('#ff8a2a', 0.3)); lueur.addColorStop(1, alpha('#ff8a2a', 0)); c.fillStyle = lueur; c.fillRect(-0.5, 0.48, 1, 0.5);
-    for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const [x, y] = [sx * 0.62, -0.06 + sy * 0.56]; const g = c.createRadialGradient(x, y, 0, x + sx * 0.12, y + sy * 0.12, 0.72); g.addColorStop(0, alpha('#ffd27a', 0.85)); g.addColorStop(0.35, alpha('#ff9a3a', 0.45)); g.addColorStop(1, alpha('#ff8a2a', 0)); c.fillStyle = g; c.fillRect(x - 0.9, y - 0.9, 1.8, 1.8); }
+    /** Les quatre faces du corps : le milieu du bord, l'angle qui met le dehors vers +y, et la profondeur de l'ouverture. */
+    const FACES = [[0, 0.48, 0, 0.17], [0.6, -0.06, -CH, 0.15], [0, -0.6, Math.PI, 0.115], [-0.6, -0.06, CH, 0.15]] as const;
+    const face = (f: (d: number) => void): void => { for (const [x, y, a, d] of FACES) { c.save(); c.translate(x, y); c.rotate(a); f(d); c.restore(); } };
+    // Le feu éclaire la dalle et la pièce, devant chaque ouverture.
+    face(() => { const g = c.createRadialGradient(0, 0, 0, 0, 0.1, 0.66); g.addColorStop(0, alpha('#ffd27a', 0.9)); g.addColorStop(0.35, alpha('#ff9a3a', 0.45)); g.addColorStop(1, alpha('#ff8a2a', 0)); c.fillStyle = g; c.fillRect(-0.7, -0.1, 1.4, 0.95); });
     /** Un étage carrelé : chaque carreau a son motif bleu, ses joints et son reflet. */
     const carrelage = (x: number, y: number, l: number, h: number, n: number, m: number, g: number): void => {
       if (!r) { const q = rectangleArrondi(x, y, l, h, 0.04); blocsPierre(c, q, { teinte: '#b0603e', largeur: 0.2, hauteur: 0.1, graine: g }); contourEncre(c, q, { ep: TRAIT.moyen, graine: g }); return; }
@@ -125,28 +127,29 @@ const DESSINS: readonly ((c: Ctx, richesse: number) => void)[] = [
     // La couronne, un étage plus haut, bordée d'une moulure blanche.
     const moulure = rectangleArrondi(0, -0.1, 0.84, 0.74, 0.06); ombreContact(c, moulure, 0.14, 0.65); polygoneEncre(c, moulure, ['#8f4a30', '#3f6a3c', '#f4eedf', '#eebf4c'][r]!, { ep: TRAIT.moyen, graine: 3 }); biseau(c, moulure, 0.03, 1); carrelage(0, -0.1, 0.7, 0.6, 5, 4, 2);
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const z = ovale(sx * 0.38, -0.1 + sy * 0.33, 0.05, 0.05, 1, 0, 0, 20); ombreContact(c, z, 0.05, 0.6); polygoneEncre(c, z, or, { ep: 0.014 }); polygoneEncre(c, ovale(sx * 0.38 - 0.012, -0.1 + sy * 0.33 - 0.014, 0.018, 0.016, 1, 0, 0, 10), '#fbe7ab', { ep: 0.002 }); }
-    // Les quatre coins s'ouvrent sur le feu : une arche bordée, trois barreaux, les braises et les flammes derrière.
-    for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
-      const [x, y] = [sx * 0.6, -0.06 + sy * 0.54]; const R = 0.33; const de = Math.atan2(-sy, -sx);
-      const arche = [{ x, y }, ...Array.from({ length: 15 }, (_, i) => { const a = de - 0.785 + (i / 14) * 1.571; return { x: x + Math.cos(a) * R, y: y + Math.sin(a) * R }; })];
-      const rebord = [{ x: x + sx * 0.012, y: y + sy * 0.012 }, ...arche.slice(1).map((p) => ({ x: x + (p.x - x) * 1.17, y: y + (p.y - y) * 1.17 }))]; ombreContact(c, rebord, 0.03, 0.5); polygoneEncre(c, rebord, ['#8f4a30', '#3f6a3c', '#f4eedf', or][r]!, { ep: 0.014, graine: 3 });
-      polygoneEncre(c, arche, '#2a120a', { ep: 0.014, graine: 2 }); c.save(); tracer(c, arche); c.clip();
-      const [fx, fy] = [x - sx * 0.2, y - sy * 0.2]; const g = c.createRadialGradient(fx, fy, 0, fx, fy, 0.34); g.addColorStop(0, '#fff3b4'); g.addColorStop(0.3, '#ffc14a'); g.addColorStop(0.65, '#f0701e'); g.addColorStop(1, '#7a2208'); c.fillStyle = g; c.fillRect(x - R, y - R, 2 * R, 2 * R);
-      for (let i = 0; i < 7; i++) { const a = Math.atan2(sy, sx) + (i - 3) * 0.3; const k = 0.15 + 0.05 * (i % 3); polygoneEncre(c, [{ x: fx + Math.cos(a - 0.3) * 0.05, y: fy + Math.sin(a - 0.3) * 0.05 }, { x: fx + Math.cos(a) * k, y: fy + Math.sin(a) * k }, { x: fx + Math.cos(a + 0.3) * 0.05, y: fy + Math.sin(a + 0.3) * 0.05 }], i % 2 ? '#ffe07a' : '#ff9a30', { ep: 0.002 }); }
-      for (let i = 0; i < 5; i++) polygoneEncre(c, ovale(x - sx * (0.06 + 0.05 * i), y - sy * (0.26 - 0.05 * i), 0.026, 0.021, i, 0.2, 0, 9), i % 2 ? '#ff7a26' : '#8a2c10', { ep: 0.006 });
+    // Le milieu de chaque face s'ouvre sur le feu : une arche bordée, les braises, les flammes qui sortent vers la pièce, une grille.
+    face((d) => {
+      const arche = (w: number, h: number, e: number): { x: number; y: number }[] => [{ x: w, y: e }, ...Array.from({ length: 21 }, (_, i) => { const a = (i / 20) * Math.PI; return { x: w * Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.55, y: -h * Math.sin(a) ** 0.55 }; }), { x: -w, y: e }];
+      const rebord = arche(0.3, d + 0.028, 0.02); ombreContact(c, rebord, 0.03, 0.5); polygoneEncre(c, rebord, ['#8f4a30', '#3f6a3c', '#f4eedf', or][r]!, { ep: 0.014, graine: 3 }); biseau(c, rebord, 0.012, 1);
+      // L'âtre dépasse un peu sur la dalle, pour les cendres.
+      const atre = rectangleArrondi(0, 0.045, 0.58, 0.1, 0.02); ombreContact(c, atre, 0.05, 0.55); polygoneEncre(c, atre, '#3b3942', { ep: 0.014, graine: 2 }); biseau(c, atre, 0.01, 0.9);
+      const feu = arche(0.245, d, 0.03); polygoneEncre(c, feu, '#2a120a', { ep: 0.014, graine: 2 }); c.save(); tracer(c, feu); c.clip();
+      const g = c.createRadialGradient(0, -d * 0.45, 0, 0, -d * 0.45, 0.27); g.addColorStop(0, '#fff3b4'); g.addColorStop(0.32, '#ffc14a'); g.addColorStop(0.68, '#f0701e'); g.addColorStop(1, '#7a2208'); c.fillStyle = g; c.fillRect(-0.3, -d, 0.6, d + 0.05);
+      for (const [x, a] of [[-0.09, 0.2], [0.08, -0.25]] as const) { const b = rectangleArrondi(x, -d * 0.55, 0.2, 0.038, 0.014, a); polygoneEncre(c, b, '#5a2a16', { ep: 0.008, graine: 2 }); ligneEncre(c, { x: x - 0.07, y: -d * 0.55 }, { x: x + 0.06, y: -d * 0.55 }, { ep: 0.009, graine: 3, couleur: '#ffb648' }); }
+      for (let i = 0; i < 9; i++) { const x = (i - 4) * 0.05; const k = 0.07 + 0.03 * ((i * 2) % 3); const y = -d * 0.5; polygoneEncre(c, [{ x: x - 0.026, y }, { x: x - 0.012, y: y + k * 0.5 }, { x: x + 0.008 * (i % 2 ? 1 : -1), y: y + k }, { x: x + 0.014, y: y + k * 0.5 }, { x: x + 0.026, y }, { x, y: y - 0.02 }], i % 2 ? '#ffe07a' : '#ff9a30', { ep: 0.002 }); }
+      for (let i = 0; i < 8; i++) polygoneEncre(c, ovale((i - 3.5) * 0.062, -d * 0.8 + 0.014 * (i % 3), 0.021, 0.016, i, 0.2, 0, 9), i % 2 ? '#ff7a26' : '#8a2c10', { ep: 0.005 });
       c.restore();
-      for (const a of [-0.5, 0, 0.5]) ligneEncre(c, { x: x + Math.cos(de + a) * 0.05, y: y + Math.sin(de + a) * 0.05 }, { x: x + Math.cos(de + a) * R, y: y + Math.sin(de + a) * R }, { ep: 0.02, graine: 2, couleur: '#1f1c22' });
-      const z = ovale(x - sx * 0.012, y - sy * 0.012, 0.05, 0.05, 1, 0, 0, 20); ombreContact(c, z, 0.04, 0.55); polygoneEncre(c, z, or, { ep: 0.012 }); polygoneEncre(c, ovale(x - sx * 0.012 - 0.012, y - sy * 0.012 - 0.014, 0.017, 0.015, 1, 0, 0, 10), '#fff0c0', { ep: 0.001 });
-    }
+      // La grille, devant : une barre, et quatre barreaux vus par le haut.
+      ligneEncre(c, { x: -0.25, y: 0.03 }, { x: 0.25, y: 0.03 }, { ep: 0.03, graine: 2, couleur: '#1f1c22' }); ligneEncre(c, { x: -0.24, y: 0.026 }, { x: 0.24, y: 0.026 }, { ep: 0.011, graine: 2, couleur: '#8d8b97' });
+      for (const x of [-0.15, -0.05, 0.05, 0.15]) polygoneEncre(c, ovale(x, 0.03, 0.017, 0.017, 1, 0, 0, 12), or, { ep: 0.006 });
+      for (const s of [-1, 1]) { const z = ovale(s * 0.272, 0.03, 0.036, 0.036, 1, 0, 0, 18); ombreContact(c, z, 0.03, 0.55); polygoneEncre(c, z, or, { ep: 0.01 }); polygoneEncre(c, ovale(s * 0.272 - 0.009, 0.021, 0.012, 0.01, 1, 0, 0, 10), '#fff0c0', { ep: 0.001 }); }
+    });
     // La sortie de cheminée, vue d'en haut : un collier, un rebord rond, et le noir du conduit.
     const collier = ovale(0, -0.1, 0.235, 0.235, 1, 0, 0, 44); ombreContact(c, collier, 0.12, 0.62); polygoneEncre(c, collier, '#57555f', { ep: TRAIT.fin, graine: 2 }); biseau(c, collier, 0.02, 1); for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.39; polygoneEncre(c, ovale(Math.cos(a) * 0.207, -0.1 + Math.sin(a) * 0.207, 0.014, 0.014, 1, 0, 0, 10), '#c9c7d2', { ep: 0.004 }); }
     const bordRond = ovale(0, -0.1, 0.175, 0.175, 1, 0, 0, 40); ombreContact(c, bordRond, 0.07, 0.6); polygoneEncre(c, bordRond, '#3d3b44', { ep: TRAIT.fin, graine: 2 }); c.strokeStyle = alpha('#d8d6e2', 0.6); c.lineWidth = 0.016; c.beginPath(); c.arc(0, -0.1, 0.155, 2.9, 4.9); c.stroke(); if (r > 1) { c.strokeStyle = or; c.lineWidth = 0.014; c.beginPath(); c.arc(0, -0.1, 0.172, 0, 7); c.stroke(); }
     const conduit = ovale(0, -0.1, 0.128, 0.128, 1, 0, 0, 36); const fond = c.createRadialGradient(0.03, -0.06, 0, 0, -0.1, 0.13); fond.addColorStop(0, '#4a2412'); fond.addColorStop(0.45, '#1a0e0a'); fond.addColorStop(1, '#050304'); tracer(c, conduit); c.fillStyle = fond; c.fill(); contourEncre(c, conduit, { ep: 0.014, graine: 2 });
     // Un peu de fumée qui en sort et s'étale.
     for (const [x, y, s, f] of [[0.01, -0.12, 0.1, 0.34], [0.07, -0.23, 0.13, 0.26], [0.16, -0.36, 0.16, 0.18], [0.27, -0.52, 0.2, 0.11]] as const) { const g = c.createRadialGradient(x, y, 0, x, y, s); g.addColorStop(0, alpha('#e9e4dc', f)); g.addColorStop(0.6, alpha('#cfc9c0', f * 0.7)); g.addColorStop(1, alpha('#cfc9c0', 0)); c.fillStyle = g; c.fillRect(x - s, y - s, 2 * s, 2 * s); }
-    // La porte du foyer, devant : on n'en voit que le haut, ses gonds, sa poignée, et le feu par la fente.
-    const porte = rectangleArrondi(0, 0.515, 0.5, 0.09, 0.02); ombreContact(c, porte, 0.06, 0.55); polygoneEncre(c, porte, '#3b3942', { ep: 0.018, graine: 2 }); ligneEncre(c, { x: -0.2, y: 0.5 }, { x: 0.2, y: 0.5 }, { ep: 0.02, graine: 2, couleur: '#ffb648' }); ligneEncre(c, { x: -0.16, y: 0.5 }, { x: 0.14, y: 0.5 }, { ep: 0.009, graine: 3, couleur: '#fff0b8' });
-    for (const s of [-1, 1]) polygoneEncre(c, rectangleArrondi(s * 0.24, 0.52, 0.05, 0.11, 0.012), or, { ep: 0.01, graine: 2 }); polygoneEncre(c, ovale(0.11, 0.57, 0.024, 0.024, 1, 0, 0, 14), or, { ep: 0.01 });
     // Le petit bois qui attend, et le tisonnier.
     for (let i = 0; i < 5; i++) { const z = rectangleArrondi(-0.62 + (i % 3) * 0.075, 0.74 + (i > 2 ? -0.06 : 0), 0.07, 0.34, 0.02, 0.06 * (i - 2)); ombreContact(c, z, 0.03, 0.5); planches(c, z, { angle: CH, teinte: ['#8a5f3c', '#a37447', '#76502f'][i % 3]!, largeur: 0.07, longueur: 1, graine: i }); contourEncre(c, z, { ep: 0.012, graine: i }); }
     ligneEncre(c, { x: 0.5, y: 0.62 }, { x: 0.68, y: 0.88 }, { ep: 0.04, graine: 2, couleur: '#1c1a20' }); ligneEncre(c, { x: 0.5, y: 0.62 }, { x: 0.68, y: 0.88 }, { ep: 0.02, graine: 2, couleur: '#8d8b97' }); polygoneEncre(c, ovale(0.5, 0.62, 0.03, 0.03, 1, 0, 0, 14), or, { ep: 0.01 });

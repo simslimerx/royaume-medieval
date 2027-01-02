@@ -215,8 +215,8 @@
      "id": "neufs",
      "nom": "Sept meubles neufs",
      "dit": "Change la richesse, puis baisse « Ton niveau » pour voir ce qui se bloque.",
-     "avant": "« Ouvrir les 4 coins du poêle », « la sortie de cheminée est vue de face », « mettre le niveau de richesse pour débloquer ».",
-     "fait": "Le poêle est ouvert sur le feu aux quatre coins, et sa cheminée est un rond vu du dessus. Chaque meuble a quatre richesses, et chacune affiche le niveau qui la débloque."
+     "avant": "« Je veux que le centre de chaque côté soit ouvert, pas les coins. » « Refaire les niveaux d’accès, compris entre 3 et 20, tous différents pour les 7 meubles. »",
+     "fait": "Le poêle est ouvert sur le feu au milieu de ses quatre faces, et ses coins sont refermés. Pour une même richesse, deux meubles ne demandent jamais le même niveau."
     },
     {
      "id": "coffres",
@@ -241,10 +241,17 @@
     },
     {
      "id": "rangements",
-     "nom": "Cinq autres rangements",
-     "dit": "Touche un rangement, puis vide-le ou remplis-le.",
-     "avant": "Les autres rangements montrent eux aussi ce qu’ils contiennent.",
-     "fait": "Le grain, la nourriture et les outils sont les meubles du jeu. Les fromages et les vêtements sont nouveaux."
+     "nom": "Trois rangements",
+     "dit": "Touche un rangement, choisis ce qu’on met dedans, puis vide-le ou remplis-le.",
+     "avant": "« Aller voir ce que nous avons fait pour les tonneaux, en dimension réelle, plus de contenu et plus de détail, vue de haut, vêtement enlevé. »",
+     "fait": "La maie, la caisse et la table à fromages sont refaites à leur vraie taille. Elles tiennent plus de choses et se vident couche par couche. Les vêtements sont enlevés."
+    },
+    {
+     "id": "presentoirs",
+     "nom": "Quatre présentoirs",
+     "dit": "Touche un présentoir, puis enlève ou remets les objets un par un.",
+     "avant": "« Le râtelier, on dirait un présentoir, garde-le et refais-le en détail. » « Un armurier, une table, celle que tu viens de faire et un râtelier. »",
+     "fait": "Le panneau à outils, l’armurier, la table et le râtelier double. Ils serviront chez toi, et aux commerçants dans le prochain chapitre."
     }
    ]
   },
@@ -995,9 +1002,9 @@
    "cle": "neufs-niveaux",
    "texte": "Les niveaux pour débloquer chaque richesse ?",
    "reponses": [
-    "Ceux de la maquette, différents pour chaque meuble",
-    "Les mêmes pour tous : 2, 4, 6 et 8"
-   ]
+    "De 3 à 20, tous différents pour les sept meubles"
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 9,
@@ -1093,6 +1100,15 @@
    "reponses": [
     "Je le dépense comme mes pièces : il compte dans ma bourse",
     "Je dois d’abord le vendre à un marchand"
+   ]
+  },
+  {
+   "chapitre": 9,
+   "cle": "presentoirs-garder",
+   "texte": "Quels présentoirs garder ?",
+   "reponses": [
+    "Les quatre",
+    "J’écris lesquels dans la case du haut"
    ]
   },
   {
