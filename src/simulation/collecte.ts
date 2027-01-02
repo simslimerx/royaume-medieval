@@ -70,13 +70,13 @@ export const endroitFerme = (m: Monde, p: Personne, cle: string): boolean => { c
 export function oublierSaZone(m: Monde, p: Personne): void {
   if (sesZones(m, p).length) for (const t of [...m.sim.taches]) if (deSonChef(p, t)) retirer(m.sim.taches, t.id);
 }
-/** Il rend une feuille du babillard : ce qu'il s'était noté là ne l'attend plus, sauf si sa liste l'y envoie aussi. */
-export function oublierLaFeuille(m: Monde, personneId: string, c: Consigne): void {
+/** Il rend une feuille du babillard : ce qu'il s'était noté là ne l'attend plus, sauf si sa liste l'y envoie aussi. `reste` : elle est encore clouée, et il se souvient des endroits qu'il n'a pas pu rejoindre, sans quoi il la relirait aussitôt. */
+export function oublierLaFeuille(m: Monde, personneId: string, c: Consigne, reste = false): void {
   const p = m.sim.personnes.find((x) => x.id === personneId);
   const [zone] = zoneARamasser(c);
   if (!p || !zone) return;
   const liste = p.consignes.flatMap(zoneARamasser);
-  for (const t of [...m.sim.taches]) if (deSonChef(p, t) && dansLaZone(zone, t) && !liste.some((z) => dansLaZone(z, t))) retirer(m.sim.taches, t.id);
+  for (const t of [...m.sim.taches]) if (deSonChef(p, t) && dansLaZone(zone, t) && !liste.some((z) => dansLaZone(z, t)) && !(reste && estInaccessible(m, `t:${t.id}`))) retirer(m.sim.taches, t.id);
 }
 /** Une feuille « Ramasser » est-elle faite ? Pas tant qu'il en manque : ce qui est ramassé reviendra, et la feuille attend. */
 export function feuilleRamassee(m: Monde, p: Personne, c: Consigne): boolean {
@@ -86,11 +86,13 @@ export function feuilleRamassee(m: Monde, p: Personne, c: Consigne): boolean {
 /** Avant de choisir : ce qui est hors de ses zones, ou dont on n'a plus besoin, ne l'attend plus. */
 export function relireSaZone(m: Monde, p: Personne): void {
   const zones = sesZones(m, p);
-  if (!zones.length) return;
+  // Une feuille qu'il a rendue, toujours clouée : il peut s'y souvenir d'un endroit fermé.
+  const clouees = (m.sim.avis ?? []).flatMap((a) => (a.etat === 'affiche' && a.travail.travaux.includes('glaner') ? zoneARamasser(consigneDe(m, a)) : []));
+  if (!zones.length && !clouees.length) return;
   const reste = new Map<IdGlanage, number>();
   for (const t of [...m.sim.taches]) {
     if (!deSonChef(p, t)) continue;
-    if (!zones.some((z) => dansLaZone(z, t))) { retirer(m.sim.taches, t.id); continue; }
+    if (!zones.some((z) => dansLaZone(z, t)) && !clouees.some((z) => dansLaZone(z, t))) { if (zones.length) retirer(m.sim.taches, t.id); continue; }
     if (estInaccessible(m, `t:${t.id}`)) continue;
     // Plusieurs endroits qui se rouvrent ensemble : il n'en garde que ce qu'il faut.
     const r = ressourceDe(t);

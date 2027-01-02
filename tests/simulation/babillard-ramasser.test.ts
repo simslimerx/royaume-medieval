@@ -86,6 +86,49 @@ describe('« Ramasser » au babillard', () => {
     expect(bois(r.e)).toBeLessThanOrEqual(16);
     expect(notees(r.e)).toBe(0);
   });
+  /** Un arbre planté derrière des murs sans porte, et `libres` autres dehors. */
+  function mure(libres: number): { e: EtatJeu; z: S.ZoneDeTravail } {
+    let e = depart();
+    const c = p(30, 30);
+    for (const [x, y] of [[0, 0], ...Array.from({ length: libres }, (_, i) => [9 + i * 4, 0])]) e = ok(M.poserExterieur(e, { type: 'chene', point: { x: c.x + x!, y: c.y + y! } })).etat;
+    const k = [[-3, -3], [4, -3], [4, 4], [-3, 4], [-3, -3]].map(([x, y]) => ({ x: Math.floor(c.x) + x!, y: Math.floor(c.y) + y! }));
+    for (let i = 1; i < k.length; i++) e = ok(M.poserMur(e, k[i - 1]!, k[i]!)).etat;
+    e = batiTout(e);
+    const cases = Array.from({ length: (8 + libres * 5) * 5 }, (_, i) => ({ x: Math.floor(c.x) - 2 + (i % (8 + libres * 5)), y: Math.floor(c.y) - 2 + Math.floor(i / (8 + libres * 5)) }));
+    return { e, z: S.zonePeinte(cases)! };
+  }
+  it('un arbre derrière des murs : il ne relit pas la feuille sans fin', () => {
+    for (const libres of [0, 2]) {
+      const { e, z } = mure(libres);
+      let c = clouer(e, z);
+      let lectures = 0;
+      let avant = '';
+      for (let i = 0; i < 24 * 3 * 30; i++) { c = S.avancer(c, 1 / 30); const cle = c.simulation!.personnes.find((q) => q.id === LUI)!.activite.cle ?? ''; if (cle !== avant && cle.startsWith('l:')) lectures++; avant = cle; }
+      expect(lectures).toBeGreaterThan(0);
+      // Le jeu réessaie un endroit fermé une fois par heure, comme pour un arbre à couper.
+      expect(lectures).toBeLessThanOrEqual(72);
+      expect(notees(c)).toBeLessThanOrEqual(1);
+    }
+  });
+  it('l’arbre se dégage quand il y a assez de bois : il n’y retourne pas', () => {
+    const { e, z } = mure(0);
+    const c = suivre(clouer(e, z), 24).e;
+    expect(notees(c)).toBe(1);
+    const plein = avecSim(epandre(c, 'bois', 60, p(16, 14), 24), { inaccessibles: {} });
+    const r = suivre(ok(S.reglerEntrepot(plein, `maison/${D.halle}`, 'bois', 0)).etat, 12);
+    expect(r.la).toEqual([]);
+    expect(notees(r.e)).toBe(0);
+  });
+  it('le joueur lui ordonne justement cet endroit, puis la feuille s’en va : l’ordre reste', () => {
+    const e = depart();
+    let c = clouer(e, zone(arbres(e)[0]!, 21));
+    for (let i = 0; i < 24 * 8 && !notees(c); i++) c = S.avancer(c, 1 / 4);
+    const t = c.simulation!.taches.find((x) => x.genre === 'glaner')!;
+    const q = c.simulation!.personnes.find((x) => x.id === LUI)!;
+    const pres = avecSim(c, { personnes: c.simulation!.personnes.map((x) => (x.id === S.ID_JOUEUR ? { ...x, x: q.x, y: q.y } : x)) });
+    const d = ok(S.ordonner(pres, LUI, { genre: 'tache', tacheId: t.id })).etat;
+    expect(ok(S.donnerConsignes(d, LUI, [{ travaux: ['ranger'] }])).etat.simulation!.taches.map((x) => x.id)).toContain(t.id);
+  });
   it('la feuille retirée, ou l’employé parti en plein travail : rien ne reste noté, et la sauvegarde se relit', () => {
     const e = depart(2);
     let c = clouer(e, zone(arbres(e)[0]!, 21));
