@@ -461,7 +461,7 @@ function peindre(): void {
     const o = camera.versEcran(app.session.partie.etat.maisons.find((q) => q.id === maisons.find((m) => m.type === 'maison_artisan')!.id)!);
     c.save(); c.translate(o.x, o.y); c.scale(w.echelle, w.echelle);
     if (regle === 'coffres') dessinerCoffres(c, 0, 0, gout.or, gout.ouvert, gout.parTerre);
-    else dessinerCasier(c, casier === 4 ? 1.62 : 2.05, casier === 3 ? 0.62 : casier === 4 ? 0.2 : 0.14, casier, gout.bouteilles, 1.32);
+    else dessinerCasier(c, casier === 4 ? 1.94 : 2.05, casier === 3 ? 0.62 : casier === 4 ? 0.2 : 0.14, casier, gout.bouteilles, 1.32);
     c.restore();
   }
   if (noir) {
