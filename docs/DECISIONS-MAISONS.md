@@ -314,6 +314,7 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - « que peut on rajouter aussi » ; il choisit : « on peux donner un nom mais cela prend une pancarte », qui habite ici, agrandir la maison, ce qui est rangé ici. Le nom suit la règle du jeu (pas de pancarte, pas de nom ; 3 bûches). Le tout en rangées fermées.
 - « un bouton aussi pour voir ou se trouve cette maison » : « Voir sur la carte », en haut, à côté du nom.
 - « jaime bien le visuel de la maison 2 », « on voi la maison avec la chaleur » : le plan coloré par la chaleur reste au centre de la fiche, pour toutes les maisons, petites comprises.
+- « caché ou non la temperature et zoomer sur la carte de la maison aussi » : sur le plan de la fiche, un bouton flamme montre ou cache la chaleur ; + et −, ou deux doigts, grossissent le plan, un doigt le glisse.
 
 ## Pas décidé
 

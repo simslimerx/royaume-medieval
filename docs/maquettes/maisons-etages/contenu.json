@@ -255,9 +255,9 @@
     {
      "id": "gerer",
      "nom": "La fiche d’une maison",
-     "dit": "Touche « Gérer » à côté de Maison 1, puis ouvre chaque rangée. Essaie « Son nom » : il faut d’abord une pancarte.",
-     "avant": "« On peut donner un nom mais cela prend une pancarte. » Qui habite ici, agrandir, ce qui est rangé ici. « Un bouton aussi pour voir où se trouve cette maison. »",
-     "fait": "Toutes les maisons montrent leur plan avec la chaleur, même les petites. Cinq rangées fermées, que tu ouvres au besoin : qui habite ici, rangé ici, agrandir, son nom, entretien. « Voir sur la carte » est en haut, à côté du nom. La pancarte suit la règle du jeu : 3 bûches, et sans elle, pas de nom."
+     "dit": "Touche « Gérer » à côté de Maison 1. Sur le plan, essaie la flamme, puis + et −, ou deux doigts.",
+     "avant": "« Caché ou non la température et zoomer sur la carte de la maison aussi. »",
+     "fait": "La petite flamme, en bas à gauche du plan, montre ou cache la chaleur. Les boutons + et −, ou deux doigts, grossissent le plan ; un doigt le fait glisser."
     }
    ]
   }

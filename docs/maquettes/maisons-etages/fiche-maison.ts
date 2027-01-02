@@ -30,12 +30,15 @@ const flamme = (d: number): HTMLElement => { const e = h('span', 'flamme-etage')
 const STYLE = `.fiche-maison{position:absolute;inset:56px 0 64px;z-index:6;background:var(--fond)}.fiche-maison[hidden]{display:none}.fiche-maison.royaume:not([hidden]){display:block}
 .fiche-maison .contenu{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none}.fiche-maison .contenu::-webkit-scrollbar{display:none}
 .fiche-maison .flamme-etage{flex:none;display:grid;place-items:center;width:28px;height:28px}.fiche-maison .flamme-etage svg{width:20px;height:25px}.fiche-maison .etages-r{grid-template-columns:repeat(4,minmax(0,1fr))}.fiche-maison .etages-r .case-std{flex-direction:column;gap:0;padding:3px 2px 6px;text-align:center}.fiche-maison .etages-r .case-std>span{flex:none}.fiche-maison .etages-r b{font-size:14px}.fiche-maison .etages-r .case-std[aria-pressed=true]{border-color:#5f7f35;background:color-mix(in srgb,#6d8f3c 20%,var(--carte));box-shadow:inset 0 0 0 1px #5f7f35}
-.fiche-maison .tete-r{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:-4px}.fiche-maison .tete-r .retour-r{min-width:0}.fiche-maison .tete-r .retour-r>.icone{width:18px;height:18px}.fiche-maison .tete-r .retour-r>span{font:700 17px var(--serif);color:var(--titre);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fiche-maison .dedans-std .cases-std{padding:2px 0 4px}.fiche-maison .case-std>.portrait{border-radius:7px}.fiche-maison .dedans-std .cases-std b{font-size:14px}.fiche-maison .plan-r{display:block;width:100%;margin-top:7px;border:1px solid var(--trait);border-radius:12px}`;
+.fiche-maison .tete-r{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:-4px}.fiche-maison .tete-r .retour-r{min-width:0}.fiche-maison .tete-r .retour-r>.icone{width:18px;height:18px}.fiche-maison .tete-r .retour-r>span{font:700 17px var(--serif);color:var(--titre);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fiche-maison .dedans-std .cases-std{padding:2px 0 4px}.fiche-maison .case-std>.portrait{border-radius:7px}.fiche-maison .dedans-std .cases-std b{font-size:14px}.fiche-maison .cadre-plan{position:relative;margin-top:7px}.fiche-maison .zoom-r{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--trait);border-radius:11px;background:var(--carte);color:var(--encre);font-size:24px;font-weight:600;line-height:1}.fiche-maison .zoom-r .icone{width:26px;height:26px}.fiche-maison .zoom-r:disabled{opacity:.55}.fiche-maison .zoom-r[aria-pressed=true]{background:var(--actif);color:var(--actif-texte);border-color:var(--actif-bord)}.fiche-maison .chaleur-r{position:absolute;left:7px;bottom:7px}.fiche-maison .zooms-r{position:absolute;right:7px;bottom:7px;display:grid;gap:6px}.fiche-maison .zooms-r>:first-child{order:2}.fiche-maison .plan-r{display:block;width:100%;border:1px solid var(--trait);border-radius:12px}`;
 
 export function creerFiche(monde: Monde): { boite: HTMLElement; ouvrir: (m: Maison) => void; fermer: () => void } {
   const style = document.createElement('style'); style.textContent = STYLE; document.head.append(style);
   const contenu = h('div', 'contenu'); const boite = h('section', 'fiche-maison royaume', contenu); boite.hidden = true;
-  let la: Maison | null = null; let n = 0; let repare = false; let gens = true; const noms = new Map<string, string>(); const plantees = new Set<string>();
+  let la: Maison | null = null; let n = 0; let repare = false; let gens = true; let couleurs = true;
+  /** Le plan : combien de fois grossi, et de combien de mètres on l'a glissé. */
+  let zoom = 1; let glisse = { x: 0, y: 0 };
+  const recadrer = (): void => { zoom = 1; glisse = { x: 0, y: 0 }; }; const noms = new Map<string, string>(); const plantees = new Set<string>();
   const std = creerStandard({ peindre: () => montrer(), voir: () => () => { if (la) monde.carte(la.id); } });
   const puce = (texte: string, dit: string, prise: boolean, faire: () => void): HTMLButtonElement => { const b = bouton('puce-r', () => { faire(); montrer(); }, texte); b.setAttribute('aria-label', dit); b.setAttribute('aria-pressed', String(prise)); return b; };
   const demandes = new Set<string>();
@@ -45,16 +48,39 @@ export function creerFiche(monde: Monde): { boite: HTMLElement; ouvrir: (m: Mais
     champ.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') garder(); });
     return h('div', 'nommer-std', h('span', 'saisie-std', champ), std.bouton({ texte: 'Garder', cle: 'garder', dit: 'Garder ce nom', faire: garder }));
   }
-  function plan(m: Maison, t: Temps): HTMLCanvasElement | null {
+  function plan(m: Maison, t: Temps): HTMLElement | null {
     const i = m.vues.get(n); if (!i) return null;
     // Une petite maison se cadre sur ses murs ; la grande garde la même échelle d'un étage à l'autre.
     const xs = m.pieces.flat().map((q) => q.x); const ys = m.pieces.flat().map((q) => q.y); const [px0, py0] = [Math.min(...xs), Math.min(...ys)];
     const [L, H] = m.grande ? [9, n < 0 ? 14 : n ? 4.5 : 8] : [Math.max(...xs) - px0, Math.max(...ys) - py0]; const [x0, y0] = m.grande ? [0, 0] : [px0, py0];
     const large = Math.max(296, (boite.clientWidth || 390) - 26); const k = Math.min(large / (L + 0.9), (m.grande ? 235 : 210) / (H + 0.9)); const haut = (H + 0.9) * k; const r = 2;
-    const v = document.createElement('canvas'); v.className = 'plan-r'; v.width = large * r; v.height = haut * r; const c = v.getContext('2d')!; c.fillStyle = n < 0 ? '#17110f' : '#6fa03c'; c.fillRect(0, 0, v.width, v.height);
-    c.setTransform(r * k, 0, 0, r * k, r * (large / 2 - (x0 + L / 2) * k), r * (haut / 2 - (y0 + H / 2) * k)); c.drawImage(i.c, i.x - m.x, i.y - m.y, i.c.width / 56, i.c.height / 56);
-    if (m.grande) colorier(c, n, t, k, false); else colorierPieces(c, m.pieces, t, k);
-    v.setAttribute('role', 'img'); v.setAttribute('aria-label', `Plan : ${ETAGES.find(([x]) => x === n)![1]}, ${mot(degres(n, t))}`); return v;
+    const v = document.createElement('canvas'); v.className = 'plan-r'; v.width = large * r; v.height = haut * r; const c = v.getContext('2d')!;
+    const moins = bouton('zoom-r', () => grossir(zoom / 1.6), '−'); moins.setAttribute('aria-label', 'Plan : voir de plus loin'); const plus = bouton('zoom-r', () => grossir(zoom * 1.6), '+'); plus.setAttribute('aria-label', 'Plan : voir de plus près');
+    const peindre = (): void => {
+      const e = k * zoom; const [mx, my] = [Math.max(0, (L + 0.9) / 2 - large / 2 / e), Math.max(0, (H + 0.9) / 2 - haut / 2 / e)];
+      glisse = { x: Math.max(-mx, Math.min(mx, glisse.x)), y: Math.max(-my, Math.min(my, glisse.y)) };
+      c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = n < 0 ? '#17110f' : '#6fa03c'; c.fillRect(0, 0, v.width, v.height);
+      c.setTransform(r * e, 0, 0, r * e, r * (large / 2 - (x0 + L / 2 + glisse.x) * e), r * (haut / 2 - (y0 + H / 2 + glisse.y) * e)); c.drawImage(i.c, i.x - m.x, i.y - m.y, i.c.width / 56, i.c.height / 56);
+      if (couleurs) { if (m.grande) colorier(c, n, t, e, false); else colorierPieces(c, m.pieces, t, e); }
+      v.style.touchAction = zoom > 1 ? 'none' : 'pan-y'; moins.disabled = zoom <= 1; plus.disabled = zoom >= 5;
+    };
+    const grossir = (z: number): void => { zoom = Math.max(1, Math.min(5, z)); if (zoom < 1.02) zoom = 1; peindre(); };
+    // Un doigt glisse le plan grossi ; deux doigts le grossissent.
+    const doigts = new Map<number, { x: number; y: number }>();
+    const ecart = (): number => { const [p, q] = [...doigts.values()]; return Math.hypot(p!.x - q!.x, p!.y - q!.y); };
+    v.addEventListener('pointerdown', (d) => { doigts.set(d.pointerId, { x: d.clientX, y: d.clientY }); v.setPointerCapture(d.pointerId); });
+    v.addEventListener('pointermove', (d) => {
+      const avant = doigts.get(d.pointerId); if (!avant) return;
+      const la2 = doigts.size === 2 ? ecart() : 0; doigts.set(d.pointerId, { x: d.clientX, y: d.clientY });
+      const part = 1 / doigts.size; glisse = { x: glisse.x - ((d.clientX - avant.x) * part) / (k * zoom), y: glisse.y - ((d.clientY - avant.y) * part) / (k * zoom) };
+      if (la2 > 0) grossir((zoom * ecart()) / la2); else if (zoom > 1) peindre();
+    });
+    for (const fin of ['pointerup', 'pointercancel'] as const) v.addEventListener(fin, (d) => doigts.delete(d.pointerId));
+    v.addEventListener('wheel', (d) => { d.preventDefault(); grossir(zoom * (d.deltaY < 0 ? 1.15 : 1 / 1.15)); }, { passive: false });
+    peindre();
+    v.setAttribute('role', 'img'); v.setAttribute('aria-label', `Plan : ${ETAGES.find(([x]) => x === n)![1]}, ${mot(degres(n, t))}`);
+    const chaleur = bouton('zoom-r chaleur-r', () => { couleurs = !couleurs; montrer(); }, icone('chaleur')); chaleur.setAttribute('aria-label', 'Montrer la chaleur'); chaleur.setAttribute('aria-pressed', String(couleurs));
+    return h('div', 'cadre-plan', v, chaleur, h('div', 'zooms-r', moins, plus));
   }
   function montrer(): void {
     if (!la) return;
@@ -65,7 +91,7 @@ export function creerFiche(monde: Monde): { boite: HTMLElement; ouvrir: (m: Mais
     const habitants = m.grande ? GENS : m.lit ? SEUL : []; const range = m.grande ? RANGE : m.lit ? RANGE.slice(4, 5) : [];
     const toit = !m.grande ? null : h('div', `cadre-r${repare ? '' : ' a-faire-r'}`, std.ligne(repare ? { dessin: icone('maison'), titre: 'Réparation demandée', sous: 'Tes gens y vont : 2 jours' } : { dessin: icone('maison'), titre: 'Toit qui vieillit', sous: '5 bottes de paille, 2 jours', mal: true, boutons: [std.bouton({ texte: 'Réparer', cle: 'toit', dit: `Réparer le toit : ${m.nom}. 5 bottes de paille, 2 jours`, faire() { repare = true; montrer(); } })] }));
     contenu.replaceChildren(std.page('ecran-r gens-r', h('div', 'tete-r', haut, voir), toit,
-      m.grande ? h('div', 'suite-r', std.cases('etages', ETAGES.map(([x, e]) => ({ cle: `etage/${x}`, dit: `${e}, ${mot(degres(x, t))}`, dessin: flamme(degres(x, t)), gros: e, prise: x === n, faire() { n = x; montrer(); } })), 'etages-r')) : null,
+      m.grande ? h('div', 'suite-r', std.cases('etages', ETAGES.map(([x, e]) => ({ cle: `etage/${x}`, dit: `${e}, ${mot(degres(x, t))}`, dessin: flamme(degres(x, t)), gros: e, prise: x === n, faire() { n = x; recadrer(); montrer(); } })), 'etages-r')) : null,
       plan(m, t),
       h('div', 'suite-r', std.rangees([
         { cle: 'habitants', titre: 'Qui habite ici', droite: habitants.length > 1 ? `${habitants.length} personnes` : habitants[0]?.nom ?? 'Personne', dedans: () => !habitants.length ? [std.ligne({ titre: 'Aucun lit', sous: 'Pose un lit, et quelqu’un pourra y dormir' })] : [std.cases('habitants', habitants.map((g) => ({ cle: `habitant/${g.nom}`, dit: `${g.nom}, ${g.detail}`, dessin: portrait(g.p), gros: g.nom, petit: m.grande ? g.etage : 'Bas', detail: () => [std.ligne({ titre: g.nom, sous: `${g.detail}, dort ${m.grande && g.etage === 'Étage' ? 'à l’étage' : 'en bas'}` })] })))] },
@@ -79,5 +105,5 @@ export function creerFiche(monde: Monde): { boite: HTMLElement; ouvrir: (m: Mais
     contenu.scrollTop = garde;
   }
   function fermer(): void { la = null; boite.hidden = true; }
-  return { boite, fermer, ouvrir: (m) => { la = m; n = 0; repare = false; std.plis.refermer(); boite.hidden = false; montrer(); contenu.scrollTop = 0; } };
+  return { boite, fermer, ouvrir: (m) => { la = m; n = 0; recadrer(); repare = false; std.plis.refermer(); boite.hidden = false; montrer(); contenu.scrollTop = 0; } };
 }
