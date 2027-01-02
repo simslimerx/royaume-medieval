@@ -2,7 +2,7 @@
 .bi { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 48px; min-height: 48px; padding: 4px 3px; border-radius: 10px; color: var(--encre); line-height: 1.05; }
 .bi span { font-size: 11.5px; text-align: center; }
 .bi:active { background: color-mix(in srgb, var(--trait) 45%, transparent); }
-.bi:disabled { color: color-mix(in srgb, var(--encre) 38%, transparent); }
+.bi:is(:disabled, .eteint) { color: color-mix(in srgb, var(--encre) 38%, transparent); }
 .bi[aria-pressed='true'] { background: var(--actif); color: var(--actif-texte); }
 .bi.danger { color: var(--accent); }
 

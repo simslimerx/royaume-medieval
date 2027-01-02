@@ -11574,14 +11574,11 @@ async function etagesMaison(vue) {
     await o.t.main.clic('.fort-k');
     await o.attendre(700);
     await photo(o, 'escalier-a-placer');
-    verifier(await o.lire(() => { const b = (x) => document.querySelector(`.outils [data-commande="${x}"]`); return b('sens-monte').getAttribute('aria-pressed') === 'true' && b('sens-descend').getAttribute('aria-disabled') === 'true'; }), '« Monte » est choisi, « Descend » attend');
-    await o.lire(() => document.querySelector('.outils [data-commande="sens-descend"]').click());
-    verifier(/sous-sols/.test(await o.lire(() => window.jeu.session.message?.texte ?? '')), 'et il dit pourquoi');
+    verifier(await o.lire(() => { const b = (x) => document.querySelector(`.outils [data-commande="mene-${x}"]`); return b('etage').getAttribute('aria-pressed') === 'true' && b('grenier').getAttribute('aria-pressed') === 'false' && b('soussol').getAttribute('aria-disabled') === 'true' && /mène où/.test(document.querySelector('.consigne').textContent); }), '« Il mène où ? » : Étage est choisi, le sous-sol attend');
+    await o.lire(() => document.querySelector('.outils [data-commande="mene-soussol"]').click());
+    verifier(/sous-sol/.test(await o.lire(() => window.jeu.session.message?.texte ?? '')), 'et il dit pourquoi');
     await batir(o);
     verifier((await logis(o, d.ids.chez)).liaisons.join() === 'rond 0-1' && (await colonne(o)).n === 1, `l’escalier est commandé, et l’écran y monte (${JSON.stringify(await logis(o, d.ids.chez))})`);
-    await photo(o, 'etage-ou-grenier');
-    await barre('choix-etage');
-    await o.attendre(300);
     await photo(o, 'etage-commence');
     // Du sol, puis les murs, sur ceux d'en bas que l'on voit en pâle.
     const C = { x: d.chez.x - 3.5, y: d.chez.y - 3 };
@@ -11613,10 +11610,10 @@ async function etagesMaison(vue) {
     await o.t.main.clic('.ligne-k', 'Planches clouées');
     await o.t.main.clic('.fort-k');
     await o.attendre(700);
-    await batir(o);
-    await photo(o, 'grenier-ou-etage');
-    await barre('choix-grenier');
+    await barre('mene-grenier');
     await o.attendre(300);
+    await photo(o, 'mene-au-grenier');
+    await batir(o);
     await photo(o, 'grenier-commence');
     await menu('Sol');
     await o.t.glisser([await o.m(C.x + 3, C.y + 3), await o.m(C.x + 5, C.y + 3)]);
@@ -11630,10 +11627,10 @@ async function etagesMaison(vue) {
     await batir(o);
     const tout = await logis(o, d.ids.chez);
     verifier(JSON.stringify(tout.niveaux) === '[1,3]' && tout.lucarnes === 1, `grenier et lucarne (${JSON.stringify(tout)})`);
-    // Annuler les reprend un à un (la lucarne, le plancher, la réponse, l'échelle), Refaire les rend.
-    for (let k = 0; k < 4; k++) await o.lire(() => window.jeu.session.annuler());
+    // Annuler les reprend un à un (la lucarne, le plancher, l'échelle), Refaire les rend.
+    for (let k = 0; k < 3; k++) await o.lire(() => window.jeu.session.annuler());
     verifier(JSON.stringify((await logis(o, d.ids.chez)).niveaux) === '[1]', 'Annuler ôte la lucarne, puis le grenier');
-    for (let k = 0; k < 4; k++) await o.lire(() => window.jeu.session.refaire());
+    for (let k = 0; k < 3; k++) await o.lire(() => window.jeu.session.refaire());
     verifier(JSON.stringify(await logis(o, d.ids.chez)) === JSON.stringify(tout), 'Refaire rend les deux');
 
     // Le balcon : sur les poteaux, le sol suffit. Sa balustrade se pose toute seule.

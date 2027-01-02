@@ -1,6 +1,6 @@
 import { GRENIER } from '../../modele/etages-maison';
 import { nomDuNiveau } from '../../modele/chantier-etages';
-import { choixDuDessus, menuCommence, menuHaut, oterNiveau, repondreDessus } from './construire/hauts';
+import { choisirOu, menuCommence, menuHaut, oterNiveau, ouMene } from './construire/hauts';
 import { ficheExterieur } from '../../donnees/exterieur';
 import { MEUBLES } from '../../donnees/meubles';
 import { MURS, SOLS, TOITS } from '../../donnees/materiaux';
@@ -105,7 +105,7 @@ export function petitMenu(s: Session): PetitMenu | null {
 /** Tout ce qu'un bouton ou une touche peut faire maintenant : la barre, ou le petit menu de ce qui est choisi. */
 export function contexte(s: Session): { titre: string; actions: Action[] } {
   const barre = barreOutil(s);
-  if (barre) return { titre: s.trace.questions.length ? 'Ajouter une porte ici ?' : choixDuDessus(s) ? 'Étage ou grenier ?' : '', actions: barre };
+  if (barre) return { titre: s.trace.questions.length ? 'Ajouter une porte ici ?' : '', actions: barre };
   return (!s.visite && petitMenu(s)) || { titre: '', actions: [] };
 }
 
@@ -117,7 +117,6 @@ export function barreOutil(s: Session): Action[] | null {
     a('sans-porte', 'Plus tard', 'croix', () => s.trace.repondre(false), { commande: 'echapper' }),
     a('oui-porte', 'Ajouter', 'porte', () => s.trace.repondre(true), { principal: true, commande: 'valider' }),
   ];
-  if (choixDuDessus(s)) return [a('choix-grenier', 'Grenier', 'toit', () => repondreDessus(s, 'grenier')), a('choix-etage', 'Étage', 'mur', () => repondreDessus(s, 'etage'), { principal: true })];
   const { main, construire: k } = s;
   // « Annuler », en haut, ne reprend que le dernier geste : celui-ci a un autre nom, parce qu'il efface tout.
   const trace = s.pont ? !!s.pont.a : s.outil === 'terrain' && !main ? !s.pinceau.vide : k.retouche === 'rebatir' || (main?.genre === 'sol' || enChaine(main)) && (k.entame || s.trace.coins > 0);
@@ -127,8 +126,8 @@ export function barreOutil(s: Session): Action[] | null {
     const { placement: p } = s;
     const tourne = p.main.genre === 'copie' ? seTourne(s.partie.etat, p.main.de) : p.main.genre === 'haut' ? p.main.quoi === 'liaison' : (p.main.genre === 'meuble' || p.main.genre === 'exterieur') && !estMural(p.main);
     const sens = p.main.genre === 'haut' && p.main.quoi === 'liaison' ? [
-      a('sens-monte', 'Monte', 'monter', () => {}, { actif: true }),
-      a('sens-descend', 'Descend', 'descendre', () => s.avis('Un escalier qui descend viendra avec les caves et les sous-sols.'), { actif: false, eteint: true }),
+      ...ouMene(s, p.main).map((x) => a(`mene-${x.quoi}`, x.nom, x.quoi === 'etage' ? 'mur' : 'toit', () => (x.raison ? s.avis(x.raison) : choisirOu(s, x.quoi)), { actif: x.actif && !x.raison, ...(x.raison && { eteint: true }) })),
+      a('mene-soussol', 'Sous-sol', 'descendre', () => s.avis('Le sous-sol viendra bientôt.'), { actif: false, eteint: true }),
     ] : [];
     return [annuler, ...sens, ...(tourne ? [a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART))] : []), batir(p.bon, () => s.batirIci())];
   }
@@ -517,6 +516,6 @@ export function consigne(m: Main, coins = 0): string {
     case 'materiau': return m.source === 'toit' ? `${TOITS[m.id]?.nom ?? 'Toit'} : touche une maison.` : `${MURS[m.id]?.nom ?? 'Matériau'} : touche une pièce.`;
     case 'copie': return 'La copie : glisse, ou touche sa place, puis Bâtir.';
     case 'plan': return `${m.plan.nom} : glisse, ou touche sa place, puis Bâtir.`;
-    case 'haut': return m.quoi === 'lucarne' ? 'Lucarne : touche le toit, puis Bâtir.' : `${m.forme === 'echelle' ? 'Échelle' : 'Escalier'} : touche sa place, puis Bâtir.`;
+    case 'haut': return m.quoi === 'lucarne' ? 'Lucarne : touche le toit, puis Bâtir.' : m.forme === 'echelle' ? 'Elle mène où ? Place-la, puis Bâtir.' : 'Il mène où ? Place-le, puis Bâtir.';
   }
 }

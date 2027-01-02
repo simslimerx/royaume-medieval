@@ -34,6 +34,9 @@ export const RAISONS_ETAGE = {
   seul: 'Touche une pièce de la maison : c’est de là que l’on monte.',
   haut: 'Au-dessus du grenier, il n’y a que le toit.',
   ferme: 'Ferme d’abord les murs de ce niveau.',
+  deux: 'Une maison porte deux étages au plus, et un grenier.',
+  grenier: 'Il y a déjà un grenier au-dessus : ôte-le d’abord.',
+  plusHaut: 'Le grenier est plus haut : pose l’escalier à l’étage.',
   arrivee: 'L’escalier arrive ici : trace d’abord la pièce où il mène.',
   place: 'Il n’y a pas la place ici.',
   superpose: 'Deux escaliers ne se posent pas l’un au-dessus de l’autre.',
@@ -115,33 +118,23 @@ function grenierNu(dessous: PlanMurs, sol: string, id: (genre: string) => string
   const { dalles: _d, souvenirs: _s, ...nu } = dessous;
   return enEtage(GRENIER, deriver(nu, g, salles));
 }
-/** Ce que l'on peut bâtir au-dessus du niveau `n`, quand il n'y a encore rien : un étage, un grenier, les deux, ou pourquoi ni l'un ni l'autre. */
-export function dessusPossible(plan: PlanMaison, n: number): { etage?: 1 | 2; grenier?: true; raison?: string } {
-  if (n === GRENIER) return { raison: RAISONS_ETAGE.haut };
-  if (estCommence(plan, n)) return { raison: RAISONS_ETAGE.ferme };
-  const etage = prochainEtage(plan);
-  const [e, g] = [fauteNiveau(plan, etage), fauteNiveau(plan, GRENIER)];
-  return g ? { raison: g } : { grenier: true, ...(!e && { etage }) };
+export type Destination = 'etage' | 'grenier';
+/** « Il mène où ? » : pourquoi un escalier parti du niveau `n` ne peut pas mener là ; null : il le peut, que ce niveau existe déjà ou soit à bâtir. */
+export function destinations(plan: PlanMaison, n: number): Readonly<Record<Destination, string | null>> {
+  const faute = n === GRENIER ? RAISONS_ETAGE.haut : estCommence(plan, n) ? RAISONS_ETAGE.ferme : null;
+  if (faute) return { etage: faute, grenier: faute };
+  const k = n === 0 ? 1 : n === 1 ? 2 : null;
+  const v = voisin(plan, n);
+  return {
+    etage: k === null ? RAISONS_ETAGE.deux : etageDe(plan, k) ? null : etageDe(plan, GRENIER) ? RAISONS_ETAGE.grenier : fauteNiveau(plan, k),
+    grenier: v === GRENIER ? null : v === undefined ? fauteNiveau(plan, GRENIER) : RAISONS_ETAGE.plusHaut,
+  };
 }
 const nombre = (etat: EtatJeu, m: PlanMaison, compteur: number): ResultatDetaille => ({ ok: true, etat: { ...etat, maisons: remplacerMaison(etat, m), compteur }, cible: { genre: 'maison', maisonId: m.id } });
 /** La maison avec son grenier : le plancher `sol` d'un bord du toit à l'autre. */
 export function avecGrenier(m: PlanMaison, sol: string, ids: ReturnType<typeof numeros>): PlanMaison {
   const dessous = moule(planDuNiveau(m, appuiDe(m, GRENIER)) as PlanMurs, false);
   return dessous ? avecEtage(m, GRENIER, grenierNu(dessous, sol, (g) => ids.id(g))) : m;
-}
-/** « Étage ou Grenier ? » : la réponse du joueur, une fois là-haut. Au grenier, l'escalier mène alors sous le toit. */
-export function choisirDessus(etat: EtatJeu, maisonId: string, quoi: 'etage' | 'grenier'): ResultatDetaille {
-  const m = maisonDe(etat, maisonId);
-  const e = m?.etages?.find((x) => x.commence === 'choix');
-  if (!m || !e) return echec(INTROUVABLE.maison);
-  const ids = numeros(etat);
-  if (quoi === 'etage') return nombre(etat, avecEtage(m, e.n, { ...e, commence: 'etage' }), ids.compteur);
-  const sans = avecEtage(m, e.n, null);
-  const faute = fauteNiveau(sans, GRENIER);
-  if (faute) return echec(faute);
-  const neuf = avecEtage(sans, GRENIER, etageCommence(GRENIER, 'grenier'));
-  const liaisons = m.liaisons?.map((x) => (x.vers === e.n ? { ...x, vers: GRENIER as Niveau } : x));
-  return nombre(etat, accorderLiaisons({ ...neuf, ...(liaisons && { liaisons }) }), ids.compteur);
 }
 /** « Comme en bas » : les murs, les fenêtres et les pièces du dessous, d'un coup, sur un étage commencé. Le sol déjà peint reste. */
 export function commeEnBas(etat: EtatJeu, maisonId: string, n: Niveau): ResultatDetaille {
@@ -252,7 +245,7 @@ export function arriveeDehors(plan: PlanMaison, x: Pick<Liaison, 'forme' | 'doub
   }
   return null;
 }
-export type PoseLiaison = Pick<Liaison, 'forme' | 'richesse' | 'double'> & { point: Vec; angle?: number };
+export type PoseLiaison = Pick<Liaison, 'forme' | 'richesse' | 'double'> & { point: Vec; angle?: number; mene?: Destination };
 /** Pourquoi cette liaison ne tient pas là ; null : elle y tient. `sauf` : celle que l'on remplace ou que l'on déplace. */
 export function fauteLiaison(etat: EtatJeu, plan: PlanMaison, x: Liaison, sauf?: string): string | null {
   const zone = empriseLiaison(x);
@@ -278,8 +271,8 @@ export function fauteLiaison(etat: EtatJeu, plan: PlanMaison, x: Liaison, sauf?:
   return null;
 }
 /**
- * Pose une échelle ou un escalier qui MONTE du niveau `n` que l'on regarde. S'il n'y a rien au-dessus, il commence l'étage ou le grenier où il mène : le
- * joueur dira lequel une fois là-haut (`choisirDessus`) ; quand un seul se peut, c'est celui-là.
+ * Pose une échelle ou un escalier qui MONTE du niveau `n` que l'on regarde. `mene` : où le joueur veut qu'il mène ;
+ * absent, à l'étage, ou au grenier si l'étage ne se peut pas. Un niveau qui n'existe pas encore est commencé, vide.
  */
 export function poserLiaison(etat: EtatJeu, n: number, q: PoseLiaison): ResultatDetaille {
   const pres = pieceSous(etat, q.point);
@@ -291,15 +284,15 @@ export function poserLiaison(etat: EtatJeu, n: number, q: PoseLiaison): Resultat
   const richesse = Math.max(min, Math.min(max, Math.round(q.richesse)));
   const double = q.forme !== 'echelle' && !!q.double && richesse >= RICHESSES_LIAISON.double;
   const de = dedans && etageDe(plan, n) ? n : 0;
-  let avis: string | undefined;
-  if (dedans && voisin(plan, de) === undefined) {
-    const d = dessusPossible(plan, de);
-    if (d.raison !== undefined) return echec(d.raison, contoursMonde(plan).flat());
-    if (enAgrandissement(etat, plan.id)) return echec(RAISONS_ETAGE.travaux, contoursMonde(plan).flat());
-    if (d.etage) plan = avecEtage(plan, d.etage, etageCommence(d.etage, 'choix'));
-    else {
-      if (fauteNiveau(plan, prochainEtage(plan)) === RAISONS_ETAGE.leger) avis = 'Ces murs ne portent qu’un étage : là-haut, ce sera un grenier.';
-      plan = avecEtage(plan, GRENIER, etageCommence(GRENIER, 'grenier'));
+  if (dedans) {
+    const d = destinations(plan, de);
+    const ou = q.mene ?? (d.etage && !d.grenier ? 'grenier' : 'etage');
+    const faute = d[ou];
+    if (faute) return echec(faute, contoursMonde(plan).flat());
+    if (voisin(plan, de) === undefined) {
+      if (enAgrandissement(etat, plan.id)) return echec(RAISONS_ETAGE.travaux, contoursMonde(plan).flat());
+      const n = ou === 'grenier' ? GRENIER : de === 0 ? 1 : 2;
+      plan = avecEtage(plan, n, etageCommence(n, ou));
     }
   }
   const vers = voisin(plan, de);
@@ -317,7 +310,7 @@ export function poserLiaison(etat: EtatJeu, n: number, q: PoseLiaison): Resultat
     const f = fauteLiaison(etat, plan, x);
     if (f) { faute ??= f; continue; }
     const suite = accorderLiaisons({ ...plan, liaisons: [...(plan.liaisons ?? []), x] });
-    return { ...nombre(etat, suite, ids.compteur), ...(avis && { avis }) } as ResultatDetaille;
+    return nombre(etat, suite, ids.compteur);
   }
   return echec(faute ?? RAISONS_ETAGE.place);
 }

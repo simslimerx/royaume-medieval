@@ -129,9 +129,10 @@ describe('lucarnes et balcon', () => {
 });
 
 describe('un étage commencé par son escalier', () => {
-  const monter = (e: EtatJeu, n = 0, forme: 'echelle' | 'droit' = 'echelle'): EtatJeu => fait(C.poserLiaison(e, n, { forme, richesse: 3, point: p(5, 6), angle: 0 }));
+  const monter = (e: EtatJeu, n = 0, forme: 'echelle' | 'droit' = 'echelle', mene?: C.Destination): EtatJeu => fait(C.poserLiaison(e, n, { forme, richesse: 3, point: p(5, 6), angle: 0, ...(mene && { mene }) }));
   const plan = (e: EtatJeu): M.PlanMaison => e.maisons[0]!;
-  const etageChoisi = (e = monter(maison())): EtatJeu => fait(C.choisirDessus(e, id(e), 'etage'));
+  const etageChoisi = (): EtatJeu => monter(maison());
+  const grenierChoisi = (e = maison()): EtatJeu => monter(e, 0, 'echelle', 'grenier');
   const rendu = (e: EtatJeu): void => { const r = M.deserialiser(M.serialiser(e)); expect(r.ok && [r.etat.maisons, r.reparations]).toEqual([e.maisons, []]); };
   /** Trace ces murs, de coin en coin, et les rend. */
   const tracer = (e: EtatJeu, n: M.Niveau, l: readonly (readonly [number, number])[]): ResultatDetaille => {
@@ -144,7 +145,7 @@ describe('un étage commencé par son escalier', () => {
   it('l’escalier qui monte commence le niveau ; rien n’y compte encore, et tout se garde', () => {
     for (const forme of ['echelle', 'droit'] as const) {
       const e = monter(maison(), 0, forme);
-      expect(plan(e).etages).toEqual([M.etageCommence(1, 'choix')]);
+      expect(plan(e).etages).toEqual([M.etageCommence(1, 'etage')]);
       expect(plan(e).liaisons).toMatchObject([{ de: 0, vers: 1 }]);
       expect([M.estCommence(plan(e), 1), C.sommetDe(plan(e)), C.partCouverte(plan(e), 0), C.lucarnesVues(plan(e))]).toEqual([true, 0, 0, []]);
       rendu(e);
@@ -190,8 +191,7 @@ describe('un étage commencé par son escalier', () => {
     rendu(e);
   });
   it('grenier : poser le sol, c’est tout ; un seul espace sous le toit, sans mur à tracer, et le toit du bas reste', () => {
-    let e = monter(murs(geler(avecPieces([3, 3, 8, 9], [8, 3, 11, 9])), 'pierre'));
-    e = fait(C.choisirDessus(e, id(e), 'grenier'));
+    let e = grenierChoisi(murs(geler(avecPieces([3, 3, 8, 9], [8, 3, 11, 9])), 'pierre'));
     expect(plan(e).etages).toEqual([M.etageCommence(M.GRENIER, 'grenier')]);
     expect(plan(e).liaisons).toMatchObject([{ de: 0, vers: M.GRENIER }]);
     rendu(e);
@@ -204,15 +204,24 @@ describe('un étage commencé par son escalier', () => {
     expect([new Set(ids).size, [...avant].every((x) => ids.includes(x))]).toEqual([ids.length, true]);
     expect(rendreOutils(e, 3, ok(M.poserMeuble(C.vueOutils(e, 3), { type: 'tabouret', point: p(9, 4) })).etat).ok).toBe(true);
     rendu(e);
-    expect(peindre(fait(C.choisirDessus(monter(maison()), id(maison()), 'grenier')), 3, 13, 3, 15, 5).ok).toBe(false);
+    expect(peindre(grenierChoisi(), 3, 13, 3, 15, 5).ok).toBe(false);
   });
-  it('sous le toit d’un étage de bois, ce sera un grenier : on ne demande rien ; au-dessus du grenier, plus rien', () => {
-    let e = etage(maison('torchis'));
-    const r = C.poserLiaison(e, 1, { forme: 'echelle', richesse: 3, point: p(5, 6) });
-    expect(r.ok && r.avis).toContain('un grenier');
-    e = fait(r);
-    expect(M.niveauxDe(plan(e))).toEqual([0, 1, 3]);
-    expect(non(C.poserLiaison(e, 3, { forme: 'echelle', richesse: 3, point: p(8, 6) }))).toBe(C.RAISONS_ETAGE.haut);
+  it('« Il mène où ? » : chaque réponse impossible a sa raison ; un niveau qui existe déjà, l’escalier y mène, tout simplement', () => {
+    const R = C.RAISONS_ETAGE;
+    const ou = (e: EtatJeu, n: number): (string | null)[] => { const d = C.destinations(plan(e), n); return [d.etage, d.grenier]; };
+    expect(ou(maison(), 0)).toEqual([null, null]);
+    const bois = etage(maison('torchis'));
+    expect([ou(bois, 0), ou(bois, 1)]).toEqual([[null, R.plusHaut], [R.leger, null]]);
+    expect(M.niveauxDe(plan(monter(bois, 1)))).toEqual([0, 1, 3]);
+    expect(non(C.poserLiaison(bois, 1, { forme: 'echelle', richesse: 3, point: p(5, 6), mene: 'etage' }))).toBe(R.leger);
+    const pierre = etage(maison());
+    expect(plan(monter(pierre, 1, 'droit', 'etage')).etages!.at(-1)).toEqual(M.etageCommence(2, 'etage'));
+    expect(ou(etage(pierre, 2), 2)).toEqual([R.deux, null]);
+    const combles = etage(maison(), M.GRENIER);
+    expect([ou(combles, 0), ou(combles, 3)]).toEqual([[R.grenier, null], [R.haut, R.haut]]);
+    expect(plan(monter(combles)).etages).toEqual(plan(combles).etages);
+    expect(ou(etageChoisi(), 1)).toEqual([R.ferme, R.ferme]);
+    expect(plan(monter(pierre)).liaisons).toMatchObject([{ de: 0, vers: 1 }]);
   });
   it('deux maisons réunies, une maison copiée : l’étage commencé suit', () => {
     const e = fait(peindre(etageChoisi(), 1, 3, 3, 5, 5));

@@ -58,7 +58,7 @@ describe('le sol d’un balcon plante ses poteaux', () => {
   it('loin de la maison, sur son toit, ou avant d’avoir fermé l’étage : une phrase, la vraie raison', () => {
     expect(non(peindre(maison(), 5, 12, 9, 14))).toBe(C.RAISONS_ETAGE.poteaux);
     let e = geler(avecPieces([3, 3, 11, 9]));
-    e = fait(C.choisirDessus(fait(C.poserLiaison(e, 0, { forme: 'echelle', richesse: 3, point: p(5, 6) })), plan(e).id, 'etage'));
+    e = fait(C.poserLiaison(e, 0, { forme: 'echelle', richesse: 3, point: p(5, 6), mene: 'etage' }));
     expect(non(peindre(e, 5, 9, 9, 11))).toBe(C.RAISONS_ETAGE.ferme);
   });
   it('un arbre à la place des poteaux : on le dit, et rien n’est posé', () => {

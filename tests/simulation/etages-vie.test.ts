@@ -110,6 +110,15 @@ describe('monter et descendre', () => {
     const sans = minute(ok(C.retirerLiaison(e, L.id, e.maisons.find((h) => h.id === L.id)!.liaisons![0]!.id)).etat as EtatJeu);
     expect(lui(sans).auNiveau).toBeUndefined();
   });
+  it('en haut quand on ouvre les murs de l’étage, il redescend : l’étage n’est plus que commencé', () => {
+    const L = haut();
+    const e = jusqua(aller(L.e, { x: L.o.x + 3, y: L.o.y + 4 }, 1), (x) => lui(x).auNiveau === 1);
+    const ouvert = aNiveau(ok(C.retirerNiveau({ ...e, meubles: e.meubles.filter((m) => !m.auNiveau) }, L.id, M.GRENIER)).etat as EtatJeu, 1, (v) => M.supprimerMur(v, L.id, v.maisons.find((h) => h.id === L.id)!.murs![0]!.id));
+    expect(M.estCommence(ouvert.maisons.find((h) => h.id === L.id)!, 1)).toBe(true);
+    const apres = minute(minute(ouvert));
+    expect([lui(apres).auNiveau, lui(apres).escalier]).toEqual([undefined, undefined]);
+    expect(S.avancer(apres, 2).simulation!.personnes.length).toBe(e.simulation!.personnes.length);
+  });
   it('par l’escalier du dehors, jusqu’au balcon', () => {
     let L = ajouter(logis({ galerie: true }), 1);
     const cases = Array.from({ length: 96 }, (_, i) => ({ x: L.o.x * 2 + (i % 16), y: (L.o.y + 6) * 2 + Math.floor(i / 16) }));

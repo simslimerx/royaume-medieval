@@ -2,9 +2,9 @@ import type { Peintre } from '../../../catalogue/peintre';
 import type { Recette } from '../../../donnees/recettes';
 import { RESSOURCES } from '../../../donnees/ressources';
 import { recettePoste } from '../../../economie/couts';
-import { GRENIER, type Niveau, appuiDe, estCommence, etageDe, planDuNiveau, versMonde } from '../../../modele';
+import { GRENIER, type Niveau, appuiDe, estCommence, etageDe, pieceSous, planDuNiveau, versMonde } from '../../../modele';
 import {
-  RICHESSES_LIAISON, choisirDessus, commeEnBas, enrichirLiaison, niveauDuToit, niveauxDeLiaison, nomDuNiveau, partCouverte, piecesFermees, poserLiaison, poserLucarne, retirerLiaison, retirerLucarne,
+  type Destination, RICHESSES_LIAISON, commeEnBas, destinations, enrichirLiaison, niveauDuToit, niveauxDeLiaison, nomDuNiveau, partCouverte, piecesFermees, poserLiaison, poserLucarne, retirerLiaison, retirerLucarne,
   retirerNiveau, sommetDe,
 } from '../../../modele/chantier-etages';
 import { lireCarreaux } from '../../../modele/sols-dedans';
@@ -38,7 +38,7 @@ import type { Ligne } from './ligne';
 import { enMorceaux } from './ligne';
 
 /** Bâtir en hauteur, dans Construire : les trois tuiles (Escalier, Échelle, Lucarne), ce qu'on en pose, et le petit menu de ce qui est posé. Un étage n'a pas de tuile : on
- * pose l'escalier qui y mène, puis on dit là-haut si c'est un étage ou un grenier, et l'on y trace ses murs avec les outils d'en bas. */
+ * pose l'escalier qui y mène, on dit s'il mène à un étage ou à un grenier, et l'on y trace ses murs avec les outils d'en bas. */
 
 export type QuoiHaut = 'lucarne' | 'echelle' | 'escalier';
 export type MainHaut = Extract<Main, { genre: 'haut' }>;
@@ -150,17 +150,26 @@ export function commenceIci(s: Session): { maison: PlanMaison; n: Niveau; commen
   const commence = maison && estCommence(maison, n) ? etageDe(maison, n)!.commence : undefined;
   return maison && commence ? { maison, n: n as Niveau, commence } : null;
 }
-/** « Étage ou Grenier ? » : on ne le demande qu'une fois, en arrivant là-haut. */
-export const choixDuDessus = (s: Session): boolean => !s.main && !s.placement && !s.tiroir && commenceIci(s)?.commence === 'choix';
-export function repondreDessus(s: Session, quoi: 'etage' | 'grenier'): void {
-  const c = commenceIci(s);
-  if (!c || !s.appliquer(s.partie.surLeTout((e) => choisirDessus(e, c.maison.id, quoi)), false)) return;
-  if (quoi === 'grenier') s.niveaux.montrer(GRENIER);
+/** « Il mène où ? », pendant que l'on place un escalier : les deux réponses, celle qui vaut ici, et pourquoi l'autre ne se peut pas. */
+export function ouMene(s: Session, m: Extract<MainHaut, { quoi: 'liaison' }>): { quoi: Destination; nom: string; actif: boolean; raison: string | null }[] {
+  const { guides, partie } = s;
+  const id = guides.cible && 'maisonId' in guides.cible ? guides.cible.maisonId : pieceSous(partie.reel, s.placement?.ou ?? { x: NaN, y: NaN })?.maison.id;
+  const h0 = partie.reel.maisons.find((x) => x.id === id) ?? s.niveaux.regardee();
+  const d = h0 ? destinations(h0, etageDe(h0, partie.niveau) ? partie.niveau : 0) : { etage: null, grenier: null };
+  const la = m.mene ?? (d.etage && !d.grenier ? 'grenier' : 'etage');
+  return [{ quoi: 'etage', nom: 'Étage', actif: la === 'etage', raison: d.etage }, { quoi: 'grenier', nom: 'Grenier', actif: la === 'grenier', raison: d.grenier }];
+}
+/** La réponse : ce que l'on place se refait aussitôt, au même endroit. */
+export function choisirOu(s: Session, mene: Destination): void {
+  if (s.main?.genre !== 'haut' || s.main.quoi !== 'liaison') return;
+  s.main = { ...s.main, mene };
+  s.placement?.revoir(s.main);
+  s.version++;
 }
 /** Ce que l'on peut faire d'un étage ou d'un grenier commencé, tant que l'on ne tient rien. */
 export function menuCommence(s: Session): { titre: string; sous: string; copier?: () => void; sol: () => void; mur?: () => void; oter: () => void } | null {
   const c = commenceIci(s);
-  if (!c || c.commence === 'choix') return null;
+  if (!c) return null;
   const { maison: { id }, n } = c;
   const sol = (): void => s.prendreSol('bois');
   const oter = (): void => void oterNiveau(s, id);
@@ -193,7 +202,7 @@ const nomDeMain = (m: MainHaut, s: Session): string => (m.quoi === 'lucarne' ? '
 export function essaiHaut(s: Session, base: EtatJeu, m: MainHaut, p: Vec): Essai {
   return { r: s.partie.surLeTout((reel, n) => {
     if (m.quoi === 'lucarne') return poserLucarne(reel, p);
-    const r = poserLiaison(reel, n, { forme: m.forme, richesse: m.richesse, ...(m.double && { double: true as const }), point: p, ...(m.angle !== undefined && { angle: m.angle }) });
+    const r = poserLiaison(reel, n, { forme: m.forme, richesse: m.richesse, ...(m.double && { double: true as const }), ...(m.mene && { mene: m.mene }), point: p, ...(m.angle !== undefined && { angle: m.angle }) });
     // Il n'y avait rien au-dessus : c'est un niveau de plus, et cela vient avec le rang.
     const neuf = r.ok && r.etat.maisons.some((h) => (h.etages?.length ?? 0) > (reel.maisons.find((x) => x.id === h.id)?.etages?.length ?? 0));
     return neuf && dispoDe(reel, NIVEAU_ETAGE).acquis ? { ok: false as const, raison: `Il faut être au niveau ${NIVEAU_ETAGE} pour bâtir au-dessus.` } : r;

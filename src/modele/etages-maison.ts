@@ -333,7 +333,7 @@ export function fondreHauts(hote: PlanMurs, autres: readonly PlanMurs[]): Hauts 
     const modele = tous.map((m) => etageDe(m, n)?.balustrade?.modele).find((x) => x);
     // Un étage commencé reste commencé tant qu'aucune des maisons n'y a de pièce ; sinon, son sol peint d'avance s'en va.
     const clos = l.some((m) => m.pieces.length);
-    const commence = clos ? undefined : tous.map((m) => etageDe(m, n)?.commence).reduce((a, b) => (a && a !== 'choix' ? a : (b ?? a)), undefined);
+    const commence = clos ? undefined : tous.map((m) => etageDe(m, n)?.commence).find((x) => x);
     const nets = clos ? l.map((m) => { if (m.pieces.length) return m; const { dalles: _d, ...nu } = m; return nu; }) : l;
     return l.length ? [{ ...reunir(n, nets, hote), ...(commence && { commence }), ...(dehors.length && { dehors }), ...((modele || otes.length) && { balustrade: { ...(modele && { modele }), ...(otes.length && { otes }) } }) }] : [];
   });

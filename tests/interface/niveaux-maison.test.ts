@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { type Logis, aNiveau, ajouter, fini, logis, monter } from '../../src/jeu/banc/etages';
-import { contexte } from '../../src/jeu/interface/actions';
+import { consigne, contexte } from '../../src/jeu/interface/actions';
 import { lireLigne } from '../../src/jeu/interface/construire/ligne';
 import { detailDe, modelesDe, signeDe } from '../../src/jeu/interface/construire/modeles';
 import { caseDe, sectionsDe } from '../../src/jeu/interface/construire/sections';
@@ -63,35 +63,48 @@ describe('les boutons d’étage', () => {
 
 describe('bâtir au doigt', () => {
   /** Pose l'escalier au doigt, et monte. */
-  const commencer = (t: ReturnType<typeof devant>): void => {
+  const commencer = (t: ReturnType<typeof devant>, mene?: 'grenier'): void => {
     t.tuile('h-echelle', 'haut/echelle-3');
     t.s.placement!.viser({ x: simple.o.x + 6.5, y: simple.o.y + 1.5 });
+    if (mene) action(t, `mene-${mene}`).faire();
     expect(t.s.placement!.bon).toBe(true);
     t.s.batirIci();
   };
   const action = (t: ReturnType<typeof devant>, id: string) => contexte(t.s).actions.find((a) => a.id === id)!;
-  it('plus de tuile Étage : Escalier, Échelle, Lucarne ; en posant, « Monte » est choisi et « Descend » dit pourquoi il attend', () => {
+  it('plus de tuile Étage ; en posant, « Il mène où ? » : Étage, Grenier, et le sous-sol qui attend', () => {
     const t = devant(simple);
     expect(sectionsDe(t.s.partie.etat).flatMap((x) => x.cases).filter((c) => c.id.startsWith('h-')).map((c) => c.nom)).toEqual(['Escalier', 'Échelle', 'Lucarne']);
     t.tuile('h-escalier', 'haut/escalier-3');
     t.s.placement!.viser(t.c);
-    expect([action(t, 'sens-monte').actif, action(t, 'sens-descend').eteint]).toEqual([true, true]);
-    action(t, 'sens-descend').faire();
-    expect(t.s.message?.texte).toMatch(/sous-sols\.$/);
+    const ou = () => contexte(t.s).actions.filter((a) => a.id.startsWith('mene-')).map((a) => [a.libelle, a.actif, !!a.eteint]);
+    expect(consigne(t.s.main!)).toContain('mène où ?');
+    expect(ou()).toEqual([['Étage', true, false], ['Grenier', false, false], ['Sous-sol', false, true]]);
+    action(t, 'mene-soussol').faire();
+    expect(t.s.message?.texte).toBe('Le sous-sol viendra bientôt.');
+    action(t, 'mene-grenier').faire();
+    expect(ou().map((x) => x[1])).toEqual([false, true, false]);
+    t.s.batirIci();
+    expect(niveauxDe(t.maison())).toEqual([0, GRENIER]);
   });
-  it('l’escalier bâti, l’écran monte au niveau vide et demande une fois « Étage ou grenier ? »', () => {
+  it('un étage déjà là : l’escalier y mène ; le grenier, plus haut, est grisé et dit pourquoi', () => {
+    const t = devant(haute);
+    t.tuile('h-escalier', 'haut/escalier-3');
+    t.s.placement!.viser({ x: haute.o.x + 2, y: haute.o.y + 3 });
+    expect(action(t, 'mene-grenier').eteint).toBe(true);
+    action(t, 'mene-grenier').faire();
+    expect(t.s.message?.texte).toMatch(/plus haut/);
+    const { etages } = t.maison();
+    t.s.batirIci();
+    expect([t.maison().etages, t.maison().liaisons!.length]).toEqual([etages, 2]);
+  });
+  it('l’escalier bâti, l’écran monte au niveau vide, sans rien demander', () => {
     const t = devant(simple);
     const { pieces } = t.maison();
     commencer(t);
     expect([niveauxDe(t.maison()), t.r.n, t.s.partie.niveau]).toEqual([[0, 1], 1, 1]);
-    expect([contexte(t.s).titre, contexte(t.s).actions.map((a) => a.libelle)]).toEqual(['Étage ou grenier ?', ['Grenier', 'Étage']]);
-    action(t, 'choix-etage').faire();
     expect([contexte(t.s).titre, contexte(t.s).actions.map((a) => a.libelle)]).toEqual(['Étage', ['Comme en bas', 'Sol', 'Mur', 'Ôter']]);
     t.s.annuler();
-    expect(contexte(t.s).titre).toBe('Étage ou grenier ?');
-    t.s.annuler();
     expect(niveauxDe(t.maison())).toEqual([0]);
-    t.s.refaire();
     t.s.refaire();
     t.r.montrer(1);
     expect(contexte(t.s).titre).toBe('Étage');
@@ -100,7 +113,6 @@ describe('bâtir au doigt', () => {
   it('les murs, au doigt, se collent à ceux d’en bas ; fermés, le toit se refait et le prix le dit', () => {
     const t = devant(simple);
     commencer(t);
-    action(t, 'choix-etage').faire();
     action(t, 'commencer-mur').faire();
     const { o } = simple;
     const coins: [number, number][] = [[0.15, 0.1], [7.9, -0.12], [8.1, 5.9], [-0.1, 6.1], [0.1, 0.1]];
@@ -119,7 +131,6 @@ describe('bâtir au doigt', () => {
   it('« Comme en bas » dit son prix, le toit perdu, et attend « Oui »', () => {
     const t = devant(simple);
     commencer(t);
-    action(t, 'choix-etage').faire();
     action(t, 'comme-en-bas').faire();
     expect(t.s.construire.question!.texte).toMatch(/Il faut \d.* Le toit d’avant est perdu\.$/);
     expect(t.maison().etages![0]!.pieces).toEqual([]);
@@ -130,8 +141,7 @@ describe('bâtir au doigt', () => {
   });
   it('un grenier : un trait de sol, et c’est tout ; le toit reste', () => {
     const t = devant(simple);
-    commencer(t);
-    action(t, 'choix-grenier').faire();
+    commencer(t, 'grenier');
     expect([niveauxDe(t.maison()), t.r.n, contexte(t.s).titre]).toEqual([[0, GRENIER], GRENIER, 'Grenier']);
     action(t, 'commencer-sol').faire();
     t.glisser([[simple.o.x + 1, simple.o.y + 1], [simple.o.x + 3, simple.o.y + 1]]);
