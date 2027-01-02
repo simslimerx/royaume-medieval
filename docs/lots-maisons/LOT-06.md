@@ -7,7 +7,7 @@ Consigne pour une séance neuve. À lire avant : `CLAUDE.md`, `docs/METHODE-MAQU
 1. Le contenu se voit, à chaque ajout, sans paliers. Casier à vin « Goulots », 24 places, une par bouteille. Viande pendue : barre, couronne et cordes, douze crochets chacune.
 2. Trois tonneaux : ouvert 40 (neuf), à robinet 40 pour le vin et la bière (neuf), et le petit, LE tonneau du jeu, qui passe de 16 à 18 places. Le couvercle est posé à côté ; la nourriture s’empile en couches.
 3. Maie 80, caisse 40, table à fromages 30 (neuve). Coffres à vêtements, paniers : leur contenu aussi.
-4. Coffres d’argent : « Ouvrir » et « Fermer » au toucher, et il reste comme ça (`MeublePose.ouvert`). L’or monte ; les bijoux et les pierres qu’on y voit sont LES VRAIS, rangés dedans. Ouvert ou fermé, l’argent est à l’abri du prêteur.
+4. Coffres d’argent : « Ouvrir » et « Fermer » au toucher, et il reste comme ça (`MeublePose.ouvert`). L’or monte ; les bijoux et les pierres qu’on y voit sont LES VRAIS, rangés dedans, dans des places À PART : aucun coffre ne garde moins de pièces qu’avant. Ouvert ou fermé, l’argent est à l’abri du prêteur.
 5. L’or par terre, qui grossit : en tas (deux montagnes qui se rejoignent, avec sommets et crêtes) ou en lingots empilés en croix. Il n’est pas à l’abri du prêteur, mais rien ne se perd. Le sac de 1 500 pièces est un objet qui se pose sur un meuble plat.
 
 ## Les décisions qui comptent, à relire mot à mot

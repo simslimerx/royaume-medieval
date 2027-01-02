@@ -324,6 +324,9 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - Avec la fiche d’une maison, acceptée juste avant, tous les chapitres de la maquette sont arrêtés. Le découpage de la construction : `docs/PLAN-MAISONS.md`.
 - Les quatre réglages (fenêtre de choix, 2 janvier) : prix des richesses, bon 2 fois le simple, beau 4 fois, superbe 8 fois ; « un peu mieux », 5, 10 et 15 % ; un marchand reprend un lingot 1 000 pièces, son plein prix ; sur les présentoirs, ce qu’il a déjà (outils, bijoux, nourriture, tissus), les armes et armures avec les commerçants.
 - « si tu as des enjeux d'incompatibilité avec ce que le jeux fonctionne et ce que tu pense, me le poser en question ».
+- Quand on touche « Réparer », que répare-t-on ? Le toit et les murs : un seul bouton, un seul prix.
+- La brique et la pierre de taille, combien de temps sans soin avant la ruine ? « 15 et 20 » : brique 15 ans, pierre de taille 20 ans (la pierre garde 30, le marbre 60).
+- Ses vrais bijoux dans les coffres d’argent : des places à part. Chaque coffre garde autant de pièces qu’avant, et gagne quelques places pour les bijoux et les pierres.
 
 Dans ce cahier, quand deux lignes se contredisent, la plus récente (la plus basse) l’emporte.
 
