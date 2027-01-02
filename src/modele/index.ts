@@ -7,7 +7,7 @@ export type { Coin, GenreMur, Habitude, HabitudeVolets, Mur, Ouverture, Ouvertur
 export { SANS_SOL, estEnMurs, placerOuvertures, segmentsMur } from './plan';
 export { estHalle, facade } from './halles';
 export type { EtageMaison, Liaison, Lucarne, Niveau } from './plan';
-export { GRENIER, NIVEAUX, NOMS_NIVEAU, appuiDe, estNiveau, etageDe, meublesEnBas, niveauDuMeuble, niveauxDe, planDuNiveau, rendreNiveau, tientDessus, vueDuNiveau } from './etages-maison';
+export { GRENIER, NIVEAUX, NOMS_NIVEAU, appuiDe, estNiveau, etageDe, meublesEnBas, niveauDuMeuble, niveauxDe, planDuNiveau, rendreNiveau, surBalcon, surPoteaux, tientDessus, vueDuNiveau } from './etages-maison';
 export { versLocal, versMonde } from './geometrie';
 export { LARGEURS } from './places';
 export { PORTEE_MURALE, estMeubleMural } from './muraux';

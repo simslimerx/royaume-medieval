@@ -11,7 +11,7 @@ import { ecrireCarreaux, lireCarreaux, partager, transposer } from './sols-dedan
 import { aire, boite, contient, distance, estPoint, fois, intersection, largeurMin, milieu, moins, penetration, plus, projeter, rectangle, scalaire, segmentDans, versLocal, versMonde } from './geometrie';
 import { type Graphe, type Numeroteur, composantes, deduireSalles, normaliserMurs, panDe } from './graphe';
 import { batisAutour, boitePoint, elargir, meublesDehorsAutour, meublesDuBas, objetsAutour, tracesAutour } from './index-spatial';
-import { aDesHauts, copierHauts, fondreHauts, partagerHauts, suivreEnHaut } from './etages-maison';
+import { aDesHauts, copierHauts, fondreHauts, neTientPlus, partagerHauts, planDuNiveau, suivreEnHaut } from './etages-maison';
 import { LIEU_PROTEGE, PHRASES_SAUVAGES, chezSoi, maisonsPres } from './monde';
 import { direPassages, passagesDuMuret } from './portails-chemin';
 import { hallesDe } from './halles';
@@ -76,6 +76,7 @@ export const RAISONS_MUR = {
   relie: 'Sans ce mur, une pièce resterait toute seule au milieu d’une autre.',
   depasse: 'Ce mur passerait de l’autre côté d’un autre.',
   etage: 'Cette maison a un étage ou un sous-sol : enlève-le d’abord.',
+  dessus: 'L’étage du dessus ne tiendrait plus : change-le d’abord.',
 } as const;
 const ROUVERTE = 'Cette maison n’est plus fermée.';
 const PIECE_ROUVERTE = 'Une pièce n’est plus fermée.';
@@ -396,6 +397,10 @@ export function conclure({ etat, n, anciens, avant, voulu, trait, neufs = trait 
   const [closes, libres] = [nouveaux.filter((m) => m.pieces.length), nouveaux.filter((m) => !m.pieces.length)];
   // Sans pièce en bas, plus rien ne tient l'étage ni ne mène au sous-sol.
   if (libres.some(aDesHauts)) return echec(RAISONS_MUR.etage);
+  for (const m of closes) {
+    const tombe = neTientPlus(anciens, m);
+    if (tombe !== undefined) return echec(RAISONS_MUR.dessus, contoursMonde(planDuNiveau(m, tombe)!).flat());
+  }
   const remplacer = (liste: readonly PlanMaison[], neufs: readonly PlanMaison[]): PlanMaison[] => {
     const restants = [...neufs];
     const res = liste.flatMap((m) => {

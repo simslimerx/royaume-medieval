@@ -26,16 +26,17 @@ Les décisions du créateur, mot à mot : `docs/DECISIONS-MAISONS.md` (la ligne 
 | 7. Meubles neufs | Sept meubles, quatre richesses chacun, niveaux de 3 à 20 ; une richesse de plus demande un meuble neuf ; poêle à quatre ouvertures ; paravent qui coupe la lumière ; quatre présentoirs | 0, 3 |
 | 8. Lingot | Recettes au four de fondeur : 1 000 pièces ou 8 pépites, avec 2 paniers de charbon ; pour en ravoir l’argent, vente à un marchand | 6 |
 | 9. Fiche | « Gérer » dans Royaume, Domaine, Maisons, avec `royaume/standard.ts` : toit à réparer, étages, plan qui se grossit, chaleur cachée ou montrée, habitants, rangé ici, agrandir, nom par la pancarte, entretien, voir sur la carte | 1, 4, 5, 6 |
+| 11. Familles à l’étage | Louer un étage qui a son entrée ; les familles qui s’enrichissent bâtissent le leur | 1 |
 | 10. Réunion | Aide et phrases, équilibre des prix, ancienne partie, téléphone modeste (images par seconde la nuit et pendant que l’or monte), contre-vérification | tous |
 
 ## L’ordre
 
 1. Le lot 0 seul, vérifié par un vérificateur indépendant. Il est bâti et éteint ; ses essais : `tests/modele/etages-maison.test.ts` et `tests/simulation/demeures-socle.test.ts`. La suite (425 fichiers) et la vue `village` ont passé sur la machine de travail avant l’envoi final.
 2. En parallèle : 1, 3 et 6.
-3. En parallèle : 2, 4, 5, 7 et 8.
+3. En parallèle : 2, 4, 5, 7, 8 et 11.
 4. Le lot 9, puis le 10.
 
-Les lots 0, 1, 2, 5, 6, 7 et 8 touchent aux règles ou aux ressources : GitHub vert ET vérificateur indépendant avant la mise en ligne.
+Les lots 0, 1, 2, 5, 6, 7, 8 et 11 touchent aux règles ou aux ressources : GitHub vert ET vérificateur indépendant avant la mise en ligne.
 
 ## Réglé le 2 janvier
 
