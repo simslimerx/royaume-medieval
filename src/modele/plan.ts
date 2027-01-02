@@ -116,7 +116,11 @@ export interface EtageMaison {
   readonly dehors?: readonly ExterieurPose[];
   /** La balustrade de son balcon. Absente : bois simple, tout autour. */
   readonly balustrade?: Balustrade;
+  /** Commencé par un escalier, aucune pièce encore fermée : rien n'y compte. « choix » : étage ou grenier, le joueur ne l'a pas encore dit. Absent : un niveau ordinaire. */
+  readonly commence?: Commence;
 }
+export const COMMENCES = ['choix', 'etage', 'grenier'] as const;
+export type Commence = (typeof COMMENCES)[number];
 export const MODELES_BALUSTRADE = ['sculpte', 'pierre', 'fer'] as const;
 export type ModeleBalustrade = (typeof MODELES_BALUSTRADE)[number];
 export interface Balustrade {

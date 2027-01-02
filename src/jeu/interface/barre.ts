@@ -131,6 +131,8 @@ export function creerBarres(s: Session, commandes: Commandes, mode: () => ModeDe
       if (a.actif === undefined) b.removeAttribute('aria-pressed');
       else presser(b, a.actif);
       b.disabled = !!a.inactif;
+      b.classList.toggle('eteint', !!a.eteint);
+      if (a.eteint) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
       if (a.dit) b.setAttribute('aria-label', `${a.dit}, ${a.libelle}`);
     });
   };

@@ -2,10 +2,10 @@ import { MURS, SOLS } from '../donnees/materiaux';
 import { ficheExterieur } from '../donnees/exterieur';
 import type { ExterieurPose } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
-import { avecEtage, enEtage, estNiveau, surBalcon, surPoteaux } from './etages-maison';
+import { avecEtage, enEtage, estNiveau, etageCommence, porteUnPlancher, surBalcon } from './etages-maison';
 import { estPoint } from './geometrie';
 import type { Numeroteur } from './graphe';
-import { type Coin, type EtageMaison, FORMES_LIAISON, MODELES_BALUSTRADE, type Liaison, type Lucarne, type Mur, type Ouverture, type PlanMaison, type PlanMurs, SANS_SOL, type Salle, type SalleOuverte, placerOuvertures } from './plan';
+import { COMMENCES, type Coin, type EtageMaison, FORMES_LIAISON, MODELES_BALUSTRADE, type Liaison, type Lucarne, type Mur, type Ouverture, type PlanMaison, type PlanMurs, SANS_SOL, type Salle, type SalleOuverte, placerOuvertures } from './plan';
 import { coderMasque, decoderMasque } from './masque';
 import { accorder } from './pont';
 import { type Carreaux, caseDe, centreCase, ecrireCarreaux, lireCarreaux, partager } from './sols-dedans';
@@ -66,13 +66,23 @@ function lireHauts(plan: PlanMurs, b: Brut, o: OptionsLecture): PlanMurs {
     const n = e['n'];
     if (!estNiveau(n) || vus.has(n)) return (abime(), []);
     const { bonCoin: _b, ...sansBornes } = o;
+    const commence = COMMENCES.find((x) => x === e['commence']);
+    if (e['commence'] !== undefined && !commence) o.reparer('Un étage abîmé a été réparé.');
+    // Commencé, sans un mur : son escalier y mène, et son sol peint attend.
+    if (commence && !liste(e['murs']).length) {
+      vus.add(n);
+      const sols = e['dalles'] === undefined ? new Map<number, string>() : lireDalles(e['dalles']);
+      if (!sols) o.reparer('Un sol peint abîmé a été réparé.');
+      hors.set(n, sols ?? new Map());
+      return [etageCommence(n, commence)];
+    }
     const lu = lireUnNiveau({ id: plan.id, x: plan.x, y: plan.y, angle: plan.angle, toit: plan.toit, graine: plan.graine }, e, n < 0 ? o : sansBornes, hors.set(n, new Map()).get(n));
     if (!lu) return (abime(), []);
     vus.add(n);
     // « Aucune fenêtre au sous-sol. »
     const sombres = n < 0 ? lu.ouvertures.filter((x) => x.type !== 'fenetre') : lu.ouvertures;
     if (sombres.length !== lu.ouvertures.length) abime();
-    return [enEtage(n, { ...lu, ouvertures: sombres })];
+    return [{ ...enEtage(n, { ...lu, ouvertures: sombres }), ...(commence && !lu.pieces.length && { commence }) }];
   }).sort((x, y) => x.n - y.n);
   const fini = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
   const place = (x: Brut, genre: string): { id: string; x: number; y: number; angle: number } | null => (estPoint(x) && typeof x['id'] === 'string' ? { id: o.identifier(x['id'], genre), x: x.x, y: x.y, angle: fini(x['angle']) ? x['angle'] : 0 } : abime());
@@ -89,7 +99,7 @@ function lireHauts(plan: PlanMurs, b: Brut, o: OptionsLecture): PlanMurs {
   // Les balcons, une fois tous les niveaux connus : leur plancher est au-dessus de poteaux, et ce qu'on y a posé sur ce plancher.
   for (const e of etages) {
     const peints = hors.get(e.n)!;
-    const la = new Map([...peints].filter(([k]) => { const c = caseDe(k); return surPoteaux(fait, e.n, centreCase(c.x, c.y)); }));
+    const la = new Map([...peints].filter(([k]) => { const c = caseDe(k); return porteUnPlancher(fait, e.n, centreCase(c.x, c.y)); }));
     if (la.size !== peints.size) o.reparer('Un sol peint abîmé a été réparé.');
     if (la.size) fait = avecEtage(fait, e.n, { ...e, dalles: ecrireCarreaux(new Map([...lireCarreaux(e.dalles), ...la])) });
     const brutes = liste(liste(b['etages']).find((x) => x['n'] === e.n)!['dehors']);

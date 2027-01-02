@@ -444,6 +444,10 @@ if (s.ok) h = pousser(h, s.etat);
 ```
 `rendreNiveau` rapporte les murs, les sols, les meubles, l'état des portes et des volets, les habitudes et le toit. Un niveau tient sur celui du dessous, partout et pas seulement à ses coins (`tientDessus`) : tirer, ouvrir ou couper le bas, ou un étage sous un autre, est refusé si celui du dessus tombait (`neTientPlus`).
 
+**Un étage commencé.** Il n'y a pas de tuile « Étage » : `poserLiaison` (`chantier-etages.ts`) fait MONTER du niveau regardé, et s'il n'y a rien au-dessus, commence le niveau (`EtageMaison.commence`). `choisirDessus` répond à « Étage ou Grenier ? » ; à l'étage, le joueur peint le sol et trace les murs avec les outils d'en bas, ou `commeEnBas` recopie ceux du dessous ; au grenier, le premier trait de sol planchéie tout l'espace sous le toit. Tant qu'aucune pièce n'est fermée, `estCommence` est vrai : le niveau se garde et s'enregistre, mais il ne se bâtit pas, ne coûte rien, et le toit du dessous reste. Qui compte des niveaux lit `niveauxFaits`, pas `niveauxDe`.
+
+**Balcon, du trait aux poteaux.** `rendreOutils` (`balcon-pose.ts`) redresse un sol peint hors des murs et contre la maison, et plante ses poteaux au niveau du dessous avant d'appeler `rendreNiveau`. Tirer une rangée de poteaux fait suivre le plancher (`suivreBalcons`, `balcon-suivi.ts`, appelé par `conclure`) ; ce qui est posé sur le bout ôté refuse le geste.
+
 **Balcon.** Un sol peint hors des pièces, au-dessus d'une galerie à poteaux (`surPoteaux`), est le plancher d'un balcon : il reste dans les `dalles` du niveau. `surBalcon` dit si l'on est dessus. Ce qu'on y pose est, pour un meuble, dans `etat.meubles` avec `auNiveau` ; pour un objet du dehors, dans `EtageMaison.dehors`, que la vue montre dans `exterieurs` : il n'est donc PAS dans `etat.exterieurs`.
 
 Tant que `MAISONS_BRANCHEES` est éteint, aucune commande n'en crée.

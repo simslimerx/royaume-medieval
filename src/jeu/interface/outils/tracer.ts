@@ -1,7 +1,8 @@
 import { ficheExterieur } from '../../../donnees/exterieur';
 import {
-  type Chaine, type OutilChaine, type PieceSansEntree, type ResultatChaine, type ResultatDetaille, type TraitAimante, avancerChaine, batiDe, contourMur, creerTraceObjet, mursSous, nouvelleChaine, piecesSansEntree, porteUnTexte, poserOuverture, viserChaine,
+  type Chaine, type OutilChaine, type PieceSansEntree, type ResultatChaine, type ResultatDetaille, type TraitAimante, avancerChaine, batiDe, contourMur, creerTraceObjet, mursSous, nouvelleChaine, piecesSansEntree, porteUnTexte, poserOuverture, segmentsMur, viserChaine,
 } from '../../../modele';
+import { vueDuNiveau } from '../../../modele/etages-maison';
 import { nombreHalles } from '../selection';
 import { distance, projeter } from '../../../modele/geometrie';
 import type { Vec } from '../../../rendu/contrat';
@@ -126,9 +127,12 @@ export class Traceur {
     if (!s.aimant || chaine.outil.genre === 'sol') return p;
     const { etat } = s.partie;
     const dernier = points[points.length - 1];
-    for (const t of mursSous(etat, p, { tolerance: this.portee(COIN) })) {
+    // À l'étage, les murs du dessous attirent aussi : on bâtit sur eux.
+    const { niveau } = s.partie;
+    const sous = niveau > 0 ? [0, 1, 2].filter((n) => n < niveau).reverse().map((n) => vueDuNiveau(s.partie.reel, n)) : [];
+    for (const vu of [etat, ...sous]) for (const t of mursSous(vu, p, { tolerance: this.portee(COIN) })) {
       if (t.genre !== 'coin' && t.genre !== 'pan') continue;
-      const c = contourMur(etat, t)?.points;
+      const c = contourMur(vu, t)?.points;
       const q = c && (c.length > 1 ? projeter(p, c[0]!, c[1]!).point : c[0]!);
       if (q && distance(p, q) > this.portee(t.genre === 'coin' ? COIN : MUR)) continue;
       // Le mur d'où l'on part n'attire pas celui qui le quitte.
@@ -350,11 +354,11 @@ export class Traceur {
     if (!pas) return s.selection.choisir(null);
     if ('maisonId' in r) {
       this.fermee = r.finie && r.maisonId ? r.maisonId : null;
-      this.questions = (r.sansEntree ?? []).filter((x) => x.proposition);
+      this.questions = this.aDemander(r.sansEntree ?? []);
       const [a, b] = [nombreSalles(avant, r.maisonId), nombreSalles(s.partie.etat, r.maisonId)];
       const neuve = !avant.maisons.some((m) => m.id === r.maisonId);
       const halles = nombreHalles(s.partie.etat, r.maisonId) - nombreHalles(avant, r.maisonId);
-      const forme = halles > 0 ? (neuve ? 'Ta halle est couverte.' : 'Cet abri est couvert.') : neuve ? (s.vit ? 'Ta maison est tracée : touche Bâtir pour la commander.' : 'Ta maison est fermée : son toit est posé.') : 'Une pièce de plus.';
+      const forme = s.partie.niveau && neuve ? 'L’étage est fermé : son toit se refait.' : halles > 0 ? (neuve ? 'Ta halle est couverte.' : 'Cet abri est couvert.') : neuve ? (s.vit ? 'Ta maison est tracée : touche Bâtir pour la commander.' : 'Ta maison est fermée : son toit est posé.') : 'Une pièce de plus.';
       s.avis(r.avis ?? (b > a ? forme : r.finie && v.trait.ferme && s.hauteur === 'muret' ? 'Ton enclos est fermé.' : ''));
       this.montrerQuestion();
       return;
@@ -454,8 +458,13 @@ export class Traceur {
   /** Une commande vient de fermer une pièce sans porte, ou de lui ôter la sienne : on propose d'en ajouter une. */
   demander(resultat: ResultatDetaille): void {
     const r = resultat as ResultatDetaille & { sansEntree?: PieceSansEntree[] };
-    this.questions = (r.sansEntree ?? []).filter((x) => x.proposition);
+    this.questions = this.aDemander(r.sansEntree ?? []);
     if (this.questions.length) this.montrerQuestion();
+  }
+  /** Là-haut, on entre par l'escalier : on ne propose qu'une porte entre deux pièces, jamais une qui donne dans le vide. */
+  private aDemander(l: readonly PieceSansEntree[]): PieceSansEntree[] {
+    const { etat, niveau } = this.s.partie;
+    return l.filter(({ proposition: d }) => !!d && (!niveau || segmentsMur(batiDe(etat, d.maisonId)!).some((x) => x.murId === d.murId && x.type === 'cloison')));
   }
   oublierQuestions(): void {
     if (!this.questions.length) return;
@@ -476,7 +485,7 @@ export class Traceur {
     if (!q?.proposition || !oui) return this.montrerQuestion();
     if (s.appliquer(poserOuverture(s.partie.etat, { ...q.proposition, style: s.styles.porte }), false)) this.noter();
     // Une porte dans une cloison règle parfois deux pièces d'un coup ; les autres se redemandent avec une place à jour.
-    this.questions = piecesSansEntree(s.partie.etat, q.maisonId).filter((x) => x.proposition && reste.some((y) => y.pieceId === x.pieceId));
+    this.questions = this.aDemander(piecesSansEntree(s.partie.etat, q.maisonId)).filter((x) => reste.some((y) => y.pieceId === x.pieceId));
     this.montrerQuestion();
   }
 }

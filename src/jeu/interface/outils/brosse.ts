@@ -1,4 +1,5 @@
 import { RAISONS_ETAGE, casesDuBalcon, peutPorterUnSol } from '../../../modele/chantier-etages';
+import { pourraitPorter } from '../../../modele/balcon-pose';
 import { SOLS } from '../../../donnees/materiaux';
 import { type Case, type DevisSol, PINCEAUX_SOL, RAISONS_PONT, RAISONS_SOL, type ResultatDetaille, casesPinceauSol, devisSol, gommerSol, peindreSol, remplirSol, solPeintEn } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
@@ -180,7 +181,7 @@ export function direPris(s: Session): void {
 }
 
 /** À un étage, où un sol tiendrait. */
-const porteur = (s: Session): ((p: Vec) => boolean) | null => { const { niveau: n, reel } = s.partie; return n ? (p) => peutPorterUnSol(reel, n, p) : null; };
+const porteur = (s: Session): ((p: Vec) => boolean) | null => { const { niveau: n, reel } = s.partie; return n ? (p) => peutPorterUnSol(reel, n, p) || pourraitPorter(reel, n, p) : null; };
 /** Un trait complet : du début au pas d'annulation. */
 function peindreTrait(s: Session, passer: () => void): void {
   s.brosse.commencer(s.partie.etat, porteur(s));

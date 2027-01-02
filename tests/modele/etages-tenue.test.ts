@@ -139,7 +139,7 @@ describe('le balcon', () => {
   });
   it('peint dans le vide : refusé', () => {
     const e = maison();
-    expect(raison(M.rendreNiveau(e, 1, ok(M.peindreSol(M.vueDuNiveau(e, 1), cases(13, 13, 14, 14), 'bois', { portails: false })).etat))).toBe('Un balcon se pose sur des poteaux.');
+    expect(raison(M.rendreNiveau(e, 1, ok(M.peindreSol(M.vueDuNiveau(e, 1), cases(13, 13, 14, 14), 'bois', { portails: false })).etat))).toBe('Un balcon tient à la maison : commence contre un de ses murs.');
   });
   /** Le milieu, dans le repère de la maison, de chaque case de balcon gardée. */
   const gardees = (e: EtatJeu): number => balconsDe(e.maisons[0]!, 1).reduce((s, b) => s + b.cases.length, 0);
@@ -152,7 +152,7 @@ describe('le balcon', () => {
     expect([...balconsDe(e.maisons[0]!, 1)[0]!.sols.keys()]).toEqual(['pierre']);
     expect(M.tientDessus(e.maisons[0]!, 1)).toBe(true);
     // Un balcon déjà là n'excuse pas un trait tout entier dans le vide.
-    expect(raison(M.rendreNiveau(e, 1, ok(M.peindreSol(vueOutils(e, 1), cases(13, 13, 14, 14), 'bois', { portails: false })).etat))).toBe('Un balcon se pose sur des poteaux.');
+    expect(raison(M.rendreNiveau(e, 1, ok(M.peindreSol(vueOutils(e, 1), cases(13, 13, 14, 14), 'bois', { portails: false })).etat))).toBe('Un balcon tient à la maison : commence contre un de ses murs.');
   });
   it('un balcon de travers : pareil', () => {
     const droit = avecPlancher();

@@ -2,7 +2,7 @@ import { estAcheve } from './etages-acheve';
 import type { Recette } from '../donnees/recettes';
 import type { EtatJeu, ExterieurPose } from '../jeu/contrat';
 import { versMonde } from '../modele/geometrie';
-import { GRENIER, NIVEAUX, appuiDe, niveauxDe, planDuNiveau } from '../modele/etages-maison';
+import { GRENIER, NIVEAUX, appuiDe, estCommence, niveauxFaits, planDuNiveau } from '../modele/etages-maison';
 import { balconsDe, niveauxDeLiaison, partCouverte } from '../modele/chantier-etages';
 import { longueurBalustrade, modeleBalustrade } from '../modele/balustrade';
 import { type Liaison, MODELES_BALUSTRADE, type ModeleBalustrade, type PlanMaison } from '../modele/plan';
@@ -34,7 +34,8 @@ export function niveauxBatis(bas: PlanMaison): readonly PlanMaison[] {
   let r = virtuels.get(bas);
   if (!r) {
     r = NIVEAUX.flatMap((n) => {
-      const p = planDuNiveau(bas, n);
+      // Un étage seulement commencé attend ses murs : il n'y a encore rien à y bâtir.
+      const p = estCommence(bas, n) ? null : planDuNiveau(bas, n);
       if (!p) return [];
       const v = { ...p, id: nomDuNiveauBati(bas.id, n) };
       origines.set(v, { bas, n });
@@ -86,7 +87,7 @@ export function postesHauts(h: PlanMaison): PosteHaut[] {
   const res = new Map<string, PosteHaut>();
   const ajouter = (cle: string, niveau: number, quantite = 1): void => { const p = res.get(cle); if (p) p.quantite += quantite; else res.set(cle, { cle, quantite, recette: recetteHaute(cle)!, niveau }); };
   for (const x of voleesDe(o.bas, o.n)) ajouter(`${CLE_LIAISON}${modeleDe(x)}`, x.richesse);
-  if (o.bas.lucarnes?.length && o.n === Math.max(...niveauxDe(o.bas))) ajouter(CLE_LUCARNE, 2, o.bas.lucarnes.length);
+  if (o.bas.lucarnes?.length && o.n === Math.max(...niveauxFaits(o.bas))) ajouter(CLE_LUCARNE, 2, o.bas.lucarnes.length);
   const rampe = modeleBalustrade(o.bas, o.n);
   const metres = rampe === 'simple' ? 0 : longueurBalustrade(o.bas, o.n);
   if (rampe !== 'simple' && metres) ajouter(`${CLE_BALUSTRADE}${rampe}`, BALUSTRADES[rampe].niveau, metres);
@@ -127,6 +128,7 @@ export const estToitPerdu = (h: PlanMaison | undefined, cle: string): boolean =>
 
 /** Ses murs, son toit et son plancher sont faits : on y va, on y dort, on y range. Une fois prêt, il le reste pendant qu'on le change. Le bas : toujours. */
 export function niveauPret(etat: EtatJeu, maison: PlanMaison, n: number): boolean {
+  if (n && estCommence(maison, n)) return false;
   if (n === 0 || !etat.simulation?.batis) return true;
   const v = niveauxBatis(maison).find((x) => origines.get(x)!.n === n);
   const b = v && batiMaisonDe(etat, v.id);
@@ -140,11 +142,12 @@ export const peutCommencer = (etat: EtatJeu, h: PlanMaison, porteurFini: (porteu
   const o = origines.get(h);
   if (!o) return true;
   const a = appuiDe(o.bas, o.n);
-  const porteur = a === 0 ? o.bas : niveauxBatis(o.bas).find((x) => origines.get(x)!.n === a)!;
-  return porteurFini(porteur);
+  const porteur = a === 0 ? o.bas : niveauxBatis(o.bas).find((x) => origines.get(x)!.n === a);
+  return !!porteur && porteurFini(porteur);
 };
 /** Cette échelle, cet escalier est-il bâti jusqu'à ce niveau ? Ceux d'un même modèle se bâtissent dans l'ordre où on les a posés. */
 export function voleeFaite(etat: EtatJeu, maison: PlanMaison, x: Liaison, n: number): boolean {
+  if (estCommence(maison, n)) return false;
   if (!etat.simulation?.batis) return true;
   const memes = voleesDe(maison, n).filter((y) => modeleDe(y) === modeleDe(x));
   return (batiMaisonDe(etat, nomDuNiveauBati(maison.id, n))?.postes[`${CLE_LIAISON}${modeleDe(x)}`] ?? 0) > memes.indexOf(x) + 0.5;

@@ -94,7 +94,7 @@ export function chercher(liste: readonly Trouvable[], texte: string): Trouvable[
 
 const deOutil = (cle: string, nom: string, rubrique: string, utilite: string, icone: NomIcone, faire: (s: Session) => void): Trouvable => ({ cle: `outil/${cle}`, nom, rubrique, utilite, niveau: 0, prix: 0, quoi: { quoi: 'outil', icone, faire } });
 const deCase = (c: Case, rubrique: string, utilite: string, plus: Partial<Trouvable> = {}): Trouvable => ({ cle: `case/${c.id}`, nom: c.nom, rubrique, utilite, niveau: -1, prix: 0, quoi: { quoi: 'case', case: c }, ...plus });
-const HAUTS = { etage: 'Un étage, un grenier ou un sous-sol sur une maison.', lucarne: 'Une petite fenêtre dans le toit.', echelle: 'Monter à l’étage ou au grenier.', escalier: 'Monter à l’étage, du dedans ou du dehors.' } as const;
+const HAUTS = { lucarne: 'Une petite fenêtre dans le toit.', echelle: 'Monter, et bâtir un étage ou un grenier.', escalier: 'Monter, et bâtir un étage ou un grenier ; ou du dehors, jusqu’au balcon.' } as const;
 /** Une matière répond aussi au nom de sa famille : « pierre » trouve l'ardoise. */
 const utiliteDeSorte = (s: Sorte, id: string): string => (s.batir ? `${utiliteBatir(s.batir, id)} ${sorteBatir(s.batir, id)?.nom ?? ''}` : s.dehors ? utiliteDehors(id) : utiliteDe(id));
 /** Une case ouvre ses modèles ; un modèle cherché par son nom ouvre la même liste, sur sa ligne. */

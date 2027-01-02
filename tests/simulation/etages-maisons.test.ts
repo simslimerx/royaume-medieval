@@ -233,3 +233,41 @@ it('temps arrêté, un étage fini que l’on change reste bâti : le chantier n
   let e = garnirChantier(neuf).e;
   for (let j = 0; j < 8; j++) { for (const c of e.simulation!.chantiers) { const r = S.ordonner(e, ID_JOUEUR, { genre: 'chantier', chantierId: c.id }); if (r.ok) e = r.etat; } e = S.avancer(e, 6); expect(niveauPret(e, maison({ ...neuf, e }), 1)).toBe(false); }
 });
+
+describe('un étage commencé par son escalier', () => {
+  const choisir = (L: Logis, quoi: 'etage' | 'grenier'): Logis => ({ ...L, e: ok(C.choisirDessus(L.e, L.id, quoi)).etat });
+  const coin = (L: Logis) => ({ x: L.o.x + 6.5, y: L.o.y + 1.5 });
+  it('tant que rien n’est fermé, personne n’y travaille et rien ne se dépense ; fermé, il se bâtit, et les comptes sont justes', { timeout: 120_000 }, () => {
+    const depart = garnirChantier(logis({ mur: 'bois' }));
+    let L = choisir(monter(depart, { point: coin(depart) }), 'etage');
+    expect(niveauxBatis(maison(L))).toEqual([]);
+    const avant = ecarts(L.e);
+    let { e } = L;
+    for (let j = 0; j < 4; j++) e = S.avancer(e, 6);
+    comparer(avant, e, 'un jour sans murs');
+    expect(e.simulation!.chantiers.some((c) => c.id.startsWith(`${L.id}^`))).toBe(false);
+    expect(niveauPret(e, e.maisons.find((h) => h.id === L.id)!, 1)).toBe(false);
+    L = batir({ ...L, e: ok(C.commeEnBas(e, L.id, 1)).etat }, 1);
+    expect([...planDe(maison(L)).keys()].some((c) => c.includes('/toit/'))).toBe(true);
+    expect(M.etageDe(maison(L), 1)!.commence).toBeUndefined();
+  });
+  it('un grenier : son plancher et son échelle, 10 % de plus, et rien d’autre à payer', () => {
+    const depart = logis({ mur: 'pierre' });
+    const L = choisir(monter(depart, { point: coin(depart) }), 'grenier');
+    expect(niveauxBatis(maison(L))).toEqual([]);
+    const e = aNiveau(L.e, M.GRENIER, (v) => M.peindreSol(v, [{ x: (L.o.x + 1) * 2, y: (L.o.y + 1) * 2 }], 'bois'));
+    const [g] = niveauxBatis(maison({ ...L, e }));
+    expect([...planDe(g!).keys()].map((c) => c.split('/').slice(0, 2).join('/'))).toEqual(['sols/sol', 'sols/liaison']);
+    expect([...planDe(g!).values()].find((p) => p.cle.includes('/sol/'))!.quantite).toBeCloseTo(48, 6);
+  });
+  it('enregistré avant d’être fermé, il se retrouve ; sans ses murs, un étage bâti redevient rien, et ses matériaux reviennent', { timeout: 60_000 }, () => {
+    const depart = logis({ mur: 'pierre' });
+    const L = choisir(monter(depart, { point: coin(depart) }), 'etage');
+    const r = M.deserialiser(M.serialiser(L.e));
+    expect(r.ok && [r.etat.maisons, r.reparations]).toEqual([L.e.maisons, []]);
+    const plein = fini({ ...L, e: ok(C.commeEnBas(L.e, L.id, 1)).etat });
+    const e = ok(C.retirerNiveau(plein.e, L.id, 1)).etat;
+    const compte = ecarts(e);
+    comparer(compte, S.avancer(e, 8), 'étage ôté');
+  });
+});

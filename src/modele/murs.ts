@@ -6,6 +6,7 @@ import { LARGEURS, MARGE_ANGLE, placeLibre } from './places';
 import { batiDe, boiteMaison, contoursMonde, numeros, oublierBattants, pieceSous, poseMonde, rattacherA, tailleMeuble } from './etat';
 import { type PieceSansEntree, sansEntree } from './entrees';
 import { suivreSols } from './dallage';
+import { estFaute, suivreBalcons } from './balcon-suivi';
 import { decouper } from './faces';
 import { ecrireCarreaux, lireCarreaux, partager, transposer } from './sols-dedans';
 import { aire, boite, contient, distance, estPoint, fois, intersection, largeurMin, milieu, moins, penetration, plus, projeter, rectangle, scalaire, segmentDans, versLocal, versMonde } from './geometrie';
@@ -394,7 +395,14 @@ export function conclure({ etat, n, anciens, avant, voulu, trait, neufs = trait 
   }
 
   // ── L'état, et les meubles.
-  const [closes, libres] = [nouveaux.filter((m) => m.pieces.length), nouveaux.filter((m) => !m.pieces.length)];
+  // Les balcons suivent leurs poteaux, avant de dire si l'étage tient encore.
+  const suivis: PlanMurs[] = [];
+  for (const m of nouveaux) {
+    const s = suivreBalcons(etat, anciens.find((x) => x.id === m.id), m);
+    if (estFaute(s)) return refuser(s);
+    suivis.push(s);
+  }
+  const [closes, libres] = [suivis.filter((m) => m.pieces.length), nouveaux.filter((m) => !m.pieces.length)];
   // Sans pièce en bas, plus rien ne tient l'étage ni ne mène au sous-sol.
   if (libres.some(aDesHauts)) return echec(RAISONS_MUR.etage);
   for (const m of closes) {

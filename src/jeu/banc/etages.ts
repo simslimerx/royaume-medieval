@@ -2,6 +2,7 @@ import type { EtatJeu } from '../contrat';
 import type { IdRessource } from '../../donnees/ressources';
 import type { ResultatDetaille } from '../../modele/resultat';
 import * as M from '../../modele';
+import { rendreOutils } from '../../modele/balcon-pose';
 import * as C from '../../modele/chantier-etages';
 import { ID_JOUEUR, activerDemeures } from '../../simulation';
 import { type P, batiTout, batirPiece, donner } from './ferme';
@@ -33,7 +34,7 @@ export function logis({ l = 8, h = 6, mur = 'pierre', lit = false, galerie = fal
 }
 /** Un geste à un niveau, avec les outils de Construire. */
 export function aNiveau(e: EtatJeu, n: M.Niveau, f: (vue: EtatJeu) => ResultatDetaille): EtatJeu {
-  return ok(C.rendreOutils(e, n, ok(f(C.vueOutils(e, n)))));
+  return ok(rendreOutils(e, n, ok(f(C.vueOutils(e, n)))));
 }
 export const ajouter = (L: Logis, n: M.Niveau): Logis => ({ ...L, e: ok(C.ajouterNiveau(L.e, L.id, n)) });
 export const monter = (L: Logis, q: Partial<C.PoseLiaison> & { point: P }, n = 0): Logis => ({ ...L, e: ok(C.poserLiaison(L.e, n, { forme: 'echelle', richesse: 1, ...q })) });

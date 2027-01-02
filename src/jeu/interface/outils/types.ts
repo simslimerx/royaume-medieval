@@ -32,8 +32,8 @@ export type Main =
   | { genre: 'pont'; sol: string }
   | { genre: 'materiau'; source: 'mur' | 'toit'; id: string }
   | { genre: 'plan'; plan: PlanTout }
-  /** Bâtir en hauteur : un étage ou un grenier, une échelle ou un escalier, une lucarne (`../construire/hauts.ts`). */
-  | ({ genre: 'haut' } & ({ quoi: 'niveau'; n: Niveau } | { quoi: 'lucarne' } | { quoi: 'liaison'; forme: Liaison['forme']; richesse: number; double?: true; angle?: number }))
+  /** Bâtir en hauteur : une échelle ou un escalier, une lucarne (`../construire/hauts.ts`). */
+  | ({ genre: 'haut' } & ({ quoi: 'lucarne' } | { quoi: 'liaison'; forme: Liaison['forme']; richesse: number; double?: true; angle?: number }))
   /** La copie d'une chose bâtie : elle n'existe pas tant que « Bâtir » ne l'a pas commandée. `angle` : ce qu'on l'a tournée. */
   | { genre: 'copie'; de: Choisie; angle?: number };
 

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
+import { rendreOutils } from '../../src/modele/balcon-pose';
 import * as C from '../../src/modele/chantier-etages';
 import type { ResultatDetaille } from '../../src/modele/resultat';
+import { surfaceSol } from '../../src/modele/sols-dedans';
 import { avecPieces, geler, ok, p } from './outils';
 
 const fait = (r: ResultatDetaille): EtatJeu => geler(ok(r).etat);
@@ -42,7 +44,7 @@ describe('ajouter un niveau', () => {
     let e = etage(etage(maison()), 2);
     expect(non(C.retirerNiveau(e, id(e), 1))).toBe(C.RAISONS_ETAGE.dessus);
     const vue = ok(M.poserMeuble(C.vueOutils(e, 2), { type: 'lit_planches', point: p(5, 5) })).etat;
-    e = fait(C.rendreOutils(e, 2, vue));
+    e = fait(rendreOutils(e, 2, vue));
     expect(non(C.retirerNiveau(e, id(e), 2))).toBe(C.RAISONS_ETAGE.meubles);
     e = geler({ ...e, meubles: [] });
     e = fait(C.retirerNiveau(fait(C.retirerNiveau(e, id(e), 2)), id(e), 1));
@@ -66,11 +68,11 @@ describe('échelles et escaliers', () => {
     expect(non(C.poserLiaison(e, 1, { forme: 'droit', richesse: 3, point: p(5, 6), angle: 0 }).ok ? { ok: false, raison: C.fauteLiaison(e, e.maisons[0]!, { ...e.maisons[0]!.liaisons![0]!, id: 'x', de: 1, vers: 2 })! } : { ok: false, raison: '' })).toBe(C.RAISONS_ETAGE.superpose);
     for (const x of fait(C.poserLiaison(e, 1, { forme: 'rond', richesse: 5, double: true, point: p(5, 6) })).maisons[0]!.liaisons!) expect(C.fauteLiaison(e, e.maisons[0]!, x, x.id)).toBeNull();
   });
-  it('le double ne se prend que du niveau 5 ; sans étage, on refuse en une phrase', () => {
+  it('le double ne se prend que du niveau 5 ; hors d’une maison, on refuse en une phrase', () => {
     const e = etage(maison());
     expect(fait(C.poserLiaison(e, 0, { forme: 'droit', richesse: 4, double: true, point: p(5, 6) })).maisons[0]!.liaisons![0]!.double).toBeUndefined();
     expect(fait(C.poserLiaison(e, 0, { forme: 'droit', richesse: 5, double: true, point: p(5, 6) })).maisons[0]!.liaisons![0]!.double).toBe(true);
-    expect(non(C.poserLiaison(maison(), 0, { forme: 'echelle', richesse: 1, point: p(5, 5) }))).toBe(C.RAISONS_ETAGE.seul);
+    expect(non(C.poserLiaison(maison(), 0, { forme: 'echelle', richesse: 1, point: p(1, 1) }))).toBe(C.RAISONS_ETAGE.seul);
   });
   it('un meuble, en haut ou en bas, garde sa place', () => {
     const e = etage(ok(M.poserMeuble(maison(), { type: 'lit_planches', point: p(5, 6) })).etat);
@@ -95,9 +97,9 @@ describe('lucarnes et balcon', () => {
     for (const [a, b] of [[p(3, 9), p(3, 12)], [p(3, 12), p(11, 12)], [p(11, 12), p(11, 9)]] as const) e = ok(M.poserMur(e, a, b, { genre: 'poteaux' })).etat;
     return geler(e);
   };
-  const plancher = (e: EtatJeu, x0 = 3, x1 = 11, y1 = 12): ReturnType<typeof C.rendreOutils> => {
+  const plancher = (e: EtatJeu, x0 = 3, x1 = 11, y1 = 12): ReturnType<typeof rendreOutils> => {
     const cases = Array.from({ length: (x1 - x0) * 2 * (y1 - 9) * 2 }, (_, i) => ({ x: x0 * 2 + (i % ((x1 - x0) * 2)), y: 18 + Math.floor(i / ((x1 - x0) * 2)) }));
-    return C.rendreOutils(e, 1, ok(M.peindreSol(C.vueOutils(e, 1), cases, 'bois')).etat);
+    return rendreOutils(e, 1, ok(M.peindreSol(C.vueOutils(e, 1), cases, 'bois')).etat);
   };
   it('des poteaux, puis un sol par-dessus : c’est un balcon ; l’étage, lui, ne couvre pas la galerie', () => {
     const e = etage(galerie());
@@ -108,7 +110,7 @@ describe('lucarnes et balcon', () => {
     expect(C.balconsDe(b.maisons[0]!)[0]!.cases).toHaveLength(96);
     expect(C.partCouverte(b.maisons[0]!, 0)).toBeCloseTo(1, 6);
     // Un aller et retour par les outils ne change rien.
-    expect(fait(C.rendreOutils(b, 1, C.vueOutils(b, 1))).maisons).toEqual(b.maisons);
+    expect(fait(rendreOutils(b, 1, C.vueOutils(b, 1))).maisons).toEqual(b.maisons);
     const r = M.deserialiser(M.serialiser(b));
     expect(r.ok && r.etat.maisons).toEqual(b.maisons);
   });
@@ -118,10 +120,106 @@ describe('lucarnes et balcon', () => {
     // Un trait qui dépasse garde ce qui est sur les poteaux.
     expect(C.balconsDe(fait(plancher(e, 3, 11, 13)).maisons[0]!)[0]!.cases).toHaveLength(96);
     let b = fait(plancher(e));
-    b = fait(C.rendreOutils(b, 1, ok(M.poserMeuble(C.vueOutils(b, 1), { type: 'tabouret', point: p(5, 10.5) })).etat));
+    b = fait(rendreOutils(b, 1, ok(M.poserMeuble(C.vueOutils(b, 1), { type: 'tabouret', point: p(5, 10.5) })).etat));
     expect(b.meubles).toMatchObject([{ auNiveau: 1, maisonId: id(b) }]);
     b = fait(C.poserLiaison(b, 0, { forme: 'droit', richesse: 3, point: p(7, 13.6) }));
     expect(b.maisons[0]!.liaisons).toMatchObject([{ dehors: true, de: 0, vers: 1 }]);
     expect(non(C.poserLiaison(e, 0, { forme: 'droit', richesse: 3, point: p(7, 2) }))).toBe(C.RAISONS_ETAGE.sortie);
+  });
+});
+
+describe('un étage commencé par son escalier', () => {
+  const monter = (e: EtatJeu, n = 0, forme: 'echelle' | 'droit' = 'echelle'): EtatJeu => fait(C.poserLiaison(e, n, { forme, richesse: 3, point: p(5, 6), angle: 0 }));
+  const plan = (e: EtatJeu): M.PlanMaison => e.maisons[0]!;
+  const etageChoisi = (e = monter(maison())): EtatJeu => fait(C.choisirDessus(e, id(e), 'etage'));
+  const rendu = (e: EtatJeu): void => { const r = M.deserialiser(M.serialiser(e)); expect(r.ok && [r.etat.maisons, r.reparations]).toEqual([e.maisons, []]); };
+  /** Trace ces murs, de coin en coin, et les rend. */
+  const tracer = (e: EtatJeu, n: M.Niveau, l: readonly (readonly [number, number])[]): ResultatDetaille => {
+    let v = C.vueOutils(e, n);
+    for (let i = 1; i < l.length; i++) { const r = M.poserMur(v, p(...l[i - 1]!), p(...l[i]!), { mur: 'pierre', sol: 'bois' }); if (!r.ok) return r; v = r.etat; }
+    return rendreOutils(e, n, v);
+  };
+  const peindre = (e: EtatJeu, n: M.Niveau, x0: number, y0: number, x1: number, y1: number): ResultatDetaille => rendreOutils(e, n, ok(M.peindreSol(C.vueOutils(e, n), Array.from({ length: (x1 - x0) * (y1 - y0) * 4 }, (_, i) => ({ x: x0 * 2 + (i % ((x1 - x0) * 2)), y: y0 * 2 + Math.floor(i / ((x1 - x0) * 2)) })), 'pierre')).etat);
+
+  it('l’escalier qui monte commence le niveau ; rien n’y compte encore, et tout se garde', () => {
+    for (const forme of ['echelle', 'droit'] as const) {
+      const e = monter(maison(), 0, forme);
+      expect(plan(e).etages).toEqual([M.etageCommence(1, 'choix')]);
+      expect(plan(e).liaisons).toMatchObject([{ de: 0, vers: 1 }]);
+      expect([M.estCommence(plan(e), 1), C.sommetDe(plan(e)), C.partCouverte(plan(e), 0), C.lucarnesVues(plan(e))]).toEqual([true, 0, 0, []]);
+      rendu(e);
+      // Un tour par les outils, en haut comme en bas, n'y change rien.
+      for (const n of [1] as const) expect(fait(rendreOutils(e, n, C.vueOutils(e, n))).maisons).toEqual(e.maisons);
+      // L'escalier ôté, il ne reste rien du niveau vide.
+      expect(plan(fait(C.retirerLiaison(e, id(e), plan(e).liaisons![0]!.id)))).toEqual(plan(maison()));
+    }
+  });
+  it('étage : le sol d’abord, puis les murs ; la pièce fermée, il compte, et le sol peint est le sien', () => {
+    let e = etageChoisi();
+    e = fait(peindre(e, 1, 3, 3, 11, 9));
+    expect([M.estCommence(plan(e), 1), M.tientDessus(plan(e), 1), C.partCouverte(plan(e), 0)]).toEqual([true, true, 0]);
+    rendu(e);
+    e = fait(tracer(e, 1, [[3, 3], [8, 3], [8, 9]]));
+    expect([M.estCommence(plan(e), 1), M.etageDe(plan(e), 1)!.murs.length, M.etageDe(plan(e), 1)!.dalles!.length]).toEqual([true, 2, 1]);
+    rendu(e);
+    expect(fait(rendreOutils(e, 1, C.vueOutils(e, 1))).maisons).toEqual(e.maisons);
+    e = fait(tracer(e, 1, [[8, 9], [3, 9], [3, 3]]));
+    const haut = M.etageDe(plan(e), 1)!;
+    expect([M.estCommence(plan(e), 1), haut.commence, haut.pieces.length]).toEqual([false, undefined, 1]);
+    // Cinq mètres sur six de pierre ; pas de terrasse sur le reste.
+    expect(surfaceSol(M.planDuNiveau(plan(e), 1)!, 'pierre')).toBeCloseTo(30, 6);
+    expect(C.partCouverte(plan(e), 0)).toBeCloseTo(30 / 48, 6);
+    expect(plan(e).liaisons).toHaveLength(1);
+    rendu(e);
+  });
+  it('la première pièce doit contenir l’escalier ; hors de la maison, ni mur ni sol', () => {
+    const e = etageChoisi();
+    expect(non(tracer(e, 1, [[8, 3], [11, 3], [11, 9], [8, 9], [8, 3]]))).toBe(C.RAISONS_ETAGE.arrivee);
+    expect(non(tracer(e, 1, [[3, 3], [13, 3]]))).toContain('ne dépasse pas');
+    expect(peindre(e, 1, 13, 3, 15, 5).ok).toBe(false);
+  });
+  it('« Comme en bas » : les murs et les fenêtres du dessous, et le sol déjà peint', () => {
+    let e = fait(peindre(etageChoisi(), 1, 3, 3, 5, 5));
+    e = fait(C.commeEnBas(e, id(e), 1));
+    const haut = M.etageDe(plan(e), 1)!;
+    expect([haut.commence, haut.pieces.length, haut.murs.map((m) => m.materiau)]).toEqual([undefined, 1, ['pierre', 'pierre', 'pierre', 'pierre']]);
+    expect(surfaceSol(M.planDuNiveau(plan(e), 1)!, 'pierre')).toBeCloseTo(4, 6);
+    expect(plan(e).liaisons).toHaveLength(1);
+    const ids = M.tousLesIds(e);
+    expect(new Set(ids).size).toBe(ids.length);
+    rendu(e);
+  });
+  it('grenier : poser le sol, c’est tout ; un seul espace sous le toit, sans mur à tracer, et le toit du bas reste', () => {
+    let e = monter(murs(geler(avecPieces([3, 3, 8, 9], [8, 3, 11, 9])), 'pierre'));
+    e = fait(C.choisirDessus(e, id(e), 'grenier'));
+    expect(plan(e).etages).toEqual([M.etageCommence(M.GRENIER, 'grenier')]);
+    expect(plan(e).liaisons).toMatchObject([{ de: 0, vers: M.GRENIER }]);
+    rendu(e);
+    const avant = new Set(M.tousLesIds(e));
+    e = fait(peindre(e, 3, 3, 3, 4, 4));
+    expect([M.estCommence(plan(e), 3), C.partCouverte(plan(e), 0), M.etageDe(plan(e), 3)!.pieces.length]).toEqual([false, 0, 1]);
+    expect(surfaceSol(M.planDuNiveau(plan(e), 3)!, 'pierre')).toBeCloseTo(48, 6);
+    expect(plan(e).liaisons).toHaveLength(1);
+    const ids = M.tousLesIds(e);
+    expect([new Set(ids).size, [...avant].every((x) => ids.includes(x))]).toEqual([ids.length, true]);
+    expect(rendreOutils(e, 3, ok(M.poserMeuble(C.vueOutils(e, 3), { type: 'tabouret', point: p(9, 4) })).etat).ok).toBe(true);
+    rendu(e);
+    expect(peindre(fait(C.choisirDessus(monter(maison()), id(maison()), 'grenier')), 3, 13, 3, 15, 5).ok).toBe(false);
+  });
+  it('sous le toit d’un étage de bois, ce sera un grenier : on ne demande rien ; au-dessus du grenier, plus rien', () => {
+    let e = etage(maison('torchis'));
+    const r = C.poserLiaison(e, 1, { forme: 'echelle', richesse: 3, point: p(5, 6) });
+    expect(r.ok && r.avis).toContain('un grenier');
+    e = fait(r);
+    expect(M.niveauxDe(plan(e))).toEqual([0, 1, 3]);
+    expect(non(C.poserLiaison(e, 3, { forme: 'echelle', richesse: 3, point: p(8, 6) }))).toBe(C.RAISONS_ETAGE.haut);
+  });
+  it('deux maisons réunies, une maison copiée : l’étage commencé suit', () => {
+    const e = fait(peindre(etageChoisi(), 1, 3, 3, 5, 5));
+    const c = ok(M.dupliquerMaison(e, id(e), p(0, 7))).etat;
+    expect(c.maisons.map((m) => [m.etages![0]!.commence, m.etages![0]!.dalles?.length, m.liaisons!.length])).toEqual([['etage', 1, 1], ['etage', 1, 1]]);
+    // Un mur ôté en bas : l'étage ne tiendrait plus.
+    const mur = plan(e).murs![0]!.id;
+    expect(M.supprimerMur(e, id(e), mur).ok).toBe(false);
   });
 });

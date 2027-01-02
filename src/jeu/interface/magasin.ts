@@ -5,7 +5,8 @@ import {
   pousser, refaire, reglerHeure, reglerVitesse, serialiser, serialiserPlans, supprimerPlan,
 } from '../../modele';
 import type { Niveau, ResultatDetaille } from '../../modele';
-import { rendreOutils, vueOutils } from '../../modele/chantier-etages';
+import { rendreOutils } from '../../modele/balcon-pose';
+import { vueOutils } from '../../modele/chantier-etages';
 import { VITESSES } from '../../modele/horloge';
 import { unir } from '../../modele/masque';
 import { DELAI_DEMOLITION } from '../../simulation/donnees/chantiers';

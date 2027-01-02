@@ -5,7 +5,7 @@ import { contexte } from '../../src/jeu/interface/actions';
 import { lireLigne } from '../../src/jeu/interface/construire/ligne';
 import { detailDe, modelesDe, signeDe } from '../../src/jeu/interface/construire/modeles';
 import { caseDe, sectionsDe } from '../../src/jeu/interface/construire/sections';
-import { balconsDe } from '../../src/modele/chantier-etages';
+import { balconsDe, partCouverte } from '../../src/modele/chantier-etages';
 import { GRENIER, niveauDuMeuble, niveauxDe, peindreSol, pieceSous } from '../../src/modele';
 import * as S from '../../src/simulation';
 import { ID_JOUEUR } from '../../src/simulation/donnees/depart';
@@ -62,22 +62,82 @@ describe('les boutons d’étage', () => {
 });
 
 describe('bâtir au doigt', () => {
-  it('un étage : l’écran y monte, Annuler le reprend, Refaire le rend ; rien ne bouge en bas', () => {
+  /** Pose l'escalier au doigt, et monte. */
+  const commencer = (t: ReturnType<typeof devant>): void => {
+    t.tuile('h-echelle', 'haut/echelle-3');
+    t.s.placement!.viser({ x: simple.o.x + 6.5, y: simple.o.y + 1.5 });
+    expect(t.s.placement!.bon).toBe(true);
+    t.s.batirIci();
+  };
+  const action = (t: ReturnType<typeof devant>, id: string) => contexte(t.s).actions.find((a) => a.id === id)!;
+  it('plus de tuile Étage : Escalier, Échelle, Lucarne ; en posant, « Monte » est choisi et « Descend » dit pourquoi il attend', () => {
+    const t = devant(simple);
+    expect(sectionsDe(t.s.partie.etat).flatMap((x) => x.cases).filter((c) => c.id.startsWith('h-')).map((c) => c.nom)).toEqual(['Escalier', 'Échelle', 'Lucarne']);
+    t.tuile('h-escalier', 'haut/escalier-3');
+    t.s.placement!.viser(t.c);
+    expect([action(t, 'sens-monte').actif, action(t, 'sens-descend').eteint]).toEqual([true, true]);
+    action(t, 'sens-descend').faire();
+    expect(t.s.message?.texte).toMatch(/sous-sols\.$/);
+  });
+  it('l’escalier bâti, l’écran monte au niveau vide et demande une fois « Étage ou grenier ? »', () => {
     const t = devant(simple);
     const { pieces } = t.maison();
-    t.tuile('h-etage', 'haut/etage');
-    t.s.placement!.viser(t.c);
-    expect(t.s.placement!.bon).toBe(true);
-    const l = lireLigne(t.s)!;
-    expect([l.nom, l.morceaux.at(-1)!.texte]).toEqual(['Étage', 'Le toit d’avant est perdu']);
-    expect(l.morceaux.some((m) => m.ressource === 'paille')).toBe(true);
-    t.s.batirIci();
+    commencer(t);
     expect([niveauxDe(t.maison()), t.r.n, t.s.partie.niveau]).toEqual([[0, 1], 1, 1]);
-    expect(t.maison().pieces).toEqual(pieces);
+    expect([contexte(t.s).titre, contexte(t.s).actions.map((a) => a.libelle)]).toEqual(['Étage ou grenier ?', ['Grenier', 'Étage']]);
+    action(t, 'choix-etage').faire();
+    expect([contexte(t.s).titre, contexte(t.s).actions.map((a) => a.libelle)]).toEqual(['Étage', ['Comme en bas', 'Sol', 'Mur', 'Ôter']]);
+    t.s.annuler();
+    expect(contexte(t.s).titre).toBe('Étage ou grenier ?');
     t.s.annuler();
     expect(niveauxDe(t.maison())).toEqual([0]);
     t.s.refaire();
-    expect(niveauxDe(t.maison())).toEqual([0, 1]);
+    t.s.refaire();
+    t.r.montrer(1);
+    expect(contexte(t.s).titre).toBe('Étage');
+    expect(t.maison().pieces).toEqual(pieces);
+  });
+  it('les murs, au doigt, se collent à ceux d’en bas ; fermés, le toit se refait et le prix le dit', () => {
+    const t = devant(simple);
+    commencer(t);
+    action(t, 'choix-etage').faire();
+    action(t, 'commencer-mur').faire();
+    const { o } = simple;
+    const coins: [number, number][] = [[0.15, 0.1], [7.9, -0.12], [8.1, 5.9], [-0.1, 6.1], [0.1, 0.1]];
+    coins.forEach(([x, y], i) => {
+      t.toucher(o.x + x, o.y + y);
+      const l = lireLigne(t.s)!.morceaux.at(-1)!.texte;
+      if (i > 0) expect(l).toBe(i < 4 ? 'Ferme les murs, et le toit se refera' : 'Le toit d’avant est perdu');
+    });
+    t.s.construire.terminer();
+    const haut = t.maison().etages![0]!;
+    expect([haut.commence, haut.pieces.length, partCouverte(t.maison(), 0)]).toEqual([undefined, 1, 1]);
+    expect(haut.coins.map((c) => [c.x, c.y]).sort()).toEqual(t.maison().coins!.map((c) => [c.x, c.y]).sort());
+    t.s.annuler();
+    expect(t.maison().etages![0]!.pieces).toEqual([]);
+  });
+  it('« Comme en bas » dit son prix, le toit perdu, et attend « Oui »', () => {
+    const t = devant(simple);
+    commencer(t);
+    action(t, 'choix-etage').faire();
+    action(t, 'comme-en-bas').faire();
+    expect(t.s.construire.question!.texte).toMatch(/Il faut \d.* Le toit d’avant est perdu\.$/);
+    expect(t.maison().etages![0]!.pieces).toEqual([]);
+    t.s.construire.repondre();
+    expect(t.maison().etages![0]!.pieces).toHaveLength(1);
+    t.s.annuler();
+    expect(t.maison().etages![0]!.pieces).toEqual([]);
+  });
+  it('un grenier : un trait de sol, et c’est tout ; le toit reste', () => {
+    const t = devant(simple);
+    commencer(t);
+    action(t, 'choix-grenier').faire();
+    expect([niveauxDe(t.maison()), t.r.n, contexte(t.s).titre]).toEqual([[0, GRENIER], GRENIER, 'Grenier']);
+    action(t, 'commencer-sol').faire();
+    t.glisser([[simple.o.x + 1, simple.o.y + 1], [simple.o.x + 3, simple.o.y + 1]]);
+    expect(lireLigne(t.s)!.morceaux.some((m) => /perdu/.test(m.texte))).toBe(false);
+    t.s.construire.terminer();
+    expect(t.maison().etages![0]!.pieces).toHaveLength(1);
   });
   it('là-haut, les outils d’aujourd’hui : un lit posé à l’étage y est, et seulement là', () => {
     const t = devant(haute);
@@ -153,11 +213,12 @@ describe('bâtir au doigt', () => {
     t.s.prendreSol('pierre');
     const sols = (): number => [...balconsDe(t.maison(), 1)].reduce((n, b) => n + b.cases.length * 0.25, 0);
     t.glisser([[L.o.x + 1, L.o.y + 11.5], [L.o.x + 6, L.o.y + 11.5]]);
-    expect([sols(), t.s.message?.texte]).toEqual([0, 'Un balcon se pose sur des poteaux.']);
+    expect([sols(), t.s.message?.texte]).toEqual([0, 'Un balcon tient à la maison : commence contre un de ses murs.']);
     let vu = 0;
-    t.glisser([[L.o.x - 2, L.o.y + 7.5], [L.o.x + 10, L.o.y + 7.5], [L.o.x + 7, L.o.y + 11]], () => { t.s.brosse.suivre(); vu = t.s.brosse.devis!.surface; });
+    t.glisser([[L.o.x - 2, L.o.y + 7.5], [L.o.x + 10, L.o.y + 7.5], [L.o.x + 7, L.o.y + 9.3]], () => { t.s.brosse.suivre(); vu = t.s.brosse.devis!.surface; });
     expect(sols()).toBeGreaterThanOrEqual(8);
-    expect(vu).toBe(sols());
+    // Pendant le trait, on voit tout ce que peint le doigt ; levé, ce qui dépasse de moins d’un mètre s’est effacé.
+    expect(vu).toBeGreaterThanOrEqual(sols());
     expect(lireLigne(t.s)!.morceaux[0]!.texte).toBe(`${String(sols()).replace('.', ',')}\u00a0m²`);
     expect(contexte(t.s).actions.at(-1)).toMatchObject({ libelle: 'Bâtir', inactif: false });
     expect(t.s.message?.texte ?? '').not.toMatch(/poteaux/);
@@ -218,13 +279,56 @@ describe('bâtir au doigt', () => {
     t.s.construire.repondre();
     expect(niveauxDe(t.maison())).toEqual([0, 1]);
   });
-  it('le sous-sol attend son tour ; un étage se montre en gris avant le niveau 3', () => {
+  const balcon = (): { L: Logis; t: ReturnType<typeof devant>; sols: () => number } => {
+    const L = fini(ajouter(logis({ mur: 'pierre' }), 1));
+    const t = devant(L);
+    t.centrer(9);
+    t.s.ouvrirConstruire('maison');
+    t.r.choisir(1);
+    return { L, t, sols: () => balconsDe(t.maison(), 1).reduce((n, b) => n + b.cases.length * 0.25, 0) };
+  };
+  it('un sol contre la maison : le balcon et ses poteaux d’un seul trait, au prix des deux ; un seul Annuler reprend tout', () => {
+    const { L, t, sols } = balcon();
+    const avant = t.maison();
+    t.s.prendreSol('bois');
+    t.s.brosse.largeur = 2;
+    t.glisser([[L.o.x + 2, L.o.y + 7], [L.o.x + 6, L.o.y + 7.3]]);
+    expect(t.s.message?.texte ?? '').toBe('');
+    expect(sols()).toBeGreaterThanOrEqual(10);
+    expect(t.maison().murs!.filter((m) => m.genre === 'poteaux')).toHaveLength(3);
+    const l = lireLigne(t.s)!.morceaux;
+    expect([l.some((m) => m.ressource === 'bois'), l.at(-1)!.texte]).toEqual([true, 'Poteaux compris']);
+    t.s.construire.terminer();
+    t.s.annuler();
+    expect([t.maison().murs, t.maison().etages]).toEqual([avant.murs, avant.etages]);
+  });
+  it('les poteaux du balcon se tirent, d’en haut comme d’en bas ; le plancher suit', () => {
+    const { L, t, sols } = balcon();
+    t.s.prendreSol('bois');
+    t.s.brosse.largeur = 2;
+    t.glisser([[L.o.x + 2, L.o.y + 7], [L.o.x + 6, L.o.y + 7]]);
+    t.s.construire.terminer();
+    t.s.ouvrir(null);
+    const fini1 = sols();
+    const fond = L.o.y + 8;
+    t.toucher(L.o.x + 3, fond);
+    expect(contexte(t.s).titre).toBe('Balustrade');
+    t.glisser([[L.o.x + 4, fond], [L.o.x + 4, fond + 1]]);
+    expect(sols()).toBeGreaterThan(fini1 + 2);
+    t.s.annuler();
+    expect(sols()).toBe(fini1);
+    t.r.choisir(0);
+    t.toucher(L.o.x + 3, fond);
+    t.glisser([[L.o.x + 4, fond], [L.o.x + 4, fond + 1]]);
+    expect(sols()).toBeGreaterThan(fini1 + 2);
+  });
+  it('avant le niveau 3, une échelle ne commence pas un étage : on dit quand', () => {
     const e = { ...simple.e, simulation: { ...simple.e.simulation!, richesse: { ...simple.e.simulation!.richesse!, niveau: 2, rang: 1 } } } as EtatJeu;
     const t = devant(simple, e);
-    const q = caseDe(e, 'h-etage')!.quoi;
-    const l = modelesDe(t.s, q);
-    expect(l.map((m) => [m.nom, !!m.acquis, signeDe(e, m, detailDe(t.s, q, m)).mot])).toEqual([['Étage', true, 'Niv.\u00a03'], ['Grenier', true, 'Niv.\u00a03'], ['Sous-sol', true, 'Niv.\u00a03']]);
-    expect(detailDe(t.s, q, l[2]!).note).toMatch(/bientôt/);
+    t.tuile('h-echelle', 'haut/echelle-1');
+    t.s.placement!.viser({ x: simple.o.x + 6.5, y: simple.o.y + 1.5 });
+    expect(t.s.placement!.bon).toBe(false);
+    expect(niveauxDe(t.maison())).toEqual([0]);
   });
 });
 

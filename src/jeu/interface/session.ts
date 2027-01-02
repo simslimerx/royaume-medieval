@@ -52,6 +52,7 @@ import { deplacer, essaiDeplacer } from './outils/deplacer';
 import { jardin } from './outils/jardin';
 import { meubler } from './outils/meubler';
 import { attraper, prises, tirer, vuePrise } from './outils/poignees';
+import { attraperPoteau, rondsDesPoteaux, tirerPoteau } from './outils/poteaux';
 import { Pinceau, rondPinceau } from './outils/pinceau';
 import { gestePoser, toucherAvec } from './outils/poser';
 import { collectionDeReperes, rondsDesCollets } from './reperes';
@@ -175,7 +176,7 @@ export class Session implements EcouteurGestes {
   materiaux: { sol?: string; mur?: string; toit?: string } = {};
   /** Le sol d'une maison tracée quand le joueur n'en a pas choisi : le plancher de la caravane tant qu'il y en a, sinon celui du modèle. */
   get solTrace(): string | undefined {
-    return this.materiaux.sol ?? (this.vit && (caravane(this.partie.etat)?.reste.plancher ?? 0) >= 1 ? 'bois' : undefined);
+    return this.materiaux.sol ?? (this.partie.niveau ? 'bois' : undefined) ?? (this.vit && (caravane(this.partie.etat)?.reste.plancher ?? 0) >= 1 ? 'bois' : undefined);
   }
   /** Derniers modèles de porte et de fenêtre choisis : les prochaines les reprennent. */
   readonly styles: { porte: string; fenetre: string } = { porte: 'porte_planches', fenetre: 'volet_bois' };
@@ -1462,8 +1463,9 @@ export class Session implements EcouteurGestes {
     else if (long && this.longue) this.geste = deplacer(this, this.longue, depart);
     else if (this.main) this.geste = gestePoser(this, this.main, depart);
     else {
-      const prise = attraper(this, depart);
-      this.geste = prise ? tirer(this, prise, depart) : OUTILS[this.outil].saisir(this, depart, p);
+      const poteau = attraperPoteau(this, depart);
+      const prise = poteau ? null : attraper(this, depart);
+      this.geste = poteau ? tirerPoteau(this, poteau, depart) : prise ? tirer(this, prise, depart) : OUTILS[this.outil].saisir(this, depart, p);
     }
     this.longue = null;
     this.carteAuDoigt = !this.geste;
@@ -1833,7 +1835,7 @@ export class Session implements EcouteurGestes {
     const etage = this.etages.affichage;
     // Le nom d'un lieu ne se lit qu'en Regarder ; sa pancarte n'a pas de bulle ailleurs.
     const { noms, pancartes } = nomsSurLaCarte(apercu ?? this.partie.etat);
-    return { ...(this.niveaux.liste.length && { niveau: { n: this.niveaux.haut, ...(!this.visite && this.outil !== 'terrain' && { voulu: true as const }) } }), ...(noms.length && { pancartesDeLieu: pancartes, ...(this.outil === 'regarder' && !this.main && !this.familles.trace && { noms }) }), margesUtiles: this.margesUtiles, ...(etage && { etage }), ...(effetsCiel() !== 'completes' && { ciel: effetsCiel() }), grille, toitsOuverts: this.toitsOuverts(), marques: this.marques(), ...(etiquettes && { etiquettes }), ...((z) => z && { zonesDeTous: z })(this.dictee.zonesDeTous ?? this.familles.zoneDemandee), ...(this.dictee.cases?.acceptees.length ? { zonePeinte: this.dictee.cases } : this.outil === 'terrain' && !this.pinceau.vide && this.pinceau.travail !== 'champ' ? { zonePeinte: this.zonePeinte() } : {}), ...(apercu && { apercu: { ...apercu, horloge, ...(simulation && { simulation }), ...(portes && { portes }), ...(this.vuPendant(apercu) && { carte: this.vuPendant(apercu)! }) } }) };
+    return { ...((this.niveaux.liste.length || this.main?.genre === 'haut') && { niveau: { n: this.niveaux.haut, ...(!this.visite && this.outil !== 'terrain' && { voulu: true as const }) } }), ...(noms.length && { pancartesDeLieu: pancartes, ...(this.outil === 'regarder' && !this.main && !this.familles.trace && { noms }) }), margesUtiles: this.margesUtiles, ...(etage && { etage }), ...(effetsCiel() !== 'completes' && { ciel: effetsCiel() }), grille, toitsOuverts: this.toitsOuverts(), marques: this.marques(), ...(etiquettes && { etiquettes }), ...((z) => z && { zonesDeTous: z })(this.dictee.zonesDeTous ?? this.familles.zoneDemandee), ...(this.dictee.cases?.acceptees.length ? { zonePeinte: this.dictee.cases } : this.outil === 'terrain' && !this.pinceau.vide && this.pinceau.travail !== 'champ' ? { zonePeinte: this.zonePeinte() } : {}), ...(apercu && { apercu: { ...apercu, horloge, ...(simulation && { simulation }), ...(portes && { portes }), ...(this.vuPendant(apercu) && { carte: this.vuPendant(apercu)! }) } }) };
   }
 
   private memoVu: { apercu: unknown; present: unknown; carte: EtatJeu['carte'] } | null = null;
@@ -1884,6 +1886,8 @@ export class Session implements EcouteurGestes {
         }
       }
     }
+    // À l'étage, la balustrade choisie montre les ronds de ses poteaux : on les tire d'ici.
+    if (!enGeste && !this.visite) for (const p of rondsDesPoteaux(this)) res.push({ style: 'poignee', points: [p] });
     if (cible && !this.main) res.push(...this.liens(etat, cible));
     if (this.lue) {
       const lue = this.lueEn(etat);

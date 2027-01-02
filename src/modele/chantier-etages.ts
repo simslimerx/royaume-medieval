@@ -2,11 +2,14 @@ import { COTE_DALLE, type Dallage, type EtatJeu, type MeublePose } from '../jeu/
 import type { Vec } from '../rendu/contrat';
 import { contoursMonde, maisonDe, numeros, pieceSous, poseMonde, rattacherA, remplacerMaison, tailleMeuble } from './etat';
 import { aire, contient, distance, intersection, projeter, rectangle, versLocal, versMonde } from './geometrie';
-import { GRENIER, NOMS_NIVEAU, appuiDe, avecEtage, copierHauts, enEtage, etageDe, niveauDuMeuble, niveauxDe, planDuNiveau, rendreNiveau, surPoteaux, tientDessus, vueDuNiveau } from './etages-maison';
+import { GRENIER, NOMS_NIVEAU, appuiDe, avecEtage, copierHauts, enEtage, estCommence, etageCommence, etageDe, niveauDuMeuble, niveauxDe, niveauxFaits, planDuNiveau, porteUnPlancher, rendreNiveau, tientDessus, vueDuNiveau } from './etages-maison';
 import { estHalle, hallesDe } from './halles';
 import { ajouterPlages, masqueVide, plagesDe } from './masque';
-import { type EtageMaison, type Liaison, type Lucarne, type Niveau, type PlanMaison, type PlanMurs, estEnMurs, placerOuvertures, segmentsMur } from './plan';
+import { type EtageMaison, type Liaison, type Lucarne, type Niveau, type PlanMaison, type PlanMurs, type Salle, estEnMurs, placerOuvertures, segmentsMur } from './plan';
+import { deduireSalles, normaliserMurs } from './graphe';
+import { decouper } from './faces';
 import { deriver } from './pont';
+import { contourSalle } from './segments-graphe';
 import { type ResultatDetaille, INTROUVABLE, echec } from './resultat';
 import { MONDE, caseDe, centreCase, ecrireCarreaux, lireCarreaux, lieuEn, transposer } from './sols-dedans';
 
@@ -28,7 +31,10 @@ export const RAISONS_ETAGE = {
   halle: 'Il faut une pièce fermée dessous : des poteaux ne portent qu’un balcon.',
   dessus: 'Ôte d’abord ce qui est au-dessus.',
   meubles: 'Vide d’abord ce niveau : il y reste des meubles.',
-  seul: 'Il faut un étage ou un grenier où monter.',
+  seul: 'Touche une pièce de la maison : c’est de là que l’on monte.',
+  haut: 'Au-dessus du grenier, il n’y a que le toit.',
+  ferme: 'Ferme d’abord les murs de ce niveau.',
+  arrivee: 'L’escalier arrive ici : trace d’abord la pièce où il mène.',
   place: 'Il n’y a pas la place ici.',
   superpose: 'Deux escaliers ne se posent pas l’un au-dessus de l’autre.',
   mur: 'Un mur passe ici, en haut ou en bas.',
@@ -36,18 +42,18 @@ export const RAISONS_ETAGE = {
   sortie: 'L’escalier du dehors arrive à un balcon ou à une porte de l’étage.',
   lucarne: 'Une lucarne se pose sur le toit d’une maison à étage ou à grenier.',
   lucarnes: 'Il y a déjà une lucarne ici.',
-  poteaux: 'Un balcon se pose sur des poteaux.',
+  poteaux: 'Un balcon tient à la maison : commence contre un de ses murs.',
   travaux: 'On agrandit déjà cette maison : attends la fin de ses travaux.',
 } as const;
 
 /** Les pièces fermées d'un niveau : sous une halle, on est dehors. */
 export const piecesFermees = (p: PlanMaison): PlanMaison['pieces'] => p.pieces.filter((x) => !estHalle(p, x.id));
-/** Le plus haut niveau où l'on monte ; 0 : que le bas. */
-export const sommetDe = (plan: Pick<PlanMaison, 'etages'>): number => Math.max(...niveauxDe(plan));
+/** Le plus haut niveau où l'on monte ; 0 : que le bas. Un étage seulement commencé ne compte pas. */
+export const sommetDe = (plan: PlanMaison): number => Math.max(...niveauxFaits(plan));
 /** Le premier niveau au-dessus (ou au-dessous, pour `sens` −1) ; rien : on est au bout. */
 export const voisin = (plan: Pick<PlanMaison, 'etages'>, n: number, sens: 1 | -1 = 1): number | undefined => { const l = niveauxDe(plan); return l[l.indexOf(n) + sens]; };
 /** Le même plan sans ses galeries à poteaux, ni ses portes et fenêtres du dehors. */
-function moule(plan: PlanMurs, fenetres: boolean): PlanMurs | null {
+export function moule(plan: PlanMurs, fenetres: boolean): PlanMurs | null {
   const halles = hallesDe(plan);
   const salles = plan.salles.filter((s) => !s.cour && !halles.has(s.id));
   if (!salles.length) return null;
@@ -93,6 +99,64 @@ export function ajouterNiveau(etat: EtatJeu, maisonId: string, n: Niveau): Resul
   const suite = accorderLiaisons(avecEtage(m, n, e));
   return { ok: true, etat: { ...etat, maisons: remplacerMaison(etat, suite), compteur: ids.compteur }, cible: { genre: 'maison', maisonId } };
 }
+/** Tout l'espace sous le toit, d'un seul tenant. Ses bords sont ceux du toit : le joueur n'a pas de murs à tracer. */
+function grenierNu(dessous: PlanMurs, sol: string, id: (genre: string) => string): EtageMaison {
+  const cote = new Map<string, number>();
+  for (const s of dessous.salles) for (const m of new Set(s.murs)) cote.set(m, (cote.get(m) ?? 0) + 1);
+  const bords = dessous.murs.filter((m) => cote.get(m.id) === 1);
+  const noms = new Map([...new Set(bords.flatMap((m) => [m.a, m.b]))].map((c) => [c, id('coin')]));
+  const murs = bords.map((m) => ({ id: id('mur'), a: noms.get(m.a)!, b: noms.get(m.b)!, materiau: 'bois' }));
+  const num = (genre: 'coin' | 'mur' | 'salle'): string => id(genre === 'salle' ? 'piece' : genre);
+  // Là où finissait une cloison, le bord redevient d'un seul trait.
+  const g = normaliserMurs({ coins: dessous.coins.flatMap((c) => (noms.has(c.id) ? [{ ...c, id: noms.get(c.id)! }] : [])), murs, ouvertures: [] }, num);
+  // Une cour entourée de pièces reste une cour : rien n'est au-dessus d'elle.
+  const creuse = (s: Salle): boolean => { const q = contourSalle(g, s).map(({ x, y }) => ({ x, y })); return !dessous.pieces.some((p) => decouper(q).some((c) => Math.abs(aire(intersection(c, p.contour))) > 0.1)); };
+  const salles = deduireSalles(g, null, num, sol).filter((s) => !s.cour && !creuse(s));
+  const { dalles: _d, souvenirs: _s, ...nu } = dessous;
+  return enEtage(GRENIER, deriver(nu, g, salles));
+}
+/** Ce que l'on peut bâtir au-dessus du niveau `n`, quand il n'y a encore rien : un étage, un grenier, les deux, ou pourquoi ni l'un ni l'autre. */
+export function dessusPossible(plan: PlanMaison, n: number): { etage?: 1 | 2; grenier?: true; raison?: string } {
+  if (n === GRENIER) return { raison: RAISONS_ETAGE.haut };
+  if (estCommence(plan, n)) return { raison: RAISONS_ETAGE.ferme };
+  const etage = prochainEtage(plan);
+  const [e, g] = [fauteNiveau(plan, etage), fauteNiveau(plan, GRENIER)];
+  return g ? { raison: g } : { grenier: true, ...(!e && { etage }) };
+}
+const nombre = (etat: EtatJeu, m: PlanMaison, compteur: number): ResultatDetaille => ({ ok: true, etat: { ...etat, maisons: remplacerMaison(etat, m), compteur }, cible: { genre: 'maison', maisonId: m.id } });
+/** La maison avec son grenier : le plancher `sol` d'un bord du toit à l'autre. */
+export function avecGrenier(m: PlanMaison, sol: string, ids: ReturnType<typeof numeros>): PlanMaison {
+  const dessous = moule(planDuNiveau(m, appuiDe(m, GRENIER)) as PlanMurs, false);
+  return dessous ? avecEtage(m, GRENIER, grenierNu(dessous, sol, (g) => ids.id(g))) : m;
+}
+/** « Étage ou Grenier ? » : la réponse du joueur, une fois là-haut. Au grenier, l'escalier mène alors sous le toit. */
+export function choisirDessus(etat: EtatJeu, maisonId: string, quoi: 'etage' | 'grenier'): ResultatDetaille {
+  const m = maisonDe(etat, maisonId);
+  const e = m?.etages?.find((x) => x.commence === 'choix');
+  if (!m || !e) return echec(INTROUVABLE.maison);
+  const ids = numeros(etat);
+  if (quoi === 'etage') return nombre(etat, avecEtage(m, e.n, { ...e, commence: 'etage' }), ids.compteur);
+  const sans = avecEtage(m, e.n, null);
+  const faute = fauteNiveau(sans, GRENIER);
+  if (faute) return echec(faute);
+  const neuf = avecEtage(sans, GRENIER, etageCommence(GRENIER, 'grenier'));
+  const liaisons = m.liaisons?.map((x) => (x.vers === e.n ? { ...x, vers: GRENIER as Niveau } : x));
+  return nombre(etat, accorderLiaisons({ ...neuf, ...(liaisons && { liaisons }) }), ids.compteur);
+}
+/** « Comme en bas » : les murs, les fenêtres et les pièces du dessous, d'un coup, sur un étage commencé. Le sol déjà peint reste. */
+export function commeEnBas(etat: EtatJeu, maisonId: string, n: Niveau): ResultatDetaille {
+  const m = maisonDe(etat, maisonId);
+  const e = m && etageDe(m, n);
+  if (!m || !e?.commence) return echec(INTROUVABLE.maison);
+  const r = ajouterNiveau({ ...etat, maisons: remplacerMaison(etat, avecEtage(sansVide(m, 'liaisons', []), n, null)) }, maisonId, n);
+  if (!r.ok) return r;
+  const neuf = maisonDe(r.etat, maisonId)!;
+  const suite = avecEtage({ ...neuf, ...(m.liaisons && { liaisons: m.liaisons }) }, n, { ...etageDe(neuf, n)!, ...(e.dalles && { dalles: e.dalles }) });
+  const la = planDuNiveau(suite, n)!;
+  const dalles = ecrireCarreaux(new Map([...lireCarreaux(e.dalles)].filter(([k]) => { const c = caseDe(k); return !!lieuEn(la, centreCase(c.x, c.y)); })));
+  const { dalles: _d, ...nu } = etageDe(suite, n)!;
+  return { ...r, etat: { ...r.etat, maisons: remplacerMaison(r.etat, accorderLiaisons(avecEtage(suite, n, { ...nu, ...(dalles.length && { dalles }) }))) } };
+}
 /** Ôte un niveau vide, et les escaliers qui n'y mènent plus. */
 export function retirerNiveau(etat: EtatJeu, maisonId: string, n: Niveau): ResultatDetaille {
   const m = maisonDe(etat, maisonId);
@@ -129,14 +193,19 @@ function surLePlancher(p: PlanMaison, zone: readonly Vec[]): boolean {
   const formes = piecesFermees(p).map((x) => x.contour);
   const milieux = zone.map((a, i) => { const b = zone[(i + 1) % zone.length]!; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; });
   if (![...zone, ...milieux].every((q) => formes.some((f) => contient(f, q, AU_SOL)))) return false;
-  return !segmentsMur(p).some((s) => s.genre !== 'poteaux' && Array.from({ length: 9 }, (_, i) => ({ x: s.a.x + ((s.b.x - s.a.x) * i) / 8, y: s.a.y + ((s.b.y - s.a.y) * i) / 8 })).some((q) => contient(zone, q, -AU_SOL)));
+  return !traverse(p, zone);
+}
+/** Un mur passe-t-il au travers de cette place ? */
+function traverse(p: PlanMaison, zone: readonly Vec[]): boolean {
+  return segmentsMur(p).some((s) => s.genre !== 'poteaux' && Array.from({ length: 9 }, (_, i) => ({ x: s.a.x + ((s.b.x - s.a.x) * i) / 8, y: s.a.y + ((s.b.y - s.a.y) * i) / 8 })).some((q) => contient(zone, q, -AU_SOL)));
 }
 /** Les niveaux qu'une échelle relie vraiment : tous ceux où elle trouve un plancher, d'une traite. Un escalier : ses deux bouts. */
 export function niveauxDeLiaison(plan: PlanMaison, x: Liaison): readonly number[] {
   const l = niveauxDe(plan);
   if (x.forme !== 'echelle' || x.dehors) return l.includes(x.de) && l.includes(x.vers) && x.de !== x.vers ? [x.de, x.vers] : [];
   const zone = empriseLiaison(x);
-  const tient = (n: number): boolean => surLePlancher(planDuNiveau(plan, n)!, zone);
+  // Un étage commencé n'a pas encore de pièces : l'échelle y arrive là où il y en a dessous.
+  const tient = (n: number): boolean => (estCommence(plan, n) ? tient(appuiDe(plan, n)) : surLePlancher(planDuNiveau(plan, n)!, zone));
   const ici = l.find((n) => n >= x.de && n <= x.vers && tient(n));
   if (ici === undefined) return [];
   let [a, b] = [l.indexOf(ici), l.indexOf(ici)];
@@ -147,6 +216,9 @@ export function niveauxDeLiaison(plan: PlanMaison, x: Liaison): readonly number[
 /** Après un niveau ajouté ou ôté : les échelles s'allongent ou se raccourcissent, ce qui ne mène plus nulle part s'en va. */
 export function accorderLiaisons<T extends PlanMaison>(plan: T): T {
   const avant = plan.liaisons ?? [];
+  // Commencé, et toujours vide : sans escalier qui y mène, il n'en reste rien.
+  const perdu = plan.etages?.find((e) => estCommence(plan, e.n) && !e.murs.length && !e.dalles?.length && !avant.some((x) => x.de === e.n || x.vers === e.n));
+  if (perdu) return accorderLiaisons(avecEtage(plan, perdu.n, null));
   const liaisons = avant.flatMap((x): Liaison[] => {
     // Un escalier monte d'un seul cran : si un niveau vient s'intercaler, ou s'en va, il mène au suivant.
     const monte = x.forme === 'echelle' && !x.dehors ? undefined : voisin(plan, x.de);
@@ -196,6 +268,7 @@ export function fauteLiaison(etat: EtatJeu, plan: PlanMaison, x: Liaison, sauf?:
   if (l.length < 2) return RAISONS_ETAGE.place;
   for (const n of l) {
     const p = planDuNiveau(plan, n)!;
+    if (estCommence(plan, n)) { if (traverse(p, zone)) return RAISONS_ETAGE.mur; continue; }
     if (!surLePlancher(p, zone)) return RAISONS_ETAGE.mur;
     if (meublesDe(etat, plan, n).some((m) => !separees(zone, empriseDuMeuble(m)))) return RAISONS_ETAGE.meuble;
     // On doit pouvoir y mettre le pied.
@@ -204,21 +277,33 @@ export function fauteLiaison(etat: EtatJeu, plan: PlanMaison, x: Liaison, sauf?:
   }
   return null;
 }
-/** Pose une échelle ou un escalier sous le doigt, sur la maison dont on regarde le niveau `n`. Au plus haut niveau, il vient d'en dessous. */
+/**
+ * Pose une échelle ou un escalier qui MONTE du niveau `n` que l'on regarde. S'il n'y a rien au-dessus, il commence l'étage ou le grenier où il mène : le
+ * joueur dira lequel une fois là-haut (`choisirDessus`) ; quand un seul se peut, c'est celui-là.
+ */
 export function poserLiaison(etat: EtatJeu, n: number, q: PoseLiaison): ResultatDetaille {
   const pres = pieceSous(etat, q.point);
   const dedans = pres && !estHalle(pres.maison, pres.piece.id) ? pres.maison : null;
-  const plan = dedans ?? maisonAupres(etat, q.point);
+  let plan = dedans ?? maisonAupres(etat, q.point);
   if (!plan) return echec(RAISONS_ETAGE.seul);
-  if (niveauxDe(plan).length < 2) return echec(RAISONS_ETAGE.seul, contoursMonde(plan).flat());
+  const ids = numeros(etat);
   const [min, max] = q.forme === 'echelle' ? RICHESSES_LIAISON.echelle : RICHESSES_LIAISON.escalier;
   const richesse = Math.max(min, Math.min(max, Math.round(q.richesse)));
   const double = q.forme !== 'echelle' && !!q.double && richesse >= RICHESSES_LIAISON.double;
-  const ici = etageDe(plan, n) ? n : 0;
-  const de = dedans ? (voisin(plan, ici) === undefined ? voisin(plan, ici, -1)! : ici) : 0;
+  const de = dedans && etageDe(plan, n) ? n : 0;
+  let avis: string | undefined;
+  if (dedans && voisin(plan, de) === undefined) {
+    const d = dessusPossible(plan, de);
+    if (d.raison !== undefined) return echec(d.raison, contoursMonde(plan).flat());
+    if (enAgrandissement(etat, plan.id)) return echec(RAISONS_ETAGE.travaux, contoursMonde(plan).flat());
+    if (d.etage) plan = avecEtage(plan, d.etage, etageCommence(d.etage, 'choix'));
+    else {
+      if (fauteNiveau(plan, prochainEtage(plan)) === RAISONS_ETAGE.leger) avis = 'Ces murs ne portent qu’un étage : là-haut, ce sera un grenier.';
+      plan = avecEtage(plan, GRENIER, etageCommence(GRENIER, 'grenier'));
+    }
+  }
   const vers = voisin(plan, de);
   if (vers === undefined || (q.forme === 'echelle' && !dedans)) return echec(RAISONS_ETAGE.place);
-  const ids = numeros(etat);
   const local = versLocal(plan, q.point);
   const angle = q.angle !== undefined ? q.angle - plan.angle : 0;
   const base = { id: ids.id('liaison'), forme: q.forme, richesse, de, vers, ...(double && { double: true as const }), ...(!dedans && { dehors: true as const }) };
@@ -232,7 +317,7 @@ export function poserLiaison(etat: EtatJeu, n: number, q: PoseLiaison): Resultat
     const f = fauteLiaison(etat, plan, x);
     if (f) { faute ??= f; continue; }
     const suite = accorderLiaisons({ ...plan, liaisons: [...(plan.liaisons ?? []), x] });
-    return { ok: true, etat: { ...etat, maisons: remplacerMaison(etat, suite), compteur: ids.compteur }, cible: { genre: 'maison', maisonId: plan.id } };
+    return { ...nombre(etat, suite, ids.compteur), ...(avis && { avis }) } as ResultatDetaille;
   }
   return echec(faute ?? RAISONS_ETAGE.place);
 }
@@ -268,7 +353,7 @@ export function enrichirLiaison(etat: EtatJeu, maisonId: string, id: string, ric
 // ───────────── Lucarnes ─────────────
 
 /** Le plus haut étage d'abord : c'est son toit que l'on voit. Sous un grenier, le toit est celui de l'étage qui le porte. */
-export const niveauDuToit = (plan: PlanMaison): number => niveauxDe(plan).filter((n) => n !== GRENIER).at(-1)!;
+export const niveauDuToit = (plan: PlanMaison): number => niveauxFaits(plan).filter((n) => n !== GRENIER).at(-1)!;
 export const ECART_LUCARNES = 1.5;
 /** À mi-pente, devant le mur extérieur le plus proche, tournée vers le dehors. */
 function calerLucarne(plan: PlanMaison, p: Vec): Pick<Lucarne, 'x' | 'y' | 'angle'> | null {
@@ -349,7 +434,7 @@ export function balconsDe(plan: PlanMaison, n = 1): readonly Balcon[] {
 /** Les pièces du dessous que ce niveau couvre, en part de leur surface de toit : 1, le toit du dessous a tout à fait disparu. */
 export function partCouverte(plan: PlanMaison, n: number): number {
   const ici = planDuNiveau(plan, n);
-  const au = niveauxDe(plan).find((x) => x > n && x !== GRENIER);
+  const au = niveauxFaits(plan).find((x) => x > n && x !== GRENIER);
   if (!ici || n < 0 || au === undefined) return 0;
   const haut = piecesFermees(planDuNiveau(plan, au)!).map((p) => p.contour);
   const total = ici.pieces.reduce((s, p) => s + Math.abs(aire(p.contour)), 0);
@@ -360,7 +445,7 @@ export function partCouverte(plan: PlanMaison, n: number): number {
 // ───────────── Construire à un niveau, avec les outils du bas ─────────────
 
 /** Des cases de la grille du monde, comme un sol peint dehors. */
-function enDallages({ terrain }: EtatJeu, cases: ReadonlyMap<number, string>): Dallage[] {
+export function enDallages({ terrain }: EtatJeu, cases: ReadonlyMap<number, string>): Dallage[] {
   const [l, h] = [Math.floor(terrain.largeur / COTE_DALLE), Math.floor(terrain.hauteur / COTE_DALLE)];
   return [...new Set(cases.values())].sort().map((sol, i): Dallage => ({ id: `balcon-${i}`, sol, graine: 77, cases: ajouterPlages(masqueVide(l, h), plagesDe([...cases].flatMap(([k, x]) => (x === sol ? [caseDe(k)] : [])), l, h)) }));
 }
@@ -386,15 +471,18 @@ export function vueOutils(etat: EtatJeu, n: number): EtatJeu {
       const { dalles: _d, ...nu } = h;
       return { ...nu, ...(dans.size && { dalles: ecrireCarreaux(dans) }) };
     });
+    // Le sol d'un étage commencé attend ses murs, dehors.
+    for (const h of etat.maisons) if (estCommence(h, n)) for (const [k, sol] of transposer(lireCarreaux(etageDe(h, n)!.dalles), h, MONDE)) dehors.set(k, sol);
+    const enceintes = vue.enceintes?.map((h) => { const { dalles: _d, ...nu } = h; return nu; });
     const meubles = vue.meubles.map((x) => { const p = poseMonde(vue, x); return pieceSous({ ...vue, maisons }, p) ? x : rattacherA(x, null, p); });
-    m.par.set(n, (r = { ...vue, maisons, meubles, ...(dehors.size && { dallages: enDallages(etat, dehors) }) } as EtatJeu));
+    m.par.set(n, (r = { ...vue, maisons, meubles, ...(enceintes && { enceintes }), ...(dehors.size && { dallages: enDallages(etat, dehors) }) } as EtatJeu));
   }
-  const { maisons, meubles, dallages } = r;
+  const { maisons, meubles, dallages, enceintes } = r;
   const { enceintes: _e, dallages: _d, ponts: _p, ...reste } = etat;
-  return { ...reste, maisons, meubles, exterieurs: r.exterieurs, traces: r.traces, ...(dallages && { dallages }) };
+  return { ...reste, maisons, meubles, exterieurs: r.exterieurs, traces: r.traces, ...(enceintes && { enceintes }), ...(dallages && { dallages }) };
 }
-/** Là où un sol peint à ce niveau tiendra : au-dessus des poteaux d'une maison qui a ce niveau. Le reste d'un trait s'en va sans rien dire. */
-export const peutPorterUnSol = (etat: EtatJeu, n: number, p: Vec): boolean => etat.maisons.some((h) => etageDe(h, n) && surPoteaux(h, n, versLocal(h, p)));
+/** Là où un sol peint à ce niveau tiendra : au-dessus des poteaux d'une maison qui a ce niveau, ou de ses pièces si l'étage n'est que commencé. Le reste d'un trait s'en va sans rien dire. */
+export const peutPorterUnSol = (etat: EtatJeu, n: number, p: Vec): boolean => etat.maisons.some((h) => etageDe(h, n) && porteUnPlancher(h, n, versLocal(h, p)));
 /** Tout le dessus de la galerie que l'on touche, à ce niveau : les cases d'un balcon entier. Vide : il n'y a pas de poteaux dessous. */
 export function casesDuBalcon(etat: EtatJeu, n: number, p: Vec): { x: number; y: number }[] {
   const h = n > 0 ? maisonDuBalcon(etat, n, p) : undefined;
@@ -414,12 +502,7 @@ export function casesDuBalcon(etat: EtatJeu, n: number, p: Vec): { x: number; y:
 /** Le balcon ou la pièce d'une maison, à cet endroit du monde et à ce niveau. */
 const maisonDuBalcon = (etat: EtatJeu, n: number, p: Vec): PlanMaison | undefined =>
   etat.maisons.find((h) => { const d = etageDe(h, n) && planDuNiveau(h, appuiDe(h, n)); return !!d && d.pieces.some((q) => estHalle(d, q.id) && contient(q.contour, versLocal(h, p), 0.05)); });
-/** Rend à la partie ce que les outils ont fait à ce niveau ; les escaliers suivent. */
-export function rendreOutils(etat: EtatJeu, n: Niveau, vue: EtatJeu): ResultatDetaille {
-  const r = rendreNiveau(etat, n, vue);
-  if (!r.ok) return r;
-  const suite = r.etat.maisons.map((h, i) => (h === etat.maisons[i] ? h : accorderLiaisons(h)));
-  return { ok: true, etat: suite.every((h, i) => h === r.etat.maisons[i]) ? r.etat : { ...r.etat, maisons: suite } };
-}
+/** Cet escalier trouve-t-il sa place à ce niveau ? Un étage commencé l'attend toujours. */
+export const arrive = (m: PlanMaison, x: Liaison, n: number): boolean => estCommence(m, n) || surLePlancher(planDuNiveau(m, n)!, empriseLiaison(x));
 /** « Étage », « Grenier » : comment le dire au joueur. */
 export const nomDuNiveau = (n: number): string => NOMS_NIVEAU[n] ?? '';

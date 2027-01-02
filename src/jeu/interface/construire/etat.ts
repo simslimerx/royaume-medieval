@@ -15,7 +15,7 @@ import { type Changement, type Ouvre, changement } from './changer';
 import { enMainDepuisLaReserve } from './enReserve';
 import type { Modele } from './modeles';
 import { tracerZone } from './zones';
-import { mainHaute } from './hauts';
+import { commenceIci, mainHaute, menuCommence } from './hauts';
 import { RAISON_POTEAUX, poteauxPerdus } from '../../../modele/balustrade';
 import { type Case, type IdSection, type Section, ajouterRecent, caseDuModele, outilDe, sectionsDe } from './sections';
 
@@ -74,7 +74,7 @@ export class Construire {
   /** On touche une chose, sans rien tenir ni régler : c'est là que son petit menu se montre. */
   get menuOuvert(): boolean {
     const { s } = this;
-    return !s.visite && s.outil !== 'terrain' && !s.main && !s.tiroir && !this.retouche && !s.ecriture && !s.geste && !s.trace.questions.length && !!(s.selection.cible || s.nature || s.solChoisi || s.champChoisi || s.hautChoisi);
+    return !s.visite && s.outil !== 'terrain' && !s.main && !s.tiroir && !this.retouche && !s.ecriture && !s.geste && !s.trace.questions.length && !!(s.selection.cible || s.nature || s.solChoisi || s.champChoisi || s.hautChoisi || menuCommence(s));
   }
   /** Entrée, au clavier : le bouton rouge de la liste ouverte. Fourni par le tiroir ; faux s'il n'y a rien à presser. */
   presser: () => boolean = () => false;
@@ -400,6 +400,8 @@ export class Construire {
       s.placement = null;
       return void s.version++;
     }
+    // L'escalier mène à un niveau vide, où l'écran vient de monter : c'est là-haut que l'on continue.
+    if (pris?.cle.startsWith('haut/') && commenceIci(s)) return this.finir();
     // La copie est là, choisie : son petit menu suit.
     if (copie) return this.finir();
     // Une pancarte s'écrit tout de suite ; sa liste revient quand le texte est fini.
@@ -452,6 +454,8 @@ export class Construire {
     // « Touche Bâtir », « Tracé de 6 m »… : c'est fait.
     if (s.partie.enTrace) s.nouvelleAction();
     s.partie.confirmer();
+    // L'étage que l'on commence n'est pas fermé : son petit menu revient, avec ce qu'il reste à faire.
+    if (commenceIci(s)) { this.finir(); s.prendre(null); s.tiroir = null; return void s.version++; }
     if (enSerie(s.main) || this.pris) return this.rendre();
     // « Trop tard pour semer », « C'est noté » : la phrase de ce que l'on vient de faire reste à lire.
     const { message } = s;

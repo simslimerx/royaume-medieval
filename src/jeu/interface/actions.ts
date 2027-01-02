@@ -1,6 +1,6 @@
 import { GRENIER } from '../../modele/etages-maison';
 import { nomDuNiveau } from '../../modele/chantier-etages';
-import { menuHaut, oterNiveau } from './construire/hauts';
+import { choixDuDessus, menuCommence, menuHaut, oterNiveau, repondreDessus } from './construire/hauts';
 import { ficheExterieur } from '../../donnees/exterieur';
 import { MEUBLES } from '../../donnees/meubles';
 import { MURS, SOLS, TOITS } from '../../donnees/materiaux';
@@ -48,6 +48,8 @@ export interface Action {
   principal?: boolean;
   /** Éteint : rien à faire pour le moment. */
   inactif?: boolean;
+  /** Grisé, mais se touche : il dit pourquoi. */
+  eteint?: boolean;
   /** Pour la voix, quand le bouton ne montre qu'un nombre. */
   dit?: string;
   /** Commande dont le bouton montre la touche ; par défaut, celle qui porte le même nom. */
@@ -103,7 +105,7 @@ export function petitMenu(s: Session): PetitMenu | null {
 /** Tout ce qu'un bouton ou une touche peut faire maintenant : la barre, ou le petit menu de ce qui est choisi. */
 export function contexte(s: Session): { titre: string; actions: Action[] } {
   const barre = barreOutil(s);
-  if (barre) return { titre: s.trace.questions.length ? 'Ajouter une porte ici ?' : '', actions: barre };
+  if (barre) return { titre: s.trace.questions.length ? 'Ajouter une porte ici ?' : choixDuDessus(s) ? 'Étage ou grenier ?' : '', actions: barre };
   return (!s.visite && petitMenu(s)) || { titre: '', actions: [] };
 }
 
@@ -115,6 +117,7 @@ export function barreOutil(s: Session): Action[] | null {
     a('sans-porte', 'Plus tard', 'croix', () => s.trace.repondre(false), { commande: 'echapper' }),
     a('oui-porte', 'Ajouter', 'porte', () => s.trace.repondre(true), { principal: true, commande: 'valider' }),
   ];
+  if (choixDuDessus(s)) return [a('choix-grenier', 'Grenier', 'toit', () => repondreDessus(s, 'grenier')), a('choix-etage', 'Étage', 'mur', () => repondreDessus(s, 'etage'), { principal: true })];
   const { main, construire: k } = s;
   // « Annuler », en haut, ne reprend que le dernier geste : celui-ci a un autre nom, parce qu'il efface tout.
   const trace = s.pont ? !!s.pont.a : s.outil === 'terrain' && !main ? !s.pinceau.vide : k.retouche === 'rebatir' || (main?.genre === 'sol' || enChaine(main)) && (k.entame || s.trace.coins > 0);
@@ -123,7 +126,11 @@ export function barreOutil(s: Session): Action[] | null {
   if (s.placement) {
     const { placement: p } = s;
     const tourne = p.main.genre === 'copie' ? seTourne(s.partie.etat, p.main.de) : p.main.genre === 'haut' ? p.main.quoi === 'liaison' : (p.main.genre === 'meuble' || p.main.genre === 'exterieur') && !estMural(p.main);
-    return [annuler, ...(tourne ? [a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART))] : []), batir(p.bon, () => s.batirIci())];
+    const sens = p.main.genre === 'haut' && p.main.quoi === 'liaison' ? [
+      a('sens-monte', 'Monte', 'monter', () => {}, { actif: true }),
+      a('sens-descend', 'Descend', 'descendre', () => s.avis('Un escalier qui descend viendra avec les caves et les sous-sols.'), { actif: false, eteint: true }),
+    ] : [];
+    return [annuler, ...sens, ...(tourne ? [a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART))] : []), batir(p.bon, () => s.batirIci())];
   }
   if (s.pont) {
     const { pont } = s;
@@ -183,7 +190,13 @@ function composer(s: Session): PetitMenu | null {
       ...(haut.remettre ? [a('remettre', 'Remettre', 'valider', haut.remettre)] : []),
       ...(haut.enlever ? [a('supprimer', haut.modele ? 'Enlever ce bout' : 'Enlever', 'supprimer', haut.enlever, { danger: true })] : []),
     ] };
-    return s.champChoisi ? menuChamp(s, s.champChoisi) : null;
+    if (s.champChoisi) return menuChamp(s, s.champChoisi);
+    const neuf = menuCommence(s);
+    return neuf && { titre: neuf.titre, sous: neuf.sous, actions: [
+      ...(neuf.copier ? [a('comme-en-bas', 'Comme en bas', 'dupliquer', neuf.copier)] : []),
+      a('commencer-sol', 'Sol', 'sol', neuf.sol), ...(neuf.mur ? [a('commencer-mur', 'Mur', 'mur', neuf.mur)] : []),
+      a('supprimer', 'Ôter', 'supprimer', neuf.oter, { danger: true, dit: 'Ôter ce niveau' }),
+    ] };
   }
   const tiroir = (nom: 'teinte' | 'battants' | 'portail', libelle: string, icone: NomIcone): Action => a(nom, libelle, icone, () => s.ouvrir(nom));
   const enlever = (r: () => ResultatDetaille, mot = 'Enlever'): Action => a('supprimer', mot, 'supprimer', () => { if (s.appliquer(r())) s.ouvrirConstruire(); }, { danger: true });
@@ -504,6 +517,6 @@ export function consigne(m: Main, coins = 0): string {
     case 'materiau': return m.source === 'toit' ? `${TOITS[m.id]?.nom ?? 'Toit'} : touche une maison.` : `${MURS[m.id]?.nom ?? 'Matériau'} : touche une pièce.`;
     case 'copie': return 'La copie : glisse, ou touche sa place, puis Bâtir.';
     case 'plan': return `${m.plan.nom} : glisse, ou touche sa place, puis Bâtir.`;
-    case 'haut': return m.quoi === 'niveau' ? 'Touche la maison, puis Bâtir.' : m.quoi === 'lucarne' ? 'Lucarne : touche le toit, puis Bâtir.' : `${m.forme === 'echelle' ? 'Échelle' : 'Escalier'} : touche sa place, puis Bâtir.`;
+    case 'haut': return m.quoi === 'lucarne' ? 'Lucarne : touche le toit, puis Bâtir.' : `${m.forme === 'echelle' ? 'Échelle' : 'Escalier'} : touche sa place, puis Bâtir.`;
   }
 }

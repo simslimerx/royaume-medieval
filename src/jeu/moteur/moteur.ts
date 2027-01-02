@@ -1,3 +1,4 @@
+import { sansToitDeGalerie } from '../../modele/balcon-suivi';
 import { aUnAutreNiveau, cleDesTravaux, montrer, ouvertsAuNiveau, piecesDesEtages } from './niveaux';
 import { jeuneDe } from '../../modele/croissance';
 import { climatPour } from '../../carte/saisons';
@@ -703,11 +704,11 @@ export class MoteurGl implements MoteurJeu {
     const tenus = portesTenues(recu);
     const etat = avecFamilles(pourDessin(recu), tenus);
     const recus = voulu.apercu ? { ...voulu, apercu: avecFamilles(apercuPourDessin(voulu.apercu, recu), tenus) } : voulu;
-    const affichage = voulu.niveau?.n ? { ...recus, toitsOuverts: ouvertsAuNiveau(recus.apercu ?? etat, voulu.niveau, voulu.toitsOuverts) } : recus;
     const t = performance.now();
     const ecart = this.chrono.debut(heureImage());
-    const entier = affichage.apercu ?? etat;
-    const vu = montrer(entier, voulu.niveau);
+    const entier = recus.apercu ?? etat;
+    const vu = montrer(entier, voulu.niveau, voulu.apercu ?? recu);
+    const affichage = voulu.niveau?.n ? { ...recus, toitsOuverts: ouvertsAuNiveau(entier, voulu.niveau, voulu.toitsOuverts) } : recus;
     this.niveau = voulu.niveau;
     if (this.hautes.size || voulu.niveau?.n) this.hautes = new Set(voulu.niveau?.n ? affichage.toitsOuverts : []);
     const travaux = entier.maisons.some((h) => h.etages) ? cleDesTravaux(recu) : '';
@@ -2259,8 +2260,11 @@ export class MoteurGl implements MoteurJeu {
     }
     // Ce qu'on ajoute à une maison : un chantier à ciel ouvert, à côté de ce qui tient debout.
     for (const { plan, debout, dessin } of this.vie.rallonges.values()) {
+      // À l'étage, on regarde le plancher d'en haut ; et sous un balcon, des poteaux n'ont pas de toit à eux.
+      if (this.enHaut(plan.id)) continue;
+      const toit = plan.etages && sansToitDeGalerie(plan, 0).pieces.length < plan.pieces.length ? 0 : TOIT_EN_COURS;
       const b = boiteMaison(plan);
-      if (envue(b.x0, b.y0, b.x1, b.y1)) ajouter(sous(poseRallonge(plan, dessin, debout)), elargir(b, 4), { toit: TOIT_EN_COURS, interieur: true });
+      if (envue(b.x0, b.y0, b.x1, b.y1)) ajouter(sous(poseRallonge(plan, dessin, debout)), elargir(b, 4), { toit, interieur: true });
     }
     for (const id of this.toits.keys()) if (!vusToits.has(id)) this.toits.delete(id);
 

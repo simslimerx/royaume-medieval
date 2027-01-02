@@ -6,7 +6,7 @@ import type { EntreeCatalogue } from '../../catalogue/index';
 import { OUVERTURES } from '../../donnees/ouvertures';
 import { aire } from '../../modele/geometrie';
 import { nomDuNiveauBati } from '../../simulation/etages-maisons';
-import { NOMS_NIVEAU, type PlanTout, maisonDe, mursSous, typeDuStyle } from '../../modele';
+import { GRENIER, estCommence, NOMS_NIVEAU, etageDe, type PlanTout, maisonDe, mursSous, typeDuStyle } from '../../modele';
 import { type Chantier, type Ouvrage, type OuvrageAuMetre, avantHiver, besoinsActifs, caravane, chantierDe, devisChantier, disponible, estCouverte, faisable, maisonConseillee, ouTrouver } from './lectures';
 import type { EtatJeu } from '../contrat';
 import { type Compteur, compterMurs, compterPieces, direReste, fourni, litDuDepart, maisonEnPieces, pieceToutePrete } from './caravane';
@@ -191,6 +191,15 @@ export function devisDuTrace(s: Session): Devis | null {
   return d && { ...d, sources: d.hiver ? [] : d.sources.slice(0, 1) };
 }
 
+/** Là-haut : le niveau entier de la maison que l'on change, toit refait compris ; null tant que ses murs ne ferment rien. */
+function devisDeLEtage(s: Session): Devis | null {
+  const { partie } = s;
+  const { niveau: n } = partie;
+  const e = partie.entier(s.guides.apercu ?? partie.etat);
+  const m = e.ok ? e.etat.maisons.find((x) => { const vieux = maisonDe(partie.monde, x.id); return etageDe(x, n) && vieux !== x && JSON.stringify(vieux && etageDe(vieux, n)) !== JSON.stringify(etageDe(x, n)); }) : undefined;
+  const d = e.ok && m && !estCommence(m, n) ? devisDuNiveau(e.etat, m.id, n) : null;
+  return d && { ...d, nom: n === GRENIER ? 'Ce grenier' : 'Cet étage' };
+}
 /** Le devis de ce que le joueur a en main, de ce qu'il trace, de la maison qu'il vient de fermer, ou du chantier choisi. Null hors d'une partie où l'on bâtit pour de bon. */
 export function devisDuMoment(s: Session): Devis | null {
   const { main } = s;
@@ -208,6 +217,7 @@ export function devisDuMoment(s: Session): Devis | null {
     const r = essayer(() => recettePoste(main.type, style));
     return r && dresser(etat, OUVERTURES[style]?.nom ?? '', auDixieme(comparer(etat, r.materiaux), r.materiaux), null, ((x) => x && raisonClaire(etat, x))(faisable(etat, { genre: main.type, type: style }).raison));
   }
+  if (main?.genre === 'mur' && s.partie.niveau) return devisDeLEtage(s);
   if (main?.genre === 'mur') {
     const neuve = apercu?.maisons.find((m) => !etat.maisons.includes(m));
     if (neuve) {

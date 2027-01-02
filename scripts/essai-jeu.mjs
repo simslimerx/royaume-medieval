@@ -11541,7 +11541,8 @@ async function etagesMaison(vue) {
     const pareil = async (o, mots, quoi) => { const c = await colonne(o); verifier(c.la && c.dedans && !c.petit && !c.couvre && c.mots === mots, `${quoi} : ${mots} (${JSON.stringify(c)})`); };
     const niveau = async (o, k) => { await o.t.main.clic(`.etages.maison [data-niveau="${k}"]`); await o.attendre(350); };
     const ligne = (o) => o.lire(() => document.querySelector('.ligne-prix-k')?.innerText.replace(/\s+/g, ' ') ?? '');
-    const batir = async (o) => { await o.t.main.clic('.outils .terminer'); await o.attendre(300); };
+    // La souris revient d'abord : sur ordinateur, les boutons se rangent autrement dès qu'elle bouge après un doigt.
+    const batir = async (o) => { if (o.ordi) { await o.page.mouse.move(width / 2, height / 2); await o.page.mouse.move(width / 2 + 3, height / 2); await o.attendre(300); } await o.t.main.clic('.outils .terminer'); await o.attendre(300); };
     const logis = (o, id) => o.lire((x) => { const { reel } = window.jeu.session.partie; const m = reel.maisons.find((h) => h.id === x); return { niveaux: (m.etages ?? []).map((e) => e.n), liaisons: (m.liaisons ?? []).map((l) => `${l.forme} ${l.de}-${l.vers}`), lucarnes: (m.lucarnes ?? []).length, lits: reel.meubles.filter((q) => q.maisonId === x && /^lit|paillasse/.test(q.type)).map((q) => q.auNiveau ?? 0) }; }, id);
 
     let o = await ouvrir(d.texte);
@@ -11564,30 +11565,42 @@ async function etagesMaison(vue) {
 
     // Un étage, au doigt.
     await o.autour(d.chez, 4.5);
-    await o.t.main.laCase('maison', 'h-etage');
-    await photo(o, 'liste-etage');
-    await entiers(o, 'l’étage');
-    const lignes = await o.lire(() => [...document.querySelectorAll('.ligne-k')].map((x) => x.textContent.replace(/\u00a0/g, ' ')));
-    verifier(lignes.length === 3 && /^Étage/.test(lignes[0]) && /^Grenier/.test(lignes[1]) && /^Sous-sol/.test(lignes[2]), `Étage, Grenier, Sous-sol (${lignes})`);
-    await o.t.main.clic('.ligne-k', 'Sous-sol');
-    verifier(await o.lire(() => document.querySelector('.fort-k').disabled && /bientôt/i.test(document.querySelector('.titre-k').textContent)), 'le sous-sol attend');
-    await o.t.main.clic('.ligne-k', 'Étage');
-    await o.t.main.clic('.fort-k');
-    await o.attendre(700);
-    verifier(/^Étage .*Le toit d’avant est perdu/.test(await ligne(o)), `le prix, et le toit perdu (${await ligne(o)})`);
-    await photo(o, 'etage-a-placer');
-    await batir(o);
-    verifier(JSON.stringify((await logis(o, d.ids.chez)).niveaux) === '[1]' && (await colonne(o)).n === 1, `l’étage est commandé, et l’écran y monte (${JSON.stringify(await logis(o, d.ids.chez))})`);
-    // Son escalier, puis un lit : la chambre.
+    const barre = (k) => o.t.main.clic(`.outils [data-commande="${k}"]`);
+    const menu = async (mot) => { await o.t.main.clic('.modif-k button', mot); await o.attendre(300); };
     await o.t.main.laCase('maison', 'h-escalier');
     await o.t.main.clic('.look-k[data-cle="look/2"]');
     await photo(o, 'liste-escalier');
+    await entiers(o, 'l’escalier');
     await o.t.main.clic('.fort-k');
     await o.attendre(700);
     await photo(o, 'escalier-a-placer');
-    await pareil(o, 'G gris, 1 ouvert, 0', 'pendant que l’on place');
+    verifier(await o.lire(() => { const b = (x) => document.querySelector(`.outils [data-commande="${x}"]`); return b('sens-monte').getAttribute('aria-pressed') === 'true' && b('sens-descend').getAttribute('aria-disabled') === 'true'; }), '« Monte » est choisi, « Descend » attend');
+    await o.lire(() => document.querySelector('.outils [data-commande="sens-descend"]').click());
+    verifier(/sous-sols/.test(await o.lire(() => window.jeu.session.message?.texte ?? '')), 'et il dit pourquoi');
     await batir(o);
-    verifier((await logis(o, d.ids.chez)).liaisons.join() === 'rond 0-1', `un escalier rond (${JSON.stringify(await logis(o, d.ids.chez))})`);
+    verifier((await logis(o, d.ids.chez)).liaisons.join() === 'rond 0-1' && (await colonne(o)).n === 1, `l’escalier est commandé, et l’écran y monte (${JSON.stringify(await logis(o, d.ids.chez))})`);
+    await photo(o, 'etage-ou-grenier');
+    await barre('choix-etage');
+    await o.attendre(300);
+    await photo(o, 'etage-commence');
+    // Du sol, puis les murs, sur ceux d'en bas que l'on voit en pâle.
+    const C = { x: d.chez.x - 3.5, y: d.chez.y - 3 };
+    await menu('Sol');
+    await o.t.glisser([await o.m(C.x + 1, C.y + 1), await o.m(C.x + 5, C.y + 1)]);
+    await photo(o, 'sol-commence');
+    await batir(o);
+    // Sur le plus petit téléphone, la colonne des niveaux couvrirait un coin de la maison.
+    if (width < 350 || height < 350) await o.autour({ x: d.chez.x + 0.9, y: d.chez.y + 1.4 }, 5.2);
+    await menu('Mur');
+    for (const [x, y] of [[0.1, 0.1], [7, 0], [7.1, 6]]) await o.t.poser(await o.m(C.x + x, C.y + y));
+    verifier(/Ferme les murs, et le toit se refera/.test(await ligne(o)), `ce qui manque (${await ligne(o)})`);
+    await photo(o, 'murs-commences');
+    for (const [x, y] of [[0, 6], [0, 0]]) await o.t.poser(await o.m(C.x + x, C.y + y));
+    verifier(/Le toit d’avant est perdu/.test(await ligne(o)), `le prix, et le toit perdu (${await ligne(o)})`);
+    await photo(o, 'murs-fermes');
+    await batir(o);
+    verifier(await o.lire((x) => { const e = window.jeu.session.partie.reel.maisons.find((h) => h.id === x).etages[0]; return e.pieces.length === 1 && !e.commence; }, d.ids.chez), 'l’étage est fermé');
+    // Un lit : la chambre.
     await o.t.main.laCase('dormir', 'Lit');
     await o.t.main.clic('.ligne-k', 'Paillasse');
     await o.t.main.clic('.fort-k');
@@ -11596,11 +11609,19 @@ async function etagesMaison(vue) {
     verifier((await logis(o, d.ids.chez)).lits.join() === '0,1', `un lit en bas, un lit en haut (${JSON.stringify(await logis(o, d.ids.chez))})`);
     await photo(o, 'chambre');
     // Un grenier par-dessus, son échelle, une lucarne.
-    await o.t.main.laCase('maison', 'h-etage');
-    await o.t.main.clic('.ligne-k', 'Grenier');
+    await o.t.main.laCase('maison', 'h-echelle');
+    await o.t.main.clic('.ligne-k', 'Planches clouées');
     await o.t.main.clic('.fort-k');
     await o.attendre(700);
+    await batir(o);
+    await photo(o, 'grenier-ou-etage');
+    await barre('choix-grenier');
+    await o.attendre(300);
+    await photo(o, 'grenier-commence');
+    await menu('Sol');
+    await o.t.glisser([await o.m(C.x + 3, C.y + 3), await o.m(C.x + 5, C.y + 3)]);
     verifier(!/perdu/.test(await ligne(o)), 'sous le toit, rien n’est perdu');
+    await photo(o, 'grenier-plancher');
     await batir(o);
     await o.t.main.laCase('maison', 'h-lucarne');
     await o.t.main.clic('.fort-k');
@@ -11609,10 +11630,10 @@ async function etagesMaison(vue) {
     await batir(o);
     const tout = await logis(o, d.ids.chez);
     verifier(JSON.stringify(tout.niveaux) === '[1,3]' && tout.lucarnes === 1, `grenier et lucarne (${JSON.stringify(tout)})`);
-    // Annuler les reprend un à un, Refaire les rend.
-    for (let k = 0; k < 2; k++) await o.lire(() => window.jeu.session.annuler());
+    // Annuler les reprend un à un (la lucarne, le plancher, la réponse, l'échelle), Refaire les rend.
+    for (let k = 0; k < 4; k++) await o.lire(() => window.jeu.session.annuler());
     verifier(JSON.stringify((await logis(o, d.ids.chez)).niveaux) === '[1]', 'Annuler ôte la lucarne, puis le grenier');
-    for (let k = 0; k < 2; k++) await o.lire(() => window.jeu.session.refaire());
+    for (let k = 0; k < 4; k++) await o.lire(() => window.jeu.session.refaire());
     verifier(JSON.stringify(await logis(o, d.ids.chez)) === JSON.stringify(tout), 'Refaire rend les deux');
 
     // Le balcon : sur les poteaux, le sol suffit. Sa balustrade se pose toute seule.
@@ -11650,11 +11671,14 @@ async function etagesMaison(vue) {
     await o.autour(d.voisine, 4.5);
     await o.attendre(400);
     await niveau(o, 1);
+    // Le toit s'efface en fondu : on touche le plancher quand on le voit.
+    await o.t.net('etagesmaison, le plancher de l’étage');
     await o.t.poser(await o.m(d.voisine.x + 1, d.voisine.y + 1.2));
     const ouEst = () => window.jeu.session.partie.reel.simulation.personnes.find((p) => p.statut === 'joueur').auNiveau === 1;
     verifier(await o.passer(3, ouEst), 'il monte à l’étage');
     await photo(o, 'en-haut');
     await niveau(o, 0);
+    await o.t.net('etagesmaison, le plancher du bas');
     await o.t.poser(await o.m(d.voisine.x + 1, d.voisine.y + 1.2));
     await niveau(o, 1);
     verifier(await o.passer(3, () => !window.jeu.session.partie.reel.simulation.personnes.find((p) => p.statut === 'joueur').auNiveau), 'il redescend');
