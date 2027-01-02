@@ -1,0 +1,98 @@
+{
+ "titre": "Essai des sous-sols",
+ "cle": "essai-soussols-1",
+ "recherche": "Page d'essai d'un jeu de village médiéval : deux téléphones côte à côte. On pose une échelle, on choisit la zone à creuser, on regarde les gens piocher, puis on visite une cave finie et un deuxième sous-sol. On essaie, puis on accepte ou on demande un changement.",
+ "chapitres": [
+  {
+   "nom": "Creuser",
+   "ecrans": [
+    {
+     "id": "mene",
+     "nom": "Poser l’échelle",
+     "dit": "Dans Construire, Maison, tu prends une échelle ou un escalier, et tu choisis « Sous-sol »."
+    },
+    {
+     "id": "choisir",
+     "nom": "Choisir la zone",
+     "dit": "L’écran descend. Il n’y a encore rien : touche « Zone », et peins ce que tu veux creuser."
+    },
+    {
+     "id": "zone",
+     "nom": "La zone et son prix",
+     "dit": "Ta zone est peinte. La ligne du bas dit le prix et le temps. Elle peut dépasser de la maison."
+    },
+    {
+     "id": "eau",
+     "nom": "Trop près de l’eau",
+     "dit": "Il faut rester à trois mètres de l’eau : le pinceau s’arrête, et le jeu dit pourquoi."
+    },
+    {
+     "id": "deux",
+     "nom": "Une échelle, deux niveaux",
+     "dit": "Sous une maison à étage, l’échelle traverse tout. Le prix dit combien de niveaux elle franchit."
+    }
+   ]
+  },
+  {
+   "nom": "Le chantier",
+   "ecrans": [
+    {
+     "id": "debut",
+     "nom": "Les premiers coups",
+     "dit": "Le temps passe : regarde-les piocher. Quatre personnes au plus en même temps."
+    },
+    {
+     "id": "moitie",
+     "nom": "À la moitié",
+     "dit": "Le trou suit leurs coups. Il en sort de la pierre, jamais de terre. Elle sert aux murs, ou va à l’entrepôt ; sans entrepôt, en tas dehors."
+    },
+    {
+     "id": "murs",
+     "nom": "Les murs et le plancher",
+     "dit": "Une fois le trou fini, ils posent les murs, puis le plancher."
+    }
+   ]
+  },
+  {
+   "nom": "En bas",
+   "ecrans": [
+    {
+     "id": "trappe",
+     "nom": "La trappe dehors",
+     "dit": "Une échelle posée dehors devient une trappe, pratique pour descendre les tonneaux."
+    },
+    {
+     "id": "cave",
+     "nom": "Une cave finie",
+     "dit": "Plus grande que la maison. Il y fait frais : vin, fruits, légumes, viande et fromage s’y gardent plus longtemps. Ici on y voit clair pour l’essai ; dans le jeu, il y fera noir, comme tu l’as accepté."
+    },
+    {
+     "id": "fond",
+     "nom": "Le deuxième sous-sol",
+     "dit": "Encore plus bas. Le creuser prend deux fois plus de temps."
+    }
+   ]
+  }
+ ],
+ "questions": [
+  {
+   "chapitre": 1,
+   "cle": "niveau",
+   "texte": "À partir de quel niveau peut-on creuser ?",
+   "reponses": [
+    "Niveau 3, comme pour un étage",
+    "Plus tard, au niveau 5",
+    "Dès le début"
+   ]
+  },
+  {
+   "chapitre": 2,
+   "cle": "autrechose",
+   "texte": "Quand ils trouvent autre chose que de la pierre (argile, sable, charbon, fer) ?",
+   "reponses": [
+    "Le jeu te le dit d’une petite phrase",
+    "Rien : on le voit dans les réserves"
+   ]
+  }
+ ]
+}
