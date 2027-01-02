@@ -42,7 +42,7 @@
      "dit": "Essaie les trois formes, simple ou double, et les sept niveaux de richesse."
     },
     {
-     "id": "places",
+     "id": "places-escaliers",
      "nom": "Chacun sa place",
      "dit": "Touche 1, 0 et −1. Chaque escalier arrive à un endroit, et le suivant part d’ailleurs."
     },
@@ -146,6 +146,25 @@
      "dit": "Essaie les trois usages : le vin, les vivres, ou ton trésor.",
      "avant": "La cave à vin va avec le sous-sol.",
      "fait": "Des casiers, des tonneaux, et une petite table pour goûter."
+    },
+    {
+     "id": "places",
+     "nom": "Chaque réserve à sa place",
+     "dit": "Touche une denrée : le tableau dit combien de temps elle se garde au grenier, en bas et au sous-sol.",
+     "avant": "Les meubles de rangement ont-ils un bonus à la bonne place ?",
+     "fait": "Oui, c’est ce que je propose. Ils fonctionnent partout, et rien ne change en bas. À la bonne place, tout se garde plus longtemps."
+    }
+   ]
+  },
+  {
+   "nom": "La chaleur",
+   "ecrans": [
+    {
+     "id": "chaleur",
+     "nom": "La température",
+     "dit": "La petite flamme de chaque bouton dit s’il y fait chaud ou froid. Essaie l’hiver et l’été, l’âtre et le foin, puis G, 1, 0 et −1.",
+     "avant": "Une page pour la température, dans la maison et à chaque étage.",
+     "fait": "Trois façons ensemble : la flamme sur les boutons, le mot en haut, et les couleurs sur le plancher. « Couleurs » les allume ou les éteint. Les nombres sont des exemples."
     }
    ]
   }
@@ -471,6 +490,43 @@
     "Non"
    ],
    "choisie": 0
+  },
+  {
+   "chapitre": 5,
+   "cle": "bonus",
+   "texte": "Une réserve au mauvais endroit ?",
+   "reponses": [
+    "Elle fonctionne quand même, mais se garde moins longtemps",
+    "Elle ne fonctionne pas : il faut la bonne place"
+   ]
+  },
+  {
+   "chapitre": 6,
+   "cle": "dire",
+   "texte": "La chaleur, dite comment ?",
+   "reponses": [
+    "Des mots : Glacial, Froid, Frais, Bon, Trop chaud",
+    "Des degrés : 17°",
+    "Les deux ensemble"
+   ]
+  },
+  {
+   "chapitre": 6,
+   "cle": "quand",
+   "texte": "Les couleurs sur le plancher, quand ?",
+   "reponses": [
+    "Seulement quand je touche la flamme",
+    "Toujours, l’hiver"
+   ]
+  },
+  {
+   "chapitre": 6,
+   "cle": "ete",
+   "texte": "Trop chaud l’été sous le toit, ça gêne ?",
+   "reponses": [
+    "Un peu : on dort moins bien au grenier",
+    "Non, seul le froid compte"
+   ]
   }
  ]
 }

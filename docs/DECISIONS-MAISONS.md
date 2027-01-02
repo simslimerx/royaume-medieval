@@ -121,8 +121,11 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 
 ## Le grenier et le sous-sol, dit dans la conversation
 
-- « Quel serait la specifite du grenier et du soussol ? » : proposé, le grenier est l'endroit sec (grain, farine, herbes, foin), le sous-sol l'endroit frais (vin, légumes, fruits, viande, fromage). Une denrée mal rangée se garde seulement moins longtemps. Pas encore accepté.
+- « Quel serait la specifite du grenier et du soussol ? » : proposé, le grenier est l'endroit sec (grain, farine, herbes, foin), le sous-sol l'endroit frais (vin, légumes, fruits, viande, fromage). Une denrée mal rangée se garde seulement moins longtemps. Accepté ensuite : « je garde lidee pour le grenier: grain farine et herbe et le sous-sol au frais pour vin legume fruite et viande etc ».
+- « Donc, les meubles qui peuvent stocker le tout aurait un bonus ou fonctionnait a leur bonne emplacement ? Comme une reserve pour les legumes par exemple ? » : proposé, ils fonctionnent partout comme aujourd'hui, avec un bonus à la bonne place ; à confirmer dans la maquette.
 - « oui on dors au sous sol ». Proposé avec : un peu moins de confort, faute de fenêtre.
+
+- La chaleur : « Comment on peux presenter la chaleur dans la maison et dans chaque etage ? », puis « peut tu me faire une page dans la maquette pour la temperature ? » : un chapitre de maquette « La chaleur », à juger. Les nombres y sont des exemples.
 
 ## Pas décidé
 
