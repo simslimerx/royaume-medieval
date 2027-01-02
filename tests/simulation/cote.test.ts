@@ -92,6 +92,7 @@ const SOMME: Readonly<Record<string, string>> = {
   'commerce.ts aVendre': 'retire ce qui est mis de côté', 'production.ts dispoDe': 'le foin et le blé des bêtes',
   'chantiers.ts disponible': 'devis et phrases ; on porte à un chantier par `laissePour`', 'chantiers.ts obstacleDe': 'en a-t-on déjà vu : si une matière existe ici, pas combien', 'etages.ts apercuEffondrement': 'affichage',
   'commerce.ts nourritureApres': 'ce qui se mange', 'cuisine.ts rassembler': 'ce qui se mange', 'embauche.ts attraitDe': 'ce qui se mange', 'richesse.ts rationsEnReserve': 'ce qui se mange', 'travaux.ts rationsDesStocks': 'ce qui se mange', 'au-commun.ts mangerAuCommun': 'ce qui se mange', 'rangement.ts lotDe': 'les herbes', 'cote.ts libreLa': 'retire ce qui est mis de côté', 'rangement.ts vueConserves': 'affichage de la fenêtre du fumoir et du séchoir : ce qui se mange, les herbes, le bois, que la file ne met jamais de côté',
+  'collecte.ts dejaLa': 'branches, pierres et paille encore par terre : sert à ne pas en ramasser trop, on n’y prend rien',
   'attelage.ts foinGarde': 'le foin', 'attelage.ts refusAchat': 'le foin', 'lecture.ts boisDeChauffage': 'le bois', 'outils.ts recollerOutils': 'les outils',
   'bijoux.ts enReserve': 'les bijoux finis, qu’aucun atelier ne demande', 'habits.ts enReserve': 'ce qui se porte, qu’aucun atelier ne demande', 'roles.ts tenirRoles': 'ce qui se porte', 'prets.ts toucheAuGage': 'les bijoux en gage',
   'fours.ts placeDuVin': 'la place qui reste au tonneau, pas le vin que l’on prend', 'vin.ts tenirVin': 'le vin',
