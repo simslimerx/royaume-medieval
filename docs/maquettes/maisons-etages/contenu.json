@@ -168,6 +168,25 @@
      "fait": "La neige est refaite : les toits, les lucarnes et le balcon en ont aussi, avec ses ombres bleues. La flamme est sur les boutons, le mot en haut, et les couleurs sur le plancher."
     }
    ]
+  },
+  {
+   "nom": "Les maisons qui vieillissent",
+   "ecrans": [
+    {
+     "id": "vieillir",
+     "nom": "Chaque matériau à sa façon",
+     "dit": "Choisis les murs, puis l’âge de la maison, de neuve à ruine. Regarde-la toit fermé et toit ouvert.",
+     "avant": "Des états de décrépitude des maisons, en fonction des matériaux, si les gens ne l’entretiennent pas.",
+     "fait": "Cinq états pour cinq matériaux. Le torchis tombe en six ans, le marbre tient soixante ans."
+    },
+    {
+     "id": "annees",
+     "nom": "Les années passent",
+     "dit": "Touche « Une année passe » et lis l’avertissement. Essaie avec personne, puis avec tes gens.",
+     "avant": "Ta maison peut tomber en ruine si elle n’est pas entretenue.",
+     "fait": "Le jeu t’avertit à chaque état, avec le temps qu’il reste et ce qu’il faut pour réparer."
+    }
+   ]
   }
  ],
  "questions": [
@@ -561,6 +580,52 @@
    "reponses": [
     "Mes gens tout seuls s’ils sont libres, sinon moi",
     "Toujours moi"
+   ]
+  },
+  {
+   "chapitre": 7,
+   "cle": "duree",
+   "texte": "Combien de temps avant la ruine, sans aucun soin ?",
+   "reponses": [
+    "Torchis 6 ans, bois 10, colombage 14, pierre 30, marbre 60",
+    "Deux fois plus longtemps",
+    "Deux fois moins longtemps"
+   ]
+  },
+  {
+   "chapitre": 7,
+   "cle": "entretient",
+   "texte": "Qui entretient les maisons ?",
+   "reponses": [
+    "Moi et mes gens pour les miennes et celles que je loue, chaque famille pour la sienne",
+    "Seulement mes gens, partout"
+   ]
+  },
+  {
+   "chapitre": 7,
+   "cle": "effets",
+   "texte": "Que perd-on dans une maison usée ou délabrée ?",
+   "reponses": [
+    "De la chaleur, du confort, du loyer et de la valeur",
+    "Seulement l’apparence et la valeur"
+   ]
+  },
+  {
+   "chapitre": 7,
+   "cle": "troue",
+   "texte": "Un toit troué fait-il vieillir les murs plus vite ?",
+   "reponses": [
+    "Oui, deux fois plus vite",
+    "Non, chacun son rythme"
+   ]
+  },
+  {
+   "chapitre": 7,
+   "cle": "alerte",
+   "texte": "Quand le jeu t’avertit ?",
+   "reponses": [
+    "À chaque état, avec le temps qu’il reste",
+    "Seulement avant la ruine"
    ]
   }
  ]

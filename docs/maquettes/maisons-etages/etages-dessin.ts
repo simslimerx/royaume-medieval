@@ -182,6 +182,9 @@ const porte = (id: string, pieceId: string, cote: number, position: number): Ouv
 const ECHELLE = { x: 4.75, y: 1.15 };
 const VOLEES: Record<number, [x: number, y: number, angle: number]> = { [-1]: [3.2, 3.85, 0], 0: [4.85, 1.55, -Math.PI / 2], 1: [1.5, 3.85, Math.PI] };
 
+/** Une image à part, avec le moyen d'y peindre des objets du jeu découpés à un bord. */
+export const batirImage = (b: Cadre, marge: number, peindre: (c: Ctx, scene: (objets: readonly ObjetScene[], bord: readonly Vec[]) => void) => void): Image => { env = ETE; return image(b, marge, (c) => peindre(c, (objets, bord) => scene(c, objets, bord))); };
+
 export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
   env = g.hiver ? HIVER : ETE;
   const artisan = type === 'maison_artisan';
