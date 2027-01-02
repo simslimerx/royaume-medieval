@@ -1,6 +1,6 @@
 {
  "titre": "La mise à jour des maisons",
- "cle": "maquette-maisons-11",
+ "cle": "maquette-maisons-12",
  "recherche": "Maquette interactive d’un jeu de village médiéval vu de dessus : deux téléphones côte à côte, le jeu d’aujourd’hui et la proposition. On y essaie les étages, le grenier, le sous-sol et le balcon des maisons, puis on copie ses choix.",
  "chapitres": [
   {
@@ -134,9 +134,7 @@
     {
      "id": "deux-soussols",
      "nom": "Deux sous-sols",
-     "dit": "Touche −1, puis −2. Le deuxième est sous le premier, encore plus frais.",
-     "avant": "« On voit le fond tout noir, plus que le −1. Donc noir noir. »",
-     "fait": "Au −2, le fond est complètement noir : on ne devine plus rien du dehors. Au −1, on le devine encore un peu."
+     "dit": "Touche −1, puis −2. Le deuxième est sous le premier, encore plus frais."
     },
     {
      "id": "creuser",
@@ -151,9 +149,14 @@
     {
      "id": "casier",
      "nom": "Cinq casiers à vin",
-     "dit": "Touche un casier, puis prends ou range des bouteilles.",
-     "avant": "« Ce n’est pas tant vu de haut. »",
-     "fait": "Cinq casiers refaits, vus du dessus comme tous les meubles du jeu. Chaque bouteille a sa place : tu en prends une, il reste un trou."
+     "dit": "Touche un casier, puis prends ou range des bouteilles."
+    },
+    {
+     "id": "pendu",
+     "nom": "Le tonneau et la viande pendue",
+     "dit": "Prends ou range, dans le tonneau et sur les crochets.",
+     "avant": "« Pourrions-nous faire la même chose pour les tonneaux et la viande à sécher ? »",
+     "fait": "Le niveau du tonneau baisse à chaque prise, de 16 à 0. Chaque quartier de viande a son crochet, 12 en tout : tu en prends un, le crochet reste vide."
     },
     {
      "id": "places",
@@ -705,6 +708,16 @@
     "4. Le rond, au milieu de la cave",
     "5. Le casier de coin",
     "Les cinq, du plus simple au plus riche"
+   ],
+   "choisie": 1
+  },
+  {
+   "chapitre": 5,
+   "cle": "tonneau-couvercle",
+   "texte": "Le couvercle du tonneau ?",
+   "reponses": [
+    "Posé à côté : on voit toujours ce qui reste",
+    "Fermé : je touche le tonneau pour voir dedans"
    ]
   },
   {
@@ -870,7 +883,8 @@
    "reponses": [
     "Je touche le coffre, puis « Ouvrir » ou « Fermer », et il reste comme ça",
     "Il s’ouvre tout seul quand quelqu’un s’en sert, puis se referme"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 9,
@@ -879,7 +893,8 @@
    "reponses": [
     "Oui, ouvert ou fermé : c’est pour la beauté",
     "Non, seulement s’il est fermé"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 9,
@@ -888,7 +903,8 @@
    "reponses": [
     "Il n’est pas à l’abri du prêteur, mais rien ne se perd",
     "Il est à l’abri comme dans un coffre"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 9,
@@ -897,7 +913,8 @@
    "reponses": [
     "Oui : coffres à vêtements, maies à grain, caisses et paniers montrent ce qu’ils contiennent",
     "Non, seulement les coffres d’argent"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 9,
@@ -906,7 +923,8 @@
    "reponses": [
     "C’est pour la beauté : plus il y a d’argent, plus on en voit",
     "Ce sont mes vrais bijoux et mes vraies pierres, rangés dedans"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 10,

@@ -226,6 +226,18 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - « Tu peu aussi augmenter le nombre dactualisation dimage dans le coffre » : le contenu change à chaque ajout, sans paliers.
 - « si tu ne tiens pas compte de mon avis sur le casier a vin, comment tu le concevrais, propose moi 5 version » : croisillons (conseillé), mur de bouteilles, étages avec tonnelets, voûte de pierre, présentoir ; une place par bouteille dans chacun.
 - « ce nest pas tant vu de haut cela » : les cinq premiers casiers, dessinés de face, sont abandonnés. Refaits vus d'en haut : double rang (conseillé), goulots, caisses de paille, rond, de coin. Règle : tout meuble proposé se dessine vu d'en haut, comme dans le jeu.
+- « pourrions nous faire la meme chose pour les tonneau et la viande a secher ? » : tonneau dont le niveau baisse (16), barre à crochets où chaque quartier de viande a son crochet (12).
+
+## Ses choix, tour 12 (« a ce jour pour le chapitre 5 »)
+
+- J’accepte : Deux sous-sols ; Cinq casiers à vin. On change : rien.
+- Quel casier à vin ? 2. Les goulots qui dépassent.
+- Comment ouvrir et fermer un coffre ? Je touche le coffre, puis « Ouvrir » ou « Fermer », et il reste comme ça.
+- Un coffre ouvert garde-t-il l’argent à l’abri du prêteur ? Oui, ouvert ou fermé : c’est pour la beauté.
+- Et l’or par terre ? Il n’est pas à l’abri du prêteur, mais rien ne se perd.
+- Les autres rangements aussi ? Oui : coffres à vêtements, maies à grain, caisses et paniers montrent ce qu’ils contiennent.
+- Les bijoux et les diamants qu’on voit dans le coffre ? C’est pour la beauté : plus il y a d’argent, plus on en voit.
+- Encore à revoir : Le tonneau et la viande pendue (ajoutée après ces choix) ; La température ; Chaque matériau à sa façon ; Les années passent ; Ce qu’on fait d’une ruine ; Huit meubles neufs ; Les coffres qui se remplissent ; La fiche d’une maison.
 
 ## Pas décidé
 
