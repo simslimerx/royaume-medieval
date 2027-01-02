@@ -158,6 +158,12 @@
 - **Vérifié par un essai** du vérificateur, le 2 janvier. C'était déjà ainsi en ligne.
 - **Reporté :** il faudrait abréger les nombres (« 12 k »), donc changer ce que tu vois : une maquette d'abord. Conseil : le faire avec le prochain travail sur les menus.
 
+### 18. L'escalier d'un grenier commencé, quand deux maisons se réunissent
+
+Seulement avec les maisons à étages (éteintes en ligne). Une maison a son grenier fini ; on amène contre elle une maison dont le grenier est seulement commencé. L'escalier de celle-ci reste et se paie, mais il n'arrive sur aucun plancher, et l'on ne peut pas y peindre le sol. Rien d'autre n'est perdu.
+
+En attendant : enlever cet escalier. À corriger : l'ôter au moment de la réunion, en le disant. Trouvé par le vérificateur du lot 1, le 2 janvier.
+
 ## Ce qui n'est pas un défaut
 
 Des limites écrites dans les documents, voulues ou sans gravité :
