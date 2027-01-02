@@ -209,6 +209,17 @@ describe('ce que portait qui n’est plus là', () => {
     expect(la(e, 'enfant-2')).toBeUndefined();
     expect(compte(avancer(e, 24, 'le lendemain'))).toEqual(PARTI);
   });
+  it('un enfant qui s’établit rend sa lanterne et les bougies qu’il avait sur lui', () => {
+    const e0 = ok(S.activerDemeures(vieille())).etat;
+    const lanterne = { id: 'occasion-900', type: 'lanterne', modele: 0, graine: 1, finition: 'brut' as const, qualite: 1, maisonId: e0.maisons[0]!.id, depuis: 0 };
+    let e = avecSim(e0, { ranges: [...(e0.simulation!.ranges ?? []), lanterne], personnes: e0.simulation!.personnes.map((p) => (p.id === 'enfant-2' ? { ...p, lumiere: 'occasion-900', bougies: 3 } : p)) });
+    const bougies = (x: EtatJeu): number => x.simulation!.stocks.reduce((n, s) => n + (s.contenu.bougies ?? 0), 0) + x.simulation!.personnes.reduce((n, p) => n + (p.bougies ?? 0), 0);
+    const avant = bougies(e);
+    e = faire(e, S.donnerUneTerre(e, 'enfant-2', 150), 'terre donnée');
+    e = faire(e, installer(e, enAttente(e)!.id, 'loue')!, 'terre acceptée');
+    expect(la(e, 'enfant-2')).toBeUndefined();
+    expect([bougies(e), e.simulation!.personnes.some((p) => p.bougies), S.placeLumiere(e, S.ID_JOUEUR)!.offres.some((x) => x.id === 'occasion-900')]).toEqual([avant, false, true]);
+  });
   it('un ouvrier renvoyé, ou qui s’en va de lui-même, rend tout', () => {
     const e0 = ouvrier(vieille());
     const id = e0.simulation!.personnes.at(-1)!.id;
