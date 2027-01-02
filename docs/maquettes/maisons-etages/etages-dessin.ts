@@ -186,6 +186,10 @@ const VOLEES: Record<number, [x: number, y: number, angle: number]> = { [-2]: [1
 /** Une image à part, avec le moyen d'y peindre des objets du jeu découpés à un bord. */
 export const batirImage = (b: Cadre, marge: number, peindre: (c: Ctx, scene: (objets: readonly ObjetScene[], bord: readonly Vec[]) => void) => void): Image => { env = ETE; return image(b, marge, (c) => peindre(c, (objets, bord) => scene(c, objets, bord))); };
 
+/** Ce qui arrête la lumière au premier sous-sol, en mètres dans le repère de la maison : les murs, et le milieu de chaque porte ouverte. */
+export interface Murs { murs: [Vec, Vec][]; portes: Vec[] }
+export let mursSousSol: Murs = { murs: [], portes: [] };
+
 export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
   env = g.hiver ? HIVER : ETE;
   const artisan = type === 'maison_artisan';
@@ -264,6 +268,11 @@ export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
   const petit = artisan && g.taille === 'petit';
   const avecBalcon = artisan && g.taille !== 'sans';
   const vues = new Map<number, Image>();
+  const cave = artisan && niveaux.get(-1);
+  if (cave) mursSousSol = {
+    murs: cave.pieces.flatMap((q) => q.contour.map((p, i): [Vec, Vec] => [p, q.contour[(i + 1) % q.contour.length]!])),
+    portes: cave.ouvertures.map((d) => { const q = cave.pieces.find((x) => x.id === d.pieceId)!.contour; const [a, b] = [q[d.cote]!, q[(d.cote + 1) % q.length]!]; return { x: a.x + (b.x - a.x) * d.position, y: a.y + (b.y - a.y) * d.position }; }),
+  };
   for (const [n, niveau] of niveaux) {
     const cadre = niveau.cave ? { x0: o.x - 1, y0: o.y, x1: o.x + 14, y1: o.y + 14 } : b;
     vues.set(n, image(cadre, MARGE, (c) => {

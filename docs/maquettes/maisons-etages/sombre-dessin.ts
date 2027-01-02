@@ -1,4 +1,4 @@
-import { env } from './etages-dessin';
+import { env, mursSousSol } from './etages-dessin';
 import type { Vec } from './rendu/contrat';
 import { alpha } from './rendu/palette';
 import { creerPersonnage } from './rendu/personnages';
@@ -34,6 +34,27 @@ function langues(f: Feu, t: number): (Vec & { r: number; clair: number })[] {
   return [coeur, ...Array.from({ length: 8 }, (_, i) => { const a = i * 0.785 + 0.18 * vague(t * 0.5, i * 3 + f.graine); const d = R * (0.5 + 0.13 * f.vif * vague(t * 0.9, i * 1.9 + f.graine)); return { x: f.x + Math.cos(a) * d, y: f.y + Math.sin(a) * d, r: R * 0.52, clair: f.clair * 0.5 }; })];
 }
 
+/** Ce qu'un feu peut éclairer : des rayons tout autour, arrêtés par le premier mur, sauf par une porte ouverte. Le mur touché est éclairé, pas ce qu'il cache. */
+function eclaire(f: Vec, portee: number): Path2D {
+  const { murs, portes } = mursSousSol;
+  const pres = murs.filter(([a, b]) => Math.min(a.x, b.x) < f.x + portee && Math.max(a.x, b.x) > f.x - portee && Math.min(a.y, b.y) < f.y + portee && Math.max(a.y, b.y) > f.y - portee);
+  const p = new Path2D();
+  for (let i = 0; i < 360; i++) {
+    const [dx, dy] = [Math.cos(i * Math.PI / 180), Math.sin(i * Math.PI / 180)];
+    let loin = portee;
+    for (const [a, b] of pres) {
+      const [ex, ey] = [b.x - a.x, b.y - a.y];
+      const det = dx * ey - dy * ex; if (Math.abs(det) < 1e-6) continue;
+      const t = ((a.x - f.x) * ey - (a.y - f.y) * ex) / det; const s = ((a.x - f.x) * dy - (a.y - f.y) * dx) / det;
+      if (t < 0 || t >= loin || s < 0 || s > 1) continue;
+      const [x, y] = [f.x + dx * t, f.y + dy * t];
+      if (!portes.some((q) => Math.hypot(q.x - x, q.y - y) < 0.45)) loin = t + 0.17;
+    }
+    p.lineTo(f.x + dx * loin, f.y + dy * loin);
+  }
+  p.closePath(); return p;
+}
+
 let nuit: HTMLCanvasElement | null = null;
 /** `c` est en mètres, dans le repère de la maison . */
 export function assombrirSousSol(c: Ctx, o: Vec, source: Source, allumees: boolean, temps: number): void {
@@ -41,15 +62,17 @@ export function assombrirSousSol(c: Ctx, o: Vec, source: Source, allumees: boole
   c.save(); c.translate(o.x, o.y);
   creerPersonnage({ graine: 23, role: 'paysan' }, { x: p.x, y: p.y, angle: p.angle, pose: 'marcher', phase: (temps / 1.2) % 1, ...(source !== 'rien' && { objetPorte: source }) }, 'meuble').dessiner(c, env);
   const feux: Feu[] = [{ x: p.x, y: p.y, r: PORTEE[source], clair: source === 'rien' ? 0.45 : 1, vif: source === 'torche' ? 1 : source === 'lanterne' ? 0.35 : 0, graine: 0 }, ...(allumees ? POSEES.map((q, i) => ({ ...q, r: 2.3, clair: 0.9, vif: 0.35, graine: i * 2.7 + 1 })) : [])];
+  const vus = new Map(feux.map((f) => [f, eclaire(f, f.r * 1.35)]));
   nuit ??= document.createElement('canvas'); nuit.width = c.canvas.width; nuit.height = c.canvas.height;
   const k = nuit.getContext('2d')!; k.fillStyle = '#07040bf2'; k.fillRect(0, 0, nuit.width, nuit.height); k.setTransform(c.getTransform());
   k.globalCompositeOperation = 'destination-out';
-  for (const f of feux) for (const q of langues(f, temps)) { const g = k.createRadialGradient(q.x, q.y, 0, q.x, q.y, q.r); g.addColorStop(0, alpha('#000000', q.clair)); g.addColorStop(0.55, alpha('#000000', q.clair * 0.8)); g.addColorStop(1, alpha('#000000', 0)); k.fillStyle = g; k.fillRect(q.x - q.r, q.y - q.r, q.r * 2, q.r * 2); }
+  for (const f of feux) { k.save(); k.clip(vus.get(f)!); for (const q of langues(f, temps)) { const g = k.createRadialGradient(q.x, q.y, 0, q.x, q.y, q.r); g.addColorStop(0, alpha('#000000', q.clair)); g.addColorStop(0.55, alpha('#000000', q.clair * 0.8)); g.addColorStop(1, alpha('#000000', 0)); k.fillStyle = g; k.fillRect(q.x - q.r, q.y - q.r, q.r * 2, q.r * 2); } k.restore(); }
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(nuit, 0, 0); c.restore();
   // La couleur du feu : jaune au cœur, orange au bord, et qui danse avec lui.
   for (const f of feux) {
     if (!f.vif) continue;
     const e = eclat(f, temps);
+    c.save(); c.clip(vus.get(f)!);
     for (const [mode, force] of [['soft-light', 0.7], ['multiply', 0.42], ['screen', 0.06]] as const) {
       c.globalCompositeOperation = mode;
       for (const q of langues(f, temps).slice(0, mode === 'screen' ? 9 : 1)) {
@@ -60,6 +83,7 @@ export function assombrirSousSol(c: Ctx, o: Vec, source: Source, allumees: boole
         c.fillStyle = g; c.fillRect(q.x - R, q.y - R, R * 2, R * 2);
       }
     }
+    c.restore();
   }
   c.restore();
 }

@@ -127,8 +127,8 @@
      "id": "sombre",
      "nom": "Le noir du sous-sol",
      "dit": "Change ce que tu tiens dans ta main, et regarde jusqu’où tu vois.",
-     "avant": "« Rajouter des effets de flamme dans la luminosité, un peu orangé, comme si la flamme bougeait. »",
-     "fait": "La lumière est orangée et son bord danse : beaucoup avec la torche, doucement avec la lanterne, derrière sa vitre. Sur les autres pages du chapitre, la pièce reste éclairée pour que tu voies bien les meubles."
+     "avant": "« Oui, la lumière ne traverse pas les murs. »",
+     "fait": "Les murs arrêtent la lumière ; elle passe seulement par les portes ouvertes. Elle reste un peu orangée, et son bord danse. Sur les autres pages du chapitre, la pièce reste éclairée pour que tu voies bien les meubles."
     },
     {
      "id": "chantier",
