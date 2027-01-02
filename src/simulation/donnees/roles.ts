@@ -88,7 +88,7 @@ export const TRIES: Readonly<Record<'tas_pierres' | 'tas_sable' | 'parc_minerai'
  * Le sel du saloir et du tonneau : un PLUS, jamais une obligation. Sans sel, tout s'y garde comme avant (`SALE`). Avec : `fois` plus longtemps, et `parJour` sac par jour pour
  * chaque unité de viande ou de poisson. On le prend dedans, sinon dans une réserve à moins de `rayon` m.
  */
-export const SEL = { types: ['saloir', 'tonneau'], quoi: ['viande', 'poisson'], fois: 1.5, parJour: 0.0025, rayon: 40 } as const;
+export const SEL = { types: ['saloir', 'tonneau', 'tonneau_gros'], quoi: ['viande', 'poisson'], fois: 1.5, parJour: 0.0025, rayon: 40 } as const;
 
 /** Un prêteur qui n'a pas tout retrouvé se sert dans les marchandises, sauf dans un coffre. Jamais de quoi vivre ni de quoi travailler. */
 export const SAISIE = {

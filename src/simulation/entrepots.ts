@@ -26,7 +26,7 @@ import { partLibre, partitif, promesses } from './ramassage';
 import { attraitDuRangement, nomDuRangement } from './rangement';
 import { logementDe } from './roche';
 import { repartirCases } from './cases';
-import { type Conteneur, abordStock, capaciteDe, casesDe, chargeDe, conteneursDe, contenancePour, estNourriture, faitPourGarder, minerauxRanges, placePour, poidsDe, reserveConseillee, sansCouper, stockDe, stocksAvec, tientDansLeSac } from './stocks';
+import { type Conteneur, abordStock, capaciteIci, casesDe, chargeDe, conteneursDe, contenancePour, estNourriture, faitPourGarder, minerauxRanges, placePour, poidsDe, reserveConseillee, sansCouper, stockDe, stocksAvec, tientDansLeSac } from './stocks';
 import { direFerme, horsDAtteinte, nomDuStock, stockHorsDAtteinte } from './atteindre';
 import { tasAtteignable } from './tas';
 import { type ResultatTache, commander } from './taches';
@@ -174,11 +174,11 @@ function partagerDe(m: Monde, l: LieuDeRangement, e: Entrepot, fours: unknown, c
 /** Les places de ce meuble : une seule, ou une par case. `libre` : ce qui y tient encore. */
 function placesDe(m: Pick<Monde, 'etat' | 'sim'>, k: Conteneur, contenu: Stock['contenu']): { libre: number; accepte: (r: IdRessource) => boolean }[] {
   const x = casesDe(m.etat, k);
-  if (!x) return [{ libre: Math.max(0, contenance(k) - total(contenu)), accepte: (r) => accepteLa(m, k, r) }];
+  if (!x) return [{ libre: Math.max(0, contenance(m, k) - total(contenu)), accepte: (r) => accepteLa(m, k, r) }];
   return repartirCases(contenu, x.choix, x.par).cases.map((c) => ({ libre: x.par - c.quantite, accepte: (r) => accepteLa(m, k, r) && (c.choix === null ? c.ressource === null || c.ressource === r : c.choix === r) }));
 }
 /** Ce que ce meuble contient, plein à ras bord. */
-const contenance = (k: Conteneur): number => capaciteDe(k.type)!.quantite;
+const contenance = (m: Pick<Monde, 'etat'>, k: Conteneur): number => capaciteIci(m.etat, k.type)!.quantite;
 /** De cette place libre, ce que les réglages laissent à cette ressource : ni ce qui attend les autres quantités à garder, ni rien au-delà du « au plus » de son bâtiment. */
 export function placeReglee(m: Monde, s: Stock, r: IdRessource, place: number): number {
   if (place <= 0 || !m.sim.entrepots) return Math.max(0, place);
@@ -193,7 +193,7 @@ export function placeReglee(m: Monde, s: Stock, r: IdRessource, place: number): 
 export const placeOuverte = (m: Monde, s: Stock, r: IdRessource): number => placeReglee(m, s, r, placePour(m.etat, s, r));
 /** Combien on peut demander de garder au plus : ce que les meubles du lieu contiennent, une fois servies les autres quantités. */
 export function gardeAuPlus(m: Pick<Monde, 'etat' | 'sim'>, l: LieuDeRangement, r: IdRessource, autres: readonly (readonly [IdRessource, number])[]): number {
-  const tous = [...autres.filter(([x]) => x !== r), [r, l.meubles.reduce((n, k) => n + contenance(k), 0)] as const];
+  const tous = [...autres.filter(([x]) => x !== r), [r, l.meubles.reduce((n, k) => n + contenance(m, k), 0)] as const];
   const places = l.meubles.flatMap((k) => placesDe(m, k, {}));
   const mis = repartir(tous.map(([, n]) => n), places.map((p) => p.libre), (i, j) => places[j]!.accepte(tous[i]![0]));
   return Math.floor(mis.at(-1)!.reduce((n, x) => n + x, 0) + 1e-6);
@@ -800,7 +800,7 @@ function vueLieu(m: Monde, l: LieuDeRangement): VueEntrepot {
   const g = Object.entries(e?.regles ?? {}) as [IdRessource, RegleEntrepot][];
   return {
     cle: l.cle, ...(e && { id: e.id }), nom: nomDeLEntrepot(m.etat, l), x: l.x, y: l.y, ...(l.maisonId !== undefined && { maisonId: l.maisonId }), ...(l.objetId !== undefined && { objetId: l.objetId }),
-    occupe: l.meubles.reduce((n, k) => n + total(stockDe(m, k.id)?.contenu ?? {}), 0), capacite: l.meubles.reduce((n, k) => n + contenance(k), 0), priorite: e?.priorite ?? 2,
+    occupe: l.meubles.reduce((n, k) => n + total(stockDe(m, k.id)?.contenu ?? {}), 0), capacite: l.meubles.reduce((n, k) => n + contenance(m, k), 0), priorite: e?.priorite ?? 2,
     ...(e?.transit && { transit: ((r) => (r ? { bloque: `Plus de place ailleurs pour ${AVEC_ARTICLE[r]}` } : {}))(debordent(m).find((x) => x.e === e && !ailleurs(m, l, x.r))?.r) }),
     reglees: g.length, tenues: g.filter(([r, x]) => bonCompte(enStock(m, l, r), x)).length,
   };

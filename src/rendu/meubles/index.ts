@@ -49,6 +49,10 @@ import { tapis, tapisApparat, tapisHauteLaine, tapisNoue } from './tapis';
 import { armoireApparat, armoirePeaux, perchePeaux } from './peaux';
 import { baquet, tonneau } from './tonnellerie';
 import { panier } from './vannerie';
+import { coffrePlein } from './coffres-pleins';
+import { sacPieces, tasOr } from './or-par-terre';
+import { barreViande, caissePleine, casierPlein, coffreOuvert, cordesViande, couronneViande, maiePleine, panierPlein, tableFromages } from './reserves-pleines';
+import { grosTonneau, petitTonneau, tonneauRobinet } from './tonneaux';
 
 /** Registre : une fonction de dessin par fiche du catalogue (TypeScript signale les oublis). */
 const DESSINS: Record<IdMeuble, Dessinateur> = {
@@ -231,6 +235,20 @@ const DESSINS: Record<IdMeuble, Dessinateur> = {
   arbre_oiseaux: arbreOiseaux,
   oeuf_nid: oeufNid,
   couronne_fete: couronneFete,
+  // La mise à jour des maisons.
+  tonneau_gros: grosTonneau,
+  tonneau_robinet: tonneauRobinet,
+  barre_viande: barreViande,
+  couronne_viande: couronneViande,
+  cordes_viande: cordesViande,
+  table_fromages: tableFromages,
+  tas_or: tasOr,
+  sac_pieces: sacPieces,
+};
+/** Ceux du jeu qui montrent leur contenu à l'unité près, dès qu'on le leur dit (`stock`) : seulement quand les maisons sont allumées (`reservesVues`, `simulation/tresors.ts`). Sinon, leur dessin d'avant. */
+const PLEINS: Partial<Record<IdMeuble, Dessinateur>> = {
+  tonneau: petitTonneau, casier_vin: casierPlein, caisse: caissePleine, coffre_grain: maiePleine, panier: panierPlein, coffre: (p) => (p.stock!['ouvert'] ? coffreOuvert(p) : DESSINS.coffre(p)),
+  pot_cache: coffrePlein, bourse_cuir: coffrePlein, cassette: coffrePlein, coffre_serrure: coffrePlein, coffre_cloute: coffrePlein, coffre_fort: coffrePlein, coffre_fort_scelle: coffrePlein, armoire_forte: coffrePlein, tresor_royal: coffrePlein,
 };
 
 export interface OptionsMeuble {
@@ -303,7 +321,7 @@ export function creerMeuble(type: string, x: number, y: number, angle: number, o
   const fiche = MEUBLES[type];
   if (!fiche) throw new Error(`Meuble inconnu : ${type}`);
   const p = preparer(fiche, options);
-  const objets = garnir(DESSINS[type as IdMeuble](p), p);
+  const objets = garnir(((p.stock && PLEINS[type as IdMeuble]) || DESSINS[type as IdMeuble])(p), p);
   if (p.feu) for (const o of objets) delete o.lumieres;
   return objets.map((o) => placer(o, x, y, angle));
 }

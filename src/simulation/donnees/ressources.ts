@@ -66,6 +66,7 @@ export const RESERVES_ARTICLE: Readonly<Record<string, string>> = {
   mangeoire: 'une mangeoire', ratelier_foin: 'un râtelier à foin', tas_pierres: 'un tas de pierres', tas_sable: 'un tas de sable et d’argile', grenier_pilotis: 'un grenier sur pilotis',
   sechoir_herbes: 'un séchoir à herbes', crochets_cheminee: 'des crochets de cheminée', cave_voutee: 'une cave voûtée', fumoir: 'un fumoir',
   parc_minerai: 'un parc à minerai', appentis_charbon: 'un appentis à charbon', ratelier_barres: 'un râtelier à barres', ecrin_gemmes: 'un écrin à gemmes', bibliotheque: 'une bibliothèque',
+  tonneau_gros: 'un gros tonneau', tonneau_robinet: 'un tonneau à robinet', barre_viande: 'une barre à viande', couronne_viande: 'une couronne à viande', cordes_viande: 'des cordes à viande', table_fromages: 'une table à fromages',
   garde_feu: 'un garde-feu', chaudron_cuivre: 'un chaudron de cuivre', mortier_bronze: 'un mortier de bronze', pichets_etain: 'des pichets d’étain', vaisselier_etain: 'un vaisselier d’étain', evier_gres: 'un évier de grès',
   coffre: 'un coffre', etagere: 'une étagère', tonneau: 'un tonneau', panier: 'un panier', armoire: 'une armoire', buffet: 'un buffet', commode: 'une commode', cabinet_tiroirs: 'un cabinet à tiroirs', armoire_marquetee: 'une armoire marquetée', armoire_joyaux: 'une armoire à joyaux',
   coutellerie_acier: 'une coutellerie d’acier', miroir_argent: 'un miroir d’argent', gueridon_marbre: 'un guéridon de marbre', aiguiere_argent: 'une aiguière d’argent', nef_or: 'une nef de table en or',

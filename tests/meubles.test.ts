@@ -54,6 +54,7 @@ function fauxContexte() {
     createRadialGradient: () => ({ addColorStop: () => undefined }),
     createPattern: () => ({ setTransform: () => undefined }),
     getImageData: (_x: number, _y: number, l: number, h: number) => ({ data: new Uint8ClampedArray(l * h * 4) }),
+    createImageData: (l: number, h: number) => ({ data: new Uint8ClampedArray(l * h * 4) }),
     fill: () => void remplissages++,
   };
   const ctx = new Proxy(base, {
@@ -241,7 +242,7 @@ describe('meubles', () => {
     const or = tresors.map((f) => (f.capacite && 'or' in f.capacite ? f.capacite.or : 0));
     or.forEach((n, i) => expect(n, tresors[i]!.id).toBeGreaterThan(i ? or[i - 1]! : 0));
     const reserves = listerMeubles().filter((f) => f.categorie === 'reserve');
-    expect(reserves).toHaveLength(18);
+    expect(reserves).toHaveLength(24);
     // Les rangements des minéraux et le râtelier de l'étable gardent pour de bon, mais ne s'améliorent pas : rangés parmi les décors, comme l'enclume.
     const mineraux = listerMeubles().filter((f) => ['ratelier_barres', 'ratelier_foin', 'ecrin_gemmes'].includes(f.id));
     expect(mineraux.map((f) => f.categorie)).toEqual(['decor', 'decor', 'decor']);
@@ -296,7 +297,7 @@ describe('meubles', () => {
 
   it('suspend les lustres et les crochets de cheminée : ombre détachée, qui garde les mêmes formes à toute heure', () => {
     const suspendus = listerMeubles().filter((f) => f.suspendu);
-    expect(suspendus.map((f) => f.id)).toEqual(['crochets_cheminee', 'lustre', 'lustre_diamants']);
+    expect(suspendus.map((f) => f.id)).toEqual(['cordes_viande', 'barre_viande', 'crochets_cheminee', 'couronne_viande', 'lustre', 'lustre_diamants']);
     for (const f of suspendus) {
       const formes = [8, 13, 23].map((h) => {
         const { ctx, remplissages } = fauxContexte();

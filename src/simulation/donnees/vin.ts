@@ -41,7 +41,7 @@ export const VIN = {
  * Où le vin se bonifie, et à quelle vitesse : 1, l'ordinaire. Une cave du chapitre 6 s'ajoute ici, avec un nombre plus grand. Une bouteille couchée là vieillit `VIN.bouteille.vitesse` fois plus vite ; le tonneau n'en prend pas.
  * Ailleurs (par terre, dans les bras, dans une caisse), il ne gagne rien.
  */
-export const LIEUX_DU_VIN: Readonly<Record<string, number>> = { tonneau: 1, casier_vin: 1, cellier: 1, cave_voutee: 1 };
+export const LIEUX_DU_VIN: Readonly<Record<string, number>> = { tonneau: 1, tonneau_gros: 1, tonneau_robinet: 1, casier_vin: 1, cellier: 1, cave_voutee: 1 };
 
 /** Les familles du village. */
 export const VIN_FAMILLES = {

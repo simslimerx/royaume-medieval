@@ -40,7 +40,7 @@ function torsade(ctx: Ctx, bord: readonly Vec[], epaisseur: number, osier: strin
   });
 }
 
-function corbeille(ctx: Ctx, rx: number, ry: number, osier: string, graine: number): Vec[] {
+export function corbeille(ctx: Ctx, rx: number, ry: number, osier: string, graine: number): Vec[] {
   const dehors = ovale(0, 0, rx, ry, graine, 0.015, 0, 48);
   remplir(ctx, dehors, assombrir(osier, 0.5));
   tressage(ctx, rx, ry, 0.9, 0.52, 22, 4, osier, graine, -1);
@@ -54,7 +54,7 @@ function corbeille(ctx: Ctx, rx: number, ry: number, osier: string, graine: numb
   return dehors;
 }
 
-function couronneOsier(ctx: Ctx, rx: number, ry: number, osier: string, graine: number): void {
+export function couronneOsier(ctx: Ctx, rx: number, ry: number, osier: string, graine: number): void {
   const e = 0.046;
   const bord = ovale(0, 0, rx - e / 2, ry - e / 2, graine, 0.012, 0, 48);
   contourEncre(ctx, bord, { ep: e + 0.024, graine, tremblement: 0.003 });

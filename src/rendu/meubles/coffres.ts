@@ -107,7 +107,7 @@ interface Corps {
 }
 
 /** Coffre vu du dessus : couvercle bombé fermé, glissé en arrière, ou rabattu derrière la caisse pleine de pièces. */
-function coffre(ctx: Ctx, p: Plan, c: Corps, bois: string, moulure: string, ferrures: string, or: string): void {
+export function coffre(ctx: Ctx, p: Plan, c: Corps, bois: string, moulure: string, ferrures: string, or: string): void {
   const { graine } = p;
   const x = c.x ?? 0;
   const { y, l, h } = c;

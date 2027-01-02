@@ -1,5 +1,7 @@
 /** Ce qui est déjà dessiné, mais dont les règles attendent leur tour. Rien de ce qui est caché ici ne se montre, ni dans les tiroirs, ni dans le catalogue du jeu. */
 
+import { MEUBLES_MAISONS } from '../../donnees/meubles';
+
 /** Adresse avec `#essai` : ce qui ne sert qu'à mesurer et à essayer (village tout bâti, panneau de mesures). */
 export const ESSAIS = typeof location !== 'undefined' && /essai/.test(location.hash);
 
@@ -74,5 +76,6 @@ export const CACHES: ReadonlySet<string> = new Set([
   ...(SOIF_BRANCHEE ? [] : ['puits_fortune']),
   ...(ELEVAGE_BRANCHE ? [] : ['poulailler', 'mangeoire', 'ratelier_foin']),
   ...(ATELIERS_BRANCHES ? [] : ['cuve_tanneur', 'rouet', 'egouttoir', 'moule_chandelles', 'meule_bras', 'cuve_biere', 'metier_tisser', 'table_couture', 'four_banal', 'four_potier', 'moulin_eau', 'moulin_vent', 'banc_polisseur', 'four_verrier', 'pupitre_copiste', 'etabli_orfevre']),
+  ...(MAISONS_BRANCHEES ? [] : MEUBLES_MAISONS),
   ...(CULTURES_BRANCHEES ? [] : ['sechoir_herbes', 'crochets_cheminee', 'cave_voutee', 'fumoir']),
 ]);

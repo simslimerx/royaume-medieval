@@ -1,7 +1,7 @@
 import { CHEFS_D_OEUVRE } from '../../src/donnees/recettes';
 import { describe, expect, it } from 'vitest';
 import { FINITIONS, type IdFinition } from '../../src/donnees/finitions';
-import { MEUBLES, type FicheMeuble } from '../../src/donnees/meubles';
+import { MEUBLES, MEUBLES_MAISONS, type FicheMeuble } from '../../src/donnees/meubles';
 import { POIDS_MEUBLE_AMELIORE, RECETTES_FINITIONS, RECETTES_GARNITURES, RECETTES_GARNITURES_ROYALES, TAUX_DEMOLITION, TAUX_REVENTE } from '../../src/donnees/recettes';
 import { additionner, coutAmelioration, coutGarnitureRoyale, coutMeuble, coutRecette, finitionNeuve, recetteMeuble, valeurDemolition } from '../../src/economie';
 import { aCases, niveauRequis } from './outils';
@@ -137,7 +137,7 @@ describe('les garnitures', () => {
 
   it('un meuble sans finition visible n’a aucune amélioration chiffrée', () => {
     const sans = fiches.filter((f) => f.finitionVisible === false);
-    expect(sans.filter((f) => f.categorie !== 'decor').map((f) => f.id).sort()).toEqual(['billot', 'jarre', 'perche_peaux', 'pot_cache', 'sacs_grain', 'sechoir_herbes']);
+    expect(sans.filter((f) => f.categorie !== 'decor').map((f) => f.id).sort()).toEqual(['barre_viande', 'billot', 'cordes_viande', 'couronne_viande', 'jarre', 'perche_peaux', 'pot_cache', 'sacs_grain', 'sechoir_herbes', 'table_fromages', 'tonneau_gros', 'tonneau_robinet']);
     for (const f of sans) for (const vers of ordre.slice(1)) expect(() => coutAmelioration(f.id, 'brut', vers), f.id).toThrow('ne s’améliore pas');
   });
 });
@@ -153,7 +153,8 @@ describe('les données des finitions', () => {
   });
 
   it('s’appliquent aux meubles des niveaux 2 à 8, et aux huit décors qui ont un bâti ; le niveau 9 est déjà serti', () => {
-    for (const f of fiches) expect(ameliorable(f), f.id).toBe(f.niveau >= 2 && f.niveau <= 8 && (f.categorie !== 'decor' || DECORS_AMELIORABLES.includes(f.id)));
+    // Les meubles de la mise à jour des maisons restent comme ils sont faits.
+    for (const f of fiches) expect(ameliorable(f), f.id).toBe(!MEUBLES_MAISONS.has(f.id) && f.niveau >= 2 && f.niveau <= 8 && (f.categorie !== 'decor' || DECORS_AMELIORABLES.includes(f.id)));
     for (const f of fiches) if (f.niveau >= 5) expect(finitionNeuve(f.id), f.id).toBe(finitionDuNiveau(f.niveau));
   });
 

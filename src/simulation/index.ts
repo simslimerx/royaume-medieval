@@ -119,6 +119,7 @@ export * from './facades/noms-lieux';
 export { groupeDe, lireChasse, lireGibier, prisesDuGibier, scenesDeChasse } from './lectures';
 export * from './facades/meteo';
 export * from './facades/demeures';
+export * from './facades/tresors';
 export * from './facades/roles';
 export * from './facades/bijoux';
 export * from './facades/vin';

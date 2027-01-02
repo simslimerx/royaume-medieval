@@ -1,4 +1,4 @@
-import { MEUBLES } from '../donnees/meubles';
+import { CAPACITES_MAISONS, MEUBLES, MEUBLES_MAISONS } from '../donnees/meubles';
 import type { CapaciteReserve } from '../donnees/meubles';
 import { MOBILIER } from '../donnees/mobilier';
 import { IDS_BIJOUX, IDS_MONTURES } from '../donnees/recettes';
@@ -40,6 +40,8 @@ export function capaciteDe(type: string): CapaciteReserve | null {
   }
   return c;
 }
+/** La même, dans CE pays : les maisons allumées, le tonneau et la caisse gardent davantage, et les coffres d'argent ont des places à part pour les bijoux. Éteintes : `capaciteDe`, et rien d'autre. */
+export const capaciteIci = (etat: Pick<EtatJeu, 'simulation'>, type: string): CapaciteReserve | null => (etat.simulation?.demeures && Object.hasOwn(CAPACITES_MAISONS, type) ? CAPACITES_MAISONS[type]! : capaciteDe(type));
 export const estFeu = (type: string): boolean => MEUBLES[type]?.categorie === 'cuisson';
 /** Les cases de ce rangement, et ce que chacune contient au plus ; null : il n'en a pas. */
 export function casesDe(etat: Pick<EtatJeu, 'simulation'>, k: Pick<Conteneur, 'objetId' | 'type'>): { choix: ChoixCases; par: number } | null {
@@ -51,7 +53,7 @@ export function casesDe(etat: Pick<EtatJeu, 'simulation'>, k: Pick<Conteneur, 'o
 /** Ce rangement est-il partagé en cases ? */
 export const aDesCases = (type: string): boolean => !!capaciteDe(type)?.cases;
 /** Ce qu'une réserve garde dans CE pays : fours allumés, une caisse prend aussi les barres. */
-export const accepteIci = (etat: Pick<EtatJeu, 'simulation'>, type: string, r: IdRessource): boolean => accepte(capaciteDe(type)!, r) || (type === CAISSE_A_BARRES && !!etat.simulation?.fours && BARRES.includes(r));
+export const accepteIci = (etat: Pick<EtatJeu, 'simulation'>, type: string, r: IdRessource): boolean => accepte(capaciteIci(etat, type)!, r) || (type === CAISSE_A_BARRES && !!etat.simulation?.fours && BARRES.includes(r));
 /** Les rangements des minéraux n'existent qu'avec les fours ou les étages de la mine. */
 export const minerauxRanges = (etat: Pick<EtatJeu, 'simulation'>): boolean => !!(etat.simulation?.fours ?? etat.simulation?.montagne?.filons);
 export const accepte = (c: CapaciteReserve, r: IdRessource): boolean => c.ressources.includes(r) || !!c.groupes?.includes(RESSOURCES[r].groupe);
@@ -66,21 +68,21 @@ export interface Conteneur {
   rayon: number;
   maisonId: string | null;
 }
-let connus: { de: Pick<EtatJeu, 'meubles' | 'exterieurs' | 'maisons'>; faits: unknown; creusees: unknown; chariot: unknown; par: Map<string, Conteneur> } | null = null;
+let connus: { de: Pick<EtatJeu, 'meubles' | 'exterieurs' | 'maisons'>; faits: unknown; creusees: unknown; chariot: unknown; demeures: boolean; par: Map<string, Conteneur> } | null = null;
 /** Tout ce qui garde des ressources, par identifiant de stock. Gardé en mémoire tant que rien n'est posé ni déplacé. */
 export function conteneursDe(etat: EtatJeu): ReadonlyMap<string, Conteneur> {
-  if (connus && connus.de.meubles === etat.meubles && connus.de.exterieurs === etat.exterieurs && connus.de.maisons === etat.maisons && connus.faits === etat.simulation?.faits && connus.creusees === etat.simulation?.montagne?.creusees && connus.chariot === etat.simulation?.caravane?.objetId) return connus.par;
+  if (connus && connus.de.meubles === etat.meubles && connus.de.exterieurs === etat.exterieurs && connus.de.maisons === etat.maisons && connus.faits === etat.simulation?.faits && connus.creusees === etat.simulation?.montagne?.creusees && connus.chariot === etat.simulation?.caravane?.objetId && connus.demeures === !!etat.simulation?.demeures) return connus.par;
   const par = new Map<string, Conteneur>();
   for (const f of etat.meubles) {
-    if (!capaciteDe(f.type) || !estFait(etat, f.id)) continue;
+    if (!capaciteIci(etat, f.type) || !estFait(etat, f.id)) continue;
     const { x, y } = poseMonde(etat, f);
     const t = tailleMeuble(f);
-    par.set(`k:${f.id}`, { id: `k:${f.id}`, objetId: f.id, type: f.type, genre: estFeu(f.type) ? 'foyer' : 'reserve', x, y, rayon: capaciteDe(f.type)!.cases ? Math.min(t.l, t.h) / 2 + 0.6 : Math.hypot(t.l, t.h) / 2, maisonId: logementDe(etat, f) });
+    par.set(`k:${f.id}`, { id: `k:${f.id}`, objetId: f.id, type: f.type, genre: estFeu(f.type) ? 'foyer' : 'reserve', x, y, rayon: capaciteIci(etat, f.type)!.cases ? Math.min(t.l, t.h) / 2 + 0.6 : Math.hypot(t.l, t.h) / 2, maisonId: logementDe(etat, f) });
   }
   const chariot = etat.simulation?.caravane?.objetId;
   const typeDe = (e: { id: string; type: string }): string => (e.id === chariot ? CARAVANE.id : e.type);
   for (const e of etat.exterieurs) if (capaciteDe(typeDe(e)) && estFait(etat, e.id)) par.set(`k:${e.id}`, { id: `k:${e.id}`, objetId: e.id, type: typeDe(e), genre: 'reserve', x: e.x, y: e.y, rayon: rayonGenant(e), maisonId: null });
-  connus = { de: { meubles: etat.meubles, exterieurs: etat.exterieurs, maisons: etat.maisons }, faits: etat.simulation?.faits, creusees: etat.simulation?.montagne?.creusees, chariot, par };
+  connus = { de: { meubles: etat.meubles, exterieurs: etat.exterieurs, maisons: etat.maisons }, faits: etat.simulation?.faits, creusees: etat.simulation?.montagne?.creusees, chariot, demeures: !!etat.simulation?.demeures, par };
   return par;
 }
 
@@ -195,7 +197,7 @@ export function placePour(etat: EtatJeu, s: Stock, r: IdRessource): number {
   // Le sac du baluchon garde au sec la nourriture et les graines.
   if (s.baluchon) return tientDansLeSac(r) ? Math.max(0, tailleDuSac(s) - auSec(s.contenu)) : 0;
   const k = conteneursDe(etat).get(s.id);
-  const c = k && capaciteDe(k.type);
+  const c = k && capaciteIci(etat, k.type);
   if (!c || !accepteIci(etat, k.type, r)) return 0;
   const x = casesDe(etat, k);
   return sansCouper(r, x ? placeCases(s.contenu, x.choix, x.par, r) : Math.max(0, c.quantite - total(s.contenu)));
@@ -211,7 +213,7 @@ export const reservesDe = (m: Pick<Monde, 'sim'>): readonly { i: number; id: str
 /** Ce que cette réserve garde de cette ressource, pleine à ras bord ; null : elle n'en veut pas. */
 export function contenancePour(etat: EtatJeu, s: Stock, r: IdRessource): number | null {
   const k = conteneursDe(etat).get(s.id);
-  const c = k && capaciteDe(k.type);
+  const c = k && capaciteIci(etat, k.type);
   if (!c || !accepteIci(etat, k.type, r)) return null;
   const x = casesDe(etat, k);
   return x ? contenanceCases(x.choix, x.par, r) || null : c.quantite;
@@ -279,7 +281,7 @@ export function reserveConseillee(r: IdRessource, mineraux = false): string {
   if (c === undefined) {
     const fiches = [...Object.entries(MEUBLES), ...Object.entries(MOBILIER as Readonly<Record<string, { niveau: number }>>)].filter(([id]) => {
       const k = !estFeu(id) && capaciteDe(id);
-      return k && id !== MANGEOIRE.type && id !== ETABLE.ratelier && accepte(k, r) && (faitPour(id) ? mineraux : vocation(id) < 2);
+      return k && !MEUBLES_MAISONS.has(id) && id !== MANGEOIRE.type && id !== ETABLE.ratelier && accepte(k, r) && (faitPour(id) ? mineraux : vocation(id) < 2);
     });
     const id = fiches.sort((a, b) => Number(aDesCases(a[0])) - Number(aDesCases(b[0])) || Number(faitPour(b[0])) - Number(faitPour(a[0])) || vocation(a[0]) - vocation(b[0]) || a[1].niveau - b[1].niveau)[0]?.[0];
     conseils.set(cle, (c = id ? RESERVES_ARTICLE[id]! : ''));
