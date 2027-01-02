@@ -40,6 +40,8 @@ export interface OptionsLecture {
   bonCoin?(c: Vec): boolean;
   /** Ce plan est celui d'un seul étage : son sol peint hors des pièces est un balcon, il se garde. */
   balcons?: true;
+  /** Une maison debout, telle qu'elle était en chantier : ce qui est peint ou posé en haut ne se juge pas, il se garde. */
+  telQuel?: true;
 }
 const ABIMES = 'Des murs abîmés ont été réparés.';
 
@@ -102,14 +104,14 @@ function lireHauts(plan: PlanMurs, b: Brut, o: OptionsLecture): PlanMurs {
   // Les balcons, une fois tous les niveaux connus : leur plancher est au-dessus de poteaux, et ce qu'on y a posé sur ce plancher.
   for (const e of etages) {
     const peints = hors.get(e.n)!;
-    const la = new Map([...peints].filter(([k]) => { const c = caseDe(k); return porteUnPlancher(fait, e.n, centreCase(c.x, c.y)); }));
+    const la = new Map([...peints].filter(([k]) => { const c = caseDe(k); return o.telQuel || porteUnPlancher(fait, e.n, centreCase(c.x, c.y)); }));
     if (la.size !== peints.size) o.reparer('Un sol peint abîmé a été réparé.');
     if (la.size) fait = avecEtage(fait, e.n, { ...e, dalles: ecrireCarreaux(new Map([...lireCarreaux(e.dalles), ...la])) });
     const brutes = liste(liste(b['etages']).find((x) => x['n'] === e.n)!['dehors']);
     const dehors = brutes.flatMap((x): ExterieurPose[] => {
       const type = typeof x['type'] === 'string' ? x['type'] : '';
       const fiche = ficheExterieur(type);
-      if (fiche?.mode !== 'pose' || !estPoint(x) || !surBalcon(fait, e.n, x)) return (o.reparer('Un objet mal placé a été retiré.'), []);
+      if (fiche?.mode !== 'pose' || !estPoint(x) || !(o.telQuel || surBalcon(fait, e.n, x))) return (o.reparer('Un objet mal placé a été retiré.'), []);
       const { modele, graine, angle, echelle } = x as unknown as Brut;
       return [{
         id: o.identifier((x as unknown as Brut)['id'], 'objet'), type, modele: Number.isInteger(modele) && (modele as number) >= 0 && (modele as number) < fiche.modeles.length ? (modele as number) : 0, graine: fini(graine) ? graine : 1,

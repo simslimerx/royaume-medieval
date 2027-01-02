@@ -3,6 +3,7 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import { type Logis, aNiveau, ajouter, fini, garnirChantier, logis, monter } from '../../src/jeu/banc/etages';
 import * as M from '../../src/modele';
 import * as C from '../../src/modele/chantier-etages';
+import { sansHauts, suivreEnHaut } from '../../src/modele/etages-maison';
 import { changerBalustrade } from '../../src/modele/balustrade';
 import * as S from '../../src/simulation';
 import { batiMaisonDe } from '../../src/simulation/bati';
@@ -207,6 +208,58 @@ it('quelqu’un à l’étage n’est pas jugé enfermé par ce qui est au sol s
   const p = { ...m.sim.personnes[0]!, x: L.o.x + 6, y: L.o.y + 4, chemin: [] };
   const but = { x: L.o.x + 4, y: L.o.y + 20, portee: 1 };
   expect([enfermeLoinDe(m, but, p), enfermeLoinDe(m, but, { ...p, auNiveau: 1 })]).toEqual([true, false]);
+});
+it('« Comme en bas » garde le balcon déjà peint, sa balustrade et ce qui est dessus', () => {
+  const L = escalier(logis({ galerie: true }), 'etage');
+  const { x, y } = L.o;
+  const cases = Array.from({ length: 16 * 6 }, (_, i) => ({ x: Math.round(x * 2) + (i % 16), y: Math.round((y + 6) * 2) + Math.floor(i / 16) }));
+  let e = aNiveau(L.e, 1, (v) => M.peindreSol(v, cases, 'bois'));
+  e = aNiveau(e, 1, (v) => M.poserMeuble(v, { type: 'coffre', point: { x: x + 2, y: y + 7.5 }, angle: 0 }));
+  e = aNiveau(e, 1, (v) => M.poserExterieur(v, { type: 'banc_jardin', point: { x: x + 5, y: y + 7.5 } }));
+  e = fait(changerBalustrade(e, L.id, 1, 'sculpte'));
+  const r = fait(C.commeEnBas(e, L.id, 1));
+  const etage = M.etageDe(la(r, L), 1)!;
+  expect([C.balconsDe(la(r, L), 1)[0]!.surface, etage.commence, etage.balustrade, etage.dehors]).toEqual([24, undefined, { modele: 'sculpte' }, M.etageDe(la(e, L), 1)!.dehors]);
+  expect(M.vueDuNiveau(r, 1).meubles.map((m) => m.type)).toEqual(['coffre']);
+  relue(r);
+});
+it('réunie à une maison dont l’étage est fini, un étage commencé garde son balcon et ce qui est dessus', () => {
+  const L = escalier(logis({ l: 7, galerie: true }), 'etage');
+  const { x, y } = L.o;
+  const cases = Array.from({ length: 14 * 6 }, (_, i) => ({ x: Math.round(x * 2) + (i % 14), y: Math.round((y + 6) * 2) + Math.floor(i / 14) }));
+  let e = aNiveau(L.e, 1, (v) => M.peindreSol(v, cases, 'bois'));
+  e = aNiveau(e, 1, (v) => M.poserMeuble(v, { type: 'coffre', point: { x: x + 2, y: y + 7.5 }, angle: 0 }));
+  const p = [[11, 0], [16, 0], [16, 6], [11, 6]] as const;
+  p.forEach((a, i) => { const b = p[(i + 1) % 4]!; e = fait(M.poserMur(e, { x: x + a[0], y: y + a[1] }, { x: x + b[0], y: y + b[1] })); });
+  const autre = M.pieceSous(e, { x: x + 13, y: y + 3 })!.maison.id;
+  e = fait(C.ajouterNiveau(e, autre, 1));
+  const r = fait(M.deplacerMaison(e, autre, { x: -4, y: 0 }));
+  expect(r.maisons.length).toBe(e.maisons.length - 1);
+  const un = r.maisons.find((h) => M.etageDe(h, 1))!;
+  expect([C.balconsDe(un, 1)[0]?.surface, M.vueDuNiveau(r, 1).meubles.map((m) => m.type)]).toEqual([21, ['coffre']]);
+  relue(r);
+});
+it('une maison coupée en deux : le meuble d’un balcon suit la moitié qui porte ce balcon', () => {
+  const L = escalier(ajouter(logis({ galerie: true }), 1), 'etage');
+  const cases = Array.from({ length: 16 * 6 }, (_, i) => ({ x: Math.round(L.o.x * 2) + (i % 16), y: Math.round((L.o.y + 6) * 2) + Math.floor(i / 16) }));
+  let e = aNiveau(L.e, 1, (v) => M.peindreSol(v, cases, 'bois'));
+  e = aNiveau(e, 1, (v) => M.poserMeuble(v, { type: 'coffre', point: { x: L.o.x + 4, y: L.o.y + 7.5 }, angle: 0 }));
+  const coffre = e.meubles.find((m) => m.auNiveau === 1)!;
+  const autre = { ...la(e, L), id: 'autre' };
+  const sans = sansHauts(la(e, L));
+  expect(suivreEnHaut(e, coffre, [sans, autre])).toEqual({ ...coffre, maisonId: 'autre' });
+});
+it('le bas debout garde, à la relecture, un étage commencé dont le plancher n’a pas encore ses poteaux', () => {
+  const L = escalier(logis({ galerie: true }), 'etage');
+  const cases = Array.from({ length: 16 * 6 }, (_, i) => ({ x: Math.round(L.o.x * 2) + (i % 16), y: Math.round((L.o.y + 6) * 2) + Math.floor(i / 16) }));
+  let e = aNiveau(L.e, 1, (v) => M.peindreSol(v, cases, 'bois'));
+  // Ce qui tient : les quatre murs, sans la galerie encore à bâtir.
+  const nu = logis().e;
+  const nue = nu.maisons.find((h) => h.id === L.id)!;
+  const debout = { ...nue, etages: la(e, L).etages!, liaisons: la(e, L).liaisons! };
+  e = { ...e, simulation: { ...e.simulation!, batis: e.simulation!.batis!.map((b) => (b.id === L.id ? { ...b, postes: nu.simulation!.batis!.find((x) => x.id === L.id)!.postes, debout } : b)) } };
+  const r = M.deserialiser(M.serialiser(e));
+  expect(r.ok && r.etat.simulation!.batis).toEqual(e.simulation!.batis);
 });
 it('une maison copiée : ses escaliers se comptent là où ils mènent, rien n’y est déjà bâti', () => {
   const L = fini(escalier(ajouter(logis(), M.GRENIER), 'grenier'));

@@ -119,6 +119,14 @@ describe('le sol d’un balcon plante ses poteaux', () => {
       rendu(mien);
     }
   });
+  it('un balcon ne mord pas sur la galerie de la maison voisine : ce qui y entrerait tombe', () => {
+    let e = geler(ok(tracerPiece(maison(), p(13, 3), p(18, 9))).etat);
+    for (const [a, b] of [[p(13, 9), p(13, 12)], [p(13, 12), p(18, 12)], [p(18, 12), p(18, 9)]] as const) e = geler(ok(M.poserMur(e, a, b, { genre: 'poteaux' }) as ResultatDetaille).etat);
+    const x = fait(peindre(e, 9, 9, 15, 11));
+    expect(C.balconsDe(x.maisons.find((h) => M.etageDe(h, 1))!, 1).length).toBe(1);
+    expect(x.maisons).toHaveLength(2);
+    rendu(x);
+  });
   it('un arbre à la place des poteaux : on le dit, et rien n’est posé', () => {
     const e = fait(M.poserExterieur(maison(), { type: 'pommier', point: p(7, 10) }));
     const r = non(peindre(e, 5, 9, 9, 11));

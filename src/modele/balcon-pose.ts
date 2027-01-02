@@ -3,10 +3,10 @@ import type { Vec } from '../rendu/contrat';
 import { suivreBalcons } from './balcon-suivi';
 import { RAISONS_ETAGE, accorderLiaisons, arrive, avecGrenier, empriseLiaison, enDallages, moule, niveauxDeLiaison, piecesFermees, vueOutils } from './chantier-etages';
 import { blocs, nettoyer, rangees, touche } from './contour';
-import { maisonDe, numeros, remplacerMaison } from './etat';
+import { contoursMonde, maisonDe, numeros, remplacerMaison } from './etat';
 import { GRENIER, appuiDe, avecEtage, enEtage, estCommence, etageDe, planDuNiveau, porteUnPlancher, rendreNiveau, surLeBas, surPoteaux, transporter } from './etages-maison';
 import { casesDans, couvre, galeries } from './galeries';
-import { contient, distance, projeter, versLocal, versMonde } from './geometrie';
+import { contient, distance, penetration, projeter, versLocal, versMonde } from './geometrie';
 import { hallesDe } from './halles';
 import { conclure, prendre } from './murs';
 import { type Niveau, type PlanMaison, type PlanMurs, contoursExterieurs, estEnMurs, segmentsMur } from './plan';
@@ -91,6 +91,9 @@ function planter(vue: EtatJeu, { maison, sols, fondues }: Projet, etage: PlanMai
   if (!r.ok) return r;
   // Une galerie que l'on ôte n'est pas une pièce rouverte : rien n'attend à sa place.
   const neuve = maisonDe(r.etat, maison.id);
+  // Ses poteaux ne mordent pas sur une autre maison, ni sur sa galerie.
+  const mordue = neuve && vue.maisons.find((h) => h.id !== maison.id && contoursMonde(h).some((c) => contoursMonde(neuve).some((d) => penetration(c, d).profondeur > 0.05)));
+  if (mordue) return echec('Une autre maison est ici : un balcon n’y tient pas.', contoursMonde(mordue).flat());
   if (!neuve?.souvenirs?.some((s) => fondues.has(s.id))) return r;
   const { souvenirs, ...nue } = neuve;
   const reste = souvenirs!.filter((s) => !fondues.has(s.id));
@@ -127,7 +130,10 @@ function avecPoteaux(etat: EtatJeu, n: Niveau, vue: EtatJeu): { etat: EtatJeu; v
     const maison = dedansDe(bas);
     const la: Carreaux = new Map([...lireCarreaux(etageDe(h, n)!.dalles)].filter(([k]) => !lieuEn(haut, point(k))));
     const ici = transposer(peints, MONDE, h);
-    const ajoutees = [...transposer(new Map(libres), MONDE, h)].filter(([k]) => !maison(k) && bordsSous(h, n).some(([p, q]) => projeter(point(k), p, q).d < LOIN));
+    // À une case de la voisine : deux maisons qui se touchent n'en font plus qu'une.
+    const voisines = etat.maisons.filter((x) => x.id !== h.id);
+    const chezElles = (k: number): boolean => { const p = versMonde(h, point(k)); return voisines.some((x) => contoursMonde(x).some((c) => contient(c, p, 0.3))); };
+    const ajoutees = [...transposer(new Map(libres), MONDE, h)].filter(([k]) => !maison(k) && !chezElles(k) && bordsSous(h, n).some(([p, q]) => projeter(point(k), p, q).d < LOIN));
     const parties = new Set([...transposer(new Map(gommees.map((k) => [k, deja.get(k)!])), MONDE, h).keys()].filter((k) => la.has(k)));
     if (!ajoutees.length && !parties.size) continue;
     const G = galeries(bas);
@@ -230,7 +236,7 @@ function plancherDuGrenier(etat: EtatJeu, vue: EtatJeu): { etat: EtatJeu; vue: E
   const { dallages: _d, enceintes, ...sans } = vue;
   const ailleurs = enceintes?.filter((x) => !neufs.has(x.id));
   const reste = { ...sans, ...(ailleurs?.length && { enceintes: ailleurs }) };
-  return { etat: { ...etat, maisons: etat.maisons.map((h) => neufs.get(h.id) ?? h), compteur: ids.compteur }, vue: { ...reste, maisons: [...vue.maisons, ...[...neufs.values()].map((h) => planDuNiveau(h, GRENIER)!)], compteur: ids.compteur } };
+  return { etat: { ...etat, maisons: etat.maisons.map((h) => neufs.get(h.id) ?? h), compteur: ids.compteur }, vue: { ...reste, maisons: [...vue.maisons.filter((h) => !neufs.has(h.id)), ...[...neufs.values()].map((h) => planDuNiveau(h, GRENIER)!)], compteur: ids.compteur } };
 }
 /** Rend à la partie ce que les outils ont fait à ce niveau ; les escaliers suivent. */
 export function rendreOutils(recu: EtatJeu, n: Niveau, vu: EtatJeu): ResultatDetaille {
