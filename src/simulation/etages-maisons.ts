@@ -155,8 +155,20 @@ export function voleeFaite(etat: EtatJeu, maison: PlanMaison, x: Liaison, au: nu
   if (estCommence(maison, au)) return false;
   const n = x.bati ?? au;
   if (!etat.simulation?.batis) return true;
-  const memes = voleesDe(maison, n).filter((y) => modeleDe(y) === modeleDe(x));
-  return (batiMaisonDe(etat, nomDuNiveauBati(maison.id, n))?.postes[`${CLE_LIAISON}${modeleDe(x)}`] ?? 0) > memes.indexOf(x) + 0.5;
+  return neuveFaite(etat, maison, x, n) || ancienneDebout(etat, maison, x, n) !== undefined;
+}
+const voleesBaties = (etat: EtatJeu, maison: PlanMaison, x: Pick<Liaison, 'forme' | 'richesse' | 'double'>, n: number): number => batiMaisonDe(etat, nomDuNiveauBati(maison.id, n))?.postes[`${CLE_LIAISON}${modeleDe(x)}`] ?? 0;
+const neuveFaite = (etat: EtatJeu, maison: PlanMaison, x: Liaison, n: number): boolean => voleesBaties(etat, maison, x, n) > voleesDe(maison, n).filter((y) => modeleDe(y) === modeleDe(x)).indexOf(x) + 0.5;
+/** Ce qu'il était, et qui tient encore : en trop dans le registre, pas à un autre. */
+const ancienneDebout = (etat: EtatJeu, maison: PlanMaison, x: Liaison, n: number): number | undefined =>
+  x.anciens?.find((richesse) => { const y = { ...x, richesse }; return voleesBaties(etat, maison, y, n) - voleesDe(maison, n).filter((z) => modeleDe(z) === modeleDe(y)).length > 0.5; });
+/** L'escalier tel qu'on le voit : l'ancien, tant que le plus riche n'est pas bâti. */
+export function liaisonDebout(etat: EtatJeu, maison: PlanMaison, x: Liaison): Liaison {
+  const au = Math.max(x.vers, 0) || x.de;
+  const n = x.bati ?? au;
+  if (!x.anciens || !etat.simulation?.batis || neuveFaite(etat, maison, x, n)) return x;
+  const richesse = ancienneDebout(etat, maison, x, n);
+  return richesse === undefined ? x : { ...x, richesse };
 }
 
 // ───────────── Ce qui est posé sur les balcons ─────────────

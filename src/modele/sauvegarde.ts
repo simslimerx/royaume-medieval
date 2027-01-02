@@ -283,8 +283,9 @@ function lire(b: Brut, version: number): Lecture {
       // À l'étage : ce sont les murs de l'étage qui comptent. S'il a disparu, son meuble redescend, et la suite lui trouve une place.
       const n = m['auNiveau'];
       const vue = vueDuNiveau(etat, n);
-      const chez = vue.maisons.find((x) => x.id === meuble.maisonId);
-      if (chez && (pieceSous(vue, poseMonde(vue, meuble))?.maison.id === chez.id || surBalcon(maisonDe(etat, chez.id)!, n, meuble))) { meubles.push({ ...meuble, auNiveau: n }); continue; }
+      // Son étage peut être rouvert, sans une pièce : sur le balcon, il est toujours chez lui.
+      const chez = etat.maisons.find((x) => x.id === meuble.maisonId);
+      if (chez && (pieceSous(vue, poseMonde(etat, meuble))?.maison.id === chez.id || surBalcon(chez, n, meuble))) { meubles.push({ ...meuble, auNiveau: n }); continue; }
       reparer('Un meuble d’un étage abîmé est redescendu.');
     }
     const existe = etat.maisons.some((x) => x.id === meuble.maisonId);

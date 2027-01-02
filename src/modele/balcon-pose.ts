@@ -4,12 +4,13 @@ import { suivreBalcons } from './balcon-suivi';
 import { RAISONS_ETAGE, accorderLiaisons, arrive, avecGrenier, empriseLiaison, enDallages, moule, niveauxDeLiaison, piecesFermees, vueOutils } from './chantier-etages';
 import { blocs, nettoyer, rangees, touche } from './contour';
 import { maisonDe, numeros, remplacerMaison } from './etat';
-import { GRENIER, appuiDe, avecEtage, estCommence, etageDe, planDuNiveau, porteUnPlancher, rendreNiveau, surLeBas, surPoteaux } from './etages-maison';
+import { GRENIER, appuiDe, avecEtage, enEtage, estCommence, etageDe, planDuNiveau, porteUnPlancher, rendreNiveau, surLeBas, surPoteaux, transporter } from './etages-maison';
 import { casesDans, couvre, galeries } from './galeries';
 import { contient, distance, projeter, versLocal, versMonde } from './geometrie';
 import { hallesDe } from './halles';
 import { conclure, prendre } from './murs';
-import { type Niveau, type PlanMaison, type PlanMurs, contoursExterieurs, segmentsMur } from './plan';
+import { type Niveau, type PlanMaison, type PlanMurs, contoursExterieurs, estEnMurs, segmentsMur } from './plan';
+import { daplomb } from './pont';
 import { type ResultatDetaille, echec } from './resultat';
 import { type Carreaux, MONDE, caseDe, centreCase, ecrireCarreaux, lieuEn, lireCarreaux, transposer } from './sols-dedans';
 import { refusDuSousSol } from './sous-sol-terrain';
@@ -119,7 +120,7 @@ function avecPoteaux(etat: EtatJeu, n: Niveau, vue: EtatJeu): { etat: EtatJeu; v
   const libres = dansUnOuvert ? [] : vides.filter(([k]) => !hauts.some((h) => surLeBas(h, n, versLocal(h, point(k)))) && (!ouverts.length || pourraitPorter(etat, n, point(k))));
   if (!vides.length && !gommees.length) return null;
   const zone = vides.length ? [point(vides[0]![0])] : undefined;
-  let projet: (Projet & { bouge: number }) | null = null;
+  let projet: (Projet & { bouge: number; contre: number; loin: number }) | null = null;
   let [commence, petit] = [false, false];
   for (const h of hauts) {
     if (estCommence(h, n)) { commence = true; continue; }
@@ -147,7 +148,10 @@ function avecPoteaux(etat: EtatJeu, n: Niveau, vue: EtatJeu): { etat: EtatJeu; v
     const gardes = tous.filter((b) => b === avecNeuf[0] || ![...b].some(neuf) || [...b].some((k) => fixes.has(k) || restes.has(k)));
     const S = new Set(gardes.flatMap((b) => [...b]));
     const bouge = [...S].filter(neuf).length + parties.size;
-    if (!bouge || (projet && bouge <= projet.bouge)) continue;
+    // Entre deux maisons, il est à celle contre laquelle on l'a peint, ou à son balcon que l'on prolonge ; sinon à la plus proche.
+    const contre = ajoutees.filter(([k]) => touche(new Set([k]), (v) => maison(v) || la.has(v))).length;
+    const loin = Math.min(Infinity, ...ajoutees.map(([k]) => Math.min(...bordsSous(h, n).map(([p, q]) => projeter(point(k), p, q).d))));
+    if (!bouge || (projet && (contre - projet.contre || projet.loin - loin || bouge - projet.bouge) <= 0)) continue;
     if (!parties.size && !avecNeuf.length) continue;
     const sien = plusDe(ajoutees.map(([, s]) => s)) ?? plusDe(la.values()) ?? 'bois';
     const peinte = new Map(ajoutees);
@@ -156,7 +160,7 @@ function avecPoteaux(etat: EtatJeu, n: Niveau, vue: EtatJeu): { etat: EtatJeu; v
     // Ne se refont que les galeries que le neuf touche, ou que la gomme a entamées.
     const touchees = new Set([...G.keys()].filter((id) => pleines.has(id) || gardes.some((b) => [...b].some(neuf) && cases.get(id)!.some((k) => b.has(k)))));
     const voisins = gardes.filter((b) => [...b].some((k) => neuf(k) || restes.has(k)));
-    projet = { maison: h, a, sols: new Map([...sols].filter(([k]) => voisins.some((b) => b.has(k)))), fondues: touchees, bouge };
+    projet = { maison: h, a, sols: new Map([...sols].filter(([k]) => voisins.some((b) => b.has(k)))), fondues: touchees, bouge, contre, loin };
   }
   // Ce qui dépasse d'un trait qui tient s'en va sans rien dire.
   if (!projet) return !vides.length || vides.length < neuves.length ? null : { raison: commence ? RAISONS_ETAGE.ferme : !libres.length ? RAISONS_BALCON.toit : petit && libres.length < 4 ? RAISONS_BALCON.petit : RAISONS_ETAGE.poteaux, ...(zone && { zone }) };
@@ -197,6 +201,20 @@ function avecPoteaux(etat: EtatJeu, n: Niveau, vue: EtatJeu): { etat: EtatJeu; v
   return { etat: apres, vue: { ...sansSol, ...(garde.length && { dallages: garde }), compteur: Math.max(vue.compteur ?? 0, apres.compteur ?? 0) }, poser };
 }
 
+/** Les murs déjà tracés dans un grenier commencé y deviennent ses cloisons ; ce qui dépasse du toit, ou barrerait l'escalier, s'en va. */
+function avecCloisons(h: PlanMaison, libres: readonly PlanMaison[], ids: ReturnType<typeof numeros>): PlanMaison {
+  const p = planDuNiveau(h, GRENIER) as PlanMurs;
+  const dedans = (c: Vec): boolean => p.pieces.some((q) => contient(q.contour, c, 0.05));
+  const l = libres.filter(estEnMurs).map((m) => transporter(m, h));
+  const bout = new Map(l.flatMap((m) => m.coins.map((c) => [c.id, c])));
+  const murs = l.flatMap((m) => m.murs).filter((m) => { const [a, b] = [bout.get(m.a)!, bout.get(m.b)!]; return [0, 0.25, 0.5, 0.75, 1].every((t) => dedans({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })); });
+  if (!murs.length) return h;
+  const pris = new Set(murs.flatMap((m) => [m.a, m.b]));
+  const gardes = new Set(murs.map((m) => m.id));
+  const plan = daplomb({ ...p, coins: [...p.coins, ...[...bout.values()].filter((c) => pris.has(c.id))], murs: [...p.murs, ...murs], ouvertures: [...p.ouvertures, ...l.flatMap((m) => m.ouvertures).filter((o) => gardes.has(o.murId!))] }, (genre) => ids.id(genre === 'salle' ? 'piece' : genre));
+  const suite = avecEtage(h, GRENIER, enEtage(GRENIER, plan));
+  return (h.liaisons ?? []).every((x) => !niveauxDeLiaison(h, x).includes(GRENIER) || arrive(suite, x, GRENIER)) ? suite : h;
+}
 /** Le premier trait de sol d'un grenier commencé le planchéie tout entier : on n'y laisse pas de trou, et le toit le ferme de partout. */
 function plancherDuGrenier(etat: EtatJeu, vue: EtatJeu): { etat: EtatJeu; vue: EtatJeu } {
   const l = etat.maisons.filter((h) => etageDe(h, GRENIER)?.commence);
@@ -208,10 +226,12 @@ function plancherDuGrenier(etat: EtatJeu, vue: EtatJeu): { etat: EtatJeu; vue: E
     const sols = new Map<string, number>();
     for (const [k, sol] of transposer(peints, MONDE, h)) { const c = caseDe(k); if (porteUnPlancher(h, GRENIER, centreCase(c.x, c.y))) sols.set(sol, (sols.get(sol) ?? 0) + 1); }
     const sol = [...sols].sort((a, b) => b[1] - a[1])[0]?.[0];
-    if (sol !== undefined) neufs.set(h.id, avecGrenier(h, sol, ids));
+    if (sol !== undefined) neufs.set(h.id, avecCloisons(avecGrenier(h, sol, ids), vue.enceintes?.filter((x) => x.id === h.id) ?? [], ids));
   }
   if (!neufs.size) return { etat, vue };
-  const { dallages: _d, ...reste } = vue;
+  const { dallages: _d, enceintes, ...sans } = vue;
+  const ailleurs = enceintes?.filter((x) => !neufs.has(x.id));
+  const reste = { ...sans, ...(ailleurs?.length && { enceintes: ailleurs }) };
   return { etat: { ...etat, maisons: etat.maisons.map((h) => neufs.get(h.id) ?? h), compteur: ids.compteur }, vue: { ...reste, maisons: [...vue.maisons, ...[...neufs.values()].map((h) => planDuNiveau(h, GRENIER)!)], compteur: ids.compteur } };
 }
 /** Une zone qui ne touche pas encore l'escalier par où l'on descend reste commencée : on la peint dans l'ordre que l'on veut. */

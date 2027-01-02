@@ -38,6 +38,8 @@ export interface OptionsLecture {
   reparer(phrase: string): void;
   /** Coin acceptable (dans le terrain). */
   bonCoin?(c: Vec): boolean;
+  /** Ce plan est celui d'un seul étage : son sol peint hors des pièces est un balcon, il se garde. */
+  balcons?: true;
 }
 const ABIMES = 'Des murs abîmés ont été réparés.';
 
@@ -91,7 +93,8 @@ function lireHauts(plan: PlanMurs, b: Brut, o: OptionsLecture): PlanMurs {
     const { forme, de, vers, richesse } = x;
     if (!FORMES_LIAISON.includes(forme as Liaison['forme']) || !la(de) || !la(vers) || de >= vers) return (abime(), []);
     const p = place(x, 'liaison');
-    return p ? [{ ...p, forme: forme as Liaison['forme'], de, vers, richesse: fini(richesse) ? Math.max(1, Math.min(9, Math.round(richesse))) : 1, ...(x['double'] === true && forme !== 'echelle' && { double: true as const }), ...(x['dehors'] === true && { dehors: true as const }), ...(estNiveau(x['bati']) && x['bati'] > vers && { bati: x['bati'] }) }] : [];
+    const anciens = (Array.isArray(x['anciens']) ? x['anciens'] : []).filter((r): r is number => Number.isInteger(r) && r >= 1 && r <= 9).slice(0, 9);
+    return p ? [{ ...p, forme: forme as Liaison['forme'], de, vers, richesse: fini(richesse) ? Math.max(1, Math.min(9, Math.round(richesse))) : 1, ...(x['double'] === true && forme !== 'echelle' && { double: true as const }), ...(x['dehors'] === true && { dehors: true as const }), ...(anciens.length && { anciens }), ...(estNiveau(x['bati']) && x['bati'] > vers && { bati: x['bati'] }) }] : [];
   });
   const lucarnes = liste(b['lucarnes']).flatMap((x): Lucarne[] => { const p = place(x, 'lucarne'); return p ? [{ ...p, modele: Number.isInteger(x['modele']) && (x['modele'] as number) >= 0 ? (x['modele'] as number) : 0 }] : []; });
   if (!etages.length && !liaisons.length && !lucarnes.length) return plan;
@@ -128,7 +131,9 @@ function lireHauts(plan: PlanMurs, b: Brut, o: OptionsLecture): PlanMurs {
 
 /** Relit les murs de `b` dans `base`, avec ses étages. Null s'il n'en reste aucun. Ne lève jamais d'erreur. */
 export function lireMurs(base: Omit<PlanMaison, 'pieces' | 'ouvertures'>, b: Brut, o: OptionsLecture): PlanMurs | null {
-  const bas = lireUnNiveau(base, b, o);
+  const hors: Carreaux | undefined = o.balcons && new Map();
+  const bas = lireUnNiveau(base, b, o, hors);
+  if (bas && hors?.size) return lireHauts({ ...bas, dalles: ecrireCarreaux(new Map([...lireCarreaux(bas.dalles), ...hors])) }, b, o);
   return bas && lireHauts(bas, b, o);
 }
 function lireUnNiveau(base: Omit<PlanMaison, 'pieces' | 'ouvertures'>, b: Brut, { identifier, neuf, reparer, bonCoin }: OptionsLecture, hors?: Carreaux): PlanMurs | null {

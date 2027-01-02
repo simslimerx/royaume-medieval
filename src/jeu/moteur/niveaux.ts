@@ -14,7 +14,7 @@ import type { DessinChantier } from './sujets';
 import { estFait, etapeMaison, niveauPret } from '../../simulation';
 import { batiMaisonDe } from '../../simulation/bati';
 import { modeleBalustrade } from '../../modele/balustrade';
-import { balustradeDebout, lireNom, niveauxBatis, nomDuNiveauBati, origineDe, posesDesBalcons, voleeFaite } from '../../simulation/etages-maisons';
+import { balustradeDebout, liaisonDebout, lireNom, niveauxBatis, nomDuNiveauBati, origineDe, posesDesBalcons, voleeFaite } from '../../simulation/etages-maisons';
 import { venantDe } from '../../simulation/monde';
 import { etaisDe, sousSolVu } from './sous-sols';
 import { type TrouVu, creerAutour, creerTrou } from '../../rendu/maison/sous-sol';
@@ -157,6 +157,7 @@ function cequiEstDebout(etat: EtatJeu, h: PlanMaison): { debout: PlanMaison; att
   const faite = (x: Liaison): boolean => niveauxDeLiaison(h, x).every((n) => !n || voleeFaite(etat, h, x, n));
   const attendues = (h.liaisons ?? []).filter((x) => !faite(x));
   if (attendues.length) { const { liaisons, ...reste } = debout; const l = (liaisons ?? []).filter(faite); debout = { ...reste, ...(l.length && { liaisons: l }) }; }
+  if (h.liaisons?.some((x) => x.anciens) && debout.liaisons) debout = { ...debout, liaisons: debout.liaisons.map((x) => liaisonDebout(etat, h, h.liaisons!.find((y) => y.id === x.id) ?? x)) };
   // Un banc, des fleurs qui attendent encore d'être posés.
   for (const e of debout.etages ?? []) if (e.dehors?.some((x) => !estFait(etat, x.id))) { const { dehors, ...nu } = e; debout = avecEtage(debout, e.n, { ...nu, dehors: dehors.filter((x) => estFait(etat, x.id)) }); }
   const r = { debout: debout === h ? h : accorderLiaisons(debout), attendues };

@@ -7,6 +7,7 @@ import { RESSOURCES } from '../donnees/ressources';
 import type { Masque, MeublePose } from '../jeu/contrat';
 import { estNiveau } from '../modele/etages-maison';
 import { lireMurs } from '../modele/lecture-murs';
+import { lireNom } from './etages-maisons';
 import type { PlanMaison } from '../modele/plan';
 import { lireHabitudes } from '../modele/portes';
 import type { Vec } from '../rendu/contrat';
@@ -281,7 +282,7 @@ export function lireSimulation(v: unknown): Simulation | null {
     let abime = false;
     const jamais = (): never => { throw new Error('plan abîmé'); };
     try {
-      const plan = lireMurs({ id, x: px, y: py, angle: angle as number, toit, graine, ...lireHabitudes(x as Brut), ...(texte(x['proprietaire']) && { proprietaire: texte(x['proprietaire'])! }) }, x, { identifier: (brut) => brut as string, neuf: jamais, reparer: () => { abime = true; } });
+      const plan = lireMurs({ id, x: px, y: py, angle: angle as number, toit, graine, ...lireHabitudes(x as Brut), ...(texte(x['proprietaire']) && { proprietaire: texte(x['proprietaire'])! }) }, x, { ...(lireNom(id) && { balcons: true as const }), identifier: (brut) => brut as string, neuf: jamais, reparer: () => { abime = true; } });
       return abime ? null : plan;
     } catch {
       return null;

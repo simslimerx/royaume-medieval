@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { type Logis, aNiveau, ajouter, fini, logis, monter } from '../../src/jeu/banc/etages';
 import { consigne, contexte } from '../../src/jeu/interface/actions';
+import { devisDuNiveau } from '../../src/jeu/interface/devis';
 import { lireLigne } from '../../src/jeu/interface/construire/ligne';
 import { detailDe, modelesDe, signeDe } from '../../src/jeu/interface/construire/modeles';
 import { caseDe, sectionsDe } from '../../src/jeu/interface/construire/sections';
@@ -194,7 +195,10 @@ describe('bâtir au doigt', () => {
     t.toucher(haute.o.x + x.x, haute.o.y + x.y);
     const m = contexte(t.s);
     expect([m.titre, m.actions.map((a) => a.libelle)]).toEqual(['Échelle', ['Améliorer', 'Enlever']]);
+    // Le prix d'abord, puis « Oui ».
     m.actions[0]!.faire();
+    expect([t.maison().liaisons![0]!.richesse, t.s.construire.question!.texte]).toEqual([3, expect.stringMatching(/^Il faut \d/)]);
+    t.s.construire.question!.faire();
     expect(t.maison().liaisons![0]!.richesse).toBe(4);
     contexte(t.s).actions.at(-1)!.faire();
     expect(t.maison().liaisons ?? []).toEqual([]);
@@ -348,6 +352,20 @@ describe('bâtir au doigt', () => {
     expect([t.s.partie.enTrace, t.maison().etages!.find((x) => x.n === 1)!.commence]).toEqual([false, undefined]);
     t.s.annuler();
     expect(t.maison().etages!.find((x) => x.n === 1)!.commence).toBe('etage');
+  });
+  it('sous un grenier bâti, le prix de l’étage compte le bout d’échelle qui continue jusqu’à lui', () => {
+    const L = fini(monter(ajouter(logis({ mur: 'pierre' }), GRENIER), { forme: 'droit', richesse: 3, point: { x: simple.o.x + 6.5, y: simple.o.y + 2 }, mene: 'grenier' }));
+    const t = devant(L);
+    t.tuile('h-echelle', 'haut/echelle-3');
+    t.s.placement!.viser({ x: L.o.x + 2.5, y: L.o.y + 3 });
+    t.s.batirIci();
+    contexte(t.s).actions.find((a) => a.libelle === 'Comme en bas')!.faire();
+    const dit = Number(/(\d+)\u00a0planches/.exec(t.s.construire.question!.texte)![1]);
+    t.s.construire.repondre();
+    const prix = (n: number): number => devisDuNiveau(t.s.partie.reel, L.id, n)?.lignes.find((l) => l.ressource === 'planches')?.voulu ?? 0;
+    expect(t.maison().liaisons!.find((x) => x.forme === 'echelle')!.vers).toBe(GRENIER);
+    expect(prix(GRENIER)).toBeGreaterThan(0);
+    expect(dit).toBe(prix(1) + prix(GRENIER));
   });
   it('avant le niveau 3, une échelle ne commence pas un étage : on dit quand', () => {
     const e = { ...simple.e, simulation: { ...simple.e.simulation!, richesse: { ...simple.e.simulation!.richesse!, niveau: 2, rang: 1 } } } as EtatJeu;
