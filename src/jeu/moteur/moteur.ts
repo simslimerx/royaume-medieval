@@ -5023,7 +5023,7 @@ export class MoteurGl implements MoteurJeu {
 
   private passeLumiere(passe: Passe, camera: readonly [number, number, number, number], px: number, nuit: number): void {
     const { gl } = this;
-    const u = this.utiliser(this.outils.lumiere[passe]);
+    const u = this.utiliser((this.braises ? this.outils.lumiereVive : this.outils.lumiere)[passe]);
     gl.uniform4f(u.uCamera!, ...camera);
     gl.uniform1f(u.uPx!, px);
     gl.uniform1f(u.uNuit!, nuit);

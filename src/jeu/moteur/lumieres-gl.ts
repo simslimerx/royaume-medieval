@@ -107,11 +107,25 @@ interface SommetLumiere extends Vec {
   sy: number;
   bord: number;
 }
-/** Le tour d'une étoile, rempli depuis son centre, et son liseré. */
+/**
+ * Le tour d'une étoile, rempli depuis son centre, avec le moins de sommets possible : un triangle par côté, dont le bord s'adoucit comme
+ * celui d'un convexe. Un côté dans l'alignement de la lampe (l'ombre d'un coin de mur) a, lui, un liseré d'un pixel.
+ */
 function eventail(d: readonly Vec[], { x, y }: Vec): SommetLumiere[][] {
   const tour = sommetsEntoures(d, [])[0]!;
-  const coeur: SommetLumiere = { x, y, sx: 0, sy: 0, bord: -1 };
-  return [...tour.map((a, i) => [coeur, dedans(a), dedans(tour[(i + 1) % tour.length]!)]), ...lisere(tour)];
+  const res: SommetLumiere[][] = [];
+  tour.forEach((a, i) => {
+    const b = tour[(i + 1) % tour.length]!;
+    const [ax, ay, bx, by] = [a.p.x - x, a.p.y - y, b.p.x - x, b.p.y - y];
+    const h = Math.abs(ax * by - ay * bx) / (Math.hypot(bx - ax, by - ay) || 1);
+    if (h > 0.2 * Math.max(Math.hypot(ax, ay), Math.hypot(bx, by))) {
+      res.push([{ x, y, sx: 0, sy: 0, bord: h }, { ...a.p, sx: ax / h, sy: ay / h, bord: 0 }, { ...b.p, sx: bx / h, sy: by / h, bord: 0 }]);
+      return;
+    }
+    if (h > 1e-3) res.push([{ x, y, sx: 0, sy: 0, bord: -1 }, dedans(a), dedans(b)]);
+    res.push([dedans(a), dedans(b), dehorsDe(a)], [dehorsDe(a), dedans(b), dehorsDe(b)]);
+  });
+  return res;
 }
 type Entoure = ReturnType<typeof sommetsEntoures>[number];
 const dedans = (q: Entoure[number]): SommetLumiere => ({ ...q.p, sx: -q.n.x, sy: -q.n.y, bord: -1 });

@@ -227,11 +227,35 @@ const PASSES = {
   voileRouge: 'if (rayon <= 0.) return; a = vec2(rayon * .6, force * .1);',
   voileVertBleu: 'if (rayon <= 0.) return; a = vec2(rayon * .6, force * .1);',
   /** Seconde moitié : un cœur brillant, petit et net, peint à pleine finesse. */
-  coeur: 'if (rayon <= 0.) return; a = vec2(min(rayon * .18, .55), force * .42); if (aNature.y - (dedans ? 1. : 0.) > PART) a.y *= .3;'.replace('PART', (PART_VIVE * 1.01).toFixed(3)),
+  coeur: 'if (rayon <= 0.) return; a = vec2(min(rayon * .18, .55), force * .42);',
 } as const;
 export type Passe = keyof typeof PASSES;
 
-const VS_LUMIERE = (passe: Passe): string => `${ENTETE}
+/**
+ * Ce que les flammes qui dansent (`noir.ts`) ajoutent aux deux programmes des lumières. Ils n'existent qu'avec la mise à jour des maisons :
+ * sans elle, les programmes sont ceux d'avant, mot pour mot. `vDanse` : de combien elle danse, sa graine, et 1 si elle est franche.
+ */
+const DANSE = {
+  sortie: ' flat out vec3 vDanse;',
+  entree: ' flat in vec3 vDanse; uniform float uTemps;',
+  rien: ' vDanse = vec3(0.);',
+  sommet: `float vive = (aNature.y - (dedans ? 1. : 0.)) / ${PART_VIVE.toFixed(2)};
+  vDanse = vec3(vive > 1.01 ? vive - 1. : vive, aLampe.x * 3.7 + aLampe.y * 5.3, vive > 1.01 ? 1. : 0.);`,
+  /** Franche, elle n'éblouit pas celui qui la porte. */
+  coeur: `if (aNature.y - (dedans ? 1. : 0.) > ${(PART_VIVE * 1.01).toFixed(3)}) a.y *= .3;`,
+  /** Des langues qui vont et viennent, chacune à son rythme : jamais plus loin que sa portée. */
+  bord: `
+float danse() {
+  float a = atan(vCentre.y, vCentre.x); float g = vDanse.y;
+  float w = sin(a * 3. + uTemps * 2.3 + g) + .8 * sin(a * 5. - uTemps * 3.7 + g * 2.3) + .6 * sin(a * 8. + uTemps * 6.1 + g * 4.1);
+  return 1. - vDanse.x * .13 * (1. - w / 2.4);
+}`,
+  reste: 'if (vDanse.x > .01) { float d = danse(); t /= d * d; }',
+  franche: 'if (vDanse.z > .5 && t < 1.) { float u = sqrt(t); p = u < .55 ? 1. - .36 * u : .8 * (1. - u) / .45; }',
+  /** Jaune au cœur, orange au bord. */
+  teinte: 'vec3 c = vCouleur; if (vDanse.x > .01) c = mix(c, vec3(1., .44, .13), smoothstep(.05, .85, length(vCentre) / max(vForces.x, .01)) * (.45 + .3 * vDanse.x + .1 * vDanse.z));',
+} as const;
+const VS_LUMIERE = (passe: Passe, d: typeof DANSE | null): string => `${ENTETE}
 layout(location=0) in vec2 aPos;    // sommet (m), ou coin du carré (-1..1)
 layout(location=1) in vec2 aSens;   // de combien pousser le bord, par mètre
 layout(location=2) in vec2 aBord;   // distance au bord (m ; négatif : dedans, loin du bord), forme : 0 carré, 1 découpe
@@ -241,55 +265,42 @@ layout(location=5) in vec4 aTeinte; // couleur, part qui passe
 uniform vec4 uCamera;
 uniform float uNuit; uniform float uPx;
 uniform vec4 uFlammes[${FLAMMES_MAX / 4}];
-out float vBord; out vec2 vCentre; flat out vec4 vForces; flat out vec2 vPlein; flat out vec3 vCouleur; flat out vec3 vDanse;
+out float vBord; out vec2 vCentre; flat out vec4 vForces; flat out vec2 vPlein; flat out vec3 vCouleur;${d?.sortie ?? ''}
 void main() {
   gl_Position = vec4(2., 2., 2., 1.); // hors champ : sommet écarté
-  vBord = 0.; vCentre = vec2(0.); vForces = vec4(0.); vPlein = vec2(0.); vCouleur = aTeinte.rgb;
-  vDanse = vec3(0.);
+  vBord = 0.; vCentre = vec2(0.); vForces = vec4(0.); vPlein = vec2(0.); vCouleur = aTeinte.rgb;${d?.rien ?? ''}
   int n = int(aNature.z);
   float v = n < 0 ? 1. : uFlammes[n / 4][n % 4];
   float rayon = aLampe.z * (.5 + .5 * v);
   float force = aLampe.w * uNuit * v * aTeinte.w;
   bool dedans = aNature.y > .5;
   vec2 a = vec2(0.); vec2 b = vec2(0.); vec2 plein = vec2(0.);
-  ${PASSES[passe]}
+  ${PASSES[passe]}${d && passe === 'coeur' ? d.coeur : ''}
   float portee = max(a.x, b.x);
   bool decoupe = aBord.y > .5;
   if (decoupe != (aNature.x > 0. || portee > aNature.w)) return;
   if (max(max(a.y, b.y), plein.x) <= .004) return;
   vec2 p = decoupe ? aPos + aSens * (.5 / uPx) : aLampe.xy + aPos * portee;
   vBord = decoupe ? (aBord.x > 0. ? aBord.x * uPx : aBord.x < 0. ? .5 : -.5) : 99.;
-  float vive = (aNature.y - (dedans ? 1. : 0.)) / float(${PART_VIVE});
-  vDanse = vec3(vive > 1.01 ? vive - 1. : vive, aLampe.x * 3.7 + aLampe.y * 5.3, vive > 1.01 ? 1. : 0.);
+  ${d?.sommet ?? ''}
   vCentre = p - aLampe.xy; vForces = vec4(a, b); vPlein = plein;
   gl_Position = vec4(p * uCamera.xy + uCamera.zw, 0., 1.);
 }`;
 
 /** Même décroissance que la « lampe » du pipeline ; une force au-dessus de 1 la pose deux fois. */
-const FS_LUMIERE = (passe: Passe): string => `${ENTETE}
-in float vBord; in vec2 vCentre; flat in vec4 vForces; flat in vec2 vPlein; flat in vec3 vCouleur; flat in vec3 vDanse;
-uniform float uTemps;
-out vec4 sortie;
-/** Le bord d'une flamme : des langues qui vont et viennent, chacune à son rythme. Jamais plus loin que sa portée. */
-float danse() {
-  float a = atan(vCentre.y, vCentre.x); float g = vDanse.y;
-  float w = sin(a * 3. + uTemps * 2.3 + g) + .8 * sin(a * 5. - uTemps * 3.7 + g * 2.3) + .6 * sin(a * 8. + uTemps * 6.1 + g * 4.1);
-  return 1. - vDanse.x * .13 * (1. - w / 2.4);
-}
+const FS_LUMIERE = (passe: Passe, d: typeof DANSE | null): string => `${ENTETE}
+in float vBord; in vec2 vCentre; flat in vec4 vForces; flat in vec2 vPlein; flat in vec3 vCouleur;${d?.entree ?? ''}
+out vec4 sortie;${d?.bord ?? ''}
 float reste(vec2 lampe, float plein) {
-  float t = lampe.x > 0. ? dot(vCentre, vCentre) / (lampe.x * lampe.x) : 1.;
-  if (vDanse.x > .01) { float d = danse(); t /= d * d; }
-  float p = t < 1. ? (1. - t) * (1. - t) / (1. + 5. * t) : 0.;
-  if (vDanse.z > .5 && t < 1.) { float u = sqrt(t); p = u < .55 ? 1. - .36 * u : .8 * (1. - u) / .45; }
+  float t = lampe.x > 0. ? dot(vCentre, vCentre) / (lampe.x * lampe.x) : 1.; ${d?.reste ?? ''}
+  float p = t < 1. ? (1. - t) * (1. - t) / (1. + 5. * t) : 0.; ${d?.franche ?? ''}
   return (1. - p * min(1., lampe.y)) * (1. - p * clamp(lampe.y - 1., 0., 1.)) * (1. - plein);
 }
 void main() {
   float bord = clamp(vBord + .5, 0., 1.);
 ${
   passe === 'lumiere'
-    ? `  float a = (1. - reste(vForces.xy, vPlein.x)) * bord; vec3 c = vCouleur;
-  if (vDanse.x > .01) c = mix(c, vec3(1., .44, .13), smoothstep(.05, .85, length(vCentre) / max(vForces.x, .01)) * (.45 + .3 * vDanse.x + .1 * vDanse.z));
-  sortie = vec4(c * a, a);`
+    ? `  float a = (1. - reste(vForces.xy, vPlein.x)) * bord; ${d?.teinte ?? 'vec3 c = vCouleur;'} sortie = vec4(c * a, a);`
     : passe === 'paleurPlus'
       ? '  sortie = vec4((1. - reste(vForces.xy, 0.)) * bord, 0., 0., 0.);'
       : passe === 'paleurMoins'
@@ -374,6 +385,8 @@ function compiler(gl: GL, vs: string, fs: string): Programme {
   }
   return { p, u };
 }
+const lampes = (gl: GL, d: typeof DANSE | null): Record<Passe, Programme> =>
+  Object.fromEntries((Object.keys(PASSES) as Passe[]).map((passe) => [passe, compiler(gl, VS_LUMIERE(passe, d), FS_LUMIERE(passe, d))])) as Record<Passe, Programme>;
 
 export interface Surface {
   fbo: WebGLFramebuffer;
@@ -466,6 +479,11 @@ export class Atelier3D {
   readonly gens: { ombre: Programme; jour: Programme; sombre: Programme; eclaire: Programme };
   readonly voile: Programme;
   readonly lumiere: Record<Passe, Programme>;
+  private vives: Record<Passe, Programme> | null = null;
+  /** Les mêmes, avec les flammes qui dansent : compilés la première fois qu'on les demande. */
+  get lumiereVive(): Record<Passe, Programme> {
+    return (this.vives ??= lampes(this.gl, DANSE));
+  }
   readonly guide: Programme;
   readonly grille: Programme;
   readonly surfaces: { ombres: Surface; lumiere: Surface };
@@ -484,14 +502,7 @@ export class Atelier3D {
     this.tampon = compiler(gl, VS_IMAGE, FS_TAMPON);
     this.silhouette = compiler(gl, VS_SILHOUETTE, FS_SILHOUETTE);
     this.voile = compiler(gl, VS_ECRAN, FS_VOILE);
-    this.lumiere = {
-      lumiere: compiler(gl, VS_LUMIERE('lumiere'), FS_LUMIERE('lumiere')),
-      paleurPlus: compiler(gl, VS_LUMIERE('paleurPlus'), FS_LUMIERE('paleurPlus')),
-      paleurMoins: compiler(gl, VS_LUMIERE('paleurMoins'), FS_LUMIERE('paleurMoins')),
-      voileRouge: compiler(gl, VS_LUMIERE('voileRouge'), FS_LUMIERE('voileRouge')),
-      voileVertBleu: compiler(gl, VS_LUMIERE('voileVertBleu'), FS_LUMIERE('voileVertBleu')),
-      coeur: compiler(gl, VS_LUMIERE('coeur'), FS_LUMIERE('coeur')),
-    };
+    this.lumiere = lampes(gl, null);
     this.guide = compiler(gl, VS_GUIDE, FS_GUIDE);
     this.grille = compiler(gl, VS_GRILLE, FS_GRILLE);
     this.surfaces = { ombres: this.surface(true), lumiere: this.surface(false) };

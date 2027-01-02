@@ -11568,7 +11568,7 @@ async function noir(vue) {
     verifier(apres[0] > avant[0] + 4, `la porte ouverte laisse passer la lumière (${avant} puis ${apres})`);
     await mettre(jour, 0, undefined, [d.maison]); await poser(); await photo('04-jour');
 
-    const cave = async (quoi, n, nom) => { await mettre(caves[quoi].e, n, caves[quoi].vue, [d.maison]); await poser(); await photo(nom); return clartes([d.gauche, ici(-1.1, 1.2), ici(-3.5, -1.2), d.droite, ici(6, 0)].map((q) => ({ x: q.x + (q === d.gauche ? 0.75 : 0), y: q.y }))); };
+    const cave = async (quoi, n, nom) => { await mettre(caves[quoi].e, n, caves[quoi].vue, [d.maison]); await poser(); await photo(nom); return clartes([d.gauche, ici(-1.1, 1.2), ici(-3.5, -1.2), d.droite, ici(4.7, 0.3)].map((q) => ({ x: q.x + (q === d.gauche ? 0.75 : 0), y: q.y }))); };
     const rien = await cave('rien', -1, '05-sous-sol-rien');
     const torche = await cave('torche', -1, '06-sous-sol-torche');
     const simple = await cave('simple', -1, '07-sous-sol-lanterne');

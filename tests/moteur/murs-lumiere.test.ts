@@ -125,7 +125,7 @@ describe('ce que la carte graphique reçoit', () => {
     expect(v[0]).toHaveLength(FLOTTANTS_LUMIERE);
     expect(v.length % 3).toBe(0);
     for (const s of v) expect(s[11]).toBe(0);
-    const tours = Array.from({ length: v.length / 3 }, (_, i) => v.slice(i * 3, i * 3 + 3)).filter((t) => t[0]![5] === 1 && t.every((s) => s[4]! < 0)).map((t) => t.map(([x, y]) => ({ x: x!, y: y! })));
+    const tours = Array.from({ length: v.length / 3 }, (_, i) => v.slice(i * 3, i * 3 + 3)).filter((t) => t[0]![5] === 1 && t[0]![0] === q!.l.x && t[0]![1] === q!.l.y).map((t) => t.map(([x, y]) => ({ x: x!, y: y! })));
     for (const p of [...DROITE, ...dans(14.3, 4, 20, 13)]) expect(tours.some((t) => contient(t, p))).toBe(contient(q!.l.decoupe!, p));
   });
 });
