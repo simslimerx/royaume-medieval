@@ -6,6 +6,8 @@ import * as C from '../../src/modele/chantier-etages';
 import { changerBalustrade } from '../../src/modele/balustrade';
 import * as S from '../../src/simulation';
 import { batiMaisonDe } from '../../src/simulation/bati';
+import { enfermeLoinDe } from '../../src/simulation/atteindre';
+import { ouvrir } from '../../src/simulation/monde';
 import { liaisonDebout, nomDuNiveauBati, voleeFaite } from '../../src/simulation/etages-maisons';
 import { volees } from '../../src/simulation/niveaux-marche';
 import { comparer, ecarts } from './comptes';
@@ -196,6 +198,15 @@ it('un escalier ne se pose jamais en travers d’une longue cloison de biais', (
     expect(new Set(cotes).size).toBe(1);
   }
   expect(poses).toBeGreaterThan(0);
+});
+it('quelqu’un à l’étage n’est pas jugé enfermé par ce qui est au sol sous lui', () => {
+  const L = fini(escalier(ajouter(logis(), 1), 'etage'));
+  // Sans porte : en bas, on n'en sort pas.
+  const e = { ...L.e, maisons: L.e.maisons.map((h) => (h.id === L.id ? { ...h, ouvertures: [] } : h)) };
+  const m = ouvrir(e);
+  const p = { ...m.sim.personnes[0]!, x: L.o.x + 6, y: L.o.y + 4, chemin: [] };
+  const but = { x: L.o.x + 4, y: L.o.y + 20, portee: 1 };
+  expect([enfermeLoinDe(m, but, p), enfermeLoinDe(m, but, { ...p, auNiveau: 1 })]).toEqual([true, false]);
 });
 it('une maison copiée : ses escaliers se comptent là où ils mènent, rien n’y est déjà bâti', () => {
   const L = fini(escalier(ajouter(logis(), M.GRENIER), 'grenier'));

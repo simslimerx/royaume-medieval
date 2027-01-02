@@ -120,7 +120,7 @@ describe('nature sauvage', () => {
     approcher(t.s, x);
     t.toucher(x.x, x.y);
     expect(t.s.nature).toEqual({ genre: 'sauvage', sauvageId: x.id });
-    expect(t.s.message?.texte).toMatch(/bûcheron/);
+    expect(t.s.message?.texte).toMatch(/passe en Agir pour le couper/);
     expect(contexte(t.s).actions).toEqual([]);
     expect(t.s.affichage().marques.some((m) => m.style === 'selection')).toBe(true);
   });

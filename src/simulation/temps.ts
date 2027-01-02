@@ -34,7 +34,7 @@ import { accorderOuvrages, ouvragesEnSuspens } from './ouvrages';
 import { tenirRichesse } from './richesse';
 import { accorderEtages, tenirEtages } from './etages';
 import { accorderNiveaux, tenirEscaliers } from './niveaux-marche';
-import { accorderFours, tenirFours } from './fours';
+import { accorderFours, relireLaFile, tenirFours } from './fours';
 import { accorderSoif } from './soif';
 import { tenirElevage } from './elevage';
 import { tenirFamilles } from './familles';
@@ -106,7 +106,7 @@ function unPas(m: Monde): void {
   tenirEscaliers(m);
   if (m.sim.pas % TAS_DEGAGES === 0) degagerLesTas(m, true);
   if (m.sim.lignee?.promenade) finirLaPromenade(m);
-  if (m.sim.pas % 60) return;
+  if (m.sim.pas % 60) return relireLaFile(m);
   if (!m.sim.seulement && ouvragesEnSuspens(m)) accorderOuvrages(m, true);
   if (!m.sim.seulement && enSuspens(m)) accorderChantiers(m, true);
   if (m.sim.entrepots) { accorderEntrepots(m); noterManques(m); }

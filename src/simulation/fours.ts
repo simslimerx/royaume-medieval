@@ -263,18 +263,18 @@ function libresPourLaFile(m: Monde): { libre: (x: IdRessource) => number; chaleu
   return { libre: lire, chaleur: () => COMBUSTIBLES.reduce((n, x) => n + Math.max(0, lire(x)) * CHALEUR[x], 0) - promise() };
 }
 /** L'atelier est libre : le premier ouvrage dont tout est là commence. Les autres attendent sans rien bloquer. Une fournée que personne ne voulait, et que personne n'a touchée, lui laisse la place. */
-function avancerFile(m: Monde, objetId?: string): void {
+function avancerFile(m: Monde, objetId?: string, entreDeux = false): void {
   // Ce qui se fait à côté d'un atelier a sa propre suite : il n'attend pas ce qui est dedans, ni l'inverse.
   const suites = (etat(m).file ?? []).filter((o, i, l) => (objetId === undefined || o.objetId === objetId) && l.findIndex((x) => x.objetId === o.objetId && memeCote(x.recette, o.recette)) === i);
   for (const { objetId: id, recette } of suites) {
     const e = objetDe(m, id);
     const la = fourneeIci(m, id, recette);
-    const arretee = !!la && sansRienAFaire(m, la);
+    const arretee = !entreDeux && !!la && sansRienAFaire(m, la);
     if (!e || !estFait(m.etat, id) || (la && !arretee && !intacte(m, la)) || neSertPas(m, e)) continue;
     const { libre, chaleur } = libresPourLaFile(m);
     // Celui dont le composant vient de sortir passe le premier : c'est pour lui qu'on l'a fait.
     const l = (etat(m).file ?? []).filter((x) => x.objetId === id && memeCote(x.recette, recette) && !(arretee && x.id === la.commande));
-    const o = [...l.filter((x) => x.acquis), ...l.filter((x) => !x.acquis)].find((x) => { const r = recetteDe(x.recette); return !!r && !fauteDeMetier(m, r) && !sansPlace(m, e, r) && (!tenuParSonComposant(m, x) || composantPourRien(m, x, libre, chaleur)) && !matiereQuiManque(r, x.recette, avecAcquis(m, x, libre), chaleur); });
+    const o = [...l.filter((x) => x.acquis), ...l.filter((x) => !x.acquis)].find((x) => { const r = recetteDe(x.recette); return !!r && !(entreDeux && unAncienAttend(m, x, r)) && !fauteDeMetier(m, r) && !sansPlace(m, e, r) && (!tenuParSonComposant(m, x) || composantPourRien(m, x, libre, chaleur)) && !matiereQuiManque(r, x.recette, avecAcquis(m, x, libre), chaleur); });
     if (!o) continue;
     // Tout lui est venu d'ailleurs : les pièces qui attendaient encore leur matière ne servent plus à rien.
     if (o.combien === 1 && attendSonComposant(m, o)) ecrireFile(m, etat(m).file!.filter((x) => x.afin !== o.id));
@@ -282,6 +282,11 @@ function avancerFile(m: Monde, objetId?: string): void {
     commencer(m, o.acquis ? auPlusAncien(m, o) : o, arretee ? undefined : la);
   }
 }
+/** Un ouvrage plus ancien attend une de ses matières : ce qui vient d'en arriver se partage à l'heure, où le plus ancien est servi d'abord (`servirLePlusAncien`). */
+const unAncienAttend = (m: Monde, o: OuvrageEnFile, r: RecetteFour): boolean => etat(m).file!.some((x) => x !== o && x.voulu !== undefined && m.sim.pas - x.voulu > ANCIEN * MINUTES_JOUR && entrees(recetteDe(x.recette)?.materiaux ?? {}).some(([y]) => quantite(r.materiaux, y) > 0));
+/** Toutes les tant de minutes, entre deux heures : un atelier libre relit sa file. La matière arrivée, l'ouvrage n'attend plus l'heure suivante. */
+export const RELIRE_LA_FILE = 5;
+export const relireLaFile = (m: Monde): void => { if (m.sim.pas % RELIRE_LA_FILE === 0 && m.sim.fours?.file) avancerFile(m, undefined, true); };
 /** Il lui manque une matière ou quelqu'un du métier, et personne n'y vient : il tient l'atelier pour rien. Le fromager attend ses seaux un à un, et le raisin la vendange suivante : à terre, il se perdrait. */
 function sansRienAFaire(m: Monde, f: Fournee): boolean {
   if (f.etape !== 'charger' || f.recette === 'fromage' || f.recette === 'vin' || m.sim.personnes.some((p) => p.activite.vers === f.id || p.activite.cle === cleDe(f.id))) return false;
@@ -468,6 +473,15 @@ const tenuParSonComposant = (m: Monde, o: OuvrageEnFile): boolean => [...etat(m)
 /** Ses composants attendent tous une matière qui n'est plus là, et personne n'y travaille : s'il a tout par ailleurs, il n'a pas à les attendre. */
 const composantPourRien = (m: Monde, o: OuvrageEnFile, libre: (x: IdRessource) => number, chaleur: () => number): boolean =>
   !etat(m).fournees.some((f) => f.afin === o.id) && (etat(m).file ?? []).every((x) => { const r = x.afin === o.id ? recetteDe(x.recette) : undefined; return !r || matiereQuiManque(r, x.recette, avecAcquis(m, x, libre), chaleur) !== null; });
+/** Ce que les ouvrages commandés demandent encore de cette matière : `file`, ceux qui attendent, sans ce qui est déjà mis de côté pour eux ; `cours`, ceux que l'on charge. Ce qui s'est lancé tout seul ne compte pas. */
+export function commandeDe(m: Monde, x: IdRessource): { file: number; cours: number } {
+  const f = m.sim.fours;
+  const de = (recette: string): number => quantite(recetteDe(recette)?.materiaux ?? {}, x);
+  return {
+    file: (f?.file ?? []).reduce((n, o) => n + Math.max(0, de(o.recette) * o.combien - quantite(o.acquis ?? {}, x)), 0),
+    cours: (f?.fournees ?? []).reduce((n, o) => n + (o.auto || o.seule ? 0 : de(o.recette) * (o.encore ?? 0) + (o.etape === 'charger' ? Math.max(0, de(o.recette) - quantite(o.apporte, x)) : 0)), 0),
+  };
+}
 /** Ce qui est libre pour lui, avec ce qui a été mis de côté pour lui, s'il est encore là. */
 const avecAcquis = (m: Monde, o: OuvrageEnFile, libre: (x: IdRessource) => number) => (x: IdRessource): number => { const q = quantite(o.acquis ?? {}, x); return q ? Math.max(libre(x) + Math.min(q, enReserve(m, x)), Math.min(q, enReserve(m, x))) : libre(x); };
 /** Ce tour est fini, et a donné `q` : la même encore si on l'a dit ainsi, sinon le suivant de la file. */

@@ -202,10 +202,10 @@ describe('A3, leur compte et leur bonheur', () => {
 });
 
 describe('A3, la maison laissée', () => {
-  /** Comme si elle était partie d'elle-même. À cause des impôts, la maison est en mauvais état et à son plein prix : `louer-vendre.test.ts`. */
+  /** Une maison laissée avant le 2 janvier par une famille partie d'elle-même : sans `chassee`, elle garde sa moitié de prix. Depuis, toutes sont à leur plein prix : `defauts-connus.test.ts`. */
   const dElleMeme = (e: EtatJeu): EtatJeu => ({ ...e, simulation: { ...e.simulation!, familles: { ...e.simulation!.familles!, laissees: e.simulation!.familles!.laissees!.map(({ chassee, abimee, ...l }) => { expect([chassee, abimee]).toEqual([true, 0.5]); return l; }) } } });
   const partis = (() => { let e: EtatJeu | null = null; return () => (e ??= dElleMeme(jours(taux(auDebutDe(unVillage(), 'ordinaire'), 100), 14, (q) => S.lireLaissees(q).length > 0).e)); })();
-  it('elle est proposée un an à la moitié de sa valeur ; elle s’abîme, et son prix baisse', () => {
+  it('laissée avant la règle du plein prix, elle est proposée un an à la moitié de sa valeur ; elle s’abîme, et son prix baisse', () => {
     const e = partis();
     const [l] = S.lireLaissees(e);
     expect(l).toMatchObject({ de: premiere(unVillage()).nom, jours: 48, possible: true });

@@ -157,7 +157,7 @@ export function partirDIci(m: Monde, f: Famille & { compte: CompteFamille }, cau
   if (sort === 'abimee' && terre.maisonId !== undefined) vieillirToit(m, terre.maisonId, COLERE_DU_DEPART.reste);
   const aUnNom = !!f.maison && nomDonne(m.etat, cleMaison(f.maison.id)) !== undefined;
   const laissee: MaisonLaissee | null = plan && sort !== 'a_terre' && (f.maison || terre.vendue) ? {
-    id: `laissee-${f.numero}`, numero: f.numero, de: f.nom, terre: payee, maison: plan, meubles: chasses ? [] : (f.meubles ?? []).filter((x) => !/\/coffre$/.test(x.id)), traces: f.traces ?? [], depuis: m.sim.pas, ...((chasses || ruines) && { chassee: true as const }), ...(terre.facon === 'maison' && f.terre!.prix && f.terre!.du ? { payee: Math.max(0, 1 - f.terre!.du / f.terre!.prix) } : {}), ...(sort === 'abimee' && { abimee: COLERE_DU_DEPART.reste }),
+    id: `laissee-${f.numero}`, numero: f.numero, de: f.nom, terre: payee, maison: plan, meubles: chasses ? [] : (f.meubles ?? []).filter((x) => !/\/coffre$/.test(x.id)), traces: f.traces ?? [], depuis: m.sim.pas, chassee: true as const, ...(terre.facon === 'maison' && f.terre!.prix && f.terre!.du ? { payee: Math.max(0, 1 - f.terre!.du / f.terre!.prix) } : {}), ...(sort === 'abimee' && { abimee: COLERE_DU_DEPART.reste }),
     exterieurs: (f.exterieurs ?? []).map((x) => (x.texte === undefined || aUnNom ? x : { ...x, texte: 'À vendre' })), ...(f.chemins?.['entree']?.[0] && { entree: f.chemins['entree'][0] }),
   } : null;
   // La maison garde son nom, donc sa pancarte (décision 6) ; sans nom, elle dit qu'elle est à vendre. Celle d'une maison du joueur ne dit plus qui y vivait.
@@ -172,7 +172,7 @@ export function partirDIci(m: Monde, f: Famille & { compte: CompteFamille }, cau
 /** L'état d'une maison laissée, de 1 le jour du départ à la ruine. */
 const ageLaissee = (l: MaisonLaissee, pas: number): number => { const j = Math.max(0, pas - l.depuis) / MINUTES_JOUR; return (j <= LAISSEE.jours ? 1 - ((1 - LAISSEE.fin) * j) / LAISSEE.jours : Math.max(LAISSEE.ruine, LAISSEE.fin - ((LAISSEE.fin - LAISSEE.ruine) * (j - LAISSEE.jours)) / LAISSEE.jours)); };
 export const etatLaissee = (l: MaisonLaissee, pas: number): number => (l.abimee ?? 1) * ageLaissee(l, pas);
-/** Ce qu'on en demande : la moitié de ce qu'elle vaut dans l'état où elle est, et la moitié de la terre qu'ils avaient payée. */
+/** Ce qu'on en demande au joueur : son plein prix, moins l'usure du toit, et la terre qu'ils avaient payée. La moitié, pour une famille qui la reprend, et pour une maison laissée avant la décision du 2 janvier. */
 export function prixLaissee(etat: EtatJeu, l: MaisonLaissee, pour: 'joueur' | 'famille' = 'joueur'): number {
   // Prise par un prêteur : au prix où il l'a prise, moins ce qu'elle s'abîme.
   if (l.saisie && l.terre.prix) return Math.max(1, Math.round(l.terre.prix * etatLaissee(l, etat.simulation!.pas)));
@@ -180,7 +180,7 @@ export function prixLaissee(etat: EtatJeu, l: MaisonLaissee, pour: 'joueur' | 'f
   // Abîmée par ceux qu'on a chassés : on ne retire que la moitié de ce que son toit a vraiment perdu. Sans cela, elle rapporterait plus à revendre qu'une maison intacte.
   const [age, plan] = [ageLaissee(l, etat.simulation!.pas), l.terre.facon === 'maison' ? etat.maisons.find((x) => x.id === l.terre.maisonId) : l.maison];
   const casse = l.abimee === undefined || !plan ? 0 : perteDuToit(plan, age, age * l.abimee);
-  // Le joueur les a fait partir : son plein prix (décision du créateur), moins ce que le toit a perdu. Attendre n'y gagne rien : à la revente, seul le toit compte.
+  // Quelle que soit la raison du départ : son plein prix (décisions du créateur, 1er et 2 janvier), moins ce que le toit a perdu. Attendre n'y gagne rien : à la revente, seul le toit compte.
   if (l.chassee && pour === 'joueur') return Math.max(1, Math.ceil(l.terre.convenu ?? 0), Math.round((neuve - (plan ? perteDuToit(plan, 1, etatLaissee(l, etat.simulation!.pas)) : 0)) * (l.payee ?? 1) + (l.terre.facon === 'vendue' ? (l.terre.prix ?? 0) : 0)));
   // Vendue au prix du joueur : jamais moins que ce qu'ils ont payé, même en attendant (seul le toit vieillit). Sans cela, la vendre cher puis les chasser par l'impôt rapporterait.
   const paye = pour === 'joueur' ? Math.ceil(l.terre.convenu ?? 0) : 0;

@@ -67,7 +67,7 @@ export const RENVOI = { delai: 12 } as const;
 /** Acheter à crédit : une part comptant, le reste sur la récolte, en deux ans ; jamais plus de `plafond` de ce qu'ils viennent de gagner. */
 export const CREDIT = { comptant: 1 / 3, ans: 2, plafond: 0.35 } as const;
 
-/** Une maison laissée : proposée au joueur pendant un an, à la moitié de ce qu'elle vaut. Elle s'abîme de 1 à `fin` en un an, puis jusqu'à `ruine`. */
+/** Une maison laissée : proposée au joueur pendant un an, à son plein prix ; une autre famille, elle, en paie `part`. Elle s'abîme de 1 à `fin` en un an, puis jusqu'à `ruine`. */
 export const LAISSEE = { part: 0.5, jours: 48, fin: 0.4, ruine: 0.2 } as const;
 /** Chassés par le joueur, ceux qu'il loge (décision du créateur : « tout peut arriver ») : une fois sur sept environ, leur maison est mise à terre ; deux sur cinq, elle n'est plus que la moitié d'elle-même (`reste`) ; sinon, rien. */
 export const COLERE_DU_DEPART = { aTerre: 0.15, abimee: 0.4, reste: 0.5 } as const;
