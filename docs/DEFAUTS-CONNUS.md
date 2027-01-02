@@ -1,10 +1,10 @@
 # Les petits défauts connus
 
-Écrit le 1er janvier 2027, sur la v6.043. Repris le 2 janvier 2027, sur la v6.045 : chaque défaut encore ouvert a été rejoué sur la version en ligne, puis corrigé, ou laissé avec sa raison.
+Écrit le 1er janvier 2027, sur la v6.043. Repris le 2 janvier 2027, sur la v6.045 : chaque défaut encore ouvert a été rejoué sur la version en ligne, puis corrigé, ou laissé avec sa raison. Le numéro 15 était corrigé entre-temps, dans la v6.046.
 
 « Corrigé » : un essai le montrait, il passe maintenant. « Reporté » : il reste, et on dit pourquoi. Les essais sont dans `tests/simulation/defauts-connus.test.ts`, sauf mention.
 
-**Aucun n'empêche de jouer. Aucun n'abîme une partie en temps normal.** Il en reste deux : les numéros 4 et 5.
+**Aucun n'empêche de jouer. Aucun n'abîme une partie en temps normal.** Il en reste deux : les numéros 4 et 5. Le numéro 10 ne s'est plus montré, sans que l'on y ait touché.
 
 - **Moyen** : on peut le rencontrer en jouant, et il gêne.
 - **Petit** : rare, ou sans vraie conséquence.
