@@ -376,6 +376,12 @@ export function peutRanger(etat: EtatJeu, meubleId: string): { possible: boolean
   const r = rangerMeuble(etat, meubleId);
   return r.ok ? { possible: true } : { possible: false, raison: r.raison };
 }
+/** Le bouton « Ranger » d'un meuble posé (mise à jour des maisons) ; null : pas de bouton. Un feu est bâti sur place, un chat n'est pas un meuble, et ce qui n'est pas fini ou pas à soi reste où il est. `plein` : ce qu'il contient sera posé à terre. */
+export function lireRanger(etat: EtatJeu, meubleId: string): { possible: boolean; raison?: string; plein: boolean } | null {
+  const m = etat.meubles.find((x) => x.id === meubleId);
+  if (!m || !etat.simulation?.demeures || !etat.simulation.ranges || MOBILIER.fixes.includes(MEUBLES[m.type]?.categorie ?? '') || MOBILIER.vivants.includes(m.type) || meubleDeFamille(etat, m) || !faitDe(etat, meubleId)) return null;
+  return { ...peutRanger(etat, meubleId), plein: etat.simulation.stocks.some((s) => s.objetId === meubleId && Object.keys(s.contenu).length > 0) };
+}
 /** Prix d'occasion d'un meuble posé et fini ; null s'il ne se vend pas. */
 export function prixDuMeuble(etat: EtatJeu, meubleId: string): number | null {
   const m = etat.meubles.find((x) => x.id === meubleId);

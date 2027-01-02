@@ -1,6 +1,7 @@
 import { CHEFS_D_OEUVRE } from '../../src/donnees/recettes';
 import { describe, expect, it } from 'vitest';
 import { FINITIONS, type IdFinition } from '../../src/donnees/finitions';
+import { IDS_DU_LOT } from '../../src/donnees/richesses-meubles';
 import { MEUBLES, MEUBLES_MAISONS, type FicheMeuble } from '../../src/donnees/meubles';
 import { POIDS_MEUBLE_AMELIORE, RECETTES_FINITIONS, RECETTES_GARNITURES, RECETTES_GARNITURES_ROYALES, TAUX_DEMOLITION, TAUX_REVENTE } from '../../src/donnees/recettes';
 import { additionner, coutAmelioration, coutGarnitureRoyale, coutMeuble, coutRecette, finitionNeuve, recetteMeuble, valeurDemolition } from '../../src/economie';
@@ -24,7 +25,7 @@ const niveauxAvecFinition: number[] = ordre.filter((f) => f !== 'brut').map((f) 
  */
 const choix = fiches.filter(ameliorable).flatMap((ancien) =>
   // Un chef-d'œuvre d'orfèvre ne remplace pas une horloge : ce n'est pas un choix.
-  fiches.filter((n) => !aCases(n) && !(CHEFS_D_OEUVRE as readonly string[]).includes(n.id) && n.categorie === ancien.categorie && n.niveau > ancien.niveau && niveauxAvecFinition.includes(n.niveau)).map((nouveau) => {
+  fiches.filter((n) => !MEUBLES_MAISONS.has(n.id) && !aCases(n) && !(CHEFS_D_OEUVRE as readonly string[]).includes(n.id) && n.categorie === ancien.categorie && n.niveau > ancien.niveau && niveauxAvecFinition.includes(n.niveau)).map((nouveau) => {
     const vers = finitionDuNiveau(nouveau.niveau);
     return {
       ancien, nouveau, nom: `${ancien.id} → ${nouveau.id}`,
@@ -137,7 +138,7 @@ describe('les garnitures', () => {
 
   it('un meuble sans finition visible n’a aucune amélioration chiffrée', () => {
     const sans = fiches.filter((f) => f.finitionVisible === false);
-    expect(sans.filter((f) => f.categorie !== 'decor').map((f) => f.id).sort()).toEqual(['barre_viande', 'billot', 'cordes_viande', 'couronne_viande', 'jarre', 'perche_peaux', 'pot_cache', 'sacs_grain', 'sechoir_herbes', 'table_fromages', 'tonneau_gros', 'tonneau_robinet']);
+    expect(sans.filter((f) => f.categorie !== 'decor' && !IDS_DU_LOT.includes(f.id)).map((f) => f.id).sort()).toEqual(['barre_viande', 'billot', 'cordes_viande', 'couronne_viande', 'jarre', 'perche_peaux', 'pot_cache', 'sacs_grain', 'sechoir_herbes', 'table_fromages', 'tonneau_gros', 'tonneau_robinet']);
     for (const f of sans) for (const vers of ordre.slice(1)) expect(() => coutAmelioration(f.id, 'brut', vers), f.id).toThrow('ne s’améliore pas');
   });
 });

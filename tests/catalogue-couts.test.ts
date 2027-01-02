@@ -220,7 +220,7 @@ describe('ressources du catalogue', () => {
     expect(gm).toMatchObject({ quantite: 40, groupes: ['toute la nourriture'], ressources: [{ id: 'poisson' }, { id: 'oeufs' }] });
     expect(rangementsDe('sel', entrees).map((x) => x.e.id)).toEqual(['tonneau', 'saloir', 'tonneau_gros', 'mortier_bronze', 'cellier', 'nef_or']);
     // Le garde-manger prend toute la nourriture, viande comprise.
-    expect(rangementsDe('viande', entrees).map((x) => x.e.id).sort()).toEqual(['barre_viande', 'cave_voutee', 'cellier', 'cordes_viande', 'couronne_viande', 'crochets_cheminee', 'fumoir', 'garde_manger', 'saloir', 'tonneau', 'tonneau_gros']);
+    expect(rangementsDe('viande', entrees).map((x) => x.e.id).sort()).toEqual(['barre_viande', 'cave_voutee', 'cellier', 'cordes_viande', 'couronne_viande', 'crochets_cheminee', 'fumoir', 'garde_manger', 'presentoir_table', 'saloir', 'tonneau', 'tonneau_gros']);
     expect(rangementsDe('marbre', entrees).map((x) => x.e.id)).toEqual(['tas_pierres']);
     expect(rangementsDe('or', entrees).map((x) => x.e.id)).toEqual(['coffre', 'ecrin_gemmes', 'armoire_joyaux']);
     // Le minerai, les pierres brutes et le charbon de bois se montrent : la mine et les meules les donnent.

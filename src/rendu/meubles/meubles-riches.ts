@@ -158,4 +158,4 @@ export const malleBasse = (p: Plan): ObjetScene[] => enPlace(p, 1, 0, 0, malle);
 export const bancCoffre = (p: Plan): ObjetScene[] => enPlace(p, 1, 0, 0, banc);
 export const panierDuChat = (p: Plan): ObjetScene[] => enPlace(p, 0.7, 0, 0, (c, r, env) => panier(c, r, p, env), richesseDe(p) > 0);
 /** Elle pend au-dessus du vide : seule sa poutre touche le mur, et l'ombre du sac est déjà dessinée. */
-export const poulie = (p: Plan): ObjetScene[] => [{ couche: 'meuble', dessiner: (c) => { c.save(); c.scale(0.82, 0.82); c.translate(0, 0.08); c.lineJoin = c.lineCap = 'round'; dessinerPoulie(c, richesseDe(p)); c.restore(); } }];
+export const poulie = (p: Plan): ObjetScene[] => [{ couche: 'exterieurHaut', dessiner: (c) => { c.save(); c.scale(0.82, 0.82); c.translate(0, 0.08); c.lineJoin = c.lineCap = 'round'; dessinerPoulie(c, richesseDe(p)); c.restore(); } }];

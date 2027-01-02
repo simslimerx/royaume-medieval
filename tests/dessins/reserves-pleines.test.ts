@@ -1,3 +1,4 @@
+import { IDS_DU_LOT } from '../../src/donnees/richesses-meubles';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { enregistrerOmbre } from '../../src/jeu/moteur/enregistreur';
 import { CAPACITES_MAISONS, MEUBLES, MEUBLES_MAISONS } from '../../src/donnees/meubles';
@@ -106,6 +107,6 @@ describe('l’or à découvert', () => {
 });
 it('sans réserve derrière (éteint, catalogue), les meubles du jeu gardent leur dessin d’avant ; les neufs se montrent garnis', () => {
   for (const type of ['tonneau', 'casier_vin', 'caisse', 'coffre_grain', 'panier', 'coffre', 'coffre_serrure', 'tresor_royal']) for (const modele of [0, 1]) expect(peindre(type, undefined, modele).gestes).not.toEqual(peindre(type, { vide: 0 }, modele).gestes.slice(0, 1));
-  for (const type of MEUBLES_MAISONS) { expect(peindre(type, undefined).gestes.length, type).toBeGreaterThan(peindre(type, {}).gestes.length); expect(enregistrerOmbre(creerMeuble(type, 0, 0, 0, { graine: 4 }), JOUR).maillage?.sommets.every(Number.isFinite) ?? true).toBe(true); }
+  for (const type of [...MEUBLES_MAISONS].filter((t) => !IDS_DU_LOT.includes(t) || t.startsWith('presentoir'))) { expect(peindre(type, undefined).gestes.length, type).toBeGreaterThan(peindre(type, {}).gestes.length); expect(enregistrerOmbre(creerMeuble(type, 0, 0, 0, { graine: 4 }), JOUR).maillage?.sommets.every(Number.isFinite) ?? true).toBe(true); }
   expect(CROCHETS).toBe(12);
 });

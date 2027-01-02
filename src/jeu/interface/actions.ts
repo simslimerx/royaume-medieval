@@ -11,15 +11,15 @@ import type { PlanMaison } from '../../modele/plan';
 import { longueurTrace } from '../../modele/trace';
 import type { Vec } from '../../rendu/contrat';
 import type { Cible, CibleMur, CibleNature, EtatJeu } from '../contrat';
-import { lireCoffre, ouvrirCoffre } from '../../simulation';
+import { lireCoffre, lireRanger, ouvrirCoffre } from '../../simulation';
 import { resteCaravane } from './caravane';
 import { type Ouvre, ouvrirMur } from './construire/changer';
 import { QUART, tournerDe } from './edition';
 import { ficheDe } from './fiches';
 import type { NomIcone } from './icones';
-import { estCouverte, lireRang, peutDeplacerMaison, pourDessin } from './lectures';
+import { estCouverte, lireRang, peutDeplacerMaison, pourDessin, rangerMeuble } from './lectures';
 import { lireMeublePose, versionsOffertes } from './meubler/donnees';
-import { type Sorte, sorteDehors, sorteDuMeuble } from './meubler/rubriques';
+import { type Sorte, rubriqueDe, sorteDehors, sorteDuMeuble } from './meubler/rubriques';
 import { direNature } from './nature';
 import type { ModeSol } from './outils/brosse';
 import { estMural } from './outils/mural';
@@ -46,6 +46,8 @@ export interface Action {
   principal?: boolean;
   /** Éteint : rien à faire pour le moment. */
   inactif?: boolean;
+  /** Grisé, et pourquoi : le toucher le dit, et rien d'autre ne se fait. */
+  raison?: string;
   /** Pour la voix, quand le bouton ne montre qu'un nombre. */
   dit?: string;
   /** Commande dont le bouton montre la touche ; par défaut, celle qui porte le même nom. */
@@ -162,6 +164,8 @@ function barreTerrain(s: Session, annuler: Action): Action[] {
 
 // ───────────────────────────── Le petit menu de ce qui est bâti ─────────────────────────────
 
+/** Où un meuble rangé se retrouve : « Dormir, Lit ». */
+const ouSeRange = (type: string): string => { const l = sorteDuMeuble(type); const r = l && rubriqueDe(l.id); return [r?.nom, l?.nom].filter(Boolean).join(', '); };
 const metres = (v: number): string => String(Math.round(v * 10) / 10).replace('.', ',');
 function composer(s: Session): PetitMenu | null {
   const { etat } = s.partie;
@@ -195,13 +199,18 @@ function composer(s: Session): PetitMenu | null {
       // Maisons allumées : un coffre s'ouvre et se ferme ; son modèle ne dit plus s'il est ouvert.
       const coffre = lireCoffre(etat, m.id);
       const ouvrir = coffre?.ouvrable ? [a('ouvrir-coffre', coffre.ouvert ? 'Fermer' : 'Ouvrir', 'coffre', () => void s.appliquer(ouvrirCoffre(etat, m.id, !coffre.ouvert)))] : [];
+      // Maisons allumées : il va en réserve, tel qu'il est, et se repose depuis sa case. Ce qu'il contient reste là, à terre : on le demande d'abord.
+      const v = lireRanger(etat, m.id);
+      const mettreEnReserve = (): void => { if (s.appliquer(rangerMeuble(s.partie.etat, m.id))) { const la = ouSeRange(m.type); s.ouvrirConstruire(); s.avis(`Rangé. Pour le reposer : Construire, ${la}.`, 'info', true); } };
+      const rangement = !v ? [] : [a('ranger', 'Ranger', 'reserve', v.plein && v.possible
+        ? () => k.demander({ titre: 'Le ranger plein ?', texte: 'Ce qu’il contient sera posé à terre, ici même. Rien n’est perdu.', faire: mettreEnReserve }) : mettreEnReserve, v.possible ? {} : { raison: v.raison ?? 'Il ne se range pas.' })];
       return {
         titre: coffre?.abri ? f.nom : nomComplet(f.nom, f.modeles[m.modele]), details,
         actions: [
           ...ouvrir, deplacer, ...(autres(sorteDuMeuble(m.type), f.modeles.length) ? [changer('modele', 'Modèle', 'modele')] : []),
           ...(mieux && typeof mieux !== 'string' ? [changer('ameliorer', 'Améliorer', 'monter')] : []),
           ...(m.type === 'tapis' ? [tiroir('teinte', 'Couleur', 'teinte')] : []),
-          ...(offre(etat, { source: 'meuble', id: m.type }).permis ? [copie()] : []),
+          ...(offre(etat, { source: 'meuble', id: m.type }).permis ? [copie()] : []), ...rangement,
           enlever(() => supprimerMeuble(etat, m.id)),
         ],
       };

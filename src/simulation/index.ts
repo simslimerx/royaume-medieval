@@ -41,7 +41,7 @@ export { brancherPortes } from './portes';
 export { activerOuvrages, activerVisiteurs, visiteursActifs } from './taches';
 export { type ActionRoche, type Filon, type TriRoche, type VueRoche, activerMontagne, annulerCreusement, casesGalerie, creuser, meublerDemeure, reglerTaille, trierRoche } from './montagne';
 export { type OffreLegende, type VueLegendes, activerLegendes, annulerCommandeLegende, batirFourLegende, commanderLegende } from './legendes';
-export { type MeubleAVendre, type MeubleEnReserve, aPlacer, conclureMarche, acheterMeuble, activerMobilier, niveauDuMarchand, peutRanger, rangerMeuble, ressortirMeuble, richesseDe, vendreMeuble } from './mobilier';
+export { type MeubleAVendre, type MeubleEnReserve, aPlacer, conclureMarche, acheterMeuble, activerMobilier, niveauDuMarchand, lireRanger, peutRanger, rangerMeuble, ressortirMeuble, richesseDe, vendreMeuble } from './mobilier';
 export { type OuvrageAuMetre, devisAuMetre } from './chantiers';
 export { type Troncon } from './ouvrages';
 export { accepte, capaciteDe, reserveConseillee } from './stocks';

@@ -1,3 +1,4 @@
+import { IDS_DU_LOT, estUneLanterne } from '../src/donnees/richesses-meubles';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FINITIONS, type IdFinition } from '../src/donnees/finitions';
 import { PROFONDEUR_PLAN, MEUBLES, listerMeubles, PEAUX_AU_SOL, TROPHEES } from '../src/donnees/meubles';
@@ -107,13 +108,13 @@ describe('meubles', () => {
     for (const [id, f] of Object.entries(MEUBLES)) {
       expect(f.id).toBe(id);
       // Un trophée est tel qu'on l'a rapporté : un seul modèle.
-      expect(f.modeles.length).toBeGreaterThanOrEqual(TROPHEES.has(id) ? 1 : 2);
+      expect(f.modeles.length).toBeGreaterThanOrEqual(TROPHEES.has(id) || (IDS_DU_LOT.includes(id) && !estUneLanterne(id)) ? 1 : 2); // Les meubles neufs ont un dessin par richesse.
       expect(new Set(f.modeles).size).toBe(f.modeles.length);
       expect(f.niveau).toBeGreaterThanOrEqual(1);
       expect(f.niveau).toBeLessThanOrEqual(9);
       expect(!!f.eclairage, id).toBe(f.lumiere);
     }
-    expect(listerMeubles('lit').map((f) => f.id)).toEqual(['paillasse', 'grande_paillasse', 'lit_planches', 'lit_bois', 'lit_sculpte', 'lit_colonnes', 'lit_rideaux', 'lit_courtines', 'baldaquin', 'baldaquin_dore']);
+    expect(listerMeubles('lit').map((f) => f.id).filter((id) => !IDS_DU_LOT.includes(id))).toEqual(['paillasse', 'grande_paillasse', 'lit_planches', 'lit_bois', 'lit_sculpte', 'lit_colonnes', 'lit_rideaux', 'lit_courtines', 'baldaquin', 'baldaquin_dore']);
   });
 
   it('fait monter chaque famille du niveau 1 au niveau 9, sans trou', () => {
@@ -242,7 +243,7 @@ describe('meubles', () => {
     const or = tresors.map((f) => (f.capacite && 'or' in f.capacite ? f.capacite.or : 0));
     or.forEach((n, i) => expect(n, tresors[i]!.id).toBeGreaterThan(i ? or[i - 1]! : 0));
     const reserves = listerMeubles().filter((f) => f.categorie === 'reserve');
-    expect(reserves).toHaveLength(24);
+    expect(reserves).toHaveLength(28);
     // Les rangements des minéraux et le râtelier de l'étable gardent pour de bon, mais ne s'améliorent pas : rangés parmi les décors, comme l'enclume.
     const mineraux = listerMeubles().filter((f) => ['ratelier_barres', 'ratelier_foin', 'ecrin_gemmes'].includes(f.id));
     expect(mineraux.map((f) => f.categorie)).toEqual(['decor', 'decor', 'decor']);
@@ -255,7 +256,7 @@ describe('meubles', () => {
       for (const g of c.groupes ?? []) expect(GROUPES[g], `${f.id}, ${g}`).toBeDefined();
     }
     // Les casiers, et les meubles des métaux qui gardent aussi un peu de quelque chose, sans être des réserves.
-    for (const f of listerMeubles()) expect(!!f.capacite, f.id).toBe(f.categorie === 'tresor' || f.categorie === 'reserve' || f.categorie === 'rangement' || mineraux.includes(f) || !!(f.capacite && 'cases' in f.capacite) || (METAUX.includes(f.id) && f.id !== 'cheminee_calcaire'));
+    for (const f of listerMeubles()) expect(!!f.capacite, f.id).toBe(f.categorie === 'tresor' || f.categorie === 'reserve' || f.categorie === 'rangement' || f.id.startsWith('banc_coffre') || mineraux.includes(f) || !!(f.capacite && 'cases' in f.capacite) || (METAUX.includes(f.id) && f.id !== 'cheminee_calcaire'));
   });
 
   it('donne à chaque meuble des métaux une utilité que les règles tiennent déjà', () => {
@@ -297,7 +298,7 @@ describe('meubles', () => {
 
   it('suspend les lustres et les crochets de cheminée : ombre détachée, qui garde les mêmes formes à toute heure', () => {
     const suspendus = listerMeubles().filter((f) => f.suspendu);
-    expect(suspendus.map((f) => f.id)).toEqual(['cordes_viande', 'barre_viande', 'crochets_cheminee', 'couronne_viande', 'lustre', 'lustre_diamants']);
+    expect(suspendus.map((f) => f.id)).toEqual(['cordes_viande', 'barre_viande', 'crochets_cheminee', 'couronne_viande', 'poulie', 'poulie_bon', 'poulie_beau', 'poulie_superbe', 'lustre', 'lustre_diamants']);
     for (const f of suspendus) {
       const formes = [8, 13, 23].map((h) => {
         const { ctx, remplissages } = fauxContexte();

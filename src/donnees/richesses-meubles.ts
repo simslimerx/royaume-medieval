@@ -82,7 +82,7 @@ const BASES: Readonly<Record<FamilleRiche, Base>> = {
   panier_chat: {
     nom: ['Panier du chat', 'Bon panier du chat', 'Beau panier du chat', 'Panier du chat superbe'], categorie: 'decor', l: 0.84, h: 0.7, hauteur: 0.3,
     utilite: 'Le chat y dort, et les souris restent loin du grain de la maison.', dit: ['Une caissette et un peu de paille', 'Un panier d’osier garni de paille', 'Osier fin et coussin de laine', 'Bois doré, velours et glands : un vrai trône'],
-    recette: { materiaux: { osier: 4, paille: 2 }, jours: 0.6, metier: 'vannier' },
+    recette: { materiaux: { osier: 5, paille: 3 }, jours: 0.9, metier: 'vannier' },
   },
   poulie: {
     nom: ['Poulie', 'Bonne poulie', 'Belle poulie', 'Poulie superbe'], categorie: 'decor', l: 1.4, h: 1.6, hauteur: 2.4, contreMur: true, suspendu: true,
@@ -145,7 +145,7 @@ export const RECETTES_RICHES: Readonly<Record<string, RecetteMeuble>> = {
   ...toutes(recetteRiche), ...lanternes((r) => multiplier(LANTERNE_SIMPLE, r)),
   presentoir_outils: { materiaux: { planches: 14, clous: 3, fer: 1 }, jours: 2.5, metier: 'menuisier' },
   presentoir_armurier: { materiaux: { planches: 18, clous: 4, tissu: 3, fer: 2 }, jours: 4, metier: 'menuisier' },
-  presentoir_table: { materiaux: { planches: 12, clous: 3, cuivre: 1 }, jours: 2.5, metier: 'menuisier' },
+  presentoir_table: { materiaux: { planches: 12, clous: 4, fer: 1 }, jours: 2.5, metier: 'menuisier' },
   presentoir_ratelier: { materiaux: { planches: 12, clous: 4, cuivre: 1 }, jours: 2.5, metier: 'menuisier' },
 };
 /** Le niveau de chacun, pour `NIVEAUX_OBJETS` : proposés seulement quand les maisons sont allumées. */

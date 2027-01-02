@@ -5,6 +5,7 @@ import { FAMILLES_RICHES, IDS_DU_LOT, NIVEAUX_RICHES, type Richesse, estUneLante
 import { coutMeuble } from '../../src/economie';
 import { chauffe, laNuit, maisonNeuve, maisonnee } from '../../src/jeu/banc/meubles-neufs';
 import { avecSim } from '../../src/jeu/banc/ferme';
+import { enBas, noir } from '../../src/jeu/banc/noir';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { devisObjet } from '../../src/jeu/interface/devis';
 import { RUBRIQUES, versionsDe } from '../../src/jeu/interface/meubler/rubriques';
@@ -160,5 +161,50 @@ describe('ce qu’ils font', () => {
     const f = e.meubles.at(-1)!; const fini = avecSim(e, { faits: [...e.simulation!.faits!, { id: f.id, genre: 'meuble', type: f.type, x: 0, y: 0, qualite: 1 }] });
     expect(S.lireRichesse(fini)).not.toBeNull();
     expect(estimeDesMeubles(lire(fini)!)).toBe(estimeDesMeubles(lire(avant)!));
+  });
+});
+
+describe('« Ranger »', () => {
+  it('un bouton pour ce qui se range ; pas pour un feu, ni pour un chat, ni maisons éteintes', () => {
+    const l = maisonNeuve(1);
+    expect(S.lireRanger(l.e, l.pose.malle)).toEqual({ possible: true, plein: false });
+    expect(S.lireRanger(l.e, l.pose.poele)).toBeNull();
+    expect(S.lireRanger(eteint(l.e), l.pose.malle)).toBeNull();
+    const chat = { ...l.e, meubles: l.e.meubles.map((m) => (m.id === l.pose.malle ? { ...m, type: 'chat' } : m)) };
+    expect(S.lireRanger(chat, l.pose.malle)).toBeNull();
+    // Plus de place sous les toits : grisé, avec sa raison.
+    const plein = avecSim(l.e, { ranges: Array.from({ length: 400 }, (_, i) => ({ id: `meuble-${700_000 + i}`, type: 'table_banquet', modele: 0, graine: 1, finition: 'serti' as const, qualite: 1, maisonId: l.e.maisons[i % l.e.maisons.length]!.id, depuis: 0 })) });
+    expect(S.lireRanger(plein, l.pose.malle)).toEqual({ possible: false, plein: false, raison: 'Il n’y a plus de place sous ton toit : ressors ou vends un meuble.' });
+  });
+  it('ce qu’il contenait est à terre : rien n’est perdu, et le meuble revient tel qu’il était', () => {
+    const l = maisonNeuve(2);
+    const total = (e: EtatJeu): number => e.simulation!.stocks.reduce((n, s) => n + (s.contenu.tissu ?? 0), 0);
+    const e = avecSim(l.e, { stocks: l.e.simulation!.stocks.map((s) => (s.objetId === l.pose.malle ? { ...s, contenu: { tissu: 9 } } : s)), faits: l.e.simulation!.faits!.map((f) => (f.id === l.pose.malle ? { ...f, qualite: 0.7 } : f)) });
+    expect(S.lireRanger(e, l.pose.malle)!.plein).toBe(true);
+    const r = ok(S.rangerMeuble(e, l.pose.malle)).etat;
+    const pas = S.avancer(r, 1 / 60);
+    expect([total(r), total(pas), total(e), pas.simulation!.stocks.some((s) => s.objetId === l.pose.malle)]).toEqual([total(e), total(e), total(l.e) + 9, false]);
+    const la = S.aPlacer(r).find((x) => x.id === l.pose.malle)!;
+    expect([la.type, la.qualite]).toEqual(['malle_basse_beau', 0.7]);
+    let pose = ok(S.ressortirMeuble(r, l.pose.malle, l.cle(31.5, 20))).etat;
+    for (let i = 0; i < 200 && !S.estFait(pose, l.pose.malle); i++) pose = S.avancer(pose, 0.25);
+    expect(S.estFait(pose, l.pose.malle)).toBe(true);
+    expect([pose.meubles.filter((m) => m.id === l.pose.malle).map((m) => m.type), pose.simulation!.faits!.find((f) => f.id === l.pose.malle)!.qualite, pose.simulation!.ranges!.length]).toEqual([['malle_basse_beau'], 0.7, 0]);
+  });
+  it('« Annuler » : il n’a jamais bougé', () => {
+    const l = maisonNeuve(1); const r = ok(S.rangerMeuble(l.e, l.pose.malle)).etat;
+    const a = S.avancer({ ...r, meubles: l.e.meubles }, 1 / 60);
+    expect([a.simulation!.ranges, S.estFait(a, l.pose.malle), a.simulation!.chantiers.some((c) => c.id === l.pose.malle)]).toEqual([[], true, false]);
+  });
+  it('au sous-sol aussi : rangé de là, et reposé au niveau que l’on voit', () => {
+    const { e, maison, gauche } = noir(); const cave = enBas(noir(), -1, {}).e;
+    const coffre = cave.meubles.find((m) => m.maisonId === maison && m.auNiveau === -1 && m.type === 'coffre')!;
+    const actif = ok(S.activerMobilier(cave)).etat;
+    const r = ok(S.rangerMeuble(actif, coffre.id)).etat;
+    expect(r.meubles.some((m) => m.id === coffre.id)).toBe(false);
+    const vue = M.vueDuNiveau(r, -1, maison); const pose = ok(S.ressortirMeuble(vue, coffre.id, gauche)).etat;
+    const rendu = ok(M.rendreNiveau(r, -1, pose, maison)).etat;
+    expect(rendu.meubles.filter((m) => m.id === coffre.id).map((m) => [m.type, m.auNiveau])).toEqual([['coffre', -1]]);
+    expect(e.maisons.length).toBe(rendu.maisons.length);
   });
 });

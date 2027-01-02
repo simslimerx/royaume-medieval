@@ -167,6 +167,8 @@
 [data-rang='2'] > .cases-m { grid-template-columns: repeat(2, minmax(84px, 1fr)); }
 [data-rang='4'] > .cases-m { grid-template-columns: repeat(4, 66px); }
 .case-m { display: grid; justify-items: center; align-content: center; gap: 3px; min-width: 0; height: 52px; padding: 2px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); }
+/* Grisé : le toucher dit pourquoi. */
+.case-m.gris-m > * { opacity: 0.45; }
 .case-m .icone { width: 21px; height: 21px; }
 .case-m b { max-width: 100%; font-size: 12px; line-height: 1.05; letter-spacing: -0.02em; text-align: center; white-space: nowrap; }
 .modif-k > .question-cran { max-width: 290px; padding: 8px 6px 4px; }

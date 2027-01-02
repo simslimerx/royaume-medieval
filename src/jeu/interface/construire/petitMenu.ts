@@ -58,13 +58,16 @@ export function creerPetitMenu(s: Session): PetitMenuVue {
     return z;
   }
   const caseDe = (a: Action): HTMLElement => {
-    const b = marquer(bouton(`case-m${a.danger ? ' oter-k' : ''}`, () => {
+    const b = marquer(bouton(`case-m${a.danger ? ' oter-k' : ''}${a.raison ? ' gris-m' : ''}`, () => {
       s.arreterGeste();
       // L'état a pu changer depuis que la case est là : on prend l'action du moment.
-      s.nommer.avec(() => petitMenu(s)?.actions.find((x) => x.id === a.id)?.faire());
+      const du = petitMenu(s)?.actions.find((x) => x.id === a.id);
+      if (du?.raison) s.avis(du.raison, 'limite');
+      else s.nommer.avec(() => du?.faire());
       s.version++;
     }, icone(a.icone), h('b', '', a.libelle)), a.commande ?? (a.id === 'ecrire' ? 'valider' : a.id), a.libelle);
     b.dataset.cle = a.id;
+    if (a.raison) { b.setAttribute('aria-disabled', 'true'); b.setAttribute('aria-label', `${a.libelle} : ${a.raison}`); }
     return b;
   };
   return {
@@ -77,7 +80,7 @@ export function creerPetitMenu(s: Session): PetitMenuVue {
         k.question = null;
         return;
       }
-      const cle = JSON.stringify([m.titre, m.sous, !!m.details, m.actions.map((a) => [a.id, a.libelle]), k.question?.titre, k.question?.texte]);
+      const cle = JSON.stringify([m.titre, m.sous, !!m.details, m.actions.map((a) => [a.id, a.libelle, ...(a.raison ? [a.raison] : [])]), k.question?.titre, k.question?.texte]);
       if (cle !== vu) {
         const garde = cleTenue(element);
         vu = cle;

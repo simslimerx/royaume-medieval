@@ -1,13 +1,14 @@
 import { ficheMobilier } from '../donnees/mobilier';
 import { ABRIS } from '../simulation/donnees/chantiers';
 import { ajouterChemins, texteChemin } from './chemins';
-import { type Catalogue, type EntreeCatalogue, listerCatalogue, rangerCatalogue } from './index';
+import { type Catalogue, type EntreeCatalogue, listerCatalogue, rangerCatalogue, sansLesMaisons } from './index';
+import { MAISONS_BRANCHEES } from '../jeu/interface/ajouts';
 import { EXPLICATIONS, ajouterNature, sorteNature } from './nature';
 import { ajouterStructures, texteStructure } from './structures';
 import { ajouterTerrains, texteTerrain } from './terrains';
 
 /** Tout ce que montre la page : ce qui se pose, plus ce que la carte, l'outil Mur et les chemins ont à part. */
-export const catalogueComplet = (): Catalogue => ajouterNature(ajouterTerrains(ajouterChemins(ajouterStructures(rangerCatalogue(listerCatalogue())))));
+export const catalogueComplet = (): Catalogue => ajouterNature(ajouterTerrains(ajouterChemins(ajouterStructures(rangerCatalogue(listerCatalogue(MAISONS_BRANCHEES ? undefined : sansLesMaisons()))))));
 
 const noticeDe = (e: EntreeCatalogue): string | undefined => {
   const f = e.source === 'mobilier' ? ficheMobilier(e.id) : undefined;

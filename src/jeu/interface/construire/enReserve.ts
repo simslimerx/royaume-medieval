@@ -30,7 +30,7 @@ export function enReserve(etat: EtatJeu): EnReserve[] {
   for (const r of aPlacer(etat)) {
     const nom = entreeMeuble(r.type)?.nom;
     if (nom === undefined) continue;
-    const cle = [r.type, r.modele, r.finition, r.teinte, r.l, r.h].join('/');
+    const cle = [r.type, r.modele, r.finition, r.teinte, r.l, r.h, ...(r.richesse ? [r.richesse] : [])].join('/');
     const la = l.get(cle);
     // Le dernier rentré d'abord : enlever son lit puis en reposer un remet le sien.
     if (la) [la.combien, la.id, la.range] = [la.combien + 1, r.id, r];

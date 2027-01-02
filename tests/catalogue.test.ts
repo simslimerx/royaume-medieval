@@ -10,7 +10,7 @@ import { ajouterNature, sorteNature } from '../src/catalogue/nature';
 import { changeAvecSaisons, climatDe } from '../src/catalogue/saisons';
 import { EXTERIEUR } from '../src/donnees/exterieur';
 import { MURS, SOLS, TOITS } from '../src/donnees/materiaux';
-import { MEUBLES } from '../src/donnees/meubles';
+import { MEUBLES, MEUBLES_MAISONS } from '../src/donnees/meubles';
 import { MOBILIER } from '../src/donnees/mobilier';
 import { ANIMAUX, LIEUX, ROCHERS } from '../src/donnees/nature';
 import { NIVEAUX } from '../src/donnees/niveaux';
@@ -44,7 +44,9 @@ describe('catalogue', () => {
     // Rien à montrer de plus : niveaux (l'échelle, qui a son onglet) et plans tout faits (ils assemblent des éléments déjà au catalogue).
     // L'échelle des matériaux se lit dans docs/COUTS.md ; le mithril et la runite doivent rester invisibles (legendes.test.ts).
     // La croissance règle la taille et l'eau d'arbres déjà au catalogue : elle n'ajoute aucun élément.
-    const sansFiche = ['niveaux.ts', 'plans.ts', 'richesse.ts', 'legendes.ts', 'cases.ts', 'croissance.ts'];
+    const sansFiche = ['niveaux.ts', 'plans.ts', 'richesse.ts', 'legendes.ts', 'cases.ts', 'croissance.ts',
+      // Les sept meubles neufs et les présentoirs : `meubles.ts` et `recettes.ts` les reprennent.
+      'richesses-meubles.ts'];
     expect(readdirSync('src/donnees').sort()).toEqual([...elements, ...economie, ...sansFiche].sort());
   });
 
@@ -234,7 +236,7 @@ describe('catalogue', () => {
 
   it('relie une fiche à sa famille et à son niveau', () => {
     const e = (cle: string) => entrees.find((x) => x.cle === cle)!;
-    const famille = (cle: string) => familleDe(catalogue, e(cle)).map((x) => x.nom);
+    const famille = (cle: string) => familleDe(catalogue, e(cle)).filter((x) => x.source !== 'meuble' || !MEUBLES_MAISONS.has(x.id)).map((x) => x.nom);
     expect(famille('meuble-paillasse').slice(0, 5)).toEqual(['Paillasse', 'Grande paillasse', 'Lit de planches', 'Lit en bois', 'Lit sculpté']);
     expect(famille('toit-tuiles')[0]).toBe('Chaume');
     expect(famille('toit-tuiles').at(-1)).toBe('Ardoise et or');

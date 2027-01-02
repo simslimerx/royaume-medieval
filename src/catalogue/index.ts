@@ -1,6 +1,6 @@
 import { EXTERIEUR, type DefExterieur } from '../donnees/exterieur';
 import { MURS, SOLS, TOITS, type MateriauMur, type MateriauSol, type MateriauToit } from '../donnees/materiaux';
-import { MEUBLES, type FicheMeuble } from '../donnees/meubles';
+import { MEUBLES, MEUBLES_MAISONS, type FicheMeuble } from '../donnees/meubles';
 import { MOBILIER, type DefMobilier, ficheMobilier, texteLibreDe } from '../donnees/mobilier';
 import { NIVEAUX } from '../donnees/niveaux';
 import { type Modele, OUVERTURES } from '../donnees/ouvertures';
@@ -108,6 +108,8 @@ const parNiveau = (a: EntreeCatalogue, b: EntreeCatalogue): number => (a.niveau 
 const compter = (sections: readonly SectionCatalogue[], f: (e: EntreeCatalogue) => number): number =>
   sections.reduce((s, x) => s + x.groupes.reduce((t, g) => t + g.entrees.reduce((u, e) => u + f(e), 0), 0), 0);
 
+/** Les fiches sans celles de la mise à jour des maisons : ce que montrent les pages du catalogue tant qu'elle est éteinte. Le jeu, lui, a ses `CACHES`. */
+export const sansLesMaisons = (): SourcesCatalogue => ({ ...SOURCES, meubles: Object.fromEntries(Object.entries(SOURCES.meubles).filter(([id]) => !MEUBLES_MAISONS.has(id))) });
 export function listerCatalogue(sources: SourcesCatalogue = SOURCES): Catalogue {
   const signalements: string[] = [];
 

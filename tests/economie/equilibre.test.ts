@@ -1,3 +1,4 @@
+import { IDS_DU_LOT } from '../../src/donnees/richesses-meubles';
 import { describe, expect, it } from 'vitest';
 import { MEUBLES } from '../../src/donnees/meubles';
 import { MURS, SOLS, TOITS } from '../../src/donnees/materiaux';
@@ -14,7 +15,9 @@ const maison = (id: string): number => devisMaison(PLANS.find((p) => p.id === id
 
 describe('équilibre des meubles', () => {
   it('dans une famille, le coût monte strictement avec le niveau', () => {
-    for (const a of meubles) for (const b of meubles) {
+    // Les sept meubles neufs suivent le choix du créateur : deux, quatre et huit fois le simple, à leurs propres niveaux.
+    const anciens = meubles.filter((m) => !IDS_DU_LOT.includes(m.id));
+    for (const a of anciens) for (const b of anciens) {
       if (a.famille === b.famille && a.famille !== 'decor' && a.niveau < b.niveau) expect(coutMeuble(b.id).total, `${b.id} doit coûter plus que ${a.id}`).toBeGreaterThan(coutMeuble(a.id).total);
     }
   });
