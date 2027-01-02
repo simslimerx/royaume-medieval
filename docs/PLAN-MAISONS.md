@@ -43,3 +43,14 @@ Les lots 0, 1, 2, 5, 6, 7, 8 et 11 touchent aux règles ou aux ressources : GitH
 Prix des richesses 2, 4 et 8 fois le simple ; effet 5, 10 et 15 % ; un lingot se reprend 1 000 pièces ; les présentoirs reçoivent ce qui existe déjà (outils, bijoux, nourriture, tissus), sans armes ni armures avant le chapitre des commerçants.
 
 Une incompatibilité entre une décision et le jeu se pose AU CRÉATEUR, en question, avec une recommandation : ne pas trancher seul.
+
+## Mettre en ligne par parties (demandé par le créateur)
+
+Ordre proposé : étages et réserves ; puis lumière et meubles neufs ; puis le reste, lot par lot. Conditions de la séance principale :
+
+1. Un interrupteur PAR LOT : jamais un morceau pas fini allumé ; éteint, identique à l'octet.
+2. Dès la première partie, `VERSION_DEMEURES` = 7, et un champ ajouté par un lot ULTÉRIEUR doit survivre à une page restée sur la première partie (garder tel quel ce qu'on ne connaît pas, ou un numéro qui monte à chaque partie). Le vérificateur de la réunion l'attaque.
+3. Chaque partie est une tête réunie avec celle en ligne ; GitHub entièrement vert ; un vérificateur indépendant de la réunion, et ceux des lots d'accord.
+4. Avant la première : les trois défauts ouverts du lot 6, et l'or lu sur la vue d'un seul étage (600 au lieu de 100). Avant d'allumer la lumière : sa vitesse de nuit.
+5. Le « oui » du créateur pour chaque mise en ligne se donne dans la conversation principale.
+6. La publication prend déjà 58 minutes sur 80 : découper la suite dans `pages.yml` si la réunion ajoute beaucoup d'essais.
