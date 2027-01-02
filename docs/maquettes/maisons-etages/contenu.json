@@ -126,9 +126,9 @@
     {
      "id": "sombre",
      "nom": "Le noir du sous-sol",
-     "dit": "Change ce que tu tiens dans ta main, et regarde jusqu’où tu vois.",
-     "avant": "« Oui, la lumière ne traverse pas les murs. »",
-     "fait": "Les murs arrêtent la lumière ; elle passe seulement par les portes ouvertes. Elle reste un peu orangée, et son bord danse. Sur les autres pages du chapitre, la pièce reste éclairée pour que tu voies bien les meubles."
+     "dit": "Prends la lanterne et change sa qualité, puis allume un foyer.",
+     "avant": "« Nous pouvons aussi mettre des foyers au sous-sol. Plus la lanterne est de meilleure qualité, plus elle dure et éclaire mieux. »",
+     "fait": "Quatre qualités de lanterne, et un foyer qui éclaire sa pièce. Les murs arrêtent toujours la lumière. Sur les autres pages du chapitre, la pièce reste éclairée pour que tu voies bien les meubles."
     },
     {
      "id": "chantier",
@@ -605,6 +605,43 @@
    "reponses": [
     "Ils prennent une lumière tout seuls s’il y en a une ; sinon, ils y travaillent plus lentement",
     "Ils voient toujours bien, seul toi as besoin de lumière"
+   ]
+  },
+  {
+   "chapitre": 5,
+   "cle": "cheminee-bas",
+   "texte": "Un foyer au sous-sol, a-t-il besoin d’une cheminée ?",
+   "reponses": [
+    "Oui, elle monte tout droit à travers la maison ; sans elle, la fumée reste en bas",
+    "Non, on le pose comme n’importe quel meuble"
+   ]
+  },
+  {
+   "chapitre": 5,
+   "cle": "foyer-frais",
+   "texte": "Un foyer allumé réchauffe-t-il les réserves au frais ?",
+   "reponses": [
+    "Oui, mais seulement dans la pièce du foyer",
+    "Oui, dans tout le sous-sol",
+    "Non, il éclaire sans rien changer"
+   ]
+  },
+  {
+   "chapitre": 5,
+   "cle": "lanterne-duree",
+   "texte": "Combien dure une lanterne ?",
+   "reponses": [
+    "Simple 1 nuit, bonne 2, belle 4, superbe 7",
+    "Deux fois plus longtemps : 2, 4, 8 et 14 nuits"
+   ]
+  },
+  {
+   "chapitre": 5,
+   "cle": "lanterne-vide",
+   "texte": "Quand la lanterne est vide ?",
+   "reponses": [
+    "On y remet des bougies, et elle repart",
+    "Elle est finie, il faut en fabriquer une autre"
    ]
   },
   {

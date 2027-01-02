@@ -12,7 +12,7 @@ import { rendreTuile } from './tuiles-construire';
 import { TOTAL, dessinerChantier, dessinerDehors, etapeDe } from './chantier-soussol';
 import { type Temps, colorier, conseil, couleur, degres, mot as motChaleur } from './chaleur-dessin';
 import { type Incident, INCIDENTS, dessinerIncident } from './incidents-dessin';
-import { PORTEE, type Source, assombrirSousSol } from './sombre-dessin';
+import { LANTERNES, type Source, assombrirSousSol, porteeDe } from './sombre-dessin';
 import { AGES, type Matiere, VIES, peindreAgee } from './vieillir-dessin';
 import { NEUFS } from './meubles-neufs';
 import { type Batie, GOUT, type Gout, type Image, batir } from './etages-dessin';
@@ -59,7 +59,7 @@ habit.textContent = `.annonces,.fluidite,.invite,.rangee-vie>:not(:first-child),
 .etages.maison .niveau{transition:background .2s,color .2s}@media (prefers-reduced-motion:reduce){#jeu .etages.maison{transition:none}}
 .gout .avance{display:block;position:static;box-sizing:border-box;width:100%;max-width:none;min-width:100%;height:8px;border-radius:5px;background:var(--trait);overflow:hidden}.gout .avance u{display:block;height:100%;width:0;background:#6d9a3c}.gout table{border-collapse:collapse;width:100%;font:500 15px/1.2 system-ui,sans-serif}.gout td{padding:6px 2px;border-top:1px solid var(--trait)}.gout td:first-child{font-weight:650}.gout td:not(:first-child){text-align:right}.gout .mal{color:#b3261c}.gout .tranches{display:grid;gap:5px}.gout .tranches button{display:grid;grid-template-columns:84px 76px 1fr;gap:9px;align-items:center;text-align:left;padding:3px 8px 3px 3px;min-height:48px;font-size:14px}.gout .tranches canvas{width:84px;height:42px;border-radius:7px;display:block}.gout .tranches em{font-style:normal;font-weight:500}.gout .tranches button[aria-pressed=true] .mal{color:inherit}.gout .bonne td{background:#6d9a3c38}.gout .couts tr:first-child td{border:0;font-size:13px;font-weight:600}.gout td:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.gout p{margin:0;font:600 16px/1.2 system-ui,sans-serif}.gout div{display:flex;gap:5px;align-items:center}.gout span{flex:0 0 66px;font:600 14px/1.1 system-ui,sans-serif}
 .gout button{flex:1 1 auto;min-width:0;min-height:44px;padding:2px;border:1px solid var(--trait);border-radius:10px;font:600 13px/1.1 system-ui,sans-serif;color:var(--encre)}.gout button[aria-pressed=true]{background:var(--actif);color:var(--actif-texte)}
-#jeu.regle .petite-carte,#jeu.regle .moi{display:none!important}#jeu.regle .etages{bottom:300px}#jeu.regle.echelles .etages{bottom:180px}#jeu.regle.dehors .etages{bottom:236px}#jeu.regle.incidents .etages{bottom:300px}.gout button:disabled{opacity:.4}#jeu.regle.boutons .etages{bottom:190px}#jeu.regle.chaleur .etages,#jeu.regle.places .etages{bottom:290px}#jeu.chaleur .niveau{position:relative}#jeu.chaleur .niveau i{position:absolute;right:0;top:3px;width:17px;height:21px}#jeu.chaleur .niveau i svg{display:block;width:100%;height:100%}#jeu.regle.dehors .gout button{min-height:44px}#jeu.regle.sans-etages .etages{display:none!important}`;
+#jeu.regle .petite-carte,#jeu.regle .moi{display:none!important}#jeu.regle .etages{bottom:300px}#jeu.regle.echelles .etages{bottom:180px}#jeu.regle.dehors .etages{bottom:236px}#jeu.regle.incidents .etages{bottom:300px}.gout button:disabled{opacity:.4}#jeu.regle.boutons .etages{bottom:190px}#jeu.regle.sombre .etages{bottom:332px}#jeu.regle.chaleur .etages,#jeu.regle.places .etages{bottom:290px}#jeu.chaleur .niveau{position:relative}#jeu.chaleur .niveau i{position:absolute;right:0;top:3px;width:17px;height:21px}#jeu.chaleur .niveau i svg{display:block;width:100%;height:100%}#jeu.regle.dehors .gout button{min-height:44px}#jeu.regle.sans-etages .etages{display:none!important}`;
 document.head.append(habit);
 /** La maison qui vieillit : sa matière, son âge (0 neuve, 4 ruine), et les années passées sans soin. */
 let matiere: Matiere = 'torchis';
@@ -175,7 +175,7 @@ function habiller(): void {
   const colonneLa = proche && (aDesEtages(maison) || n !== null);
   racine.classList.toggle('regle', nouveau && !!regle);
   racine.classList.toggle('dehors', regle === 'dehors');
-  racine.classList.toggle('chaleur', regle === 'chaleur');
+  racine.classList.toggle('chaleur', regle === 'chaleur'); racine.classList.toggle('sombre', regle === 'sombre');
   racine.classList.toggle('places', regle === 'places');
   racine.classList.toggle('incidents', regle === 'incidents');
   racine.classList.toggle('boutons', regle === 'boutons');
@@ -301,7 +301,9 @@ function habiller(): void {
     sombre: () => {
       const choix = (nom: string, l: readonly [string, boolean, () => void][]): HTMLElement => { const d = document.createElement('div'); const s = document.createElement('span'); s.textContent = nom; d.append(s, ...l.map(([m, a, f]) => bouton(m, `${nom} : ${m}`, a, () => { f(); habiller(); }, ''))); return d; };
       const prendre = (x: Source) => () => { source = x; };
-      return [dit(source === 'rien' ? 'Sans lumière : tu vois à peine tes pieds, et tu avances lentement.' : `${source === 'torche' ? 'La torche' : 'La lanterne'} éclaire à ${String(PORTEE[source]).replace('.', ',')} mètres autour de toi.`), choix('Dans ta main', [['Rien', source === 'rien', prendre('rien')], ['Torche', source === 'torche', prendre('torche')], ['Lanterne', source === 'lanterne', prendre('lanterne')]]), choix('Lanternes posées', [['Éteintes', !posees, () => { posees = false; }], ['Allumées', posees, () => { posees = true; }]])];
+      const foyer = (x: boolean) => () => { gout = { ...gout, foyer: x }; rebatir(); };
+      const l = LANTERNES[qualite]!;
+      return [dit(source === 'rien' ? 'Sans lumière : tu vois à peine tes pieds, et tu avances lentement.' : `${source === 'torche' ? 'Torche' : `Lanterne ${l.nom.toLowerCase()}`} : elle éclaire à ${String(porteeDe(source, qualite)).replace('.', ',')} mètres et dure ${source === 'torche' ? 'une demi-nuit' : l.nuits === 1 ? 'une nuit' : `${l.nuits} nuits`}.`), choix('Dans ta main', [['Rien', source === 'rien', prendre('rien')], ['Torche', source === 'torche', prendre('torche')], ['Lanterne', source === 'lanterne', prendre('lanterne')]]), ...(source === 'lanterne' ? [choix('Qualité', LANTERNES.map((x, i): [string, boolean, () => void] => [x.nom, qualite === i, () => { qualite = i; }]))] : []), choix('Un foyer', [['Aucun', !gout.foyer, foyer(false)], ['Allumé', gout.foyer, foyer(true)]]), choix('Lanternes posées', [['Éteintes', !posees, () => { posees = false; }], ['Allumées', posees, () => { posees = true; }]])];
     },
     dehors: () => [dit(`Niveau ${gout.niveau} : ${NOMS_ESCALIERS[gout.niveau]}`), rang('Forme', 'dehors', [['droit', 'Droit'], ['tournant', 'En coin']]), rang('Richesse', 'niveau', [3, 4, 5, 6, 7, 8, 9].map((x): [number, string] => [x, String(x)]))],
     chantier: () => { const d = document.createElement('div'); d.append(bouton(parti === null ? 'Lancer le chantier' : 'Recommencer', 'Lancer le chantier', parti !== null, () => { parti = performance.now(); habiller(); }, '')); const p = dit(etapeDe(depuis()).mot); p.className = 'etape'; const b = document.createElement('i'); b.className = 'avance'; b.append(document.createElement('u')); return [p, b, d]; },
@@ -358,6 +360,7 @@ const depuis = (): number | null => (parti === null ? null : Math.min(TOTAL, (pe
 /** La lumière que l'on porte au sous-sol, et les lanternes posées. */
 let source: Source = 'torche';
 let posees = false;
+let qualite = 0;
 
 let cle = '';
 function peindre(): void {
@@ -417,7 +420,7 @@ function peindre(): void {
   }
   if (noir) {
     const o = camera.versEcran(app.session.partie.etat.maisons.find((q) => q.id === maisons.find((m) => m.type === 'maison_artisan')!.id)!);
-    c.save(); c.translate(o.x, o.y); c.scale(w.echelle, w.echelle); assombrirSousSol(c, { x: 0, y: 0 }, source, posees, performance.now() / 1000); c.restore();
+    c.save(); c.translate(o.x, o.y); c.scale(w.echelle, w.echelle); assombrirSousSol(c, { x: 0, y: 0 }, source, qualite, posees, gout.foyer, performance.now() / 1000); c.restore();
   }
   if (bouge) {
     const a = maisons.find((m) => m.type === 'maison_artisan')!;

@@ -196,6 +196,8 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - « est ce que tu peux rajouter des effet de flamme dans la luminosité ? Genre un peu orangé et le cerclé de lumiere un peu comme si la flamme bougeait ? » : lumière orangée, bord qui danse ; la torche bouge beaucoup, la lanterne peu.
 - « oui la lumiere ne traversent pas les murs » : les murs arrêtent la lumière, elle passe seulement par les portes ouvertes.
 - « meme chose pour tout type de lumiere dans le jeux quil faudrait aussi voir si cela le fait » : la même règle pour toutes les lumières du jeu (torches, lanternes, bougies, âtres, fenêtres).
+- « Nous pouvons aussi mettre des foyer au sous sol et plus nous construisons des lanternes de meilleur qualité, plus elle dure et eclair mieux » : foyers permis au sous-sol ; la qualité d'une lanterne allonge sa durée et sa portée. À trancher : cheminée, fraîcheur des réserves, durées, lanterne vide.
+- Essai dans le jeu en ligne (v6.044), la nuit : les lumières posées dans une pièce s'arrêtent à ses murs, celles de la montagne aux parois. Les lumières du dehors (lampadaire, lueur autour du personnage) n'ont aucune découpe : elles passent à travers les murs. À corriger avec la construction. La torche et la lanterne portées ont un dessin, mais le jeu ne s'en sert pas encore.
 - Pages encore à revoir : Le noir du sous-sol ; Le chantier (la pierre qui sort) ; Deux sous-sols ; Le toit troué et les autres incidents (souris refaites) ; Creuser plus loin ; La cave à vin ; Chaque réserve à sa place ; La température ; Chaque matériau à sa façon ; Les années passent ; Ce qu’on fait d’une ruine ; Huit meubles neufs ; La fiche d’une maison.
 
 ## Pas décidé

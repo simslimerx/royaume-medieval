@@ -6,8 +6,9 @@ import { creerPersonnage } from './rendu/personnages';
 /** MAQUETTE SEULEMENT. Le noir du sous-sol : on n'y voit que ce qu'éclaire la lumière que l'on porte, et les lanternes posées si on les allume. */
 type Ctx = CanvasRenderingContext2D;
 export type Source = 'rien' | 'torche' | 'lanterne';
-/** Jusqu'où l'on voit, en mètres. */
-export const PORTEE: Record<Source, number> = { rien: 0.9, torche: 2.4, lanterne: 3.4 };
+/** Les lanternes, de la plus simple à la plus belle : jusqu'où elles éclairent, en mètres, et combien de nuits elles brûlent. */
+export const LANTERNES = [{ nom: 'Simple', portee: 2.8, nuits: 1 }, { nom: 'Bonne', portee: 3.4, nuits: 2 }, { nom: 'Belle', portee: 4.1, nuits: 4 }, { nom: 'Superbe', portee: 5, nuits: 7 }] as const;
+export const porteeDe = (source: Source, qualite: number): number => (source === 'rien' ? 0.9 : source === 'torche' ? 2.4 : LANTERNES[qualite]!.portee);
 const POSEES: readonly Vec[] = [{ x: 2.4, y: 2.3 }, { x: 7.4, y: 2.6 }, { x: 2.4, y: 6.4 }, { x: 6.5, y: 6.9 }, { x: 6.5, y: 11.6 }];
 /** Sa tournée : de l'échelle à la grande salle, puis à côté, puis au fond, et retour. */
 const TOURNEE: readonly Vec[] = [{ x: 2.9, y: 2.9 }, { x: 4.75, y: 2.6 }, { x: 5.9, y: 3.15 }, { x: 7.5, y: 3.6 }, { x: 7.75, y: 4.9 }, { x: 7.4, y: 7.6 }];
@@ -57,11 +58,11 @@ function eclaire(f: Vec, portee: number): Path2D {
 
 let nuit: HTMLCanvasElement | null = null;
 /** `c` est en mètres, dans le repère de la maison . */
-export function assombrirSousSol(c: Ctx, o: Vec, source: Source, allumees: boolean, temps: number): void {
+export function assombrirSousSol(c: Ctx, o: Vec, source: Source, qualite: number, allumees: boolean, foyer: boolean, temps: number): void {
   const p = marcheur(temps);
   c.save(); c.translate(o.x, o.y);
   creerPersonnage({ graine: 23, role: 'paysan' }, { x: p.x, y: p.y, angle: p.angle, pose: 'marcher', phase: (temps / 1.2) % 1, ...(source !== 'rien' && { objetPorte: source }) }, 'meuble').dessiner(c, env);
-  const feux: Feu[] = [{ x: p.x, y: p.y, r: PORTEE[source], clair: source === 'rien' ? 0.45 : 1, vif: source === 'torche' ? 1 : source === 'lanterne' ? 0.35 : 0, graine: 0 }, ...(allumees ? POSEES.map((q, i) => ({ ...q, r: 2.3, clair: 0.9, vif: 0.35, graine: i * 2.7 + 1 })) : [])];
+  const feux: Feu[] = [{ x: p.x, y: p.y, r: porteeDe(source, qualite), clair: source === 'rien' ? 0.45 : 1, vif: source === 'torche' ? 1 : source === 'lanterne' ? 0.35 : 0, graine: 0 }, ...(allumees ? POSEES.map((q, i) => ({ ...q, r: 2.3, clair: 0.9, vif: 0.35, graine: i * 2.7 + 1 })) : []), ...(foyer ? [{ x: 2.1, y: 7.05, r: 4.2, clair: 1, vif: 1, graine: 6 }] : [])];
   const vus = new Map(feux.map((f) => [f, eclaire(f, f.r * 1.35)]));
   nuit ??= document.createElement('canvas'); nuit.width = c.canvas.width; nuit.height = c.canvas.height;
   const k = nuit.getContext('2d')!; k.fillStyle = '#07040bf2'; k.fillRect(0, 0, nuit.width, nuit.height); k.setTransform(c.getTransform());
