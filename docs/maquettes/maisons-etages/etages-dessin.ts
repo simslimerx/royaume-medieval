@@ -326,6 +326,8 @@ export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
         }
       }
       monter(c, n);
+      // Tout au fond, rien autour des murs : noir.
+      if (n < -1) { c.save(); c.globalCompositeOperation = 'destination-in'; c.fillStyle = '#000'; c.beginPath(); chemin(c, decaler(tour2, 0.24)); c.fill(); c.restore(); }
       if (n === 0 && avecBalcon) { sousBalcon(c, o); escalierDehors(c, o, g); }
     }));
   }
