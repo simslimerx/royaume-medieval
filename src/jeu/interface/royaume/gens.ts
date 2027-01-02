@@ -1,6 +1,6 @@
 import { de } from '../../../economie/elision';
 import { nomDePage } from './rubriques';
-import { lireDepotConfie, lireDepotsAConfier, CATEGORIES_TRAVAUX, SE_PEINT, donnerListeLaissee, type ZoneDeTravail, NOM_QUALITE, OUTILS_VRAIS, donnerOutil, reglerQualite, nombreDeCases, sesOutils as lireSesOutils, travauxAConfier, travauxIci, travauxSansMetier, BABILLARD, BOUQUETS, type Consigne, type GenreTravail, type IdOutil, type IdQualite, ID_JOUEUR, TRAVAUX, type VuePlaces, TRAVAUX_A_CONFIER, allerA, donnerConsignes, engager, lirePlaces, nommerIntendant, ordonner, payer, preparerAvis, rappelerBras, reglerAutonomie, reglerCollecte, reglerFabrication, reglerSalaire, renvoyer, retirerAvis } from '../lectures';
+import { type VueLumiere, placeLumiere, lireDepotConfie, lireDepotsAConfier, CATEGORIES_TRAVAUX, SE_PEINT, donnerListeLaissee, type ZoneDeTravail, NOM_QUALITE, OUTILS_VRAIS, donnerOutil, reglerQualite, nombreDeCases, sesOutils as lireSesOutils, travauxAConfier, travauxIci, travauxSansMetier, BABILLARD, BOUQUETS, type Consigne, type GenreTravail, type IdOutil, type IdQualite, ID_JOUEUR, TRAVAUX, type VuePlaces, TRAVAUX_A_CONFIER, allerA, donnerConsignes, engager, lirePlaces, nommerIntendant, ordonner, payer, preparerAvis, rappelerBras, reglerAutonomie, reglerCollecte, reglerFabrication, reglerSalaire, renvoyer, retirerAvis } from '../lectures';
 import { METIERS } from '../../../donnees/metiers';
 import type { EtatJeu } from '../../contrat';
 import { bouton, h, presser } from '../dom';
@@ -56,8 +56,10 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
   let ecran: Ecran = { genre: 'liste' };
   /** Ce que porte celui dont la fiche est ouverte ; null : ni habit ni bijou dans la partie. */
   let porte: VuePlaces | null = null;
+  /** Sa place « Lumière », avec les autres. */
+  let lumiere: VueLumiere | null = null;
   let lu: EtatJeu | null = null;
-  const lirePorte = (): void => { const id = std.plis.choisi(FICHE); porte = lu && id !== null && aDeQuoiSHabiller(lu) ? lirePlaces(lu, id) : null; };
+  const lirePorte = (): void => { const id = std.plis.choisi(FICHE); lumiere = lu && id !== null ? placeLumiere(lu, id) : null; porte = lu && id !== null && (aDeQuoiSHabiller(lu) || lumiere) ? lirePlaces(lu, id) ?? (lumiere && { id, places: [], froid: 0, estime: 0 }) : null; };
   const habiller = creerHabiller(o);
   /** L'écran demandé à l'ouverture, avant d'avoir lu qui est là. */
   let voulu: SujetGens | undefined;
@@ -186,7 +188,7 @@ export function creerGens(o: Outils, page: { /** Ses six jauges ; null : personn
   const refermer = (cle: string): void => { if (std.plis.choisi(GESTE) === cle) std.plis.choisir(GESTE, cle); };
   function sousGestes(x: Ouvrier): HTMLElement | null {
     const cle = std.plis.choisi(GESTE);
-    if (cle === `equipement/${x.id}`) return h('div', 'sous-gestes outils-std', ...(sesOutils(x) ?? []), ...(porte?.id === x.id ? [h('h3', '', 'Ses habits et bijoux'), habiller(porte, { groupe: `places/${x.id}`, toi: false, gages: lu ? bijouxEnGage(lu) : [] })] : []));
+    if (cle === `equipement/${x.id}`) return h('div', 'sous-gestes outils-std', ...(sesOutils(x) ?? []), ...(porte?.id === x.id ? [h('h3', '', lumiere ? 'Ses habits, ses bijoux, sa lumière' : 'Ses habits et bijoux'), habiller(porte, { groupe: `places/${x.id}`, toi: false, gages: lu ? bijouxEnGage(lu) : [], lumiere })] : []));
     if (cle === `salaire/${x.id}`) {
       const n = reglages.get(x.id) ?? x.salaire;
       return h('div', 'sous-gestes', h('div', 'paie-std', o.compteur({ cle: `regler/${x.id}`, nom: `Salaire ${de(x.nom)}`, valeur: n, min: 0, max: SALAIRE_MAX, regler: (v) => { reglages.set(x.id, v); o.peindre(); } }),

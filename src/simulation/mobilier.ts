@@ -127,7 +127,7 @@ export function oterMeuble(m: Monde, id: string): boolean {
   return pose || !!range;
 }
 /** Mis en garantie d'un prêt : il ne se vend pas. */
-const enGage = (m: Monde, id: string): boolean => !!m.sim.prets && [...m.sim.prets.liste, ...m.sim.prets.demandes].some((p) => p.gages.some((g) => g.genre === 'meuble' && g.id === id));
+export const enGage = (m: Pick<Monde, 'sim'>, id: string): boolean => !!m.sim.prets && [...m.sim.prets.liste, ...m.sim.prets.demandes].some((p) => p.gages.some((g) => g.genre === 'meuble' && g.id === id));
 const contenuDe = (m: Monde, id: string): boolean => m.sim.stocks.some((s) => s.objetId === id && Object.keys(s.contenu).length > 0);
 const VIDE = 'Ce qu’il contenait est posé à terre.';
 
@@ -148,7 +148,7 @@ export const rangerMeuble = (etat: EtatJeu, meubleId: string): ResultatTache =>
 export function ressortirMeuble(etat: EtatJeu, id: string, point: Vec, angle = 0): ReturnType<typeof poserMeuble> {
   if (etat.meubles.some((x) => x.id === id)) return { ok: false, raison: etat.simulation?.ranges?.some((x) => x.id === id) ? 'On le porte déjà à sa place.' : 'Il est déjà à sa place.' };
   const r = aPlacer(etat).find((x) => x.id === id);
-  if (!r) return { ok: false, raison: 'Ce meuble n’est plus là.' };
+  if (!r) return { ok: false, raison: etat.simulation?.personnes.some((p) => p.lumiere === id) ? 'Quelqu’un s’éclaire avec : ôte-la d’abord de sa place « Lumière ».' : 'Ce meuble n’est plus là.' };
   const { type, graine, modele, teinte, l, h, richesse } = r;
   const p = poserMeuble(etat, { type, point, angle, graine, modele, range: true, ...(teinte !== undefined && { teinte }), ...(l !== undefined && { l }), ...(h !== undefined && { h }), ...(richesse !== undefined && { richesse }) });
   if (!p.ok) return p;
@@ -156,13 +156,13 @@ export function ressortirMeuble(etat: EtatJeu, id: string, point: Vec, angle = 0
 }
 /** Le meuble que décrit ce registre, de retour en réserve. */
 const revenir = (f: Fait, maisonId: string, depuis: number): MeubleRange => ({ id: f.id, type: f.type, ...f.sorti!, finition: f.finition ?? finitionNeuve(f.type), qualite: f.qualite, ...(f.offert && { offert: true as const }), maisonId, depuis, avant: { x: f.x, y: f.y, angle: 0 }, revenu: true });
-/** Ce que l'on peut placer maintenant : ni celui que l'on porte déjà à sa place, ni celui qui y est ; mais aussi celui que l'on vient d'enlever ou d'annuler, temps arrêté, et que personne n'a encore rentré. */
+/** Ce que l'on peut placer maintenant : ni celui que l'on porte déjà à sa place, ni celui qui y est, ni la lumière que quelqu'un a sur lui ; mais aussi celui que l'on vient d'enlever ou d'annuler, temps arrêté, et que personne n'a encore rentré. */
 export function aPlacer(etat: EtatJeu): readonly MeubleRange[] {
   const ranges = etat.simulation?.ranges;
   if (!ranges) return [];
   const partis = (etat.simulation!.faits ?? []).filter((f) => f.sorti);
   if (!ranges.length && !partis.length) return [];
-  const poses = new Set(etat.meubles.map((x) => x.id));
+  const poses = new Set([...etat.meubles.map((x) => x.id), ...etat.simulation!.personnes.flatMap((p) => p.lumiere ?? [])]);
   return [...ranges, ...partis.map((f) => revenir(f, '', etat.simulation!.pas))].filter((r) => !poses.has(r.id));
 }
 /**

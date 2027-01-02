@@ -20,12 +20,13 @@ export interface EnReserve {
 }
 export const RIEN_A_PAYER = 'Rien à payer';
 
-let lus: { ranges: unknown; faits: unknown; meubles: unknown; l: EnReserve[] } | null = null;
+let lus: { ranges: unknown; faits: unknown; meubles: unknown; portees: string; l: EnReserve[] } | null = null;
 /** Un par sorte de meuble, de dessin et de finition. Un meuble que l'on porte déjà à sa place n'y est plus. */
 export function enReserve(etat: EtatJeu): EnReserve[] {
   const { ranges, faits } = etat.simulation ?? {};
   if (!ranges) return [];
-  if (lus && lus.ranges === ranges && lus.faits === faits && lus.meubles === etat.meubles) return lus.l;
+  const portees = etat.simulation!.personnes.map((p) => p.lumiere ?? '').join('/');
+  if (lus && lus.portees === portees && lus.ranges === ranges && lus.faits === faits && lus.meubles === etat.meubles) return lus.l;
   const l = new Map<string, EnReserve>();
   for (const r of aPlacer(etat)) {
     const nom = entreeMeuble(r.type)?.nom;
@@ -36,7 +37,7 @@ export function enReserve(etat: EtatJeu): EnReserve[] {
     if (la) [la.combien, la.id, la.range] = [la.combien + 1, r.id, r];
     else l.set(cle, { id: r.id, type: r.type, nom, modele: r.modele, combien: 1, range: r });
   }
-  lus = { ranges, faits, meubles: etat.meubles, l: [...l.values()] };
+  lus = { ranges, faits, meubles: etat.meubles, portees, l: [...l.values()] };
   return lus.l;
 }
 /** Ceux de ces sortes-là. */

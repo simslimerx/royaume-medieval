@@ -1,4 +1,5 @@
 import { alertesDesTerres } from './terres';
+import { alertesLumiere } from './lanternes';
 import { alertesDesAbsents } from './listes-laissees';
 import { alertesDesListes, miettes } from './ses-travaux';
 import { sansBesoins } from './triche-etat';
@@ -380,6 +381,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   if (m.sim.elevage) res.push(...alertesElevage(m));
   if (m.sim.meteo) res.push(...alertesMeteo(m));
   if (m.sim.vin) res.push(...alertesVin(m));
+  if (m.sim.demeures) res.push(...alertesLumiere(m));
   return (nulBesoin(m) ? res.filter((a) => !DES_BESOINS.test(a.id)) : res).sort((a, b) => rang[a.niveau] - rang[b.niveau]);
 });
 /** Un feu que l'on ne peut pas garnir : ce qu'il en reste, et la vraie cause. Plus une bûche ailleurs ; du bois, mais nul ne peut le prendre ; ou nul chemin jusqu'au feu. */

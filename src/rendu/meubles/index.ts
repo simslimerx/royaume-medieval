@@ -248,7 +248,7 @@ export interface OptionsMeuble {
    * Meubles de cuisson seulement : le feu ne brûle pas, ni de jour ni de nuit, et n'éclaire pas. `garni` : bûches prêtes ;
    * `vide` : cendres froides. Absent : il brûle, sauf si `env.eteint`.
    */
-  feu?: EtatFeu | /** Une lanterne, une torche que quelqu'un tient : sa place reste, éteinte. */ 'tenu';
+  feu?: EtatFeu;
   /** Rouet, égouttoir, moule à chandelles : `etape` (0 à 3) et `part` (0 à 1). Râtelier à barres et écrin : quantité de chaque sorte. Absent : `plein` les remplit toutes également. */
   stock?: Readonly<Record<string, number>>;
   /** Rangement à cases que l'on améliore : le palier qui monte, et où il en est, 0..1. */
@@ -281,7 +281,7 @@ function preparer(fiche: FicheMeuble, o: OptionsMeuble): Plan {
     modele: (((Math.trunc(o.modele ?? 0) || 0) % n) + n) % n,
     teinte: o.teinte,
     decroche: o.decroche,
-    feu: fiche.categorie === 'cuisson' && o.feu !== 'tenu' ? o.feu : undefined,
+    feu: fiche.categorie === 'cuisson' ? o.feu : undefined,
     ...((fiche.categorie === 'reserve' || fiche.id === 'ratelier_barres' || fiche.id === 'ratelier_foin' || fiche.id === 'ecrin_gemmes') && o.plein !== undefined && { plein: huitieme(o.plein) }),
     ...(o.stock && { stock: o.stock }),
     ...(o.travaux && { travaux: o.travaux }),
@@ -305,7 +305,7 @@ export function creerMeuble(type: string, x: number, y: number, angle: number, o
   const p = preparer(fiche, options);
   const objets = garnir(DESSINS[type as IdMeuble](p), p);
   if (p.feu) for (const o of objets) delete o.lumieres;
-  // Une lanterne vide, ou une lumière que quelqu'un tient : ni flamme, ni lumière. Torches et bougies, elles, ne sont jamais vides.
-  if (fiche.categorie === 'lumiere' && (options.feu === 'tenu' || (type === 'lanterne' && options.feu))) return objets.map((o) => placer({ ...o, lumieres: undefined, dessiner: (ctx, env) => o.dessiner(ctx, { ...env, eteint: true }) }, x, y, angle));
+  // Une lanterne vide : ni flamme, ni lumière. Torches et bougies, elles, ne sont jamais vides.
+  if (type === 'lanterne' && options.feu) return objets.map((o) => placer({ ...o, lumieres: undefined, dessiner: (ctx, env) => o.dessiner(ctx, { ...env, eteint: true }) }, x, y, angle));
   return objets.map((o) => placer(o, x, y, angle));
 }

@@ -1,7 +1,7 @@
 import type { EtatJeu } from '../../contrat';
 import { icone } from '../icones';
 import { sansForgeron } from '../outillage';
-import { ID_JOUEUR, type IdOutil, type IdPorte, type IdQualite, NOM_QUALITE, OUTILS_VRAIS, QUALITES_OUTILS, type VueOutil, type VueOutils, type VuePeche, type VuePlaces, annulerCommandeOutil, commanderOutil, lirePlaces, lireRichesse, outils, peche, reparerOutil, taillerOutilDeBois } from '../lectures';
+import { ID_JOUEUR, type IdOutil, type IdPorte, type IdQualite, NOM_QUALITE, OUTILS_VRAIS, QUALITES_OUTILS, type VueOutil, type VueOutils, type VuePeche, type VueLumiere, type VuePlaces, placeLumiere, annulerCommandeOutil, commanderOutil, lirePlaces, lireRichesse, outils, peche, reparerOutil, taillerOutilDeBois } from '../lectures';
 import { h } from '../dom';
 import { insecables } from '../mode';
 import { type DitAttente, bijouxEnGage, estimePortee, lireTenue } from './donnees-habits';
@@ -44,6 +44,8 @@ export function creerEquipement(o: Outils, image: (ou: string, outil: IdOutil, q
 
   /** Ce que porte le personnage ; null : ni habit ni bijou dans la partie, et personne ne le refuse. */
   let porte: VuePlaces | null = null;
+  /** Sa place « Lumière » ; null : pas encore de sous-sols dans ce pays. */
+  let lumiere: VueLumiere | null = null;
   let attente: DitAttente | null = null;
   let rang = 1;
   let gages: readonly IdPorte[] = [];
@@ -112,12 +114,12 @@ export function creerEquipement(o: Outils, image: (ou: string, outil: IdOutil, q
   }
   /** Tout en petites cases, dans trois cadres ouverts d'avance. */
   function avecHabits(v: VuePlaces, urgent: HTMLElement[], bien: CaseStandard[]): HTMLElement {
-    const n = v.places.filter((p) => p.porte).length;
+    const n = v.places.filter((p) => p.porte).length + (lumiere?.porte ? 1 : 0);
     const cadre = (cle: string, titre: string, droite: string, dedans: () => readonly (HTMLElement | null)[]): HTMLElement => std.rangees([{ cle, titre, droite, dAvance: true, dedans: () => dedans().filter((x) => x !== null) }]);
     return std.page('outils-r equipement-r', std.aFaire(urgent), std.colonnes([
       vue || eau ? cadre('outils', 'Outils', !bien.length ? '' : urgent.length ? 'En bon état' : 'Tous en bon état', () => [bien.length ? std.cases('outils', bien) : null, vue && commandes(vue), eau && ligneAPeche(eau)]) : null,
     ], [
-      cadre(HABITS, 'Habits et bijoux', n ? `${n} sur ${v.places.length}` : 'Rien de mis', () => [habiller(v, { groupe: PLACES, toi: true, mal: !!attente?.refuse, gages })]),
+      cadre(HABITS, lumiere ? 'Habits, bijoux, lumière' : 'Habits et bijoux', n ? `${n} sur ${v.places.length + (lumiere ? 1 : 0)}` : 'Rien de mis', () => [habiller(v, { groupe: PLACES, toi: true, mal: !!attente?.refuse, gages, lumiere })]),
       v.recu && v.accueil ? cadre('accueil', 'Comment on te reçoit', attente?.refuse ? 'Habit trop simple' : '', () => accueil(v)) : null,
     ]));
   }
@@ -128,11 +130,12 @@ export function creerEquipement(o: Outils, image: (ou: string, outil: IdOutil, q
     forge = !sansForgeron(etat);
     repares = new Set([s?.outils?.entretien?.id, ...(s?.personnes ?? []).flatMap((p) => [p.activite.cle, ...(p.id === ID_JOUEUR ? p.ordres.map((x) => x.cle) : [])]).map((c) => (c?.startsWith('n:') ? c.slice(2) : undefined))].filter((x) => x !== undefined));
     const tenue = lireTenue(etat);
-    porte = tenue.montrer ? lirePlaces(etat, ID_JOUEUR) : null;
+    lumiere = placeLumiere(etat, ID_JOUEUR);
+    porte = tenue.montrer || lumiere ? lirePlaces(etat, ID_JOUEUR) ?? (lumiere && { id: ID_JOUEUR, places: [], froid: 0, estime: 0 }) : null;
     attente = tenue.attente;
     gages = bijouxEnGage(etat);
     rang = lireRichesse(etat)?.rang ?? 1;
-    return [vue, eau, [...repares], forge, porte, attente, rang, gages];
+    return [vue, eau, [...repares], forge, porte, lumiere, attente, rang, gages];
   }
   return {
     lire,

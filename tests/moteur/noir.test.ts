@@ -24,7 +24,7 @@ describe('le noir', () => {
 });
 
 describe('ce que l’on porte', () => {
-  const etat = { meubles: [{ id: 'a', type: 'torche' }, { id: 'b', type: 'lanterne', richesse: 3 }], simulation: { personnes: [{ id: 'un', lumiere: 'a' }, { id: 'deux', lumiere: 'b' }, { id: 'trois', lumiere: 'parti' }, { id: 'quatre' }] } } as unknown as EtatJeu;
+  const etat = { meubles: [], simulation: { demeures: { depuis: 0, soins: [], ruines: [] }, ranges: [{ id: 'a', type: 'torche' }, { id: 'b', type: 'lanterne', richesse: 3 }], personnes: [{ id: 'un', lumiere: 'a', auNiveau: -1 }, { id: 'deux', lumiere: 'b', auNiveau: -1 }, { id: 'trois', lumiere: 'parti', auNiveau: -1 }, { id: 'quatre', auNiveau: -1 }, { id: 'cinq', lumiere: 'b' }] } } as unknown as EtatJeu;
   const qui = (id: string, joueur = false): LumierePosee | null => lueurSousTerre(etat, { id, x: 2, y: 3 }, joueur);
   it('la torche danse plus que la lanterne, qui porte plus loin', () => {
     const [t, l] = [qui('un')!, qui('deux')!];
@@ -34,6 +34,8 @@ describe('ce que l’on porte', () => {
   it('sans rien, le joueur devine ses pieds, les autres rien', () => {
     expect(qui('quatre')).toBeNull();
     expect(qui('trois')).toBeNull();
+    // Remonté, elle est éteinte.
+    expect(qui('cinq')).toBeNull();
     const p = qui('quatre', true)!;
     expect(p.l.rayon).toBeLessThan(2.4);
     expect(p.vif).toBeUndefined();
