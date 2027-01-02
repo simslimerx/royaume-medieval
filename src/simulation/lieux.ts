@@ -16,7 +16,7 @@ import { ID_JOUEUR } from './donnees/depart';
 import { BUISSON_A_BAIES, GLANAGE, type IdGlanage, RECHERCHE, SOLS_TOUCHES, SOURCES, VERGER, aUnAge } from './donnees/travaux';
 import type { ZoneDeTravail } from './contrat';
 import { MINUTES_JOUR } from './monde';
-import { dansLaZone } from './zone-peinte';
+import { casesPeintes, dansLaZone, nombreDeCases } from './zone-peinte';
 
 /** Où trouver ce qui se ramasse : tout ce que le jeu conseille doit pouvoir se toucher. */
 
@@ -125,7 +125,11 @@ function solDe(etat: EtatJeu, z: ZoneDeTravail, la: DansLaZone, r: IdGlanage): r
     const points: Vec[] = z.cases
       ? z.cases.flatMap((c) => { const res: Vec[] = []; if (c[0]! % pas === 0) for (let i = 1; i < c.length; i += 2) for (let x = Math.ceil(c[i]! / pas) * pas; x < c[i + 1]!; x += pas) res.push({ x: x + 0.5, y: c[0]! + 0.5 }); return res; })
       : Array.from({ length: Math.ceil((2 * z.rayon) / pas) ** 2 }, (_, i) => { const n = Math.ceil((2 * z.rayon) / pas); return { x: Math.floor(z.x - z.rayon + (i % n) * pas) + 0.5, y: Math.floor(z.y - z.rayon + Math.floor(i / n) * pas) + 0.5 }; });
-    la.sol.set(r, (l = points.filter((p) => dansLaZone(z, p) && estDecouvert(etat, p.x, p.y) && duSol(etat, p).includes(r))));
+    const bons = (x: readonly Vec[]): Vec[] => x.filter((p) => dansLaZone(z, p) && estDecouvert(etat, p.x, p.y) && duSol(etat, p).includes(r));
+    l = bons(points);
+    // Une toute petite zone tombe entre les points : on regarde alors chacune de ses cases.
+    if (!l.length && z.cases && nombreDeCases(z) <= 100) l = bons(casesPeintes(z).map((c) => ({ x: c.x + 0.5, y: c.y + 0.5 })));
+    la.sol.set(r, l);
   }
   return l;
 }

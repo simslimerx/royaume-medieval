@@ -11,6 +11,7 @@ import { ajouterTache, preparer } from './designation';
 import { quantitesManquantes } from './entrepots';
 import { enSaisonDeRamasser, trouverDansLaZone, trouverOu } from './lieux';
 import { type Monde, froideur, quantite, raccourcir, retirer, vue } from './monde';
+import { promesses } from './ramassage';
 import { horsDesFeux } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { type Travail, estInaccessible, lePlusUtile, raisonBlocage, travailDe } from './travaux';
@@ -33,8 +34,8 @@ export const reglerCollecte = (etat: EtatJeu, personneId: string, actif: boolean
     return undefined;
   });
 /** Combien il en manque : ce que ses rangements doivent garder, et les dernières bûches. */
-function manque(m: Monde, r: IdGlanage): number {
-  const garder = quantitesManquantes(m).reduce((n, t) => n + (t.r === r ? t.garder - t.la : 0), 0);
+function manque(m: Monde, r: IdGlanage, enChemin = 0): number {
+  const garder = quantitesManquantes(m).reduce((n, t) => n + (t.r === r ? t.garder - t.la : 0), 0) - enChemin;
   // Quand il fait froid, de quoi garnir le feu aussi : la même quantité que celle que le jeu met de côté pour lui (`dispoDe`).
   const feu = froideur(m) >= FROIDEUR_FEU && m.sim.stocks.some((s) => s.genre === 'foyer') ? OUVRAGES.boisDuFeu : 0;
   if (r === 'paille') return Math.max(garder, pailleDesBetes(m));
@@ -44,7 +45,16 @@ function manque(m: Monde, r: IdGlanage): number {
 export const deLuiMeme = (m: Pick<Monde, 'sim'>, cle: string): boolean => { const t = m.sim.taches.find((x) => `t:${x.id}` === cle); return t?.genre === 'glaner' && t.pour !== undefined && t.priorite === 1 && m.sim.personnes.some((p) => p.id === t.pour && p.statut === 'solde'); };
 const PAR_VOYAGE: Readonly<Record<'bois' | 'pierre' | 'paille', number>> = { ...RAMASSAGE, paille: 10 };
 /** Combien il en manque encore, une fois rapporté ce que d'autres sont partis chercher. */
-const resteAChercher = (m: Monde, r: IdGlanage): number => manque(m, r) - m.sim.taches.reduce((s, t) => s + (t.genre === 'glaner' && !estInaccessible(m, `t:${t.id}`) ? quantite(t.produit, r) : 0), 0);
+const partis = (m: Monde, r: IdGlanage): number => m.sim.taches.reduce((s, t) => s + (t.genre === 'glaner' && !estInaccessible(m, `t:${t.id}`) ? quantite(t.produit, r) : 0), 0);
+const resteAChercher = (m: Monde, r: IdGlanage): number => manque(m, r) - partis(m, r);
+/** Ce qui est déjà par terre, ou dans les bras de qui le rentre, et que rien d'autre n'attend : il n'y a plus qu'à le ranger. */
+const dejaLa = (m: Monde, r: IdGlanage): number =>
+  m.sim.stocks.reduce((n, s) => n + (s.genre === 'sol' && !s.baluchon && !s.charrette && quantite(s.contenu, r) > 0 ? Math.max(0, quantite(s.contenu, r) - (promesses(m).get(s.id)?.parts.get(r) ?? 0)) : 0), 0)
+  + m.sim.personnes.reduce((n, q) => n + (q.statut !== 'libre' && q.activite.genre === 'porter' && (q.activite.cle === undefined || q.activite.cle[0] === 'g') ? quantite(q.porte, r) : 0), 0);
+/** Ce qui manque encore, une fois rentré tout cela. */
+const manqueEncore = (m: Monde, r: IdGlanage): number => { const n = manque(m, r); return n < 1 ? n : manque(m, r, dejaLa(m, r)); };
+/** Et une fois revenus ceux qui sont partis en chercher. */
+const aAllerChercher = (m: Monde, r: IdGlanage): number => manqueEncore(m, r) - partis(m, r);
 /** Sa liste dit « Ramasser » dans une zone peinte : il ne ramasse que là (décision du créateur). */
 const sesZones = (p: Pick<Personne, 'consignes'>): ZoneDeTravail[] => p.consignes.flatMap((c) => (c.zone && c.travaux.includes('glaner') ? [c.zone] : []));
 /** Ce qu'il s'est noté de lui-même, et non ce que le joueur a désigné. */
@@ -60,7 +70,17 @@ export function oublierSaZone(m: Monde, p: Personne): void {
 export function relireSaZone(m: Monde, p: Personne): void {
   const zones = sesZones(p);
   if (!zones.length) return;
-  for (const t of [...m.sim.taches]) if (deSonChef(p, t) && (!zones.some((z) => dansLaZone(z, t)) || (t.fait === 0 && !estInaccessible(m, `t:${t.id}`) && manque(m, ressourceDe(t)) < 1))) retirer(m.sim.taches, t.id);
+  const reste = new Map<IdGlanage, number>();
+  for (const t of [...m.sim.taches]) {
+    if (!deSonChef(p, t)) continue;
+    if (!zones.some((z) => dansLaZone(z, t))) { retirer(m.sim.taches, t.id); continue; }
+    if (estInaccessible(m, `t:${t.id}`)) continue;
+    // Plusieurs endroits qui se rouvrent ensemble : il n'en garde que ce qu'il faut.
+    const r = ressourceDe(t);
+    const n = reste.get(r) ?? manqueEncore(m, r);
+    if (t.fait === 0 && n < 1) retirer(m.sim.taches, t.id);
+    else reste.set(r, n - quantite(t.produit, r));
+  }
 }
 /** L'état du moment, et non celui du début de l'avance : un arbre vidé à l'instant l'est pour de bon. */
 const ouDansLaZone = (m: Monde, p: Personne, z: ZoneDeTravail, r: IdGlanage, pris: ReadonlySet<string>): ReturnType<typeof trouverDansLaZone> => {
@@ -81,7 +101,7 @@ export function ramasserDansSaZone(m: Monde, p: Personne, c: Consigne): Travail 
   if (rentre) return rentre;
   const pris = new Set(m.sim.taches.flatMap((t) => (t.genre === 'glaner' ? [piedDeLaTache(t)] : [])));
   for (const r of PAR_TERRE) {
-    if (resteAChercher(m, r) < 1) continue;
+    if (aAllerChercher(m, r) < 1) continue;
     const ou = ouDansLaZone(m, p, zone, r, pris);
     if (!ou || ou === 'epuise') continue;
     const { x, y, ...pied } = ou;
@@ -103,11 +123,11 @@ export function etatDuRamassage(m: Monde, p: Personne, zone: ZoneDeTravail): Ram
   if (petitAide(m, p)) return { etat: 'petit' };
   const fermes = m.sim.taches.filter((t) => dansLaZone(zone, t) && endroitFerme(m, p, `t:${t.id}`));
   const pris = new Set(fermes.map(piedDeLaTache));
-  const la = PAR_TERRE.map((r) => ({ r, ou: ouDansLaZone(m, p, zone, r, pris), manque: manque(m, r) >= 1 })).filter((x) => x.ou);
+  const la = PAR_TERRE.map((r) => ({ r, ou: ouDansLaZone(m, p, zone, r, pris), manque: manqueEncore(m, r) >= 1 })).filter((x) => x.ou);
   const utiles = la.filter((x) => x.manque && x.ou !== 'epuise');
-  if (utiles.length) return { etat: utiles.some((x) => resteAChercher(m, x.r) >= 1) ? 'va' : 'autre' };
+  if (utiles.length) return { etat: utiles.some((x) => aAllerChercher(m, x.r) >= 1) ? 'va' : 'autre' };
   if (la.some((x) => x.manque)) return { etat: 'revient' };
-  const ferme = fermes.find((t) => manque(m, ressourceDe(t)) >= 1);
+  const ferme = fermes.find((t) => manqueEncore(m, ressourceDe(t)) >= 1);
   if (ferme) { const t = travailDe(m, `t:${ferme.id}`); return { etat: 'ferme', phrase: (t && raisonBlocage(m, t, p.id)) ?? 'Aucun chemin jusque-là' }; }
   if (!la.length) return { etat: fermes.length ? 'assez' : m.climat.saison === 'hiver' ? 'saison' : 'rien' };
   // Le bois a toujours ses dix bûches ; la pierre et la paille, seulement ce qu'un dépôt demande.

@@ -91,7 +91,8 @@ function faitDe(m: Monde, p: Personne, c: Consigne, tous: readonly Travail[]): F
       case 'assez': return repos('Il y en a assez');
       case 'petit': return repos('Encore trop jeune pour y aller tout seul');
       case 'autre': return repos('On en rapporte déjà assez');
-      case 'ferme': case 'arrete': return { phrase: r.phrase.replace(/\.$/, ''), possible: false };
+      case 'arrete': return repos(r.phrase);
+      case 'ferme': return { phrase: r.phrase.replace(/\.$/, ''), possible: false };
       case 'revient': return { phrase: 'Tout est ramassé dans sa zone : ça revient en quelques jours', possible: false, viendra: true };
       case 'saison': return repos('Rien à ramasser là en hiver');
       case 'regler': return { phrase: `Dis d’abord combien garder ${r.r === 'paille' ? 'de paille' : 'de pierre'} dans un dépôt`, possible: false };

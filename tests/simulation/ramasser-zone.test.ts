@@ -169,7 +169,7 @@ describe('ce qui n’allait pas', () => {
   });
   it('« Ramasser » arrêté par le joueur : la liste le dit', () => {
     const e = ok(S.reglerImportance(confier(garder(depart(), 'bois', 12), zone(loinDeChezSoi(depart()))), 'glaner', 0)).etat;
-    expect(pastille(e)).toEqual({ couleur: 'rouge', phrase: '« Ramasser » est arrêté : remonte son importance' });
+    expect(pastille(e)).toEqual({ couleur: 'gris', phrase: '« Ramasser » est arrêté : remonte son importance' });
   });
   it('sa liste change, ou il s’en va : personne n’hérite de ce qu’il s’était noté', () => {
     const { e } = enferme(garder(depart(), 'bois', 12));
@@ -182,6 +182,35 @@ describe('ce qui n’allait pas', () => {
     const total = S.inventaire(r.e).bois ?? 0;
     expect(total).toBeGreaterThanOrEqual(8);
     expect(total).toBeLessThanOrEqual(16);
+  });
+  it('« Ranger » arrêté : ce qui est par terre compte, il ne ramasse pas sans fin', () => {
+    const e = ok(S.reglerImportance(confier(garder(depart(), 'bois', 12), zone(loinDeChezSoi(depart()), 21)), 'ranger', 0)).etat;
+    expect(S.inventaire(suivre(e, 24 * 6).e).bois ?? 0).toBeLessThanOrEqual(16);
+  });
+  it('plusieurs endroits fermés se rouvrent ensemble : il n’en prend que ce qu’il faut', () => {
+    const e0 = garder(depart(), 'bois', 12);
+    const z = zone(loinDeChezSoi(e0), 21);
+    const arbres = autour(e0, 'arbre').filter((a) => S.dansLaZone(z, a));
+    expect(arbres.length).toBeGreaterThan(4);
+    const e = avecSim(confier(e0, z), { taches: arbres.map((a, i) => ({ id: `note-${i}`, genre: 'glaner', sauvageId: a.id, x: a.x, y: a.y, rayon: 0.5, heures: 10, fait: 0, produit: { bois: 4 }, priorite: 1, pour: LUI })) as never });
+    expect(S.inventaire(suivre(e, 24 * 8).e).bois ?? 0).toBeLessThanOrEqual(16);
+  });
+  it('le joueur demande un endroit qu’il s’était noté : l’ordre survit au changement de liste', () => {
+    const { e } = enferme(garder(depart(), 'bois', 12));
+    const t = siennes(e)[0]!;
+    const la = rallierJoueur(avecSim(e, { inaccessibles: {} }));
+    const d = ok(S.ordonner(la, LUI, { genre: 'glaner', ressource: 'bois', point: { x: t.x, y: t.y }, sauvageId: t.sauvageId! })).etat;
+    const apres = ok(S.donnerConsignes(d, LUI, [{ travaux: ['glaner'], zone: zone(autour(e, 'arbre')[0]!, 3) }])).etat;
+    expect(apres.simulation!.taches.map((x) => x.id)).toContain(t.id);
+  });
+  it('une zone donnée pendant qu’il ramasse ailleurs vaut tout de suite', () => {
+    let e = garder(depart(), 'bois', 12);
+    for (let i = 0; i < 96 && !siennes(e).some((t) => t.fait > 0.5); i++) e = S.avancer(e, 1 / 4);
+    expect(siennes(e).some((t) => t.fait > 0.5)).toBe(true);
+    const z = zone(loinDeChezSoi(e));
+    const r = suivre(ok(S.donnerConsignes(rallierJoueur(e), LUI, [{ travaux: ['glaner'], zone: z }])).etat, 24);
+    for (const q of r.la) expect(S.dansLaZone(z, q)).toBe(true);
+    verifierComptes(r.e);
   });
   it('deux bouts peints loin l’un de l’autre : chercher ne coûte rien', () => {
     const e = depart();
