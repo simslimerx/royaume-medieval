@@ -167,7 +167,7 @@ it('le halo et le cœur d’une lampe contre un mur : la même découpe, près d
     ecrireLumiere({ ajouter: (...n) => void v.push(n) }, q!, 0);
     const pres = Array.from({ length: v.length / 3 }, (_, i) => v.slice(i * 3, i * 3 + 3)).filter((t) => t[0]![5] === forme);
     const pleins = pres.filter((t) => t[0]![0] === x && t[0]![1] === 8.5).map((t) => t.map((s) => ({ x: s[0]!, y: s[1]! })));
-    for (const p of dans(x - r, 8.5 - r, x + r, 8.5 + r)) expect([x, forme, p, pleins.some((t) => contient(t, p))]).toEqual([x, forme, p, contient(q!.l.decoupe!, p)]);
+    for (const p of dans(x - r, 8.5 - r, x + r, 8.5 + r)) if (Math.hypot(p.x - x, p.y - 8.5) < r) expect([x, forme, p, pleins.some((t) => contient(t, p))]).toEqual([x, forme, p, contient(q!.l.decoupe!, p)]);
     for (const t of pres) for (const s of t) expect(Math.max(Math.abs(s[0]! - x), Math.abs(s[1]! - 8.5))).toBeLessThan(r * 1.3);
   }
   // Assez loin du mur, son cœur n'a rien à découper.

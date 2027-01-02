@@ -253,13 +253,14 @@ float danse(float d2) {
   vec2 z = vCentre * inversesqrt(max(d2, 1e-6)); vec2 z2 = par(z, z); vec2 z3 = par(z2, z); vec2 z5 = par(z3, z2);
   return 1. - vDanse.x * .13 * (1. - (dot(z3, vOndes.xy) + dot(z5, vOndes.zw) + dot(par(z5, z3), vOnde)) / 2.4);
 }`,
-  reste: 'if (vDanse.x > .01) { float d = danse(dot(vCentre, vCentre)); t /= d * d; }',
+  /** Au-delà de sa portée, il n'y a déjà plus de lumière : le bord ne fait que rentrer. */
+  reste: 'if (vDanse.x > .01 && t < 1.) { float d = danse(dot(vCentre, vCentre)); t /= d * d; }',
   franche: 'if (vDanse.y > .5 && t < 1.) { float u = sqrt(t); p = u < .55 ? 1. - .36 * u : .8 * (1. - u) / .45; }',
   /** Jaune au cœur, orange au bord. */
-  teinte: 'vec3 c = vCouleur; if (vDanse.x > .01) c = mix(c, vec3(1., .44, .13), clamp(dot(vCentre, vCentre) / max(vForces.x * vForces.x, 1e-4) * 1.5, 0., 1.) * (.45 + .3 * vDanse.x + .1 * vDanse.y));',
+  teinte: 'vec3 c = vCouleur; if (vDanse.x > .01 && a > 0.) c = mix(c, vec3(1., .44, .13), clamp(dot(vCentre, vCentre) / max(vForces.x * vForces.x, 1e-4) * 1.5, 0., 1.) * (.45 + .3 * vDanse.x + .1 * vDanse.y));',
 } as const;
 /** Quelle forme d'une lampe arrêtée par un mur sert à ce passage (`FORMES`). */
-const FORME: Record<Passe, number> = { lumiere: FORMES.tout, paleurPlus: FORMES.tout, paleurMoins: FORMES.tout, voileRouge: FORMES.voile, voileVertBleu: FORMES.voile, coeur: FORMES.coeur };
+const FORME: Record<Passe, number> = { lumiere: FORMES.corps, paleurPlus: FORMES.tout, paleurMoins: FORMES.corps, voileRouge: FORMES.voile, voileVertBleu: FORMES.voile, coeur: FORMES.coeur };
 const VS_LUMIERE = (passe: Passe, d: typeof DANSE | null, murs: boolean): string => `${ENTETE}
 layout(location=0) in vec2 aPos;    // sommet (m), ou coin du carré (-1..1)
 layout(location=1) in vec2 aSens;   // de combien pousser le bord, par mètre

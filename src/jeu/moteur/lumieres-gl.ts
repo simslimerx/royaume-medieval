@@ -46,12 +46,12 @@ export function versRvb(c: string): readonly [number, number, number] {
 /** Dans le même nombre que « dedans » (0 ou 1) : de combien la flamme danse, et 1 de plus si elle est franche. Rien de plus à envoyer, et rien ne change pour les autres. */
 export const PART_VIVE = 0.2;
 /**
- * Une lampe arrêtée par un mur est écrite trois fois : tout ce qu'elle voit, puis le peu qu'il en faut au halo et au cœur. Peints sur toute sa
- * portée, ces deux-là coûteraient vingt fois leur place à l'écran. Chaque passage ne garde que la sienne ; 1 : une découpe qui sert à tous.
+ * Une lampe arrêtée par un mur est écrite quatre fois : tout ce qu'elle voit, ce qu'elle éclaire, puis le peu qu'il en faut au halo et au cœur.
+ * Peints sur toute sa portée, ces deux-là coûteraient vingt fois leur place à l'écran. Chaque passage ne garde que la sienne ; 1 : une découpe qui sert à tous.
  */
-export const FORMES = { voile: 2, coeur: 3, tout: 4 } as const;
-/** Une flamme qui vacille va au plus un peu au-delà de sa portée. */
-const VACILLE = 1.26;
+export const FORMES = { voile: 2, coeur: 3, tout: 4, corps: 5 } as const;
+/** Une flamme qui vacille va au plus un peu au-delà de sa portée (`vacillement` : 1,14 au plus, dont la moitié compte). */
+const VACILLE = 1.07;
 /** Vacillements envoyés à la carte graphique : au-delà, les flammes en partagent un. */
 export const FLAMMES_MAX = 128;
 
@@ -74,7 +74,7 @@ export function ecrireLumiere(f: Plume, { l, part, trous, dehors, etoile, piece,
   if (etoile) {
     const fan = (tour: readonly Vec[], forme: number): void => { for (const t of eventail(tour, l)) for (const s of t) p(s.x, s.y, s.sx, s.sy, s.bord, forme); };
     fan(d, FORMES.tout);
-    for (const [forme, r] of [[FORMES.voile, 0.6 * l.rayon * VACILLE], [FORMES.coeur, Math.min(0.18 * l.rayon * VACILLE, 0.55)]] as const) if (marge < r) fan(autour(d, l, r + 0.02), forme);
+    for (const [forme, r] of [[FORMES.corps, l.rayon * VACILLE], [FORMES.voile, 0.6 * l.rayon * VACILLE], [FORMES.coeur, Math.min(0.18 * l.rayon * VACILLE, 0.55)]] as const) if (marge < r) fan(autour(d, l, r + 0.02), forme);
     return;
   }
   if (trous?.length || !enConvexe(d)) {
@@ -102,10 +102,11 @@ export function ecrireLumiere(f: Plume, { l, part, trous, dehors, etoile, piece,
   }
 }
 
-/** Ce tour, rogné au carré de demi-côté `r` autour de la lampe. */
+/** Ce tour, rogné à huit côtés à `r` de la lampe. */
+const HUIT_SENS = Array.from({ length: 8 }, (_, i) => [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)] as const);
 function autour(d: readonly Vec[], { x, y }: Vec, r: number): Vec[] {
   let tour = [...d];
-  for (const [nx, ny] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+  for (const [nx, ny] of HUIT_SENS) {
     const reste = (q: Vec): number => r - (q.x - x) * nx - (q.y - y) * ny;
     tour = tour.flatMap((a, i) => {
       const b = tour[(i + 1) % tour.length]!;
