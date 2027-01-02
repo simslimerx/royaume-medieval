@@ -53,5 +53,5 @@ Ordre proposé : étages et réserves ; puis lumière et meubles neufs ; puis le
 2. Dès la première partie, `VERSION_DEMEURES` = 7, et un champ ajouté par un lot ULTÉRIEUR doit survivre à une page restée sur la première partie : `VERSION_DEMEURES` monte d'un à CHAQUE partie (7, puis 8…), et une page plus vieille refuse d'ouvrir au lieu d'effacer. Le vérificateur de la réunion l'attaque.
 3. Chaque partie est une tête réunie avec celle en ligne ; GitHub entièrement vert ; un vérificateur indépendant de la réunion, et ceux des lots d'accord.
 4. Avant la première : les trois défauts ouverts du lot 6, et l'or lu sur la vue d'un seul étage (600 au lieu de 100). Avant d'allumer la lumière : sa vitesse de nuit.
-5. Le « oui » du créateur pour chaque mise en ligne se donne dans la conversation principale.
+5. Le « oui » du créateur pour chaque mise en ligne se donne dans la conversation principale. Depuis le 2 janvier, c'est « Royaume médiéval — session principale (2) », `session_01K2LS9QR5GMSE2PtVho7Bkg` : tout envoi final, blocage ou tête à vérifier va à ELLE, plus à « @parent ».
 6. La publication prend déjà 58 minutes sur 80 : découper la suite dans `pages.yml` si la réunion ajoute beaucoup d'essais.
