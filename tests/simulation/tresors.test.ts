@@ -99,6 +99,17 @@ it('la saisie : le prêteur prend l’or à découvert, jamais ce que gardent le
   expect(coffres.reduce((n, c) => n + lireOr(e).par.get(c.id)!, 0)).toBe(Math.floor(e.simulation!.pieces));
   expect(PRET.heure).toBeLessThan(24);
 });
+it('un coffre en gage part, mais ses bijoux restent : posés à terre, cette saisie n’y touche pas ; ce qui traînait déjà, si', () => {
+  const { e: e0, coffres } = tresor(0); const c = coffres[4]!; const s = e0.simulation!;
+  const pret = { id: 'pret-1', preteur: 'marchand' as const, capital: 200000, prete: 200000, courus: 0, maj: s.pas, fin: Math.floor(s.pas / MINUTES_JOUR) * MINUTES_JOUR, gages: [{ genre: 'meuble' as const, id: c.id }], delais: 0 };
+  let e: EtatJeu = avecSim(e0, { prets: { liste: [pret], demandes: [], livre: { recu: 200000, rendu: 0 } } as never, roles: { ...s.roles!, depuis: -1e9 }, stocks: [...s.stocks, { id: 'sol-essai', genre: 'sol' as const, x: c.ou.x + 9, y: c.ou.y + 9, contenu: { diamant: 2 } }] });
+  const tenus = { ...e.simulation!.stocks.find((x) => x.objetId === c.id)!.contenu }; const avant = joyaux(e);
+  expect(quantite(tenus, 'diamant')).toBe(1);
+  for (let h = 0; h < 26 && e.simulation!.prets!.liste.length; h++) e = S.avancer(e, 1);
+  expect([e.simulation!.prets!.liste.length, e.meubles.some((m) => m.id === c.id)]).toEqual([0, false]);
+  // Les deux diamants qui traînaient sont partis ; les huit joyaux du coffre, non.
+  expect(joyaux(e)).toBe(avant - 2);
+});
 
 it('un bijou porté au coffre y entre vraiment, un par un, jusqu’à la dernière place', () => {
   const { e: e0, coffres } = tresor(300); const c = coffres[3]!;

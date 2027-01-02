@@ -49,10 +49,13 @@ export function tresor(pieces: number, ouvert = true): { e: EtatJeu; coffres: Ra
   const contenus = new Map<string, Partial<Record<IdRessource, number>>>();
   const poser = (type: string, ou: P, quoi = {}): Rangee => { e = bon(M.poserMeuble(e, { type, point: ou, angle: 0 })).etat; const id = e.meubles.at(-1)!.id; contenus.set(id, quoi); return { type, quoi, id, ou }; };
   const coffres = COFFRES.map((type) => { const f = MEUBLES[type]!; x += f.l / 2; const r = poser(type, { x, y: d.pre.y + 3 }, Object.fromEntries(BIJOUX.slice(0, CAPACITES_MAISONS[type]!.quantite).map((b) => [b, 1]))); x += f.l / 2 + 0.6; return r; });
+  // Une caisse de barres et un coffre où tout se mêle : chaque chose s'y reconnaît.
+  poser('caisse', { x: d.pre.x + 11, y: d.pre.y + 5 }, { fer: 8, cuivre: 8, bronze: 8 });
+  poser('coffre', { x: d.pre.x + 11, y: d.pre.y + 6.5 }, { tissu: 5, livres: 4, bougies: 4, diamant: 3, bijoux_couronne: 2, or: 3 });
   poser('table_bois', { x: d.pre.x + 4, y: d.pre.y + 5.5 });
   const sacs = [-0.35, 0.35].map((k) => poser('sac_pieces', { x: d.pre.x + 4 + k, y: d.pre.y + 5.5 }));
   const tas = poser('tas_or', { x: d.pre.x + 8, y: d.pre.y + 6 });
   e = S.avancer(batiTout(e), 0.02);
-  e = { ...avecSim(mettre(e, contenus), { pieces }), meubles: e.meubles.map((m) => (ouvert && coffres.some((c) => c.id === m.id) ? { ...m, ouvert: true as const } : m)) };
+  e = { ...avecSim(mettre(e, contenus), { pieces }), meubles: e.meubles.map((m) => (ouvert && (m.type === 'coffre' || coffres.some((c) => c.id === m.id)) ? { ...m, ouvert: true as const } : m)) };
   return { e, coffres, sacs, tas };
 }

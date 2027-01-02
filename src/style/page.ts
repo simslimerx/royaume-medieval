@@ -1,5 +1,5 @@
 import { SAISONS } from '../carte/contrat';
-import { type EntreeCatalogue, type GroupeCatalogue, listerCatalogue, rangerCatalogue, texteNiveau } from '../catalogue';
+import { type EntreeCatalogue, type GroupeCatalogue, catalogueEnLigne, listerCatalogue, rangerCatalogue, texteNiveau } from '../catalogue';
 import { ADRESSES } from '../catalogue/config';
 import { creerAtelier } from '../catalogue/atelier';
 import { h, icone, lien, lienPage, pluriel } from '../catalogue/dom';
@@ -26,7 +26,7 @@ function signaler(message: string): void {
   manques.hidden = false;
   manques.append(h('p', '', message));
 }
-const catalogue = ajouterNature(rangerCatalogue(listerCatalogue()));
+const catalogue = catalogueEnLigne(ajouterNature(rangerCatalogue(listerCatalogue())));
 catalogue.signalements.forEach(signaler);
 const capture = new URLSearchParams(location.search).has('tout');
 const peintre = creerPeintre(momentAffiche() === 'nuit', signaler, { avance: 2000, atelier: capture ? undefined : creerAtelier<never>(() => new Ouvrier()) });

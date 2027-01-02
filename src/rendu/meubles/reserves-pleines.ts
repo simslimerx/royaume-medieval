@@ -6,7 +6,10 @@ import { courbe, ovale, rectangle, rectangleArrondi, ruban } from '../formes';
 import { PALETTE, alpha, assombrir, eclaircir, melanger } from '../palette';
 import { paille, planches } from '../textures';
 import { biseau, bomber, ombreContact, ombreInterne, ombreSuspendue } from '../volume';
+import { estBijou } from '../../donnees/recettes';
 import { coffre } from './coffres';
+import { joyau } from './coffres-pleins';
+import { livreFerme } from './papeterie';
 import type { Pendu } from './conserves';
 import { type Ctx, type Plan, boule, ferrure, filet, latte, objetMeuble, onduler, plateau, rivet } from './outils';
 import { couchee, fromage, grain, poisson } from './reserves';
@@ -185,6 +188,7 @@ export function vivre(c: Ctx, quoi: string, i: number): void {
   const autre = AUTRES[quoi]; if (autre) return autre(c, i);
   if (quoi === 'pain') { const q = i % 2 ? ovale(0, 0, 0.075, 0.072, i, 0.05, 0, 24) : rectangleArrondi(0, 0, 0.19, 0.085, 0.04); ombreContact(c, q, 0.03, 0.6); remplir(c, q, ['#b87a3a', '#c88c48', '#a5672e'][i % 3]!); bomber(c, q, 0.7); for (const e of [-0.04, 0, 0.04]) filet(c, v([e - 0.014, -0.024], [e + 0.014, 0.024]), '#f3ddb0', 0.011); contourEncre(c, q, { ep: 0.012, graine: i }); return; }
   if (quoi === 'oeufs') { const q = ovale(0, 0, 0.042, 0.031, i, 0.02, 0, 20); ombreContact(c, q, 0.022, 0.6); remplir(c, q, ['#f3e4cc', '#e2bd92', '#faf3e6'][i % 3]!); bomber(c, q, 0.65); remplir(c, ovale(-0.013, -0.01, 0.01, 0.006, 1, 0, 0, 8), alpha('#ffffff', 0.7)); contourEncre(c, q, { ep: 0.009, graine: i }); return; }
+  if (quoi !== 'legumes') return ballot(c, i);
   if (i % 3 === 0) { const q = ovale(0, 0, 0.078, 0.076, i, 0.06, 0, 28); ombreContact(c, q, 0.035, 0.6); remplir(c, q, '#6f9a45'); for (const k of [0.84, 0.62, 0.4]) { const f = ovale(0, 0, 0.076 * k, 0.074 * k, i + k * 10, 0.13, k * 4, 22); remplir(c, f, melanger('#d2e29a', '#7fa850', k)); filet(c, f, alpha('#35561f', 0.7), 0.006, true); } for (let j = 0; j < 6; j++) filet(c, v([0, 0], [Math.cos(j * 1.05) * 0.066, Math.sin(j * 1.05) * 0.066]), alpha('#eaf3cb', 0.55), 0.005); contourEncre(c, q, { ep: 0.011, graine: i }); }
   else if (i % 3 === 1) { for (const s of [-1, 1, 0]) { const a = courbe(v([-0.1, s * 0.03 - 0.022], [0.02, s * 0.03 - 0.016], [0.11, s * 0.036], [0.02, s * 0.03 + 0.016], [-0.1, s * 0.03 + 0.022], [-0.1, s * 0.03 - 0.022]), 4); ombreContact(c, a, 0.02, 0.55); remplir(c, a, s ? '#d9742a' : '#e8873a'); for (let j = 0; j < 4; j++) filet(c, v([-0.07 + j * 0.035, s * 0.03 - 0.012], [-0.065 + j * 0.035, s * 0.03 - 0.002]), alpha('#8a3f10', 0.6), 0.005); contourEncre(c, a, { ep: 0.009, graine: i }); for (const e of [-0.014, 0, 0.014]) filet(c, v([-0.1, s * 0.03], [-0.15, s * 0.034 + e]), '#4f7f35', 0.01); } }
   else { const q = ovale(0, 0, 0.058, 0.056, i, 0.05, 0, 24); ombreContact(c, q, 0.03, 0.6); remplir(c, q, '#e9dccb'); remplir(c, ovale(-0.012, 0, 0.04, 0.045, i, 0.06, 0, 18), alpha('#a3406e', 0.75)); bomber(c, q, 0.6); contourEncre(c, q, { ep: 0.011, graine: i }); for (const e of [-0.5, 0, 0.5]) { const f = ruban(courbe(v([-0.04, 0], [-0.085, e * 0.06], [-0.13, e * 0.12]), 4), 0.02); polygoneEncre(c, f, '#5f9040', { ep: 0.006 }); } }
@@ -194,9 +198,14 @@ const fruit = (c: Ctx, i: number): void => {
   const [rx, ry] = gros(0.058 + 0.008 * hacher(i, 72)) as [number, number]; const q = ovale(0, 0, rx, ry, i, 0.03, 0, 20); const t = ['#c5352b', '#d4a63a', '#8fae3f', '#b8432f'][i % 4]!;
   ombreContact(c, q, 0.035, 0.6); remplir(c, q, t); bomber(c, q, 0.7); remplir(c, ovale(-rx * 0.35, -rx * 0.4, rx * 0.3, rx * 0.2, 1, 0, -0.6, 10), alpha('#fff6e0', 0.55)); filet(c, v([0, 0], [0.012, -0.022]), '#3a2416', 0.011); contourEncre(c, q, { ep: 0.014, graine: i });
 };
+/** Une barre de métal couchée, aux bouts coupés net. */
+const lingotin = (c: Ctx, t: string, i: number): void => { const q = rectangleArrondi(0, 0, 0.2, 0.062, 0.008); ombreContact(c, q, 0.03, 0.6); remplir(c, q, t); remplir(c, rectangle(0, -0.019, 0.19, 0.016), eclaircir(t, 0.4)); remplir(c, rectangle(0, 0.022, 0.19, 0.014), assombrir(t, 0.35)); contourEncre(c, q, { ep: 0.012, graine: i }); };
+/** Ce que l'on ne sait pas dessiner autrement : un petit sac noué, jamais un légume. */
+const ballot = (c: Ctx, i: number): void => { const q = ovale(0, 0, 0.066, 0.06, i, 0.06, 0, 22); ombreContact(c, q, 0.03, 0.55); remplir(c, q, '#cdb488'); bomber(c, q, 0.55); filet(c, ovale(0, 0, 0.022, 0.02, 1, 0, 0, 14), '#7a5a34', 0.014, true); contourEncre(c, q, { ep: 0.012, graine: i }); };
 /** Ce qu'une caisse ou un tonneau garde en plus des légumes, du pain et des œufs. */
 const AUTRES: Readonly<Record<string, (c: Ctx, i: number) => void>> = {
   fruits: fruit,
+  ...Object.fromEntries(Object.entries({ fer: '#8b8f9a', cuivre: '#c9713a', etain: '#b9bec6', plomb: '#6d7280', bronze: '#a97a3a', acier: '#aeb9c8' }).map(([r, t]) => [r, (c: Ctx, i: number): void => lingotin(c, t, i)])),
   raisin: (c, i) => { for (let j = 0; j < 11; j++) { const y = j < 4 ? -0.045 : j < 7 ? -0.012 : j < 10 ? 0.02 : 0.052; const x = (j < 4 ? j - 1.5 : j < 7 ? j - 5 : j < 10 ? (j - 8) * 0.8 : 0) * 0.033; boule(c, x, y, 0.021, j % 3 ? '#6a3a78' : '#835092', i + j); } filet(c, v([0, -0.06], [0.014, -0.09]), '#6f8a3a', 0.012); },
   legumes_serre: (c, i) => { const q = ovale(0, 0, 0.066, 0.062, i, 0.08, 0, 24); const t = i % 2 ? '#d2452c' : '#7f9f3a'; ombreContact(c, q, 0.03, 0.6); remplir(c, q, t); bomber(c, q, 0.7); for (let j = 0; j < 5; j++) filet(c, v([0, 0], [Math.cos(j * 1.257) * 0.03, Math.sin(j * 1.257) * 0.03]), '#3f6a2c', 0.012); contourEncre(c, q, { ep: 0.012, graine: i }); },
   paille: (c, i) => { const q = rectangleArrondi(0, 0, 0.19, 0.12, 0.03); ombreContact(c, q, 0.03, 0.5); paille(c, q, { graine: i, teinte: '#d8b45a', desordre: 0.5 }); filet(c, v([0.01, -0.06], [0.01, 0.06]), '#8a5a2c', 0.014); contourEncre(c, q, { ep: 0.012, graine: i }); },
@@ -269,9 +278,17 @@ function fromages(c: Ctx, places: readonly PlaceVue[], bois: readonly [string, s
 // ───────────── Le coffre à vêtements, ouvert : vingt-quatre étoffes pliées ─────────────
 
 export const PLACES_COFFRE = 24;
-const ETOFFES: Readonly<Record<string, string>> = { tissu: '#4f7fa8', fil: '#e6d8b4', cuir: '#8a5634', fourrures: '#7a5a40', peaux: '#a07a50', laine: '#efe8d8', lin: '#d9cfae', manteaux: '#5a4636', habits_noblesse: '#7c1c3f', habits_cour: '#27549a', beaux_habits: '#6b3a78', habits_chauds: '#8a4a30', habits_metier: '#4c6b3a', habits_paysan: '#9a8258', tapis: '#9c3428' };
-/** Six piles de quatre : on voit dépasser un bord de chacune. */
-export const placesCoffre = (stock: Stock, L: number, H: number): PlaceVue[] => uneParUne(stock, PLACES_COFFRE).map((quoi, i) => { const [e, j] = [Math.floor(i / 6), i % 6]; return { x: ((j + 0.5) / 6 - 0.5) * L, y: (e - 1.5) * -H * 0.09, a: (hacher(i, 61) - 0.5) * 0.08, quoi, couche: e }; });
+const ETOFFES: Readonly<Record<string, string>> = { tissu: '#4f7fa8', fil: '#e6d8b4', cuir: '#8a5634', fourrures: '#7a5a40', peaux: '#a07a50', laine: '#efe8d8', lin: '#d9cfae', manteaux: '#5a4636', habits_noblesse: '#7c1c3f', habits_cour: '#27549a', beaux_habits: '#6b3a78', habits_chauds: '#8a4a30', habits_metier: '#4c6b3a', habits_paysan: '#9a8258', tapis: '#9c3428', vetements: '#b08a5a', capuchons: '#6a7a4a', chapeaux: '#5f4a3a', chaperons: '#8a3a34' };
+/** Ce que le coffre à vêtements garde d'autre : livres, bougies, teinture, barres, bijoux et pierres, chacun comme il est. */
+function precieux(c: Ctx, quoi: string, i: number): void {
+  if (quoi === 'livres') return livreFerme(c, 0, 0, 0.1, 0.13, 0, ['#9c3428', '#2f5d7c', '#4c7040'][i % 3]!, i);
+  if (quoi === 'bougies') { const q = rectangleArrondi(0, 0, 0.034, 0.15, 0.012); ombreContact(c, q, 0.02, 0.5); remplir(c, q, '#f1e6c4'); filet(c, v([0, -0.075], [0, -0.095]), '#4a3222', 0.009); contourEncre(c, q, { ep: 0.01, graine: i }); return; }
+  if (quoi === 'cuivre' || quoi === 'etain' || quoi === 'or' || quoi === 'argent') return lingotin(c, { cuivre: '#c9713a', etain: '#b9bec6', or: '#e2ae3a', argent: '#d3d7df' }[quoi], i);
+  if (estBijou(quoi) || quoi.startsWith('monture') || ['lapis_lazuli', 'emeraude', 'diamant'].includes(quoi)) return joyau(c, quoi, 0, 0, 1, i);
+  ballot(c, i);
+}
+/** Six piles de quatre, le linge dessous, les choses précieuses par-dessus : on voit dépasser un bord de chacune. */
+export const placesCoffre = (stock: Stock, L: number, H: number): PlaceVue[] => uneParUne(stock, PLACES_COFFRE).sort((a, b) => Number(b in ETOFFES) - Number(a in ETOFFES)).map((quoi, i) => { const [e, j] = [Math.floor(i / 6), i % 6]; return { x: ((j + 0.5) / 6 - 0.5) * L, y: (e - 1.5) * -H * 0.09, a: (hacher(i, 61) - 0.5) * 0.08, quoi, couche: e }; });
 export function coffreOuvert(p: Plan): ObjetScene[] {
   const { l, h } = p; const [H, L] = [h - 0.02, l - 0.07]; const [cy, ch] = [H * 0.155, H * 0.66];
   return [objetMeuble(p, rectangleArrondi(0, 0, l - 0.05, H, 0.03), (c) => {
@@ -279,7 +296,7 @@ export function coffreOuvert(p: Plan): ObjetScene[] {
     const d = rectangle(0, cy, L - 0.1, ch - 0.1); polygoneEncre(c, d, '#33231d', { ep: 0.02, graine: p.graine });
     c.save(); tracer(c, d); c.clip();
     const { ouvert: _o, ...stock } = p.stock!;
-    placesCoffre(stock, L - 0.12, ch).forEach((q, i) => { const t = ETOFFES[q.quoi] ?? '#b08a5a'; lingePlie(c, q.x, cy + q.y, (L - 0.12) / 6 - 0.008, ch * 0.52, i % 2 ? t : melanger(t, '#ffffff', 0.12), i, q.a); });
+    placesCoffre(stock, L - 0.12, ch).forEach((q, i) => { if (!(q.quoi in ETOFFES)) return poser(c, q.x, cy + q.y * 1.3, 0, 0.9, () => precieux(c, q.quoi, i)); const t = ETOFFES[q.quoi] ?? '#b08a5a'; lingePlie(c, q.x, cy + q.y, (L - 0.12) / 6 - 0.008, ch * 0.52, i % 2 ? t : melanger(t, '#ffffff', 0.12), i, q.a); });
     c.restore(); ombreInterne(c, d, 0.05, 0.5);
   })];
 }

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { enregistrerOmbre } from '../../src/jeu/moteur/enregistreur';
 import { CAPACITES_MAISONS, MEUBLES, MEUBLES_MAISONS } from '../../src/donnees/meubles';
@@ -104,8 +105,22 @@ describe('l’or à découvert', () => {
     for (let i = 1; i <= 30; i++) expect(n[i]!).toBeGreaterThan(n[i - 1]!);
   });
 });
-it('sans réserve derrière (éteint, catalogue), les meubles du jeu gardent leur dessin d’avant ; les neufs se montrent garnis', () => {
-  for (const type of ['tonneau', 'casier_vin', 'caisse', 'coffre_grain', 'panier', 'coffre', 'coffre_serrure', 'tresor_royal']) for (const modele of [0, 1]) expect(peindre(type, undefined, modele).gestes).not.toEqual(peindre(type, { vide: 0 }, modele).gestes.slice(0, 1));
+/** Relevées sur la version en ligne v6.045 (a8659871) : chaque modèle, sans part dite, vide, à moitié et plein. */
+const EN_LIGNE: Readonly<Record<string, string>> = { tonneau: '91526b45165f', casier_vin: '461e2650cd1a', caisse: 'e20fae755eea', coffre_grain: '8d5a03e8fe1c', panier: '0399b8a5275c', coffre: '1694cdaf7b80', pot_cache: '318188030e17', bourse_cuir: '9755830e18a7', cassette: '9c495b03289e', coffre_serrure: '2d3157ffd521', coffre_cloute: 'c0bbaf446d9e', coffre_fort: '902a94a7764e', coffre_fort_scelle: '06153dbdf93b', armoire_forte: 'a2427749ee26', tresor_royal: '03be57e515c5' };
+it.each(Object.entries(EN_LIGNE))('éteint, %s se peint exactement comme en ligne', (type, empreinte) => {
+  const h = createHash('sha256');
+  for (let modele = 0; modele < MEUBLES[type]!.modeles.length; modele++) for (const plein of [undefined, 0, 0.5, 1]) for (const o of creerMeuble(type, 0, 0, 0, { graine: 4, modele, ...(plein !== undefined && { plein }) })) h.update(relever((c) => o.dessiner(c, JOUR)).gestes.join());
+  expect(h.digest('hex').slice(0, 12)).toBe(empreinte);
+});
+it('chaque chose qu’un meuble accepte a son propre dessin : jamais une barre en légume, ni un diamant en linge', () => {
+  for (const [type, aussi, ouvert] of [['caisse', ['fer', 'cuivre', 'etain', 'plomb', 'bronze', 'acier'], {}], ['coffre', [], { ouvert: 1 }], ['panier', [], {}]] as const) {
+    const r = [...(CAPACITES_MAISONS[type] ?? (MEUBLES[type]!.capacite as { ressources: readonly string[] })).ressources, ...aussi];
+    const vues = new Map(r.map((x) => [x, peindre(type, { [x]: 3, ...ouvert }).gestes.join()]));
+    expect(new Set(vues.values()).size, type).toBe(r.length);
+  }
+});
+it('les trois modèles du tonneau ne se confondent pas', () => expect(new Set([0, 1, 2].map((m) => peindre('tonneau', { vin: 5 }, m).gestes.join())).size).toBe(3));
+it('allumés, les meubles neufs se montrent garnis au catalogue', () => {
   for (const type of MEUBLES_MAISONS) { expect(peindre(type, undefined).gestes.length, type).toBeGreaterThan(peindre(type, {}).gestes.length); expect(enregistrerOmbre(creerMeuble(type, 0, 0, 0, { graine: 4 }), JOUR).maillage?.sommets.every(Number.isFinite) ?? true).toBe(true); }
   expect(CROCHETS).toBe(12);
 });

@@ -61,4 +61,5 @@ On voit baisser le vin bouteille par bouteille et monter l’or dans le coffre, 
 - L’or : les pièces restent un seul nombre ; elles se montrent dans les coffres d’abord, puis les sacs, puis le tas, puis sur soi (`src/simulation/tresors.ts`). Décidé par le créateur : « Le coffre d’abord ».
 - Le casier à vin et la caisse gardent la taille du jeu. Places pour les bijoux et les pierres, du pot caché au trésor royal : 1, 2, 3, 4, 8, 13, 16, 20, 30.
 - Laissé au lot 8 : la ressource du lingot et la fiche du meuble. Son dessin est prêt : `lingotsEnCroix`, trente places (`src/rendu/meubles/or-par-terre.ts`).
+- À la réunion (lot 10) : ôter le drapeau `maisons` de `niveaux-objets.ts`, pour que ces meubles soient annoncés à leur niveau. Lire l’or et les réserves sur l’état entier, jamais sur la vue d’un étage.
 - Essais : `tests/simulation/tresors.test.ts`, `tests/dessins/reserves-pleines.test.ts`, vue `reservespleines`.
