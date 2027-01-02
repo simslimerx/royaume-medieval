@@ -4,7 +4,7 @@ Consigne pour une séance neuve. À lire avant : `CLAUDE.md`, `docs/METHODE-MAQU
 
 ## Ce que tu bâtis
 
-1. « Sous-sol » dans la tuile Étage : on choisit la zone, un personnage pioche, le trou se forme sous ses coups, puis viennent les murs et le plancher. Un quart de journée par mètre carré ; quatre personnes au plus ensemble ; le −2 deux fois plus long.
+1. On pose un escalier ou une échelle avec « Descend » (il n’y a pas de tuile Étage) : l’écran passe au sous-sol, on y choisit la zone, un personnage pioche, le trou se forme sous ses coups, puis viennent les murs et le plancher. Un quart de journée par mètre carré ; quatre personnes au plus ensemble ; le −2 deux fois plus long.
 2. Aussi grand qu’on veut sous SON terrain, jamais sous celui d’une famille, et à trois mètres au moins de l’eau. Les poteaux des grandes pièces se placent tout seuls. Aucune fenêtre : Construire refuse et dit pourquoi.
 3. Ce qui sort : de la pierre à coup sûr, parfois un peu d’argile ou de sable, très rarement du charbon ou du minerai de fer. JAMAIS de terre. Les gens la portent à l’entrepôt le plus proche qui l’accepte ; sinon, en tas dehors, et le chantier continue.
 4. Une trappe dehors pour descendre les tonneaux, si le joueur la bâtit. On dort au sous-sol, un peu moins bien.
@@ -26,7 +26,7 @@ Tours 10, 11 et 12 ; « Creuser » ; « juste s'assurer que nous ne pouvons pas 
 
 **À toi** : `src/simulation/sous-sols.ts`, `src/simulation/donnees/sous-sols.ts`, `src/rendu/maison/sous-sol.ts`, leurs essais. Départ : `chantier-soussol.ts` et `mursSousSol` (`etages-dessin.ts`) de la maquette.
 
-**Partagés, au plus court** (une ligne d’appel, jamais un remaniement) : les fichiers du lot 1 (tuile Étage), `chantiers.ts`, `garde-manger.ts` et `conserves.ts` (le bonus de place), `vin.ts`, `depots.ts`.
+**Partagés, au plus court** (une ligne d’appel, jamais un remaniement) : les fichiers du lot 1 (« Descend » en posant l’escalier), `chantiers.ts`, `garde-manger.ts` et `conserves.ts` (le bonus de place), `vin.ts`, `depots.ts`.
 
 **N’y touche pas** : la mine (`montagne.ts`, `roche.ts`, `filons.ts`), le noir et les lanternes (lot 3), les meubles (lots 6 et 7).
 

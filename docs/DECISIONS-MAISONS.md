@@ -337,6 +337,15 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - « Fais aussi en sorte que si on pose le sol les poteaux se mwt automatiquement » : poser un plancher à l’étage, hors des murs et contre la maison, met tout seul les poteaux dessous ; ils se voient avant de bâtir, et leurs matériaux et leur temps sont dans le prix. REMPLACE « poteaux, puis sol » : on peut encore commencer par les poteaux, mais ce n’est plus obligé.
 - « Et que nous pourrions corriger apres en les déplaçant » : les poteaux mis tout seuls se déplacent ensuite au doigt ; le plancher et la balustrade du balcon suivent.
 
+## Ses choix, après l’essai des étages (2 janvier)
+
+- J’accepte : Le hameau vu du ciel ; L’étage de la voisine ; Son grenier ; Poser une lucarne. Les boutons G, 1, 0 : « Oui, garde-les ainsi ». Bâtir un étage, facile à comprendre ? « Non, je me suis perdu. »
+- Ajouter un étage : « Ce n'est pas ce que jai demander. On passe par la section des mur sol et fenetre pour personnalisé. Pas la tuile étage qui le fait au complet. On pose l'escalier et ensuite on pose le plancher et les mur et le plafond se refait ». REMPLACE « une seule tuile Étage » : il n’y a PLUS de tuile Étage. L’escalier ou l’échelle d’abord, puis Sol, Mur et Fenêtre à la main ; le toit se refait tout seul.
+- Poser un escalier : « Comment savoir si l'escalier monte ou descend quand on veux linstaller ». Réponse choisie : « Monte ou Descend », deux boutons en le posant, et une flèche sur l’escalier qui montre le sens.
+- Les murs d’en haut : « À la main, avec une aide » : les murs du bas se voient en pâle, et un bouton « Comme en bas » les copie.
+- Un plancher en haut, sans murs autour : « Un chantier pas fini » : rien ne compte tant que les murs ne sont pas fermés, et le toit du bas reste en place en attendant. Pas de terrasse.
+- Étage ou grenier ? « Un choix en arrivant » : en haut, le jeu demande une fois « Étage ou Grenier ? », puis on pose le sol et les murs.
+
 Dans ce cahier, quand deux lignes se contredisent, la plus récente (la plus basse) l’emporte.
 
 ## La maquette
