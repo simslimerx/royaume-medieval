@@ -47,6 +47,7 @@ import { tenirVin } from './vin';
 import { comblerLesBetes } from './triche';
 import { betesSansBesoins } from './triche-etat';
 import { HEURE_SENTIERS } from './donnees/sentiers';
+import { tenirMaisons } from './maisons-temps';
 
 /** Le temps qui passe. */
 
@@ -124,6 +125,7 @@ function unPas(m: Monde): void {
   if (betesSansBesoins(m.sim)) comblerLesBetes(m);
   soigner(m);
   passerNature(m);
+  if (m.sim.demeures && !m.sim.seulement) { const la = m.etat.maisons; tenirMaisons(m); if (m.etat.maisons !== la) accorder(m, true); }
   if (m.sim.fours) tenirFours(m);
   if (m.sim.elevage) tenirElevage(m);
   if (m.sim.roles) tenirRoles(m);

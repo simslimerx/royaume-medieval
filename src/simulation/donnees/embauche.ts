@@ -56,7 +56,7 @@ export const ZONE_PEINTE = { max: 6000 };
 export const AVIS_MAX = 12;
 /** Ce que l'on peut confier à quelqu'un, par ordre permanent ou par avis, dans l'ordre où le proposer. */
 export const TRAVAUX_A_CONFIER: readonly GenreTravail[] = ['abattre', 'replanter', 'enlever_rocher', 'becher', 'semer', 'apporter_graines', 'desherber', 'recolter', 'cueillir', 'batir', 'apporter_materiaux', 'ranger', 'approvisionner', 'garnir_feu', 'glaner', 'debroussailler', 'arracher_souche', 'scier', 'conserver', 'ouvrager', 'fondre', 'trier', 'cuisiner', 'forger_outil',
-  'arroser', 'pailler', 'fumer_champ', 'soigner', 'tondre', 'faucher_foin', 'botteler', 'recolter_ruche', 'tailler_vigne', 'vendanger', 'puiser', 'reparer', 'entretenir_outil', 'poser',
+  'arroser', 'pailler', 'fumer_champ', 'soigner', 'tondre', 'faucher_foin', 'botteler', 'recolter_ruche', 'tailler_vigne', 'vendanger', 'puiser', 'reparer', 'entretenir_maison', 'entretenir_outil', 'poser',
   'pecher', 'poser_collet', 'relever_collet', 'chasser',
   'creuser', 'extraire', 'prospecter', 'tailler', 'creuser_terre', 'remblayer'];
 /** Chaque jour, ces travaux sont l'affaire de quelqu'un du métier (décision du créateur). Un seul suffit parmi ceux-là. Sur un ordre, à un endroit montré, chacun peut encore s'y essayer. */
@@ -74,7 +74,7 @@ export const CATEGORIES_TRAVAUX: readonly { id: string; nom: string; travaux: re
   { id: 'manger', nom: 'Manger et boire', travaux: ['cuisiner', 'conserver', 'pecher', 'poser_collet', 'relever_collet', 'chasser', 'puiser'] },
   { id: 'betes', nom: 'Bêtes', travaux: ['soigner', 'tondre', 'faucher_foin', 'botteler', 'recolter_ruche'] },
   { id: 'ateliers', nom: 'Ateliers et outils', travaux: ['ouvrager', 'fondre', 'trier', 'forger_outil', 'entretenir_outil'] },
-  { id: 'batir', nom: 'Bâtir et réparer', travaux: ['batir', 'apporter_materiaux', 'poser', 'reparer', 'creuser_terre', 'remblayer'] },
+  { id: 'batir', nom: 'Bâtir et réparer', travaux: ['batir', 'apporter_materiaux', 'poser', 'reparer', 'entretenir_maison', 'creuser_terre', 'remblayer'] },
   { id: 'pierre', nom: 'Pierre et mine', travaux: ['enlever_rocher', 'tailler', 'creuser', 'extraire', 'prospecter'] },
   { id: 'maison', nom: 'Ranger et chauffer', travaux: ['ranger', 'garnir_feu', 'approvisionner'] },
 ];

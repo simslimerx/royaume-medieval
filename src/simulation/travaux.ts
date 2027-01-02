@@ -64,6 +64,8 @@ import { blocageSoif, ouvrerSoif, travailSoif, travauxSoif } from './soif';
 import { blocageElevage, dElevageSurOrdre, ouvrerElevage, placeGardee, travailElevage, travauxElevage } from './elevage';
 import { blocageChasse, chasseSurOrdre, ouvrerChasse, travailChasse, travauxChasse } from './chasse';
 import { feuAEteindre } from './usure';
+import { ruineSous } from './ruines';
+import { estEntretien, ouvrerMaison, sEnCharge, travailMaison, travauxMaisons } from './vieillir';
 import { attendLeBeau, blocageMeteo, ouvrerMeteo, travailMeteo, travauxMeteo } from './meteo';
 import { entrepotQuiManque, transitEnPassant, estTransit, horsDeLaGarde, lieuDuStockId, placeReglee, travailEntrepot } from './entrepots';
 import { dansLaZone } from './zone-peinte';
@@ -120,7 +122,7 @@ export interface Travail {
   /** Pour garnir un entrepôt, sans que personne ne l'ait demandé (`production.ts`) : seulement qui veut bien (`veutFabriquer`). */
   fabrique?: true;
   /** Une fournée lancée ainsi : le travail qu'elle est dans une liste. Y porter la matière en fait partie. */
-  ouvrage?: 'fondre' | 'ouvrager';
+  ouvrage?: 'fondre' | 'ouvrager' | 'entretenir_maison';
   /** Réservé à cette personne. */
   pour?: string;
   /** Vers où il se tourne en travaillant ; absent : vers `x`, `y`. */
@@ -625,11 +627,11 @@ function arrosage(m: Monde, id: string): Travail | null {
 }
 
 /** Les travaux du premier lot du chapitre 4 : « d:<morceau>/<id> ». Un réglage éteint : aucun. */
-function duLot(m: Monde, cle: string): { morceau: 'etage' | 'four' | 'soif' | 'elevage' | 'chasse' | 'meteo'; id: string } | null {
+function duLot(m: Monde, cle: string): { morceau: 'etage' | 'four' | 'soif' | 'elevage' | 'chasse' | 'meteo' | 'maison'; id: string } | null {
   const i = cle.indexOf('/');
   const morceau = cle.slice(2, i);
   const id = cle.slice(i + 1);
-  return (morceau === 'etage' && m.sim.montagne?.filons) || (morceau === 'four' && m.sim.fours) || (morceau === 'soif' && m.sim.soif) || (morceau === 'elevage' && m.sim.elevage) || (morceau === 'chasse' && m.sim.chasse) || (morceau === 'meteo' && m.sim.meteo) ? { morceau, id } : null;
+  return (morceau === 'etage' && m.sim.montagne?.filons) || (morceau === 'four' && m.sim.fours) || (morceau === 'soif' && m.sim.soif) || (morceau === 'elevage' && m.sim.elevage) || (morceau === 'chasse' && m.sim.chasse) || (morceau === 'meteo' && m.sim.meteo) || (morceau === 'maison' && m.sim.demeures) ? { morceau, id } : null;
 }
 function travailDuLot(m: Monde, cle: string): Travail | null {
   const la = duLot(m, cle);
@@ -640,6 +642,7 @@ function travailDuLot(m: Monde, cle: string): Travail | null {
     case 'elevage': return travailElevage(m, la.id);
     case 'chasse': return travailChasse(m, la.id);
     case 'meteo': return travailMeteo(m, la.id);
+    case 'maison': return travailMaison(m, la.id);
     default: return null;
   }
 }
@@ -651,6 +654,7 @@ function ouvrerDuLot(m: Monde, t: Travail, heures: number, soin: number): boolea
     case 'elevage': return ouvrerElevage(m, t, heures);
     case 'chasse': return ouvrerChasse(m, t, heures);
     case 'meteo': return ouvrerMeteo(m, t, heures);
+    case 'maison': return ouvrerMaison(m, t, heures);
     default: return true;
   }
 }
@@ -753,6 +757,7 @@ function listerTravaux(m: Monde): Travail[] {
   if (m.sim.elevage) res.push(...travauxElevage(m));
   if (m.sim.chasse) res.push(...travauxChasse(m));
   if (m.sim.meteo?.paille) res.push(...travauxMeteo(m));
+  if (m.sim.demeures) res.push(...travauxMaisons(m));
   return res;
 }
 
@@ -831,7 +836,8 @@ function refusDuLieu(m: Monde, t: Travail, qui: string): string | null {
   if (!p || p.statut === 'joueur' || p.consignes.some((c) => c.zone && repondA(t, c))) return null;
   const de = stockDe(m, t.transport?.de ?? t.source);
   if (de && !peutSeServir(m, p, de, t.transport?.ressource ?? (t.genre === 'scier' ? 'bois' : undefined))) return 'Ces affaires ne sont pas dans une zone commune : tes employés n’y touchent pas.';
-  const atelier = t.cle[0] === 'd' || t.cle[0] === 'u' || t.cle[0] === 'x' || (t.chevalet && t.cle[0] === 'q');
+  // Ses gens entretiennent toutes les maisons du joueur, la sienne aussi : ils restent dehors et n'y prennent rien.
+  const atelier = (t.cle[0] === 'd' && t.genre !== 'entretenir_maison') || t.cle[0] === 'u' || t.cle[0] === 'x' || (t.chevalet && t.cle[0] === 'q');
   return atelier && !peutSeServir(m, p, { x: t.x, y: t.y }) ? 'Cet atelier n’est pas dans une zone commune : tes employés ne peuvent pas s’en servir.' : null;
 }
 /** Pourquoi un travail n'avance pas : une phrase pour le joueur, ou null s'il peut se faire. `sauf` : la personne qui demande. `outil` : faux, sans regarder s'il lui en manque un. */
@@ -845,6 +851,8 @@ export function raisonBlocage(m: Monde, t: Travail, sauf?: string, outil = true)
   const chantier = t.cle[0] === 'c' || t.cle[0] === 'a' ? m.sim.chantiers.find((x) => x.id === t.cle.slice(2)) : undefined;
   const serre = chantier && sansAbord(m.etat, chantier);
   if (serre) return serre;
+  const ruine = chantier?.genre === 'maison' && m.sim.demeures?.ruines.length ? ruineSous(m, chantier.id.split('^')[0]!) : null;
+  if (ruine) return ruine;
   const pasALui = m.sim.terres && sauf !== undefined ? refusDuLieu(m, t, sauf) : null;
   if (pasALui) return pasALui;
   const ferme = lieuFerme(m, t, sauf);
@@ -1164,8 +1172,8 @@ export function lePlusUtile(m: Monde, p: Personne, voulu: (t: Travail) => boolea
  * chantier. Celles-ci, le personnage du joueur les scie quand même : le chantier est le sien. Couper un arbre non plus : « couper des arbres, ça, je
  * ne veux pas » (décision du créateur), même quand c'est un autre qui l'a choisi dans sa zone. Fumer et sécher non plus, sauf si le joueur l'a commandé.
  */
-const prendDeLuiMeme = (m: Monde, p: Personne, t: Travail): boolean =>
-  !(t.fabrique || ((t.cle === 'q:1' || t.genre === 'abattre' || (t.genre === 'conserver' && !ordreDuMoment(m, t.cle.slice(2)))) && p.statut !== 'joueur')) || (p.autonome && veutFabriquer(m.sim, p)) || p.consignes.some((c) => repondA(t, c));
+const prendDeLuiMeme = (m: Monde, p: Personne, t: Travail): boolean => (!estEntretien(t) || sEnCharge(m, p, t, (q) => q.consignes.some((c) => repondA(t, c)))) && (
+  !(t.fabrique || ((t.cle === 'q:1' || t.genre === 'abattre' || (t.genre === 'conserver' && !ordreDuMoment(m, t.cle.slice(2)))) && p.statut !== 'joueur')) || (p.autonome && veutFabriquer(m.sim, p)) || p.consignes.some((c) => repondA(t, c)));
 const poidsDe = (m: Monde, t: Travail): number => POIDS_IMPORTANCE[m.sim.importances[t.genre] ?? 2] * POIDS_IMPORTANCE[t.priorite];
 /**
  * L'ouvrage demandé qui passe avant un filon que l'on exploite de soi-même : tout ce qui se fait à la pioche (puits, galerie, rocher), et, pour le

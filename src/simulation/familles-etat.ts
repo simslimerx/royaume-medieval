@@ -61,6 +61,8 @@ export interface TerreFamille {
   readonly convenu?: number;
   /** La saison où ce loyer est monté (année × 4 + saison) : une seule hausse par saison. */
   readonly monte?: number;
+  /** La maison du joueur où ils logent est usée : part de loyer qu'ils ne paient pas (`maisons-temps.ts`). Absent : rien. */
+  readonly rabais?: number;
   /** Pas où ils ont refusé de revendre leur terre. */
   readonly refus?: number;
   readonly depuis: number;
@@ -332,7 +334,7 @@ function terreLue(v: unknown): TerreFamille | null {
   const maisonId = texte(v['maisonId']);
   const facon = v['facon'] as FaconFamille;
   if (facon === 'maison' ? !maisonId : !parcelle) return null;
-  return { facon, ...(parcelle && { parcelle }), ...(maisonId && { maisonId }), ...(v['vendue'] === true && { vendue: true as const }), ...(fini(v['prix']) && { prix: Math.max(0, v['prix']) }), ...(fini(v['du']) && v['du'] > 0 && { du: v['du'], part: fini(v['part']) && v['part'] > 0 ? v['part'] : v['du'] / 16 }), ...(fini(v['loyer']) && { loyer: Math.max(0, v['loyer']) }), ...(fini(v['convenu']) && v['convenu'] > 0 && { convenu: v['convenu'] }), ...(fini(v['monte']) && { monte: Math.floor(v['monte']) }), ...(fini(v['refus']) && { refus: v['refus'] }), depuis: fini(v['depuis']) ? v['depuis'] : 0 };
+  return { facon, ...(parcelle && { parcelle }), ...(maisonId && { maisonId }), ...(v['vendue'] === true && { vendue: true as const }), ...(fini(v['prix']) && { prix: Math.max(0, v['prix']) }), ...(fini(v['du']) && v['du'] > 0 && { du: v['du'], part: fini(v['part']) && v['part'] > 0 ? v['part'] : v['du'] / 16 }), ...(fini(v['loyer']) && { loyer: Math.max(0, v['loyer']) }), ...(fini(v['convenu']) && v['convenu'] > 0 && { convenu: v['convenu'] }), ...(fini(v['monte']) && { monte: Math.floor(v['monte']) }), ...(fini(v['rabais']) && v['rabais'] > 0 && { rabais: Math.min(1, v['rabais']) }), ...(fini(v['refus']) && { refus: v['refus'] }), depuis: fini(v['depuis']) ? v['depuis'] : 0 };
 }
 /** Un plan se dessine sans rien vérifier : on ne garde que ceux qui ont tout ce qu'il faut. */
 const estPlan = (v: unknown): v is PlanMaison =>

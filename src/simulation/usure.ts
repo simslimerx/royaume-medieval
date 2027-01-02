@@ -25,6 +25,9 @@ import { type ResultatTache, commander } from './taches';
 import { eauLaPlusProche } from './terre';
 import type { Lieu, Travail } from './travaux';
 import { effetsDuTemps } from './meteo';
+import type { EtatMaison } from './donnees/demeures';
+import { poidsDeLaNeige } from './incidents-maison';
+import { ensemble, mursAReparer, remettreANeuf, vieillirDe } from './vieillir';
 
 /**
  * L'usure douce : un toit vieillit, une tempête rare arrache quelques bottes, et l'on répare. Rien n'est jamais détruit : ni maison, ni meuble,
@@ -199,7 +202,7 @@ export function passerUsure(m: Monde): void {
   recenser(m);
   const u = m.sim.usure!;
   if (Math.floor(m.heure) === 0 && (u.toits.length || u.clotures.length)) {
-    m.sim.usure = { ...u, toits: u.toits.map((t) => ({ ...t, etat: Math.max(0, t.etat - 1 / ficheToit(t.type).jours) })), clotures: u.clotures.map((c) => ({ ...c, etat: Math.max(0, c.etat - 1 / CLOTURES_USEES.jours) })) };
+    m.sim.usure = { ...u, toits: u.toits.map((t) => ({ ...t, etat: Math.max(0, t.etat - poidsDeLaNeige(m.sim, t.id) / ficheToit(t.type).jours) })), clotures: u.clotures.map((c) => ({ ...c, etat: Math.max(0, c.etat - 1 / CLOTURES_USEES.jours) })) };
   }
   const t = prochaineTempete(m);
   if (t && t.jour === Math.floor(m.jour) && m.heure >= TEMPETE.coup && m.sim.usure!.tempete !== t.jour) souffler(m, t.jour);
@@ -230,6 +233,8 @@ interface Reparation {
   besoin: Contenu;
   heures: number;
   etat: number;
+  /** L'état des murs, réparés avec le toit : un seul bouton, un seul prix. Absent : le toit seul. */
+  murs?: EtatMaison;
 }
 /** À côté d'une clôture, du côté où est le joueur : on ne se tient pas dessus. */
 function aCote(m: Pick<Monde, 'etat' | 'sim'>, a: Vec, b: Vec): Vec {
@@ -254,7 +259,10 @@ function cible(m: Pick<Monde, 'etat' | 'sim'>, objetId: string | undefined): Rep
     const f = ficheToit(t.type);
     const use = c.surface * (1 - t.etat);
     const ou = tourDe(m.etat, h)[0] ?? { x: h.x, y: h.y };
-    return { genre: 'toit', ou: { x: ou.x, y: ou.y }, vers: centreDeGravite(contoursMonde(h)), besoin: entier(f.ressource, use * f.parMetre), heures: Math.max(ENTRETIEN.min, use * ENTRETIEN.heures), etat: t.etat };
+    const [vers, heures] = [centreDeGravite(contoursMonde(h)), Math.max(ENTRETIEN.min, use * ENTRETIEN.heures)];
+    const murs = m.sim.demeures ? mursAReparer(m, h) : null;
+    if (murs) return { genre: 'toit', ou: { x: ou.x, y: ou.y }, vers, besoin: ensemble(murs.besoin, t.etat > ENTRETIEN.reparable ? {} : entier(f.ressource, use * f.parMetre)), heures: Math.max(murs.heures, heures), etat: t.etat, murs: murs.etat };
+    return { genre: 'toit', ou: { x: ou.x, y: ou.y }, vers, besoin: entier(f.ressource, use * f.parMetre), heures, etat: t.etat };
   }
   if (sorte === 'cloture') {
     const c = u.clotures.find((x) => x.id === id);
@@ -274,7 +282,7 @@ export function preparerReparation(etat: EtatJeu, d: Reparer): Neuve | { raison:
   const objetId = 'maisonId' in d ? `toit:${d.maisonId}` : 'traceId' in d ? `cloture:${d.traceId}` : `degat:${d.degatId}`;
   const c = cible({ etat, sim: sim as unknown as Monde['sim'] }, objetId);
   if (!c) return { raison: 'Il n’y a rien à réparer ici.' };
-  if (c.etat > ENTRETIEN.reparable) return { raison: c.genre === 'toit' ? 'Ce toit est encore presque neuf.' : 'Cette clôture tient encore bien.' };
+  if (c.etat > ENTRETIEN.reparable && !c.murs) return { raison: c.genre === 'toit' ? 'Ce toit est encore presque neuf.' : 'Cette clôture tient encore bien.' };
   return { genre: 'reparer', objetId, x: c.ou.x, y: c.ou.y, vers: c.vers, rayon: c.genre === 'epouvantail' ? 0.6 : 0.2, heures: c.heures, besoin: c.besoin, produit: {} };
 }
 /** Voyages pour tout apporter : ce qu'on porte en une fois, puis on pose cette part-là. */
@@ -286,9 +294,11 @@ export function travailDeReparation(m: Monde, t: Tache): Lieu {
   const ou = aChercher(t) ? ouPrendre(m, charge(t), t) : null;
   return ou ? { ...ou, heures: 0.05, fait: 0 } : { x: t.x, y: t.y, heures: t.heures, fait: t.fait, ...(t.vers && { regard: t.vers }) };
 }
+/** Ce qui manque, la première matière dont on n'a pas assez. */
+const manquante = (m: Pick<Monde, 'sim'>, c: Contenu): IdRessource => (entrees(c).find(([r, q]) => !recetteTenue(m, [{ [r]: q }])) ?? entrees(c)[0]!)[0];
 export function blocageDeReparation(m: Monde, t: Tache): string | null {
   if (!aChercher(t) || recetteTenue(m, [charge(t)])) return null;
-  const r = entrees(t.besoin!)[0]![0];
+  const r = manquante(m, charge(t));
   return `Il manque ${AVEC_ARTICLE[r]} pour cette réparation.`;
 }
 export function reparer(m: Monde, t: Tache, heures: number): boolean {
@@ -307,6 +317,7 @@ export function reparer(m: Monde, t: Tache, heures: number): boolean {
   const [sorte, id] = [t.objetId!.slice(0, t.objetId!.indexOf(':')), t.objetId!.slice(t.objetId!.indexOf(':') + 1)];
   const u = m.sim.usure;
   if (!u) return true;
+  if (sorte === 'toit' && m.sim.demeures) remettreANeuf(m, id);
   m.sim.usure = sorte === 'toit' ? { ...u, toits: u.toits.map((x) => (x.id === id ? { id: x.id, pieces: x.pieces, type: x.type, etat: 1, trous: 0 } : x)) } : sorte === 'cloture' ? { ...u, clotures: u.clotures.map((x) => (x.id === id ? { ...x, etat: 1 } : x)) } : { ...u, degats: u.degats.filter((x) => x.id !== id) };
   return true;
 }
@@ -355,6 +366,8 @@ export interface AReparer {
   /** Déjà demandé : la tâche à annuler, et la part faite. */
   tacheId?: string;
   avancement?: number;
+  /** Les murs aussi sont abîmés (`vieillir.ts`) : leur état. */
+  murs?: EtatMaison;
 }
 /** Tout ce qui peut se réparer, le plus pressé d'abord. */
 export function aReparer(m: Monde): AReparer[] {
@@ -362,11 +375,12 @@ export function aReparer(m: Monde): AReparer[] {
   if (!u) return [];
   const decrire = (id: string, demande: Reparer, phrase: string, presse: boolean, plus: Pick<AReparer, 'maisonId' | 'traceId' | 'exterieurId'>): AReparer[] => {
     const c = cible(m, id);
-    if (!c || c.etat > ENTRETIEN.reparable) return [];
+    if (!c || (c.etat > ENTRETIEN.reparable && !c.murs)) return [];
+    const v = c.murs && plus.maisonId !== undefined ? vieillirDe(m, plus.maisonId) : null;
     const tache = m.sim.taches.find((t) => t.genre === 'reparer' && t.objetId === id);
     const besoin = tache?.besoin ?? c.besoin;
-    const manque = tache ? blocageDeReparation(m, tache) : recetteTenue(m, [besoin]) ? null : `Il manque ${AVEC_ARTICLE[entrees(besoin)[0]![0]]} pour cette réparation.`;
-    return [{ id, genre: c.genre, phrase, etat: c.etat, presse, materiaux: entrees(besoin), heures: tache?.heures ?? c.heures, ou: c.ou, ...plus, demande, possible: !manque, ...(manque && { raison: manque }), ...(tache && { tacheId: tache.id, avancement: tache.fait / tache.heures }) }];
+    const manque = tache ? blocageDeReparation(m, tache) : recetteTenue(m, [besoin]) ? null : `Il manque ${AVEC_ARTICLE[manquante(m, besoin)]} pour cette réparation.`;
+    return [{ id, genre: c.genre, phrase: v?.phrase ?? phrase, etat: c.etat, presse: presse || !!v?.vieillit, ...(c.murs && { murs: c.murs }), materiaux: entrees(besoin), heures: tache?.heures ?? c.heures, ou: c.ou, ...plus, demande, possible: !manque, ...(manque && { raison: manque }), ...(tache && { tacheId: tache.id, avancement: tache.fait / tache.heures }) }];
   };
   const NOMS: Readonly<Record<string, string>> = { chaume: 'de chaume', bardeaux: 'de bardeaux', lauzes: 'de lauzes', ardoise: 'd’ardoise', plomb: 'de plomb', cuivre: 'de cuivre', toit_dore: 'd’ardoise et d’or' };
   return [

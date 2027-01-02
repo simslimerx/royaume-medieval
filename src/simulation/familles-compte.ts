@@ -95,7 +95,8 @@ export function tauxPour(f: Pick<Famille, 'terre' | 'compte'>, voulus: Taux, ran
   // Un loyer convenu à l'année se porte comme une part de ce qu'elle gagne : six jours à la fois, et jamais plus qu'elle n'a.
   const convenu = f.terre?.loyer;
   const leves = tauxLeves(convenu ? { ...voulus, loyer: 1 } : convenu === undefined ? voulus : { ...voulus, loyer: 0 }, rang, grace);
-  const t = convenu && leves.loyer ? { ...leves, loyer: partDuLoyer(f as Famille) } : leves;
+  const plein = convenu && leves.loyer ? { ...leves, loyer: partDuLoyer(f as Famille) } : leves;
+  const t = f.terre?.rabais && plein.loyer ? { ...plein, loyer: plein.loyer * (1 - f.terre.rabais) } : plein;
   if (f.terre?.facon !== 'vendue' && !f.terre?.vendue) return t;
   const { loyer: _loyer, ...autres } = t;
   return autres;

@@ -30,6 +30,7 @@ import { detteTotale } from './prets-etat';
 import type { TerreFamille } from './familles-etat';
 import { occupants } from './familles-union';
 import { entier, familleDe, ouvrageDe } from './troncons';
+import { pertesDe } from './vieillir';
 
 /**
  * L'AVOIR TOTAL du joueur, en pièces : tout ce qu'il possède, au prix où cela vaut encore quelque chose. Lecture seule. À ne pas confondre avec
@@ -113,9 +114,10 @@ function maisons(etat: EtatJeu, sim: Simulation): { valeur: number; use: number 
     const bati = batiMaisonDe(etat, h.id)?.postes;
     if (!bati && sim.batis) continue;
     const etatDuToit = sim.usure?.toits.find((t) => t.id === base.id)?.etat ?? 1;
+    const murs = pertesDe(sim, base.id).valeur;
     for (const p of partsDe(h)) {
       const v = (bati ? Math.min(p.quantite, bati[p.cle] ?? 0) : p.quantite) * p.prix * reste;
-      const perdu = p.toit ? v * (1 - selonEtat(etatDuToit, COMPTE.toitUse)) : 0;
+      const perdu = p.toit ? v * (1 - selonEtat(etatDuToit, COMPTE.toitUse)) : v * murs;
       valeur += v - perdu;
       use += perdu;
     }

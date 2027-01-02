@@ -51,6 +51,7 @@ export function travauxIci(etat: EtatJeu, z: ZoneDeTravail): GenreTravail[] {
     }
   }
   for (const g of ['forger_outil', 'tailler'] as const) if (sonAtelier(m, g, la)) r.add(g);
+  if (m.sim.demeures && etat.maisons.some((h) => la(h))) r.add('entretenir_maison');
   // Et tout ce qui y attend déjà : les bêtes, la mine, un fossé, une ruche.
   const confiables = new Set(TRAVAUX_A_CONFIER);
   for (const t of tousLesTravaux(m)) if (confiables.has(t.genre) && la(t)) r.add(t.genre);
@@ -80,7 +81,7 @@ export function travauxAConfier(etat: EtatJeu, personneId?: string): readonly Ge
     ...(etat.exterieurs.some((e) => e.type === 'ruche') || (s?.elevage as { ruches?: readonly unknown[] } | undefined)?.ruches?.length ? [] : (['recolter_ruche'] as const)),
     ...(vigne ? [] : (['tailler_vigne', 'vendanger'] as const)), ...(s?.montagne ? [] : (['creuser', 'extraire', 'prospecter', 'tailler'] as const)),
     ...(s?.peche ? [] : (['pecher', 'poser_collet', 'relever_collet'] as const)),
-    ...(s?.soif ? [] : (['puiser'] as const)), ...(s?.meteo ? [] : (['pailler'] as const)), ...(s?.outils ? [] : (['entretenir_outil', 'forger_outil'] as const)), ...(s?.cuisine ? [] : (['cuisiner', 'conserver', 'arroser'] as const)), ...(s?.fours ? [] : (['ouvrager', 'fondre', 'trier'] as const)),
+    ...(s?.soif ? [] : (['puiser'] as const)), ...(s?.meteo ? [] : (['pailler'] as const)), ...(s?.demeures ? [] : (['entretenir_maison'] as const)), ...(s?.outils ? [] : (['entretenir_outil', 'forger_outil'] as const)), ...(s?.cuisine ? [] : (['cuisiner', 'conserver', 'arroser'] as const)), ...(s?.fours ? [] : (['ouvrager', 'fondre', 'trier'] as const)),
   ]);
   // Un avis au babillard ne dit ni quel dépôt, ni où replanter : ces deux-là ne se donnent qu'à quelqu'un.
   if (!s?.entrepots || personneId === undefined) sans.add('approvisionner');

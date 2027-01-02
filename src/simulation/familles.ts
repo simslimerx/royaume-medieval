@@ -819,6 +819,7 @@ function direLoyer(m: Monde, f: Famille): string {
   if (enGrace(s, pas)) return 'Tu leur fais grâce en ce moment.';
   if (f.terre?.facon === 'vendue' || f.terre?.vendue) return f.terre.du ? `Pas de loyer : ils sont chez eux. Ils te doivent encore ${Math.ceil(f.terre.du)} pièces, qu’ils rendent sur leur récolte.` : 'Pas de loyer : ils sont chez eux.';
   if (!Object.keys(tauxPour(f, tauxVoulus(s), m.sim.richesse?.rang ?? 1, pas, false)).length) return 'Tu ne leur prends rien.';
+  if (f.terre?.rabais) return `Leur maison est abîmée : ils paient ${Math.round(f.terre.rabais * 100)} % de moins tant qu’elle n’est pas réparée.`;
   return c?.dernier ? `Dernier loyer : ${direDernier(c.dernier)}.` : 'Le loyer se porte tous les six jours : en pièces s’ils en ont, sinon en grain ou en ouvrage.';
 }
 /** Toute sa zone, ou sa parcelle tracée à la main. */
@@ -843,7 +844,7 @@ const voir = (m: Monde, f: Famille): VueFamille => {
     : compte?.part ? compte.part.phrase : compte?.demande ? `Il leur manque ${AIDE.jours} jours de pain.` : compte?.toitFuit ? 'Leur toit fuit.' : `Ils vivent chez eux.${((t) => t && ` ${t}`)(direAttente(m, f))}`;
   return {
     id: f.id, nom: f.nom, metier, fortune: FORTUNES.find(([a]) => f.bourse >= a)![chef.sexe === 'femme' ? 2 : 1], ames: f.membres.length, enfants: f.membres.length - adultes.length, caractere: CARACTERES[f.caractere].nom, caracterePhrase: CARACTERES[f.caractere].phrase,
-    gouts: `${COULEURS[f.gouts.couleur].nom}, ${GOUTS[f.gouts.aime]}`, couleur: COULEURS[f.gouts.couleur].teinte, bourse: f.bourse, surface: f.surface, loyer: f.terre?.loyer ?? compte?.parAn ?? loyerParAn(f, (tauxVoulus(m.sim.familles).loyer ?? 0) / 100), loyerDit: direLoyer(m, f), etape: f.etape, phrase, ...(reste !== undefined && { reste }),
+    gouts: `${COULEURS[f.gouts.couleur].nom}, ${GOUTS[f.gouts.aime]}`, couleur: COULEURS[f.gouts.couleur].teinte, bourse: f.bourse, surface: f.surface, loyer: (f.terre?.loyer !== undefined ? Math.round(f.terre.loyer * (1 - (f.terre.rabais ?? 0))) : undefined) ?? compte?.parAn ?? loyerParAn(f, (tauxVoulus(m.sim.familles).loyer ?? 0) / 100), loyerDit: direLoyer(m, f), etape: f.etape, phrase, ...(reste !== undefined && { reste }),
     ou: vus[0] ? { x: vus[0].x, y: vus[0].y } : (fondateur ?? f.sortie), ...(fondateur && { fondateur: chef.nom }),
     membres: f.membres.map((x, i) => { const age = ageDe(x, m.sim.pas); return { id: x.id, nom: x.nom, age, quoi: vus[i]?.metier ?? '', fait: vus[i]?.phrase ?? '' }; }),
     ...(t && { terre: t.facon === 'maison' ? (t.vendue ? `Maison achetée${t.prix ? ` ${t.prix} pièces` : ''}` : 'Dans une maison à toi') : `${t.facon === 'loue' ? 'Terre louée' : `Terre achetée${t.prix ? ` ${t.prix} pièces` : ''}`}, ${surfaceDe(m.etat, f)} m²` }),

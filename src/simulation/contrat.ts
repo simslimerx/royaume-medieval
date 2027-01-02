@@ -839,6 +839,8 @@ export type GenreTravail = 'soigner' | GenreTache | 'creuser_terre' | 'remblayer
   | 'replanter'
   // La météo : couvrir un champ de paille avant une gelée.
   | 'pailler'
+  /** Les maisons qui vieillissent (`vieillir.ts`) : la visite de l'année, leurs petits ennuis, ce qu'on fait d'une ruine. */
+  | 'entretenir_maison'
   // La vigne : la taille de l'hiver, la vendange de l'automne.
   | 'tailler_vigne' | 'vendanger';
 /** Pourquoi une ressource est entrée ou sortie : rien ne se crée ni ne disparaît autrement. */

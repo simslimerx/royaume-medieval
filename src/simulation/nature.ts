@@ -7,6 +7,7 @@ import type { EspecePiegee, GenreTache, Tache } from './contrat';
 import { type Designation, type Neuve, ajouterTache, preparer } from './designation';
 import { alertesChasse, tenirChasse } from './chasse';
 import { ENTRETIEN } from './donnees/usure';
+import { BRAS_REPARATION } from './donnees/vieillir';
 import { COLLETS, PECHE } from './donnees/peche';
 import { ID_JOUEUR } from './donnees/depart';
 import { SOURCES, TRAVAUX } from './donnees/travaux';
@@ -31,7 +32,7 @@ export function preparerNature(etat: EtatJeu, d: Extract<Designation, { genre: G
 }
 export function travailNature(m: Monde, t: Tache): Travail {
   const place = t.genre === 'pecher' ? travailDePeche(m, t) : t.genre === 'reparer' ? travailDeReparation(m, t) : travailDeCollet(m, t);
-  return { cle: `t:${t.id}`, genre: t.genre, priorite: t.priorite, portee: t.rayon + (t.genre === 'pecher' ? 0.7 : 1.2), ensemble: TRAVAUX[t.genre].ensemble, ...(t.pour !== undefined && { pour: t.pour }), ...(t.genre !== 'reparer' && t.genre !== 'poser_collet' && { nourrit: true }), ...place };
+  return { cle: `t:${t.id}`, genre: t.genre, priorite: t.priorite, portee: t.rayon + (t.genre === 'pecher' ? 0.7 : 1.2), ensemble: TRAVAUX[t.genre].ensemble, ...(t.pour !== undefined && { pour: t.pour }), ...(t.genre !== 'reparer' && t.genre !== 'poser_collet' && { nourrit: true }), ...(m.sim.demeures && t.objetId?.startsWith('toit:') && { ouvrage: 'entretenir_maison' as const, ensemble: BRAS_REPARATION }), ...place };
 }
 export function ouvrerNature(m: Monde, t: Tache, heures: number): boolean {
   return t.genre === 'pecher' ? pecher(m, t, heures) : t.genre === 'reparer' ? reparer(m, t, heures) : tendre(m, t, heures);
@@ -111,6 +112,7 @@ export function alertesNature(m: Monde): Alerte[] {
   for (const r of reparations(m)) {
     // Pendant qu'on l'éteint, on ne parle pas encore de réparer.
     if (!r.presse || r.tacheId !== undefined || (feu && !feu.eteint && r.maisonId === feu.maisonId)) continue;
+    if (r.murs) { res.push({ id: `reparer:${r.id}`, niveau: r.murs === 'patinee' ? 'info' : 'attention', phrase: `${r.phrase} ${r.raison ?? 'Touche-la pour la réparer.'}`, cause: r.murs, ou: r.ou }); continue; }
     const quoi = r.raison ? r.raison.charAt(0).toLowerCase() + r.raison.slice(1) : r.genre === 'toit' ? 'quelques heures suffisent pour le remettre à neuf.' : r.traceId !== undefined ? 'redresse-la.' : 'redresse-le.';
     res.push({ id: `reparer:${r.id}`, niveau: r.genre === 'toit' && r.etat < ENTRETIEN.gene ? 'attention' : 'info', phrase: `${r.phrase.slice(0, -1)} : ${quoi}`, ou: r.ou });
   }

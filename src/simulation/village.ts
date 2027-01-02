@@ -38,6 +38,7 @@ import { libreDe, prendreLibre } from './cote';
 import { graineTexte, hacher } from '../rendu/alea';
 import { suivreSoin } from './demeures';
 import { vieillirToit } from './usure';
+import { estimeDesRuines } from './ruines';
 import { cleMaison, nomDonne, pancarteDuLieu, planterOfferte, recopier } from './noms-lieux';
 import { type ResultatTache, commander } from './taches';
 
@@ -120,7 +121,7 @@ function finDuJour(m: Monde): void {
   const poids = avant.reduce((s, x) => s + x.a.poids, 0) / avant.length;
   const servis = la.filter((x) => avant.some(({ f }) => communsPres([x], f).length));
   const pannes = servis.filter((x) => enPanne(x.etat)).length;
-  const estime = avancerEstime(v.estime, { poids, pannes, gratuits: prixDuCommun(rangDe(m), tauxVoulus(m.sim.familles)) === 0 ? servis.length - pannes : 0, meubles: estimeDeLaMaison(m) + estimeDesHabits(m), vitres: estimeDesVitres(m) }, 1);
+  const estime = avancerEstime(v.estime, { poids, pannes, gratuits: prixDuCommun(rangDe(m), tauxVoulus(m.sim.familles)) === 0 ? servis.length - pannes : 0, meubles: estimeDeLaMaison(m) + estimeDesHabits(m) + estimeDesRuines(m.sim), vitres: estimeDesVitres(m) }, 1);
   const dons = v.journal.filter((x) => (x.quoi === 'don' || x.quoi === 'toit' || x.quoi === 'offre') && m.sim.pas - x.pas < JOURS_ANNEE * MINUTES_JOUR).length;
   const reputation = avancerReputation(v.reputation, bonsTraitements({ estime, poids, dons }), 1);
   ecrireVillage(m, { estime, reputation, ...(reputation >= 50 && v.parties > 0 && { parties: 0 }) });
@@ -503,7 +504,7 @@ export function essayerImpots(recu: EtatJeu, taux: Taux): EffetImpots {
   }
   const poids = familles.length ? somme / familles.length : leverImpots({ revenu: 100 }, tauxPour({}, taux, rangDe(m), 0, false)).poids;
   const pannes = communs.filter((x) => enPanne(x.etat)).length;
-  const estime = estimeParJour({ poids, pannes, gratuits: prixDuCommun(rangDe(m), taux) === 0 ? communs.length - pannes : 0, meubles: estimeDeLaMaison(m) + estimeDesHabits(m), vitres: estimeDesVitres(m) });
+  const estime = estimeParJour({ poids, pannes, gratuits: prixDuCommun(rangDe(m), taux) === 0 ? communs.length - pannes : 0, meubles: estimeDeLaMaison(m) + estimeDesHabits(m) + estimeDesRuines(m.sim), vitres: estimeDesVitres(m) });
   const [n, t] = [familles.length, Math.round(poids)];
   const alerte = !partiraient ? (poids > 25 ? `À ${t} %, l’impôt est ${jugementDe(poids)} : ${n > 1 ? 'elles tiennent' : 'elle tient'}, mais ne met${n > 1 ? 'tent' : ''} plus rien de côté. À la première disette, ${n > 1 ? 'elles auront' : 'elle aura'} faim.` : undefined)
     : `À ${t} %, l’impôt ruine tes gens. ${n === 1 ? `La famille partirait dans ${premiere} jour${premiere! > 1 ? 's' : ''}, et tu perdrais sa part.` : `${partiraient === n ? `Les ${n} familles partiraient` : `${partiraient} famille${partiraient > 1 ? 's' : ''} sur ${n} partirai${partiraient > 1 ? 'en' : ''}t`}, la première dans ${premiere} jour${premiere! > 1 ? 's' : ''}, et tu perdrais leur part.`}`;

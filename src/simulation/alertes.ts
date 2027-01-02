@@ -60,6 +60,7 @@ import { alertesElevage } from './elevage';
 import { alertesPrets } from './prets';
 import { alertesTenue } from './tenue';
 import { alertesMeteo } from './meteo';
+import { alertesMaisons } from './maisons-temps';
 import { alertesFours, ouTrouver } from './fours';
 import { type RemedeSoif, alertesSoif } from './soif';
 import { loinDeSesVivres } from './voyage';
@@ -378,6 +379,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   if (m.sim.montagne?.filons) res.push(...alertesEtages(m));
   if (m.sim.fours) res.push(...alertesFours(m));
   if (m.sim.elevage) res.push(...alertesElevage(m));
+  if (m.sim.demeures) res.push(...alertesMaisons(m));
   if (m.sim.meteo) res.push(...alertesMeteo(m));
   if (m.sim.vin) res.push(...alertesVin(m));
   return (nulBesoin(m) ? res.filter((a) => !DES_BESOINS.test(a.id)) : res).sort((a, b) => rang[a.niveau] - rang[b.niveau]);

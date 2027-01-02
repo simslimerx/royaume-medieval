@@ -46,6 +46,7 @@ import { passer, seLasse } from './embauche';
 import { couchePourLaNuit, finirSonLit, litPourLeJoueur, litsPris, reservesAuxAutres } from './lits';
 import { type PosteDeChantier, avancerPerche, passeurEnHaut, posteAuChantier, posteEnEquipe, poserPerche } from './postes';
 import { appelAuFeu, fuiteDuToit } from './usure';
+import { froidDesMurs, pertesDe } from './vieillir';
 import { ATTELAGE } from './donnees/attelage';
 import { aBras, aReprendre, chargeARentrer, aSaMonture, aSonCheval, chevalPret, cheminMonte, conduire, detacher, enSelle, finirSonPas, gardeLaBete, gesteDeSelle, lenteur, monterOuMener, quitterCheval, oublierMonture, passeAvec, portage, pourLabourer, pourPorter, prendSorte, prendreBete, ramener, rendementAraire, suiteDuVoyage, suivreEnSelle, trainDe, trainer } from './attelage';
 import { attendLettre, remiseEnCours, visiter } from './visites';
@@ -164,7 +165,7 @@ export function feuxDe(m: Monde): Feu[] {
 /** Sous un toit : le feu réchauffe, les ouvertures restées ouvertes refroidissent, les vitres gardent la chaleur. */
 function froidDedans(m: Monde, p: Personne, f: number, feu: number): number {
   const maison = maisonOu(m, p)?.id;
-  const n = portes().ouvertesDehors(vue(m), p) + fuiteDuToit(m.sim, maison ?? '') + (murOuvert(m, maison ?? '') ? 1 : 0);
+  const n = portes().ouvertesDehors(vue(m), p) + fuiteDuToit(m.sim, maison ?? '') + (m.sim.demeures ? froidDesMurs(m.sim, maison ?? '') : 0) + (murOuvert(m, maison ?? '') ? 1 : 0);
   return feu ? FROID.feu * feu * feuSousVitres(m, maison) * Math.max(0, 1 - n * FROID.perte) + f * n * FROID.ouverture : f * (FROID.toit * froidSousVitres(m, maison) + n * FROID.ouverture);
 }
 
@@ -185,7 +186,7 @@ function subir(m: Monde, p: Personne): Personne {
   const nuit = faitNuit(m.heure);
   // Une hutte : à peine mieux que dehors.
   const abri = dort && !maison && !roche && p.activite.meubleId ? ABRIS[faitDe(m.etat, p.activite.meubleId)?.type ?? ''] : undefined;
-  const sommeil = !dort ? SOMMEIL.eveil : !maison && !roche ? -(abri?.sommeil ?? SOMMEIL.dehors) : p.activite.meubleId ? -SOMMEIL.lit * sommeilDuLit(m, p.activite.meubleId) : -SOMMEIL.toit;
+  const sommeil = !dort ? SOMMEIL.eveil : !maison && !roche ? -(abri?.sommeil ?? SOMMEIL.dehors) : p.activite.meubleId ? -SOMMEIL.lit * sommeilDuLit(m, p.activite.meubleId) * (maison && m.sim.demeures ? 1 - pertesDe(m.sim, maison.id).confort : 1) : -SOMMEIL.toit;
   // Le feu de camp : on s'y chauffe un peu.
   const camp = !maison && !roche && genre === 'se_chauffer' && etape === 'faire' ? stockDe(m, p.activite.de) : undefined;
   if (camp) bruler(m, camp, FEU.bois * DT);
