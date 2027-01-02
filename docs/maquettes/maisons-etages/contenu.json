@@ -109,11 +109,11 @@
      "fait": "C’est l’ancienne formule, avec le bonus convenu."
     },
     {
-     "id": "fuite",
-     "nom": "Quand le toit est troué",
-     "dit": "Essaie les trois états. Touche G encore une fois pour voir le toit du dehors.",
-     "avant": "Peu importe où on met les choses, cela n’a pas d’incidence.",
-     "fait": "Corrigé : sous un toit troué, tout le grenier est humide pareil. Tu n’as pas à déplacer tes affaires d’un coin à l’autre."
+     "id": "incidents",
+     "nom": "Le toit troué et les autres incidents",
+     "dit": "Touche un incident, choisis l’hiver ou l’été, puis le bouton du bas pour le régler.",
+     "avant": "Refais la page du toit troué avec toutes les options, et toujours la même neige.",
+     "fait": "Les six incidents sont sur une seule page, avec la même neige partout. L’hiver, elle entre aussi par le toit troué et par la vitre cassée. Touche G une deuxième fois pour voir les trous du dehors."
     }
    ]
   },
@@ -166,18 +166,6 @@
      "dit": "La petite flamme de chaque bouton dit s’il y fait chaud ou froid. Essaie l’hiver et l’été, l’âtre et le foin, puis G, 1, 0 et −1.",
      "avant": "Refais le visuel de la neige.",
      "fait": "La neige est refaite : les toits, les lucarnes et le balcon en ont aussi, avec ses ombres bleues. La flamme est sur les boutons, le mot en haut, et les couleurs sur le plancher."
-    }
-   ]
-  },
-  {
-   "nom": "Les incidents",
-   "ecrans": [
-    {
-     "id": "incidents",
-     "nom": "Cinq petits incidents",
-     "dit": "Touche un incident pour le voir, puis le bouton du bas pour le régler.",
-     "avant": "Avons-nous d’autres incidents du genre à gérer ?",
-     "fait": "J’en propose cinq : les souris, l’eau au sous-sol, la neige lourde, la cheminée bouchée et la vitre cassée. Rien n’est détruit d’un coup, et le jeu t’avertit."
     }
    ]
   }
@@ -547,9 +535,9 @@
    ]
   },
   {
-   "chapitre": 7,
+   "chapitre": 4,
    "cle": "lesquels",
-   "texte": "Quels incidents garder ?",
+   "texte": "Avec le toit troué, quels incidents garder ?",
    "reponses": [
     "Les cinq",
     "Seulement ceux du temps : eau, neige et vitre",
@@ -558,7 +546,7 @@
    ]
   },
   {
-   "chapitre": 7,
+   "chapitre": 4,
    "cle": "souvent",
    "texte": "À quelle fréquence ?",
    "reponses": [
@@ -567,7 +555,7 @@
    ]
   },
   {
-   "chapitre": 7,
+   "chapitre": 4,
    "cle": "qui",
    "texte": "Qui les règle ?",
    "reponses": [

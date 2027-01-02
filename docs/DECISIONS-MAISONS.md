@@ -147,6 +147,8 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 
 - Chapitre 1 : « Les boutons selon la maison » accepté (vu sur sa page). Les chapitres 1, 2 et 3 sont donc acceptés au complet.
 
+- « me refarie la page quand le toit est troué au niveau de toutes les options que tu as defini et toujours meme neige » : une seule page au chapitre 4, le toit troué et les cinq autres incidents, avec la même neige partout ; le chapitre « Les incidents » n'existe plus à part.
+
 ## Pas décidé
 
 Qui entretient, et avec quoi ; ce que changent les états ; comment il est prévenu ; ce qu'on fait d'une ruine ; le coût d'un étage ; combien d'étages au plus.

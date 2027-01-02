@@ -10,13 +10,14 @@ import { planches } from './rendu/textures';
 
 /** MAQUETTE SEULEMENT. Cinq incidents d'une maison : ce que l'on voit, d'où cela vient, et ce qu'on y fait. Rien ici n'est une règle. */
 type Ctx = CanvasRenderingContext2D;
-export type Incident = 'souris' | 'eau' | 'neige' | 'fumee' | 'vitre';
-export const INCIDENTS: Record<Incident, { nom: string; n: number | null; hiver: boolean; mal: string; remede: string; fait: string }> = {
-  souris: { nom: 'Souris', n: 2, hiver: false, mal: 'Des souris mangent un peu de grain chaque jour.', remede: 'Faire venir un chat', fait: 'Le chat veille : les souris sont parties.' },
-  eau: { nom: 'Eau', n: -1, hiver: false, mal: 'Gros orage : l’eau entre au sous-sol. On y travaille lentement.', remede: 'Écoper au seau', fait: 'Le sol est sec. Un muret dehors l’évitera.' },
-  neige: { nom: 'Neige', n: null, hiver: true, mal: 'La neige pèse sur le toit. Il s’use plus vite.', remede: 'Déneiger le toit', fait: 'Le toit est dégagé. Il tient bon.' },
-  fumee: { nom: 'Fumée', n: 0, hiver: false, mal: 'La cheminée est bouchée : la fumée reste en bas.', remede: 'Ramoner', fait: 'La fumée monte de nouveau par la cheminée.' },
-  vitre: { nom: 'Vitre', n: 1, hiver: true, mal: 'La tempête a cassé une fenêtre : le froid entre.', remede: 'Poser un volet', fait: 'Le volet tient le froid dehors.' },
+export type Incident = 'toit' | 'souris' | 'eau' | 'neige' | 'fumee' | 'vitre';
+export const INCIDENTS: Record<Incident, { nom: string; n: number | null; mal: string; /** Dit autrement sous la neige. */ malHiver?: string; remede: string; fait: string }> = {
+  toit: { nom: 'Toit', n: 2, mal: 'Le toit est troué : tout le grenier est humide, et le grain s’abîme peu à peu.', malHiver: 'Le toit est troué : la neige entre, et tout le grenier est humide et froid.', remede: 'Réparer le toit', fait: 'Le toit est refait : tout sèche, rien de plus ne s’abîme.' },
+  souris: { nom: 'Souris', n: 2, mal: 'Des souris mangent un peu de grain chaque jour.', remede: 'Faire venir un chat', fait: 'Le chat veille : les souris sont parties.' },
+  eau: { nom: 'Eau', n: -1, mal: 'Gros orage : l’eau entre au sous-sol. On y travaille lentement.', malHiver: 'La neige fond : l’eau entre au sous-sol. On y travaille lentement.', remede: 'Écoper au seau', fait: 'Le sol est sec. Un muret dehors l’évitera.' },
+  neige: { nom: 'Neige', n: null, mal: 'La neige pèse sur le toit. Il s’use plus vite.', remede: 'Déneiger le toit', fait: 'Le toit est dégagé. Il tient bon.' },
+  fumee: { nom: 'Fumée', n: 0, mal: 'La cheminée est bouchée : la fumée reste en bas.', remede: 'Ramoner', fait: 'La fumée monte de nouveau par la cheminée.' },
+  vitre: { nom: 'Vitre', n: 1, mal: 'La tempête a cassé une fenêtre : la pluie et le vent entrent.', malHiver: 'La tempête a cassé une fenêtre : la neige et le froid entrent.', remede: 'Poser un volet', fait: 'Le volet ferme bien la fenêtre.' },
 };
 const souris = (c: Ctx, x: number, y: number, a: number, t: number): void => {
   c.save(); c.translate(x, y); c.rotate(a); c.scale(1.7, 1.7);
@@ -51,10 +52,18 @@ function manteau(): HTMLCanvasElement {
   return t;
 }
 /** Par-dessus la maison, dans son repère, en mètres. `k` : 1 tant que l'incident dure, puis descend à 0. */
-export function dessinerIncident(c: Ctx, quoi: Incident, k: number, t: number): void {
+export function dessinerIncident(c: Ctx, quoi: Incident, k: number, t: number, hiver: boolean): void {
   const fini = 1 - k;
   const qui = (x: number, y: number, angle: number, pose: 'attendre' | 'marteler' | 'creuser_pelle'): void => creerPersonnage({ graine: 4, role: 'paysan' }, { x, y, angle, pose, phase: (t / 1.1) % 1 }, 'meuble').dessiner(c, env);
-  if (quoi === 'souris') {
+  if (quoi === 'toit') {
+    // Sous chaque trou : ce qui tombe du ciel, et le jour. L'eau par terre est peinte avec le grenier.
+    for (const [x, y, R] of [[1.55, 1.5, 0.95], [7.1, 2.5, 0.8]] as const) {
+      if (k <= 0) continue;
+      if (hiver) { c.save(); c.globalAlpha = k; for (let i = 0; i < 9; i++) { const q = ovale(x + (hacher(i, 1) - 0.5) * R * 1.1, y + (hacher(i, 2) - 0.5) * R * 0.9, R * (0.24 + 0.16 * hacher(i, 3)), R * (0.2 + 0.12 * hacher(i, 4)), i, 0.2, 0, 16); c.fillStyle = i % 3 ? '#f4f8fe' : '#d5e0f4'; c.beginPath(); q.forEach((m, w) => (w ? c.lineTo(m.x, m.y) : c.moveTo(m.x, m.y))); c.fill(); } c.restore(); }
+      for (let i = 0; i < 12; i++) { const u = (t * (hiver ? 0.45 : 1.5) + hacher(i, 6)) % 1; const [X, Y] = [x + (hacher(i, 7) - 0.5) * R * 1.3, y + (hacher(i, 8) - 0.5) * R]; if (hiver) { c.fillStyle = alpha('#ffffff', 0.95 * k * (1 - u)); c.beginPath(); c.arc(X + Math.sin(t + i) * 0.1, Y, 0.06 - 0.03 * u, 0, 7); c.fill(); } else { c.strokeStyle = alpha('#dff0f7', 0.8 * k * (1 - u)); c.lineWidth = 0.025; c.beginPath(); c.ellipse(X, Y, 0.04 + 0.2 * u, 0.02 + 0.11 * u, 0, 0, 7); c.stroke(); } }
+    }
+    if (fini > 0 && k > 0) qui(2.6, 2.1, -2.3, 'marteler');
+  } else if (quoi === 'souris') {
     for (let i = 0; i < 26; i++) { c.globalAlpha = Math.min(1, k * 2); polygoneEncre(c, ovale(1.4 + Math.sin(i * 7.3) * 0.75, 1.75 + Math.cos(i * 4.1) * 0.4, 0.035, 0.022, i, 0, 0, 8), '#dfb75a', { ep: TRAIT.detail }); } c.globalAlpha = 1;
     if (k > 0.02) for (const [x, y, a, u] of [[1.9, 1.95, 2.4, 0], [1.2, 2.55, 5.3, 1], [2.9, 1.85, 3, 2], [3.7, 3.4, 0.4, 3]] as const) { const f = fini * 4; const pas = 0.05 * Math.sin(t * 5 + u * 2); souris(c, x + Math.cos(a + 2.2) * f + pas, y + Math.sin(a + 2.2) * f, f > 0.01 ? a + 2.2 : a, t + u); }
     if (fini > 0) { c.save(); c.globalAlpha = Math.min(1, fini * 2); for (const o of creerMeuble('chat', 2.2, 2.35, 0.5, { graine: 4 })) o.dessiner(c, env); c.restore(); }
@@ -79,7 +88,7 @@ export function dessinerIncident(c: Ctx, quoi: Incident, k: number, t: number): 
   } else {
     // La fenêtre du haut, à gauche : des éclats, un peu de neige, puis le volet.
     const f: Vec = { x: 0.95, y: 0 };
-    if (k > 0) { c.globalAlpha = k; for (let i = 0; i < 4; i++) blob(c, f.x + Math.sin(i * 3) * 0.3, 0.35 + i * 0.18, 0.55, '#f2f7ff', 0.75); for (let i = 0; i < 11; i++) { const [x, y, a] = [f.x + Math.sin(i * 5.1) * 0.55, 0.42 + ((i * 0.37) % 1) * 0.75, i * 1.3]; const q = [0, 2.3, 4.1].map((b) => ({ x: x + Math.cos(a + b) * 0.08, y: y + Math.sin(a + b) * 0.08 })); polygoneEncre(c, q, '#cfe6ee', { ep: TRAIT.detail, graine: i }); }
+    if (k > 0) { c.globalAlpha = k; for (let i = 0; i < 4; i++) blob(c, f.x + Math.sin(i * 3) * 0.3, 0.35 + i * 0.18, 0.55, hiver ? '#f2f7ff' : '#3f6f8c', hiver ? 0.75 : 0.4); for (let i = 0; i < 11; i++) { const [x, y, a] = [f.x + Math.sin(i * 5.1) * 0.55, 0.42 + ((i * 0.37) % 1) * 0.75, i * 1.3]; const q = [0, 2.3, 4.1].map((b) => ({ x: x + Math.cos(a + b) * 0.08, y: y + Math.sin(a + b) * 0.08 })); polygoneEncre(c, q, '#cfe6ee', { ep: TRAIT.detail, graine: i }); }
       for (let i = 0; i < 16; i++) { const u = (t * 0.5 + i / 16) % 1; c.fillStyle = alpha('#ffffff', 0.9 * (1 - u) * k); c.beginPath(); c.arc(f.x + Math.sin(i * 4.3) * 0.5 + u * 0.4, 0.1 + u * 2.1, 0.035, 0, 7); c.fill(); } c.globalAlpha = 1; }
     if (fini > 0) { const q = rectangle(f.x, 0.02, 1.05 * Math.min(1, fini * 1.5), 0.3); planches(c, q, { angle: 0, teinte: eclaircir(PALETTE.bois, 0.1), largeur: 0.15, longueur: 2, graine: 4 }); contourEncre(c, q, { ep: TRAIT.moyen, graine: 3 }); if (k > 0) qui(f.x + 0.1, 0.95, -Math.PI / 2, 'marteler'); }
   }

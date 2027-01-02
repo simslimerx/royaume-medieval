@@ -56,10 +56,10 @@ habit.textContent = `.annonces,.fluidite,.invite,.rangee-vie>:not(:first-child),
 .etages.maison .niveau{transition:background .2s,color .2s}@media (prefers-reduced-motion:reduce){#jeu .etages.maison{transition:none}}
 .gout .avance{display:block;position:static;box-sizing:border-box;width:100%;max-width:none;min-width:100%;height:8px;border-radius:5px;background:var(--trait);overflow:hidden}.gout .avance u{display:block;height:100%;width:0;background:#6d9a3c}.gout table{border-collapse:collapse;width:100%;font:500 15px/1.2 system-ui,sans-serif}.gout td{padding:6px 2px;border-top:1px solid var(--trait)}.gout td:first-child{font-weight:650}.gout td:not(:first-child){text-align:right}.gout .bonne td{background:#6d9a3c38}.gout .couts tr:first-child td{border:0;font-size:13px;font-weight:600}.gout td:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.gout p{margin:0;font:600 16px/1.2 system-ui,sans-serif}.gout div{display:flex;gap:5px;align-items:center}.gout span{flex:0 0 66px;font:600 14px/1.1 system-ui,sans-serif}
 .gout button{flex:1 1 auto;min-width:0;min-height:44px;padding:2px;border:1px solid var(--trait);border-radius:10px;font:600 13px/1.1 system-ui,sans-serif;color:var(--encre)}.gout button[aria-pressed=true]{background:var(--actif);color:var(--actif-texte)}
-#jeu.regle .petite-carte,#jeu.regle .moi{display:none!important}#jeu.regle .etages{bottom:300px}#jeu.regle.echelles .etages{bottom:180px}#jeu.regle.dehors .etages,#jeu.regle.incidents .etages{bottom:236px}#jeu.regle.boutons .etages{bottom:190px}#jeu.regle.chaleur .etages,#jeu.regle.places .etages{bottom:290px}#jeu.chaleur .niveau{position:relative}#jeu.chaleur .niveau i{position:absolute;right:0;top:3px;width:17px;height:21px}#jeu.chaleur .niveau i svg{display:block;width:100%;height:100%}#jeu.regle.dehors .gout button{min-height:44px}#jeu.regle.sans-etages .etages{display:none!important}`;
+#jeu.regle .petite-carte,#jeu.regle .moi{display:none!important}#jeu.regle .etages{bottom:300px}#jeu.regle.echelles .etages{bottom:180px}#jeu.regle.dehors .etages{bottom:236px}#jeu.regle.incidents .etages{bottom:300px}.gout button:disabled{opacity:.4}#jeu.regle.boutons .etages{bottom:190px}#jeu.regle.chaleur .etages,#jeu.regle.places .etages{bottom:290px}#jeu.chaleur .niveau{position:relative}#jeu.chaleur .niveau i{position:absolute;right:0;top:3px;width:17px;height:21px}#jeu.chaleur .niveau i svg{display:block;width:100%;height:100%}#jeu.regle.dehors .gout button{min-height:44px}#jeu.regle.sans-etages .etages{display:none!important}`;
 document.head.append(habit);
 /** L'incident montré, et l'heure où l'on a commencé à le régler ; null : il dure. */
-let incident: Incident = 'souris';
+let incident: Incident = 'toit';
 let regleA: number | null = null;
 /** Ce qu'il en reste, de 1 à 0. */
 const reste = (): number => (regleA === null ? 1 : Math.max(0, 1 - (performance.now() - regleA) / 3500));
@@ -188,11 +188,14 @@ function habiller(): void {
     ajout: () => { const d = document.createElement('div'); d.append(...([[1, 'Un étage'], [2, 'Un grenier'], [-1, 'Un sous-sol']] as const).map(([x, mot]) => bouton(mot, mot, n === x, () => aller(x), ''))); return [dit(n === 2 ? 'Le grenier, sous le toit. Une maison sans étage peut aussi en avoir un.' : n === -1 ? 'Le sous-sol : tu choisis la zone, puis on creuse.' : 'L’étage : tu choisis les murs et le plancher ensuite.'), d]; },
     incidents: () => {
       const f = INCIDENTS[incident];
-      const d = document.createElement('div');
-      d.append(...(Object.keys(INCIDENTS) as Incident[]).map((x) => bouton(INCIDENTS[x].nom, INCIDENTS[x].nom, x === incident, () => { incident = x; regleA = null; saison(INCIDENTS[x].hiver); aller(INCIDENTS[x].n); }, '')));
-      const e = document.createElement('div');
-      e.append(bouton(regleA === null ? f.remede : 'Revoir l’incident', f.remede, regleA === null, () => { regleA = regleA === null ? performance.now() : null; habiller(); }, ''));
-      return [d, dit(regleA === null ? f.mal : f.fait), e];
+      const rangee = (...b: HTMLElement[]): HTMLElement => { const d = document.createElement('div'); d.append(...b); return d; };
+      /** Le toit se peint percé tant qu'on ne l'a pas réparé ; la neige lourde ne se voit que l'hiver. */
+      const montrerLe = (x: Incident, froid: boolean): void => { incident = x; regleA = null; gout = { ...gout, tuiles: x === 'toit' ? 'troue' : 'bon' }; rebatir(); saison(froid || x === 'neige'); aller(INCIDENTS[x].n); };
+      const nom = document.createElement('span'); nom.textContent = 'Saison';
+      const [h, e] = [bouton('Hiver', 'Saison : Hiver', hiver, () => montrerLe(incident, true), ''), bouton('Été', 'Saison : Été', !hiver, () => montrerLe(incident, false), '')];
+      e.disabled = incident === 'neige';
+      return [rangee(...(Object.keys(INCIDENTS) as Incident[]).map((x) => bouton(INCIDENTS[x].nom, INCIDENTS[x].nom, x === incident, () => montrerLe(x, hiver), ''))), rangee(nom, h, e), dit(regleA !== null ? f.fait : hiver ? f.malHiver ?? f.mal : f.mal),
+        rangee(bouton(regleA === null ? f.remede : 'Revoir l’incident', f.remede, regleA === null, () => { if (regleA !== null) return montrerLe(incident, hiver); regleA = performance.now(); if (incident === 'toit') { gout = { ...gout, tuiles: 'bon' }; rebatir(); } habiller(); }, ''))];
     },
     boutons: () => {
       const d = document.createElement('div');
@@ -320,13 +323,13 @@ function peindre(): void {
     const a = maisons.find((m) => m.type === 'maison_artisan')!;
     const o = camera.versEcran(app.session.partie.etat.maisons.find((m) => m.id === a.id)!);
     c.save(); c.translate(o.x, o.y); c.scale(w.echelle, w.echelle); c.lineJoin = c.lineCap = 'round';
-    dessinerIncident(c, incident, reste(), performance.now() / 1000);
+    dessinerIncident(c, incident, reste(), performance.now() / 1000, hiver);
     c.restore();
   }
 }
 
 const SITUATIONS: Record<string, { n: number | null; large: number; dx?: number; dy?: number; gout?: Partial<Gout>; regle?: 'gout' | 'echelles' | 'escaliers' | 'grenier' | 'fuite' | 'creuser' | 'vin' | 'lucarnes' | 'modeles' | 'cout' | 'chantier' | 'ajout' | 'dehors' | 'chaleur' | 'places' | 'boutons' | 'incidents' }> = {
-  incidents: { n: 2, large: 11.6, dx: 0.6, dy: 2.6, regle: 'incidents' }, boutons: { n: null, large: 12, dy: 1.5, regle: 'boutons' }, places: { n: -1, large: 12, dx: 0.6, dy: 3.4, gout: { fini: 'pierre', reserve: 'vivres' }, regle: 'places' }, chaleur: { n: 0, large: 11, dx: 0.9, dy: 3.9, regle: 'chaleur' }, ajout: { n: 1, large: 13, dx: 0.3, dy: 3.2, regle: 'ajout' }, 'grenier-seul': { n: 2, large: 9, dx: 0.5, dy: 13.6, gout: { chaumiere: true } }, cout: { n: 1, large: 13, dx: 0.3, dy: 4.6, regle: 'cout' }, tuiles: { n: null, large: 19, dx: 3.6, dy: 8 }, carte: { n: null, large: 19, dx: 3.6, dy: 5 }, zoom: { n: null, large: 13 }, lucarnes: { n: null, large: 15, dx: 1.2, dy: 5.2, regle: 'lucarnes' }, etage: { n: 1, large: 17.2, dx: 2.6, dy: 3 }, grenier: { n: 2, large: 17.2, dx: 2.6, dy: 3 }, 'grenier-usage': { n: 2, large: 11, dx: 0.3, dy: 0.5, regle: 'grenier' }, fuite: { n: 2, large: 11, dx: 0.3, dy: 0.5, regle: 'fuite' }, cave: { n: -1, large: 15, dy: 4 }, chantier: { n: -1, large: 9.6, dx: 0.3, dy: 3.6, gout: { fosse: 'maison' }, regle: 'chantier' }, creuser: { n: -1, large: 17.5, dx: 2.1, dy: 6.2, gout: { fini: 'terre' }, regle: 'creuser' }, vin: { n: -1, large: 10.5, dx: 0.2, dy: 1, gout: { fini: 'pierre' }, regle: 'vin' },
+  incidents: { n: 2, large: 11.6, dx: 0.6, dy: 3.4, gout: { tuiles: 'troue' }, regle: 'incidents' }, boutons: { n: null, large: 12, dy: 1.5, regle: 'boutons' }, places: { n: -1, large: 12, dx: 0.6, dy: 3.4, gout: { fini: 'pierre', reserve: 'vivres' }, regle: 'places' }, chaleur: { n: 0, large: 11, dx: 0.9, dy: 3.9, regle: 'chaleur' }, ajout: { n: 1, large: 13, dx: 0.3, dy: 3.2, regle: 'ajout' }, 'grenier-seul': { n: 2, large: 9, dx: 0.5, dy: 13.6, gout: { chaumiere: true } }, cout: { n: 1, large: 13, dx: 0.3, dy: 4.6, regle: 'cout' }, tuiles: { n: null, large: 19, dx: 3.6, dy: 8 }, carte: { n: null, large: 19, dx: 3.6, dy: 5 }, zoom: { n: null, large: 13 }, lucarnes: { n: null, large: 15, dx: 1.2, dy: 5.2, regle: 'lucarnes' }, etage: { n: 1, large: 17.2, dx: 2.6, dy: 3 }, grenier: { n: 2, large: 17.2, dx: 2.6, dy: 3 }, 'grenier-usage': { n: 2, large: 11, dx: 0.3, dy: 0.5, regle: 'grenier' }, fuite: { n: 2, large: 11, dx: 0.3, dy: 0.5, regle: 'fuite' }, cave: { n: -1, large: 15, dy: 4 }, chantier: { n: -1, large: 9.6, dx: 0.3, dy: 3.6, gout: { fosse: 'maison' }, regle: 'chantier' }, creuser: { n: -1, large: 17.5, dx: 2.1, dy: 6.2, gout: { fini: 'terre' }, regle: 'creuser' }, vin: { n: -1, large: 10.5, dx: 0.2, dy: 1, gout: { fini: 'pierre' }, regle: 'vin' },
   balcon: { n: 1, large: 11.5, dx: 1.4, dy: 1.5 }, dessous: { n: 0, large: 11.5, dx: 1.4, dy: 1.5 }, gout: { n: 1, large: 13, dx: 0.3, dy: 3.2, regle: 'gout' },
   echelles: { n: 1, large: 5.6, dx: 0.35, dy: -1.1, regle: 'echelles' }, modeles: { n: 0, large: 6.2, dx: -1.75, dy: 0.1, gout: { essai: 'echelles' }, regle: 'modeles' }, escaliers: { n: 0, large: 6.6, dx: -1.75, dy: 0.2, gout: { essai: true }, regle: 'escaliers' }, dehors: { n: 1, large: 11, dx: 3.4, dy: 3.2, gout: { dehors: 'droit', niveau: 4 }, regle: 'dehors' }, 'places-escaliers': { n: 0, large: 11, dx: 0.5, dy: 0.5, gout: { monte: 'escalier', niveau: 4 } },
 };
@@ -344,8 +347,8 @@ async function montrer(id: string): Promise<void> {
   rebatir();
   denree = 'legumes'; ici = 'maison_artisanfalse';
   if (id === 'chaleur') { couleurs = true; enDegres = false; }
-  incident = 'souris'; regleA = null;
-  saison(nouveau && id === 'chaleur');
+  incident = 'toit'; regleA = null;
+  saison(nouveau && (id === 'chaleur' || id === 'incidents'));
   const c = { x: a.centre.x + (s.dx ?? 0.6), y: a.centre.y + (s.dy ?? 0.5) };
   session.camera.recadrer({ x0: c.x - s.large / 2, x1: c.x + s.large / 2, y0: c.y - s.large * 0.55, y1: c.y + s.large * 0.55 }, { marge: 0, anime: false });
   aller(nouveau ? s.n : s.n === null ? null : 0);
