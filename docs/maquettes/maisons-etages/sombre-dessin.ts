@@ -107,7 +107,7 @@ export function nuitSalle(c: Ctx, points: readonly Vec[], ecran: readonly (reado
 export function nuitPoele(c: Ctx, x: number, y: number, k: number, temps: number): void {
   const de = (u: number, w: number): Vec => ({ x: x + u * k, y: y + (w - 0.06) * k }); const [L, H, o] = [0.6, 0.54, 0.23];
   const corps = [...[-1, 1].flatMap((s) => [-1, 1].flatMap((t) => [[de(t * o, s * H), de(t * L, s * H)], [de(s * L, t * o), de(s * L, t * H)]] as [Vec, Vec][]))];
-  // Trois points par ouverture : l'ombre des coins s'adoucit au lieu de se couper net.
-  const points = [-0.16, 0, 0.16].flatMap((u) => [de(u, H - 0.07), de(L - 0.07, u), de(u, 0.07 - H), de(0.07 - L, u)]);
-  nuitSalle(c, points, corps, temps, { r: 3 * Math.min(1, k * 0.9), vif: 1, clair: 0.5, halos: [{ ...de(0, 0), r: 2.1 * k, clair: 0.42 }], cache: [de(-L, -H), de(L, -H), de(L, H), de(-L, H)] });
+  // Deux points par ouverture : l'ombre des coins s'adoucit au lieu de se couper net.
+  const points = [-0.13, 0.13].flatMap((u) => [de(u, H - 0.07), de(L - 0.07, u), de(u, 0.07 - H), de(0.07 - L, u)]);
+  nuitSalle(c, points, corps, temps, { r: 3 * Math.min(1, k * 0.9), vif: 1, clair: 0.62, halos: [{ ...de(0, 0), r: 2.1 * k, clair: 0.42 }], cache: [de(-L, -H), de(L, -H), de(L, H), de(-L, H)] });
 }

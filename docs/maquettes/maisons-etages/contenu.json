@@ -256,8 +256,8 @@
      "id": "gerer",
      "nom": "La fiche d’une maison",
      "dit": "Touche « Gérer » à côté de Maison 1, puis change d’étage. Essaie aussi l’hiver et l’été.",
-     "avant": "« Cette fiche sera où, dans Royaume sur nos maisons ? Mettre aussi le visuel du chapitre 6 sur la température. »",
-     "fait": "Elle s’ouvre dans Royaume, Domaine, Maisons. On y voit le plan de chaque étage avec les couleurs de la chaleur, et la petite flamme sur chaque bouton. « Voir » montre encore la maison sur la carte."
+     "avant": "« Cette fiche sera où, dans Royaume sur nos maisons ? Mettre aussi le visuel du chapitre 6 sur la température. » « S’assurer de prendre les standards du jeu. »",
+     "fait": "Elle s’ouvre dans Royaume, Domaine, Maisons, avec les mêmes cadres, lignes et boutons que les autres pages. On y voit le plan de chaque étage avec les couleurs de la chaleur. « Voir » montre encore la maison sur la carte."
     }
    ]
   }

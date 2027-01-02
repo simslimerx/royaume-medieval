@@ -216,7 +216,7 @@ function habiller(): void {
   racine.classList.toggle('echelles', regle === 'echelles' || regle === 'grenier' || regle === 'fuite' || regle === 'vin');
   racine.classList.toggle('sans-etages', regle === 'vieillir' || regle === 'annees' || regle === 'ruine' || regle === 'neufs' || regle === 'coffres' || regle === 'casier' || regle === 'versions' || regle === 'fondre' || regle === 'usure' || regle === 'gerer' || regle === 'gout' || regle === 'escaliers' || regle === 'creuser' || regle === 'lucarnes' || regle === 'modeles' || regle === 'cout' || regle === 'ajout');
   touche.hidden = !(nouveau && regle === 'lucarnes');
-  colonne.classList.toggle('la', colonneLa); colonne.inert = !colonneLa; panneau.hidden = !(nouveau && !!regle && regle !== 'gerer'); titre.hidden = !nouveau || n === null || regle === 'coffres' || regle === 'casier' || regle === 'versions' || regle === 'fondre' || regle === 'usure' || regle === 'neufs' || regle === 'vieillir' || regle === 'annees' || regle === 'ruine';
+  colonne.classList.toggle('la', colonneLa); colonne.inert = !colonneLa; panneau.hidden = !(nouveau && !!regle && regle !== 'gerer'); titre.hidden = !nouveau || n === null || regle === 'gerer' || regle === 'coffres' || regle === 'casier' || regle === 'versions' || regle === 'fondre' || regle === 'usure' || regle === 'neufs' || regle === 'vieillir' || regle === 'annees' || regle === 'ruine';
   if (n !== null) titre.textContent = NOMS[n]! + (regle === 'chaleur' ? ` · ${enDegres ? `${degres(n, temps())}°` : motChaleur(degres(n, temps()))}` : '');
   const bouton = (mot: string, nom: string, actif: boolean, f: () => void, classe = 'niveau'): HTMLButtonElement => { const b = document.createElement('button'); b.type = 'button'; b.className = classe; b.textContent = mot; b.setAttribute('aria-label', nom); b.setAttribute('aria-pressed', String(actif)); b.onclick = f; return b; };
   const etages = [2, 1, 0, -1, -2].filter((x) => maisons.some((m) => m.vues.has(x)));
@@ -457,6 +457,7 @@ let qualite = 0;
 let cle = '';
 const peints = document.createElement('canvas');
 let peintsCle = '';
+let derniere = 0;
 function peindre(): void {
   requestAnimationFrame(peindre);
   if (!app) return;
@@ -476,6 +477,9 @@ function peindre(): void {
   const noir = nouveau && regle === 'sombre' && n === -1;
   const veille = nouveau && regle === 'neufs' && n === 0 && (gout.modele === PARAVENT ? !!lampe : nuitNeufs);
   if (k === cle && !joue && !bouge && !noir && !veille) return;
+  // Une flamme n'a pas besoin de plus de douze images par seconde : le téléphone chauffe moins.
+  if (k === cle && veille && performance.now() - derniere < 80) return;
+  derniere = performance.now();
   cle = k;
   const r = Math.min(2, devicePixelRatio || 1);
   toile.width = camera.largeur * r; toile.height = camera.hauteur * r;
