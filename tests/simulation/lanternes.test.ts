@@ -7,7 +7,8 @@ import { brancherCarte, deserialiser, serialiser, versMonde } from '../../src/mo
 import type { EtageMaison, PlanMurs } from '../../src/modele/plan';
 import { LANTERNES, TORCHE, activerDemeures, avancer, dureeDe, lanternesEteintes, lumierePortee, porteeDeLumiere, resteDeLanterne } from '../../src/simulation';
 import type { Simulation } from '../../src/simulation/contrat';
-import { relireLanternes, ouvrageDansLeNoir, pasDansLeNoir, tenirLumieres } from '../../src/simulation/lanternes';
+import { relireLanternes } from '../../src/simulation/lanternes-etat';
+import { ouvrageDansLeNoir, pasDansLeNoir, tenirLumieres } from '../../src/simulation/lanternes';
 import { fermer, ouvrir, situer } from '../../src/simulation/monde';
 
 /** Les lanternes qui s'épuisent, et ce que l'on porte au sous-sol. Un sous-sol fabriqué à la main : mêmes murs que le bas. */
@@ -67,6 +68,11 @@ describe('une lanterne posée', () => {
     const deux = passer(un, 10);
     expect([bougies(deux), lanternesEteintes(deux).has(ID(0))]).toEqual([2, false]);
     expect(bougies(passer(e, 24 * 6))).toBe(0);
+  });
+  it('une bougie mise de côté pour un atelier ne se prend pas', () => {
+    const { e } = pays([{}], 1);
+    const vide = passer({ ...e, simulation: { ...e.simulation!, fours: { fournees: [], file: [{ id: 'o', acquis: { bougies: 1 } }] } as never } }, 34);
+    expect([bougies(vide), lanternesEteintes(vide).has(ID(0))]).toEqual([1, true]);
   });
   it('la meilleure éclaire plus loin', () => {
     const l = [undefined, 1, 2, 3].map((r) => porteeDeLumiere({ type: 'lanterne', ...(r && { richesse: r }) }));
@@ -140,8 +146,10 @@ describe('les parties d’avant, et l’enregistrement', () => {
     expect(lanternesEteintes(apres).size).toBe(0);
     for (const mot of ['"lumiere":"', '"noir"', '"lanternes"']) expect(serialiser(apres)).not.toContain(mot);
   });
-  it('ce que l’on porte se relit ; abîmé, il est laissé', () => {
+  it('ce qui reste et ce que l’on porte se relisent ; abîmé, il est laissé', () => {
     const e = passer(descendre(pays([{}, {}]), 2), 3, 20);
+    expect(e.simulation!.demeures!.lanternes).toHaveLength(2);
+    expect(lire(serialiser(e)).simulation!.demeures!.lanternes).toEqual(e.simulation!.demeures!.lanternes);
     expect(moi(lire(serialiser(e))).lumiere).toBe(moi(e).lumiere);
     const b = JSON.parse(serialiser(e)) as { simulation: { personnes: Record<string, unknown>[] } };
     b.simulation.personnes[0]!['lumiere'] = 12;
@@ -149,7 +157,7 @@ describe('les parties d’avant, et l’enregistrement', () => {
     expect(r.ok && moi(r.etat).lumiere).toBeUndefined();
   });
   it('la liste des lanternes se relit, sans ce qui est illisible', () => {
-    expect(relireLanternes([{ id: 'x', reste: 2 }, { id: 'x', reste: 3 }, { id: 4 }, 'rien', { id: 'y', reste: 'deux' }, { id: 'z', reste: -1 }])).toEqual({ lanternes: [{ id: 'x', reste: 2 }] });
-    for (const v of [undefined, null, 'rien', []]) expect(relireLanternes(v)).toEqual({});
+    expect(relireLanternes([{ id: 'x', reste: 2 }, { id: 'x', reste: 3 }, { id: 4 }, 'rien', { id: 'y', reste: 'deux' }, { id: 'z', reste: -1 }])).toEqual([{ id: 'x', reste: 2 }]);
+    for (const v of [undefined, null, 'rien', []]) expect(relireLanternes(v)).toBeUndefined();
   });
 });

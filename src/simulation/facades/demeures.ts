@@ -2,6 +2,6 @@
 export { activerDemeures, demeuresActives, etatDeMaison, matiereDe, usureDeMaison } from '../demeures';
 export { dureeDe, lanternesEteintes, lumierePortee, porteeDeLumiere, qualiteLanterne, resteDeLanterne } from '../lanternes';
 export { DANS_LE_NOIR, HEURES_NUIT, LANTERNES, TORCHE } from '../donnees/lanternes';
-export type { ResteLanterne } from '../lanternes';
+export type { ResteLanterne } from '../lanternes-etat';
 export type { EtatDemeures, Ruine, SoinMaison } from '../demeures-etat';
 export { ETATS_MAISON, REPARATION, type EtatMaison, type MatiereMaison } from '../donnees/demeures';

@@ -472,7 +472,7 @@ export interface Fait {
   /** Le joueur l'a enlevé à ce pas ; il a quelques heures pour changer d'avis (`DELAI_DEMOLITION`). */
   enTrop?: number;
   /** Un meuble qui sort de la réserve, tel qu'il y était : enlevé ou annulé, il y retourne au lieu d'être démoli. */
-  sorti?: Pick<MeubleRange, 'modele' | 'graine' | 'teinte' | 'l' | 'h'>;
+  sorti?: Pick<MeubleRange, 'modele' | 'graine' | 'teinte' | 'l' | 'h' | 'richesse'>;
 }
 /** Ce qui est bâti d'une maison, en quantités : « murs/mur/bois » → mètres. Le reste du plan est à faire. */
 export interface BatiMaison {

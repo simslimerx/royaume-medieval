@@ -48,7 +48,7 @@ export function tousLesIds(etat: EtatJeu): string[] {
     ...batis(etat).flatMap((m) => [
       m.id, ...m.pieces.map((p) => p.id), ...m.ouvertures.map((o) => o.id), ...(m.coins ?? []).map((c) => c.id), ...(m.murs ?? []).map((x) => x.id),
       ...(m.salles ?? []).filter((s) => s.cour).map((s) => s.id), ...(m.souvenirs ?? []).map((s) => s.id),
-      ...(m.etages ?? []).flatMap((e) => [e.coins, e.murs, e.salles.filter((s) => s.cour), e.pieces, e.ouvertures, e.souvenirs ?? []].flatMap((l) => l.map((x) => x.id))), ...[...(m.liaisons ?? []), ...(m.lucarnes ?? [])].map((x) => x.id),
+      ...(m.etages ?? []).flatMap((e) => [e.coins, e.murs, e.salles.filter((s) => s.cour), e.pieces, e.ouvertures, e.souvenirs ?? [], e.dehors ?? []].flatMap((l) => l.map((x) => x.id))), ...[...(m.liaisons ?? []), ...(m.lucarnes ?? [])].map((x) => x.id),
     ]),
     ...etat.meubles.map((m) => m.id),
     ...etat.exterieurs.map((e) => e.id),

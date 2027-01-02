@@ -6,7 +6,8 @@ import { IMPOTS, type IdImpot } from './donnees/impots';
 import type { Taux } from './impots';
 import type { ExterieurPose, HabitudePortail, MeublePose, Portail, TracePose } from '../jeu/contrat';
 import { MURS, SOLS, TOITS } from '../donnees/materiaux';
-import { type PlanMaison, SANS_SOL } from '../modele/plan';
+import { estNiveau } from '../modele/etages-maison';
+import { FORMES_LIAISON, type PlanMaison, SANS_SOL } from '../modele/plan';
 import { versMurs } from '../modele/pont';
 import type { Vec } from '../rendu/contrat';
 import { CARACTERES, COULEURS, type Caractere, type Couleur, GOUTS, type Gout } from './donnees/familles';
@@ -357,6 +358,22 @@ const dalleLisible = (d: Brut): boolean => {
   return typeof d['sol'] === 'string' && Object.hasOwn(SOLS, d['sol']) && Number.isSafeInteger(d['x']) && Number.isSafeInteger(d['y']) && estObjet(c) && Array.isArray(c['lignes']) && c['lignes'].length <= LOIN &&
     c['lignes'].every((l: unknown) => Array.isArray(l) && l.length % 2 === 0 && l.every((n, i) => Number.isSafeInteger(n) && n >= 0 && n <= LOIN && (i === 0 || n >= l[i - 1])));
 };
+const PLACEE = (x: Brut): boolean => !!texte(x['id']) && pres(x) && fini(x['angle']);
+/** Ce qui, des étages d'une maison de famille, ne se lit pas. */
+function hautsAbimes(b: Brut): readonly string[] {
+  const bon: Record<string, (x: Brut) => boolean> = {
+    etages: (e) => estNiveau(e['n']) && Array.isArray(e['pieces']) && (!e['pieces'].length || estPlan({ ...b, pieces: e['pieces'], ouvertures: e['ouvertures'] })) && Array.isArray(e['ouvertures']) && mursEntiers(e) && liste(e['pieces']).every((p) => points(p['contour']).every(pres) && typeof p['sol'] === 'string' && (p['sol'] === SANS_SOL || Object.hasOwn(SOLS, p['sol'])) && typeof p['mur'] === 'string' && Object.hasOwn(MURS, p['mur'])) &&
+      (e['dalles'] === undefined || (Array.isArray(e['dalles']) && e['dalles'].every((d: unknown) => estObjet(d) && dalleLisible(d)))) && (e['souvenirs'] === undefined || (Array.isArray(e['souvenirs']) && e['souvenirs'].every((s: unknown) => estObjet(s) && !!texte(s['id']) && typeof s['sol'] === 'string' && points(s['contour']).length > 2))) &&
+      (e['dehors'] === undefined || (Array.isArray(e['dehors']) && e['dehors'].every((x: unknown) => estObjet(x) && PLACEE(x) && ficheExterieur(String(x['type']))?.mode === 'pose'))),
+    liaisons: (x) => PLACEE(x) && FORMES_LIAISON.includes(x['forme'] as never) && [x['de'], x['vers']].every((n) => n === 0 || estNiveau(n)) && (x['de'] as number) < (x['vers'] as number) && fini(x['richesse']),
+    lucarnes: (x) => PLACEE(x) && Number.isInteger(x['modele']),
+  };
+  return Object.keys(bon).filter((k) => {
+    const l = b[k];
+    if (l === undefined) return false;
+    return !Array.isArray(l) || !l.length || !l.every((x: unknown) => estObjet(x) && bon[k]!(x)) || (k === 'etages' && new Set(l.map((x: Brut) => x['n'])).size !== l.length);
+  });
+}
 /**
  * La maison d'une famille. Entière : rendue telle quelle. Ses murs abîmés : ils se refont d'après ses pièces, avec les mêmes salles et les mêmes
  * portes. Null si les pièces non plus ne se lisent pas : rien qui ferait planter le jeu une fois la partie ouverte ne passe d'ici.
@@ -364,6 +381,9 @@ const dalleLisible = (d: Brut): boolean => {
 function maisonLue(v: unknown): PlanMaison | null {
   if (!estPlan(v) || !v.pieces.every((p) => p.contour.every(pres))) return null;
   const b = v as unknown as Brut;
+  // Étages, escaliers ou lucarnes illisibles : on les ôte, et le bas se relit comme d'habitude.
+  const [hauts, abimes] = [['etages', 'liaisons', 'lucarnes'] as const, hautsAbimes(b)];
+  if (abimes.length) { const nu = { ...b }; for (const k of hauts) if (abimes.includes(k)) delete nu[k]; return maisonLue(nu); }
   const accessoires = (['dalles', 'souvenirs'] as const).filter((k) => b[k] !== undefined && !(Array.isArray(b[k]) && (b[k] as unknown[]).every((x) => estObjet(x) && (k === 'dalles' ? dalleLisible(x) : !!texte(x['id']) && typeof x['sol'] === 'string' && points(x['contour']).length > 2))));
   const enMurs = b['murs'] === undefined && b['coins'] === undefined && b['salles'] === undefined;
   const materiaux = Object.hasOwn(TOITS, v.toit) && v.pieces.every((p) => Object.hasOwn(SOLS, p.sol) && Object.hasOwn(MURS, p.mur)) && v.ouvertures.every((o) => o.type === 'porte' || o.type === 'fenetre');

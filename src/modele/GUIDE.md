@@ -438,10 +438,14 @@ Une porte est ouverte ou fermée, barrée (verrouillée) ou non ; barrée, elle 
 Ils sont DANS le plan de leur maison (`PlanMaison.etages`, `liaisons`, `lucarnes`) et la suivent partout : déplacée, tournée, copiée, réunie, coupée, annulée, enregistrée. `pieces`, `murs` et `ouvertures` d'une maison sont toujours ceux du bas, et `etat.meubles` contient ceux de tous les niveaux : `meublesEnBas(etat.meubles)` pour ceux du bas et du dehors. Fichier : `etages-maison.ts`.
 ```ts
 const vue = vueDuNiveau(h.present, 1);                       // l'étage y est le rez-de-chaussée
-const r = poserMur(vue, a, b, options);                      // n'importe quelle commande du modèle
-const s = r.ok ? rendreNiveau(h.present, 1, r.etat) : r;     // refuse, en une phrase, un étage qui dépasse
+const r = poserMur(vue, a, b, options);                      // murs, sols, portes, meubles : les commandes du modèle
+const s = r.ok ? rendreNiveau(h.present, 1, r.etat) : r;     // refuse, en une phrase, ce qui serait dans le vide
 if (s.ok) h = pousser(h, s.etat);
 ```
+`rendreNiveau` rapporte les murs, les sols, les meubles, l'état des portes et des volets, les habitudes et le toit. Un niveau tient sur celui du dessous, partout et pas seulement à ses coins (`tientDessus`) : tirer, ouvrir ou couper le bas, ou un étage sous un autre, est refusé si celui du dessus tombait (`neTientPlus`).
+
+**Balcon.** Un sol peint hors des pièces, au-dessus d'une galerie à poteaux (`surPoteaux`), est le plancher d'un balcon : il reste dans les `dalles` du niveau. `surBalcon` dit si l'on est dessus. Ce qu'on y pose est, pour un meuble, dans `etat.meubles` avec `auNiveau` ; pour un objet du dehors, dans `EtageMaison.dehors`, que la vue montre dans `exterieurs` : il n'est donc PAS dans `etat.exterieurs`.
+
 Tant que `MAISONS_BRANCHEES` est éteint, aucune commande n'en crée.
 
 ## Pour qui modifie le modèle

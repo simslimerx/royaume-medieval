@@ -1,12 +1,13 @@
-import type { EtatJeu, MeublePose, Resultat } from '../jeu/contrat';
+import type { EtatJeu, ExterieurPose, MeublePose, Resultat } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
-import { boiteMaison, contoursMonde, maisonDe, pieceSous, poseMonde, rattacherA } from './etat';
-import { contient, versLocal, versMonde } from './geometrie';
+import { boiteMaison, compteurDe, contoursMonde, maisonDe, oublierBattants, pieceSous, poseMonde, rattacherA } from './etat';
+import { aire, boite, contient, distance, intersection, versLocal, versMonde } from './geometrie';
 import { composantes } from './graphe';
+import { estHalle } from './halles';
 import type { EtageMaison, Lucarne, Liaison, Niveau, PlanMaison, PlanMurs } from './plan';
 import { estEnMurs } from './plan';
 import { deriver } from './pont';
-import { type Carreaux, caseDe, centreCase, ecrireCarreaux, lireCarreaux, transposer } from './sols-dedans';
+import { type Carreaux, MONDE, caseDe, caseEn, centreCase, cleCase, ecrireCarreaux, lieuEn, lireCarreaux, transposer } from './sols-dedans';
 
 /**
  * Étages, grenier et sous-sols. Ils sont DANS le plan de leur maison (`PlanMaison.etages`) : ils la suivent quand elle bouge, tourne, se
@@ -49,7 +50,7 @@ export function planDuNiveau(plan: PlanMaison, n: number): PlanMaison | null {
   let r = m.get(n);
   if (!r) {
     const { dalles: _d, souvenirs: _s, ...cadre } = sansHauts(plan);
-    const { n: _n, ...murs } = e;
+    const { n: _n, dehors: _o, ...murs } = e;
     m.set(n, (r = { ...cadre, ...murs }));
   }
   return r;
@@ -78,17 +79,24 @@ export function meublesEnBas(meubles: readonly MeublePose[]): readonly MeublePos
 // ───────────────────────────── Un étage comme s'il était le bas ─────────────────────────────
 
 const RIEN: readonly never[] = [];
+/** Ce qui est posé sur les balcons de ce niveau, dans le monde. */
+function dehorsDe(maisons: readonly PlanMaison[], n: number): readonly ExterieurPose[] {
+  const l = maisons.flatMap((m) => (etageDe(m, n)?.dehors ?? []).map((x): ExterieurPose => ({ ...x, ...versMonde(m, x), angle: x.angle + m.angle })));
+  return l.length ? l : RIEN;
+}
 /**
- * L'état vu à un niveau : chaque maison y montre ses murs et ses meubles de ce niveau, et rien d'autre n'existe (ni jardin, ni clôture).
+ * L'état vu à un niveau : chaque maison y montre ses murs et ses meubles de ce niveau, `exterieurs` est ce qui est posé sur ses balcons, et rien
+ * d'autre n'existe (ni jardin, ni clôture).
  * Les commandes du modèle y marchent telles quelles. `maisonId` : cette maison seulement. Le bas (0) est l'état lui-même, sans les meubles d'en haut.
  */
 export function vueDuNiveau(etat: EtatJeu, n: number, maisonId?: string): EtatJeu {
   const meubles = meublesEnBas(etat.meubles);
   if (n === 0) return meubles === etat.meubles ? etat : { ...etat, meubles };
   const { enceintes: _e, dallages: _d, ponts: _p, ...reste } = etat;
-  const maisons = etat.maisons.flatMap((m) => (maisonId !== undefined && m.id !== maisonId ? [] : (planDuNiveau(m, n) ?? [])));
+  const ici = maisonId === undefined ? etat.maisons : etat.maisons.filter((m) => m.id === maisonId);
+  const maisons = ici.flatMap((m) => planDuNiveau(m, n) ?? []);
   const la = new Set(maisons.map((m) => m.id));
-  return { ...reste, maisons, meubles: etat.meubles.filter((m) => niveauDuMeuble(m) === n && m.maisonId !== null && la.has(m.maisonId)), exterieurs: RIEN, traces: RIEN };
+  return { ...reste, maisons, meubles: etat.meubles.filter((m) => niveauDuMeuble(m) === n && m.maisonId !== null && la.has(m.maisonId)), exterieurs: dehorsDe(ici, n), traces: RIEN, compteur: compteurDe(etat) };
 }
 
 /** Un plan ramené dans le repère d'un autre ; lui-même s'il y est déjà. */
@@ -108,13 +116,59 @@ function reunir(n: Niveau, morceaux: readonly PlanMurs[], vers: Pick<PlanMaison,
   });
 }
 export const SANS_APPUI = 'Un étage ne dépasse pas la maison du dessous.';
-/** Ce niveau tient-il sur celui du dessous ? « Même grandeur ou plus petit. » Un sous-sol, lui, peut être plus grand que la maison. */
+const DESSUS = 'L’étage du dessus ne tiendrait plus : change-le d’abord.';
+const DABORD = 'Il y a encore un niveau plus loin : enlève-le d’abord.';
+const DANS_LE_VIDE = 'Ce meuble serait dans le vide : pose-le sur le plancher.';
+const SANS_PLANCHER = 'Cet objet serait dans le vide : pose-le sur le plancher du balcon.';
+
+/** Jeu permis entre un mur et celui du dessous (m). */
+const JEU = 0.06;
+/** Tout ce contour est-il au-dessus de ceux-là ? Une cour, un creux ou un trou du dessous comptent, même loin des coins. Tous convexes. */
+function couvert(haut: readonly Vec[], dessous: readonly (readonly Vec[])[]): boolean {
+  const dessus = (c: Vec): boolean => dessous.some((d) => contient(d, c, JEU));
+  if (!haut.every(dessus)) return false;
+  const manque = Math.abs(aire(haut)) - dessous.reduce((s, d) => s + Math.abs(aire(intersection(haut, d))), 0);
+  if (manque < 0.02) return true;
+  if (manque > JEU * haut.reduce((s, c, i) => s + distance(c, haut[(i + 1) % haut.length]!), 0) + 0.02) return false;
+  // Une lisière tout du long, ou un petit trou au milieu ? On regarde partout.
+  const b = boite(haut);
+  for (let y = b.y0; y <= b.y1; y += 0.2) for (let x = b.x0; x <= b.x1; x += 0.2) if (contient(haut, { x, y }) && !dessus({ x, y })) return false;
+  return true;
+}
+/** Ce point (repère de la maison) est-il au-dessus d'une galerie à poteaux, là où ce niveau peut avoir un balcon ? */
+export function surPoteaux(plan: PlanMaison, n: number, c: Vec): boolean {
+  const d = n > 0 ? planDuNiveau(plan, appuiDe(plan, n)) : null;
+  return !!d && d.pieces.some((p) => estHalle(d, p.id) && contient(p.contour, c, 0.05));
+}
+const carreauxLus = new WeakMap<NonNullable<EtageMaison['dalles']>, Carreaux>();
+/** Ce point (repère de la maison) est-il sur le plancher d'un balcon de ce niveau : une case peinte, hors de toute pièce, sur des poteaux ? */
+export function surBalcon(plan: PlanMaison, n: number, c: Vec): boolean {
+  const dalles = etageDe(plan, n)?.dalles;
+  if (!dalles) return false;
+  let l = carreauxLus.get(dalles);
+  if (!l) carreauxLus.set(dalles, (l = lireCarreaux(dalles)));
+  const k = caseEn(c);
+  return l.has(cleCase(k.x, k.y)) && !lieuEn(planDuNiveau(plan, n)!, c) && surPoteaux(plan, n, c);
+}
+const tenus = new WeakMap<PlanMaison, Map<number, boolean>>();
+/** Ce niveau tient-il sur celui du dessous ? « Même grandeur ou plus petit. » Un sous-sol, lui, peut être plus grand que la maison. Gardé en mémoire. */
 export function tientDessus(plan: PlanMaison, n: number): boolean {
   const haut = planDuNiveau(plan, n);
   if (n <= 0 || !haut) return true;
-  const dessous = planDuNiveau(plan, appuiDe(plan, n))!.pieces.map((p) => p.contour);
-  return haut.pieces.every((p) => p.contour.every((c) => dessous.some((d) => contient(d, c, 0.06))));
+  let m = tenus.get(plan);
+  if (!m) tenus.set(plan, (m = new Map()));
+  let r = m.get(n);
+  if (r === undefined) {
+    const dessous = planDuNiveau(plan, appuiDe(plan, n))!.pieces.map((p) => p.contour);
+    const balcon = [...lireCarreaux(haut.dalles).keys()].map((k) => { const c = caseDe(k); return centreCase(c.x, c.y); }).filter((c) => !lieuEn(haut, c));
+    r = haut.pieces.every((p) => couvert(p.contour, dessous)) && (haut.coins ?? []).every((c) => dessous.some((d) => contient(d, c, JEU))) && balcon.every((c) => surPoteaux(plan, n, c));
+    m.set(n, r);
+  }
+  return r;
 }
+/** Un niveau qui tenait dans `avant` ne tient plus dans `apres`. Celui qui ne tenait déjà pas ne bloque rien. */
+export const neTientPlus = (avant: readonly PlanMaison[], apres: PlanMaison): number | undefined =>
+  apres.etages?.find((e) => !tientDessus(apres, e.n) && !avant.some((m) => etageDe(m, e.n) && !tientDessus(m, e.n)))?.n;
 
 /** La maison du bas au-dessus ou au-dessous de laquelle est ce plan neuf ; un sous-sol peut déborder de la sienne. */
 function hoteDe(etat: EtatJeu, m: PlanMurs): PlanMaison | undefined {
@@ -122,42 +176,104 @@ function hoteDe(etat: EtatJeu, m: PlanMurs): PlanMaison | undefined {
   for (const p of [{ x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }, ...m.coins.map((c) => versMonde(m, c))]) { const s = pieceSous(etat, p); if (s) return s.maison; }
   return etat.maisons.find((h) => contoursMonde(h).some((c) => c.some((p) => contoursMonde(m).some((d) => contient(d, p)))));
 }
+/** L'état d'une table (portes, volets), `ids` pris dans `vue` et le reste dans `etat`. */
+function reporter<T>(etat: Readonly<Record<string, T>> | undefined, vue: Readonly<Record<string, T>> | undefined, ids: ReadonlySet<string>): Readonly<Record<string, T>> | undefined {
+  if (etat === vue || ![...ids].some((id) => etat?.[id] !== vue?.[id])) return etat;
+  return { ...Object.fromEntries(Object.entries(etat ?? {}).filter(([id]) => !ids.has(id))), ...Object.fromEntries(Object.entries(vue ?? {}).filter(([id]) => ids.has(id))) };
+}
 /**
- * Rend à la partie ce qu'on a changé dans `vueDuNiveau(etat, n, maisonId)`. Un plan neuf (les premiers murs d'un étage) va à la maison sur
- * laquelle il est posé. Ne lève jamais d'erreur : ce qui ne tient pas est refusé, en une phrase.
+ * Rend à la partie ce qu'on a changé dans `vueDuNiveau(etat, n, maisonId)` : murs, sols, portes et leur état, habitudes, toit, meubles, et ce qui
+ * est sur les balcons. Un sol peint hors des pièces (`vue.dallages`) devient le plancher d'un balcon s'il est sur des poteaux. Un plan neuf (les
+ * premiers murs d'un étage) va à la maison sur laquelle il est posé. Ne lève jamais d'erreur : ce qui ne tient pas est refusé, en une phrase.
  */
 export function rendreNiveau(etat: EtatJeu, n: Niveau, vue: EtatJeu, maisonId?: string): Resultat {
+  if (!estNiveau(n)) return { ok: false, raison: 'Ce niveau n’existe pas.' };
   const neufs = new Map<string, PlanMurs[]>();
   const hotes = new Map<string, string>();
   for (const m of [...vue.maisons, ...(vue.enceintes ?? [])]) {
-    if (!estEnMurs(m)) return { ok: false, raison: 'Cette maison ne peut pas avoir d’étage.' };
-    const hote = maisonDe(etat, m.id) ?? (maisonId !== undefined ? maisonDe(etat, maisonId) : hoteDe(etat, m));
+    const hote = maisonDe(etat, m.id) ?? (maisonId !== undefined ? maisonDe(etat, maisonId) : estEnMurs(m) ? hoteDe(etat, m) : undefined);
     if (!hote) return { ok: false, raison: SANS_APPUI, zone: contoursMonde(m).flat() };
+    if (!estEnMurs(m) || !estEnMurs(hote)) return { ok: false, raison: 'Cette maison ne peut pas avoir d’étage.' };
+    if (n < 0 && m.ouvertures.some((o) => o.type === 'fenetre')) return { ok: false, raison: 'Il n’y a pas de fenêtre sous la terre.' };
     hotes.set(m.id, hote.id);
     neufs.set(hote.id, [...(neufs.get(hote.id) ?? []), m]);
   }
   const vues = new Set(maisonId !== undefined ? [maisonId] : etat.maisons.filter((m) => etageDe(m, n)).map((m) => m.id));
+  // Peint hors des pièces : le plancher d'un balcon. Ce qui n'était que le sol d'une pièce ôtée s'en va avec elle.
+  const peints: Carreaux = new Map((vue.dallages ?? []).flatMap((d) => [...lireCarreaux([{ sol: d.sol, x: 0, y: 0, cases: d.cases }])]));
   const maisons: PlanMaison[] = [];
   for (const m of etat.maisons) {
     const l = neufs.get(m.id);
     if (!l && !vues.has(m.id)) { maisons.push(m); continue; }
-    const e = l && reunir(n, l, m);
-    const suite = avecEtage(m, n, e?.murs.length ? e : null);
-    if (!tientDessus(suite, n)) return { ok: false, raison: SANS_APPUI, zone: contoursMonde(planDuNiveau(suite, n)!).flat() };
+    const avant = etageDe(m, n);
+    let e = l && (l.length === 1 && avant && l[0] === planDuNiveau(m, n) ? avant : reunir(n, l, m));
+    if (!e?.murs.length) {
+      if ((n === 1 && etageDe(m, 2)) || (n === -1 && etageDe(m, -2))) return { ok: false, raison: DABORD, zone: contoursMonde(m).flat() };
+      e = undefined;
+    }
+    let suite = avecEtage(m, n, e ?? null);
+    if (e && peints.size) {
+      const sols: Carreaux = new Map([...transposer(peints, MONDE, m)].filter(([k]) => { const c = caseDe(k); const q = centreCase(c.x, c.y); return surPoteaux(suite, n, q) && !lieuEn(planDuNiveau(suite, n)!, q); }));
+      if (sols.size) suite = avecEtage(suite, n, (e = { ...e, dalles: ecrireCarreaux(new Map([...lireCarreaux(e.dalles), ...sols])) }));
+    }
+    // Ce qu'on règle pour toute la maison, d'où qu'on le fasse.
+    const regle = l?.find((x) => x.id === m.id);
+    if (regle) for (const k of ['toit', 'habitude', 'habitudeVolets'] as const) if (regle[k] !== m[k]) suite = { ...suite, [k]: regle[k] };
+    const tombe = tientDessus(suite, n) ? neTientPlus([m], suite) : n;
+    if (tombe !== undefined) return { ok: false, raison: tombe === n ? SANS_APPUI : DESSUS, zone: contoursMonde(planDuNiveau(suite, tombe)!).flat() };
     maisons.push(suite);
   }
+  for (const k of peints.keys()) {
+    const c = caseDe(k);
+    const p = centreCase(c.x, c.y);
+    // Le sol d'une pièce qu'on vient d'ôter, ou la lisière d'un balcon de travers : rien à dire. Un plancher peint dans le vide, si.
+    const proche = (h: PlanMaison): boolean => { const q = versLocal(h, p); return surPoteaux(h, n, q) || !!(planDuNiveau(h, n) && lieuEn(planDuNiveau(h, n)!, q)); };
+    if (!maisons.some(proche) && !etat.maisons.some(proche)) return { ok: false, raison: 'Un balcon se pose sur des poteaux.', zone: [p] };
+  }
+  const touchees = new Set([...vues, ...hotes.values()]);
+  const balconDe = (p: Vec): PlanMaison | undefined => maisons.find((h) => touchees.has(h.id) && surBalcon(h, n, versLocal(h, p)));
+
+  // ── Les meubles.
   const avant = new Set(vueDuNiveau(etat, n, maisonId).meubles.map((m) => m.id));
   const parId = new Map(maisons.map((m) => [m.id, m]));
+  const ici: EtatJeu = { ...vue, maisons: maisons.flatMap((m) => planDuNiveau(m, n) ?? []), enceintes: [] };
   const poses: MeublePose[] = [];
   for (const m of vue.meubles) {
-    const chez = m.maisonId === null ? undefined : parId.get(hotes.get(m.maisonId) ?? '');
-    if (!chez) return { ok: false, raison: 'Ce meuble serait dans le vide : pose-le sur le plancher.' };
-    poses.push({ ...(m.maisonId === chez.id ? m : rattacherA(m, chez, poseMonde(vue, m))), auNiveau: n });
+    const pose = poseMonde(vue, m);
+    const sien = m.maisonId === null ? undefined : parId.get(hotes.get(m.maisonId) ?? '');
+    const sous = pieceSous(ici, pose)?.maison.id;
+    const chez = sien && (sous === sien.id || surBalcon(sien, n, versLocal(sien, pose))) ? sien : sous !== undefined ? parId.get(sous) : balconDe(pose);
+    if (!chez) return { ok: false, raison: DANS_LE_VIDE, zone: [{ x: pose.x, y: pose.y }] };
+    poses.push({ ...(m.maisonId === chez.id ? m : rattacherA(m, chez, pose)), auNiveau: n });
   }
   const changes = new Map(poses.map((m) => [m.id, m]));
   const gardes = etat.meubles.flatMap((m) => (avant.has(m.id) ? (changes.get(m.id) ?? []) : [m]));
   const la = new Set(gardes.map((m) => m.id));
-  return { ok: true, etat: { ...etat, maisons, meubles: [...gardes, ...poses.filter((m) => !la.has(m.id))], ...(vue.compteur !== undefined && { compteur: vue.compteur }) } };
+
+  // ── Ce qui est posé sur les balcons.
+  const dehors = new Map<string, ExterieurPose[]>();
+  for (const x of vue.exterieurs) {
+    const h = balconDe(x);
+    if (!h) return { ok: false, raison: SANS_PLANCHER, zone: [{ x: x.x, y: x.y }] };
+    dehors.set(h.id, [...(dehors.get(h.id) ?? []), { ...x, ...versLocal(h, x), angle: x.angle - h.angle }]);
+  }
+  const finies = maisons.map((h) => {
+    const e = touchees.has(h.id) ? etageDe(h, n) : undefined;
+    const l = dehors.get(h.id);
+    if (!e || (!e.dehors && !l)) return h;
+    const { dehors: _o, ...nu } = e;
+    return avecEtage(h, n, { ...nu, ...(l && { dehors: l }) });
+  });
+
+  const battants = new Set([...vueDuNiveau(etat, n, maisonId).maisons, ...vue.maisons, ...(vue.enceintes ?? [])].flatMap((m) => m.ouvertures.map((o) => o.id)));
+  const [portes, volets] = [reporter(etat.portes, vue.portes, battants), reporter(etat.volets, vue.volets, battants)];
+  return {
+    ok: true,
+    etat: oublierBattants({
+      ...etat, maisons: finies, meubles: [...gardes, ...poses.filter((m) => !la.has(m.id))], ...(portes && { portes }), ...(volets && { volets }),
+      ...(vue.compteur !== undefined && { compteur: Math.max(vue.compteur, etat.compteur ?? 0) }),
+    }),
+  };
 }
 
 // ───────────────────────────── Quand la maison du bas change ─────────────────────────────
@@ -166,11 +282,12 @@ export function rendreNiveau(etat: EtatJeu, n: Niveau, vue: EtatJeu, maisonId?: 
 export function fondreHauts(hote: PlanMurs, autres: readonly PlanMurs[]): Hauts {
   if (![hote, ...autres].some(aDesHauts)) return {};
   const tous = [hote, ...autres];
+  const poser = (m: PlanMurs) => <T extends Vec & { angle: number }>(x: T): T => (m === hote ? x : { ...x, ...versLocal(hote, versMonde(m, x)), angle: x.angle + m.angle - hote.angle });
   const etages = NIVEAUX.flatMap((n): EtageMaison[] => {
     const l = tous.flatMap((m) => { const e = planDuNiveau(m, n) as PlanMurs | null; return e ? [e] : []; });
-    return l.length ? [reunir(n, l, hote)] : [];
+    const dehors = tous.flatMap((m) => (etageDe(m, n)?.dehors ?? []).map(poser(m)));
+    return l.length ? [{ ...reunir(n, l, hote), ...(dehors.length && { dehors }) }] : [];
   });
-  const poser = (m: PlanMurs) => <T extends Vec & { angle: number }>(x: T): T => (m === hote ? x : { ...x, ...versLocal(hote, versMonde(m, x)), angle: x.angle + m.angle - hote.angle });
   const [liaisons, lucarnes] = [tous.flatMap((m) => (m.liaisons ?? []).map(poser(m))) as Liaison[], tous.flatMap((m) => (m.lucarnes ?? []).map(poser(m))) as Lucarne[]];
   return { ...(etages.length && { etages }), ...(liaisons.length && { liaisons }), ...(lucarnes.length && { lucarnes }) };
 }
@@ -192,7 +309,8 @@ export function partagerHauts(plan: PlanMurs, parts: readonly PlanMurs[]): reado
       const d = deriver(nu, c, entier.salles.filter((s) => murs.has(s.murs[0]!)));
       siens[chez(milieu(d.coins))]!.push(d);
     }
-    siens.forEach((l, i) => { if (l.length) etages[i]!.push({ ...reunir(e.n, l, plan), ...(attente[i]!.length && { souvenirs: attente[i]! }), ...(sols[i]!.size && { dalles: ecrireCarreaux(sols[i]!) }) }); });
+    const dehors = parts.map((_, i) => (e.dehors ?? []).filter((x) => chez(x) === i));
+    siens.forEach((l, i) => { if (l.length) etages[i]!.push({ ...reunir(e.n, l, plan), ...(dehors[i]!.length && { dehors: dehors[i]! }), ...(attente[i]!.length && { souvenirs: attente[i]! }), ...(sols[i]!.size && { dalles: ecrireCarreaux(sols[i]!) }) }); });
   }
   return parts.map((m, i) => {
     const [liaisons, lucarnes] = [(plan.liaisons ?? []).filter((x) => chez(x) === i), (plan.lucarnes ?? []).filter((x) => chez(x) === i)];
@@ -221,7 +339,7 @@ export function copierHauts(plan: PlanMaison, neuf: (genre: string) => string): 
     return {
       ...e, coins: e.coins.map((c) => ({ ...c, id: coin(c.id) })), murs: e.murs.map((m) => ({ ...m, id: mur(m.id), a: coin(m.a), b: coin(m.b) })),
       salles: e.salles.map((s) => ({ ...s, id: salle(s.id), depart: coin(s.depart), murs: s.murs.map(mur) })), pieces: e.pieces.map((p) => ({ ...p, id: piece(p.id), ...(p.salle !== undefined && { salle: salle(p.salle) }) })),
-      ouvertures: e.ouvertures.map((o) => ({ ...o, id: neuf('ouverture'), pieceId: piece(o.pieceId), ...(o.murId !== undefined && { murId: mur(o.murId) }) })), ...(e.souvenirs && { souvenirs: e.souvenirs.map((s) => ({ ...s, id: neuf('piece') })) }),
+      ouvertures: e.ouvertures.map((o) => ({ ...o, id: neuf('ouverture'), pieceId: piece(o.pieceId), ...(o.murId !== undefined && { murId: mur(o.murId) }) })), ...(e.souvenirs && { souvenirs: e.souvenirs.map((s) => ({ ...s, id: neuf('piece') })) }), ...(e.dehors && { dehors: e.dehors.map((x) => ({ ...x, id: neuf('objet') })) }),
     };
   });
   return { ...(etages.length && { etages }), ...(plan.liaisons && { liaisons: plan.liaisons.map((x) => ({ ...x, id: neuf('liaison') })) }), ...(plan.lucarnes && { lucarnes: plan.lucarnes.map((x) => ({ ...x, id: neuf('lucarne') })) }) };
