@@ -238,6 +238,15 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - Les autres rangements aussi ? Oui : coffres à vêtements, maies à grain, caisses et paniers montrent ce qu’ils contiennent.
 - Les bijoux et les diamants qu’on voit dans le coffre ? C’est pour la beauté : plus il y a d’argent, plus on en voit.
 - Encore à revoir : Le tonneau et la viande pendue (ajoutée après ces choix) ; La température ; Chaque matériau à sa façon ; Les années passent ; Ce qu’on fait d’une ruine ; Huit meubles neufs ; Les coffres qui se remplissent ; La fiche d’une maison.
+- « as tu dautre presentation de visuel ? » (il a coché la viande, le tonneau, les coffres et l'or, d'autres rangements) : cinq versions de chaque, vues d'en haut. La page du tonneau et de la viande devient deux pages ; l'or par terre et les autres rangements s'ajoutent au chapitre 9.
+
+## Ses choix, tour 13 (« a ce jour au chapitre 7 »)
+
+- J’accepte : La température ; Chaque matériau à sa façon. On change : rien.
+- Le couvercle du tonneau ? Posé à côté : on voit toujours ce qui reste.
+- « pour la parti les annees passent, me refaire le decrepetude des murs et si le sol est de la terre, de la mauvais herbe pousse, pierre, du lichen genre, marbre, il se craquent », « etc ce sont des exemple, recherche comment mieux representer le tout » : refait après recherche. L'eau qui entre par le toit commence tout ; le torchis montre ses branches tressées ; le bois grisonne, pourrit, prend des champignons et cède sous le trou du toit ; la pierre prend du lichen puis de la mousse et perd ses joints ; le marbre jaunit, prend des croûtes noires et se fend. Sols : terre, plancher, dalles, marbre.
+- « pour tes images, tous sont vue de face », « genre la nourriture » : viande pendue, sacs et piles d'or, herbes redessinés vus d'en haut ; les vivres laissés sur la table se gâtent aussi.
+- Encore à revoir : Cinq façons de pendre la viande ; Cinq tonneaux ; Les années passent ; Ce qu’on fait d’une ruine ; Huit meubles neufs ; Les coffres qui se remplissent ; Cinq façons de poser l’or ; Cinq autres rangements ; La fiche d’une maison.
 
 ## Pas décidé
 

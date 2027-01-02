@@ -1,6 +1,6 @@
 {
  "titre": "La mise à jour des maisons",
- "cle": "maquette-maisons-12",
+ "cle": "maquette-maisons-13",
  "recherche": "Maquette interactive d’un jeu de village médiéval vu de dessus : deux téléphones côte à côte, le jeu d’aujourd’hui et la proposition. On y essaie les étages, le grenier, le sous-sol et le balcon des maisons, puis on copie ses choix.",
  "chapitres": [
   {
@@ -152,11 +152,18 @@
      "dit": "Touche un casier, puis prends ou range des bouteilles."
     },
     {
-     "id": "pendu",
-     "nom": "Le tonneau et la viande pendue",
-     "dit": "Prends ou range, dans le tonneau et sur les crochets.",
-     "avant": "« Pourrions-nous faire la même chose pour les tonneaux et la viande à sécher ? »",
-     "fait": "Le niveau du tonneau baisse à chaque prise, de 16 à 0. Chaque quartier de viande a son crochet, 12 en tout : tu en prends un, le crochet reste vide."
+     "id": "viande",
+     "nom": "Cinq façons de pendre la viande",
+     "dit": "Touche une version, puis prends ou ajoute un quartier.",
+     "avant": "« Pour tes images, tous sont vus de face, genre la nourriture. »",
+     "fait": "Refait vu du dessus : on voit la barre, les crochets et le dessus des morceaux, avec leur ombre au sol. Cinq versions, 12 crochets."
+    },
+    {
+     "id": "tonneaux",
+     "nom": "Cinq tonneaux",
+     "dit": "Touche une version, choisis ce qu’il y a dedans, puis vide-le.",
+     "avant": "« As-tu d’autres présentations de visuel ? »",
+     "fait": "Cinq versions qui se vident à mesure, avec du vin, de la bière, de la viande ou du poisson."
     },
     {
      "id": "places",
@@ -171,9 +178,7 @@
     {
      "id": "chaleur",
      "nom": "La température",
-     "dit": "La petite flamme de chaque bouton dit s’il y fait chaud ou froid. Essaie l’hiver et l’été, l’âtre et le foin, puis G, 1, 0 et −1.",
-     "avant": "Refais le visuel de la neige.",
-     "fait": "La neige est refaite : les toits, les lucarnes et le balcon en ont aussi, avec ses ombres bleues. La flamme est sur les boutons, le mot en haut, et les couleurs sur le plancher."
+     "dit": "La petite flamme de chaque bouton dit s’il y fait chaud ou froid. Essaie l’hiver et l’été, l’âtre et le foin, puis G, 1, 0 et −1."
     }
    ]
   },
@@ -183,16 +188,14 @@
     {
      "id": "vieillir",
      "nom": "Chaque matériau à sa façon",
-     "dit": "Choisis les murs, puis l’âge de la maison, de neuve à ruine. Regarde-la toit fermé et toit ouvert.",
-     "avant": "Des états de décrépitude des maisons, en fonction des matériaux, si les gens ne l’entretiennent pas.",
-     "fait": "Cinq états pour cinq matériaux. Le torchis tombe en six ans, le marbre tient soixante ans."
+     "dit": "Choisis les murs, puis l’âge de la maison, de neuve à ruine. Regarde-la toit fermé et toit ouvert."
     },
     {
      "id": "annees",
      "nom": "Les années passent",
-     "dit": "Touche « Une année passe » et lis l’avertissement. Essaie avec personne, puis avec tes gens.",
-     "avant": "Ta maison peut tomber en ruine si elle n’est pas entretenue.",
-     "fait": "Le jeu t’avertit à chaque état, avec le temps qu’il reste et ce qu’il faut pour réparer."
+     "dit": "Choisis les murs et le sol, puis touche « Une année passe ».",
+     "avant": "« Me refaire la décrépitude des murs. De la terre : de la mauvaise herbe. De la pierre : du lichen. Du marbre : il se craque. »",
+     "fait": "Tout part de l’eau qui entre par le toit. Les murs montrent ce qu’ils ont dans le ventre, chaque sol s’abîme à sa façon, et les vivres laissés sur la table se gâtent."
     }
    ]
   },
@@ -224,6 +227,20 @@
      "dit": "Touche « Remplir » et regarde l’or monter. Ajoute ou enlève aussi un peu à la fois.",
      "avant": "« Plus le coffre est riche, plus il y a de variété : diamants, bijoux. » « Augmente le nombre d’images dans le coffre. »",
      "fait": "L’or monte à chaque ajout. Le coffre à serrure (1 500 pièces) montre surtout des pièces, le clouté (4 000) des bijoux, le coffre-fort (10 000) des diamants, des lingots et une couronne. Le surplus fait un tas par terre."
+    },
+    {
+     "id": "ors",
+     "nom": "Cinq façons de poser l’or",
+     "dit": "Touche une version, puis ajoute ou prends des pièces.",
+     "avant": "« As-tu d’autres présentations de visuel ? »",
+     "fait": "En tas, en piles, en sacs, en lingots, ou sur un tapis avec les bijoux. Les sacs et les piles sont refaits vus du dessus."
+    },
+    {
+     "id": "rangements",
+     "nom": "Cinq autres rangements",
+     "dit": "Touche un rangement, puis vide-le ou remplis-le.",
+     "avant": "Les autres rangements montrent eux aussi ce qu’ils contiennent.",
+     "fait": "Le grain, la nourriture et les outils sont les meubles du jeu. Les fromages et les vêtements sont nouveaux."
     }
    ]
   },
@@ -713,11 +730,28 @@
   },
   {
    "chapitre": 5,
-   "cle": "tonneau-couvercle",
-   "texte": "Le couvercle du tonneau ?",
+   "cle": "viande-modele",
+   "texte": "Comment pendre la viande ?",
    "reponses": [
-    "Posé à côté : on voit toujours ce qui reste",
-    "Fermé : je touche le tonneau pour voir dedans"
+    "2. Le séchoir, au milieu de la cave",
+    "1. La barre, le long du mur",
+    "3. La couronne, au plafond",
+    "4. Les cordes, d’un mur à l’autre",
+    "5. La perche de coin",
+    "Les cinq, du plus simple au plus riche"
+   ]
+  },
+  {
+   "chapitre": 5,
+   "cle": "tonneau-modele",
+   "texte": "Quel tonneau ?",
+   "reponses": [
+    "1. Ouvert, le couvercle à côté",
+    "2. Couché, avec un robinet",
+    "3. Trois petits tonneaux",
+    "4. Le grand foudre",
+    "5. La cuve de pierre",
+    "Les cinq, du plus simple au plus riche"
    ]
   },
   {
@@ -835,6 +869,15 @@
    "choisie": 0
   },
   {
+   "chapitre": 7,
+   "cle": "vivres-abandon",
+   "texte": "La nourriture laissée dans une maison abandonnée ?",
+   "reponses": [
+    "Elle se gâte sous tes yeux, et le jeu t’avertit avant",
+    "Elle disparaît d’un coup quand elle est perdue"
+   ]
+  },
+  {
    "chapitre": 8,
    "cle": "tiers",
    "texte": "Combien de matériaux rend une ruine ?",
@@ -925,6 +968,19 @@
     "Ce sont mes vrais bijoux et mes vraies pierres, rangés dedans"
    ],
    "choisie": 0
+  },
+  {
+   "chapitre": 9,
+   "cle": "or-modele",
+   "texte": "Comment poser l’or par terre ?",
+   "reponses": [
+    "Les cinq : je choisis en le posant",
+    "1. En tas",
+    "2. En piles",
+    "3. En sacs",
+    "4. En lingots",
+    "5. Sur un tapis, avec les bijoux"
+   ]
   },
   {
    "chapitre": 10,

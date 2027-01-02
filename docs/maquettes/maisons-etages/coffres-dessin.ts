@@ -27,14 +27,14 @@ export function repartir(or: number, parTerre: boolean): { coffres: number[]; te
 }
 /** Ce qui se mêle aux pièces, à partir de quelle part du coffre on le voit. Plus le coffre est riche, plus c'est varié. */
 type Tresor = [des: number, x: number, y: number, dessiner: (c: Ctx, x: number, y: number) => void];
-const anneau = (pierre?: string, metal: string = OR) => (c: Ctx, x: number, y: number): void => { ombreContact(c, ovale(x, y, 0.036, 0.036, 1, 0, 0, 18), 0.02, 0.5); dorure(c, ovale(x, y, 0.032, 0.032, 1, 0, 0, 22), metal, 0.013, true); if (pierre) gemme(c, x, y - 0.034, 0.02, pierre, metal); };
-const pierre = (t: string, r = 0.034) => (c: Ctx, x: number, y: number): void => { ombreContact(c, ovale(x, y, r, r, 1, 0, 0, 14), 0.02, 0.6); gemme(c, x, y, r, t); };
-const collier = (c: Ctx, x: number, y: number): void => { const q = Array.from({ length: 22 }, (_, i) => ({ x: x + Math.cos(i * 0.2856) * 0.1, y: y + Math.sin(i * 0.2856) * 0.055 + 0.012 * Math.sin(i) })); ombreContact(c, q, 0.02, 0.4); perles(c, q, 0.026, 0.0125, '#f4ecdc'); };
+export const anneau = (pierre?: string, metal: string = OR) => (c: Ctx, x: number, y: number): void => { ombreContact(c, ovale(x, y, 0.036, 0.036, 1, 0, 0, 18), 0.02, 0.5); dorure(c, ovale(x, y, 0.032, 0.032, 1, 0, 0, 22), metal, 0.013, true); if (pierre) gemme(c, x, y - 0.034, 0.02, pierre, metal); };
+export const pierre = (t: string, r = 0.034) => (c: Ctx, x: number, y: number): void => { ombreContact(c, ovale(x, y, r, r, 1, 0, 0, 14), 0.02, 0.6); gemme(c, x, y, r, t); };
+export const collier = (c: Ctx, x: number, y: number): void => { const q = Array.from({ length: 22 }, (_, i) => ({ x: x + Math.cos(i * 0.2856) * 0.1, y: y + Math.sin(i * 0.2856) * 0.055 + 0.012 * Math.sin(i) })); ombreContact(c, q, 0.02, 0.4); perles(c, q, 0.026, 0.0125, '#f4ecdc'); };
 const chaine = (c: Ctx, x: number, y: number): void => { const q = Array.from({ length: 16 }, (_, i) => ({ x: x - 0.11 + i * 0.0147, y: y + 0.03 * Math.sin(i * 0.8) })); dorure(c, q, '#f0cf6a', 0.014); gemme(c, q[15]!.x, q[15]!.y, 0.024, PIERRES.rubis, OR); };
-const calice = (c: Ctx, x: number, y: number): void => coupe(c, x, y, 0.058, OR, 4);
-const lingot = (a: number) => (c: Ctx, x: number, y: number): void => { const q = rectangleArrondi(x, y, 0.15, 0.055, 0.01, a); ombreContact(c, q, 0.025, 0.55); metal(c, q, '#eab93e', 5, { ep: 0.014, relief: 0.02 }); };
+export const calice = (c: Ctx, x: number, y: number): void => coupe(c, x, y, 0.058, OR, 4);
+export const lingot = (a: number) => (c: Ctx, x: number, y: number): void => { const q = rectangleArrondi(x, y, 0.15, 0.055, 0.01, a); ombreContact(c, q, 0.025, 0.55); metal(c, q, '#eab93e', 5, { ep: 0.014, relief: 0.02 }); };
 const sac = (c: Ctx, x: number, y: number): void => bourse(c, x, y, 0.07, 0.2, '#8b5a35', 6);
-const couronne = (c: Ctx, x: number, y: number): void => { const q = ovale(x, y, 0.085, 0.07, 2, 0, 0, 30); ombreContact(c, q, 0.03, 0.55); dorure(c, q, OR, 0.03, true); for (let i = 0; i < 6; i++) { const a = i * 1.047; gemme(c, x + Math.cos(a) * 0.085, y + Math.sin(a) * 0.07, 0.019, [PIERRES.rubis, PIERRES.lapis, PIERRES.emeraude][i % 3]!, OR); } };
+export const couronne = (c: Ctx, x: number, y: number): void => { const q = ovale(x, y, 0.085, 0.07, 2, 0, 0, 30); ombreContact(c, q, 0.03, 0.55); dorure(c, q, OR, 0.03, true); for (let i = 0; i < 6; i++) { const a = i * 1.047; gemme(c, x + Math.cos(a) * 0.085, y + Math.sin(a) * 0.07, 0.019, [PIERRES.rubis, PIERRES.lapis, PIERRES.emeraude][i % 3]!, OR); } };
 const ARGENT = '#c9ccd6';
 const TRESORS: readonly (readonly Tresor[])[] = [
   [[0.3, 0.16, 0.02, anneau(undefined, ARGENT)], [0.55, -0.2, -0.02, anneau()], [0.8, 0.02, 0.05, sac]],
@@ -67,7 +67,7 @@ function contenu(c: Ctx, l: number, h: number, part: number, g: number, tresors:
 }
 const piece = (c: Ctx, x: number, y: number, r: number): void => { const q = ovale(x, y, r, r, 1, 0, 0, 14); ombreContact(c, q, 0.02, 0.6); polygoneEncre(c, q, OR, { ep: 0.008 }); };
 /** Le tas par terre : des pièces éparses, puis un monceau, puis une vraie colline. */
-function tasDOr(c: Ctx, n: number, x: number, y: number): void {
+export function tasDOr(c: Ctx, n: number, x: number, y: number): void {
   if (!n) return;
   const R = 0.2 + 1.05 * Math.min(1, Math.sqrt(n / 30000));
   for (let i = 0; i < 8 + R * 34; i++) { const a = hacher(i, 7) * 6.283; const d = R * (0.85 + 0.55 * hacher(i, 8)); piece(c, x + Math.cos(a) * d * 1.35, y + Math.sin(a) * d * 0.9, 0.036); }

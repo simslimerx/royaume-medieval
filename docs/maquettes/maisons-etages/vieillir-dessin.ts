@@ -8,8 +8,9 @@ import { creerMaison } from './rendu/maison';
 import { materiauMur } from './rendu/maison/murs';
 import { creerMeuble } from './rendu/meubles';
 import { PALETTE, alpha, assombrir, eclaircir } from './rendu/palette';
-import { herbe, planches, terreBattue } from './rendu/textures';
+import { planches, terreBattue } from './rendu/textures';
 import { ombreContact } from './rendu/volume';
+import { type Sol, plaie, rosette, ternirMur, vieillirSol, vivres } from './decrepit-dessin';
 
 /** MAQUETTE SEULEMENT. Une petite maison qui vieillit, de neuve à ruine, selon la matière de ses murs. Les durées sont des propositions. */
 type Ctx = CanvasRenderingContext2D;
@@ -35,19 +36,17 @@ function debris(c: Ctx, m: Matiere, x: number, y: number, r: number, g: number):
   if (m === 'pierre' || m === 'marbre') { polygoneEncre(c, rectangle(x, y, r * 1.9, r * 1.3, a), eclaircir(teinte, 0.16 * hacher(g, 2)), { ep: TRAIT.moyen, graine: g }); polygoneEncre(c, rectangle(x - 0.015, y - 0.02, r * 1.3, r * 0.75, a), eclaircir(teinte, 0.3), { ep: TRAIT.detail, graine: g }); return; }
   polygoneEncre(c, ovale(x, y, r, r * 0.75, g, 0.24, 0, 14), m === 'torchis' ? '#b08a5c' : '#d3bd92', { ep: TRAIT.fin, graine: g });
 }
-function touffe(c: Ctx, x: number, y: number, r: number, g: number): void {
-  for (let i = 0; i < 9; i++) { const a = -Math.PI / 2 + (i - 4) * 0.3 + (hacher(g, i) - 0.5) * 0.3; const l = r * (0.7 + 0.5 * hacher(g, i, 2)); polyligneEncre(c, [{ x, y }, { x: x + Math.cos(a) * l * 0.6, y: y + Math.sin(a) * l * 0.7 }, { x: x + Math.cos(a) * l, y: y + Math.sin(a) * l * 0.9 }], { couleur: i % 3 ? PALETTE.herbeFoncee : PALETTE.herbeClaire, ep: 0.035, graine: g + i }); }
-}
+const touffe = (c: Ctx, x: number, y: number, r: number, g: number): void => rosette(c, x, y, r * 0.8, g, g % 7 === 0);
 function lierre(c: Ctx, x: number, y: number, r: number, g: number): void {
   for (let i = 0; i < 22; i++) { const a = hacher(g, i) * 6.28; const d = r * Math.sqrt(hacher(g, i, 3)); polygoneEncre(c, ovale(x + Math.cos(a) * d * 1.3, y + Math.sin(a) * d * 0.7, 0.085, 0.065, i, 0.18, 0, 9), [PALETTE.herbeFoncee, '#4f7a32', '#6a9440'][i % 3]!, { ep: TRAIT.detail, graine: i }); }
 }
 
 /** `ouvert` : toit ôté. Une ruine n'a plus de toit. */
-export function peindreAgee(plan: PlanMaison, meubles: readonly { type: string; x: number; y: number; angle: number; modele: number }[], m: Matiere, age: number, ouvert: boolean, etat: 'debout' | 'ramassee' | 'deblayee' | 'laissee' = 'debout'): Image {
+export function peindreAgee(plan: PlanMaison, meubles: readonly { type: string; x: number; y: number; angle: number; modele: number }[], m: Matiere, age: number, ouvert: boolean, etat: 'debout' | 'ramassee' | 'deblayee' | 'laissee' = 'debout', sol: Sol = 'terre_battue'): Image {
   const o = { x: plan.x, y: plan.y };
   const contour = plan.pieces[0]!.contour.map((q) => ({ x: q.x + o.x, y: q.y + o.y }));
   const b = boite(contour);
-  const nu: PlanMaison = { id: plan.id, x: plan.x, y: plan.y, angle: 0, graine: plan.graine, toit: VIES[m].toit, pieces: plan.pieces.map(({ id, contour: q }) => ({ id, contour: q, sol: 'terre_battue', mur: m })), ouvertures: plan.ouvertures.map((x) => x) };
+  const nu: PlanMaison = { id: plan.id, x: plan.x, y: plan.y, angle: 0, graine: plan.graine, toit: VIES[m].toit, pieces: plan.pieces.map(({ id, contour: q }) => ({ id, contour: q, sol, mur: m })), ouvertures: plan.ouvertures.map((x) => x) };
   const ruine = age === 4;
   const dedans = ouvert || ruine;
   const [L, H] = [b.x1 - b.x0, b.y1 - b.y0];
@@ -64,7 +63,7 @@ export function peindreAgee(plan: PlanMaison, meubles: readonly { type: string; 
       for (let i = 0; i < 6; i++) { const q = rectangle(b.x1 - 1.35, b.y0 + 0.75 + i * 0.2, 1.9, 0.17, (hacher(i, 93) - 0.5) * 0.06); ombreContact(c, q, 0.06, 0.4); planches(c, q, { angle: 0, teinte: PALETTE.bois, largeur: 0.2, longueur: 3, graine: i, usure: 0.6 }); contourEncre(c, q, { ep: TRAIT.fin, graine: i }); }
       return;
     }
-    const objets: ObjetScene[] = (etat === 'ramassee' || etat === 'laissee' ? [] : meubles).flatMap((x, i) => creerMeuble(x.type, x.x, x.y, x.angle, { modele: x.modele, graine: i * 7 + 3, ...(age > 2 && /foyer|atre/.test(x.type) && { feu: 'vide' as const }) }));
+    const objets: ObjetScene[] = (etat === 'ramassee' || etat === 'laissee' ? [] : meubles).flatMap((x, i) => creerMeuble(x.type, x.x + o.x, x.y + o.y, x.angle, { modele: x.modele, graine: i * 7 + 3, ...(age > 0 && /foyer|atre/.test(x.type) && { feu: 'vide' as const }) }));
     // Au pied des murs, dehors : ce qui est tombé, et l'herbe que l'on ne coupe plus.
     const egout = dedans ? 0.35 : 0.72;
     const dehors = (): void => {
@@ -79,29 +78,19 @@ export function peindreAgee(plan: PlanMaison, meubles: readonly { type: string; 
       return;
     }
     if (ruine) { c.save(); c.globalAlpha = 0.9; ombreContact(c, contour, 0.4, 0.5); c.restore(); }
-    scene([...creerMaison(nu, { opaciteToit: 0, piecesEclairees: [nu.pieces[0]!.id], meubles: { [nu.pieces[0]!.id]: objets } })], decaler(contour, 0.16));
-    // L'usure des murs : elle ternit, se tache de mousse, se fend.
-    c.save(); tracer(c, decaler(contour, 0.16)); c.clip();
-    for (let i = 0; i < age * 16; i++) { const p = tour(hacher(i, 41), (hacher(i, 42) - 0.5) * 0.22); const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, 0.3); g.addColorStop(0, alpha(i % 3 ? '#3a2c20' : PALETTE.mousse, 0.2 + 0.07 * age)); g.addColorStop(1, alpha('#3a2c20', 0)); c.fillStyle = g; c.fillRect(p.x - 0.3, p.y - 0.3, 0.6, 0.6); }
-    c.restore();
-    if (age > 1) for (let i = 0; i < age * 9; i++) { const u = hacher(i, 51); const [p, q] = [tour(u, 0.15), tour(u + 0.006, -0.14)]; const k = tour(u + (hacher(i, 52) - 0.5) * 0.016, 0); polyligneEncre(c, [p, k, q], { couleur: '#1d120c', ep: 0.045, graine: i }); }
-    if (age === 3 || ruine) {
-      // Les brèches : le mur n'y est plus, la terre du dehors entre.
-      const larges = ruine ? [[0.03, 2.1], [0.19, 1.9], [0.34, 2.4], [0.5, 1.5], [0.63, 2.2], [0.79, 2], [0.92, 1.7]] : [[0.12, 0.95], [0.41, 1.2], [0.86, 0.9]];
-      for (const [i, [u, l]] of larges.entries()) {
-        const p = tour(u!); const z = ovale(p.x, p.y, p.h ? l! / 2 : 0.27, p.h ? 0.27 : l! / 2, i + 2, 0.13, 0, 26);
-        c.save(); suivre(c, z); c.clip(); terreBattue(c, rectangle(p.x, p.y, 3, 3), { teinte: '#7d6a3f', graine: i }); c.restore();
-        contourEncre(c, z, { ep: TRAIT.fin, graine: i });
-        for (let w = 0; w < (ruine ? 9 : 6); w++) { const a = hacher(i, w, 61) - 0.5; const d = (hacher(i, w, 62) - 0.35) * 1.1; debris(c, m, p.x + (p.h ? a * l! : d * (p.x < b.x0 + 1 ? 1 : -1)), p.y + (p.h ? d * (p.y < b.y0 + 1 ? 1 : -1) : a * l!), 0.1 + 0.1 * hacher(i, w, 63), i * 11 + w); }
-      }
-    }
-    if (ruine) {
-      // L'herbe a gagné le sol, et les poutres du toit sont couchées dedans.
-      c.save(); tracer(c, decaler(contour, -0.15)); c.clip();
-      for (let i = 0; i < 7; i++) { const z = ovale(b.x0 + 0.7 + hacher(i, 71) * (L - 1.4), b.y0 + 0.6 + hacher(i, 72) * (H - 1.2), 0.75, 0.5, i, 0.25, 0, 24); c.save(); suivre(c, z); c.clip(); c.globalAlpha = 0.85; herbe(c, z, { graine: i, teinte: PALETTE.herbe }); c.restore(); }
-      c.restore();
-      for (const [x, y, l, a] of [[1.9, 1.6, 3.2, 0.5], [3.3, 2.4, 2.9, -0.7], [2.5, 3, 2.3, 0.12]] as const) { const q = rectangle(o.x + x, o.y + y, l, 0.19, a); ombreContact(c, q, 0.1, 0.5); planches(c, q, { angle: a, teinte: assombrir(PALETTE.bois, 0.15), largeur: 0.25, longueur: 3, graine: 5, usure: 0.8 }); contourEncre(c, q, { ep: TRAIT.moyen, graine: 3 }); }
-      for (let i = 0; i < 14; i++) touffe(c, b.x0 + 0.5 + hacher(i, 81) * (L - 1), b.y0 + 0.6 + hacher(i, 82) * (H - 1), 0.26, i + 40);
+    // Le sol s'use sous les meubles : la pièce d'abord, puis son usure, puis les meubles, puis les murs.
+    scene(creerMaison(nu, { opaciteToit: 0, piecesEclairees: [nu.pieces[0]!.id] }), decaler(contour, 0.16));
+    const mur = 0.16;
+    vieillirSol(c, sol, age, b.x0 + mur, b.y0 + mur, L - 2 * mur, H - 2 * mur);
+    if (ruine) for (const [x, y, l, a] of [[1.9, 1.5, 3, 0.5], [3.4, 2.5, 2.4, -0.7]] as const) { const q = rectangle(o.x + x, o.y + y, l, 0.19, a); ombreContact(c, q, 0.1, 0.5); planches(c, q, { angle: a, teinte: assombrir(PALETTE.bois, 0.15), largeur: 0.25, longueur: 3, graine: 5, usure: 0.8 }); contourEncre(c, q, { ep: TRAIT.moyen, graine: 3 }); }
+    if (objets.length) scene(objets, decaler(contour, 0.16));
+    if (etat === 'debout') vivres(c, b.x0 + 3.75, b.y0 + 3.2, age);
+    // Les murs : ils ternissent, puis les mêmes plaies s'ouvrent et s'allongent.
+    c.save(); tracer(c, decaler(contour, 0.2)); c.clip(); ternirMur(c, m, age, tour); c.restore();
+    if (age > 1) for (const [i, u] of [0.1, 0.335, 0.44, 0.585, 0.83, 0.93, 0.2, 0.71].slice(0, [0, 0, 4, 6, 8][age]).entries()) {
+      const p = tour(u); const l = [0, 0, 0.5, 0.95, 1.75][age]! * (0.8 + 0.5 * hacher(i, 53)); const degre = age === 2 ? 1 : age === 3 ? (i % 3 === 1 ? 3 : 2) : i % 3 ? 3 : 2;
+      c.save(); c.translate(p.x, p.y); c.rotate(p.h ? 0 : Math.PI / 2); plaie(c, m, l, degre, i + 3, materiauMur(m).teinte); c.restore();
+      if (m !== 'torchis') for (let w = 0; w < (age - 1) * 3; w++) { const a = (hacher(i, w, 61) - 0.5) * l * 1.2; const d = (hacher(i, w, 62) < 0.5 ? -1 : 1) * (0.28 + 0.4 * hacher(i, w, 64) * (age / 4)); debris(c, m, p.x + (p.h ? a : d), p.y + (p.h ? d : a), 0.06 + 0.07 * hacher(i, w, 63), i * 11 + w); }
     }
     dehors();
     if (age > 1 && (m === 'pierre' || m === 'marbre')) for (let i = 0; i < age * 2; i++) { const p = tour(0.07 + i * 0.13); lierre(c, p.x, p.y, 0.24 + 0.08 * age, i); }
