@@ -145,6 +145,8 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 
 - « et les etage garde leur specifité ? » : oui, chaque étage garde la sienne, comme convenu (sec en haut, frais en bas, rien ne change au bas ni à l'étage).
 
+- Chapitre 1 : « Les boutons selon la maison » accepté (vu sur sa page). Les chapitres 1, 2 et 3 sont donc acceptés au complet.
+
 ## Pas décidé
 
 Qui entretient, et avec quoi ; ce que changent les états ; comment il est prévenu ; ce qu'on fait d'une ruine ; le coût d'un étage ; combien d'étages au plus.

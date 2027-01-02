@@ -19,9 +19,7 @@
     {
      "id": "boutons",
      "nom": "Les boutons selon la maison",
-     "dit": "Touche les quatre maisons du bas : les boutons changent avec celle que tu regardes.",
-     "avant": "Le bouton est grisé quand la maison n’a pas cet étage, et rien n’apparaît si elle n’en a aucun.",
-     "fait": "C’est fait partout. La maison regardée est celle au milieu de ton écran. Si un étage est déjà ouvert, son bouton reste pour que tu puisses le refermer."
+     "dit": "Touche les quatre maisons du bas : les boutons changent avec celle que tu regardes."
     },
     {
      "id": "tuiles",
