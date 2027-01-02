@@ -1,3 +1,4 @@
+import { auSol } from './niveaux-grille';
 import { type IdMetier, METIERS } from '../donnees/metiers';
 import { type IdRessource, RESSOURCES } from '../donnees/ressources';
 import { finitionNeuve, quantiteEnClair } from '../economie';
@@ -83,7 +84,7 @@ export const memeCote = (a: string, b: string): boolean => !recetteDe(a)?.aCote 
 /** Ce qui occupe cet atelier, du côté où se ferait cette recette. */
 export const fourneeIci = (m: Monde, objetId: string, recette: string): Fournee | undefined => etat(m).fournees.find((f) => f.objetId === objetId && memeCote(f.recette, recette));
 /** L'atelier posé, dehors ou dans une maison, dans le monde. `rayon` : ce qu'il prend au sol, autour de son centre. */
-export interface Pose extends Vec { readonly id: string; readonly type: string; readonly rayon: number; readonly angle?: number; readonly maisonId?: string | null }
+export interface Pose extends Vec { readonly id: string; readonly type: string; readonly rayon: number; readonly angle?: number; readonly maisonId?: string | null; /** Le niveau de sa maison. Absent : le bas, ou dehors. */ readonly auNiveau?: number }
 /** L'objet posé où elle se fait ; absent : enlevé, ou pas encore démoli. */
 function objetDe(m: Monde, objetId: string): Pose | undefined {
   const e = m.etat.exterieurs.find((x) => x.id === objetId);
@@ -92,7 +93,7 @@ function objetDe(m: Monde, objetId: string): Pose | undefined {
   if (!f) return undefined;
   const { x, y } = poseMonde(m.etat, f);
   const t = tailleMeuble(f);
-  return { id: f.id, type: f.type, x, y, rayon: Math.hypot(t.l, t.h) / 2, maisonId: f.maisonId };
+  return { id: f.id, type: f.type, x, y, rayon: Math.hypot(t.l, t.h) / 2, maisonId: f.maisonId, ...(f.auNiveau && { auNiveau: f.auNiveau }) };
 }
 const changerFournee = (m: Monde, f: Fournee): void => ecrire(m, { fournees: etat(m).fournees.map((x) => (x.id === f.id ? f : x)) });
 
@@ -629,7 +630,7 @@ const trie = (m: Monde, r: RecetteFour, e: Pose): number => {
 };
 
 /** Où l'on se tient pour y travailler, et pour y déposer. */
-export const poste = (e: Pose): But => ({ x: e.x, y: e.y, portee: e.rayon + 0.95 });
+export const poste = (e: Pose): But => ({ x: e.x, y: e.y, portee: e.rayon + 0.95, ...auSol(e.auNiveau) });
 /** Le geste : celui du four, ou celui de l'atelier. */
 export const gesteDe = (r: RecetteFour): 'fondre' | 'ouvrager' => (ATELIERS[r.atelier].mots ? 'ouvrager' : 'fondre');
 /** Charger, allumer, surveiller, sortir, dégrossir… dans leur état du moment ; null : plus rien à y faire. */

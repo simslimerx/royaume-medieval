@@ -7,7 +7,7 @@ import { ID_JOUEUR } from './donnees/depart';
 import { NOURRITURE } from './donnees/ressources';
 import { partDuLait, sansLait } from './fours';
 import type { IdRessource } from '../donnees/ressources';
-import { etageVise } from './etages';
+import { lieuVise } from './niveaux-marche';
 import { type Monde, RIEN, changer, entrees, estVide, froideur, quantite } from './monde';
 import { ordreActif } from './ordres';
 import { herbesPendues } from './rangement';
@@ -31,7 +31,7 @@ export const promene = (p: Personne): boolean => p.activite.genre === 'se_deplac
 export function butDuVoyage(p: Personne): Personne['voyage'] {
   const { lieu } = p.activite;
   if (!promene(p) || !lieu) return p.voyage;
-  const etage = etageVise(p.activite);
+  const etage = lieuVise(p.activite);
   return { x: lieu.x, y: lieu.y, ...(etage !== undefined && { etage }), depuis: 0, ...(p.activite.dit && { dit: true as const }) };
 }
 /** Un besoin l'arrête en chemin : il retient où il allait. */

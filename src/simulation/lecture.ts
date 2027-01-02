@@ -1,3 +1,5 @@
+import { solDe } from './niveaux-grille';
+import { surLEscalier } from './niveaux-marche';
 import type { PlanMaison } from '../modele/plan';
 import { etatDebout, maisonDebout } from './agrandir';
 import { lieuFerme } from './atteindre';
@@ -127,6 +129,10 @@ export interface Gens {
   hauteur?: number;
   /** −1 à −5 sous la montagne (`Personne.etage`). Absent : à la surface, ou à −1 si sa case y est creusée. */
   etage?: number;
+  /** Le niveau de la maison où on le voit, à la minute près : 1 et 2 les étages, 3 le grenier, −1 et −2 les sous-sols. Absent : en bas, ou dehors. */
+  auNiveau?: number;
+  /** Dans une échelle ou un escalier : 0 en bas de la volée, 1 en haut. */
+  monte?: number;
   /** Un besoin qui presse : le signe à montrer au-dessus d'elle. Absent quand tout va, et tant que les besoins n'existent pas. */
   signe?: Signe;
   /** « Abat un arbre », « Dort dehors »… */
@@ -241,7 +247,7 @@ const gensDuPays = (etat: EtatJeu): readonly Gens[] => {
   if (!m) return [];
   const vues = m.sim.personnes.map((p) => {
     const v = avancee(etat, m, p);
-    const passage = v.reste.length && !(p.file ?? 0) ? franchit(grilleDe(etat), p, v.ou, v.reste) : null;
+    const passage = v.reste.length && !(p.file ?? 0) ? franchit(grilleDe(etat, undefined, p.auNiveau ? solDe(p) : undefined), p, v.ou, v.reste) : null;
     return { ...v, passage, angle: regard(v.ou, v.reste, devantSoi(passage)) };
   });
   const froid = froideur(m);
@@ -255,7 +261,8 @@ const gensDuPays = (etat: EtatJeu): readonly Gens[] => {
     // La lettre passe de main en main : ils se font face.
     const face = messager && (p === messager ? m.sim.personnes.find((q) => q.id === ID_JOUEUR) : p.id === ID_JOUEUR ? messager : undefined);
     const enMarche = !face && v.reste.length > 0 && !(p.file ?? 0);
-    const lit = face ? null : couche(etat, p) ?? assis(m, p);
+    const marche = p.escalier ? surLEscalier(etat, p, Math.max(0, depuis)) : null;
+    const lit = face ? null : marche ?? couche(etat, p) ?? assis(m, p);
     const { passage } = v;
     // Par-dessus une clôture, on ne s'écarte pas de son trait.
     // Son poste, et ce qu'il y fait à cet instant.
@@ -282,7 +289,7 @@ const gensDuPays = (etat: EtatJeu): readonly Gens[] => {
       ...(chantier && { poste: { role: chantier.role, geste: geste ?? 'marcher', fait: ROLES_CHANTIER[chantier.role] } }), ...(equipe?.geste && { poste: { role: equipe.poste.role, geste: equipe.geste, fait: t ? TRAVAUX[t.genre].fait : '' } }), ...(haut && { perche: haut.t < 1 ? 'echelle' as const : haut.ou, hauteur: haut.h * haut.t }),
       ...(haut ? { lieu: 'dehors' as const } : lieuDe(etat, ou)), ...(p.passage !== undefined && { passage: p.passage }), personne: apparence(p, m.sim.pas, enNoces(m.sim, p.id), m.sim.lignee?.couleurs && TEINTES[m.sim.lignee.couleurs.a].teinte, porteSurLui(m.sim, p.id)), dessin: face ? remettreLettre(etat, m, p, messager!, ou, angle) : { ...optionsDe(etat, m, p, poseDe(p, t?.genre, enMarche, froid, t?.genre === 'batir' ? m.sim.chantiers.find((c) => c.id === t.cle.slice(2)) : undefined, passage, geste), ou, angle, enMarche ? v.metres : -1, passage, objet, haut && haut.t < 1 ? haut.t : undefined), ...(outil && { qualiteOutil: outil.qualite }), ...(t?.chevalet && a.etape === 'faire' && { auChevalet: true }), ...(monte && !face && { pose: monte.pose, ...(monte.angle !== undefined && { angle: monte.angle }), ...(monte.phase !== undefined && { phase: monte.phase }) }), ...(p.mene && p.mene.avec !== 'araire' && { objetPorte: null }) },
       metier: p.etal ? 'Marchand' : p.visite ? 'Messager' : m.sim.cuisine?.cuisiniers[p.id] !== undefined ? metierDit({ ...p, vocation: 'cuisinier' }) : metierDit(p), ...(p.venue && { venue: p.venue.etape }), ...(p.etal && { etal: p.etal.etape, ...(p.etal.etape === 'tenir' && p.etal.halte && (p.etal.reduite ? { halteReduite: p.etal.halte } : { halte: p.etal.halte })) }), ...(p.contrat && { contrat: { salaire: p.contrat.salaire, payes: p.contrat.salaire ? Math.floor((p.contrat.payeJusqua - m.sim.pas) / MINUTES_JOUR) : 0, ...(p.contrat.plainte && { plainte: phrasePlainte(m, p)! }) } }),
-      ...(lit?.abri !== undefined && { abri: lit.abri }), ...(p.etage !== undefined && { etage: p.etage }), ...(signe && { signe }), ...(t && { travail: t.genre }), ...(outil && { outil }), ...(a.meubleId !== undefined && a.etape === 'faire' && { meubleId: a.meubleId }), ...((f) => f && a.etape === 'faire' && { meubleId: f.slice(2) })(feuDeCuisine(m, a.cle)),
+      ...(lit?.abri !== undefined && { abri: lit.abri }), ...(p.etage !== undefined && { etage: p.etage }), ...((marche ? marche.niveau : p.auNiveau) && { auNiveau: marche ? marche.niveau : p.auNiveau! }), ...(marche && { monte: marche.t }), ...(signe && { signe }), ...(t && { travail: t.genre }), ...(outil && { outil }), ...(a.meubleId !== undefined && a.etape === 'faire' && { meubleId: a.meubleId }), ...((f) => f && a.etape === 'faire' && { meubleId: f.slice(2) })(feuDeCuisine(m, a.cle)),
     };
   });
 };

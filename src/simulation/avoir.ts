@@ -25,6 +25,7 @@ import { valeur as valeurMeuble } from './mobilier';
 import { MINUTES_JOUR, entrees, memoire } from './monde';
 import type { EtatRichesse, TerresComptees } from './richesse-etat';
 import { creuseDe } from './roche';
+import { hausseDe, niveauxBatis, recetteHaute } from './etages-maisons';
 import { detteTotale } from './prets-etat';
 import type { TerreFamille } from './familles-etat';
 import { occupants } from './familles-union';
@@ -77,7 +78,7 @@ const partsDe = garder((h: PlanMaison): PartBatie[] => {
   return plan.map((p) => {
     const [poste, materiau] = de(p.cle).split('/') as [string, string];
     const tout = plan.reduce((s, q) => s + (de(q.cle) === de(p.cle) ? poids(q) : 0), 0);
-    return { cle: p.cle, quantite: p.quantite, prix: prixPoste(poste, materiau) * (tout > 0 ? poids(p) / tout : 0), toit: poste === 'toit' };
+    return { cle: p.cle, quantite: p.quantite, prix: (recetteHaute(p.cle) ? poids(p) : prixPoste(poste, materiau) * hausseDe(h)) * (tout > 0 ? poids(p) / tout : 0), toit: poste === 'toit' };
   });
 });
 /** Ce que le joueur a vendu à des familles n'est plus dans son avoir : maisons, leurs meubles, et la part de sa terre. Vendu à crédit : seulement ce qui est déjà payé. */
@@ -106,12 +107,12 @@ export function valeurDeLaMaison(etat: EtatJeu, id: string): number {
 function maisons(etat: EtatJeu, sim: Simulation): { valeur: number; use: number } {
   let [valeur, use] = [0, 0];
   const vendu = vendues(sim).maisons;
-  for (const h of etat.maisons) {
-    const reste = 1 - (vendu.get(h.id) ?? 0);
+  for (const base of etat.maisons) for (const h of [base, ...niveauxBatis(base)]) {
+    const reste = 1 - (vendu.get(base.id) ?? 0);
     if (reste <= 0) continue;
     const bati = batiMaisonDe(etat, h.id)?.postes;
     if (!bati && sim.batis) continue;
-    const etatDuToit = sim.usure?.toits.find((t) => t.id === h.id)?.etat ?? 1;
+    const etatDuToit = sim.usure?.toits.find((t) => t.id === base.id)?.etat ?? 1;
     for (const p of partsDe(h)) {
       const v = (bati ? Math.min(p.quantite, bati[p.cle] ?? 0) : p.quantite) * p.prix * reste;
       const perdu = p.toit ? v * (1 - selonEtat(etatDuToit, COMPTE.toitUse)) : 0;

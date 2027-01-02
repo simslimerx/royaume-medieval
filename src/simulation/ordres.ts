@@ -15,7 +15,8 @@ import { TRAVAUX } from './donnees/travaux';
 import { estFait } from './bati';
 import { ID_JOUEUR } from './donnees/depart';
 import { BABILLARD, ETAL, PARLER, VOIX } from './donnees/vocations';
-import { allerAEtage, etageVise } from './etages';
+import { allerAuLieu, lieuVise } from './niveaux-marche';
+import { solDe } from './niveaux-grille';
 import { grilleDe, jointAPied, voieLibre } from './grille';
 import { type Monde, RIEN, quantite, raccourcir, vue } from './monde';
 import { estNourriture, phraseSansPlace, placePour, stockDe } from './stocks';
@@ -93,7 +94,7 @@ export const ordreActif = (p: Personne): Ordre | undefined => p.ordres.find((o) 
 export function etapeOrdre(m: Monde, p: Personne, o: Ordre, manger: () => Activite | null, dormir: () => Activite): Activite | 'fini' | { raison: string } | { attend: string } {
   const suivi = p.activite.ordre === o.id;
   switch (o.genre) {
-    case 'aller': return suivi ? p.activite : { genre: 'se_deplacer', etape: 'aller', lieu: { ...o.lieu!, portee: 0.75 }, ordre: o.id, ...allerAEtage(etageVise(o)) };
+    case 'aller': return suivi ? p.activite : { genre: 'se_deplacer', etape: 'aller', lieu: { ...o.lieu!, portee: 0.75 }, ordre: o.id, ...allerAuLieu(lieuVise(o)) };
     case 'prevenir': {
       const q = m.sim.personnes.find((x) => x.id === o.personneId);
       if (q?.etal) {
@@ -110,7 +111,7 @@ export function etapeOrdre(m: Monde, p: Personne, o: Ordre, manger: () => Activi
       }
       // Celui qu'on cherche bouge aussi : on change de but quand il s'est trop éloigné.
       const but = p.activite.lieu;
-      return suivi && but && Math.hypot(but.x - q.x, but.y - q.y) < 6 && etageVise(p.activite) === q.etage ? p.activite : { genre: 'se_deplacer', etape: 'aller', lieu: { x: q.x, y: q.y, portee: q.venue ? 1.2 : 3 }, ordre: o.id, ...allerAEtage(q.etage) };
+      return suivi && but && Math.hypot(but.x - q.x, but.y - q.y) < 6 && lieuVise(p.activite) === solDe(q) ? p.activite : { genre: 'se_deplacer', etape: 'aller', lieu: { x: q.x, y: q.y, portee: q.venue ? 1.2 : 3 }, ordre: o.id, ...allerAuLieu(solDe(q)) };
     }
     case 'travailler': {
       if (o.quoi) {

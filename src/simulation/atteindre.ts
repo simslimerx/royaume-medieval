@@ -10,6 +10,7 @@ import type { Personne, Stock } from './contrat';
 import { ATELIERS, type IdAtelier } from './donnees/fours';
 import { RESERVES_ARTICLE } from './donnees/ressources';
 import { etageDuChantier } from './etages';
+import { peutYMonter } from './niveaux-marche';
 import { type Pose, abordDuFour, atelierDe, poste } from './fours';
 import { SANTE } from './donnees/besoins';
 import { CLOTURE, type Grille, PAS, aCote, auSecSelonCarte, coutCase, liensDe, pasDepuis, peutEtreRelie } from './grille';
@@ -65,7 +66,7 @@ const barrees = (m: Monde): string => {
   if (r === undefined) vues.set(l, (r = Object.keys(l).filter((id) => l[id]!.barree).join()));
   return r;
 };
-type Passant = Vec & { etage?: number } & Partial<Pick<Personne, 'statut' | 'id' | 'lit' | 'besoins' | 'mene'>>;
+type Passant = Vec & { etage?: number; auNiveau?: number } & Partial<Pick<Personne, 'statut' | 'id' | 'lit' | 'besoins' | 'mene'>>;
 
 /** La case de chacun, et de chaque tas : les mêmes objets reviennent d'une question à l'autre. */
 const departs = new WeakMap<object, { g: Grille; k: number | null }>();
@@ -79,7 +80,8 @@ function departDe(g: Grille, de: Passant): number | null {
 /** Pourquoi l'on n'ira pas de là jusqu'à ce but ; null : on y va, ou l'on n'en sait rien d'avance. `de` : quelqu'un, ou un endroit (un tas à ranger), d'où toutes les portes s'ouvrent. */
 export function horsDAtteinte(m: Monde, but: But, de: Passant): Ferme | null {
   // Sous la montagne, on passe par les échelles.
-  if (but.etage !== undefined || de.etage !== undefined) return null;
+  if (but.etage !== undefined && but.etage > 0) return peutYMonter(m, but) ? null : 'passage';
+  if (but.etage !== undefined || de.etage !== undefined || de.auNiveau) return null;
   const g = grille(m);
   const ici = departDe(g, de);
   if (ici === null) return null;

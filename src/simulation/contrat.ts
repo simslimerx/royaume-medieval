@@ -412,6 +412,8 @@ export interface Personne {
   etage?: number;
   /** Le niveau de la maison où il est (`modele/etages-maison.ts`) : en haut, ou au sous-sol. Absent : en bas, ou dehors. Rien à voir avec `etage`. */
   auNiveau?: number;
+  /** Dans une échelle ou un escalier de maison : lequel, le niveau où il mène (0 : le bas), et les heures qui restent. Plus d'heures qu'il n'en faut : il attend son tour. */
+  escalier?: EscalierPris;
   /** Entre deux étages. */
   echelle?: AEchelle;
   /** Heures d'ouvrage par métier (`Simulation.metiersNouveaux`) : la plus longue fait sa spécialité. */
@@ -617,6 +619,8 @@ export interface MeubleEtal {
   l?: number;
   h?: number;
 }
+/** Quelqu'un qui monte ou descend dans une maison. */
+export interface EscalierPris { liaison: string; vers: number; reste: number }
 /** Un ouvrage en cours. Il porte l'identifiant de la maison, du meuble, de l'objet ou du tracé. */
 export interface Chantier {
   id: string;

@@ -37,7 +37,8 @@ import { clePortail, clesPont, ouvrageDe } from './troncons';
 import { accorderCaravane, couvert, litDeCaravane, monter, pieceDe, prendrait, reprendreLit, reste as resteDeCaravane } from './caravane';
 import { LIT_CARAVANE, MONTAGE } from './donnees/caravane';
 import { accorderRanges, faitDuRange, remettreEnReserve } from './mobilier';
-import { avecNiveaux, brancherAcheve, estToitPerdu, hausseDe, hausseDuNom, lireNom, niveauDuNom, origineDe, peutCommencer, postesHauts, quantiteReelle, recetteHaute, solsDesBalcons } from './etages-maisons';
+import { avecNiveaux, brancherAcheve, estToitPerdu, hausseDe, hausseDuNom, lireNom, niveauDuNom, niveauPret, origineDe, peutCommencer, postesHauts, quantiteReelle, recetteHaute, solsDesBalcons } from './etages-maisons';
+import { auSol } from './niveaux-grille';
 import { besoinAuMetre, estAuMetre, inscrireTraces, ouvrerAuMetre, placeAuMetre, totalAuMetre } from './ouvrages';
 
 /**
@@ -334,7 +335,7 @@ function sallesOuvertes(h: PlanMaison): ReadonlySet<string> {
   return r;
 }
 /** Où se tenir pour l'étape en cours, et à quelle distance. */
-export function posteDeTravail(etat: EtatJeu, c: Chantier, b: Besoin): { x: number; y: number; portee: number } {
+export function posteDeTravail(etat: EtatJeu, c: Chantier, b: Besoin): { x: number; y: number; portee: number; etage?: number } {
   if (auMetre(etat, c)) return placeAuMetre(etat, c);
   const part = b.heures > 0 ? Math.min(0.999, c.fait / b.heures) : 0;
   if (c.genre === 'maison') {
@@ -347,7 +348,7 @@ export function posteDeTravail(etat: EtatJeu, c: Chantier, b: Besoin): { x: numb
   if (c.etape === 'pose' || (c.genre === 'amelioration' && x.genre === 'meuble') || (x.genre === 'meuble' && !portable(x.o.type))) {
     const p = poseMonde(etat, x.o as MeublePose);
     const t = tailleMeuble(x.o as MeublePose);
-    return { x: p.x, y: p.y, portee: Math.hypot(t.l, t.h) / 2 + 1 };
+    return { x: p.x, y: p.y, portee: Math.hypot(t.l, t.h) / 2 + 1, ...auSol((x.o as MeublePose).auNiveau) };
   }
   if (x.genre === 'exterieur') return { x: x.o.x, y: x.o.y, portee: rayonGenant(x.o) + 1.1 };
   if (x.genre === 'trace' && x.o.type !== RANG && !x.o.ponts?.length) {
@@ -368,8 +369,10 @@ function chercherAbord(etat: EtatJeu, c: Chantier): string | null {
   const x = objetDe(etat, c);
   const b = x && besoinDe(etat, c);
   if (!b) return null;
-  const { x: px, y: py, portee } = posteDeTravail(etat, c, b);
-  const g = grilleDe(etat);
+  const { x: px, y: py, portee, etage } = posteDeTravail(etat, c, b);
+  // En haut, tant que l'étage n'est pas bâti, c'est lui que l'on attend (`attenteDePose`).
+  if (etage !== undefined && x.genre === 'meuble' && attendSonNiveau(etat, x.o)) return null;
+  const g = grilleDe(etat, undefined, etage);
   let connus = abords.get(g);
   if (!connus) abords.set(g, (connus = new Map()));
   const cle = `${c.id}/${px},${py},${portee}`;
@@ -1011,12 +1014,15 @@ function acheverEtape(m: Monde, c: Chantier, b: Besoin): void {
   publier(m);
 }
 
+const attendSonNiveau = (etat: EtatJeu, o: MeublePose): boolean => { const h = o.auNiveau && o.maisonId !== null ? maisonDe(etat, o.maisonId) : undefined; return !!h && !niveauPret(etat, h, o.auNiveau!); };
 /** Pourquoi un meuble ne peut pas encore être mis en place. */
 export function attenteDePose(etat: EtatJeu, c: Chantier): string | null {
   const x = c.genre === 'meuble' ? objetDe(etat, c) : null;
   if (x?.genre !== 'meuble' || x.o.maisonId === null || (c.etape !== 'pose' && portable(x.o.type))) return null;
   const h = maisonDe(etat, x.o.maisonId);
   if (h && !estCouverte(etat, h)) return 'Ce meuble attend que la maison ait un toit.';
+  if (attendSonNiveau(etat, x.o)) return 'Ce meuble attend que l’étage soit bâti.';
+  if (x.o.auNiveau) return null;
   return h && maisonDebout(etat, h) !== h && !pieceSous(etatDebout(etat), poseMonde(etat, x.o)) ? 'Ce meuble attend que la rallonge soit finie.' : null;
 }
 

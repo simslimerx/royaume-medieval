@@ -17,7 +17,8 @@ import { aSaMonture, aSonCheval, chevalPret, cheminMonte, detacher, enSelle, oub
 import { ROUTE } from './donnees/besoins';
 import { ATTELAGE } from './donnees/attelage';
 import { enjamberDroit } from './enjamber';
-import { allerAEtage, changerDEtage, etageVise } from './etages';
+import { allerAuLieu, changerDeLieu, lieuVise } from './niveaux-marche';
+import { solDe } from './niveaux-grille';
 import { gueEn, type Grille, auSecSelonCarte, autourDeLaChose, caseVisible, coince, coutCase, coutEn, encombree, grilleDe, liensDe, lireLeSol, peutEtreRelie, placeLibre, pointCase } from './grille';
 import { type Monde, fermer, grille, ouvrir, saisonLe, vue, mettre } from './monde';
 import { vieillirPistes } from './pistes';
@@ -293,9 +294,9 @@ const passeDe = (m: Monde, p: Personne): Parameters<typeof chercherParTranches>[
 };
 /** Le plan, s'il se trouve avec la part de travail permise après tant de minutes ; null : il faut encore chercher. */
 function chercherPlan(m: Monde, p: Personne, but: Vec, minutes: number): Plan | null {
-  const g = p.etage === undefined ? grille(m) : grilleDe(m.etat, m.labours, p.etage);
+  const g = solDe(p) === undefined ? grille(m) : grilleDe(m.etat, m.labours, solDe(p));
   const cle = `aller,${p.id},${p.x},${p.y},${but.x},${but.y},${m.climat.neige},${guesOuverts(m.climat)}`;
-  return avecPart(cle, [g, m.etat.carte!.decouvert], () => planifier(m.etat, g, p, but, passeDe(m, p), p.etage === undefined ? m.climat : { ...m.climat, neige: 0 }), PART.toucher + minutes * PART.minute);
+  return avecPart(cle, [g, m.etat.carte!.decouvert], () => planifier(m.etat, g, p, but, passeDe(m, p), solDe(p) === undefined ? m.climat : { ...m.climat, neige: 0 }), PART.toucher + minutes * PART.minute);
 }
 type AvisGlace = 'glaceTot' | 'glaceTard' | 'glaceTotArret' | 'glaceTardArret';
 /** La rivière paraît prise mais ne porte pas, et c'est elle qui l'empêche d'aller tout droit : on le dit, qu'il fasse le tour ou s'arrête. */
@@ -320,14 +321,14 @@ function envoyer(m: Monde, p: Personne, but: Vec, reste: number, minutes = 0): {
   if (p.mene && !aSonCheval(p)) p = detacher(m, p);
   const trouve = chercherPlan(m, p, but, minutes);
   const deja = p.activite.genre === 'se_deplacer' && !!p.activite.dit && p.activite.lieu?.x === but.x && p.activite.lieu.y === but.y;
-  const glace = trouve && p.etage === undefined && direLaGlace(m, p, but, trouve);
+  const glace = trouve && solDe(p) === undefined && direLaGlace(m, p, but, trouve);
   // Une seule fois par trajet, même s'il doit chercher un autre chemin en route.
   const plan = trouve && glace ? { ...trouve, dire: deja ? undefined : glace } : trouve;
   const dit = deja || !!glace;
   // Pour un long trajet, il monte le cheval qui l'attend tout près ; en selle, il y va par où un cheval passe.
   const fin = plan?.points[plan.points.length - 1];
   let points = plan?.points ?? [];
-  if (fin && m.sim.attelage && p.etage === undefined && !plan!.enjambe) {
+  if (fin && m.sim.attelage && solDe(p) === undefined && !plan!.enjambe) {
     const vers = { x: fin.x, y: fin.y, portee: PORTEE };
     const monte = p.mene ? cheminMonte(m, p, vers) : null;
     const a = p.mene ? null : longueurChemin(p, points) >= ATTELAGE.trajet ? enSelle(m, p, vers) : null;
@@ -341,7 +342,7 @@ function envoyer(m: Monde, p: Personne, but: Vec, reste: number, minutes = 0): {
     plan,
     p: {
       ...libre, chemin: points, ...(!plan && { cherche: minutes }), ...(plan?.enjambe && { enjambe: true as const }),
-      activite: part ? { genre: 'se_deplacer', etape: 'aller', lieu: { x: but.x, y: but.y, portee: PORTEE }, reste, ...(dit && { dit: true as const }), ...allerAEtage(p.etage) } : { genre: 'oisif', etape: 'faire' },
+      activite: part ? { genre: 'se_deplacer', etape: 'aller', lieu: { x: but.x, y: but.y, portee: PORTEE }, reste, ...(dit && { dit: true as const }), ...allerAuLieu(solDe(p)) } : { genre: 'oisif', etape: 'faire' },
     },
   };
 }
@@ -365,7 +366,7 @@ function passerPrendreDesVivres(m: Monde, p: Personne, but: Vec): { p: Personne;
 /**
  * Le joueur touche un endroit : son personnage s'y rend. S'il ne peut pas l'atteindre, il va au plus près et `avis` le dit.
  * S'il travaillait, il s'interrompt, reste là une heure de jeu, puis reprend ses ordres. Il repart de là où on le voit, même au milieu d'un pas. À passer à `passerLeTemps` : ce n'est pas une action à annuler.
- * `etage` : l'étage de la mine que l'on montre (−1 à −5) ; il prend les échelles qu'il faut.
+ * `etage` : l'étage de la mine que l'on montre (−1 à −5), ou le niveau d'une maison (`solDuNiveau`) ; il prend les échelles qu'il faut.
  */
 export function allerA(etat: EtatJeu, point: Vec, etage?: number): ResultatAller {
   const carte = carteDe(etat);
@@ -380,11 +381,11 @@ export function allerA(etat: EtatJeu, point: Vec, etage?: number): ResultatAller
   if (!m.sim.personnes[i]) return echec(AILLEURS);
   // Un autre but : celui d'avant s'oublie.
   const avant = sansVoyage(m.sim.personnes[i]);
-  const vise = etage !== undefined && etage < -1 && etat.simulation.montagne?.filons ? etage : undefined;
-  if (vise !== avant.etage || avant.echelle) {
+  const vise = etage !== undefined && (etage > 0 || (etage < -1 && etat.simulation.montagne?.filons)) ? etage : undefined;
+  if (vise !== solDe(avant) || avant.echelle || avant.escalier) {
     // D'abord les échelles : le chemin se cherche en route, étage par étage.
     const { enjambe: _enjambe, refus: _refus, file: _file, cherche: _cherche, ...libre } = sousLesYeux(etat, m, avant);
-    mettre(m.sim.personnes, i, { ...libre, chemin: [], activite: { genre: 'se_deplacer', etape: 'aller', lieu: { x: point.x, y: point.y, portee: PORTEE }, reste: DETOURS, ...allerAEtage(vise) } });
+    mettre(m.sim.personnes, i, { ...libre, chemin: [], activite: { genre: 'se_deplacer', etape: 'aller', lieu: { x: point.x, y: point.y, portee: PORTEE }, reste: DETOURS, ...allerAuLieu(vise) } });
     return { ok: true, etat: { ...etat, simulation: fermer(m).simulation! }, cherche: true, ...(etat.horloge.vitesse === 0 && { avis: RAISONS_PROMENADE.pause }) };
   }
   const but = { x: point.x, y: point.y };
@@ -407,8 +408,8 @@ export function allerA(etat: EtatJeu, point: Vec, etage?: number): ResultatAller
 export function repartir(m: Monde, q: Personne): Personne {
   const v = q.voyage!;
   const p = sansVoyage(q);
-  const activite: Personne['activite'] = { genre: 'se_deplacer', etape: 'aller', lieu: { x: v.x, y: v.y, portee: PORTEE }, reste: DETOURS, ...(v.dit && { dit: true as const }), ...allerAEtage(v.etage) };
-  if (v.etage !== p.etage || p.echelle) return { ...p, chemin: [], activite };
+  const activite: Personne['activite'] = { genre: 'se_deplacer', etape: 'aller', lieu: { x: v.x, y: v.y, portee: PORTEE }, reste: DETOURS, ...(v.dit && { dit: true as const }), ...allerAuLieu(v.etage) };
+  if (v.etage !== solDe(p) || p.echelle || p.escalier) return { ...p, chemin: [], activite };
   // Arrêté avant la réserve : il y passe encore, si elle a toujours de quoi.
   const dAbord = v.vivres ? passerPrendreDesVivres(m, p, { x: v.x, y: v.y }) : null;
   if (dAbord) return v.neuf ? { ...dAbord.p, voyage: { ...dAbord.p.voyage!, neuf: true } } : dAbord.p;
@@ -501,8 +502,8 @@ export function avancerPromenade(m: Monde, q: Personne): Personne {
   if (p.chemin.length) p = marcher(m, p);
   else if (p.entame !== undefined) p = sansEntame(p);
   if (genre === 'se_deplacer' && lieu && !p.chemin.length) {
-    const vise = m.sim.montagne?.filons ? etageVise(p.activite) : undefined;
-    const e = m.sim.montagne?.filons ? changerDEtage(m, p, { ...lieu, ...(vise !== undefined && { etage: vise }) }) : null;
+    const vise = lieuVise(p.activite);
+    const e = changerDeLieu(m, p, { ...lieu, ...(vise !== undefined && { etage: vise }) });
     if (e?.ou === 'route') return e.p;
     if (e) return { ...sansBut(p), refus: { phrase: RAISONS_PROMENADE.bloque, pas: m.sim.pas } };
     if (p.monture !== undefined) return aSaMonture(m, p);

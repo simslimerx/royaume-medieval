@@ -65,14 +65,16 @@ import { SOIF } from './donnees/soif';
 import { type Porte, passantDe, portes } from './portes';
 import { intention } from './vocation';
 import { DT, MINUTES_JOUR, type Monde, RIEN, changer, entrees, heureDeRepos, estVide, froideur, grille, noter, quantite, remplacer, total, vue, mettre } from './monde';
-import { abordStock, chargeDe, conteneursDe, deposer, estNourriture, placePour, poidsDe, poserASol, prendre, rationsDe, rationsUnite, sansCouper, stockDe, tasVoisin, tientDansLeSac } from './stocks';
+import { abordStock, chargeDe, conteneursDe, deposer, estNourriture, placePour, poidsDe, poserASol, prendre, rationsDe, rationsUnite, sansCouper, stockDe, tasVoisin, tientDansLeSac, solDuStock } from './stocks';
 import { outilLegende, userLegende } from './legendes';
 import { ardeurDApprenti, attendSonEleve } from './lecons';
 import { vitesseOutil, outilDuTravail, outilPour, prendrePourSoi, sansSonOutil, userVraiOutil } from './outils';
 import { attendSonOutil } from './outils-attente';
 import { type Travail, avantLeFilon, buchesAPrendre, cleLongue, condamne, estInaccessible, estTransport, estUnFeu, raisonBlocage, champAArroser, tousLesTravaux, foyersUtiles, habilete, metierDe, outilDe, ouvrer, reservePour, travailDe, userOutil, cedeAuChamp, champDAbord, choisirTravail, laisseLeChamp, cleDeSciage, lireSciage } from './travaux';
 
-import { changerDEtage, etageDuChantier, etageVise } from './etages';
+import { etageDuChantier } from './etages';
+import { changerDeLieu, lieuVise } from './niveaux-marche';
+import { memeSol, solDe, solDuNiveau, versLeNiveau } from './niveaux-grille';
 import { laissePour } from './cote';
 import { abordDuFour, livrerAuFour, partDuLait, placeAuFour, sansLait, seLanceSeule } from './fours';
 import { aideDuMetier, noterOuvrage } from './metiers';
@@ -167,7 +169,7 @@ function froidDedans(m: Monde, p: Personne, f: number, feu: number): number {
 }
 
 /** La grille où elle marche : la surface et la mine de plain-pied, ou son étage. */
-const saGrille = (m: Monde, p: Pick<Personne, 'etage'>): Grille => (p.etage === undefined ? grille(m) : grilleDe(m.etat, m.labours, p.etage));
+const saGrille = (m: Monde, p: Pick<Personne, 'etage' | 'auNiveau'>): Grille => ((e) => (e === undefined ? grille(m) : grilleDe(m.etat, m.labours, e)))(solDe(p));
 const borner = (v: number): number => Math.max(0, Math.min(1, v));
 /** Ce que la minute passée a changé pour le corps. */
 function subir(m: Monde, p: Personne): Personne {
@@ -251,7 +253,7 @@ function lieuDeSommeil(m: Monde, p: Personne): Activite {
   const lit = sien && (!auChaud.length || auChaud.includes(sien)) ? sien : proche(auChaud.length ? auChaud : lits, (f: MeublePose) => poseMonde(m.etat, f));
   if (lit) {
     const { x, y } = poseMonde(m.etat, lit);
-    return { genre: 'dormir', etape: 'aller', meubleId: lit.id, lieu: { x, y, portee: 1.4 } };
+    return { genre: 'dormir', etape: 'aller', meubleId: lit.id, lieu: { x, y, portee: 1.4 }, ...versLeNiveau(solDuNiveau(lit.auNiveau)) };
   }
   // À plusieurs, une hutte à soi plutôt que le sol d'une maison ; par grand froid, on préfère quand même un toit et son feu.
   const libres = m.etat.exterieurs.filter((e) => Object.hasOwn(ABRIS, e.type) && estFait(m.etat, e.id) && !pris.has(e.id) && !estInaccessible(m, `l:${e.id}`));
@@ -777,13 +779,14 @@ export function avancee(etat: EtatJeu, m: Pick<Monde, 'climat'>, p: Personne): {
   let reste = (p.file ?? 0) > 0 || p.perche || (p.id === ID_JOUEUR && remiseEnCours(etat.simulation?.personnes ?? [])) ? 0 : allure(p) * foulee(etat.simulation, p) * DT * Math.max(0, minute - Math.floor(minute + 1e-6) - (p.entame ?? 0));
   let ou: Vec = { x: p.x, y: p.y };
   let metres = 0;
-  const g = p.chemin.length ? grilleDe(etat, undefined, p.etage) : null;
-  const boue = !!g && p.etage === undefined && effetsVus(etat).boue;
+  const ici = solDe(p);
+  const g = p.chemin.length ? grilleDe(etat, undefined, ici) : null;
+  const boue = !!g && ici === undefined && effetsVus(etat).boue;
   for (const [i, q] of p.chemin.entries()) {
     const d = Math.hypot(q.x - ou.x, q.y - ou.y);
     const cout0 = coutSurPlace(g!, ou) || 1;
     const cout = boue ? embourber(g!, p, ou, cout0) : cout0;
-    const portee = reste / (cout * ralentiNeige(p.etage === undefined ? m.climat.neige : 0, cout) * (p.enjambe && depasse(g!, ou, q, p.chemin[i + 1]) !== null ? LENTEUR_ENJAMBER : 1) * (p.mene ? lenteur(etat.simulation!, p, cout) : 1));
+    const portee = reste / (cout * ralentiNeige(ici === undefined ? m.climat.neige : 0, cout) * (p.enjambe && depasse(g!, ou, q, p.chemin[i + 1]) !== null ? LENTEUR_ENJAMBER : 1) * (p.mene ? lenteur(etat.simulation!, p, cout) : 1));
     if (d > portee) return { ou: { x: ou.x + ((q.x - ou.x) * portee) / d, y: ou.y + ((q.y - ou.y) * portee) / d }, reste: p.chemin.slice(i), metres: metres + portee };
     ou = q;
     metres += d;
@@ -820,11 +823,11 @@ function ouSeServir(m: Monde, p: Personne): But | null {
 }
 /** Deux personnes arrêtées au même endroit : la dernière venue fait un pas de côté, sans s'éloigner de ce qu'elle fait. */
 function sePlacer(m: Monde, p: Personne, i: number): Personne {
-  if (p.perche || p.echelle || p.chemin.length || p.visite || p.etal || (p.venue && p.venue.etape !== 'attendre')) return p;
+  if (p.perche || p.echelle || p.escalier || p.chemin.length || p.visite || p.etal || (p.venue && p.venue.etape !== 'attendre')) return p;
   const autres: Personne[] = [];
   let serre = false;
   for (const [k, q] of m.sim.personnes.entries()) {
-    if (k === i || Math.abs(q.x - p.x) >= 2 || Math.abs(q.y - p.y) >= 2 || q.perche || q.chemin.length || q.etage !== p.etage) continue;
+    if (k === i || Math.abs(q.x - p.x) >= 2 || Math.abs(q.y - p.y) >= 2 || q.perche || q.chemin.length || !memeSol(q, p)) continue;
     const d = Math.hypot(q.x - p.x, q.y - p.y);
     if (d >= 2) continue;
     autres.push(q);
@@ -852,7 +855,7 @@ const PRESSANTS: ReadonlySet<string> = new Set(['manger', 'boire', 'se_chauffer'
 const presse = (p: Personne): boolean => PRESSANTS.has(p.activite.genre) || aBout(p) || p.alite !== undefined;
 export function rejoindre(m: Monde, p: Personne, but: But): { ou: 'la' | 'route' | 'impossible'; p: Personne; motif?: Motif } {
   if (p.chemin.length) return { ou: 'route', p: marcher(m, p) };
-  const etage = m.sim.montagne?.filons ? changerDEtage(m, p, but) : null;
+  const etage = changerDeLieu(m, p, but);
   if (etage) return etage;
   // Il était allé jusqu'à son cheval.
   if (p.monture !== undefined) return { ou: 'route', p: aSaMonture(m, p) };
@@ -876,7 +879,7 @@ export function rejoindre(m: Monde, p: Personne, but: But): { ou: 'la' | 'route'
   // Aussi loin que ce soit, mais seulement sur un ordre, ou pour un besoin : chacun sait rentrer manger et se chauffer chez soi.
   const loin = p.activite.ordre !== undefined || vaAuLoin(m, p) || p.activite.cle?.[0] === 'z' || (porteAuFeu(m, p) && !enRoute(m, p));
   const chercher = function* (): ParTranches<Trajet & { enjambe?: true }> {
-    const t = yield* chercherParTranches(g, p, but, passe, p.etage === undefined ? m.climat.neige : 0, { gues: gues && train !== 'roues', ...(train && { train }), ...(presse(p) && { presse: true }), ...(loin && { loin }) });
+    const t = yield* chercherParTranches(g, p, but, passe, solDe(p) === undefined ? m.climat.neige : 0, { gues: gues && train !== 'roues', ...(train && { train }), ...(presse(p) && { presse: true }), ...(loin && { loin }) });
     const autre = t.points ? null : dernierRecours(p, t.motif, gues);
     if (!autre) return t;
     const e = yield* chercherParTranches(g, p, but, passe, m.climat.neige, { ...autre, ...(presse(p) && { presse: true }), ...(loin && { loin }) });
@@ -898,7 +901,7 @@ export function rejoindre(m: Monde, p: Personne, but: But): { ou: 'la' | 'route'
     return { ou: 'route', p: { ...detacher(m, p), ...(a.attele && { activite: { ...a, attele: 'non' as const } }) } };
   }
   if (!r.points) return { ou: 'impossible', p, ...(r.motif && { motif: r.motif }) };
-  const monte = m.sim.attelage && p.etage === undefined && r.points.length && longueurChemin(p, r.points) >= ATTELAGE.trajet ? enSelle(m, p, but) : null;
+  const monte = m.sim.attelage && solDe(p) === undefined && r.points.length && longueurChemin(p, r.points) >= ATTELAGE.trajet ? enSelle(m, p, but) : null;
   if (monte) return { ou: 'route', p: monte };
   // Le premier pas est pour la minute suivante : l'affichage, qui devance d'une fraction de minute, part alors sans saut.
   return r.points.length ? { ou: 'route', p: { ...p, chemin: r.points, ...(r.enjambe && { enjambe: true as const }) } } : { ou: 'la', p };
@@ -932,7 +935,7 @@ function manger(m: Monde, p: Personne): Personne {
     // Jusqu'au feu, le repas dans les mains.
     const feu = stockDe(m, a.vers);
     if (!feu || quantite(feu.contenu, 'bois') < CUISINE.bois) return avaler(m, p, a.repas ?? {}, false);
-    const r = rejoindre(m, p, { x: feu.x, y: feu.y, portee: 1.8 });
+    const r = rejoindre(m, p, { x: feu.x, y: feu.y, portee: 1.8, ...solDuStock(m.etat, feu) });
     if (r.ou === 'impossible') {
       noterInaccessible(m, feu.id, r.motif);
       return avaler(m, p, a.repas ?? {}, false);
@@ -1001,7 +1004,7 @@ function avaler(m: Monde, p: Personne, plat: Contenu, cuit: boolean): Personne {
 function seRendre(m: Monde, p: Personne, cle: string): Personne {
   const a = p.activite;
   if (a.etape === 'faire') return p;
-  const vise = etageVise(a);
+  const vise = lieuVise(a);
   const r = rejoindre(m, p, vise === undefined ? a.lieu! : { ...a.lieu!, etage: vise });
   if (r.ou === 'impossible') return renoncer(m, p, cle, r.motif);
   return r.ou === 'la' ? { ...p, activite: { ...a, etape: 'faire' } } : r.p;
@@ -1634,17 +1637,19 @@ export function degager(m: Monde): void {
   const surface = g;
   const degel = m.climat.gel > 0;
   m.sim.personnes.forEach((q, i) => {
+    // Dans l'escalier, il finit de monter.
+    if (q.escalier) return;
     const vue = bienPlaces.get(q);
     const gues = ouverts || aBout(q);
-    if (vue && vue.degel === degel && vue.gues === gues && vue.g === (q.etage === undefined ? surface : grilleDe(m.etat, m.labours, q.etage)).numero) return;
+    if (vue && vue.degel === degel && vue.gues === gues && vue.g === (solDe(q) === undefined ? surface : grilleDe(m.etat, m.labours, solDe(q))).numero) return;
     let p = q;
     let g = surface;
-    if (p.etage !== undefined) {
+    if (solDe(p) !== undefined) {
       // Chacun se dégage à SON étage : sur la grille de la surface, un mineur serait « dans la roche », et poussé dehors.
-      g = grilleDe(m.etat, m.labours, p.etage);
+      g = grilleDe(m.etat, m.labours, solDe(p));
       if (!coutEn(g, p) && !caseLibre(g, p, 3)) {
         // Sa galerie n'existe plus du tout : il se retrouve dehors, au plus près.
-        const { etage: _etage, echelle: _echelle, ...dehors } = p;
+        const { etage: _etage, echelle: _echelle, auNiveau: _niveau, escalier: _escalier, ...dehors } = p;
         [p, g] = [{ ...dehors, chemin: [] }, surface];
       }
     }

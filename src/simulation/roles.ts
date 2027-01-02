@@ -17,6 +17,7 @@ import type { IdPorte } from './donnees/habits';
 import { porterDepuisLeDebut, toutRendre } from './habits';
 import { MINUTES_JOUR, type Monde, froideur, mettre, noter, quantite } from './monde';
 import { logementDe } from './roche';
+import { auSol } from './niveaux-grille';
 import type { EtatRoles } from './roles-etat';
 import { conteneursDe, prendre } from './stocks';
 import { type ResultatTache, commander } from './taches';
@@ -50,7 +51,7 @@ const ecrire = (m: Monde, r: Partial<EtatRoles>): void => void (m.sim.roles = { 
 // ───────────── Ce qui est posé ─────────────
 
 interface Pose extends Vec { readonly id: string; readonly type: string; readonly niveau: number; readonly logement: string | null }
-interface Siege extends Pose { readonly places: number; readonly table: string; readonly entrain: number; /** Le regard, vers la table ; et le sens du siège, pour s'y mettre à plusieurs. */ readonly angle: number; readonly long: Vec }
+interface Siege extends Pose { readonly places: number; readonly auNiveau?: number; readonly table: string; readonly entrain: number; /** Le regard, vers la table ; et le sens du siège, pour s'y mettre à plusieurs. */ readonly angle: number; readonly long: Vec }
 interface Poses {
   readonly sieges: readonly Siege[];
   /** Combien de convives tiennent à chaque table, les sièges comptés. */
@@ -91,16 +92,16 @@ export function posesDe(etat: EtatJeu): Poses {
     const fiche = MEUBLES[f.type];
     if (!fiche || !estFait(etat, f.id) || (f.maisonId !== null && prises.has(f.maisonId))) return [];
     const { l, h } = tailleMeuble(f);
-    return [{ ...poseMonde(etat, f), id: f.id, type: f.type, maisonId: f.maisonId, niveau: fiche.niveau, logement: logementDe(etat, f), categorie: fiche.categorie, l, h }];
+    return [{ ...poseMonde(etat, f), id: f.id, type: f.type, maisonId: f.maisonId, niveau: fiche.niveau, logement: logementDe(etat, f), categorie: fiche.categorie, l, h, ...(f.auNiveau && { auNiveau: f.auNiveau }) }];
   });
   const de = (c: string): typeof la => la.filter((x) => x.categorie === c);
   const tables = de('table').map((t) => ({ ...t, reste: Math.max(1, Math.floor((2 * (t.l + t.h)) / TABLE.couvert)) }));
   const sieges = de('siege').flatMap((s): Siege[] => {
-    const t = tables.filter((x) => x.logement === s.logement && x.reste > 0).map((x) => ({ x, d: auBord(s, x) })).filter((x) => x.d <= TABLE.siege).sort((a, b) => a.d - b.d)[0]?.x;
+    const t = tables.filter((x) => x.logement === s.logement && x.auNiveau === s.auNiveau && x.reste > 0).map((x) => ({ x, d: auBord(s, x) })).filter((x) => x.d <= TABLE.siege).sort((a, b) => a.d - b.d)[0]?.x;
     if (!t) return [];
     const places = Math.min(t.reste, Math.max(1, Math.floor(Math.max(s.l, s.h) / TABLE.assise)));
     t.reste -= places;
-    return [{ id: s.id, type: s.type, niveau: s.niveau, logement: s.logement, x: s.x, y: s.y, places, table: t.id, entrain: TABLE.entrain + TABLE.parNiveau * (t.niveau - 1), angle: versLeBord(s, t), long: s.l >= s.h ? { x: Math.cos(s.angle), y: Math.sin(s.angle) } : { x: -Math.sin(s.angle), y: Math.cos(s.angle) } }];
+    return [{ id: s.id, type: s.type, niveau: s.niveau, logement: s.logement, x: s.x, y: s.y, places, ...(s.auNiveau && { auNiveau: s.auNiveau }), table: t.id, entrain: TABLE.entrain + TABLE.parNiveau * (t.niveau - 1), angle: versLeBord(s, t), long: s.l >= s.h ? { x: Math.cos(s.angle), y: Math.sin(s.angle) } : { x: -Math.sin(s.angle), y: Math.cos(s.angle) } }];
   });
   const mieux = (l: typeof la, dit: (x: (typeof la)[number]) => number): Map<string, number> => {
     const r = new Map<string, number>();
@@ -156,6 +157,8 @@ function siegeLibre(m: Monde, p: Personne): Siege | null {
   let mieux: Siege | null = null;
   let d: number = TABLE.portee;
   for (const s of sieges) {
+    // On s'assied là où l'on est, pas à l'étage d'au-dessus.
+    if (s.auNiveau !== p.auNiveau) continue;
     const e = Math.hypot(s.x - p.x, s.y - p.y);
     if (s.logement === null || e >= d || (m.sim.inaccessibles[`s:${s.id}`] ?? 0) > m.sim.pas) continue;
     if (m.sim.personnes.filter((q) => q.id !== p.id && q.activite.genre === 'manger' && q.activite.siege === s.id).length >= s.places) continue;
@@ -170,9 +173,9 @@ export function passerATable(m: Monde, p: Personne): Personne {
   const s = siegeLibre(m, p);
   return s ? { ...p, activite: { ...a, etape: 'aller', siege: s.id } } : p;
 }
-type Rejoindre = (m: Monde, p: Personne, but: Vec & { portee: number }) => { ou: 'la' | 'route' | 'impossible'; p: Personne };
+type Rejoindre = (m: Monde, p: Personne, but: Vec & { portee: number; etage?: number }) => { ou: 'la' | 'route' | 'impossible'; p: Personne };
 /** Où se tenir pour s'asseoir là. */
-export const abordDuSiege = (m: Pick<Monde, 'etat'>, id: string): (Vec & { portee: number }) | null => { const s = siegeDe(m, id); return s ? { x: s.x, y: s.y, portee: 1.1 } : null; };
+export const abordDuSiege = (m: Pick<Monde, 'etat'>, id: string): (Vec & { portee: number; etage?: number }) | null => { const s = siegeDe(m, id); return s ? { x: s.x, y: s.y, portee: 1.1, ...auSol(s.auNiveau) } : null; };
 /** Une minute de plus vers la table. Arrivé, l'entrain monte ; le siège parti ou hors d'atteinte, il mange debout. */
 export function sAttabler(m: Monde, p: Personne, rejoindre: Rejoindre): Personne {
   const { siege, ...a } = p.activite;

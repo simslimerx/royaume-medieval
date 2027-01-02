@@ -19,6 +19,7 @@ import type { Parcelle } from './contrat';
 import { CLOTURES_BASSES, DETOUR, GEL_PORTEUR, MARCHE } from './donnees/travaux';
 import type { Porte } from './portes';
 import { avecObstacles, estDeFamille } from './familles-union';
+import { etatDuNiveau, placesDesVolees, plancherDehors } from './niveaux-grille';
 import { MARCHE_ROCHE } from './donnees/montagne';
 import { MARCHE_SENTIER } from './donnees/sentiers';
 import { creuseDe, creuseesA, cleRoche, estRoche, facadesDe, voisines } from './roche';
@@ -212,6 +213,21 @@ function grilleProfonde(etat: EtatJeu, carte: Carte, etage: number): Grille {
   profondes.set(etage, g);
   return g;
 }
+const hautes = new Map<number, Grille>();
+/** Un niveau de maison (`solDuNiveau`, `etages-maisons.ts`) : ses planchers, ses murs et ses meubles ; le vide partout ailleurs. */
+function grilleHaute(etat: EtatJeu, carte: Carte, etage: number): Grille {
+  const vue = etatDuNiveau(etat, etage);
+  const d = hautes.get(etage);
+  if (d && d.carte === carte && d.etat.maisons === vue.maisons && d.etat.meubles === vue.meubles && d.etat.simulation?.faits === vue.simulation?.faits && d.etat.simulation?.batis === vue.simulation?.batis) return d;
+  const nb = Math.ceil(carte.cote / T);
+  const g: Grille = {
+    numero: ++grilles, etat: vue, carte, cote: carte.cote, nb, tuiles: new Array<Tuile | undefined>(nb * nb), liens: null, unions: null, unionsGues: null, labours: SANS_LABOURS, glace: false, suivi: null, ponts: '', etage,
+    anciennes: d?.carte === carte ? Array.from(d.tuiles, (t, i) => t ?? d.anciennes[i]) : [],
+  };
+  hautes.set(etage, g);
+  return g;
+}
+const estHaute = (g: Grille): boolean => g.etage !== undefined && g.etage > 0;
 /** La grille d'un état. Elle ne dépend que de l'état : la garder en mémoire ne change aucun résultat. `etage` : −2 à −5 ; sinon la surface et la mine de plain-pied, qui n'en font qu'une. */
 export function grilleDe(recu: EtatJeu, labours?: Labours, etage?: number): Grille {
   // Ce que les familles ont bâti arrête aussi les pas. Sans elles, c'est l'état reçu lui-même.
@@ -219,6 +235,7 @@ export function grilleDe(recu: EtatJeu, labours?: Labours, etage?: number): Gril
   const carte = carteDe(etat);
   if (!carte) throw new Error('La simulation ne marche que sur la carte.');
   if (etage !== undefined && etage < -1) return grilleProfonde(etat, carte, etage);
+  if (etage !== undefined && etage > 0) return grilleHaute(etat, carte, etage);
   if (!labours) {
     const p = etat.simulation?.parcelles;
     labours = p && laboursVus.get(p);
@@ -371,7 +388,7 @@ export function barrieres(etat: EtatJeu, b: Boite): { murs: Mur[]; portes: Mur[]
 }
 /** Ce qui a des portes près de là : maisons debout, et clôtures à portails (sans maison). */
 function percesAutour(g: Grille, z: Boite): { maisonId: string; bati: Bati }[] {
-  if (g.etage !== undefined) return [];
+  if (g.etage !== undefined && !estHaute(g)) return [];
   return [
     ...batisAutour(g.etat, z, 1).flatMap((m) => ((bati) => (bati ? [{ maisonId: m.id, bati }] : []))(deboutDe(g.etat, m))),
     ...tracesAutour(g.etat, elargir(z, 1)).filter((t) => t.portails?.length).flatMap((t) => ((bati) => (bati ? [{ maisonId: '', bati }] : []))(clotureDebout(g.etat, t))),
@@ -477,7 +494,7 @@ function tuile(g: Grille, tx: number, ty: number): Tuile {
   g.suivi?.add(k);
   const connue = g.tuiles[k];
   if (connue) return connue;
-  if (g.etage !== undefined) return (g.tuiles[k] = tuileProfonde(g, tx, ty, g.anciennes[k]));
+  if (g.etage !== undefined) return (g.tuiles[k] = estHaute(g) ? tuileHaute(g, tx, ty, g.anciennes[k]) : tuileProfonde(g, tx, ty, g.anciennes[k]));
   const v = voisinage(g, { x0: tx * T, y0: ty * T, x1: tx * T + T, y1: ty * T + T });
   const de = dependances(g, tx, ty, v);
   // Les sentiers viennent en dernier : la nuit où eux seuls ont changé, on garde tout le reste de la tuile.
@@ -495,6 +512,11 @@ function tuileProfonde(g: Grille, tx: number, ty: number, avant: Tuile | undefin
   const couts = new Uint8Array(T * T);
   for (const c of de) couts[((c.y & 31) << 5) | (c.x & 31)] = Math.round(MARCHE_ROCHE * FIN);
   return { couts, foule: null, murs: [], bas: [], seuils: [], mous: [], pas: null, pres: null, points: new Map(), de };
+}
+function tuileHaute(g: Grille, tx: number, ty: number, avant: Tuile | undefined): Tuile {
+  const v = voisinage(g, { x0: tx * T, y0: ty * T, x1: tx * T + T, y1: ty * T + T });
+  const de = [v.batis.length, ...v.batis, v.leves.length, ...v.leves, ...v.meubles];
+  return avant && avant.de.length === de.length && avant.de.every((x, i) => x === de[i]) ? avant : fabriquer(g, tx, ty, v, de, undefined);
 }
 /** La tuile est-elle restée la même ? */
 export const memeTuile = (g: Grille, k: number, t: unknown): boolean => tuile(g, k % g.nb, Math.floor(k / g.nb)) === t;
@@ -520,7 +542,9 @@ function fabriquer(g: Grille, tx: number, ty: number, v: Voisinage, de: readonly
   const [x0, y0] = [tx * T, ty * T];
   const b = { x0, y0, x1: x0 + T, y1: y0 + T };
   const couts = new Uint8Array(T * T);
-  for (let j = 0; j < T && y0 + j < cote; j++) for (let i = 0; i < T && x0 + i < cote; i++) couts[j * T + i] = COUT_SOL[carte.sols[(y0 + j) * cote + x0 + i]!]!;
+  // En l'air, il n'y a que les planchers des maisons.
+  const haute = estHaute(g);
+  if (!haute) for (let j = 0; j < T && y0 + j < cote; j++) for (let i = 0; i < T && x0 + i < cote; i++) couts[j * T + i] = COUT_SOL[carte.sols[(y0 + j) * cote + x0 + i]!]!;
   if (g.glace) for (let j = 0; j < T && y0 + j < cote; j++) for (let i = 0; i < T && x0 + i < cote; i++) if (carte.eaux[(y0 + j) * cote + x0 + i] === RIVIERE) couts[j * T + i] = Math.round(MARCHE.glace * FIN);
   const autour = (p: Boite, f: (i: number, c: Vec) => void): void => {
     for (let y = Math.max(y0, Math.floor(p.y0)); y < Math.min(y0 + T, cote, Math.ceil(p.y1)); y++) for (let x = Math.max(x0, Math.floor(p.x0)); x < Math.min(x0 + T, cote, Math.ceil(p.x1)); x++) f((y - y0) * T + x - x0, { x: x + 0.5, y: y + 0.5 });
@@ -540,7 +564,7 @@ function fabriquer(g: Grille, tx: number, ty: number, v: Voisinage, de: readonly
     });
   }
   // Ce qu'on a creusé coupe un chemin comme un pré ; un canal pris par la glace porte comme une rivière.
-  for (const c of coutsTerre(etat, carte, tx, ty)) couts[(c.y - y0) * T + c.x - x0] = octet(c.gelee && g.glace ? MARCHE.glace : c.cout);
+  if (!haute) for (const c of coutsTerre(etat, carte, tx, ty)) couts[(c.y - y0) * T + c.x - x0] = octet(c.gelee && g.glace ? MARCHE.glace : c.cout);
   // Un pont ouvre l'eau qu'il couvre, et un peu de ses rives.
   for (const p of v.ponts) {
     const demi = Math.max(PONT_LARGEUR_MIN, p.largeur / 2);
@@ -550,15 +574,16 @@ function fabriquer(g: Grille, tx: number, ty: number, v: Voisinage, de: readonly
   for (const m of v.batis) {
     // Sous une halle, on est dehors : le chemin y passe.
     contoursMonde(m).forEach((c, k) => {
-      if (!estHalle(m, m.pieces[k]!.id)) autour(boiteDe(c, 0), (i, p) => { if (couts[i] && contient(c, p)) couts[i] = octet(MARCHE.dedans); });
+      if (!estHalle(m, m.pieces[k]!.id)) autour(boiteDe(c, 0), (i, p) => { if ((haute || couts[i]) && contient(c, p)) couts[i] = octet(MARCHE.dedans); });
     });
+    if (haute) for (const c of plancherDehors(m)) if (c.x >= x0 && c.y >= y0 && c.x < x0 + T && c.y < y0 + T) couts[(c.y - y0) * T + c.x - x0] = octet(MARCHE.dedans);
   }
   // Ce qui prend toute une case.
-  for (const s of rochersPres(g, b)) {
+  for (const s of haute ? [] : rochersPres(g, b)) {
     const r = rayonSauvage(s);
     autour({ x0: s.x - r, y0: s.y - r, x1: s.x + r, y1: s.y + r }, (i, c) => { if (Math.hypot(c.x - s.x, c.y - s.y) < r) couts[i] = 0; });
   }
-  for (const c of creuseesDans(g, tx, ty)) couts[(c.y - y0) * T + c.x - x0] = octet(MARCHE_ROCHE);
+  if (!haute) for (const c of creuseesDans(g, tx, ty)) couts[(c.y - y0) * T + c.x - x0] = octet(MARCHE_ROCHE);
   const mous: Mou[] = [];
   const encombrer = (forme: readonly Vec[]): void => void mous.push({ forme, boite: boiteDe(forme, 0) });
   for (const e of v.objets) {
@@ -572,8 +597,10 @@ function fabriquer(g: Grille, tx: number, ty: number, v: Voisinage, de: readonly
     const t = tailleMeuble(m);
     encombrer(rectangle(p.x, p.y, t.l, t.h, p.angle));
   }
+  // Une échelle, un escalier se contournent, à chaque niveau qu'ils relient.
+  for (const m of v.batis) for (const forme of placesDesVolees(m)) encombrer(forme);
   const pres2 = (m: Mur): boolean => touche(boiteDe(m, 0), b, 3);
-  const murs = [...[...v.leves, ...v.traces.filter((t) => !t.basse).map((t) => t.bati)].flatMap((m) => m.murs).filter(pres2), ...facadesPres(g, b).map((f): Mur => [f.a, f.b])];
+  const murs = [...[...v.leves, ...v.traces.filter((t) => !t.basse).map((t) => t.bati)].flatMap((m) => m.murs).filter(pres2), ...(haute ? [] : facadesPres(g, b)).map((f): Mur => [f.a, f.b])];
   const bas = v.traces.filter((t) => t.basse).flatMap((t) => t.bati.murs).filter(pres2);
   const seuils = [...v.leves, ...v.traces.map((t) => t.bati)].flatMap((m) => m.seuils).filter(pres2);
   const points = new Map<number, Vec>();
@@ -854,7 +881,7 @@ export function liensDe(g: Grille): Map<number, Lien[]> {
     }
   }));
   // Les gués : d'une tête à l'autre, au prix d'un long détour.
-  for (const gue of guesDe(g.carte)) tous(memoriserLiens(g, gue, (ajouter) => {
+  if (!estHaute(g)) for (const gue of guesDe(g.carte)) tous(memoriserLiens(g, gue, (ajouter) => {
     const [a, b] = [gue.a, gue.b].map((p) => {
       const c = caseVisible(g, p, 1);
       return c && { p, k: c.y * g.cote + c.x, q: pointCase(g, c.x, c.y) };

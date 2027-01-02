@@ -11,6 +11,7 @@ import { CAPACITE_PORTAGE, FEU } from './donnees/besoins';
 import { coince, coutEn, grilleDe, voieLibre } from './grille';
 import { estFait } from './bati';
 import { etageSous, logementDe } from './roche';
+import { auSol } from './niveaux-grille';
 import { CARAVANE } from './donnees/caravane';
 import { ETABLE, MANGEOIRE } from './donnees/elevage';
 import { BARRES, CAISSE_A_BARRES, RANGEMENTS_MINERAUX } from './donnees/fours';
@@ -65,6 +66,8 @@ export interface Conteneur {
   y: number;
   rayon: number;
   maisonId: string | null;
+  /** Le niveau de sa maison où il est. Absent : en bas, ou dehors. */
+  auNiveau?: number;
 }
 let connus: { de: Pick<EtatJeu, 'meubles' | 'exterieurs' | 'maisons'>; faits: unknown; creusees: unknown; chariot: unknown; par: Map<string, Conteneur> } | null = null;
 /** Tout ce qui garde des ressources, par identifiant de stock. Gardé en mémoire tant que rien n'est posé ni déplacé. */
@@ -75,7 +78,7 @@ export function conteneursDe(etat: EtatJeu): ReadonlyMap<string, Conteneur> {
     if (!capaciteDe(f.type) || !estFait(etat, f.id)) continue;
     const { x, y } = poseMonde(etat, f);
     const t = tailleMeuble(f);
-    par.set(`k:${f.id}`, { id: `k:${f.id}`, objetId: f.id, type: f.type, genre: estFeu(f.type) ? 'foyer' : 'reserve', x, y, rayon: capaciteDe(f.type)!.cases ? Math.min(t.l, t.h) / 2 + 0.6 : Math.hypot(t.l, t.h) / 2, maisonId: logementDe(etat, f) });
+    par.set(`k:${f.id}`, { id: `k:${f.id}`, objetId: f.id, type: f.type, genre: estFeu(f.type) ? 'foyer' : 'reserve', x, y, rayon: capaciteDe(f.type)!.cases ? Math.min(t.l, t.h) / 2 + 0.6 : Math.hypot(t.l, t.h) / 2, maisonId: logementDe(etat, f), ...(f.auNiveau && { auNiveau: f.auNiveau }) });
   }
   const chariot = etat.simulation?.caravane?.objetId;
   const typeDe = (e: { id: string; type: string }): string => (e.id === chariot ? CARAVANE.id : e.type);
@@ -217,7 +220,9 @@ export function contenancePour(etat: EtatJeu, s: Stock, r: IdRessource): number 
   return x ? contenanceCases(x.choix, x.par, r) || null : c.quantite;
 }
 /** Comment y aller : son centre, et la distance à laquelle on l'atteint. */
-export const abordStock = (etat: EtatJeu, s: Stock): { x: number; y: number; portee: number; etage?: number } => ({ x: s.x, y: s.y, portee: (conteneursDe(etat).get(s.id)?.rayon ?? 0.3) + 0.95, ...(s.etage !== undefined && { etage: s.etage }) });
+export const abordStock = (etat: EtatJeu, s: Stock): { x: number; y: number; portee: number; etage?: number } => ({ x: s.x, y: s.y, portee: (conteneursDe(etat).get(s.id)?.rayon ?? 0.3) + 0.95, ...(s.etage !== undefined && { etage: s.etage }), ...solDuStock(etat, s) });
+/** Le niveau où est ce meuble, à ajouter à un but ; rien pour le bas, le dehors et les tas. */
+export const solDuStock = (etat: EtatJeu, s: Pick<Stock, 'id'>): { etage?: number } => auSol(conteneursDe(etat).get(s.id)?.auNiveau);
 
 export const poidsDe = (r: IdRessource): number => POIDS[r] ?? 1;
 export const chargeDe = (c: Contenu): number => entrees(c).reduce((s, [r, q]) => s + q * poidsDe(r), 0);
