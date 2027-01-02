@@ -247,6 +247,7 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - « pour la parti les annees passent, me refaire le decrepetude des murs et si le sol est de la terre, de la mauvais herbe pousse, pierre, du lichen genre, marbre, il se craquent », « etc ce sont des exemple, recherche comment mieux representer le tout » : refait après recherche. L'eau qui entre par le toit commence tout ; le torchis montre ses branches tressées ; le bois grisonne, pourrit, prend des champignons et cède sous le trou du toit ; la pierre prend du lichen puis de la mousse et perd ses joints ; le marbre jaunit, prend des croûtes noires et se fend. Sols : terre, plancher, dalles, marbre.
 - « pour tes images, tous sont vue de face », « genre la nourriture » : viande pendue, sacs et piles d'or, herbes redessinés vus d'en haut ; les vivres laissés sur la table se gâtent aussi.
 - Encore à revoir : Cinq façons de pendre la viande ; Cinq tonneaux ; Les années passent ; Ce qu’on fait d’une ruine ; Huit meubles neufs ; Les coffres qui se remplissent ; Cinq façons de poser l’or ; Cinq autres rangements ; La fiche d’une maison.
+- « si une maison est en ruine et contiennent des etages alors tout s'effondrent et on recommence a reconstruire » : tous les étages s'effondrent avec la maison ; on rebâtit en partant du bas, puis étage par étage. À trancher au chapitre 8 : le sous-sol, et les affaires d'en haut.
 
 ## Pas décidé
 

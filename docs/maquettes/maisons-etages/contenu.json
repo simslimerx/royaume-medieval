@@ -205,9 +205,9 @@
     {
      "id": "ruine",
      "nom": "Ce qu’on fait d’une ruine",
-     "dit": "Choisis les murs, puis ramasse, déblaie, rebâtis ou laisse-la.",
-     "avant": "On garde les ruines. Environ un quart des meubles et des réserves se perd.",
-     "fait": "La ruine reste sur la carte tant que tu n’y touches pas. Déblayer rend environ un tiers des matériaux."
+     "dit": "Choisis avec ou sans étages, puis ramasse, déblaie, rebâtis, ou laisse-la.",
+     "avant": "« Si une maison en ruine a des étages, alors tout s’effondre et on recommence à reconstruire. »",
+     "fait": "Les étages tombent les uns sur les autres. On ramasse, on déblaie, puis on rebâtit en partant du bas. Une ruine reste sur la carte tant que tu n’y touches pas."
     }
    ]
   },
@@ -907,6 +907,24 @@
     "Rien du tout"
    ],
    "choisie": 0
+  },
+  {
+   "chapitre": 8,
+   "cle": "ruine-soussol",
+   "texte": "Quand tout s’effondre, et le sous-sol ?",
+   "reponses": [
+    "Il tient bon : on le retrouve en déblayant",
+    "Il s’effondre aussi, il faut recreuser"
+   ]
+  },
+  {
+   "chapitre": 8,
+   "cle": "ruine-hauts",
+   "texte": "Les affaires qui étaient en haut ?",
+   "reponses": [
+    "Un quart est perdu, comme pour le reste de la maison",
+    "La moitié est perdue, parce qu’elles tombent de haut"
+   ]
   },
   {
    "chapitre": 9,

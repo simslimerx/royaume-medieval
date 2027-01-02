@@ -41,8 +41,28 @@ function lierre(c: Ctx, x: number, y: number, r: number, g: number): void {
   for (let i = 0; i < 22; i++) { const a = hacher(g, i) * 6.28; const d = r * Math.sqrt(hacher(g, i, 3)); polygoneEncre(c, ovale(x + Math.cos(a) * d * 1.3, y + Math.sin(a) * d * 0.7, 0.085, 0.065, i, 0.18, 0, 9), [PALETTE.herbeFoncee, '#4f7a32', '#6a9440'][i % 3]!, { ep: TRAIT.detail, graine: i }); }
 }
 
+/** Les étages tombés les uns sur les autres : pans de plancher, solives, l'échelle couchée, et les meubles d'en haut brisés, sauf si on les a ramassés. */
+function effondrer(c: Ctx, m: Matiere, b: { x0: number; y0: number; x1: number; y1: number }, vide: boolean): void {
+  const ici = (i: number, k: number): Vec => ({ x: b.x0 + 0.7 + hacher(i, k) * (b.x1 - b.x0 - 1.4), y: b.y0 + 0.6 + hacher(i, k + 1) * (b.y1 - b.y0 - 1.2) });
+  for (let i = 0; i < 46; i++) { const p = ici(i, 200); debris(c, m, p.x, p.y, 0.08 + 0.1 * hacher(i, 202), i + 300); }
+  for (const [i, [x, y, l, h, a]] of ([[1.35, 1.3, 1.7, 1, 0.35], [3.55, 1.35, 1.9, 0.9, -0.28], [2.3, 2.75, 1.8, 0.95, -0.12], [3.95, 2.75, 1.2, 0.8, 0.6]] as const).entries()) {
+    c.save(); c.translate(b.x0 + x, b.y0 + y); c.rotate(a); const n = Math.round(h / 0.17);
+    for (const s of [-0.32, 0.3]) { const q = rectangle(s * l, 0, 0.13, h + 0.35); ombreContact(c, q, 0.1, 0.55); planches(c, q, { angle: Math.PI / 2, teinte: assombrir(PALETTE.bois, 0.25), largeur: 0.14, longueur: 3, graine: i, usure: 0.8 }); contourEncre(c, q, { ep: TRAIT.fin, graine: i }); }
+    // Chaque planche casse à sa longueur.
+    for (let j = 0; j < n; j++) { if (hacher(i, j, 210) < 0.16) continue; const w = l * (0.6 + 0.4 * hacher(i, j, 211)); const q = rectangle((hacher(i, j, 212) - 0.5) * 0.3, (j - (n - 1) / 2) * 0.17, w, 0.15, (hacher(i, j, 213) - 0.5) * 0.09); ombreContact(c, q, 0.06, 0.5); planches(c, q, { angle: 0, teinte: ['#9a7a54', '#8a6c4c', '#a88860'][j % 3]!, largeur: 0.15, longueur: 3, graine: i * 9 + j, usure: 0.8 }); contourEncre(c, q, { ep: TRAIT.fin, graine: j }); }
+    c.restore();
+  }
+  // L'échelle, couchée en travers.
+  c.save(); c.translate(b.x0 + 2.75, b.y0 + 1.95); c.rotate(0.95);
+  for (let i = 0; i < 7; i++) { const q = rectangle((i - 3) * 0.3, 0, 0.06, 0.42); planches(c, q, { angle: Math.PI / 2, teinte: PALETTE.boisClair, largeur: 0.06, longueur: 1, graine: i }); contourEncre(c, q, { ep: TRAIT.detail, graine: i }); }
+  for (const s of [-1, 1]) { const q = rectangle(0, s * 0.2, 2.2, 0.08); ombreContact(c, q, 0.06, 0.5); planches(c, q, { angle: 0, teinte: PALETTE.boisClair, largeur: 0.08, longueur: 3, graine: 4 }); contourEncre(c, q, { ep: TRAIT.fin, graine: 2 }); }
+  c.restore();
+  if (!vide) for (const [i, [x, y, a]] of ([[1.2, 2.9, 0.5], [4.15, 1.05, -0.7]] as const).entries()) { c.save(); c.translate(b.x0 + x, b.y0 + y); c.rotate(a); const q = rectangle(0, 0, 0.62, 0.95); ombreContact(c, q, 0.1, 0.5); planches(c, q, { angle: Math.PI / 2, teinte: PALETTE.bois, largeur: 0.2, longueur: 2, graine: i, usure: 0.9 }); contourEncre(c, q, { ep: TRAIT.moyen, graine: i }); const d = rectangle(0.03, 0.14, 0.5, 0.55, 0.1); polygoneEncre(c, d, i ? '#7a3a3a' : '#4f6f86', { ep: TRAIT.fin, graine: 3 }); c.restore(); }
+  for (let i = 0; i < 18; i++) { const p = ici(i, 220); debris(c, m, p.x, p.y, 0.07 + 0.07 * hacher(i, 222), i + 400); }
+}
+
 /** `ouvert` : toit ôté. Une ruine n'a plus de toit. */
-export function peindreAgee(plan: PlanMaison, meubles: readonly { type: string; x: number; y: number; angle: number; modele: number }[], m: Matiere, age: number, ouvert: boolean, etat: 'debout' | 'ramassee' | 'deblayee' | 'laissee' = 'debout', sol: Sol = 'terre_battue'): Image {
+export function peindreAgee(plan: PlanMaison, meubles: readonly { type: string; x: number; y: number; angle: number; modele: number }[], m: Matiere, age: number, ouvert: boolean, etat: 'debout' | 'ramassee' | 'deblayee' | 'laissee' = 'debout', sol: Sol = 'terre_battue', etages = false): Image {
   const o = { x: plan.x, y: plan.y };
   const contour = plan.pieces[0]!.contour.map((q) => ({ x: q.x + o.x, y: q.y + o.y }));
   const b = boite(contour);
@@ -59,7 +79,7 @@ export function peindreAgee(plan: PlanMaison, meubles: readonly { type: string; 
         const z = Array.from({ length: 72 }, (_, i) => { const p = tour(i / 72, d + 0.16 * (hacher(i, 90) - 0.3)); return { x: p.x, y: p.y + (p.y > b.y1 ? 0.35 : 0) }; });
         c.save(); suivre(c, z); c.clip(); c.globalAlpha = a; terreBattue(c, rectangle((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, L + 4, H + 5), { teinte: '#8a6b42', graine: 5 }); c.restore();
       }
-      for (let i = 0; i < 26; i++) debris(c, m, b.x0 + 0.9 + (i % 7) * 0.24 + hacher(i, 91) * 0.1, b.y0 + 0.8 + Math.floor(i / 7) * 0.24 + hacher(i, 92) * 0.1, 0.13, i);
+      for (let i = 0; i < (etages ? 46 : 26); i++) debris(c, m, b.x0 + 0.9 + (i % 7) * 0.24 + hacher(i, 91) * 0.1, b.y0 + 0.8 + Math.floor(i / 7) * 0.24 + hacher(i, 92) * 0.1, 0.13, i);
       for (let i = 0; i < 6; i++) { const q = rectangle(b.x1 - 1.35, b.y0 + 0.75 + i * 0.2, 1.9, 0.17, (hacher(i, 93) - 0.5) * 0.06); ombreContact(c, q, 0.06, 0.4); planches(c, q, { angle: 0, teinte: PALETTE.bois, largeur: 0.2, longueur: 3, graine: i, usure: 0.6 }); contourEncre(c, q, { ep: TRAIT.fin, graine: i }); }
       return;
     }
@@ -85,6 +105,7 @@ export function peindreAgee(plan: PlanMaison, meubles: readonly { type: string; 
     if (ruine) for (const [x, y, l, a] of [[1.9, 1.5, 3, 0.5], [3.4, 2.5, 2.4, -0.7]] as const) { const q = rectangle(o.x + x, o.y + y, l, 0.19, a); ombreContact(c, q, 0.1, 0.5); planches(c, q, { angle: a, teinte: assombrir(PALETTE.bois, 0.15), largeur: 0.25, longueur: 3, graine: 5, usure: 0.8 }); contourEncre(c, q, { ep: TRAIT.moyen, graine: 3 }); }
     if (objets.length) scene(objets, decaler(contour, 0.16));
     if (etat === 'debout') vivres(c, b.x0 + 3.75, b.y0 + 3.2, age);
+    if (ruine && etages) effondrer(c, m, b, etat !== 'debout');
     // Les murs : ils ternissent, puis les mêmes plaies s'ouvrent et s'allongent.
     c.save(); tracer(c, decaler(contour, 0.2)); c.clip(); ternirMur(c, m, age, tour); c.restore();
     if (age > 1) for (const [i, u] of [0.1, 0.335, 0.44, 0.585, 0.83, 0.93, 0.2, 0.71].slice(0, [0, 0, 4, 6, 8][age]).entries()) {
