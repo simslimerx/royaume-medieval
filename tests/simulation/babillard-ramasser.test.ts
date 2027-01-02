@@ -107,13 +107,19 @@ describe('« Ramasser » au babillard', () => {
       expect(lectures).toBeGreaterThan(0);
       // Le jeu réessaie un endroit fermé une fois par heure, comme pour un arbre à couper.
       expect(lectures).toBeLessThanOrEqual(72);
-      expect(notees(c)).toBeLessThanOrEqual(1);
+      // La feuille attend, et rien ne reste au nom de personne une fois rendue.
+      expect(c.simulation!.avis).toHaveLength(1);
+      if (!c.simulation!.avis![0]!.pris.length) expect(notees(c)).toBe(0);
     }
   });
   it('l’arbre se dégage quand il y a assez de bois : il n’y retourne pas', () => {
     const { e, z } = mure(0);
-    const c = suivre(clouer(e, z), 24).e;
-    expect(notees(c)).toBe(1);
+    let c = clouer(e, z);
+    for (let i = 0; i < 24 * 30 && !(c.simulation!.avis![0]!.entame && !c.simulation!.avis![0]!.pris.length); i++) c = S.avancer(c, 1 / 30);
+    expect([c.simulation!.avis![0]!.pris, notees(c)]).toEqual([[], 0]);
+    // La feuille retirée à ce moment-là, ou l'employé renvoyé : plus personne n'y va.
+    const sans = suivre(avecSim(c, { avis: undefined }), 24);
+    expect([sans.la, notees(sans.e)]).toEqual([[], 0]);
     const plein = avecSim(epandre(c, 'bois', 60, p(16, 14), 24), { inaccessibles: {} });
     const r = suivre(ok(S.reglerEntrepot(plein, `maison/${D.halle}`, 'bois', 0)).etat, 12);
     expect(r.la).toEqual([]);
@@ -128,6 +134,15 @@ describe('« Ramasser » au babillard', () => {
     const pres = avecSim(c, { personnes: c.simulation!.personnes.map((x) => (x.id === S.ID_JOUEUR ? { ...x, x: q.x, y: q.y } : x)) });
     const d = ok(S.ordonner(pres, LUI, { genre: 'tache', tacheId: t.id })).etat;
     expect(ok(S.donnerConsignes(d, LUI, [{ travaux: ['ranger'] }])).etat.simulation!.taches.map((x) => x.id)).toContain(t.id);
+  });
+  it('un autre ordre direct en plein travail : personne n’hérite de ce qu’il s’était noté', () => {
+    const e = depart(2);
+    let c = clouer(e, zone(arbres(e)[0]!, 21));
+    for (let i = 0; i < 24 * 8 && !notees(c); i++) c = S.avancer(c, 1 / 4);
+    const q = c.simulation!.personnes.find((x) => x.id === c.simulation!.avis![0]!.pris[0])!;
+    const pres = avecSim(c, { personnes: c.simulation!.personnes.map((x) => (x.id === S.ID_JOUEUR ? { ...x, x: q.x, y: q.y } : x)) });
+    const d = ok(S.ordonner(pres, q.id, { genre: 'aller', point: { x: q.x + 3, y: q.y } })).etat;
+    expect(d.simulation!.taches.filter((t) => t.genre === 'glaner' && t.pour === undefined)).toEqual([]);
   });
   it('la feuille retirée, ou l’employé parti en plein travail : rien ne reste noté, et la sauvegarde se relit', () => {
     const e = depart(2);

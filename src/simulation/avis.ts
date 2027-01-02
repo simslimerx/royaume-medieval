@@ -73,5 +73,7 @@ export function trouve(m: Pick<Monde, 'sim'>, metiers: Personne['metiers']): voi
 export function accorderAvis(m: Monde): void {
   if (!m.sim.avis?.length) return;
   const reste = m.sim.avis.filter((a) => panneau(m.etat, a.babillardId));
-  if (reste.length !== m.sim.avis.length) m.sim.avis = reste;
+  if (reste.length === m.sim.avis.length) return;
+  for (const a of m.sim.avis) if (!reste.includes(a)) for (const q of a.pris) oublierLaFeuille(m, q, a.travail);
+  m.sim.avis = reste;
 }

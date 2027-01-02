@@ -70,13 +70,20 @@ export const endroitFerme = (m: Monde, p: Personne, cle: string): boolean => { c
 export function oublierSaZone(m: Monde, p: Personne): void {
   if (sesZones(m, p).length) for (const t of [...m.sim.taches]) if (deSonChef(p, t)) retirer(m.sim.taches, t.id);
 }
-/** Il rend une feuille du babillard : ce qu'il s'était noté là ne l'attend plus, sauf si sa liste l'y envoie aussi. `reste` : elle est encore clouée, et il se souvient des endroits qu'il n'a pas pu rejoindre, sans quoi il la relirait aussitôt. */
-export function oublierLaFeuille(m: Monde, personneId: string, c: Consigne, reste = false): void {
+/** Un endroit à ramasser que l'on n'a pas pu rejoindre (`inaccessibles`) ; cela s'oublie tout seul. */
+const FERME = 'ramasse/';
+const fermes = (m: Monde): string[] => Object.keys(m.sim.inaccessibles).flatMap((k) => (k.startsWith(FERME) && estInaccessible(m, k) ? [k.slice(FERME.length)] : []));
+/** Il rend une feuille du babillard : ce qu'il s'était noté là ne l'attend plus, sauf si sa liste l'y envoie aussi. Rien ne reste à son nom : c'est l'endroit fermé que l'on retient, le même temps, sans quoi la feuille serait relue aussitôt. */
+export function oublierLaFeuille(m: Monde, personneId: string, c: Consigne): void {
   const p = m.sim.personnes.find((x) => x.id === personneId);
   const [zone] = zoneARamasser(c);
   if (!p || !zone) return;
   const liste = p.consignes.flatMap(zoneARamasser);
-  for (const t of [...m.sim.taches]) if (deSonChef(p, t) && dansLaZone(zone, t) && !liste.some((z) => dansLaZone(z, t)) && !(reste && estInaccessible(m, `t:${t.id}`))) retirer(m.sim.taches, t.id);
+  for (const t of [...m.sim.taches]) {
+    if (!deSonChef(p, t) || !dansLaZone(zone, t) || liste.some((z) => dansLaZone(z, t))) continue;
+    if (estInaccessible(m, `t:${t.id}`)) m.sim.inaccessibles = { ...m.sim.inaccessibles, [`${FERME}${piedDeLaTache(t)}`]: m.sim.inaccessibles[`t:${t.id}`]! };
+    retirer(m.sim.taches, t.id);
+  }
 }
 /** Une feuille « Ramasser » est-elle faite ? Pas tant qu'il en manque : ce qui est ramassé reviendra, et la feuille attend. */
 export function feuilleRamassee(m: Monde, p: Personne, c: Consigne): boolean {
@@ -86,13 +93,11 @@ export function feuilleRamassee(m: Monde, p: Personne, c: Consigne): boolean {
 /** Avant de choisir : ce qui est hors de ses zones, ou dont on n'a plus besoin, ne l'attend plus. */
 export function relireSaZone(m: Monde, p: Personne): void {
   const zones = sesZones(m, p);
-  // Une feuille qu'il a rendue, toujours clouée : il peut s'y souvenir d'un endroit fermé.
-  const clouees = (m.sim.avis ?? []).flatMap((a) => (a.etat === 'affiche' && a.travail.travaux.includes('glaner') ? zoneARamasser(consigneDe(m, a)) : []));
-  if (!zones.length && !clouees.length) return;
+  if (!zones.length) return;
   const reste = new Map<IdGlanage, number>();
   for (const t of [...m.sim.taches]) {
     if (!deSonChef(p, t)) continue;
-    if (!zones.some((z) => dansLaZone(z, t)) && !clouees.some((z) => dansLaZone(z, t))) { if (zones.length) retirer(m.sim.taches, t.id); continue; }
+    if (!zones.some((z) => dansLaZone(z, t))) { retirer(m.sim.taches, t.id); continue; }
     if (estInaccessible(m, `t:${t.id}`)) continue;
     // Plusieurs endroits qui se rouvrent ensemble : il n'en garde que ce qu'il faut.
     const r = ressourceDe(t);
@@ -118,7 +123,7 @@ export function ramasserDansSaZone(m: Monde, p: Personne, c: Consigne): Travail 
   if (!zone || !c.travaux.includes('glaner') || m.sim.importances.glaner === 0 || petitAide(m, p)) return null;
   const rentre = lePlusUtile(m, p, (t) => rentreSaCollecte(c, t));
   if (rentre) return rentre;
-  const pris = new Set(m.sim.taches.flatMap((t) => (t.genre === 'glaner' ? [piedDeLaTache(t)] : [])));
+  const pris = new Set([...m.sim.taches.flatMap((t) => (t.genre === 'glaner' ? [piedDeLaTache(t)] : [])), ...fermes(m)]);
   for (const r of PAR_TERRE) {
     if (aAllerChercher(m, r) < 1) continue;
     const ou = ouDansLaZone(m, p, zone, r, pris);
@@ -140,15 +145,17 @@ export type Ramassage = { etat: 'va' | 'assez' | 'revient' | 'rien' | 'saison' |
 export function etatDuRamassage(m: Monde, p: Personne, zone: ZoneDeTravail): Ramassage {
   if (m.sim.importances.glaner === 0) return { etat: 'arrete', phrase: '« Ramasser » est arrêté : remonte son importance' };
   if (petitAide(m, p)) return { etat: 'petit' };
-  const fermes = m.sim.taches.filter((t) => dansLaZone(zone, t) && endroitFerme(m, p, `t:${t.id}`));
-  const pris = new Set(fermes.map(piedDeLaTache));
+  const notes = m.sim.taches.filter((t) => dansLaZone(zone, t) && endroitFerme(m, p, `t:${t.id}`));
+  const oublies = fermes(m);
+  const pris = new Set([...notes.map(piedDeLaTache), ...oublies]);
   const la = PAR_TERRE.map((r) => ({ r, ou: ouDansLaZone(m, p, zone, r, pris), manque: manqueEncore(m, r) >= 1 })).filter((x) => x.ou);
   const utiles = la.filter((x) => x.manque && x.ou !== 'epuise');
   if (utiles.length) return { etat: utiles.some((x) => aAllerChercher(m, x.r) >= 1) ? 'va' : 'autre' };
   if (la.some((x) => x.manque)) return { etat: 'revient' };
-  const ferme = fermes.find((t) => manqueEncore(m, ressourceDe(t)) >= 1);
+  const ferme = notes.find((t) => manqueEncore(m, ressourceDe(t)) >= 1);
   if (ferme) { const t = travailDe(m, `t:${ferme.id}`); return { etat: 'ferme', phrase: (t && raisonBlocage(m, t, p.id)) ?? 'Aucun chemin jusque-là' }; }
-  if (!la.length) return { etat: fermes.length ? 'assez' : m.climat.saison === 'hiver' ? 'saison' : 'rien' };
+  if (oublies.length && PAR_TERRE.some((r) => manqueEncore(m, r) >= 1 && ouDansLaZone(m, p, zone, r, new Set()))) return { etat: 'ferme', phrase: 'Aucun chemin jusque-là' };
+  if (!la.length) return { etat: notes.length || oublies.length ? 'assez' : m.climat.saison === 'hiver' ? 'saison' : 'rien' };
   // Le bois a toujours ses dix bûches ; la pierre et la paille, seulement ce qu'un dépôt demande.
   const regle = (r: IdGlanage): boolean => r === 'bois' || !!m.sim.entrepots?.some((e) => e.regles[r]?.garder) || (r === 'paille' && !!m.sim.attelage?.betes.length);
   if (la.some((x) => manque(m, x.r) >= 1)) return { etat: 'par_terre' };

@@ -325,6 +325,8 @@ export const retirerLeSac = (etat: EtatJeu, sacId: string): ResultatTache =>
   });
 /** Les tâches qu'un ordre oublié réservait redeviennent à tout le monde. */
 function liberer(m: Monde, p: Personne, garder: readonly Ordre[] = []): void {
+  // Ce qu'il s'était noté de lui-même dans sa zone n'est à personne d'autre.
+  oublierSaZone(m, p);
   for (const t of m.sim.taches.filter((x) => x.pour === p.id && !garder.some((o) => o.cle === `t:${x.id}`))) remplacer(m.sim.taches, reserver(t, undefined));
 }
 type Nomme = Pick<Personne, 'nom'>;

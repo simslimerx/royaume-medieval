@@ -213,7 +213,7 @@ export function travailAffiche(m: Monde, p: Personne): Travail | null {
     // Sans outil libre, le travail n'est pas fini : il attend.
     const outil = m.sim.outils ? outilLibre(m, p, c.travaux) : !c.travaux.some((g) => TRAVAUX[g].outil) || outilDe(m, p) !== null;
     const fini = outil && feuilleRamassee(m, p, c);
-    oublierLaFeuille(m, p.id, c, !fini || mien.permanent === true);
+    oublierLaFeuille(m, p.id, c);
     lacher(m, p, mien, fini && !tousLesTravaux(m).some((x) => repondA(x, c)));
   }
   const la = babillardDe(m.etat, p);
