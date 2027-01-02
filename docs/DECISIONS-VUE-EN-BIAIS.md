@@ -11,9 +11,11 @@
 « ce sera le style b en biais et comme aujourd'hui »
 Puis : « peut tu rajouter une certaine prondeur aussi sous les objet comme la table ? »
 
-## Deuxième tour : proposé, pas encore accepté
-Arbres et buissons, cuisinière et feu, fenêtres et portes, table et autres meubles (vrais pieds, ombre dessous), muret, haie, clôture, lampadaires ; volets verts aux fenêtres.
+## Deuxième tour : ses choix, mot à mot
+« J’accepte : Les arbres et les buissons ; La table et les autres meubles ; Le muret, la haie, la clôture, les lampadaires. On change : La cuisinière (fais en sorte que le feu bouge) ; Les fenêtres et les portes (les volet sont dans le mur). Encore à revoir : rien. Des volets verts aux fenêtres ? Oui. Les gens et les bêtes, à redessiner pour cette vue : Tu m’en montres d’abord deux ou trois ici »
+
+## Troisième tour : proposé, pas encore accepté
+Feu qui bouge (et lumière qui vacille la nuit), volets sur leurs gonds devant le mur, paysan, paysanne, vache et poule.
 
 ## Pas décidé
-- Les gens et les bêtes, dessinés seulement du dessus.
-- Construire pour de vrai, ou non.
+- Construire pour de vrai, ou non. « difficile de tout construire dans le jeux ? » : il a demandé, rien n'est décidé.

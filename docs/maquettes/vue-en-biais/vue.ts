@@ -14,6 +14,7 @@ import { creerExterieur, creerTrace } from '../../../src/rendu/exterieur';
 import { rectangle } from '../../../src/rendu/formes';
 import { dansPolygone } from '../../../src/modele/segments-graphe';
 import { type Coin, type Modele, type Sommet, creerModele, jour, monterExterieur, monterFenetre, monterMeuble, monterPorte, monterTrace, peindreMatieres } from './objets';
+import { FLOTTANTS_VIVANT, animer } from './vivants';
 import { creerMaison } from '../../../src/rendu/maison';
 import { calculerToit } from '../../../src/rendu/maison/geometrie-toit';
 import { emprisePoteau, poteaux, tracerMurs } from '../../../src/rendu/maison/murs';
@@ -24,7 +25,7 @@ import { blocsPierre, planches } from '../../../src/rendu/textures';
 import { placer } from '../../../src/rendu/volume';
 
 export interface Vue { cx: number; cy: number; echelle: number; /** Quart de tour de la caméra (rad). */ tour: number; /** Hauteur du regard : π/2 = du dessus. */ pente: number; perspective: boolean }
-export interface Montre { toits: boolean; nuit: boolean; murs: number; /** 0 comme aujourd'hui, 1 plus réaliste, 2 plus cartoon. */ style: number; volets: boolean }
+export interface Montre { toits: boolean; nuit: boolean; murs: number; /** 0 comme aujourd'hui, 1 plus réaliste, 2 plus cartoon. */ style: number; volets: boolean; /** Secondes. */ temps: number }
 type B = { x0: number; y0: number; x1: number; y1: number };
 
 const M = 1.6;
@@ -41,8 +42,17 @@ void main(){ gl_Position=projeter(aP); vUv=aUv; vClair=aClair; vOu=aOu; }`;
 /** Une touffe ou une flamme : une image tournée vers l'œil. */
 const VS_TOUFFE = `${TETE}${VS_CAM}
 layout(location=0) in vec3 aP; layout(location=1) in vec2 aDec; layout(location=2) in vec2 aUv; layout(location=3) in vec2 aClair; layout(location=4) in vec2 aOu;
-out vec2 vUv; out vec2 vClair; out vec2 vOu;
-void main(){ gl_Position=projeter(aP+uAxes[0]*aDec.x+uAxes[1]*aDec.y); vUv=aUv; vClair=aClair; vOu=aOu; }`;
+uniform float uTemps; out vec2 vUv; out vec2 vClair; out vec2 vOu;
+void main(){
+  vec2 d=aDec; vUv=aUv;
+  if(aClair.y>.99){ float g=aOu.x*7.+aOu.y*3.; d.y*=1.+.06*sin(uTemps*7.+g); if(aClair.y>1.5) vUv.x+=floor(mod(uTemps*9.+g,4.))/8.; }
+  gl_Position=projeter(aP+uAxes[0]*d.x+uAxes[1]*d.y); vClair=aClair; vOu=aOu;
+}`;
+/** Gens et bêtes : leur volume, puis leur trait d'encre (la même forme, un peu gonflée, vue par l'arrière), et leur ombre couchée au sol. */
+const VS_VIVANT = `${TETE}${VS_CAM}
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aC; layout(location=3) in vec2 aG; layout(location=4) in float aT;
+uniform float uTrait; uniform vec3 uSoleil; out vec3 vN; out vec3 vC; out vec2 vG; out vec2 vOu;
+void main(){ vec3 p=aP+aN*uTrait*aT; if(uSoleil.z>0.) p=vec3(aP.xy+uSoleil.xy*aP.z,.02); gl_Position=projeter(p); vN=aN; vC=aC; vG=aG; vOu=aP.xy; }`;
 const LUMIERE = `uniform float uStyle; uniform vec2 uEcran;
 const vec3 LUMI=vec3(.3,.59,.11);
 /** Style 1, plus réaliste : le trait d'encre se fond dans ce qui l'entoure. Style 2, plus cartoon : la matière s'aplatit, le trait noircit. */
@@ -61,12 +71,27 @@ vec3 habiller(vec3 c){
   vec2 q=gl_FragCoord.xy/uEcran-.5; return c*(1.-.75*dot(q,q));
 }
 uniform sampler2D uLum; uniform vec2 uTerrain;
-uniform float uNuit;
+uniform float uNuit; uniform float uTemps;
 /** La nuit pâlit les couleurs du dehors, comme dans le jeu ; la lumière des flammes les rend. */
 vec3 palir(vec3 c,vec3 l){ return mix(c,vec3(dot(c,vec3(.3,.59,.11))),.5*uNuit*(1.-smoothstep(.45,.9,l.r))); }
-vec3 lueur(vec2 p){ return texture(uLum,(p+${M.toFixed(1)})/(uTerrain+${(2 * M).toFixed(1)})).rgb; }`;
+/** Les flammes vacillent, et ce qu'elles éclairent avec elles. */
+float vaciller(){ return 1.+uNuit*(.05*sin(uTemps*9.1)+.04*sin(uTemps*14.7+1.)+.03*sin(uTemps*23.)); }
+vec3 lueur(vec2 p){ vec3 l=texture(uLum,(p+${M.toFixed(1)})/(uTerrain+${(2 * M).toFixed(1)})).rgb; return l*mix(1.,vaciller(),smoothstep(.55,.95,l.r)); }`;
 const FS_MAILLE = `${TETE}${LUMIERE} uniform sampler2D uT; uniform float uSol; uniform float uCoupe; in vec2 vUv; in vec2 vClair; in vec2 vOu; out vec4 s;
-void main(){ vec4 c=image(uT,vUv); if(uSol>.5){ s=c.a>.01?vec4(habiller(c.rgb/c.a)*c.a,c.a):c; return; } if(c.a<uCoupe) discard; c.rgb/=c.a; vec3 l=mix(lueur(vOu),vec3(1.),vClair.y); c.rgb=palir(c.rgb,l)*vClair.x*l; s=vec4(habiller(c.rgb)*c.a,c.a); }`;
+void main(){ vec2 uv=vUv; if(vClair.y>.99&&uSol<.5){ float h=1.-fract(vUv.y*6.); uv.x+=sin(uTemps*8.+h*6.+vOu.x*9.)*h*.0045; } vec4 c=image(uT,uv); if(uSol>.5){ c.rgb*=mix(1.,vaciller(),smoothstep(.08,.3,c.r-c.b)); s=c.a>.01?vec4(habiller(c.rgb/c.a)*c.a,c.a):c; return; } if(c.a<uCoupe) discard; c.rgb/=c.a; vec3 l=mix(lueur(vOu),vec3(1.),min(1.,vClair.y)); c.rgb=palir(c.rgb,l)*vClair.x*l; s=vec4(habiller(c.rgb)*c.a,c.a); }`;
+const FS_VIVANT = `${TETE}${LUMIERE} uniform float uTrait; uniform vec3 uSoleil; in vec3 vN; in vec3 vC; in vec2 vG; in vec2 vOu; out vec4 s;
+float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); }
+float grain(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
+void main(){
+  if(uSoleil.z>0.){ s=vec4(vec3(.10,.07,.16)*uSoleil.z,uSoleil.z); return; }
+  vec3 l=lueur(vOu);
+  if(uTrait>0.){ s=vec4(vC*.16*l,1.); return; }
+  float n=dot(normalize(vN),normalize(vec3(-.55,-.5,.8)));
+  float k=mix(.56,.86,smoothstep(-.35,.05,n))+.22*smoothstep(.35,.6,n)+.1*smoothstep(.82,.95,n);
+  k*=.93+.1*grain(vG*vec2(38.,14.))+.05*grain(vG*90.);
+  vec3 c=vC*k; c=mix(c,c*vec3(.86,.84,1.08),1.-smoothstep(-.3,.3,n));
+  s=vec4(palir(c,l)*l,1.);
+}`;
 /** Une tranche par exemplaire ; la couleur des côtés est prise un peu en dedans du trait d'encre. */
 const VS_PILE = `${TETE}${VS_CAM} uniform vec4 uBoite; uniform vec2 uZ; uniform float uNb; out vec2 vP; out float vH;
 void main(){ vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1); vP=mix(uBoite.xy,uBoite.zw,k); vH=(float(gl_InstanceID)+1.)/uNb; gl_Position=projeter(vec3(vP,mix(uZ.x,uZ.y,vH))); }`;
@@ -95,7 +120,7 @@ interface Pile { tex: [WebGLTexture, WebGLTexture]; b: B; z: [number, number]; m
 interface Maille { vao: WebGLVertexArrayObject; n: number; tex: () => WebGLTexture; toit?: boolean; /** Seulement toit ouvert. */ dedans?: boolean; touffe?: boolean; coupe?: number }
 
 export function creerVue(canvas: HTMLCanvasElement, etat: EtatJeu): { rendre(v: Vue, m: Montre): void; tailler(l: number, h: number, k: number): void } {
-  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false })!;
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, stencil: true })!;
   if (!gl) throw new Error('WebGL 2 manque');
   const { largeur: TL, hauteur: TH } = etat.terrain;
   const env = [15, 23].map((h) => envPourHeure(h, { pxParM: 72, temps: 1.3 })) as [Env, Env];
@@ -112,6 +137,11 @@ export function creerVue(canvas: HTMLCanvasElement, etat: EtatJeu): { rendre(v: 
   const maille = programme(VS_MAILLE, FS_MAILLE);
   const pile = programme(VS_PILE, FS_PILE);
   const touffe = programme(VS_TOUFFE, FS_MAILLE);
+  const vivant = programme(VS_VIVANT, FS_VIVANT);
+  const corps = { vao: gl.createVertexArray()!, tampon: gl.createBuffer()! };
+  gl.bindVertexArray(corps.vao); gl.bindBuffer(gl.ARRAY_BUFFER, corps.tampon);
+  [3, 3, 3, 2, 1].reduce((o, n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, FLOTTANTS_VIVANT * 4, o * 4); return o + n; }, 0);
+  gl.bindVertexArray(null);
   const fin = gl.getExtension('EXT_texture_filter_anisotropic');
   const texture = (c: CanvasRenderingContext2D, repete = false): WebGLTexture => {
     const t = gl.createTexture()!;
@@ -174,7 +204,7 @@ export function creerVue(canvas: HTMLCanvasElement, etat: EtatJeu): { rendre(v: 
   const carre = (a: Sommet, b: Sommet, c: Sommet, d: Sommet): Sommet[] => [a, b, c, a, c, d];
   const sommetPlat = (b: B) => (x: number, y: number, z: number, k = 1): Sommet => [x, y, z, (x - b.x0) / (b.x1 - b.x0), (y - b.y0) / (b.y1 - b.y0), k, 0, x, y];
   const plat = (b: B, z: number): Sommet[] => { const s = sommetPlat(b); return carre(s(b.x0, b.y0, z), s(b.x1, b.y0, z), s(b.x1, b.y1, z), s(b.x0, b.y1, z)); };
-  let montre: Montre = { toits: false, nuit: false, murs: 1.5, style: 0, volets: true };
+  let montre: Montre = { toits: false, nuit: false, murs: 1.5, style: 0, volets: true, temps: 0 };
   const leSol = monter(plat(grand, 0), () => sol(montre));
 
   /** Face d'un mur, peinte avec les textures du jeu : 8 m de long, 2,4 m de haut. */
@@ -244,7 +274,7 @@ export function creerVue(canvas: HTMLCanvasElement, etat: EtatJeu): { rendre(v: 
         const [bas, haut] = porte ? [0, H * 0.9] : [H * 0.4, H * 0.86];
         for (const t of [e, -e]) { if (!porte) pan(dans, s0, s1, t, 0, bas, brique); pan(dans, s0, s1, t, haut, H, brique); }
         const c = pt(o.s, 0), vers = m.segment.normale.x * v.x + m.segment.normale.y * v.y < 0 ? Math.PI : 0, ici = neuf.poser({ x: c.x, y: c.y, angle: plan.angle + m.angle + vers });
-        if (porte) monterPorte(ici, o.largeur, e, haut); else monterFenetre(ici, o.largeur, e, bas, haut, montre.nuit && veille(m.segment), montre.volets && !cloison);
+        if (porte) monterPorte(ici, o.largeur, e, haut); else monterFenetre(ici, o.largeur, e, bas, haut, montre.nuit && veille(m.segment), montre.volets && !cloison ? (vers ? [m.longueur - s1, s0] : [s0, m.longueur - s1]) : null);
       }
     }
     // Les poteaux d'angle, par-dessus les bouts de mur.
@@ -343,7 +373,7 @@ export function creerVue(canvas: HTMLCanvasElement, etat: EtatJeu): { rendre(v: 
       gl.viewport(0, 0, canvas.width, canvas.height);
       const [r, g, b] = lireCouleur(m.nuit ? '#15141f' : '#2b2420') as unknown as number[];
       gl.clearColor((r ?? 30) / 255, (g ?? 28) / 255, (b ?? 30) / 255, 1);
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       const [ct, st, cp, sp] = [Math.cos(v.tour), Math.sin(v.tour), Math.cos(v.pente), Math.sin(v.pente)];
       // Droite, haut de l'écran, vers l'œil.
@@ -352,7 +382,7 @@ export function creerVue(canvas: HTMLCanvasElement, etat: EtatJeu): { rendre(v: 
       const camera = (p: typeof maille): void => {
         gl.useProgram(p.p);
         gl.uniformMatrix3fv(p.u('uAxes'), false, axes); gl.uniform3f(p.u('uCentre'), v.cx, v.cy, 0.5); gl.uniform2f(p.u('uZoom'), (2 * v.echelle) / l, (2 * v.echelle) / h); gl.uniform1f(p.u('uLoin'), loin);
-        gl.uniform2f(p.u('uTerrain'), TL, TH); gl.uniform1f(p.u('uNuit'), +m.nuit); gl.uniform1f(p.u('uStyle'), m.style); gl.uniform2f(p.u('uEcran'), canvas.width, canvas.height); gl.uniform1i(p.u('uT'), 0); gl.uniform1i(p.u('uLum'), 1);
+        gl.uniform2f(p.u('uTerrain'), TL, TH); gl.uniform1f(p.u('uNuit'), +m.nuit); gl.uniform1f(p.u('uTemps'), m.temps); gl.uniform1f(p.u('uStyle'), m.style); gl.uniform2f(p.u('uEcran'), canvas.width, canvas.height); gl.uniform1i(p.u('uT'), 0); gl.uniform1i(p.u('uLum'), 1);
         const t = lumiere(m);
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t); gl.activeTexture(gl.TEXTURE0);
       };
@@ -375,6 +405,18 @@ export function creerVue(canvas: HTMLCanvasElement, etat: EtatJeu): { rendre(v: 
       }
       camera(touffe);
       for (const q of vus) if (q.touffe) tracer(q);
+      // Gens et bêtes, par-dessus tout ce qui est immobile.
+      const s = animer(m.temps), nb = s.length / FLOTTANTS_VIVANT, o = env[+m.nuit]!.ombre;
+      camera(vivant);
+      gl.bindVertexArray(corps.vao); gl.bindBuffer(gl.ARRAY_BUFFER, corps.tampon); gl.bufferData(gl.ARRAY_BUFFER, s, gl.DYNAMIC_DRAW);
+      // L'ombre ne se pose qu'une fois par point, même là où deux membres se croisent.
+      gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR); gl.depthMask(false);
+      gl.uniform3f(vivant.u('uSoleil'), o.dx, o.dy, o.force * 0.5); gl.uniform1f(vivant.u('uTrait'), 0); gl.drawArrays(gl.TRIANGLES, 0, nb);
+      gl.disable(gl.STENCIL_TEST); gl.depthMask(true);
+      gl.uniform3f(vivant.u('uSoleil'), 0, 0, 0); gl.enable(gl.CULL_FACE); // Le monde a son y vers le bas : les faces tournent à l'envers.
+      gl.cullFace(gl.BACK); gl.uniform1f(vivant.u('uTrait'), Math.min(0.03, Math.max(0.011, 1 / v.echelle))); gl.drawArrays(gl.TRIANGLES, 0, nb);
+      gl.cullFace(gl.FRONT); gl.uniform1f(vivant.u('uTrait'), 0); gl.drawArrays(gl.TRIANGLES, 0, nb);
+      gl.disable(gl.CULL_FACE);
     },
   };
 }

@@ -1,6 +1,8 @@
 import { ETAT_ESSAI } from '../../../src/jeu/banc/scene-essai';
 import type { Affichage, Camera, EtatJeu } from '../../../src/jeu/contrat';
 import { creerMoteur } from '../../../src/jeu/moteur';
+import { peindreDuDessus } from './vivants';
+import { envPourHeure } from '../../../src/rendu/env';
 import { type Montre, creerVue } from './vue';
 
 const $ = <T extends HTMLElement>(s: string): T => document.querySelector<T>(s)!;
@@ -8,28 +10,29 @@ const gauche = $<HTMLCanvasElement>('#gauche'), droite = $<HTMLCanvasElement>('#
 const VUE = { pente: 0.93, tour: -0.5, perspective: true };
 /** Ce qui est refait, à revoir un par un ; « Voir » y mène la caméra. */
 const REFAITS = [
-  { cle: 'arbres', nom: 'Les arbres et les buissons', dit: 'Un tronc, des racines et des boules de feuilles.', cx: 4, cy: 4, echelle: 42, toits: true },
-  { cle: 'cuisiniere', nom: 'La cuisinière', dit: 'Un vrai foyer : piliers, poutre, hotte, feu et marmite.', cx: 11.4, cy: 4.1, echelle: 95 },
-  { cle: 'fenetres', nom: 'Les fenêtres et les portes', dit: 'Une vitre dans le mur, avec son cadre et son appui. Plus rien sur le dessus du mur.', cx: 10.6, cy: 10.6, echelle: 78 },
-  { cle: 'meubles', nom: 'La table et les autres meubles', dit: 'De vrais pieds, avec le plancher et l’ombre dessous.', cx: 11.3, cy: 5.5, echelle: 92 },
-  { cle: 'dehors', nom: 'Le muret, la haie, la clôture, les lampadaires', dit: 'De vrais côtés en pierre, en feuilles et en bois.', cx: 8.2, cy: 5.2, echelle: 50 },
+  { cle: 'cuisiniere', nom: 'La cuisinière', dit: 'Ta demande : que le feu bouge. Il danse, et la nuit la lumière vacille avec lui. Le feu de camp et la bougie aussi.', cx: 11.4, cy: 4.1, echelle: 95 },
+  { cle: 'fenetres', nom: 'Les fenêtres et les portes', dit: 'Ta remarque : les volets étaient dans le mur. Ils tournent maintenant sur leurs gonds, devant le mur.', cx: 10.7, cy: 11.2, echelle: 88 },
+  { cle: 'gens', nom: 'Le paysan et la paysanne', dit: 'Les mêmes que dans ton jeu, avec leurs habits, la fourche et le panier. Il marche.', cx: 13.9, cy: 11, echelle: 80 },
+  { cle: 'betes', nom: 'La vache et la poule', dit: 'La vache broute et relève la tête, la poule picore.', cx: 16.2, cy: 11.3, echelle: 92 },
 ];
 const QUESTIONS = [
   { cle: 'volets', texte: 'Des volets verts aux fenêtres ?', reponses: ['Oui', 'Non, la vitre seule'] },
-  { cle: 'suite', texte: 'Les gens et les bêtes, à redessiner pour cette vue :', reponses: ['Tu m’en montres d’abord deux ou trois ici', 'On attend, je veux d’abord finir les objets'] },
+  { cle: 'taille', texte: 'Si tu acceptes tout, la suite :', reponses: ['Un plan par étapes, avant de toucher au jeu', 'Encore d’autres gens et d’autres bêtes ici', 'On s’arrête là pour l’instant'] },
 ];
 let choix = { rep: [0, 0], avis: {} as Record<string, string>, notes: {} as Record<string, string>, note: '' };
-try { choix = { ...choix, ...JSON.parse(localStorage.getItem('vue-en-biais-2') ?? '{}') }; } catch { /* rien de gardé */ }
+try { choix = { ...choix, ...JSON.parse(localStorage.getItem('vue-en-biais-3') ?? '{}') }; } catch { /* rien de gardé */ }
 const camera: Camera = { cx: 11.4, cy: 8.2, echelle: 20 };
 let tourne = 0;
 let [toits, nuit] = [false, false];
 let sale = true;
-const garder = (): void => { try { localStorage.setItem('vue-en-biais-2', JSON.stringify(choix)); } catch { /* tant pis */ } };
+const garder = (): void => { try { localStorage.setItem('vue-en-biais-3', JSON.stringify(choix)); } catch { /* tant pis */ } };
 
 const moteur = creerMoteur(gauche, { memoireMo: 64 });
 let vue: ReturnType<typeof creerVue> | null = null;
 const etats = [15, 23].map((heure): EtatJeu => ({ ...ETAT_ESSAI, horloge: { heure, vitesse: 0 } }));
 const affichages = [ETAT_ESSAI.maisons.map((m) => m.id), []].map((toitsOuverts): Affichage => ({ grille: false, marques: [], toitsOuverts }));
+const calque = $<HTMLCanvasElement>('#calque');
+const ENVS = [15, 23].map((h) => envPourHeure(h));
 let grand: HTMLElement | null = null;
 const taille = { l: 0, h: 0 };
 function mesurer(): void {
@@ -38,6 +41,7 @@ function mesurer(): void {
     const tel = c.parentElement!, [l, h] = [tel.clientWidth, tel.clientHeight], k = Math.min(2, devicePixelRatio);
     if (!l) continue;
     c.style.width = `${l}px`; c.style.height = `${h}px`;
+    if (c === gauche) { calque.width = Math.round(l * k); calque.height = Math.round(h * k); calque.style.width = `${l}px`; calque.style.height = `${h}px`; }
     if (c === gauche) moteur.redimensionner(l, h, k); else vue?.tailler(l, h, k);
     if (!grand || tel.parentElement === grand) Object.assign(taille, { l, h });
   }
@@ -45,12 +49,28 @@ function mesurer(): void {
   sale = true;
 }
 const v = (): typeof VUE => ({ ...VUE, tour: VUE.tour + tourne });
+let derniere = 0;
+/** À gauche, les mêmes gens et les mêmes bêtes, avec les dessins du jeu. La nuit, la couleur du soir se pose sur eux seuls. */
+function passants(t: number): void {
+  const c = calque.getContext('2d')!, k = calque.width / (parseFloat(calque.style.width) || 1), e = camera.echelle * k, env = ENVS[+nuit]!;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
+  c.clearRect(0, 0, calque.width, calque.height);
+  c.setTransform(e, 0, 0, e, calque.width / 2 - camera.cx * e, calque.height / 2 - camera.cy * e);
+  peindreDuDessus(c, { ...env, pxParM: e, temps: t }, t);
+  if (!nuit) return;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = 0.62; c.fillStyle = '#232a52';
+  c.fillRect(0, 0, calque.width, calque.height);
+}
 function image(t: number): void {
   requestAnimationFrame(image);
   moteur.rendre(etats[+nuit]!, camera, affichages[+toits]!, t / 1000);
-  if (!vue || !sale) return;
+  // Trente images par seconde suffisent aux flammes et aux pas ; un geste du doigt est suivi tout de suite.
+  if (!sale && t - derniere < 32) return;
+  derniere = t;
+  passants(t / 1000);
+  if (!vue) return;
   sale = false;
-  const m: Montre = { toits, nuit, murs: 1.35, style: 0, volets: choix.rep[0] === 0 };
+  const m: Montre = { toits, nuit, murs: 1.35, style: 0, volets: choix.rep[0] === 0, temps: t / 1000 };
   vue.rendre({ ...camera, ...v() }, m);
   document.body.dataset.pret = 'oui';
 }
@@ -98,7 +118,7 @@ $('#refaits').append(...REFAITS.map((q) => {
   const bouton = (id: string, t: string, f: () => void): HTMLElement => e('button', { id: `${q.cle}-${id}`, textContent: t, onclick: f });
   const ligne = e('div', { className: 'rep' });
   ligne.append(
-    bouton('voir', 'Voir', () => { agrandir($('.n')); Object.assign(camera, { cx: q.cx, cy: q.cy, echelle: (q.echelle * taille.l) / 390 }); tourne = 0; toits = !!q.toits; peindre(); }),
+    bouton('voir', 'Voir', () => { agrandir($('.n')); Object.assign(camera, { cx: q.cx, cy: q.cy, echelle: (q.echelle * taille.l) / 390 }); tourne = 0; toits = false; peindre(); }),
     bouton('oui', 'J’accepte', () => { choix.avis[q.cle] = 'oui'; peindre(); }),
     bouton('non', 'On change', () => { choix.avis[q.cle] = 'non'; peindre(); }),
   );
@@ -130,7 +150,7 @@ document.querySelectorAll<HTMLButtonElement>('.loupe').forEach((b) => { b.onclic
 $('#retour').onclick = () => agrandir(null);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && grand) agrandir(null); });
 $('#copier').onclick = async () => {
-  const t = ['Mes choix, la vue en biais, 2e tour', ...resume(), ...(choix.note.trim() ? [`Remarque : ${choix.note.trim()}`] : [])].join('\n'), b = $('#copier');
+  const t = ['Mes choix, la vue en biais, 3e tour', ...resume(), ...(choix.note.trim() ? [`Remarque : ${choix.note.trim()}`] : [])].join('\n'), b = $('#copier');
   try { await navigator.clipboard.writeText(t); b.textContent = 'Copié : colle-le dans la conversation'; } catch { const z = $<HTMLTextAreaElement>('#texte'); z.hidden = false; z.value = t; z.select(); b.textContent = 'Copie le texte ci-dessous'; }
   setTimeout(() => { b.textContent = 'Copier mes choix'; }, 4000);
 };

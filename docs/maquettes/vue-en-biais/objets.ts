@@ -18,7 +18,7 @@ export type Sommet = [number, number, number, number, number, number, number, nu
 export type Coin = [number, number, number, number, number, number, number, number, number, number, number];
 
 const COL = 8, RANGS = 6, C = 256;
-const CASES = ['bois', 'fonce', 'montant', 'pierre', 'moellon', 'suie', 'fer', 'rouge', 'linge', 'feu', 'livres', 'pots', 'eau', 'verre', 'cuite', 'douves', 'ecorce', 'cadre', 'volet', 'porte', 'vitre', 'paille', 'fleur', 'flamme', 'fougere', 'cuivre', 'chene0', 'chene1', 'chene2', 'vieux0', 'vieux1', 'vieux2', 'bleu0', 'bleu1', 'bleu2', 'haie0', 'haie1', 'haie2', 'sapin0', 'sapin1', 'sapin2'] as const;
+const CASES = ['bois', 'fonce', 'montant', 'pierre', 'moellon', 'suie', 'fer', 'rouge', 'linge', 'grille', 'livres', 'pots', 'eau', 'verre', 'cuite', 'douves', 'ecorce', 'cadre', 'volet', 'porte', 'vitre', 'paille', 'fleur', 'flamme', 'fougere', 'cuivre', 'chene0', 'chene1', 'chene2', 'vieux0', 'vieux1', 'vieux2', 'bleu0', 'bleu1', 'bleu2', 'haie0', 'haie1', 'haie2', 'sapin0', 'sapin1', 'sapin2', 'feu0', 'feu1', 'feu2', 'feu3'] as const;
 type Case = (typeof CASES)[number];
 /** Place d'un point d'une case, un peu en dedans de ses bords. */
 const uv = (c: Case, u: number, v: number): [number, number] => { const i = CASES.indexOf(c), k = 7 / C; return [((i % COL) + k + u * (1 - 2 * k)) / COL, (Math.floor(i / COL) + k + v * (1 - 2 * k)) / RANGS]; };
@@ -62,7 +62,11 @@ export function peindreMatieres(c: CanvasRenderingContext2D, e: Env): void {
     for (const [ep, t] of [[0.1, PALETTE.encre], [0.06, PALETTE.boisClair]] as const) { trait(t, ep, [0.5, 0], [0.5, 1]); trait(t, ep, [0, 0.5], [1, 0.5]); }
     bord(); });
   const langue = (t: string, k: number, ...x: number[]): void => { c.fillStyle = t; c.beginPath(); c.moveTo(0.5 - 0.42 * k, 0.97); x.forEach((h, i) => { const a = 0.5 + (-0.42 + (0.84 * (i + 0.5)) / x.length) * k, b = 0.5 + (-0.42 + (0.84 * (i + 1)) / x.length) * k; c.quadraticCurveTo(a - 0.1 * k, 0.9 - h * k * 0.5, a + 0.03, 0.97 - h * k); c.quadraticCurveTo(a + 0.06 * k, 0.9 - h * k * 0.4, b, 0.97 - (i < x.length - 1 ? 0.2 * k : 0)); }); c.closePath(); c.fill(); };
-  dans('feu', () => { langue('#5a1c18', 1.06, 0.55, 0.88, 0.7, 0.48); langue('#d64a1f', 1, 0.53, 0.86, 0.68, 0.46); langue('#f27c2c', 0.78, 0.5, 0.84, 0.72, 0.44); langue('#ffc14d', 0.55, 0.5, 0.8, 0.7); langue('#fff3b8', 0.3, 0.6, 0.85); });
+  // Quatre images du même feu : elles se suivent, et le feu danse.
+  for (let i = 0; i < 4; i++) dans(`feu${i}` as Case, () => {
+    const h = (k: number, l: number): number => l * (0.86 + 0.2 * Math.sin(i * 1.571 + k * 2.1)), [a, b, c1, d] = [h(0, 0.56), h(1, 0.84), h(2, 0.72), h(3, 0.5)];
+    langue('#5a1c18', 1.06, a + 0.02, b + 0.02, c1 + 0.02, d + 0.02); langue('#d64a1f', 1, a, b, c1, d); langue('#f27c2c', 0.78, h(3, 0.52), h(0, 0.84), h(1, 0.74), h(2, 0.48)); langue('#ffc14d', 0.55, h(1, 0.55), h(3, 0.82), h(0, 0.7)); langue('#fff3b8', 0.3, h(2, 0.62), h(1, 0.85));
+  });
   dans('flamme', () => { for (const [t, k] of [['#d64a1f', 1], ['#ffc14d', 0.72], ['#fff8d8', 0.4]] as const) { c.fillStyle = t; c.beginPath(); c.moveTo(0.5, 0.95 - 0.9 * k); c.quadraticCurveTo(0.5 + 0.42 * k, 0.7, 0.5, 0.96); c.quadraticCurveTo(0.5 - 0.42 * k, 0.7, 0.5, 0.95 - 0.9 * k); c.fill(); } });
   dans('fleur', () => { for (let i = 0; i < 7; i++) { c.fillStyle = i % 2 ? '#e58ab0' : '#c9648f'; c.beginPath(); c.arc(0.5 + 0.24 * Math.cos(i * 0.9), 0.5 + 0.24 * Math.sin(i * 0.9), 0.2, 0, 7); c.fill(); c.strokeStyle = '#6d2a4b'; c.lineWidth = 0.03; c.stroke(); } c.fillStyle = '#f7cf6a'; c.beginPath(); c.arc(0.5, 0.5, 0.13, 0, 7); c.fill(); });
   dans('fougere', () => { for (let i = 0; i < 9; i++) { const a = -Math.PI * (0.04 + (0.92 * i) / 8), l = 0.36 + 0.1 * Math.sin(i * 2.3), x = 0.5 + Math.cos(a) * l, y = 0.86 + Math.sin(a) * l * 1.6; c.fillStyle = i % 2 ? '#4a8a34' : '#6fae35'; c.strokeStyle = '#1d3b22'; c.lineWidth = 0.02; c.beginPath(); c.moveTo(0.5, 0.9); c.quadraticCurveTo((0.5 + x) / 2 - 0.09, (0.86 + y) / 2 - 0.06, x, y); c.quadraticCurveTo((0.5 + x) / 2 + 0.09, (0.86 + y) / 2 + 0.06, 0.5, 0.9); c.fill(); c.stroke(); } });
@@ -79,13 +83,15 @@ export const jour = (nx: number, ny: number): number => 0.79 - 0.19 * (nx * 0.7 
 interface Repere { x: number; y: number; angle: number; base?: number }
 export interface Modele { murs: Sommet[]; /** Ce qui porte l'image du jeu : u, v sont la place dans le monde (m). */ dessus: Sommet[]; coins: Coin[]; poser(r: Repere): Poseur }
 export interface Poseur {
+  /** Un repère posé dans celui-ci, et tourné. */
+  tourne(x: number, y: number, angle: number): Poseur;
   cube(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, m: Case, o?: { dessus?: Case | 'jeu' | null; devant?: Case; eclat?: number; /** Largeur et profondeur du haut, en part du bas. */ retrait?: [number, number]; fond?: number }): void;
   rond(x: number, y: number, r0: number, r1: number, z0: number, z1: number, m: Case, dessus: Case | 'jeu' | null, eclat?: number): void;
   face(x: number, y: number, z: number, l: number, h: number, m: Case, o?: { clarte?: number; eclat?: number; miroir?: boolean }): void;
 }
 export function creerModele(): Modele {
   const murs: Sommet[] = [], dessus: Sommet[] = [], coins: Coin[] = [];
-  return { murs, dessus, coins, poser({ x: ox, y: oy, angle, base = 0 }) {
+  return { murs, dessus, coins, poser({ x: ox, y: oy, angle, base = 0 }): Poseur {
     const [co, si] = [Math.cos(angle), Math.sin(angle)];
     const monde = (x: number, y: number): Vec => ({ x: ox + x * co - y * si, y: oy + x * si + y * co });
     /** Quatre points, dans l'ordre haut-gauche, haut-droite, bas-droite, bas-gauche. */
@@ -102,6 +108,7 @@ export function creerModele(): Modele {
       }
     };
     return {
+      tourne: (x, y, a) => { const p = monde(x, y); return this.poser({ x: p.x, y: p.y, angle: angle + a, base }); },
       cube(x0, x1, y0, y1, z0, z1, m, o = {}) {
         const [rx, ry] = o.retrait ?? [1, 1], cx = (x0 + x1) / 2, cy = (y0 + y1) / 2 + (o.fond ?? 0);
         const bas = [monde(x0, y0), monde(x1, y0), monde(x1, y1), monde(x0, y1)], hx = ((x1 - x0) / 2) * rx, hy = ((y1 - y0) / 2) * ry;
@@ -177,7 +184,7 @@ export function monterMeuble(p: Poseur, type: string, modele: number, murs: numb
       for (let i = 0; i < 10; i++) { const a = (i / 10) * 2 * Math.PI, r = 0.1 + (i % 3) * 0.015; p.rond(Math.cos(a) * 0.36, Math.sin(a) * 0.36, r, r * 0.7, 0, 0.13 + (i % 2) * 0.03, 'pierre', 'pierre'); }
       p.rond(0, 0, 0.3, 0.3, 0, 0.03, 'suie', 'suie', 0.5);
       for (const a of [-1, 1]) { p.cube(-0.26, 0.26, a * 0.09 - 0.045, a * 0.09 + 0.045, 0.03, 0.12, 'ecorce'); p.cube(a * 0.1 - 0.04, a * 0.1 + 0.04, -0.24, 0.24, 0.1, 0.18, 'ecorce'); }
-      p.face(0, 0, 0.42, 0.6, 0.62, 'feu', { eclat: 1 });
+      p.face(0, 0, 0.42, 0.6, 0.62, 'feu0', { eclat: 2 });
       return true;
     case 'atre_pierre': {
       // Dalle, deux piliers, fond noirci, poutre, puis la hotte qui monte vers le toit.
@@ -189,7 +196,7 @@ export function monterMeuble(p: Poseur, type: string, modele: number, murs: numb
       p.cube(-x + 0.06, x - 0.06, -y, y - 0.08, 1, haut - 0.25, 'pierre', { retrait: [0.6, 0.62], fond: -0.1, dessus: null });
       p.cube((-x + 0.06) * 0.6, (x - 0.06) * 0.6, -0.34, 0.1, haut - 0.25, haut, 'pierre', { dessus: 'fer' });
       for (const b of [-0.02, 0.14]) p.cube(-0.34, 0.34, b - 0.05, b + 0.05, 0.1, 0.2, 'ecorce');
-      p.face(0, 0.16, 0.47, 0.62, 0.52, 'feu', { eclat: 1 });
+      p.face(0, 0.16, 0.47, 0.62, 0.52, 'feu0', { eclat: 2 });
       // La marmite, sur le devant de la dalle : on comprend d'un coup d'œil que l'on y cuisine.
       p.rond(0.5, 0.42, 0.1, 0.16, 0.1, 0.24, 'fer', null); p.rond(0.5, 0.42, 0.16, 0.13, 0.24, 0.34, 'fer', 'fonce');
       return true;
@@ -270,13 +277,18 @@ export function monterTrace(m: Modele, t: EtatJeu['traces'][number]): boolean {
 }
 
 /** Une fenêtre : appui de pierre, tableau profond, vitre en retrait, linteau ; et ses volets ouverts, dehors. Repère : x le long du mur, y vers dehors. */
-export function monterFenetre(p: Poseur, l: number, e: number, bas: number, haut: number, allume: boolean, volets: boolean): void {
+export function monterFenetre(p: Poseur, l: number, e: number, bas: number, haut: number, allume: boolean, volets: [number, number] | null): void {
   const d = l / 2;
   p.cube(-d, d, -e * 0.55, e * 0.55, bas, haut, 'vitre', { dessus: null, eclat: allume ? 0.95 : 0, devant: 'vitre' });
   for (const a of [-1, 1]) p.cube(a * d - 0.05, a * d + 0.05, -e - 0.02, e + 0.02, bas, haut, 'cadre', { dessus: null });
   p.cube(-d - 0.12, d + 0.12, -e - 0.07, e + 0.11, bas - 0.1, bas, 'moellon');
   p.cube(-d - 0.1, d + 0.1, -e - 0.025, e + 0.025, haut, haut + 0.1, 'fonce', { dessus: null });
-  if (volets) for (const a of [-1, 1]) { const c = a * (d + 0.07 + d * 0.5); p.cube(c - d * 0.48, c + d * 0.48, e + 0.005, e + 0.05, bas - 0.02, haut + 0.02, 'volet', { devant: 'volet' }); }
+  // Chaque volet tourne sur son gond, devant le mur : presque à plat s'il a la place, sinon il reste ouvert vers le dehors.
+  if (volets) volets.forEach((place, i) => {
+    const a = i ? 1 : -1, l = d * 0.96, ecart = place > l + 0.3 ? 0.3 : 1.25, v = p.tourne(a * (d + 0.06), e + 0.07, i ? ecart : Math.PI - ecart);
+    v.cube(0, l, -0.025, 0.025, bas + 0.01, haut + 0.04, 'volet');
+    for (const z of [bas + 0.12, haut - 0.12]) p.cube(a * (d + 0.06) - 0.03, a * (d + 0.06) + 0.03, e, e + 0.09, z, z + 0.05, 'fer');
+  });
 }
 /** Une porte en retrait dans son cadre. */
 export function monterPorte(p: Poseur, l: number, e: number, haut: number): void {
