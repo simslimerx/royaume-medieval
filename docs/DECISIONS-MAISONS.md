@@ -355,6 +355,10 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - L’essai de la lumière est FINI : J’accepte : Le lampadaire contre le mur ; La même maison, toit ouvert ; Les portes ouvertes ; Descendre sans lumière ; Avec une torche ; Avec une lanterne simple ; Avec une lanterne superbe ; Deux lanternes posées ; Le deuxième sous-sol. On change : rien.
 - « Je crois que nous aurons besoin dun espace équipement pour une lanterne et elle s'active automatiquement lorsque on descend. Ceux que nous installons sont dans notre réserve » : une place « Lumière » dans Équipement, pour « Moi et mes gens » ; la lanterne vient de la réserve, s’allume en descendant et s’éteint en remontant. Les lanternes posées : « Oui, elles restent » à leur place, plus personne ne les emprunte. Sans rien d’équipé ni en réserve : « Dans le noir ». REMPLACE « chacun emprunte une lanterne de la maison ».
 - Un bouton « Ranger » quand on touche un meuble dans Construire : « Oui, sur les meubles ». Il attend dans la réserve et se repose ailleurs ; ce qu’il contient est posé à terre, après l’avoir dit.
+- L’essai des étages, deuxième page : J’accepte : L’escalier : il mène où ? ; En haut, c’est vide ; Un grenier ; Déplacer les poteaux. Facile à comprendre maintenant ? « Oui ».
+- Poser le sol du balcon : « La balustrade est toujours rectangle. Je le veux en forme libre » : le balcon garde la forme que le doigt a peinte (en L, en escalier, autour d’un coin) ; poteaux et balustrade suivent son bord. REMPLACE le trait redressé en rectangle.
+- Un grenier : « On doit s'assurer que la zone on peindre est la zone qui es defini par l'étage » : on ne peint que dans la zone du niveau ; ce qui dépasse ne se peint pas et ne se paie pas.
+- Un étage glissé sous un grenier déjà là : « Le grenier monte avec le toit, mais on n’y a plus accès pendant les travaux ». REMPLACE le refus.
 
 Dans ce cahier, quand deux lignes se contredisent, la plus récente (la plus basse) l’emporte.
 
