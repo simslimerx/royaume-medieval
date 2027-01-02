@@ -332,6 +332,8 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - Où vont ses pièces, entre le coffre et le tas par terre ? « Le coffre d’abord » : les coffres se remplissent en premier ; le tas prend ce qui déborde, et baisse en premier quand on dépense.
 - Le casier à vin et la caisse, plus grands dans la maquette que dans le jeu : « La taille du jeu » ; même dessin, mêmes places, plus serré.
 - Le numéro des parties avec les maisons passe-t-il à 7 à l’allumage (une page restée sur l’ancienne version refuse alors de les ouvrir, au lieu d’effacer les étages) ? « Oui » (dans la conversation principale). `VERSION_DEMEURES` = 7 à la réunion ; `VERSION_ETAT` reste 6, et une ancienne partie s’ouvre toujours.
+- Essai des étages sur son téléphone (2 janvier), « Je crois quil ne marche pas » : peindre le plancher du balcon était refusé en entier dès que le doigt dépassait. À corriger : on garde ce qui est sur le balcon, le reste tombe sans refus.
+- La balustrade du balcon, « Cest bien ce que je veux » : elle se pose toute seule autour du plancher ; on la touche pour choisir son modèle (bois simple, bois sculpté, pierre, fer) ou pour en enlever un bout, et le remettre. COMPLÈTE « balustrade toute seule ». Les quatre dessins lui sont montrés dans la page d’essai avant d’être gardés.
 
 Dans ce cahier, quand deux lignes se contredisent, la plus récente (la plus basse) l’emporte.
 
