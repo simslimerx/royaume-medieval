@@ -7,7 +7,7 @@ import brutes from './maquette-bases.json';
 interface Aide { session: Session; attendre(ms: number): Promise<void>; ici(): boolean }
 export interface Situation { etat?(e: EtatJeu): EtatJeu; montrer(c: Aide): Promise<unknown> }
 type P = { x: number; y: number };
-const B = brutes as unknown as { lieux: { rangees: (P & { type: string })[][]; coffres: P[]; tas: P; sacs: P[]; seul: P }; rangees: string; tresor: string; tas: string };
+const B = brutes as unknown as { lieux: { rangees: (P & { type: string; id: string; quoi: Record<string, number> })[][]; coffres: P[]; tas: P; sacs: P[]; seul: P }; rangees: string; tresor: string; tas: string };
 const base = (k: 'rangees' | 'tresor' | 'tas', pieces?: number) => (): EtatJeu => {
   const r = deserialiser(B[k]);
   if (!r.ok) throw new Error(r.raison);
@@ -18,10 +18,28 @@ async function autour(c: Aide, q: P, k: number): Promise<void> {
   c.session.camera.recadrer({ x0: q.x - k, y0: q.y - k, x1: q.x + k, y1: q.y + k }, { marge: 0, anime: false });
   await c.attendre(500);
 }
+/** La rangée du milieu se remplit d'une unité à la fois, puis se vide de même, tant que l'on regarde cet écran. */
+async function unParUn(c: Aide, types: readonly string[]): Promise<void> {
+  const milieu = B.lieux.rangees[1]!.filter((x) => types.includes(x.type));
+  const plein = new Map(B.lieux.rangees[2]!.map((x) => [x.type, Object.entries(x.quoi)]));
+  const total = (x: { type: string }): number => plein.get(x.type)!.reduce((s, [, q]) => s + q, 0);
+  /** Les `n` premières unités, dans l'ordre de ce que le meuble garde. */
+  const premiers = (type: string, n: number): Record<string, number> => { const r: Record<string, number> = {}; for (const [k, q] of plein.get(type)!) { const p = Math.min(q, n); if (p > 0) r[k] = p; n -= p; } return r; };
+  const n = new Map(milieu.map((x) => [x.id, { type: x.type, max: total(x), q: 0, sens: 1 }]));
+  while (c.ici()) {
+    const { partie } = c.session;
+    const e = partie.etat;
+    const contenus = new Map([...n].map(([id, x]) => [id, premiers(x.type, x.q)]));
+    partie.vivre({ ...e, simulation: { ...e.simulation!, stocks: e.simulation!.stocks.map((s) => (s.objetId !== undefined && contenus.has(s.objetId) ? { ...s, contenu: contenus.get(s.objetId)! } : s)) } });
+    c.session.version++;
+    for (const x of n.values()) { if (x.q >= x.max) x.sens = -1; else if (x.q <= 0) x.sens = 1; x.q += x.sens; }
+    await c.attendre(700);
+  }
+}
 /** Ces meubles, dans les trois rangées : vides en haut, à moitié au milieu, pleins en bas. */
 const rangees = (types: readonly string[], marge = 0.9): Situation => ({
   etat: base('rangees'),
-  montrer: (c) => { const l = B.lieux.rangees.flat().filter((x) => types.includes(x.type)); const xs = l.map((x) => x.x); return autour(c, { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: B.lieux.rangees[1]![0]!.y - 0.1 }, Math.max(2.6, (Math.max(...xs) - Math.min(...xs)) / 2 + marge)); },
+  montrer: async (c) => { const l = B.lieux.rangees.flat().filter((x) => types.includes(x.type)); const xs = l.map((x) => x.x); await autour(c, { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: B.lieux.rangees[1]![0]!.y - 0.1 }, Math.max(2.6, (Math.max(...xs) - Math.min(...xs)) / 2 + marge)); void unParUn(c, types); },
 });
 /** Les coffres, du rang `a` au rang `b` : du pot caché au coffre-fort. */
 const coffres = (pieces: number, a: number, b: number, k: number): Situation => ({ etat: base('tresor', pieces), montrer: (c) => { const [p, q] = [B.lieux.coffres[a]!, B.lieux.coffres[b]!]; return autour(c, { x: (p.x + q.x) / 2, y: p.y }, k); } });

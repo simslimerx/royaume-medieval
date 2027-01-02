@@ -349,6 +349,7 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - Les balustrades, essayées dans la page : J’accepte : Bois simple ; Bois sculpté ; Pierre ; Fer forgé. « Oui, les quatre ». On change : rien. Encore à revoir : Le sol et la balustrade (l’essai du balcon au doigt).
 - Le marchand n’a que 120 pièces par passage, et un lingot en vaut 1 000 : « Un lingot par passage », environ six par an. Il le paie 1 000 pièces tout de suite, en dehors de sa bourse.
 - Une page d’essai pour les réserves et l’or : « Oui, montre-les-moi ».
+- L’essai des réserves, chapitre 1 : J’accepte : Le casier à vin ; Les trois tonneaux ; La caisse et le panier ; La maie et la table à fromages ; La viande pendue ; Le coffre à vêtements. On change : rien. Remarque, tonneaux : « Toujours en fonction de la quantité et nous voyons l'ajout de 1 dedans ? » Oui, partout : chaque unité ajoutée ou prise change l’image (essais de `tests/dessins/reserves-pleines.test.ts`) ; la page le montre en mouvement. L’or (chapitre 2) reste à revoir.
 
 Dans ce cahier, quand deux lignes se contredisent, la plus récente (la plus basse) l’emporte.
 

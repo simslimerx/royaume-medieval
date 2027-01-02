@@ -9,32 +9,32 @@
     {
      "id": "casier",
      "nom": "Le casier à vin",
-     "dit": "En haut vide, au milieu à moitié, en bas plein. Vingt-quatre places, une par bouteille."
+     "dit": "En haut vide, en bas plein. Au milieu, il se remplit d’une unité à la fois, puis se vide. Vingt-quatre places, une par bouteille."
     },
     {
      "id": "tonneaux",
      "nom": "Les trois tonneaux",
-     "dit": "En haut vide, au milieu à moitié, en bas plein. Le petit de poisson (18 places), le gros ouvert de viande (40) et celui à robinet (40). Les deux gros sont neufs : à gauche, ils n’existent pas."
+     "dit": "En haut vide, en bas plein. Au milieu, il se remplit d’une unité à la fois, puis se vide. Le petit de poisson (18 places), le gros ouvert de viande (40) et celui à robinet (40). Les deux gros sont neufs : à gauche, ils n’existent pas."
     },
     {
      "id": "caisse",
      "nom": "La caisse et le panier",
-     "dit": "En haut vide, au milieu à moitié, en bas plein. La caisse passe de 20 à 40 places."
+     "dit": "En haut vide, en bas plein. Au milieu, il se remplit d’une unité à la fois, puis se vide. La caisse passe de 20 à 40 places."
     },
     {
      "id": "maie",
      "nom": "La maie et la table à fromages",
-     "dit": "En haut vide, au milieu à moitié, en bas plein. Le blé monte dans la maie ; la table à fromages est neuve."
+     "dit": "En haut vide, en bas plein. Au milieu, il se remplit d’une unité à la fois, puis se vide. Le blé monte dans la maie ; la table à fromages est neuve."
     },
     {
      "id": "viande",
      "nom": "La viande pendue",
-     "dit": "En haut vide, au milieu à moitié, en bas plein. La barre, la couronne et les cordes : douze crochets chacune. Tout est neuf."
+     "dit": "En haut vide, en bas plein. Au milieu, il se remplit d’une unité à la fois, puis se vide. La barre, la couronne et les cordes : douze crochets chacune. Tout est neuf."
     },
     {
      "id": "vetements",
      "nom": "Le coffre à vêtements",
-     "dit": "En haut vide, au milieu à moitié, en bas plein. Ouvert, on y voit le tissu et les habits."
+     "dit": "En haut vide, en bas plein. Au milieu, il se remplit d’une unité à la fois, puis se vide. Ouvert, on y voit le tissu et les habits."
     }
    ]
   },

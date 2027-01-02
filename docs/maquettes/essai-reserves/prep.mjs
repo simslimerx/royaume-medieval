@@ -3,7 +3,7 @@ const v = await createServer({ logLevel: 'error', server: { middlewareMode: true
 const [M, c, R] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/jeu/banc/reserves-pleines.ts'].map((x) => v.ssrLoadModule(x)));
 M.brancherCarte(c.generateur, c.climatPour);
 const a = R.troisRangees(), t = R.tresor(46050), s = R.tasSeul(5000);
-const lieux = { rangees: a.rangees.map((l) => l.map((x) => ({ type: x.type, ...x.ou }))), coffres: t.coffres.map((x) => x.ou), tas: t.tas.ou, sacs: t.sacs.map((x) => x.ou), seul: s.ou };
+const lieux = { rangees: a.rangees.map((l) => l.map((x) => ({ type: x.type, id: x.id, quoi: x.quoi, ...x.ou }))), coffres: t.coffres.map((x) => x.ou), tas: t.tas.ou, sacs: t.sacs.map((x) => x.ou), seul: s.ou };
 // Le jeu en ligne ne connaît pas ces meubles : on les ôte, avec ce qu'ils gardent.
 const NEUFS = new Set(['tonneau_gros', 'tonneau_robinet', 'table_fromages', 'barre_viande', 'couronne_viande', 'cordes_viande', 'tas_or', 'sac_pieces']);
 const nu = (e) => { const partis = new Set(e.meubles.filter((m) => NEUFS.has(m.type)).map((m) => m.id)); const { demeures: _d, ...sim } = e.simulation; return { ...e, meubles: e.meubles.filter((m) => !partis.has(m.id)).map(({ ouvert, ...m }) => m), simulation: { ...sim, faits: sim.faits?.filter((f) => !partis.has(f.id)), stocks: sim.stocks.filter((x) => !partis.has(x.objetId)) } }; };
