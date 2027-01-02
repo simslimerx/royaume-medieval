@@ -353,6 +353,7 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - L’or : « Lorsque est fait par petit petit crans ne change pas ceux qui utilise cela » : ce qui monte par petits crans (tas, coffres, sacs, grain, vin) reste ainsi. « Meme chose pour chapitre 2 et visuel de comment on met les bijoux dans le coffre » : la page montre l’or qui monte et descend, et les bijoux portés un par un.
 - L’essai des réserves et de l’or est FINI : tout est accepté, « On change : rien », « Encore à revoir : rien ». Un bijou par terre et porté : « Garder la caisse et le sac à dos ».
 - L’essai de la lumière est FINI : J’accepte : Le lampadaire contre le mur ; La même maison, toit ouvert ; Les portes ouvertes ; Descendre sans lumière ; Avec une torche ; Avec une lanterne simple ; Avec une lanterne superbe ; Deux lanternes posées ; Le deuxième sous-sol. On change : rien.
+- « Je crois que nous aurons besoin dun espace équipement pour une lanterne et elle s'active automatiquement lorsque on descend. Ceux que nous installons sont dans notre réserve » : une place « Lumière » dans Équipement, pour « Moi et mes gens » ; la lanterne vient de la réserve, s’allume en descendant et s’éteint en remontant. Les lanternes posées : « Oui, elles restent » à leur place, plus personne ne les emprunte. Sans rien d’équipé ni en réserve : « Dans le noir ». REMPLACE « chacun emprunte une lanterne de la maison ».
 
 Dans ce cahier, quand deux lignes se contredisent, la plus récente (la plus basse) l’emporte.
 
