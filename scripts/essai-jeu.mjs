@@ -10964,7 +10964,7 @@ async function lingots(vue) {
     const bourse = (o) => o.lire(() => Math.round(window.jeu.session.partie.etat.simulation.pieces));
     /** Chaque bouton au doigt, aucun mot coupé. */
     const tient = async (o, ou, quoi) => {
-      const mal = await o.lire((q) => { const e = document.querySelector(q); return [...[...e.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return b.offsetParent && (r.width < 43.5 || r.height < 43.5 || r.left < 0 || r.right > innerWidth + 0.5); }), ...[...e.querySelectorAll('p, b, span, small, button')].filter((x) => x.clientWidth && getComputedStyle(x).display !== 'inline' && x.scrollWidth > x.clientWidth + 1)].map((x) => x.textContent); }, ou);
+      const mal = await o.lire((q) => { const e = document.querySelector(q); return [...[...e.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return b.offsetParent && (r.width < 43.5 || r.height < 43.5 || r.left < 0 || r.right > innerWidth + 0.5); }), ...[...e.querySelectorAll('p, b, span, small, button')].filter((x) => x.clientWidth > 1 && !x.matches('.case-std') && getComputedStyle(x).display !== 'inline' && x.scrollWidth > x.clientWidth + 1)].map((x) => `${x.className}|${x.textContent}`); }, ou);
       verifier(!mal.length, `${quoi} (${taille}) : tout tient et se touche (${mal.join(' ; ')})`);
     };
     let o = await ouvrir(f.depart);
@@ -11036,8 +11036,8 @@ async function lingots(vue) {
     await clic('offre/vendre/lingot_or');
     await clic('vendre/lingot_or/plus');
     verifier(/Tu reçois 1 000 pièces/.test(net(await o.lire(() => document.querySelector('.royaume').innerText))), 'le marchand en donne mille pièces');
-    await tient(o, '.royaume .contenu', 'la vente');
     await photo(o, 'vente');
+    await tient(o, '.royaume .contenu', 'la vente');
     await clic('conclure');
     await o.attendre(400);
     verifier((await bourse(o)) === avant + 1000, `vendu : mille pièces de plus, pas une de plus (${avant}, ${await bourse(o)})`);

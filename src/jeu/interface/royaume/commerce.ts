@@ -154,7 +154,7 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
     const court = !refus && reste < 0;
     const jours = !rien && source?.nourriture && etat ? source.nourriture(etat, panier.vendre, panier.acheter) : undefined;
     const maigre = jours !== undefined && jours < MARCHAND.vivres && Object.keys(panier.vendre).some((r) => RESSOURCES[r as IdRessource].groupe === 'nourriture' || ['legumes', 'fruits', 'ble', 'poisson', 'lait'].includes(r));
-    const choses = [...Object.entries(panier.vendre), ...Object.entries(panier.acheter)].map(([r, n]) => `${nombre(n)} ${RESSOURCES[r as IdRessource].nom.toLowerCase()}`).concat(meubles.map((x) => x.nom.toLowerCase())).join(', ');
+    const choses = [...Object.entries(panier.vendre), ...Object.entries(panier.acheter)].map(([r, n]) => `${nombre(n)} ${r === 'lingot_or' && n < 2 ? RESSOURCES[r].compte[0] : RESSOURCES[r as IdRessource].nom.toLowerCase()}`).concat(meubles.map((x) => x.nom.toLowerCase())).join(', ');
     const alerte = refus ?? (maigre ? `Attention : il te resterait ${joursEnMots(jours!)} à manger` : undefined);
     const { bouton: conclure, question } = std.demanderOui({ question: 'Conclure l’échange ?', cout: Math.max(0, -solde), ...(meubles.some((x) => x.prix >= SEUIL_OUI) && { sansRetour: true, sous: `Il emporte ${meubles.length > 1 ? 'tes meubles' : 'ton meuble'} : ${meubles.map((x) => x.nom.toLowerCase()).join(', ')}` }), bouton: { texte: 'Conclure', cle: 'conclure', dit: rien ? 'Conclure' : `Conclure : ${solde >= 0 ? 'tu reçois' : 'tu paies'} ${nombre(Math.abs(solde))} pièces`, inactif: rien || !!refus || court || !o.peutAgir, faire: () => {
       const [vendre, acheter, ids] = [{ ...panier.vendre }, { ...panier.acheter }, meubles.map((x) => x.id)];
