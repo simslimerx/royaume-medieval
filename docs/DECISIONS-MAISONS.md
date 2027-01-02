@@ -263,6 +263,22 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - « me refaire la terre », « dans colombage aussi » : la terre tombée des murs de torchis et de colombage est refaite en éboulis épais, avec mottes, paille et craquelures.
 - « cest la meme chose ? » (le petit tonneau et ceux du jeu) : oui, même meuble ; redessiné à la taille exacte du tonneau du jeu (70 cm), 18 places au lieu de 16. Le gros : environ un mètre, 40 places.
 
+## Ses choix, tour 14 (« voici jusquau chapitre 8 »)
+
+- J’accepte : Trois tonneaux ; La température ; Chaque matériau à sa façon ; Les années passent ; Les meubles suivent la maison ; Ce qu’on fait d’une ruine. On change : rien. LES CHAPITRES 1 À 8 SONT FINIS.
+- Quels tonneaux garder ? Les trois : ouvert, à robinet, et petit.
+- Que demande l’entretien d’une maison ? Seulement du temps, sans matériaux.
+- S’il manque des gens ou des matériaux ? Elle attend un an avant de recommencer à vieillir.
+- Combien coûte une réparation ? Patinée un quart, usée la moitié, délabrée le plein prix.
+- Comment on répare ? Je touche la maison, puis « Réparer » : mes gens y vont avec mes réserves, et je peux les aider.
+- Un meuble abîmé sert-il moins bien ? Oui, un peu moins ; brisé, il ne sert plus.
+- Réparer les meubles ? Abîmé : un peu de sa matière suffit. Brisé : il faut le refaire.
+- Quand tout s’effondre, et le sous-sol ? Il tient bon : on le retrouve en déblayant.
+- Les affaires qui étaient en haut ? La moitié est perdue, parce qu’elles tombent de haut.
+- Comment poser l’or par terre ? Les cinq : je choisis en le posant.
+- Entretien sans matériaux : la visite de l'année ne demande que le temps de ses gens (remplace le douzième du prix proposé). S'il manque des gens, la maison attend un an avant de recommencer à vieillir.
+- Encore à revoir : Huit meubles neufs ; Les coffres qui se remplissent ; Cinq façons de poser l’or ; Cinq autres rangements ; La fiche d’une maison.
+
 ## Pas décidé
 
 Qui entretient, et avec quoi ; ce que changent les états ; comment il est prévenu ; ce qu'on fait d'une ruine ; le coût d'un étage ; combien d'étages au plus.

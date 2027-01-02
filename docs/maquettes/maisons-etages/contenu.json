@@ -1,6 +1,6 @@
 {
  "titre": "La mise à jour des maisons",
- "cle": "maquette-maisons-13",
+ "cle": "maquette-maisons-14",
  "recherche": "Maquette interactive d’un jeu de village médiéval vu de dessus : deux téléphones côte à côte, le jeu d’aujourd’hui et la proposition. On y essaie les étages, le grenier, le sous-sol et le balcon des maisons, puis on copie ses choix.",
  "chapitres": [
   {
@@ -159,9 +159,7 @@
     {
      "id": "tonneaux",
      "nom": "Trois tonneaux",
-     "dit": "Touche une version, choisis ce qu’il y a dedans, puis vide-le ou remplis-le.",
-     "avant": "« C’est la même chose ? »",
-     "fait": "Oui : le petit est le tonneau du jeu, à sa vraie taille, avec des pommes de la même grosseur. Le gros est un peu plus grand et garde 40 places. Le robinet est pour le vin et la bière."
+     "dit": "Touche une version, choisis ce qu’il y a dedans, puis vide-le ou remplis-le."
     },
     {
      "id": "places",
@@ -191,16 +189,12 @@
     {
      "id": "annees",
      "nom": "Les années passent",
-     "dit": "Essaie les trois entretiens : personne, tes gens, et sans matériaux. Puis fais passer les années.",
-     "avant": "« Me refaire la terre. » « Dans colombage aussi. » « Les végétaux plus entre les craques. »",
-     "fait": "La terre des murs s’éboule en coulées épaisses, avec des mottes et de la paille, pour le torchis et le colombage. La mousse et l’herbe sortent des joints et des fentes. Essaie aussi les trois entretiens."
+     "dit": "Essaie les trois entretiens : personne, tes gens, et gens occupés. Puis fais passer les années."
     },
     {
      "id": "usure",
      "nom": "Les meubles suivent la maison",
-     "dit": "Touche un état, puis un meuble pour le voir de près.",
-     "avant": "« L’état des meubles ne changera pas en patinée et usée, mais délabrée, alors il change d’état. »",
-     "fait": "Trois états. Intact jusqu’à « usée », abîmé quand la maison est délabrée, brisé en ruine. Chaque meuble s’abîme selon sa matière."
+     "dit": "Touche un état, puis un meuble pour le voir de près."
     }
    ]
   },
@@ -210,9 +204,7 @@
     {
      "id": "ruine",
      "nom": "Ce qu’on fait d’une ruine",
-     "dit": "Change la forme de la maison, puis ramasse, déblaie, ou laisse-la 2, 5 et 10 ans.",
-     "avant": "« Les ruines épousent quand même les formes du bâtiment. » « Enlever Rebâtir. » « Les végétaux plus réalistes. »",
-     "fait": "Carrée, en L ou en tour : la ruine garde le tracé de ses murs, même après dix ans. Les plantes sont celles du jeu. Pour rebâtir, on déblaie, puis on passe par Construire."
+     "dit": "Change la forme de la maison, puis ramasse, déblaie, ou laisse-la 2, 5 et 10 ans."
     }
    ]
   },
@@ -751,7 +743,8 @@
     "Les trois : ouvert, à robinet, et petit",
     "Seulement l’ouvert et le robinet",
     "Seulement le petit et le robinet"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 6,
@@ -885,7 +878,8 @@
     "Une petite visite par année, avec un peu de la matière des murs et du toit",
     "Une visite par saison, plus petite",
     "Seulement du temps, sans matériaux"
-   ]
+   ],
+   "choisie": 2
   },
   {
    "chapitre": 7,
@@ -894,7 +888,8 @@
    "reponses": [
     "La maison recommence à vieillir, et le jeu dit ce qui manque",
     "Elle attend un an avant de recommencer à vieillir"
-   ]
+   ],
+   "choisie": 1
   },
   {
    "chapitre": 7,
@@ -903,7 +898,8 @@
    "reponses": [
     "Patinée un quart, usée la moitié, délabrée le plein prix",
     "Le même prix à chaque état"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 7,
@@ -912,7 +908,8 @@
    "reponses": [
     "Je touche la maison, puis « Réparer » : mes gens y vont avec mes réserves, et je peux les aider",
     "Seulement moi, avec ce que je porte"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 7,
@@ -921,7 +918,8 @@
    "reponses": [
     "Oui, un peu moins ; brisé, il ne sert plus",
     "Non, c’est seulement pour l’œil"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 7,
@@ -930,7 +928,8 @@
    "reponses": [
     "Abîmé : un peu de sa matière suffit. Brisé : il faut le refaire",
     "Il faut toujours le refaire à neuf"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 8,
@@ -960,7 +959,8 @@
    "reponses": [
     "Il tient bon : on le retrouve en déblayant",
     "Il s’effondre aussi, il faut recreuser"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 8,
@@ -969,7 +969,8 @@
    "reponses": [
     "Un quart est perdu, comme pour le reste de la maison",
     "La moitié est perdue, parce qu’elles tombent de haut"
-   ]
+   ],
+   "choisie": 1
   },
   {
    "chapitre": 9,
@@ -1043,7 +1044,8 @@
     "3. En sacs",
     "4. En lingots",
     "5. Sur un tapis, avec les bijoux"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 10,

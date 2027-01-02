@@ -32,8 +32,6 @@ export const REPARER = [0, 0.25, 0.5, 1] as const;
 export const JOURS_REPARER = [0, 1, 2, 4] as const;
 const partDuSoin = (m: Matiere, part: number): string => VIES[m].soin.replace(/(\d+) (\S+)/g, (_, n: string, mot: string) => { const q = Math.ceil(Number(n) * part); return `${q} ${q < 2 ? mot.replace(/s$/, '') : mot}`; });
 export const soinDe = (m: Matiere, age: number): string => partDuSoin(m, REPARER[age] ?? 1);
-/** La visite de chaque année, qui empêche la maison de vieillir. */
-export const visiteDe = (m: Matiere): string => partDuSoin(m, 1 / 12);
 const suivre = (c: Ctx, z: readonly Vec[]): void => { c.beginPath(); z.forEach((q, i) => (i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y))); c.closePath(); };
 
 /** Un débris de la matière des murs. */
