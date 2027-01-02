@@ -9,7 +9,7 @@ import { biseau, ombreContact, ombreInterne } from './rendu/volume';
 /** MAQUETTE SEULEMENT. Échelles (niveaux 1 à 4) et escaliers (niveaux 3 à 9), vus de dessus, avec les pinceaux du jeu. */
 type Ctx = CanvasRenderingContext2D;
 export type Forme = 'droit' | 'tournant' | 'rond';
-export const NOMS_ECHELLES: Record<number, string> = { 1: 'Branches attachées', 2: 'Bois cloué', 3: 'Bois solide', 4: 'Bois foncé, chevilles d’or' };
+export const NOMS_ECHELLES: Record<number, string> = { 1: 'Branches attachées', 2: 'Planches clouées', 3: 'Bois solide', 4: 'Bois solide, avec une rampe' };
 export const NOMS_ESCALIERS: Record<number, string> = { 3: 'Bois simple', 4: 'Bois, avec une rampe', 5: 'Bois sculpté', 6: 'Pierre', 7: 'Pierre de taille', 8: 'Marbre', 9: 'Marbre et or, tapis rouge' };
 
 /** Une marche : son bord du dedans et son bord du dehors, chacun du bas vers le haut. */
@@ -107,8 +107,36 @@ function rampe(c: Ctx, r: readonly Vec[], N: number): void {
   }
 }
 
+/** L'échelle choisie par le créateur : deux montants et des barreaux. `ombree` : elle se dresse au-dessus du sol. */
+function echelleClassique(c: Ctx, niveau: number, ombree: boolean): void {
+  c.save(); c.scale(1.06, 1.06);
+  const [b, h, e0, e1] = [0.62, -0.72, 0.19, 0.27];
+  const g = [0, PALETTE.bois, PALETTE.boisClair, '#a06c40', '#8f5a33'][niveau] as string;
+  const montant = (s: number): Vec[] => (niveau === 1 ? [p(s * e0, b), p(s * 0.27, 0.2), p(s * 0.19, -0.25), p(s * e1, h)] : [p(s * e0, b), p(s * e1, h)]);
+  const ep = [0, 0.085, 0.09, 0.13, 0.13][niveau]!;
+  const tirer = (q: readonly Vec[], t: string, l: number): void => { c.strokeStyle = t; c.lineWidth = l; c.beginPath(); q.forEach((a, i) => (i ? c.lineTo(a.x, a.y) : c.moveTo(a.x, a.y))); c.stroke(); };
+  if (ombree) { c.save(); c.translate(0.16, 0.12); for (const s of [-1, 1]) tirer(montant(s), alpha(PALETTE.fondOmbre, 0.45), ep); c.restore(); }
+  for (let i = 0; i < 6; i++) {
+    const t = (i + 0.5) / 6; const y0 = b + (h - b) * t; const w = e0 + (e1 - e0) * t + 0.04;
+    const biais = niveau === 1 ? Math.sin(i * 2.4) * 0.05 : 0;
+    const q = [p(-w, y0 + biais), p(w, y0 - biais)];
+    tirer(q, PALETTE.encre, ep * 0.85 + 0.035); tirer(q, eclaircir(g, 0.05 + 0.2 * t), ep * 0.85);
+    tirer(q.map((a) => p(a.x, a.y - 0.015)), alpha(PALETTE.jour, 0.35), 0.016);
+  }
+  for (const s of [-1, 1]) {
+    tirer(montant(s), PALETTE.encre, ep + 0.04); tirer(montant(s), g, ep); tirer(montant(s).map((a) => p(a.x - 0.015, a.y)), alpha(PALETTE.jour, 0.4), 0.02);
+    for (let i = 0; i < 6; i++) {
+      const t = (i + 0.5) / 6; const q = p(s * (e0 + (e1 - e0) * t), b + (h - b) * t);
+      if (niveau === 1) { tirer([p(q.x - 0.06, q.y - 0.05), p(q.x + 0.06, q.y + 0.05)], PALETTE.encre, 0.055); tirer([p(q.x - 0.06, q.y - 0.05), p(q.x + 0.06, q.y + 0.05)], '#d9bd84', 0.03); tirer([p(q.x + 0.06, q.y - 0.05), p(q.x - 0.06, q.y + 0.05)], '#d9bd84', 0.03); }
+      else { c.fillStyle = PALETTE.fer; c.beginPath(); c.arc(q.x, q.y, niveau === 2 ? 0.02 : 0.028, 0, 7); c.fill(); }
+    }
+  }
+  if (niveau === 4) for (const s of [-1, 1]) { const q = [p(s * 0.4, 0.5), p(s * 0.47, -0.75)]; tirer(q, PALETTE.encre, 0.12); tirer(q, PALETTE.boisClair, 0.08); tirer(q.map((a) => p(a.x - 0.012, a.y)), alpha(PALETTE.jour, 0.5), 0.02); for (const a of q) dessinerPoteau(c, a, 0, 0.16, PALETTE.bois, 5); }
+  c.restore();
+}
+
 /**
- * L'échelle de la maison, à un seul montant, toujours au même endroit d'un étage à l'autre.
+ * L'échelle de la maison, toujours au même endroit d'un étage à l'autre.
  * `dessous` : un trou dans le plancher, d'où elle sort ; `dessus` : elle continue vers le haut ; `fermee` : la trappe est rabattue sur le trou.
  */
 export function dessinerEchelle(c: Ctx, x: number, y: number, o: { niveau: number; dessous: boolean; dessus: boolean; fermee: boolean }): void {
@@ -118,7 +146,7 @@ export function dessinerEchelle(c: Ctx, x: number, y: number, o: { niveau: numbe
     ombreContact(c, rectangle(0, 0, 1.16, 1.68), 0.12, 0.5);
     c.fillStyle = '#120b0a'; tracer(c, trou); c.fill();
   }
-  const plein = (): void => dessinerModeleEchelle(c, 0, 0, 1, o.niveau, 0.78);
+  const plein = (): void => echelleClassique(c, o.niveau, !o.dessous);
   if (!o.dessous) plein();
   else if (!o.dessus) {
     // Elle s'arrête ici : on ne voit que sa tête, et le reste se perd dans le noir.

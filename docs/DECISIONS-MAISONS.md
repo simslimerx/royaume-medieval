@@ -90,6 +90,10 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 
 - « Pourquoi une tuile balustrade dans construire et non sol que nous pouvons utiliser ? » : pas de tuile Balustrade. Le balcon se fait avec les tuiles d'aujourd'hui : Mur, Poteaux, puis Sol par-dessus. La barrière autour du balcon : « Le jeu, tout seul », sur les bords ouverts, dès que le sol est posé.
 
+- « je vais prendre l'ancienne version des echelles finalement » : remplace « Le 2, un seul montant ». L'échelle à deux montants du tour 2, en quatre richesses (branches, planches, bois solide, avec une rampe) ; le trou et la trappe restent.
+
+- « enleve la section echelle et son trou, plus besoin » : l'écran et sa question sur la trappe sont ôtés de la maquette. L'échelle à deux montants reste ; la trappe n'est pas décidée, donc pas prévue.
+
 Proposé, à trancher dans la maquette : murs et planchers à +25 % au premier étage et au grenier, +50 % au deuxième étage ; au sous-sol, le prix du bas plus un quart de journée par mètre carré à creuser.
 
 ## Pas décidé

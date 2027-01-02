@@ -36,13 +36,6 @@
    "nom": "Échelles et escaliers",
    "ecrans": [
     {
-     "id": "echelles",
-     "nom": "L’échelle et son trou",
-     "dit": "Ton modèle 2, dans la maison. Touche G, 1, 0 et −1 : au grenier on ne voit que sa tête, au sous-sol que son pied. Essaie aussi la trappe.",
-     "avant": "Le modèle 2. Est-ce qu’il contient aussi le trou dans le plancher ?",
-     "fait": "Oui. Le plancher est ouvert à chaque étage, bordé de bois, et l’échelle passe au travers. Une trappe peut fermer le trou."
-    },
-    {
      "id": "escaliers",
      "nom": "Les escaliers",
      "dit": "Essaie les trois formes, simple ou double, et les sept niveaux de richesse."
@@ -226,15 +219,6 @@
     "Non, il faut le démolir et le refaire"
    ],
    "choisie": 0
-  },
-  {
-   "chapitre": 2,
-   "cle": "trappe2",
-   "texte": "La trappe sur le trou de l’échelle ?",
-   "reponses": [
-    "Oui : fermée, elle garde la chaleur en bas, et les gens l’ouvrent seuls",
-    "Non, le trou reste toujours ouvert"
-   ]
   },
   {
    "chapitre": 2,
