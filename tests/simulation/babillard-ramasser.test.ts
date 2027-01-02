@@ -141,7 +141,7 @@ describe('« Ramasser » au babillard', () => {
     for (let i = 0; i < 24 * 8 && !notees(c); i++) c = S.avancer(c, 1 / 4);
     const q = c.simulation!.personnes.find((x) => x.id === c.simulation!.avis![0]!.pris[0])!;
     const pres = avecSim(c, { personnes: c.simulation!.personnes.map((x) => (x.id === S.ID_JOUEUR ? { ...x, x: q.x, y: q.y } : x)) });
-    const d = ok(S.ordonner(pres, q.id, { genre: 'aller', point: { x: q.x + 3, y: q.y } })).etat;
+    const d = ok(S.ordonner(pres, q.id, { genre: 'aller', vers: { x: q.x + 3, y: q.y } })).etat;
     expect(d.simulation!.taches.filter((t) => t.genre === 'glaner' && t.pour === undefined)).toEqual([]);
   });
   it('la feuille retirée, ou l’employé parti en plein travail : rien ne reste noté, et la sauvegarde se relit', () => {
