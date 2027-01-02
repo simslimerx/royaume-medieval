@@ -1,5 +1,5 @@
-import { type IdPorte, type LumiereVue, PORTABLES, type Place, type VueLumiere, type VuePlace, type VuePlaces, enlever, equiperLumiere, mettreSurLui, oterLumiere, prendrePosee, reglerLumiere } from '../lectures';
-import { bouton, h, presser } from '../dom';
+import { type IdPorte, type LumiereVue, PORTABLES, type Place, type VueLumiere, type VuePlace, type VuePlaces, enlever, equiperLumiere, mettreSurLui, oterLumiere, prendrePosee } from '../lectures';
+import { h } from '../dom';
 import { icone } from '../icones';
 import { insecables } from '../mode';
 import { dansLOrdre, nomCourt } from './donnees-habits';
@@ -57,17 +57,6 @@ export function creerHabiller(o: Outils): (v: VuePlaces, q: QuiHabiller) => HTML
     return h('div', '', h('p', '', insecables(dit)), cases, gages.length ? std.ligne({ dessin: icone('barrer'), titre: 'En gage chez le prêteur', sous: 'Rembourse pour le porter', boutons: [std.bouton({ texte: 'Voir', cle: `gage/${v.id}/voir`, dit: `Voir le prêt, dans ${nomDePage('Prêts')}`, clair: true, faire: () => o.aller('Prêts') })] }) : null);
   }
   const dessinLumiere = (ou: string, x: LumiereVue): Element => o.dessinMeuble(ou, x) ?? iconeRoyaume('place_lumiere');
-  /** Dehors la nuit aussi, ou en bas seulement : un réglage par personne. */
-  const quand = (l: VueLumiere): HTMLElement => {
-    const s = h('div', 'segments choix-r', ...([[false, 'La nuit et au sous\u2011sol'], [true, 'Au sous\u2011sol seulement']] as const).map(([enBas, texte]) => {
-      const b = bouton('', () => void o.agirSurPlace((e) => reglerLumiere(e, l.id, enBas)), texte);
-      b.dataset['cle'] = `quand/${l.id}/${enBas ? 'bas' : 'nuit'}`;
-      presser(b, l.enBas === enBas);
-      return b;
-    }));
-    s.setAttribute('role', 'group'); s.setAttribute('aria-label', 'Quand l’allumer');
-    return s;
-  };
   /** Une lanterne ou une torche, mise ou en réserve. */
   const caseLumiere = (l: VueLumiere, q: QuiHabiller, x: LumiereVue, rangees: number): CaseStandard => {
     const la = !rangees;
@@ -84,10 +73,9 @@ export function creerHabiller(o: Outils): (v: VuePlaces, q: QuiHabiller) => HTML
     const sur = `Sur ${q.toi ? 'toi' : l.elle ? 'elle' : 'lui'}`;
     const mise = l.porte ? [
       std.cases(`${q.groupe}/mise`, [caseLumiere(l, q, l.porte, 0), ...(surLui ? [{
-        cle: `sur/${l.id}`, gros: `${surLui.n} sur ${surLui.plein}`, petit: sur, dessin: o.dessinRes(`sur/${l.id}`, 'bougies'), mal: !surLui.n && !n,
-        dit: `${sur} : ${surLui.n} bougies sur ${surLui.plein}. ${q.toi ? 'Tu retournes' : l.elle ? 'Elle retourne' : 'Il retourne'} en chercher quand il n’en reste qu’une`,
+        cle: `sur/${l.id}`, gros: nombre(surLui.n), petit: sur, classe: 'compte-porte', dessin: o.dessinRes(`sur/${l.id}`, 'bougies'), mal: !surLui.n && !n,
+        dit: `${sur} : ${surLui.n} bougie${surLui.n > 1 ? 's' : ''}. ${q.toi ? 'Tu retournes' : l.elle ? 'Elle retourne' : 'Il retourne'} en chercher quand il n’en reste qu’une`,
       }] : [])], 'choix-porte'),
-      ...(o.peutAgir ? [h('p', '', insecables('Quand l’allumer ?')), quand(l)] : []),
     ] : [h('p', '', insecables('Touche pour mettre : elle s’allume toute seule, dehors la nuit et au sous-sol.'))];
     const reserve = std.cases(`${q.groupe}/choix`, [...l.offres.map((x) => caseLumiere(l, q, x, x.la)), {
       cle: `bougies/${l.id}`, gros: nombre(n), petit: 'Bougies', classe: 'compte-porte', dessin: o.dessinRes(`bougies/${l.id}`, 'bougies'), mal: !n, dit: `Bougies en réserve : ${n}. Voir où`,

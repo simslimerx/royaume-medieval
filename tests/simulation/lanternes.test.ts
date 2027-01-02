@@ -6,7 +6,7 @@ import { batiTout } from '../../src/jeu/banc/ferme';
 import { peupler } from '../../src/jeu/interface/morceaux';
 import { brancherCarte, deserialiser, serialiser, versMonde } from '../../src/modele';
 import type { EtageMaison, PlanMurs } from '../../src/modele/plan';
-import { ID_JOUEUR, LANTERNES, TORCHE, aPlacer, equiperLumiere, oterLumiere, placeLumiere, prendrePosee, reglerLumiere, ressortirMeuble, activerDemeures, avancer, dureeDe, lanternesEteintes, lumierePortee, porteeDeLumiere, resteDeLanterne } from '../../src/simulation';
+import { ID_JOUEUR, LANTERNES, TORCHE, aPlacer, equiperLumiere, oterLumiere, placeLumiere, prendrePosee, reglerLanterne, lireLanterne, ressortirMeuble, activerDemeures, avancer, dureeDe, lanternesEteintes, lumierePortee, porteeDeLumiere, resteDeLanterne } from '../../src/simulation';
 import type { Simulation } from '../../src/simulation/contrat';
 import { relireLanternes } from '../../src/simulation/lanternes-etat';
 import { alertesLumiere, pleinAFaire, ouvrageDansLeNoir, pasDansLeNoir, tenirLumieres } from '../../src/simulation/lanternes';
@@ -55,17 +55,58 @@ function passer(e: EtatJeu, n: number, depart = 12): EtatJeu {
 }
 const descendre = (p: Pays, combien = 1): EtatJeu => ({ ...p.e, simulation: { ...p.e.simulation!, personnes: Array.from({ length: Math.max(combien, p.e.simulation!.personnes.length) }, (_, i) => p.e.simulation!.personnes[i] ?? { ...p.e.simulation!.personnes[0]!, id: `personne-${800 + i}` }).map((q, i) => (i < combien ? { ...q, ...p.centre, auNiveau: -1, chemin: [] } : q)) } });
 const moi = (e: EtatJeu, i = 0) => e.simulation!.personnes[i]!;
+/** Comme le joueur peut le choisir : allumée toute la nuit, que quelqu'un veille ou non. */
+const touteLaNuit = (e: EtatJeu): EtatJeu => { const x = reglerLanterne(e, ID(0), 'nuit'); if (!x.ok) throw new Error(x.raison); return x.etat; };
 const meuble = (e: EtatJeu, i = 0): MeublePose => e.meubles.find((m) => m.id === ID(i))!;
 
 describe('une lanterne posée', () => {
+  /** Une seule personne, là où l'on veut ; les lanternes posées au milieu de la première pièce. */
+  const seul = (p: Pays, ou: { x: number; y: number }, plus: object = {}): EtatJeu => ({ ...p.e, simulation: { ...p.e.simulation!, personnes: [{ ...moi(p.e), ...ou, chemin: [], activite: { genre: 'oisif', etape: 'faire' }, ...plus } as never] } });
+  const brulees = (e: EtatJeu, h: number, depart: number): number => 10 - resteDeLanterne(passer(e, h, depart), { id: ID(0), type: 'lanterne' });
+  const DORT = { activite: { genre: 'dormir', etape: 'faire' } };
+  it('dans une maison, toute seule : seulement quand quelqu’un est éveillé dans la pièce et qu’il y fait noir', () => {
+    const p = pays([{}]);
+    const loin = { x: p.maison.x + 200, y: p.maison.y + 200 };
+    expect([brulees(seul(p, p.centre), 3, 21), brulees(seul(p, p.centre, DORT), 3, 21), brulees(seul(p, loin), 3, 21), brulees(seul(p, p.centre), 3, 12)].map(Math.round)).toEqual([3, 0, 0, 0]);
+    // Ce que l'on voit suit ce qui brûle.
+    const eteinte = (e: EtatJeu, h: number): boolean => lanternesEteintes(passer(e, 1 / 60, h)).has(ID(0));
+    expect([eteinte(seul(p, p.centre), 22), eteinte(seul(p, p.centre, DORT), 22), eteinte(seul(p, loin), 22), eteinte(seul(p, loin), 12)]).toEqual([false, true, true, false]);
+    // Un autre étage n'est pas la même pièce ; au sous-sol, il fait noir à midi aussi.
+    expect(Math.round(brulees(seul(p, p.centre, { auNiveau: -1 }), 3, 21))).toBe(0);
+    const cave = pays([{ auNiveau: -1 }]);
+    expect([brulees(seul(cave, cave.centre, { auNiveau: -1 }), 3, 11), brulees(seul(cave, cave.centre), 3, 11)].map(Math.round)).toEqual([3, 0]);
+  });
+  it('« Toute la nuit », « Éteinte », puis de nouveau « Automatique » : elle garde ce qui lui reste, et le choix s’enregistre', () => {
+    const p = pays([{}]);
+    const regle = (e: EtatJeu, quand: 'auto' | 'nuit' | 'eteinte'): EtatJeu => { const r = reglerLanterne(e, ID(0), quand); if (!r.ok) throw new Error(r.raison); return r.etat; };
+    const dort = seul(p, p.centre, DORT);
+    expect(lireLanterne(dort, ID(0))).toEqual({ quand: 'auto', reste: 10, duree: 10 });
+    expect([brulees(regle(dort, 'nuit'), 3, 21), brulees(regle(dort, 'nuit'), 3, 12), brulees(regle(seul(p, p.centre), 'eteinte'), 3, 21)].map(Math.round)).toEqual([3, 0, 0]);
+    const entamee = regle(passer(seul(p, p.centre), 4, 20), 'eteinte');
+    expect(lanternesEteintes(entamee).has(ID(0))).toBe(true);
+    const lu = lire(serialiser(entamee));
+    expect([lireLanterne(lu, ID(0))!.quand, Math.round(lireLanterne(lu, ID(0))!.reste)]).toEqual(['eteinte', 6]);
+    const auto = regle(lu, 'auto');
+    expect([lireLanterne(auto, ID(0))!.quand, Math.round(lireLanterne(auto, ID(0))!.reste)]).toEqual(['auto', 6]);
+    // Neuve et automatique : rien à écrire.
+    expect(regle(regle(dort, 'nuit'), 'auto').simulation!.demeures).not.toHaveProperty('lanternes');
+    // Éteinte par choix, et vide : ce n'est pas une alerte.
+    expect(alertesLumiere(ouvrir(regle(passer(regle(dort, 'nuit'), 24), 'eteinte')))).toEqual([]);
+  });
+  it('dehors, elle brûle toute la nuit sans personne, et ne se règle pas', () => {
+    const p = pays([{}]);
+    const rue: EtatJeu = { ...seul(p, { x: 5, y: 5 }, DORT), meubles: p.e.meubles.map((m) => (m.id === ID(0) ? { ...m, maisonId: null, x: p.maison.x - 6, y: p.maison.y - 6 } : m)) };
+    expect(Math.round(brulees(rue, 3, 21))).toBe(3);
+    expect([lireLanterne(rue, ID(0)), reglerLanterne(rue, ID(0), 'eteinte').ok]).toEqual([null, false]);
+  });
   it.each([[undefined, 1], [1, 2], [2, 4], [3, 7]] as const)('richesse %s : elle brûle %i nuit(s), puis s’éteint', (richesse, nuits) => {
-    const { e } = pays([{ ...(richesse && { richesse }) }]);
+    const e = touteLaNuit(pays([{ ...(richesse && { richesse }) }]).e);
     const avant = passer(e, nuits * 24 - 24 + 15);
     expect(lanternesEteintes(avant).has(ID(0))).toBe(false);
     expect(lanternesEteintes(passer(e, nuits * 24)).has(ID(0))).toBe(true);
   });
   it('vide, on y remet une bougie dès le soir, et elle repart ; une seule par nuit', () => {
-    const { e } = pays([{}], 3);
+    const e = touteLaNuit(pays([{}], 3).e);
     const un = passer(e, 24);
     expect([bougies(un), lanternesEteintes(un).has(ID(0))]).toEqual([3, true]);
     const deux = passer(un, 10);
@@ -73,7 +114,7 @@ describe('une lanterne posée', () => {
     expect(bougies(passer(e, 24 * 6))).toBe(0);
   });
   it('une bougie mise de côté pour un atelier ne se prend pas', () => {
-    const { e } = pays([{}], 1);
+    const e = touteLaNuit(pays([{}], 1).e);
     const vide = passer({ ...e, simulation: { ...e.simulation!, fours: { fournees: [], file: [{ id: 'o', acquis: { bougies: 1 } }] } as never } }, 34);
     expect([bougies(vide), lanternesEteintes(vide).has(ID(0))]).toEqual([1, true]);
   });
@@ -142,13 +183,12 @@ describe('la place « Lumière », et le sous-sol', () => {
     const chantier = { ...d.e, simulation: { ...d.e.simulation!, faits: d.e.simulation!.faits!.filter((f) => f.id !== ID(0)) } };
     for (const e of [famille, chantier]) { expect(placeLumiere(e, ID_JOUEUR)!.posees).toEqual([]); expect(prendrePosee(e, ID_JOUEUR, ID(0)).ok).toBe(false); }
   });
-  it('dehors, la nuit, celle que le joueur a mise s’allume ; ni le jour, ni sous un toit, ni couché, ni « Au sous-sol seulement »', () => {
+  it('dehors, la nuit, celle que le joueur a mise s’allume ; ni le jour, ni sous un toit, ni couché', () => {
     const d = enReserve(pays([{}]));
     const loin = { x: d.maison.x + 200, y: d.maison.y + 200 };
     const dehors = (plus: object = {}): EtatJeu => ({ ...d.e, simulation: { ...d.e.simulation!, personnes: [{ ...moi(d.e), ...loin, chemin: [], activite: { genre: 'rien', etape: 'faire' }, lumiere: ID(0), ...plus } as never] } });
     const a = (e: EtatJeu, h: number): boolean => !!lumierePortee(passer(e, 1 / 60, h), moi(passer(e, 1 / 60, h)));
     expect([a(dehors(), 22), a(dehors(), 3), a(dehors(), 12)]).toEqual([true, true, false]);
-    expect(a(dehors({ lumiereEnBas: true }), 22)).toBe(false);
     expect(a(dehors({ activite: { genre: 'dormir', etape: 'faire' } }), 22)).toBe(false);
     const couvert = { ...d.e, ...batiTout(dehors({ ...d.centre })) };
     expect(a(couvert, 22)).toBe(false);
@@ -158,15 +198,6 @@ describe('la place « Lumière », et le sous-sol', () => {
     const suivante = passer(matin, 1, 22);
     expect([lumierePortee(suivante, moi(suivante)), pasDansLeNoir(moi(suivante))]).toEqual([null, 1]);
     expect(alertesLumiere(ouvrir(suivante)).map((x) => x.id)).toEqual(['lanterne_vide']);
-  });
-  it('prise tout seul pour descendre, elle ne brûle pas dehors ; le joueur peut en décider autrement, et cela se garde', () => {
-    const e = passer(bas(enReserve(pays([{}])), 1, false), 1 / 60);
-    expect([moi(e).lumiereEnBas, placeLumiere(e, moi(e).id)!.enBas]).toEqual([true, true]);
-    const regle = oui(reglerLumiere(e, moi(e).id, false));
-    expect(placeLumiere(regle, moi(e).id)!.enBas).toBe(false);
-    const seulement = oui(reglerLumiere(regle, moi(e).id, true));
-    const lu = lire(serialiser(seulement));
-    expect([moi(lu).lumiereEnBas, moi(lu).lumiere]).toEqual([true, ID(0)]);
   });
   it('sans lumière : lentement, mais jamais arrêté ; et le jeu dit quoi faire', () => {
     const e = passer(bas(pays([])), 1);
@@ -207,7 +238,7 @@ describe('la place « Lumière », et le sous-sol', () => {
     expect(moi(passer({ ...e, simulation: { ...e.simulation!, ranges: [] } }, 1 / 60)).lumiere).toBeUndefined();
   });
   it('une lanterne posée s’éteint faute de bougies : une alerte, et elle se tait dès qu’il y en a', () => {
-    const e = passer(pays([{}]).e, 24);
+    const e = passer(touteLaNuit(pays([{}]).e), 24);
     expect(alertesLumiere(ouvrir(e)).map((a) => a.id)).toEqual(['lanterne_vide']);
     const plein = { ...e, simulation: { ...e.simulation!, stocks: [...e.simulation!.stocks, { id: 'stock-999998', genre: 'sol' as const, x: 0, y: 0, contenu: { bougies: 2 } }] } };
     expect(alertesLumiere(ouvrir(plein))).toEqual([]);
@@ -217,8 +248,8 @@ describe('la place « Lumière », et le sous-sol', () => {
 describe('ce que le vérificateur a trouvé', () => {
   const sansFait = (e: EtatJeu): EtatJeu => ({ ...e, simulation: { ...e.simulation!, faits: e.simulation!.faits!.filter((f) => f.id !== ID(0)) } });
   it('en chantier, elle ne brûle aucune bougie et n’éclaire pas', () => {
-    const e = passer(sansFait(pays([{}], 5).e), 96);
-    expect([bougies(e), e.simulation!.demeures!.lanternes]).toEqual([5, undefined]);
+    const e = passer(sansFait(touteLaNuit(pays([{}], 5).e)), 96);
+    expect([bougies(e), e.simulation!.demeures!.lanternes!.map((l) => l.reste)]).toEqual([5, [10]]);
     expect(moi(passer(descendre({ ...pays([{}]), e: sansFait(pays([{ auNiveau: -1 }]).e) }), 1)).noir).toBe(true);
   });
   it.each(['joueur', 'solde'] as const)('une bougie dans la zone personnelle du joueur : il va la prendre, lui seul (%s)', (statut) => {
@@ -232,11 +263,10 @@ describe('ce que le vérificateur a trouvé', () => {
     expect(placeLumiere(la, moi(la).id)!.bougies.n).toBe(statut === 'joueur' ? 3 : 0);
   });
   it('rangée en réserve, une lanterne vide reste vide', () => {
-    const { e } = pays([{}]);
-    const vide = passer(e, 24);
+    const vide = passer(touteLaNuit(pays([{}]).e), 24);
     const rangee = { id: ID(0), type: 'lanterne', modele: 0, graine: 1, finition: 'brut', qualite: 0.5, maisonId: 'x', depuis: 0 } as never;
     const range = passer({ ...vide, meubles: vide.meubles.filter((m) => m.id !== ID(0)), simulation: { ...vide.simulation!, ranges: [rangee] } }, 24);
-    expect(range.simulation!.demeures!.lanternes).toEqual([{ id: ID(0), reste: 0 }]);
+    expect(range.simulation!.demeures!.lanternes).toEqual([{ id: ID(0), reste: 0, quand: 'nuit' }]);
     const partie = passer({ ...range, simulation: { ...range.simulation!, ranges: [], faits: [] } }, 2);
     expect(partie.simulation!.demeures!.lanternes).toBeUndefined();
   });

@@ -43,6 +43,7 @@ import { ficheGibier, lignesChien } from './chasse';
 import { closAupres, ficheBasseCour, ficheEnclos, ficheGarder, fichePre, ficheRatelier, ficheRuche, infosEtable, lignePre, lignesClos, lignesFumier } from './elevage';
 import { direCout, fautDemander } from './demander';
 import { type Materiau, abregerPhrase, direAttente, infosMateriaux, materiauxDe } from './materiaux';
+import { ficheLanterne } from './lanterne-fiche';
 import { lignesReparation, lignesToit } from './entretien';
 import { ficheConfier, lignesConfier } from './confier';
 import { ficheAQui, ligneAQui, ligneSonLit } from './lits';
@@ -687,6 +688,8 @@ function composer(etat: EtatJeu, cible: CibleAgir, touche: Touche): Fiche | null
     if (c && !enAmelioration(etat, x.id)) { const f = ficheChantier(etat, c, nomMeuble(etat, x.id), touche); return { ...f, lignes: [...ligneAQui(etat, x.id), ...f.lignes] }; }
     const ratelier = ficheRatelier(etat, x, touche);
     if (ratelier) return ratelier;
+    const lanterne = ficheLanterne(etat, x.id, nomMeuble(etat, x.id));
+    if (lanterne) return lanterne;
     const f = ficheCruche(etat, x.id, nomMeuble(etat, x.id)) ?? ficheUsage(etat, x.id, nomMeuble(etat, x.id), besoinsActifs(etat) && MEUBLES[x.type]?.categorie === 'lit');
     const chien = lignesChien(etat, x);
     if (chien.length) return { titre: nomMeuble(etat, x.id), ...f, lignes: [...chien, ...(f?.lignes ?? [])], infos: [...(f?.infos ?? []), { texte: utiliteDe(x.type) }] };

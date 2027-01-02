@@ -11517,7 +11517,7 @@ async function preparerNoir() {
   const { e, ...d } = s;
   const nuit = N.aLHeure(e, 23);
   const caves = { rien: N.enBas(s, -1), torche: N.enBas(s, -1, { porte: 'torche' }), simple: N.enBas(s, -1, { porte: 'lanterne' }), superbe: N.enBas(s, -1, { porte: 'lanterne', richesse: 3 }), posees: N.enBas(s, -1, { posees: true }), ouverte: N.enBas(s, -1, { porte: 'lanterne', richesse: 3, ouverte: true }), fond: N.enBas(s, -2, { porte: 'torche' }) };
-  const lampes = { avec: N.dehorsLaNuit(s, true), sans: N.dehorsLaNuit(s, false), pleines: N.bougiesEnReserve(s, 3, 12), vides: N.bougiesEnReserve(s, 0, 0), aubin: N.AUBIN };
+  const lampes = { avec: N.dehorsLaNuit(s, true), sans: N.dehorsLaNuit(s, false), pleines: N.bougiesEnReserve(s, 3, 12), vides: N.bougiesEnReserve(s, 0, 0), choix: N.lanterneALaMain(s), aubin: N.AUBIN };
   sceneNoire = { d, lampes, texte: JSON.stringify({ nom: 'Clairval', partie: M.serialiser(nuit) }), nuit, portes: N.aLHeure(e, 23, [d.dedans, d.dehors]), jour: N.aLHeure(e, 12), caves };
   await v.close();
   return sceneNoire;
@@ -11578,6 +11578,22 @@ async function noir(vue) {
     await photo('14-nuit-lampes');
     verifier(avecLampe[0] > sansLampe[0] + 12 && Math.abs(avecLampe[1] - sansLampe[1]) < 8, `dehors la nuit, sa lampe éclaire l’herbe et s’arrête au mur (${sansLampe} puis ${avecLampe})`);
     await o.autour(ici(0, 0.6), h < l ? 4.2 : 7.2);
+    // Une lanterne posée chez soi : la toucher donne les trois choix ; éteinte, sa pièce est noire.
+    await mettre(lampes.choix, 0, undefined, [d.maison]); await poser();
+    const pied = [ici(-1, 0.6)];
+    const allumee = await clartes(pied);
+    await lire((id) => { const { session: s } = window.jeu; s.changerOutil('agir'); if (!s.toits.has(id)) s.basculerToitDe(id); const m = s.partie.etat.meubles.find((x) => x.type === 'lanterne'); const h = s.partie.etat.maisons.find((x) => x.id === id); s.derouler(s.camera.versEcran({ x: h.x + m.x, y: h.y + m.y })); }, d.maison);
+    await o.t.ouvert(); await attendre(400);
+    await photo('19-lanterne-choix');
+    verifier(await lire(() => /Toute la nuit/.test(document.querySelector('.roulette').innerText)), 'les trois choix se lisent en entier');
+    const choix = await o.t.crans();
+    verifier(/^Lanterne.*Automatique.*Toute la nuit.*Éteinte/.test(choix), `la lanterne posée a ses trois choix (${choix})`);
+    await o.t.cran('Éteinte');
+    await attendre(300); await poser();
+    const noire = await clartes(pied);
+    await photo('20-lanterne-eteinte');
+    verifier(await lire(() => window.jeu.session.partie.etat.simulation.demeures.lanternes.some((x) => x.quand === 'eteinte')) && noire[0] < allumee[0] - 12, `éteinte, elle n’éclaire plus sa pièce (${allumee} puis ${noire})`);
+    await lire(() => { const { session: s } = window.jeu; s.toits.clear(); s.changerOutil('regarder'); });
 
     // Sa place « Lumière » : vide, puis la lanterne posée dans la maison, prise d'un toucher.
     await mettre(jour); await poser();
@@ -11595,7 +11611,7 @@ async function noir(vue) {
       await lire(() => document.querySelector('.royaume .detail-porte').scrollIntoView({ block: 'center' })); await attendre(250); await photo(nom);
       return lire(() => [...document.querySelectorAll('.royaume .detail-porte .case-std')].map((b) => ({ dit: b.innerText.replace(/\s+/g, ' ').trim(), mal: b.classList.contains('mal-r'), coupe: b.getBoundingClientRect().right > innerWidth + 0.5 || [...b.querySelectorAll('b, em')].some((x) => x.scrollWidth > x.clientWidth + 1) })));
     };
-    const voitLesBougies = (x, sur, ou) => verifier(!x.some((b) => b.coupe) && x.some((b) => b.dit === `${sur[0]} sur 5 ${ou}`) && x.some((b) => b.dit === `${sur[1]} Bougies` && b.mal === !sur[1]), `ses bougies se lisent (${JSON.stringify(x)})`);
+    const voitLesBougies = (x, sur, ou) => verifier(!x.some((b) => b.coupe) && x.some((b) => b.dit === `${sur[0]} ${ou}`) && x.some((b) => b.dit === `${sur[1]} Bougies` && b.mal === !sur[1]), `ses bougies se lisent (${JSON.stringify(x)})`);
     await mettre(lampes.pleines); await attendre(400);
     voitLesBougies(await tuiles('15-bougies'), [3, 12], 'Sur toi');
     await toucherCle(o, 'bougies/joueur');
