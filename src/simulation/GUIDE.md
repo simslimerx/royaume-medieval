@@ -1300,6 +1300,19 @@ Seulement ceux que le joueur met en terre : `Fait.plante` retient l'instant (min
 
 Réglage `simulation.demeures`, posé par `activerDemeures` ; ÉTEINT (`MAISONS_BRANCHEES`) tant que ses lots ne sont pas réunis, `#allume=maisons` pour l'essayer. Absent, la partie est la même qu'avant, au bit près. Une maison sans entrée dans `soins` est NEUVE : une ancienne partie ne trouve donc aucune maison abîmée. Fichiers : `demeures-etat.ts` (types, relecture), `demeures.ts` (l'interrupteur, les lectures), `facades/demeures.ts` ; nombres dans `donnees/demeures.ts`. `auNiveau`, sur les gens, les tas et les meubles, est le niveau d'une maison ; `etage` reste celui de la mine. Une place par lot dans `EtatDemeures`, relue dans son propre fichier (`creusements-etat.ts`, `lanternes-etat.ts`, `incidents-etat.ts`). Une maison qui change de numéro garde son âge (`suivreSoin`, `accorderSoins`). `VERSION_DEMEURES` (`src/jeu/contrat.ts`) : à 7, une page restée sur l'ancienne version refuse ces parties au lieu d'en effacer les étages. Consignes des lots : `docs/lots-maisons/`.
 
+### Les sept meubles neufs, les présentoirs, et « Ranger »
+
+`src/donnees/richesses-meubles.ts` (fiches, recettes, niveaux, nombres) et `meubles-riches.ts` (ce qu'ils font). Cachés tant que `simulation.demeures` est absent (`MEUBLES_MAISONS`, `estOffert`).
+
+- CHAQUE RICHESSE EST UNE FICHE : `poele`, `poele_bon`, `poele_beau`, `poele_superbe`. Prix, place, repos, vente, réserve et saisie se lisent partout d'après `type` : aucune richesse ne se perd. `richesseDuMeuble(m)` dit laquelle, 0 à 3 ; pour une vieille lanterne, `MeublePose.richesse`. `sorteRiche(type)` : le meuble et sa richesse ; `familleDe(type)` : les quatre comptent pour une seule sorte (beauté, prestige). Aucune ne s'améliore sur place.
+- Prix et temps 1, 2, 4, 8 fois le simple (`FOIS`) ; repos, place ou chaleur + 5, 10, 15 % (`MIEUX`).
+- Lits superposés : `placesDuLit(type)` vaut 2. Tout ce qui compte des lits compte des places (`parPlace`) ; `litsPleins` dit ceux où il n'y a plus personne à mettre ; `quiDortLa(etat, id)` rend les deux.
+- Poêle : un feu (`categorie: 'cuisson'`), où l'on ne cuit rien (absent de `FEUX`), qui brûle la moitié du bois (`partDuBois`). Bâti sur place, il ne se range ni ne se vend.
+- `gardeParLeChat(etat, ici, maisonId)` : pour les souris du lot 5. `monteeDeCharge(etat, maisonId)` : combien de fois plus vite une charge monte au grenier, pour le lot 1. ÉCRITES ET ESSAYÉES, PAS ENCORE APPELÉES : ni souris ni grenier ici.
+- La poulie s'accroche dehors seulement (`src/modele/poulies.ts`). Le paravent arrête la lumière (`src/jeu/moteur/ecrans.ts`).
+- Présentoirs : dans `SE_VOIENT`, à l'unité près. Le comptoir et le râtelier double montrent aussi, comme le râtelier à outils, les outils que personne ne tient.
+- `lireRanger(etat, id)` : le bouton « Ranger » du petit menu ; null, pas de bouton.
+
 ### Lanternes, et le noir des sous-sols
 
 `lanternes.ts`, nombres dans `donnees/lanternes.ts`. Rien sans `simulation.demeures`.

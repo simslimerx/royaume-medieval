@@ -1,5 +1,5 @@
 import { ficheExterieur } from '../../donnees/exterieur';
-import { MEUBLES } from '../../donnees/meubles';
+import { MEUBLES, MEUBLES_MAISONS } from '../../donnees/meubles';
 import { MURS, SOLS, TOITS } from '../../donnees/materiaux';
 import { OUVERTURES } from '../../donnees/ouvertures';
 import {
@@ -205,7 +205,7 @@ function composer(s: Session): PetitMenu | null {
       const rangement = !v ? [] : [a('ranger', 'Ranger', 'reserve', v.plein && v.possible
         ? () => k.demander({ titre: 'Le ranger plein ?', texte: 'Ce qu’il contient sera posé à terre, ici même. Rien n’est perdu.', faire: mettreEnReserve }) : mettreEnReserve, v.possible ? {} : { raison: v.raison ?? 'Il ne se range pas.' })];
       return {
-        titre: coffre?.abri ? f.nom : nomComplet(f.nom, f.modeles[m.modele]), details,
+        titre: coffre?.abri || (MEUBLES_MAISONS.has(m.type) && f.modeles.length < 2) ? f.nom : nomComplet(f.nom, f.modeles[m.modele]), details,
         actions: [
           ...ouvrir, deplacer, ...(autres(sorteDuMeuble(m.type), f.modeles.length) ? [changer('modele', 'Modèle', 'modele')] : []),
           ...(mieux && typeof mieux !== 'string' ? [changer('ameliorer', 'Améliorer', 'monter')] : []),

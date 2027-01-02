@@ -139,7 +139,7 @@ export const PRESENTOIRS = {
 } as const satisfies Readonly<Record<string, Fiche>>;
 export type IdPresentoir = keyof typeof PRESENTOIRS;
 /** PROPOSÉ : le créateur n'a pas dit de niveau pour les présentoirs. */
-const NIVEAUX_PRESENTOIRS: Readonly<Record<IdPresentoir, number>> = { presentoir_outils: 8, presentoir_table: 9, presentoir_ratelier: 12, presentoir_armurier: 13 };
+const NIVEAUX_PRESENTOIRS: Readonly<Record<IdPresentoir, number>> = { presentoir_table: 8, presentoir_outils: 9, presentoir_ratelier: 12, presentoir_armurier: 13 };
 
 export const RECETTES_RICHES: Readonly<Record<string, RecetteMeuble>> = {
   ...toutes(recetteRiche), ...lanternes((r) => multiplier(LANTERNE_SIMPLE, r)),

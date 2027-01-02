@@ -5,6 +5,7 @@ import { FINITIONS, type IdFinition } from '../donnees/finitions';
 import { MURS, SOLS, TOITS } from '../donnees/materiaux';
 import { METIERS, type IdMetier } from '../donnees/metiers';
 import { MEUBLES, MEUBLES_MAISONS } from '../donnees/meubles';
+import { PRESENTOIRS } from '../donnees/richesses-meubles';
 import { OUVERTURES } from '../donnees/ouvertures';
 import { TAUX_DEMOLITION } from '../donnees/recettes';
 import type { IdRessource } from '../donnees/ressources';
@@ -1075,7 +1076,7 @@ function simple(etat: EtatJeu, o: Ouvrage | OuvrageAuMetre): NonNullable<Faisabl
   const va = (type: string): boolean => type !== o.type && !obstacleDe(etat, besoinOuvrage(etat, { genre: o.genre, type })!);
   if (o.genre !== 'meuble') return va(MODELES_SIMPLES[o.genre]) ? { genre: o.genre, type: MODELES_SIMPLES[o.genre], nom: NOMS_SIMPLES[o.genre] } : null;
   const { categorie } = MEUBLES[o.type] ?? {};
-  if (!categorie || SANS_EQUIVALENT.has(categorie)) return null;
+  if (!categorie || SANS_EQUIVALENT.has(categorie) || Object.hasOwn(PRESENTOIRS, o.type)) return null;
   const l = Object.values(MEUBLES).filter((x) => x.categorie === categorie && besoinObjet('meuble', x.id, 1) && (!MEUBLES_MAISONS.has(x.id) || !!etat.simulation?.demeures) && va(x.id)).sort((a, b) => a.niveau - b.niveau);
   return l[0] ? { genre: 'meuble', type: l[0].id, nom: `« ${l[0].nom} »` } : null;
 }
