@@ -47,6 +47,19 @@ describe('ce qu’une lumière voit', () => {
       for (const q of [...DROITE, { x: 5.5, y: 8 }, { x: 8, y: 5.4 }, { x: 8, y: 11.6 }, { x: 5.5, y: 5.5 }]) expect(recue(r, q.x, q.y)).toBe(0);
     }
   });
+  it.each([30, 45, 70, 90, 120, 150])('un coin de %i° ne laisse rien fuir, du dedans ni du dehors', (degres) => {
+    const a = (degres * Math.PI) / 180;
+    const T = bati('t', 0, 0, [[0, 0], [7, 0], [7 * Math.cos(a), 7 * Math.sin(a)]], [[0, 1], [1, 2], [2, 0]]);
+    const g = { x: (7 + 7 * Math.cos(a)) / 3, y: (7 * Math.sin(a)) / 3 };
+    const c = T.coins;
+    const ecart = (p: Vec): number => Math.min(...c.map((q, i) => { const r = c[(i + 1) % 3]!; const [vx, vy] = [r.x - q.x, r.y - q.y]; const t = Math.max(0, Math.min(1, ((p.x - q.x) * vx + (p.y - q.y) * vy) / (vx * vx + vy * vy))); return Math.hypot(q.x + vx * t - p.x, q.y + vy * t - p.y); }));
+    const grille = Array.from({ length: 3600 }, (_, k) => ({ x: -9 + (k % 60) * 0.35 + 0.013, y: -5 + Math.floor(k / 60) * 0.3 + 0.017 }));
+    const dedans = couper(flamme(g.x, g.y, 14), murs([T]));
+    // La pointe du mur lui-même est éclairée : on regarde au-delà.
+    const bout = 0.4 / Math.sin(Math.min(a, (Math.PI - a) / 2) / 2);
+    for (const p of grille) if (!contient(c, p) && ecart(p) > 0.3 && !c.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < bout)) expect(recue(dedans, p.x, p.y)).toBe(0);
+    for (let k = 0; k < 16; k++) { const d = couper(flamme(g.x + 9 * Math.cos(k * 0.393), g.y + 9 * Math.sin(k * 0.393), 20), murs([T])); for (const p of grille) if (contient(c, p) && ecart(p) > 0.3) expect(recue(d, p.x, p.y)).toBe(0); }
+  });
   it('porte ouverte : un faisceau passe, et lui seul ; entrouverte, un filet plus étroit', () => {
     const source = flamme(8, 8.5);
     const r = couper(source, murs([M], ['maison-1-dedans']));

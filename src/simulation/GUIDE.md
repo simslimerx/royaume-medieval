@@ -1305,6 +1305,7 @@ Réglage `simulation.demeures`, posé par `activerDemeures` ; ÉTEINT (`MAISONS_
 `lanternes.ts`, nombres dans `donnees/lanternes.ts`. Rien sans `simulation.demeures`.
 
 - Le meuble `lanterne` du joueur s'épuise : 1, 2, 4 ou 7 nuits selon `MeublePose.richesse`. Il brûle la nuit ; au sous-sol, tant que quelqu'un y est ; porté, tant qu'on le tient. `demeures.lanternes` garde les heures qui restent (absente : pleine ; relues par `lanternes-etat.ts`). Vide, il prend une bougie en réserve dès qu'il doit servir ; sans bougie, il reste éteint. Ni les lanternes des familles, ni celles du jardin, ni les lampadaires ne s'épuisent.
+- Une lanterne encore en chantier (`estFait`) ne brûle, ne se prend ni n'éclaire. Rangée, elle garde ce qui lui reste. Qui la porte ne prend la bougie que là où il a le droit (`peutSeServir`) ; posée, elle se regarnit dans toutes les réserves du joueur, jamais chez une famille.
 - `tenirLumieres` (chaque minute) : qui descend (`auNiveau` < 0) prend la meilleure lanterne libre de la maison, sinon une torche (`Personne.lumiere` : l'identifiant du meuble), et la rend en remontant. Une torche portée dure une demi-nuit, puis repart avec une paille.
 - `Personne.noir` : sous terre, ni lumière en main, ni lumière posée dans la pièce. On marche et on travaille deux fois moins vite, jamais moins.
 - À lire : `lumierePortee`, `lanternesEteintes` (vides ou portées), `resteDeLanterne`, `dureeDe`, `porteeDeLumiere`, `qualiteLanterne`.

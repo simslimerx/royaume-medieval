@@ -17,6 +17,8 @@ export interface Obstacle {
   b: Vec;
   /** Demi-épaisseur (m) : la lumière entre dans le mur jusqu'à sa face cachée. */
   e: number;
+  /** De combien chaque face dépasse le bout `a`, puis le bout `b` (m) : [du côté de la normale, de l'autre]. À un coin aigu, les faces de dehors se rejoignent plus loin. */
+  plus?: readonly [a: readonly [number, number], b: readonly [number, number]];
   /** Porte, et sa maison : ne compte que si elle est fermée, ou pour dire ce qui passe par elle. */
   porte?: { id: string; maison: string; /** Passage sans battant. */ libre?: true };
 }
@@ -39,22 +41,41 @@ export function obstaclesDe(plan: PlanMaison): readonly Obstacle[] {
   if (r) return r;
   const segments = segmentsMur(plan);
   const portes = placerOuvertures(plan, segments).filter((o) => o.ouverture.type === 'porte');
-  r = segments.filter(arrete).flatMap((s): Obstacle[] => {
+  const pleins = segments.filter(arrete);
+  /** Au bout `c` du mur `s`, qui part de là vers `u` : de combien prolonger sa face du côté (ux, uy) tourné d'un quart, puis l'autre. */
+  const prolonger = (s: SegmentMur, c: Vec, u: Vec): [number, number] => {
+    const e = demiEpaisseur(s);
+    const res: [number, number] = [e, e];
+    for (const q of pleins) for (const [p, loin] of [[q.a, q.b], [q.b, q.a]] as const) {
+      if (q === s || Math.hypot(p.x - c.x, p.y - c.y) > 1e-3) continue;
+      const l = Math.hypot(loin.x - p.x, loin.y - p.y) || 1;
+      const [cos, sin] = [(u.x * (loin.x - p.x) + u.y * (loin.y - p.y)) / l, (u.x * (loin.y - p.y) - u.y * (loin.x - p.x)) / l];
+      if (Math.abs(sin) < 0.02) continue;
+      // Là où sa face de dehors croise celle de l'autre mur.
+      const cote = sin > 0 ? 1 : 0;
+      res[cote] = Math.max(res[cote], Math.min(20 * e, (demiEpaisseur(q) + e * cos) / Math.abs(sin)));
+    }
+    return res;
+  };
+  r = pleins.flatMap((s): Obstacle[] => {
     const l = Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y);
     if (l < 1e-6) return [];
     const e = demiEpaisseur(s);
     const [ux, uy] = [(s.b.x - s.a.x) / l, (s.b.y - s.a.y) / l];
     const de = (t: number): Vec => versMonde(plan, { x: s.a.x + ux * t, y: s.a.y + uy * t });
     const res: Obstacle[] = [];
-    // Un mur dépasse son dernier coin d'une demi-épaisseur : deux murs qui se rejoignent ne laissent aucun jour.
-    let t = -e;
+    // Un mur dépasse son dernier coin : deux murs qui se rejoignent ne laissent aucun jour.
+    const debut = prolonger(s, s.a, { x: ux, y: uy });
+    const [f1, f0] = prolonger(s, s.b, { x: -ux, y: -uy });
+    const RAS = [0, 0] as const;
+    let t = 0;
     for (const o of portes.filter((p) => p.segment === s).sort((p, q) => p.s - q.s)) {
       const [d, f] = [o.s - o.largeur / 2, o.s + o.largeur / 2];
-      if (d - t > 1e-3) res.push({ a: de(t), b: de(d), e });
+      if (d - t > 1e-3) res.push({ a: de(t), b: de(d), e, ...(t === 0 && { plus: [debut, RAS] as const }) });
       res.push({ a: de(d), b: de(f), e, porte: { id: o.ouverture.id, maison: plan.id, ...(o.ouverture.libre && { libre: true as const }) } });
       t = f;
     }
-    res.push({ a: de(t), b: de(l + e), e });
+    res.push({ a: de(t), b: de(l), e, plus: [t === 0 ? debut : RAS, [f0, f1]] });
     return res;
   });
   connus.set(plan, r);
@@ -66,7 +87,7 @@ const boiteLoin = (m: PlanMaison, p: Vec, portee: number): boolean => { const b 
 export function obstaclesPres(plans: readonly PlanMaison[], p: Vec, portee: number): Obstacle[] {
   const touche = (x0: number, y0: number, x1: number, y1: number): boolean => x0 <= p.x + portee && x1 >= p.x - portee && y0 <= p.y + portee && y1 >= p.y - portee;
   return plans.flatMap((m) => {
-    return boiteLoin(m, p, portee + 0.5) ? [] : obstaclesDe(m).filter((o) => touche(Math.min(o.a.x, o.b.x) - o.e, Math.min(o.a.y, o.b.y) - o.e, Math.max(o.a.x, o.b.x) + o.e, Math.max(o.a.y, o.b.y) + o.e));
+    return boiteLoin(m, p, portee + 0.5) ? [] : obstaclesDe(m).filter((o) => { const k = Math.max(o.e, ...(o.plus?.flat() ?? [])); return touche(Math.min(o.a.x, o.b.x) - k, Math.min(o.a.y, o.b.y) - k, Math.max(o.a.x, o.b.x) + k, Math.max(o.a.y, o.b.y) + k); });
   });
 }
 
@@ -81,11 +102,13 @@ export interface Regard {
 
 type Trait = readonly [ax: number, ay: number, bx: number, by: number, porte: string | null];
 /** Le mur vu d'ici : sa face cachée. C'est elle qui arrête. */
-const faceCachee = ({ a, b, e }: Obstacle, p: Vec): [Vec, Vec] => {
+const faceCachee = ({ a, b, e, plus }: Obstacle, p: Vec): [Vec, Vec] => {
   const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
   const [nx, ny] = [-(b.y - a.y) / l, (b.x - a.x) / l];
   const cote = (p.x - a.x) * nx + (p.y - a.y) * ny > 0 ? -e : e;
-  return [{ x: a.x + nx * cote, y: a.y + ny * cote }, { x: b.x + nx * cote, y: b.y + ny * cote }];
+  const k = cote > 0 ? 0 : 1;
+  const [pa, pb] = [(plus?.[0][k] ?? 0) / l, (plus?.[1][k] ?? 0) / l];
+  return [{ x: a.x + nx * cote - (b.x - a.x) * pa, y: a.y + ny * cote - (b.y - a.y) * pa }, { x: b.x + nx * cote + (b.x - a.x) * pb, y: b.y + ny * cote + (b.y - a.y) * pb }];
 };
 
 /**
