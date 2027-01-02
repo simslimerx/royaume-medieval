@@ -119,6 +119,11 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - Avec son entrée à part, peut-on louer l’étage à une famille ? Oui : elle habite en haut, et toi en bas.
 - Les réponses collées en même temps sur le grenier (4) et le sous-sol (5) ne sont pas prises.
 
+## Le grenier et le sous-sol, dit dans la conversation
+
+- « Quel serait la specifite du grenier et du soussol ? » : proposé, le grenier est l'endroit sec (grain, farine, herbes, foin), le sous-sol l'endroit frais (vin, légumes, fruits, viande, fromage). Une denrée mal rangée se garde seulement moins longtemps. Pas encore accepté.
+- « oui on dors au sous sol ». Proposé avec : un peu moins de confort, faute de fenêtre.
+
 ## Pas décidé
 
 Qui entretient, et avec quoi ; ce que changent les états ; comment il est prévenu ; ce qu'on fait d'une ruine ; le coût d'un étage ; combien d'étages au plus.

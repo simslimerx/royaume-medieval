@@ -460,6 +460,17 @@
     "Un seul",
     "Deux"
    ]
+  },
+  {
+   "chapitre": 5,
+   "cle": "dormir",
+   "texte": "Dormir au sous-sol ?",
+   "reponses": [
+    "Oui, avec un peu moins de confort, parce qu’il n’y a pas de fenêtre",
+    "Oui, aussi bien qu’en haut",
+    "Non"
+   ],
+   "choisie": 0
   }
  ]
 }
