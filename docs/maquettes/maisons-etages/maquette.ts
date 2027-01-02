@@ -52,7 +52,7 @@ habit.textContent = `.annonces,.fluidite,.invite,.rangee-vie>:not(:first-child),
 .gout{position:absolute;left:0;right:0;bottom:var(--bas,68px);background:var(--verre);border-top:1px solid var(--trait);padding:8px 10px;display:grid;gap:6px;z-index:3;color:var(--encre)}
 #jeu .etages.maison{opacity:0;transform:translateX(18px) scale(.94);transform-origin:right center;transition:opacity .35s ease,transform .35s cubic-bezier(.2,.9,.3,1.15),visibility 0s .35s;visibility:hidden}#jeu .etages.maison.la{opacity:1;transform:none;visibility:visible;transition-delay:0s}
 .etages.maison .niveau{transition:background .2s,color .2s}@media (prefers-reduced-motion:reduce){#jeu .etages.maison{transition:none}}
-.gout .avance{display:block;position:static;box-sizing:border-box;width:100%;max-width:none;min-width:100%;height:8px;border-radius:5px;background:var(--trait);overflow:hidden}.gout .avance u{display:block;height:100%;width:0;background:#6d9a3c}.gout table{border-collapse:collapse;width:100%;font:500 15px/1.2 system-ui,sans-serif}.gout td{padding:6px 2px;border-top:1px solid var(--trait)}.gout td:first-child{font-weight:650}.gout td:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.gout p{margin:0;font:600 16px/1.2 system-ui,sans-serif}.gout div{display:flex;gap:5px;align-items:center}.gout span{flex:0 0 66px;font:600 14px/1.1 system-ui,sans-serif}
+.gout .avance{display:block;position:static;box-sizing:border-box;width:100%;max-width:none;min-width:100%;height:8px;border-radius:5px;background:var(--trait);overflow:hidden}.gout .avance u{display:block;height:100%;width:0;background:#6d9a3c}.gout table{border-collapse:collapse;width:100%;font:500 15px/1.2 system-ui,sans-serif}.gout td{padding:6px 2px;border-top:1px solid var(--trait)}.gout td:first-child{font-weight:650}.gout td:not(:first-child){text-align:right}.gout .couts tr:first-child td{border:0;font-size:13px;font-weight:600}.gout td:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.gout p{margin:0;font:600 16px/1.2 system-ui,sans-serif}.gout div{display:flex;gap:5px;align-items:center}.gout span{flex:0 0 66px;font:600 14px/1.1 system-ui,sans-serif}
 .gout button{flex:1 1 auto;min-width:0;min-height:44px;padding:2px;border:1px solid var(--trait);border-radius:10px;font:600 13px/1.1 system-ui,sans-serif;color:var(--encre)}.gout button[aria-pressed=true]{background:var(--actif);color:var(--actif-texte)}
 #jeu.regle .petite-carte,#jeu.regle .moi{display:none!important}#jeu.regle .etages{bottom:300px}#jeu.regle.echelles .etages{bottom:180px}#jeu.regle.dehors .etages{bottom:236px}#jeu.regle.dehors .gout button{min-height:44px}#jeu.regle.sans-etages .etages{display:none!important}`;
 document.head.append(habit);
@@ -127,13 +127,16 @@ function habiller(): void {
     dehors: () => [dit(`Niveau ${gout.niveau} : ${NOMS_ESCALIERS[gout.niveau]}`), rang('Forme', 'dehors', [['droit', 'Droit'], ['tournant', 'En coin']]), rang('Richesse', 'niveau', [3, 4, 5, 6, 7, 8, 9].map((x): [number, string] => [x, String(x)]))],
     chantier: () => { const d = document.createElement('div'); d.append(bouton(parti === null ? 'Lancer le chantier' : 'Recommencer', 'Lancer le chantier', parti !== null, () => { parti = performance.now(); habiller(); }, '')); const p = dit(etapeDe(depuis()).mot); p.className = 'etape'; const b = document.createElement('i'); b.className = 'avance'; b.append(document.createElement('u')); return [p, b, d]; },
     cout: () => {
-      // Une pièce de 5 m sur 4 : 18 m de murs de bois (310 pièces) et 20 m² de plancher de bois (277), les prix d'aujourd'hui.
-      const [murs, sol, h] = [310, 277, gout.hausse / 100];
+      // Une pièce de 5 m sur 4, tout en bois, aux recettes d'aujourd'hui : 18 m de murs (72 bûches, 7,2 jours, 310 pièces) et 20 m² de plancher (80 planches, 4 jours, 277 pièces).
       const table = document.createElement('table');
-      for (const [nom, prix, quoi] of [['Grenier', sol * (1 + h), 'plancher'], ['Deuxième étage', (murs + sol) * (1 + 2 * h), 'murs et plancher'], ['Premier étage', (murs + sol) * (1 + h), 'murs et plancher'], ['Le bas', murs + sol, 'comme aujourd’hui'], ['Sous-sol', murs + sol + 50, 'et 5 jours à creuser']] as const) {
-        const l = table.insertRow(); for (const mot of [nom, quoi, `${Math.round(prix)}`]) l.insertCell().textContent = mot;
+      const ligne = (...mots: string[]): void => { const l = table.insertRow(); for (const mot of mots) l.insertCell().textContent = mot; };
+      ligne('', 'Bûches', 'Planches', 'Jours', 'Pièces');
+      for (const [nom, murs, k, creuser] of [['Grenier', 0, 1.1, 0], ['Deuxième étage', 1, 1.2, 0], ['Premier étage', 1, 1.1, 0], ['Le bas', 1, 1, 0], ['Sous-sol', 1, 1, 5]] as const) {
+        const plus = (x: number): string => String(Math.ceil(x * k - 1e-9));
+        ligne(nom, murs ? plus(72) : '–', plus(80), ((7.2 * murs + 4) * k + creuser).toFixed(1).replace('.', ','), String(Math.round((310 * murs + 277) * k + creuser * 10)));
       }
-      return [dit('Une pièce de 5 m sur 4, tout en bois, en pièces'), table, rang('La hausse', 'hausse', [[10, '10 %'], [25, '25 %'], [50, '50 %']])];
+      table.className = 'couts';
+      return [dit('Une pièce de 5 m sur 4, tout en bois'), table];
     },
     modeles: () => [dit(gout.modele < 0 ? 'De gauche à droite : 1, 2, 3, 4, 5' : `Modèle ${gout.modele + 1} : ${MODELES_ECHELLES[gout.modele]}`), rang('Modèle', 'modele', [[-1, 'Tous'], [0, '1'], [1, '2'], [2, '3'], [3, '4'], [4, '5']]), rang('Richesse', 'echelle', [[1, '1'], [2, '2'], [3, '3'], [4, '4']])],
     lucarnes: () => [dit(refus || (gout.lucarnes.length ? (gout.lucarnes.length === 1 ? 'Une lucarne posée par toi. Touche-la pour l’ôter.' : `${gout.lucarnes.length} lucarnes posées par toi. Touches-en une pour l’ôter.`) : 'Aucune posée par toi : le jeu met les siennes. Touche le toit pour poser la tienne.')), (() => { const d = document.createElement('div'); const b = bouton('Tout ôter', 'Ôter mes lucarnes', false, () => { refus = ''; gout = { ...gout, lucarnes: [] }; rebatir(); habiller(); }, ''); b.disabled = !gout.lucarnes.length; d.append(b); return d; })()],

@@ -108,6 +108,7 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - Deux personnes sur une échelle ou un escalier simple, qui passe ? Celle qui est déjà dessus finit. Si elles arrivent ensemble, celle qui porte une charge passe d’abord.
 - De combien montent les prix en haut ? 10 % à l’étage et au grenier, 20 % au deuxième étage.
 - Le bas ne change pas ; au sous-sol, le prix du bas plus le temps de creuser (proposé : un quart de journée par mètre carré, à trancher au chapitre 5).
+- « au niveau des ressources, les meme quantité ? », puis « 10 % materiaux et temps » : la hausse porte sur les matériaux ET le temps de travail, 10 % à l'étage et au grenier, 20 % au deuxième étage.
 - Les réponses collées en même temps sur le grenier (4) et le sous-sol (5) ne sont pas prises.
 
 ## Pas décidé

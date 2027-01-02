@@ -83,7 +83,9 @@
     {
      "id": "cout",
      "nom": "Combien ça coûte",
-     "dit": "La même pièce, à chaque étage, avec la hausse que tu as choisie : 10 %."
+     "dit": "La même pièce, à chaque étage. Le sous-sol compte cinq jours pour creuser.",
+     "avant": "10 %, matériaux et temps.",
+     "fait": "La hausse compte maintenant pour les deux : 10 % de bois et de jours de plus à l’étage et au grenier, 20 % au deuxième étage. Au grenier, pas de murs à payer."
     }
    ]
   },
