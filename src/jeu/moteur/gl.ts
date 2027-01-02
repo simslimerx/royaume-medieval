@@ -233,27 +233,30 @@ export type Passe = keyof typeof PASSES;
 
 /**
  * Ce que les flammes qui dansent (`noir.ts`) ajoutent aux deux programmes des lumières. Ils n'existent qu'avec la mise à jour des maisons :
- * sans elle, les programmes sont ceux d'avant, mot pour mot. `vDanse` : de combien elle danse, sa graine, et 1 si elle est franche.
+ * sans elle, les programmes sont ceux d'avant, mot pour mot. `vDanse` : de combien elle danse, et 1 si elle est franche ;
+ * `vOndes`, `vOnde` : où en est chacune de ses trois ondes, calculé par sommet. Le bord n'ondule que dans la carte de lumière : ailleurs, cela ne se verrait pas.
  */
 const DANSE = {
-  sortie: ' flat out vec3 vDanse;',
-  entree: ' flat in vec3 vDanse; uniform float uTemps;',
-  rien: ' vDanse = vec3(0.);',
+  sortie: ' flat out vec2 vDanse; flat out vec4 vOndes; flat out vec2 vOnde; uniform float uTemps;',
+  entree: ' flat in vec2 vDanse; flat in vec4 vOndes; flat in vec2 vOnde;',
+  rien: ' vDanse = vec2(0.); vOndes = vec4(0.); vOnde = vec2(0.);',
   sommet: `float vive = (aNature.y - (dedans ? 1. : 0.)) / ${PART_VIVE.toFixed(2)};
-  vDanse = vec3(vive > 1.01 ? vive - 1. : vive, aLampe.x * 3.7 + aLampe.y * 5.3, vive > 1.01 ? 1. : 0.);`,
+  vDanse = vec2(vive > 1.01 ? vive - 1. : vive, vive > 1.01 ? 1. : 0.);`,
+  ondes: `if (vDanse.x > .01) { float g = aLampe.x * 3.7 + aLampe.y * 5.3; vec3 o = vec3(uTemps * 2.3 + g, -uTemps * 3.7 + g * 2.3, uTemps * 6.1 + g * 4.1);
+  vOndes = vec4(sin(o.x), cos(o.x), .8 * sin(o.y), .8 * cos(o.y)); vOnde = .6 * vec2(sin(o.z), cos(o.z)); }`,
   /** Franche, elle n'éblouit pas celui qui la porte. */
   coeur: `if (aNature.y - (dedans ? 1. : 0.) > ${(PART_VIVE * 1.01).toFixed(3)}) a.y *= .3;`,
   /** Des langues qui vont et viennent, chacune à son rythme : jamais plus loin que sa portée. */
   bord: `
-float danse() {
-  float a = atan(vCentre.y, vCentre.x); float g = vDanse.y;
-  float w = sin(a * 3. + uTemps * 2.3 + g) + .8 * sin(a * 5. - uTemps * 3.7 + g * 2.3) + .6 * sin(a * 8. + uTemps * 6.1 + g * 4.1);
-  return 1. - vDanse.x * .13 * (1. - w / 2.4);
+vec2 par(vec2 a, vec2 b) { return vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
+float danse(float d2) {
+  vec2 z = vCentre * inversesqrt(max(d2, 1e-6)); vec2 z2 = par(z, z); vec2 z3 = par(z2, z); vec2 z5 = par(z3, z2);
+  return 1. - vDanse.x * .13 * (1. - (dot(z3, vOndes.xy) + dot(z5, vOndes.zw) + dot(par(z5, z3), vOnde)) / 2.4);
 }`,
-  reste: 'if (vDanse.x > .01) { float d = danse(); t /= d * d; }',
-  franche: 'if (vDanse.z > .5 && t < 1.) { float u = sqrt(t); p = u < .55 ? 1. - .36 * u : .8 * (1. - u) / .45; }',
+  reste: 'if (vDanse.x > .01) { float d = danse(dot(vCentre, vCentre)); t /= d * d; }',
+  franche: 'if (vDanse.y > .5 && t < 1.) { float u = sqrt(t); p = u < .55 ? 1. - .36 * u : .8 * (1. - u) / .45; }',
   /** Jaune au cœur, orange au bord. */
-  teinte: 'vec3 c = vCouleur; if (vDanse.x > .01) c = mix(c, vec3(1., .44, .13), smoothstep(.05, .85, length(vCentre) / max(vForces.x, .01)) * (.45 + .3 * vDanse.x + .1 * vDanse.z));',
+  teinte: 'vec3 c = vCouleur; if (vDanse.x > .01) c = mix(c, vec3(1., .44, .13), clamp(dot(vCentre, vCentre) / max(vForces.x * vForces.x, 1e-4) * 1.5, 0., 1.) * (.45 + .3 * vDanse.x + .1 * vDanse.y));',
 } as const;
 const VS_LUMIERE = (passe: Passe, d: typeof DANSE | null): string => `${ENTETE}
 layout(location=0) in vec2 aPos;    // sommet (m), ou coin du carré (-1..1)
@@ -282,7 +285,7 @@ void main() {
   if (max(max(a.y, b.y), plein.x) <= .004) return;
   vec2 p = decoupe ? aPos + aSens * (.5 / uPx) : aLampe.xy + aPos * portee;
   vBord = decoupe ? (aBord.x > 0. ? aBord.x * uPx : aBord.x < 0. ? .5 : -.5) : 99.;
-  ${d?.sommet ?? ''}
+  ${d ? d.sommet + (passe === 'lumiere' ? d.ondes : '') : ''}
   vCentre = p - aLampe.xy; vForces = vec4(a, b); vPlein = plein;
   gl_Position = vec4(p * uCamera.xy + uCamera.zw, 0., 1.);
 }`;
@@ -290,9 +293,9 @@ void main() {
 /** Même décroissance que la « lampe » du pipeline ; une force au-dessus de 1 la pose deux fois. */
 const FS_LUMIERE = (passe: Passe, d: typeof DANSE | null): string => `${ENTETE}
 in float vBord; in vec2 vCentre; flat in vec4 vForces; flat in vec2 vPlein; flat in vec3 vCouleur;${d?.entree ?? ''}
-out vec4 sortie;${d?.bord ?? ''}
+out vec4 sortie;${d && passe === 'lumiere' ? d.bord : ''}
 float reste(vec2 lampe, float plein) {
-  float t = lampe.x > 0. ? dot(vCentre, vCentre) / (lampe.x * lampe.x) : 1.; ${d?.reste ?? ''}
+  float t = lampe.x > 0. ? dot(vCentre, vCentre) / (lampe.x * lampe.x) : 1.; ${d && passe === 'lumiere' ? d.reste : ''}
   float p = t < 1. ? (1. - t) * (1. - t) / (1. + 5. * t) : 0.; ${d?.franche ?? ''}
   return (1. - p * min(1., lampe.y)) * (1. - p * clamp(lampe.y - 1., 0., 1.)) * (1. - plein);
 }
