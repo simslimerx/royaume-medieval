@@ -212,6 +212,14 @@ describe('ce qui n’allait pas', () => {
     for (const q of r.la) expect(S.dansLaZone(z, q)).toBe(true);
     verifierComptes(r.e);
   });
+  it('un tas qu’on ne peut pas rejoindre ne compte pas ; celui qu’on peut ranger, si, et la liste le dit', () => {
+    const e = confier(garder(epandre(depart(), 'bois', 24, p(16, 14), 24), 'bois', 12), zone(loinDeChezSoi(depart()), 11));
+    expect(pastille(e)).toEqual({ couleur: 'gris', phrase: 'Il y en a déjà par terre, à ranger' });
+    const tas = e.simulation!.stocks.filter((s) => s.genre === 'sol' && s.contenu.bois);
+    const ferme = avecSim(e, { inaccessibles: Object.fromEntries(tas.map((s) => [`g:${s.id}`, e.simulation!.pas + 1e6])) });
+    expect(pastille(ferme).couleur).toBe('bleu');
+    expect(suivre(ferme, 24).la.length).toBeGreaterThan(0);
+  });
   it('deux bouts peints loin l’un de l’autre : chercher ne coûte rien', () => {
     const e = depart();
     const c = M.carteDe(e)!.cote;

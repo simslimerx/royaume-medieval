@@ -89,6 +89,7 @@ function faitDe(m: Monde, p: Personne, c: Consigne, tous: readonly Travail[]): F
     switch (r.etat) {
       case 'va': return possible();
       case 'assez': return repos('Il y en a assez');
+      case 'par_terre': return repos('Il y en a déjà par terre, à ranger');
       case 'petit': return repos('Encore trop jeune pour y aller tout seul');
       case 'autre': return repos('On en rapporte déjà assez');
       case 'arrete': return repos(r.phrase);

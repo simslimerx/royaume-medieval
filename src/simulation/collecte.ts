@@ -47,9 +47,9 @@ const PAR_VOYAGE: Readonly<Record<'bois' | 'pierre' | 'paille', number>> = { ...
 /** Combien il en manque encore, une fois rapporté ce que d'autres sont partis chercher. */
 const partis = (m: Monde, r: IdGlanage): number => m.sim.taches.reduce((s, t) => s + (t.genre === 'glaner' && !estInaccessible(m, `t:${t.id}`) ? quantite(t.produit, r) : 0), 0);
 const resteAChercher = (m: Monde, r: IdGlanage): number => manque(m, r) - partis(m, r);
-/** Ce qui est déjà par terre, ou dans les bras de qui le rentre, et que rien d'autre n'attend : il n'y a plus qu'à le ranger. */
+/** Ce qui est déjà par terre, ou dans les bras de qui le rentre, et que rien d'autre n'attend : il n'y a plus qu'à le ranger. Un tas que l'on n'a pas pu rejoindre ne compte pas. */
 const dejaLa = (m: Monde, r: IdGlanage): number =>
-  m.sim.stocks.reduce((n, s) => n + (s.genre === 'sol' && !s.baluchon && !s.charrette && quantite(s.contenu, r) > 0 ? Math.max(0, quantite(s.contenu, r) - (promesses(m).get(s.id)?.parts.get(r) ?? 0)) : 0), 0)
+  m.sim.stocks.reduce((n, s) => n + (s.genre === 'sol' && !s.baluchon && !s.charrette && quantite(s.contenu, r) > 0 && !estInaccessible(m, s.id) && !estInaccessible(m, `g:${s.id}`) ? Math.max(0, quantite(s.contenu, r) - (promesses(m).get(s.id)?.parts.get(r) ?? 0)) : 0), 0)
   + m.sim.personnes.reduce((n, q) => n + (q.statut !== 'libre' && q.activite.genre === 'porter' && (q.activite.cle === undefined || q.activite.cle[0] === 'g') ? quantite(q.porte, r) : 0), 0);
 /** Ce qui manque encore, une fois rentré tout cela. */
 const manqueEncore = (m: Monde, r: IdGlanage): number => { const n = manque(m, r); return n < 1 ? n : manque(m, r, dejaLa(m, r)); };
@@ -115,9 +115,9 @@ export function ramasserDansSaZone(m: Monde, p: Personne, c: Consigne): Travail 
 }
 /**
  * Où en est « Ramasser » dans cette zone, pour sa liste : `va`, il peut y aller ; `assez` ; `revient`, tout est pris pour quelques jours ; `ferme`, on ne peut
- * pas le rejoindre ; `autre`, quelqu'un en rapporte déjà assez ; `petit`, c'est un enfant ; `regler`, rien ne dit combien en garder ; `rien`, cette zone ne donne rien ; `saison` ; `arrete`.
+ * pas le rejoindre ; `autre`, quelqu'un en rapporte déjà assez ; `petit`, c'est un enfant ; `par_terre`, le compte y est mais pas encore rangé ; `regler`, rien ne dit combien en garder ; `rien`, cette zone ne donne rien ; `saison` ; `arrete`.
  */
-export type Ramassage = { etat: 'va' | 'assez' | 'revient' | 'rien' | 'saison' | 'autre' | 'petit' } | { etat: 'ferme' | 'arrete'; phrase: string } | { etat: 'regler'; r: IdGlanage };
+export type Ramassage = { etat: 'va' | 'assez' | 'revient' | 'rien' | 'saison' | 'autre' | 'petit' | 'par_terre' } | { etat: 'ferme' | 'arrete'; phrase: string } | { etat: 'regler'; r: IdGlanage };
 export function etatDuRamassage(m: Monde, p: Personne, zone: ZoneDeTravail): Ramassage {
   if (m.sim.importances.glaner === 0) return { etat: 'arrete', phrase: '« Ramasser » est arrêté : remonte son importance' };
   if (petitAide(m, p)) return { etat: 'petit' };
@@ -132,6 +132,7 @@ export function etatDuRamassage(m: Monde, p: Personne, zone: ZoneDeTravail): Ram
   if (!la.length) return { etat: fermes.length ? 'assez' : m.climat.saison === 'hiver' ? 'saison' : 'rien' };
   // Le bois a toujours ses dix bûches ; la pierre et la paille, seulement ce qu'un dépôt demande.
   const regle = (r: IdGlanage): boolean => r === 'bois' || !!m.sim.entrepots?.some((e) => e.regles[r]?.garder) || (r === 'paille' && !!m.sim.attelage?.betes.length);
+  if (la.some((x) => manque(m, x.r) >= 1)) return { etat: 'par_terre' };
   return la.some((x) => regle(x.r)) ? { etat: 'assez' } : { etat: 'regler', r: la[0]!.r };
 }
 /** Ce qu'il va ramasser ; null : rien ne manque, ou il n'y en a pas dehors en cette saison. */
