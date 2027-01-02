@@ -55,3 +55,9 @@ Ordre proposé : étages et réserves ; puis lumière et meubles neufs ; puis le
 4. Avant la première : les trois défauts ouverts du lot 6, et l'or lu sur la vue d'un seul étage (600 au lieu de 100). Avant d'allumer la lumière : sa vitesse de nuit.
 5. Le « oui » du créateur pour chaque mise en ligne se donne dans la conversation principale. Depuis le 2 janvier, c'est « Royaume médiéval — session principale (2) », `session_01K2LS9QR5GMSE2PtVho7Bkg` : tout envoi final, blocage ou tête à vérifier va à ELLE, plus à « @parent ».
 6. La publication prend déjà 58 minutes sur 80 : découper la suite dans `pages.yml` si la réunion ajoute beaucoup d'essais.
+
+### À faire à la réunion de la deuxième partie (lumière 275d00af, meubles neufs 08b7ecae)
+
+- Le lot 3 raccorde lui-même la lumière aux étages, sur sa branche, à partir de la tête de la première partie.
+- `monteeDeCharge` (la poulie) est prêt mais appelé nulle part : le brancher au lot 1, ou ne rien promettre dans sa notice. `gardeParLeChat` (le panier) attend le lot 5 : même règle.
+- Montrer au créateur ce qui a changé depuis son accord sur les meubles neufs (4dd0cd44) : l'éclairage du poêle et du paravent, le petit menu et une pastille sur petit écran.
