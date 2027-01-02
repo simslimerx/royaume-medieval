@@ -287,6 +287,7 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - « pour la page les coffres qui se remplissent, le tas d'or pourait etre plus variée, genre 2 tase qui se forme en 1 tas se fusionnent, on voir des relief comme des montagne dans l'or » : deux tas avec sommets, crêtes et ombres, qui se rejoignent en grossissant.
 - « me refaire les lingots, et ce serait une recette a faire dans le fourneau a lingot » : lingots refaits vus d'en haut. Recette proposée dans le four de fondeur du jeu : 8 pépites d'or et 2 paniers de charbon donnent 1 lingot valant 1 000 pièces (1 h 30 d'ouvrage, 12 h de cuisson, il faut un fondeur). À trancher : ce four ou un nouveau, et comment un lingot redevient de l'argent.
 - « pour les cinq facons de poser l'or, on va seulement garder le tas et les lingo. Si on veut mettre un tapis, on a le meuble pour et on pourras le mettre en dessous. Pour les sac, ils peuvent etre deposer sur un meuble en soit. Valant 1500 piece » : REMPLACE « Les cinq : je choisis en le posant ». Par terre : le tas et les lingots. Le sac est un objet de 1 500 pièces qui se pose sur un meuble. Piles et version sur tapis abandonnées ; le tapis du jeu peut aller dessous.
+- Où fond-on les lingots ? « Four du jeu » : dans le four de fondeur, avec une recette de plus. Décidé. Reste à trancher : comment un lingot redevient de l'argent.
 
 ## Pas décidé
 
