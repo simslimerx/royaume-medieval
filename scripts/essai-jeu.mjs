@@ -11756,7 +11756,7 @@ async function sousSols(vue) {
     };
     const colonne = (o) => o.lire(() => [...(document.querySelector('.etages.maison')?.children ?? [])].map((b) => b.textContent + (b.disabled ? ' gris' : '')).join());
     const niveau = async (o, k) => { await o.t.main.clic(`.etages.maison [data-niveau="${k}"]`); await o.attendre(900); };
-    const batir = async (o) => { if (o.ordi) { await o.page.mouse.move(width / 2, height / 2); await o.page.mouse.move(width / 2 + 3, height / 2); await o.attendre(300); } await o.t.main.clic('.outils .terminer'); await o.attendre(300); };
+    const batir = async (o) => { for (let k = 0; o.ordi && k < 20 && !(await o.lire(() => !!document.querySelector('.bureau'))); k++) { await o.page.mouse.move(width / 2 + 9 * (k % 2), height / 2); await o.attendre(120); } await o.t.main.clic('.outils .terminer'); await o.attendre(300); };
     const ligne = (o) => o.lire(() => document.querySelector('.ligne-prix-k')?.innerText.replace(/\s+/g, ' ') ?? '');
     const message = (o) => o.lire(() => window.jeu.session.message?.texte ?? '');
 
@@ -11785,7 +11785,7 @@ async function sousSols(vue) {
     await o.attendre(300);
     await photo(o, 'mene-au-sous-sol');
     await batir(o);
-    const chez = () => o.lire((x) => { const m = window.jeu.session.partie.reel.maisons.find((h) => h.id === x); return { niveaux: (m.etages ?? []).map((e) => `${e.n}${e.commence ? ' commencé' : ''} ${e.salles.length}`), liaisons: (m.liaisons ?? []).map((l) => `${l.forme} ${l.de}-${l.vers}`), n: window.jeu.session.niveaux.n }; }, d.ids.chez);
+    const chez = () => o.lire((x) => { const m = window.jeu.session.partie.reel.maisons.find((h) => h.id === x); return { niveaux: (m.etages ?? []).map((e) => `${e.n}${e.commence ? ' commencé' : ''} ${e.salles.length}`), liaisons: (m.liaisons ?? []).map((l) => `${l.forme} ${l.de}-${l.vers}`), n: window.jeu.session.niveaux.n, trace: window.jeu.session.partie.enTrace }; }, d.ids.chez);
     let la = await chez();
     verifier(la.niveaux.join() === '-1 commencé 0' && la.liaisons.join() === 'echelle -1-0' && la.n === -1, `l’échelle est commandée, et l’écran descend (${JSON.stringify(la)})`);
     await photo(o, 'choisir-la-zone');
@@ -11804,7 +11804,7 @@ async function sousSols(vue) {
     await o.page.screenshot({ path: join(sortie, `soussol-${taille}-refus-eau.png`) });
     await batir(o);
     la = await chez();
-    verifier(/^-1 1$/.test(la.niveaux.join()), `une seule pièce, prête à creuser (${JSON.stringify(la)})`);
+    verifier(/^-1 1$/.test(la.niveaux.join()) && !la.trace, `une seule pièce, prête à creuser (${JSON.stringify(la)})`);
     await photo(o, 'zone-commandee');
     await o.contexte.close();
 

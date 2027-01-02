@@ -450,6 +450,8 @@ if (s.ok) h = pousser(h, s.etat);
 
 **Balcon.** Un sol peint hors des pièces, au-dessus d'une galerie à poteaux (`surPoteaux`), est le plancher d'un balcon : il reste dans les `dalles` du niveau. `surBalcon` dit si l'on est dessus. Ce qu'on y pose est, pour un meuble, dans `etat.meubles` avec `auNiveau` ; pour un objet du dehors, dans `EtageMaison.dehors`, que la vue montre dans `exterieurs` : il n'est donc PAS dans `etat.exterieurs`.
 
+**Sous-sol.** `poserLiaison` avec `mene: 'soussol'` commence −1 (ou −2, depuis −1). Une `vue` de sous-sol porte `carte.sousTerre` : ni eau, ni nature, ni pont. On y peint la ZONE avec l'outil Sol : `zoneEnPieces` (`zone-soussol.ts`, appelé par `rendreOutils`) dresse d'un coup les murs autour, redresse un bord qui tremble d'une case, et refait avec elle les pièces que l'on n'a pas encore creusées et qu'elle touche ; contre une pièce déjà creusée, elle en fait une autre, avec sa porte. Tant que l'escalier n'y arrive pas, le niveau reste commencé. Une pièce, c'est une `salle` : `pieces` n'en est que les morceaux, qui portent le même `id`. Où l'on ne creuse pas, et pourquoi : `sous-sol-terrain.ts` (`refusDeCreuser`, `RAISONS_TERRAIN`) : hors de son terrain, sous une famille, à moins de trois mètres de l'eau, dans la roche, chez une autre de ses maisons. Une fenêtre y est toujours refusée.
+
 Tant que `MAISONS_BRANCHEES` est éteint, aucune commande n'en crée.
 
 ## Pour qui modifie le modèle

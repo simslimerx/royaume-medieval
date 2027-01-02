@@ -13,7 +13,7 @@ import { GROUPES, type IdRessource, RESSOURCES } from '../../../donnees/ressourc
 import { nombre, quantiteEnClair } from '../../../economie';
 import { estHalle, jourDe } from '../../../modele';
 import { boiteMaison } from '../../../modele/etat';
-import { sansMontee } from '../../../simulation';
+import { PHRASE_SANS_DESCENTE, sansMontee, sousSolSansDescente } from '../../../simulation';
 import { meublesDeMaison, parIdentifiant } from '../../../modele/index-spatial';
 import type { Vec } from '../../../rendu/contrat';
 import type { Personne as Apparence } from '../../../rendu/personnages';
@@ -528,6 +528,9 @@ export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
   // Le grenier est monté avec le toit, et son escalier s'arrête maintenant à l'étage.
   const coupe = vit ? etat.maisons.find((h) => sansMontee(etat, h)) : undefined;
   if (coupe) { const b = boiteMaison(coupe); manques.push({ id: 'grenier', niveau: 'attention', phrase: 'Rien ne monte plus au grenier : pose un escalier à l’étage.', ou: { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 } }); }
+
+  const muet = vit ? etat.maisons.find((h) => sousSolSansDescente(etat, h)) : undefined;
+  if (muet) { const b = boiteMaison(muet); manques.push({ id: 'soussol', niveau: 'attention', phrase: PHRASE_SANS_DESCENTE, ou: { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 } }); }
 
   // Ce que l'on a, où c'est, et ce qu'un chantier réclame : une ressource jamais vue ni demandée ne se montre pas.
   const la = lignes(inventaire(etat));

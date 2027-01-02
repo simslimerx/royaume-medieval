@@ -53,7 +53,7 @@ export function hameauSouterrain(): { e: EtatJeu; debut: EtatJeu; moitie: EtatJe
   poser(-2, 'coffre', 3.5, 3.6);
   e = batiTout(V.e);
   const casier = e.meubles.find((m) => m.type === 'casier_vin')!.id;
-  e = avecSim(e, { stocks: e.simulation!.stocks.map((s) => (s.objetId === casier ? { ...s, contenu: { vin: 6 } } : s)) });
+  e = avecSim(e, { stocks: e.simulation!.stocks.map((s) => (s.objetId === casier ? { ...s, contenu: { vin_bouteille: 6 } } : s)) });
   // La troisième : quatre personnes, et de quoi bâtir.
   let T = descendre(logis(H.ids.balcon));
   T = zone(T, -1, 0, 0, 6, 5);

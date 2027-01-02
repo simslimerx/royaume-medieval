@@ -4,7 +4,7 @@ import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
 import { rendreOutils } from '../../src/modele/balcon-pose';
 import * as C from '../../src/modele/chantier-etages';
-import { RAISONS_TERRAIN, casesDuSousSol } from '../../src/modele/sous-sol-terrain';
+import { RAISONS_TERRAIN, casesDuSousSol, refusIci } from '../../src/modele/sous-sol-terrain';
 import { activerSousSols } from '../../src/simulation';
 import { brancher } from '../simulation/joueur';
 
@@ -13,6 +13,8 @@ type P = { x: number; y: number };
 const cases = (o: P, x: number, y: number, l: number, h: number): P[] => Array.from({ length: l * h * 4 }, (_, i) => ({ x: Math.round((o.x + x) * 2) + (i % (l * 2)), y: Math.round((o.y + y) * 2) + Math.floor(i / (l * 2)) }));
 const peindre = (e: EtatJeu, n: M.Niveau, c: P[], sol = 'bois'): ReturnType<typeof rendreOutils> => { const r = M.peindreSol(C.vueOutils(e, n), c, sol); return r.ok ? rendreOutils(e, n, r.etat) : r; };
 const descendre = () => { const L = logis(); return monter(L, { point: { x: L.o.x + 2, y: L.o.y + 2 }, mene: 'soussol' }); };
+/** Une famille à qui ce rectangle est donné. */
+const avecZoneDeFamille = (e: EtatJeu, parcelle: P & { l: number; h: number }): EtatJeu => ({ ...e, simulation: { ...e.simulation!, familles: { familles: [{ id: 'f', nom: 'Gagné', terre: { parcelle } }] } as never } });
 const maison = (e: EtatJeu, id: string): M.PlanMaison => e.maisons.find((h) => h.id === id)!;
 
 describe('choisir la zone d’un sous-sol', () => {
@@ -105,6 +107,19 @@ describe('où l’on ne creuse pas', () => {
     expect(peindre(e, -1, cases(L.o, 0, 0, 5, 8)).ok).toBe(true);
     const r = M.poserMur(C.vueOutils(e, -1), { x: L.o.x, y: L.o.y }, { x: L.o.x, y: L.o.y + 12 }, {});
     expect(r.ok).toBe(false);
+  });
+  it('sous la terre d’une famille, jamais ; ni dans le sous-sol d’une autre de ses maisons', () => {
+    const L = descendre();
+    const e = avecZoneDeFamille(L.e, { x: L.o.x + 4, y: L.o.y, l: 6, h: 6 });
+    expect(peindre(e, -1, cases(L.o, 0, 0, 4, 4)).ok).toBe(true);
+    expect(peindre(e, -1, cases(L.o, 0, 0, 5, 4))).toMatchObject({ ok: false, raison: RAISONS_TERRAIN.famille });
+    // Une copie de la maison, à douze mètres, avec son sous-sol qui dépasse vers elle.
+    const un = aNiveau(L.e, -1, (v) => M.peindreSol(v, cases(L.o, 0, 0, 5, 4), 'bois'));
+    const h = maison(un, L.id);
+    const deux = { ...un, maisons: [...un.maisons, { ...h, id: 'autre', x: h.x + 5, pieces: h.pieces }] } as EtatJeu;
+    const r = refusIci(deux, -1, { x: L.o.x + 6, y: L.o.y + 1 }, L.id);
+    expect(r).toBe(RAISONS_TERRAIN.voisin);
+    expect(refusIci(deux, -1, { x: L.o.x + 2, y: L.o.y + 7 }, L.id)).toBeNull();
   });
   it('à moins de trois mètres de l’eau ; juste à trois mètres, oui', () => {
     const L = descendre();

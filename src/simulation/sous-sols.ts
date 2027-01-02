@@ -158,6 +158,8 @@ export function posteAuSousSol(etat: EtatJeu, c: Pick<Chantier, 'etape'>, v: Pla
 /** Personne ne peut y travailler : il manque de quoi descendre. */
 export const sansDescente = (v: PlanMaison): boolean => { const o = origineDe(v); return !!o && o.n < 0 && !descenteDe(o.bas, o.n); };
 export const PHRASE_SANS_DESCENTE = 'Rien ne descend à ce sous-sol : pose un escalier ou une échelle.';
+/** Cette maison a-t-elle un sous-sol en travaux où rien ne descend ? */
+export const sousSolSansDescente = (etat: EtatJeu, h: PlanMaison): boolean => sousSolsActifs(etat) && niveauxBatis(h).some((v) => sansDescente(v) && enTravaux(etat, h, origineDe(v)!.n));
 /** Ce niveau de sous-sol est-il en travaux ? On y marche alors dans le trou, et l'on y descend par l'échelle de chantier. */
 export function enTravaux(etat: EtatJeu, h: PlanMaison, n: number): boolean {
   if (n >= 0 || !sousSolsActifs(etat) || !etageDe(h, n) || estCommence(h, n)) return false;

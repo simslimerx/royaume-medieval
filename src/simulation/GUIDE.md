@@ -1308,3 +1308,14 @@ Réglage `simulation.demeures`, posé par `activerDemeures` ; ÉTEINT (`MAISONS_
 - **À l'écran** : `Affichage.niveau` (moteur : `moteur/niveaux.ts`) ; dans Construire, `Partie.niveau` donne aux outils une partie où chaque maison n'a que ce niveau (`Partie.entier` et `surLeTout` font le chemin inverse) ; la colonne est dans `interface/niveaux-maison.ts`, les quatre tuiles dans `interface/construire/hauts.ts`.
 - **Le balcon** : géométrie et pans de la balustrade dans `src/modele/balustrade.ts` ; `EtageMaison.balustrade` garde le modèle et les pans ôtés (absent : bois simple, tout autour). Les trois autres modèles se paient au mètre (`BALUSTRADES`, `donnees/etages-maisons.ts`) ; `balustradeDebout` dit laquelle est là en attendant. Ce qui est posé dessus (`EtageMaison.dehors`) se bâtit par `exterieursPartout`.
 - **Simplifications voulues** : ce qu'on laisse tomber là-haut rejoint un tas du bas, au même endroit ; on n'ajoute pas un étage pendant que l'on agrandit le bas.
+
+### Les sous-sols (lot 2)
+
+Réglage `simulation.demeures.creusements`, posé par `activerSousSols` ; ÉTEINT (`SOUS_SOLS_BRANCHES`), `#allume=maisons,soussols` pour l'essayer.
+
+- **Le trou est au TERRAIN** : `creusements.trous` garde, par niveau, les cases ouvertes du pays (`trous.ts`). La maison ôtée ou tombée, il reste ; retracer la même pièce ne recreuse rien et ne rend rien. Le poste `fondations/creuser/terre` du chantier `m^-1` n'en est que le reflet (`accorderFouilles`).
+- **Creuser** (`sous-sols.ts`) : un mètre carré après l'autre, de proche en proche ; un quart de journée chacun, le double à −2, quatre personnes au plus (`Travail.auPlus`), un outil en main. Ce qui sort ne dépend que de l'endroit (`sortieDe`) : pierre à coup sûr, argile ou sable parfois, charbon ou minerai de fer très rarement, jamais de terre. Nombres : `donnees/sous-sols.ts`.
+- **La pierre** se pose à terre au sous-sol (`Stock.etage` : 9 pour −1, 8 pour −2, soit `solDuNiveau`), puis se porte à un entrepôt qui en veut, sinon en tas devant la maison (`dehors/<maison>`). Le chantier n'attend jamais après elle.
+- **Personne ne reste enfermé** : pendant les travaux, on marche dans le trou et l'on passe par l'escalier, même pas encore fini (`enTravaux`, `avecPassages`) ; l'escalier ôté, chacun ressort et le chantier attend (`PHRASE_SANS_DESCENTE`).
+- **Chaque réserve à sa place** (`place-de-garde.ts`) : le frais se garde deux fois plus longtemps au sous-sol, le sec moitié plus longtemps au grenier, et moins longtemps à la mauvaise place ; le vin s'y bonifie deux fois plus vite. Un foyer allumé ôte le frais de SA pièce. On y dort un peu moins bien (`SOMMEIL`).
+- **À l'écran** : le moteur y voit un fond, comme à la mine (`etageVise` −11 et −12, `SOUS_MAISON`). Le trou, les murs qui montent et les poteaux : `rendu/maison/sous-sol.ts`, lus par `jeu/moteur/sous-sols.ts`. Essais : `jeu/banc/sous-sols.ts`, vue `soussol`.

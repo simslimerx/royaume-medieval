@@ -1,3 +1,4 @@
+import { sousSolsActifs } from '../../simulation/trous';
 import type { EntreeCatalogue } from '../../catalogue/index';
 import { gardesDe } from './construire/enReserve';
 import { PLANS } from '../../modele';
@@ -150,7 +151,7 @@ export function aChercher(s: Session): Trouvable[] {
       case 'commun': return [deCase(c, r.nom, 'Un puits, un four ou un moulin pour toutes les familles.')];
       case 'perso': return [deCase(c, r.nom, 'Ce qui est à une seule personne : les autres n’y touchent pas.')];
       case 'a-prendre': return [deCase(c, r.nom, q.zone === 'louer' ? 'Une famille s’y installe et te paie un loyer.' : 'Une famille l’achète, et ce n’est plus à toi.')];
-      case 'haut': return [deCase(c, r.nom, HAUTS[q.quoi])];
+      case 'haut': return [deCase(c, r.nom, `${HAUTS[q.quoi]}${q.quoi !== 'lucarne' && sousSolsActifs(s.partie.reel) ? ' Ou descendre, et creuser un sous-sol.' : ''}`)];
       case 'pont': return [deCase(c, r.nom, 'Passer au-dessus de l’eau, d’une rive à l’autre.')];
       case 'travail': return [deCase(c, r.nom, DIT(q.travail), { niveau: -1 + TRAVAUX.findIndex(([t]) => t === q.travail) / 10 })];
       default: return parSorte(etat, c, q.sorte, r.nom);

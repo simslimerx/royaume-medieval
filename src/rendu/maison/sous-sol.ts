@@ -1,5 +1,5 @@
 import { type PlanMaison, contoursExterieurs, segmentsMur } from '../../modele/plan';
-import { versMonde } from '../../modele/geometrie';
+import { contient, versMonde } from '../../modele/geometrie';
 import { hacher } from '../alea';
 import type { ObjetScene, Vec } from '../contrat';
 import { TRAIT, contourEncre, polygoneEncre, tracer } from '../encre';
@@ -53,13 +53,15 @@ export function creerTrou(plan: PlanMaison, { ouverts, attaque }: TrouVu): Objet
       chemin(c, tous.map(({ q, part }) => carre(q, part)));
       c.clip();
       for (const z of zones) terreBattue(c, z, { teinte: FOND, graine: 4 });
-      for (const { q } of tous) for (const [dx, dy, fond] of [[0, -1, 0.62], [-1, 0, 0.5], [1, 0, 0.22], [0, 1, 0.18]] as const) {
-        if (la.has(`${q.x + dx},${q.y + dy}`)) continue;
-        const [x, y] = [q.x + 0.5 + dx * 0.62, q.y + 0.5 + dy * 0.62];
-        const g = c.createLinearGradient(x, y, x - dx * 0.75, y - dy * 0.75);
-        g.addColorStop(0, alpha('#1a0e08', fond)); g.addColorStop(1, alpha('#1a0e08', 0));
+      // Chaque carré encore plein jette son ombre ronde sur le fond : elles se fondent l'une dans l'autre, sans une arête.
+      const pleins = new Map(tous.flatMap(({ q }) => [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => [`${q.x + dx},${q.y + dy}`, { x: q.x + dx, y: q.y + dy }] as const))));
+      for (const [cle, q] of pleins) {
+        if (la.has(cle) || !zones.some((z) => contient(z, { x: q.x + 0.5, y: q.y + 0.5 }))) continue;
+        const [x, y] = [q.x + 0.56, q.y + 0.62];
+        const g = c.createRadialGradient(x, y, 0.4, x, y, 1.15);
+        g.addColorStop(0, alpha('#1a0e08', 0.5)); g.addColorStop(0.5, alpha('#1a0e08', 0.2)); g.addColorStop(1, alpha('#1a0e08', 0));
         c.fillStyle = g;
-        c.fillRect(q.x - 0.15, q.y - 0.15, 1.3, 1.3);
+        c.fillRect(x - 1.2, y - 1.2, 2.4, 2.4);
       }
       c.restore();
     }

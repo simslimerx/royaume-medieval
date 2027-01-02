@@ -121,7 +121,9 @@ export function lireLigne(s: Session): Ligne | null {
     const fait = k.avant ? peint(etat, k.avant) : 0;
     const texte = b.devis ? mesuresSol(b.devis).join(', ') : fait ? carres(fait) : b.mode === 'remplir' ? 'Touche une pièce ou une cour' : b.mode === 'gommer' ? 'Glisse pour effacer' : 'Glisse, ou touche chaque point';
     const d = fait || b.devis ? prixAuMetre(etat, { genre: 'chemin', type: b.sol }, fait + (b.devis?.surface ?? 0)) : null;
-    return { nom, morceaux: [{ texte }, ...(b.champ ? [{ texte: `${carres(b.champ)} de champ`, ton: 'manque' as const }] : []), ...(dIci && b.mode !== 'gommer' ? dIci : d && b.mode !== 'gommer' && !s.partie.niveau ? (d.lignes.length ? enMorceaux(d.lignes) : [{ texte: 'Gratuit' }]) : [])] };
+    // Sous la terre, le prix d'une zone est long : la consigne est déjà en haut.
+    const redit = s.partie.niveau < 0 && !!dIci && !b.devis && !fait;
+    return { nom, morceaux: [...(redit ? [] : [{ texte }]), ...(b.champ ? [{ texte: `${carres(b.champ)} de champ`, ton: 'manque' as const }] : []), ...(dIci && b.mode !== 'gommer' ? dIci : d && b.mode !== 'gommer' && !s.partie.niveau ? (d.lignes.length ? enMorceaux(d.lignes) : [{ texte: 'Gratuit' }]) : [])] };
   }
   if (main?.genre === 'mur') {
     const d = devisDuMoment(s);

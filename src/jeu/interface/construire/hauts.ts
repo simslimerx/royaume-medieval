@@ -58,12 +58,13 @@ const dispoDe = (etat: EtatJeu, niveau: number): { dispo: Dispo; acquis?: true }
 const ligne = (etat: EtatJeu, cle: string, nom: string, niveau: number, haut: MainHaut, infos: Modele['infos'], looks: readonly string[] = []): Modele => ({ cle, nom, ...dispoDe(etat, niveau), looks, haut: { main: haut, niveau }, infos: infos! });
 export function modelesHauts(s: Session, quoi: QuoiHaut): Modele[] {
   const { etat } = s.partie;
+  const creuse = sousSolsActifs(s.partie.reel) ? ' Ou l’on descend creuser un sous-sol.' : '';
   switch (quoi) {
     case 'lucarne': return [ligne(etat, 'haut/lucarne', 'Lucarne', NIVEAU_ETAGE, { genre: 'haut', quoi: 'lucarne' }, [['À quoi cela sert', 'Une petite fenêtre dans le toit d’une maison à étage ou à grenier.'], ['Si tu n’en mets pas', 'Le jeu pose les siennes, et elles ne coûtent rien.']])];
-    case 'echelle': return Object.entries(NOMS_ECHELLES).map(([n, nom]) => ligne(etat, `haut/echelle-${n}`, nom, Number(n), { genre: 'haut', quoi: 'liaison', forme: 'echelle', richesse: Number(n) }, [['À quoi cela sert', 'Monter d’un niveau au suivant. S’il n’y a rien au-dessus, tu y bâtis un étage ou un grenier.'], ['Une personne à la fois', 'Celle qui est dessus finit ; puis celle qui porte une charge passe d’abord.']]));
+    case 'echelle': return Object.entries(NOMS_ECHELLES).map(([n, nom]) => ligne(etat, `haut/echelle-${n}`, nom, Number(n), { genre: 'haut', quoi: 'liaison', forme: 'echelle', richesse: Number(n) }, [['À quoi cela sert', `Monter d’un niveau au suivant. S’il n’y a rien au-dessus, tu y bâtis un étage ou un grenier.${creuse}`], ['Une personne à la fois', 'Celle qui est dessus finit ; puis celle qui porte une charge passe d’abord.']]));
     case 'escalier': return Object.entries(NOMS_ESCALIERS).map(([n, nom]) => {
       const double = Number(n) >= RICHESSES_LIAISON.double;
-      return ligne(etat, `haut/escalier-${n}`, nom, Number(n), { genre: 'haut', quoi: 'liaison', forme: 'droit', richesse: Number(n) }, [['À quoi cela sert', 'Monter d’un niveau au suivant. S’il n’y a rien au-dessus, tu y bâtis un étage ou un grenier. Dehors, il mène à un balcon.'], ['Se croiser', double ? 'Double, deux personnes s’y croisent.' : 'Une personne à la fois. Le double vient au niveau 5.']], [...LOOKS, ...(double ? LOOKS.map((x) => `${x}, double`) : [])]);
+      return ligne(etat, `haut/escalier-${n}`, nom, Number(n), { genre: 'haut', quoi: 'liaison', forme: 'droit', richesse: Number(n) }, [['À quoi cela sert', `Monter d’un niveau au suivant. S’il n’y a rien au-dessus, tu y bâtis un étage ou un grenier.${creuse} Dehors, il mène à un balcon.`], ['Se croiser', double ? 'Double, deux personnes s’y croisent.' : 'Une personne à la fois. Le double vient au niveau 5.']], [...LOOKS, ...(double ? LOOKS.map((x) => `${x}, double`) : [])]);
     });
   }
 }
