@@ -4,7 +4,7 @@ import { GRENIER, NOMS_NIVEAU, etageDe, niveauxDe } from '../../modele';
 import { boiteMaison } from '../../modele/etat';
 import { vueOutils } from '../../modele/chantier-etages';
 import { maisonAuNiveau } from '../../simulation/niveaux-marche';
-import { ID_JOUEUR, niveauxDuPays, plancherSous, solDuNiveau } from '../../simulation';
+import { ID_JOUEUR, niveauPret, niveauxDuPays, plancherSous, solDuNiveau } from '../../simulation';
 import { bouton, h } from './dom';
 import type { Session } from './session';
 import { aPlat, meubleSous } from './outils/emprise';
@@ -41,8 +41,9 @@ export class RegardNiveaux {
   get haut(): number {
     return this.n ?? 0;
   }
+  /** La maison que l'on regarde a-t-elle ce niveau ? En visite, il faut qu'il soit bâti : avant, il n'y a rien à y voir. */
   a(n: number): boolean {
-    return !!this.maison && niveauxDe(this.maison).includes(n);
+    return !!this.maison && niveauxDe(this.maison).includes(n) && (!this.s.visite || niveauPret(this.s.partie.reel, this.maison, n));
   }
   /** Un bouton : ce niveau, ou, sur celui qui est ouvert, tout se referme. */
   choisir(n: number | null): void {

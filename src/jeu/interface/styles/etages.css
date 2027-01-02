@@ -27,3 +27,5 @@
 .etages.maison.la { opacity: 1; transform: none; }
 .etages.maison .niveau { transition: background .2s, color .2s; }
 @media (prefers-reduced-motion: reduce) { .etages.maison, .etages.maison .niveau { transition: none; } }
+/* En paysage, Annuler et Refaire sont au-dessus : la colonne commence sous eux. */
+@media (orientation: landscape) { .etages.maison { top: calc(104px + env(safe-area-inset-top)); max-height: calc(100% - 112px - env(safe-area-inset-top)); } }

@@ -54,7 +54,11 @@ export function hameau(): { e: EtatJeu; chez: P; voisine: P; balcon: P; basse: P
   // La caravane du départ s'en va plus loin : on ne regarde que les maisons.
   const c = e.simulation!.caravane;
   const { caravane: _c, ...sansElle } = e.simulation!;
-  e = { ...e, simulation: sansElle, exterieurs: e.exterieurs.filter((x) => x.id !== c?.objetId) };
+  // L'âne et sa charrette restent hors des maisons.
+  const a = sansElle.attelage;
+  const loin = { x: L.o.x - 12, y: L.o.y + 6 };
+  const attelage = a && { ...a, betes: a.betes.map((b) => ({ ...b, ...loin, piquet: loin })), charrettes: a.charrettes.map((x) => ({ ...x, x: loin.x - 4, y: loin.y })) };
+  e = { ...e, simulation: { ...sansElle, ...(attelage && { attelage }) }, exterieurs: e.exterieurs.filter((x) => x.id !== c?.objetId) };
   const maison = (x: number, y: number, l: number, h: number, mur: string, toit: string): { id: string; o: P } => {
     const o = { x: L.o.x + x, y: L.o.y + y };
     e = batirPiece(e, o, { x: o.x + l, y: o.y + h });

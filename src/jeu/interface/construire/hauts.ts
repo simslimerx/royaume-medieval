@@ -98,7 +98,7 @@ export function detailHaut(s: Session, m: Modele): Detail {
     return { temps: d ? `${d.duree.replace(/^environ (.*) de travail$/, '$1 environ').replace(/^moins/, 'Moins')}, pour la maison d’ici` : 'Selon la taille de la maison', lignes: d?.lignes ?? [], ...note };
   }
   const r = main.quoi === 'lucarne' ? RECETTE_LUCARNE : recetteLiaison(main);
-  return { temps: `${enTemps(r.jours * HAUSSE[1]!)}${main.quoi === 'lucarne' ? '' : ', par niveau'}`, lignes: enLignes(etat, fois(r, HAUSSE[1]!)), ...note };
+  return { temps: `${enTemps(r.jours * HAUSSE[1]!)}`, lignes: enLignes(etat, fois(r, HAUSSE[1]!)), ...note };
 }
 /** La ligne au-dessus de la barre, pendant qu'on le place. */
 export function ligneHaute(s: Session, m: MainHaut): Ligne {

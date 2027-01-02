@@ -1299,3 +1299,11 @@ Seulement ceux que le joueur met en terre : `Fait.plante` retient l'instant (min
 ## La mise à jour des maisons
 
 Réglage `simulation.demeures`, posé par `activerDemeures` ; ÉTEINT (`MAISONS_BRANCHEES`) tant que ses lots ne sont pas réunis, `#allume=maisons` pour l'essayer. Absent, la partie est la même qu'avant, au bit près. Une maison sans entrée dans `soins` est NEUVE : une ancienne partie ne trouve donc aucune maison abîmée. Fichiers : `demeures-etat.ts` (types, relecture), `demeures.ts` (l'interrupteur, les lectures), `facades/demeures.ts` ; nombres dans `donnees/demeures.ts`. `auNiveau`, sur les gens, les tas et les meubles, est le niveau d'une maison ; `etage` reste celui de la mine. Consignes des lots : `docs/lots-maisons/`.
+
+### Les étages des maisons (lot 1)
+
+- **Un niveau est un chantier à lui** : pour `batis` et `chantiers`, la maison `m` au niveau `n` s'appelle `m^n` (`etages-maisons.ts` : `niveauxBatis`, `avecNiveaux`, `lireNom`). Ses étapes, son annulation et sa démolition sont celles d'une maison. Il ne commence que lorsque ce qui le porte est fini ; le bas reste habité. Ce n'est pas une seconde maison : qui lit `batis` doit penser au `^`.
+- **Le prix** : `hausseDe` (+10 % à l'étage et au grenier, +20 % au deuxième étage, matériaux et temps), `quantiteReelle` (le toit se paie une fois, là où rien n'est au-dessus), `estToitPerdu` (l'ancien toit ne rend rien). Nombres et recettes : `donnees/etages-maisons.ts`.
+- **Marcher** : un seul nombre dit où l'on est ; −2 à −5, la mine ; 10 + n, le niveau n d'une maison (`niveaux-grille.ts`). Un ordre le porte dans `vers` (`niveau/1`). `Personne.escalier` : elle est sur une échelle ou attend son tour (`niveaux-marche.ts`, `tenirEscaliers`).
+- **À l'écran** : `Affichage.niveau` (moteur : `moteur/niveaux.ts`) ; dans Construire, `Partie.niveau` donne aux outils une partie où chaque maison n'a que ce niveau (`Partie.entier` et `surLeTout` font le chemin inverse) ; la colonne est dans `interface/niveaux-maison.ts`, les quatre tuiles dans `interface/construire/hauts.ts`.
+- **Simplifications voulues** : ce qu'on laisse tomber là-haut rejoint un tas du bas, au même endroit ; on n'ajoute pas un étage pendant que l'on agrandit le bas.

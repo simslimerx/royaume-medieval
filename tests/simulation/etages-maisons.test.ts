@@ -121,10 +121,11 @@ describe('un étage est un vrai chantier', () => {
 describe('bouger une maison dont l’étage est en chantier', () => {
   /** Un étage commencé : on y a déjà travaillé trois jours. */
   const commence = (): Logis => {
-    const L = garnirChantier(ajouter(logis({ mur: 'torchis', l: 5, h: 4 }), 1));
+    const L = garnirChantier(ajouter(logis({ mur: 'bois', l: 5, h: 4 }), 1));
     let { e } = L;
     for (let j = 0; j < 12; j++) { for (const c of e.simulation!.chantiers) { const r = S.ordonner(e, ID_JOUEUR, { genre: 'chantier', chantierId: c.id }); if (r.ok) e = r.etat; } e = S.avancer(e, 6); }
     expect(niveauPret(e, e.maisons.find((h) => h.id === L.id)!, 1)).toBe(false);
+    expect(Object.values(e.simulation!.batis!.find((b) => b.id === `${L.id}^1`)?.postes ?? {}).some((q) => q > 0)).toBe(true);
     return { ...L, e };
   };
   const passer = (e: EtatJeu, ou: string): EtatJeu => { const s = S.avancer(e, 8); comparer(ecarts(e), s, ou); return s; };
@@ -154,4 +155,24 @@ describe('bouger une maison dont l’étage est en chantier', () => {
     expect(e.simulation!.chantiers.some((c) => c.id.startsWith(L.id))).toBe(false);
     expect(e.simulation!.batis!.some((b) => b.id.startsWith(`${L.id}^`))).toBe(false);
   });
+});
+
+it('pendant que l’on agrandit le bas, un étage se refuse ; les travaux finis, il se prend', () => {
+  const L = logis({ mur: 'bois', l: 5, h: 4 });
+  let { e } = L;
+  for (const [a, b] of [[[5, 0], [8, 0]], [[8, 0], [8, 4]], [[8, 4], [5, 4]]] as const) e = ok(M.poserMur(e, { x: L.o.x + a[0], y: L.o.y + a[1] }, { x: L.o.x + b[0], y: L.o.y + b[1] })).etat;
+  e = S.avancer(e, 0.2);
+  expect(C.ajouterNiveau(e, L.id, 1)).toMatchObject({ ok: false, raison: C.RAISONS_ETAGE.travaux });
+  expect(C.ajouterNiveau(fini({ ...L, e }).e, L.id, 1).ok).toBe(true);
+});
+it('une cloison de plus à un étage fini : on y vit pendant les travaux, et seul le supplément se paie', () => {
+  const L = fini(monter(ajouter(logis({ mur: 'pierre' }), 1), { point: { x: logis().o.x + 1.5, y: logis().o.y + 1.5 } }));
+  const mur = (v: EtatJeu) => M.poserMur(v, { x: L.o.x + 4, y: L.o.y }, { x: L.o.x + 4, y: L.o.y + 6 });
+  let e = S.avancer(aNiveau(S.avancer(L.e, 0.1), 1, mur), 0.2);
+  const h = maison({ ...L, e });
+  expect(h.etages![0]!.pieces).toHaveLength(2);
+  expect(e.simulation!.chantiers.map((c) => c.id)).toContain(`${L.id}^1`);
+  expect(niveauPret(e, h, 1)).toBe(true);
+  e = S.avancer(e, 2);
+  expect(niveauPret(e, maison({ ...L, e }), 1)).toBe(true);
 });

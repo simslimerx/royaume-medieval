@@ -37,6 +37,7 @@ export const RAISONS_ETAGE = {
   lucarne: 'Une lucarne se pose sur le toit d’une maison à étage ou à grenier.',
   lucarnes: 'Il y a déjà une lucarne ici.',
   poteaux: 'Un balcon se pose sur des poteaux.',
+  travaux: 'On agrandit déjà cette maison : attends la fin de ses travaux.',
 } as const;
 
 /** Les pièces fermées d'un niveau : sous une halle, on est dehors. */
@@ -73,6 +74,8 @@ export function fauteNiveau(plan: PlanMaison, n: number): string | null {
 /** Le prochain étage que le joueur ajouterait ; 2 quand il y en a déjà un. */
 export const prochainEtage = (plan: Pick<PlanMaison, 'etages'>): 1 | 2 => (etageDe(plan, 1) ? 2 : 1);
 
+/** Une maison debout dont on change le bas : ce qui tient encore est son ancien plan, et l'étage ne s'y verrait pas. Une maison neuve, elle, se bâtit étage après étage. */
+const enAgrandissement = (etat: EtatJeu, id: string): boolean => !!etat.simulation?.chantiers?.some((c) => c.id === id) && !!etat.simulation.batis?.find((b) => b.id === id)?.debout;
 /**
  * Ajoute un étage ou un grenier, aussi grand que ce qui est dessous, avec les mêmes pièces : le joueur ôte ou tire ensuite les murs qu'il veut. Un
  * étage garde les murs et les fenêtres du bas ; un grenier est tout en planches, sous le toit.
@@ -80,7 +83,7 @@ export const prochainEtage = (plan: Pick<PlanMaison, 'etages'>): 1 | 2 => (etage
 export function ajouterNiveau(etat: EtatJeu, maisonId: string, n: Niveau): ResultatDetaille {
   const m = maisonDe(etat, maisonId);
   if (!m) return echec(INTROUVABLE.maison);
-  const faute = fauteNiveau(m, n);
+  const faute = fauteNiveau(m, n) ?? (enAgrandissement(etat, maisonId) ? RAISONS_ETAGE.travaux : null);
   const dessous = faute ? null : moule(planDuNiveau(m, appuiDe(m, n)) as PlanMurs, n !== GRENIER);
   if (!dessous) return echec(faute ?? RAISONS_ETAGE.halle, contoursMonde(m).flat());
   const ids = numeros(etat);

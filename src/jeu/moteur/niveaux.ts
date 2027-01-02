@@ -1,8 +1,8 @@
 import type { EtatJeu, MeublePose } from '../contrat';
 import { accorderLiaisons, balconsDe, niveauxDeLiaison } from '../../modele/chantier-etages';
-import { GRENIER, avecEtage, etageDe, niveauDuMeuble, niveauxDe, planDuNiveau } from '../../modele/etages-maison';
+import { GRENIER, avecEtage, enEtage, etageDe, niveauDuMeuble, niveauxDe, planDuNiveau } from '../../modele/etages-maison';
 import { boiteMaison } from '../../modele/etat';
-import type { Liaison, Niveau, PlanMaison } from '../../modele/plan';
+import { type Liaison, type Niveau, type PlanMaison, estEnMurs } from '../../modele/plan';
 import type { Boite } from '../../rendu/formes';
 import type { ObjetScene } from '../../rendu/contrat';
 import { enHauteur } from '../../rendu/maison/en-hauteur';
@@ -82,7 +82,13 @@ function cequiEstDebout(etat: EtatJeu, h: PlanMaison): { debout: PlanMaison; att
   const vu = batis.get(h);
   if (vu && vu.batis === b) return vu.r;
   let debout = h;
-  for (const n of niveauxDe(h)) if (n && !niveauPret(etat, h, n)) debout = avecEtage(debout, n as Niveau, null);
+  for (const n of niveauxDe(h)) {
+    if (!n) continue;
+    if (!niveauPret(etat, h, n)) { debout = avecEtage(debout, n as Niveau, null); continue; }
+    // Un étage que l'on change : ce qui tient encore, jusqu'à la fin des travaux.
+    const ancien = batiMaisonDe(etat, nomDuNiveauBati(h.id, n))?.debout;
+    if (ancien && estEnMurs(ancien)) debout = avecEtage(debout, n as Niveau, enEtage(n as Niveau, ancien));
+  }
   const faite = (x: Liaison): boolean => niveauxDeLiaison(h, x).every((n) => !n || voleeFaite(etat, h, x, n));
   const attendues = (h.liaisons ?? []).filter((x) => !faite(x));
   if (attendues.length) { const { liaisons, ...reste } = debout; const l = (liaisons ?? []).filter(faite); debout = { ...reste, ...(l.length && { liaisons: l }) }; }

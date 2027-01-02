@@ -11535,12 +11535,14 @@ async function etagesMaison(vue) {
       erreurs.push(...(await controlerPlace(o.t, `etagesmaison ${taille}, ${nom}`)));
       await o.page.screenshot({ path: join(sortie, `etagesmaison-${taille}-${String(++n).padStart(2, '0')}-${nom}.png`) });
     };
-    const colonne = (o) => o.lire(() => { const c = document.querySelector('.etages.maison'); const r = c?.getBoundingClientRect(); return { la: !!c && !c.hidden && c.classList.contains('la'), dedans: !!r && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, mots: [...(c?.children ?? [])].map((b) => `${b.textContent}${b.disabled ? ' gris' : ''}${b.getAttribute('aria-pressed') === 'true' ? ' ouvert' : ''}`).join(', '), petit: [...(c?.children ?? [])].some((b) => b.offsetWidth < 44 || b.offsetHeight < 44), n: window.jeu.session.niveaux.n }; });
-    const pareil = async (o, mots, quoi) => { const c = await colonne(o); verifier(c.la && c.dedans && !c.petit && c.mots === mots, `${quoi} : ${mots} (${JSON.stringify(c)})`); };
+    const colonne = (o) => o.lire(() => { const c = document.querySelector('.etages.maison'); const r = c?.getBoundingClientRect(); return { la: !!c && !c.hidden && c.classList.contains('la'), dedans: !!r && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, mots: [...(c?.children ?? [])].map((b) => `${b.textContent}${b.disabled ? ' gris' : ''}${b.getAttribute('aria-pressed') === 'true' ? ' ouvert' : ''}`).join(', '), couvre: !!r && [...document.querySelectorAll('.haut button, .outils button, .moi, .annonces button, [data-commande="refaire"], [data-commande="annuler"]')].some((b) => { const q = b.getBoundingClientRect(); return b.offsetParent && q.width && q.left < r.right - 1 && r.left < q.right - 1 && q.top < r.bottom - 1 && r.top < q.bottom - 1; }), petit: [...(c?.children ?? [])].some((b) => b.offsetWidth < 44 || b.offsetHeight < 44), n: window.jeu.session.niveaux.n }; });
+    // Aucun nom de matière coupé au milieu d'un mot : chaque mot tient sur sa ligne.
+    const entiers = async (o, ou) => { const mal = await o.lire(() => [...document.querySelectorAll('.prix-k .case-std')].filter((e) => e.offsetParent).flatMap((e) => { const r = document.createRange(); const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); const l = []; while (w.nextNode()) for (const x of w.currentNode.data.matchAll(/[^\s/]+/g)) { r.setStart(w.currentNode, x.index); r.setEnd(w.currentNode, x.index + x[0].length); if (new Set([...r.getClientRects()].map((q) => Math.round(q.top))).size > 1) l.push(x[0]); } return l; })); verifier(!mal.length, `${ou} : mots entiers (${mal})`); };
+    const pareil = async (o, mots, quoi) => { const c = await colonne(o); verifier(c.la && c.dedans && !c.petit && !c.couvre && c.mots === mots, `${quoi} : ${mots} (${JSON.stringify(c)})`); };
     const niveau = async (o, k) => { await o.t.main.clic(`.etages.maison [data-niveau="${k}"]`); await o.attendre(350); };
     const ligne = (o) => o.lire(() => document.querySelector('.ligne-prix-k')?.innerText.replace(/\s+/g, ' ') ?? '');
     const batir = async (o) => { await o.t.main.clic('.outils .terminer'); await o.attendre(300); };
-    const logis = (o, id) => o.lire((x) => { const { reel } = window.jeu.session.partie; const m = reel.maisons.find((h) => h.id === x); return { niveaux: (m.etages ?? []).map((e) => e.n), liaisons: (m.liaisons ?? []).map((l) => `${l.forme} ${l.de}-${l.vers}`), lucarnes: (m.lucarnes ?? []).length, lits: reel.meubles.filter((q) => q.maisonId === x && /^lit/.test(q.type)).map((q) => q.auNiveau ?? 0) }; }, id);
+    const logis = (o, id) => o.lire((x) => { const { reel } = window.jeu.session.partie; const m = reel.maisons.find((h) => h.id === x); return { niveaux: (m.etages ?? []).map((e) => e.n), liaisons: (m.liaisons ?? []).map((l) => `${l.forme} ${l.de}-${l.vers}`), lucarnes: (m.lucarnes ?? []).length, lits: reel.meubles.filter((q) => q.maisonId === x && /^lit|paillasse/.test(q.type)).map((q) => q.auNiveau ?? 0) }; }, id);
 
     let o = await ouvrir(d.texte);
     // De loin, rien ; de près, la colonne. Grisé : la maison que l'on regarde n'a pas ce niveau.
@@ -11564,6 +11566,7 @@ async function etagesMaison(vue) {
     await o.autour(d.chez, 4.5);
     await o.t.main.laCase('maison', 'h-etage');
     await photo(o, 'liste-etage');
+    await entiers(o, 'l’étage');
     const lignes = await o.lire(() => [...document.querySelectorAll('.ligne-k')].map((x) => x.textContent.replace(/\u00a0/g, ' ')));
     verifier(lignes.length === 3 && /^Étage/.test(lignes[0]) && /^Grenier/.test(lignes[1]) && /^Sous-sol/.test(lignes[2]), `Étage, Grenier, Sous-sol (${lignes})`);
     await o.t.main.clic('.ligne-k', 'Sous-sol');
@@ -11582,10 +11585,11 @@ async function etagesMaison(vue) {
     await o.t.main.clic('.fort-k');
     await o.attendre(700);
     await photo(o, 'escalier-a-placer');
+    await pareil(o, 'G gris, 1 ouvert, 0', 'pendant que l’on place');
     await batir(o);
     verifier((await logis(o, d.ids.chez)).liaisons.join() === 'rond 0-1', `un escalier rond (${JSON.stringify(await logis(o, d.ids.chez))})`);
-    await o.t.main.section('dormir');
-    await o.t.main.clic('.cases-k .case-k');
+    await o.t.main.laCase('dormir', 'Lit');
+    await o.t.main.clic('.ligne-k', 'Paillasse');
     await o.t.main.clic('.fort-k');
     await o.attendre(700);
     await batir(o);
@@ -11621,12 +11625,14 @@ async function etagesMaison(vue) {
     await o.t.main.clic('.ligne-k', 'Plancher de bois');
     await o.t.main.clic('.fort-k');
     await o.lire(() => window.jeu.session.choisirTravailSol('remplir'));
-    await o.attendre(300);
-    await o.t.poser(await o.m(d.balcon.x, d.balcon.y + 4));
+    await o.autour({ x: d.balcon.x, y: d.balcon.y + 2.5 }, 4);
+    await o.t.poser(await o.m(d.balcon.x, d.balcon.y + 3.4));
     await photo(o, 'balcon-trace');
     await batir(o);
     verifier(await o.lire((x) => !!window.jeu.session.partie.reel.maisons.find((h) => h.id === x).etages[0].dalles, d.ids.balcon), 'le plancher du balcon est à la maison');
     await o.lire(() => { window.jeu.session.quitterConstruire(); window.jeu.session.niveaux.montrer(null); });
+    // Le toit se referme en fondu.
+    await o.attendre(1800);
     await photo(o, 'balcon-de-dehors');
 
     // Quelqu'un monte : on touche le plancher de là-haut, et l'écran le suit quand il redescend.
