@@ -15,6 +15,7 @@ import { creerMeuble } from './rendu/meubles';
 import { PALETTE, assombrir, eclaircir } from './rendu/palette';
 import { creerPersonnage } from './rendu/personnages';
 import { rendreScene } from './rendu/pipeline';
+import { dessinerNeuf } from './meubles-neufs';
 import { type Forme, dessinerEchelle, dessinerEscalier, dessinerModeleEchelle } from './escaliers-dessin';
 import { ardoises, chaume, paille, planches, tuiles } from './rendu/textures';
 import { biseau, bomber, eclairerPan, ombreContact, ombreInterne, ombreVolume } from './rendu/volume';
@@ -29,7 +30,7 @@ const HIVER = { ...envPourHeure(13, { climat: climatPour(43) }), pxParM: PX };
 export let env: Env = ETE;
 const [HAUT, GAUCHE, BAS] = [0, -Math.PI / 2, Math.PI];
 type Pose = [type: string, x: number, y: number, angle: number, plus?: { modele?: number; l?: number; h?: number }];
-export interface Gout { taille: 'petit' | 'grand' | 'sans'; mur: string; sol: string; monte: 'echelle' | 'escalier'; echelle: number; /** La trappe rabattue sur le trou du plancher. */ trappe: boolean; /** La grande salle vidée, avec un seul escalier au milieu. */ essai: boolean | 'echelles'; /** Celui des cinq modèles que l'on regarde de près ; -1 : les cinq. */ modele: number; forme: Forme; double: boolean; niveau: number; /** Ce que l'on met au grenier. */ usage: 'grain' | 'dormir' | 'foin'; tuiles: 'bon' | 'vieilli' | 'troue'; /** Le sous-sol : jusqu'où, ses murs, ce qu'on y met. */ fosse: 'maison' | 'chantier' | 'jardin' | 'terre'; fini: 'mixte' | 'terre' | 'bois' | 'pierre'; reserve: 'vin' | 'vivres' | 'tresor'; /** Posées par le joueur, le long du toit ; aucune : le jeu met les siennes. */ lucarnes: readonly { x: number; nord: boolean }[]; /** Hausse du premier étage et du grenier (%) ; le double au deuxième. */ hausse: number; /** La chaumière a son grenier, sans étage. */ /** Le pays est sous la neige. */ hiver: boolean; /** L'âtre du bas brûle. */ feu: boolean; chaumiere: boolean; /** L'escalier du jardin au balcon. */ dehors: 'non' | 'droit' | 'tournant' }
+export interface Gout { taille: 'petit' | 'grand' | 'sans'; mur: string; sol: string; monte: 'echelle' | 'escalier'; echelle: number; /** La trappe rabattue sur le trou du plancher. */ trappe: boolean; /** La grande salle vidée, avec un seul escalier au milieu. */ essai: boolean | 'echelles' | 'neufs'; /** Celui des cinq modèles que l'on regarde de près ; -1 : les cinq. */ modele: number; forme: Forme; double: boolean; niveau: number; /** Ce que l'on met au grenier. */ usage: 'grain' | 'dormir' | 'foin'; tuiles: 'bon' | 'vieilli' | 'troue'; /** Le sous-sol : jusqu'où, ses murs, ce qu'on y met. */ fosse: 'maison' | 'chantier' | 'jardin' | 'terre'; fini: 'mixte' | 'terre' | 'bois' | 'pierre'; reserve: 'vin' | 'vivres' | 'tresor'; /** Posées par le joueur, le long du toit ; aucune : le jeu met les siennes. */ lucarnes: readonly { x: number; nord: boolean }[]; /** Hausse du premier étage et du grenier (%) ; le double au deuxième. */ hausse: number; /** La chaumière a son grenier, sans étage. */ /** Le pays est sous la neige. */ hiver: boolean; /** L'âtre du bas brûle. */ feu: boolean; chaumiere: boolean; /** L'escalier du jardin au balcon. */ dehors: 'non' | 'droit' | 'tournant' }
 export const GOUT: Gout = { taille: 'petit', mur: 'colombages', sol: 'bois', monte: 'echelle', echelle: 2, trappe: false, essai: false, modele: -1, forme: 'droit', double: false, niveau: 3, usage: 'grain', tuiles: 'bon', fosse: 'jardin', fini: 'mixte', reserve: 'vin', lucarnes: [], hausse: 10, hiver: false, feu: true, chaumiere: false, dehors: 'non' };
 export const LUCARNES_DU_JEU: Gout['lucarnes'] = [{ x: 5.1, nord: false }, { x: 7.2, nord: false }, { x: 4.6, nord: true }];
 export interface Image { c: HTMLCanvasElement; x: number; y: number; l: number; h: number }
@@ -202,7 +203,7 @@ export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
   const passages = [porte('a', 'p1', 4, 0.3), ...(grand ? [porte('b', 'p2', 0, 0.72)] : [])];
   const niveaux = new Map<number, Niveau>();
   const bas = (): Niveau => ({ pieces: plan.pieces.map(({ id, contour: q, sol, mur }) => ({ id, contour: q, sol, mur })), ouvertures: plan.ouvertures, meubles: base.meubles.map((m): Pose => [m.type, m.x, m.y, m.angle, { modele: m.modele, ...(m.l && { l: m.l }), ...(m.h && { h: m.h }) }]) });
-  niveaux.set(0, artisan && g.essai ? { ...bas(), meubles: [...(g.essai === 'echelles' ? [] : [['coffre', 0.5, 0.9, GAUCHE], ['plante_pot', 0.5, 3.9, 0]] as Pose[]), ...bas().meubles.filter((m) => !dansContour(salle, m[1], m[2]))] } : bas());
+  niveaux.set(0, artisan && g.essai ? { ...bas(), meubles: [...(g.essai === 'echelles' || g.essai === 'neufs' ? [] : [['coffre', 0.5, 0.9, GAUCHE], ['plante_pot', 0.5, 3.9, 0]] as Pose[]), ...bas().meubles.filter((m) => !dansContour(salle, m[1], m[2]))] } : bas());
   if (artisan && haut.length) {
     niveaux.set(1, {
       pieces: pieces(g.sol, g.mur), ouvertures: [...passages, fen('f1', 'p0', 0, 0.17), fen('f2', 'p0', 0, 0.6), fen('f3', 'p0', 3, 0.4), fen('f4', 'p1', 2, 0.4), fen('f5', 'p1', 0, 0.5), porte('balcon', 'p1', 3, 0.5)],
@@ -240,6 +241,7 @@ export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
   }
 
   const monter = (c: Ctx, n: number): void => {
+    if (artisan && g.essai === 'neufs') { if (n === 0) { if (g.modele < 0) for (let i = 0; i < 8; i++) dessinerNeuf(c, i, o.x + 0.85 + (i % 4) * 1.25, o.y + (i < 4 ? 1.25 : 3.35), [0.72, 0.68, 0.62, 0.56, 0.72, 0.5, 0.8, 0.66][i]!); else dessinerNeuf(c, g.modele, o.x + 2.75, o.y + 2.3, 1.45); } return; }
     if (artisan && g.essai) { if (n === 0 && g.essai === 'echelles') { for (const i of g.modele < 0 ? [0, 1, 2, 3, 4] : [g.modele]) dessinerModeleEchelle(c, o.x + (g.modele < 0 ? 0.72 + i * 1.02 : 2.75), o.y + 2.35, i, g.echelle, g.modele < 0 ? 0.92 : 1.7); } else if (n === 0) dessinerEscalier(c, o.x + 2.75, o.y + 2.35, { forme: g.forme, double: g.double, niveau: g.niveau }); return; }
     const [dessus, dessous] = [[...niveaux.keys()].some((x) => x > n), [...niveaux.keys()].some((x) => x < n)];
     const e = artisan ? ECHELLE : tour ? { x: 3.9, y: 2.1 } : { x: 4.15, y: 2.2 };

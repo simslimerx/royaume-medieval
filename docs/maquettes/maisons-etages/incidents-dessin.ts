@@ -2,7 +2,8 @@ import { env } from './etages-dessin';
 import type { Vec } from './rendu/contrat';
 import { contourEncre, polygoneEncre, polyligneEncre, TRAIT } from './rendu/encre';
 import { hacher } from './rendu/alea';
-import { ovale, rectangle } from './rendu/formes';
+import { cerner, masse, pelage, symetrique, trait, yeux } from './rendu/attelage/pinceaux';
+import { courbe, ovale, rectangle } from './rendu/formes';
 import { creerMeuble } from './rendu/meubles';
 import { PALETTE, alpha, eclaircir } from './rendu/palette';
 import { creerPersonnage } from './rendu/personnages';
@@ -19,13 +20,25 @@ export const INCIDENTS: Record<Incident, { nom: string; n: number | null; mal: s
   fumee: { nom: 'Fumée', n: 0, mal: 'La cheminée est bouchée : la fumée reste en bas.', remede: 'Ramoner', fait: 'La fumée monte de nouveau par la cheminée.' },
   vitre: { nom: 'Vitre', n: 1, mal: 'La tempête a cassé une fenêtre : la pluie et le vent entrent.', malHiver: 'La tempête a cassé une fenêtre : la neige et le froid entrent.', remede: 'Poser un volet', fait: 'Le volet ferme bien la fenêtre.' },
 };
-const souris = (c: Ctx, x: number, y: number, a: number, t: number): void => {
-  c.save(); c.translate(x, y); c.rotate(a); c.scale(1.7, 1.7);
-  c.fillStyle = alpha('#1a1030', 0.3); c.beginPath(); c.ellipse(0.03, 0.05, 0.17, 0.1, 0, 0, 7); c.fill();
-  polyligneEncre(c, [{ x: -0.13, y: 0 }, { x: -0.24, y: 0.04 * Math.sin(t * 6) }, { x: -0.36, y: -0.05 * Math.sin(t * 6) }], { couleur: '#c98f86', ep: 0.028, graine: 2 });
-  polygoneEncre(c, ovale(0, 0, 0.16, 0.095, 3, 0.04, 0, 18), '#8b7d74', { ep: TRAIT.fin }); polygoneEncre(c, ovale(0.15, 0, 0.085, 0.065, 4, 0.03, 0, 14), '#9a8b81', { ep: TRAIT.fin });
-  for (const s of [-1, 1]) polygoneEncre(c, ovale(0.11, s * 0.065, 0.04, 0.04, 5, 0, 0, 10), '#d8a79d', { ep: TRAIT.detail });
-  c.fillStyle = PALETTE.encre; c.beginPath(); c.arc(0.235, 0, 0.014, 0, 7); c.fill(); c.restore();
+/** Une souris grise, du même pinceau que les lapins du jeu : pelage en mèches, ventre clair, oreilles rondes, yeux noirs. Museau vers +x. */
+const souris = (c: Ctx, x: number, y: number, a: number, t: number, graine: number): void => {
+  const robe = ['#8d8177', '#9a7f66', '#7c746f'][graine % 3]!;
+  const bat = Math.sin(t * 5);
+  c.save(); c.translate(x, y); c.rotate(a); c.scale(0.46, 0.46); c.lineJoin = c.lineCap = 'round';
+  const corps = symetrique([[-0.5, 0.03], [-0.47, 0.13], [-0.34, 0.205], [-0.14, 0.215], [0.04, 0.17], [0.13, 0.14]]);
+  c.fillStyle = alpha('#1a1030', 0.32); c.beginPath(); corps.forEach((q, i) => (i ? c.lineTo(q.x + 0.05, q.y + 0.08) : c.moveTo(q.x + 0.05, q.y + 0.08))); c.fill();
+  const queue = courbe([{ x: -0.46, y: 0 }, { x: -0.68, y: 0.07 * bat }, { x: -0.9, y: -0.06 * bat }, { x: -1.1, y: 0.1 * bat }], 6);
+  trait(c, queue, PALETTE.encre, 0.062); trait(c, queue, '#cf9f95', 0.036);
+  for (const s of [-1, 1]) { for (const [px, d] of [[-0.36, 0.2], [0.06, 0.16]] as const) { const q = ovale(px + 0.05 * bat * s, s * (d + 0.02), 0.07, 0.035, 1, 0, 0, 14); cerner(c, [q], 0.014); c.fillStyle = '#dcb0a6'; c.beginPath(); q.forEach((m, i) => (i ? c.lineTo(m.x, m.y) : c.moveTo(m.x, m.y))); c.fill(); } }
+  pelage(c, corps, robe, graine, { ep: 0.018, meches: 46, long: 0.07 });
+  for (const s of [-1, 1]) masse(c, -0.28, s * 0.1, 0.15, 0.085, s * 0.12, eclaircir(robe, 0.08), graine + s, '#3a2e28');
+  const tete = symetrique([[0.06, 0.1], [0.14, 0.135], [0.25, 0.125], [0.36, 0.08], [0.44, 0.04], [0.475, 0.012]]);
+  for (const s of [-1, 1]) { const o = ovale(0.12, s * 0.135, 0.088, 0.082, graine, 0.02, 0, 20); cerner(c, [o], 0.016); pelage(c, o, robe, graine + 4, { meches: 0 }); polygoneEncre(c, ovale(0.125, s * 0.137, 0.052, 0.048, 2, 0, 0, 16), '#dba99e', { ep: TRAIT.detail }); }
+  pelage(c, tete, eclaircir(robe, 0.06), graine + 7, { ep: 0.018, meches: 22, long: 0.045 });
+  yeux(c, 0.27, 0.075, 0.021);
+  c.fillStyle = '#c97f7a'; c.beginPath(); c.arc(0.47, 0, 0.022, 0, 7); c.fill();
+  for (const s of [-1, 1]) for (const b of [0.5, 0.9]) trait(c, [{ x: 0.42, y: s * 0.035 }, { x: 0.45 + 0.04 * Math.cos(b * 3), y: s * (0.11 + b * 0.07) }], alpha('#f4ece0', 0.9), 0.009);
+  c.restore();
 };
 const blob = (c: Ctx, x: number, y: number, r: number, t: string, a: number): void => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, alpha(t, a)); g.addColorStop(1, alpha(t, 0)); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); };
 const P = 40;
@@ -65,7 +78,7 @@ export function dessinerIncident(c: Ctx, quoi: Incident, k: number, t: number, h
     if (fini > 0 && k > 0) qui(2.6, 2.1, -2.3, 'marteler');
   } else if (quoi === 'souris') {
     for (let i = 0; i < 26; i++) { c.globalAlpha = Math.min(1, k * 2); polygoneEncre(c, ovale(1.4 + Math.sin(i * 7.3) * 0.75, 1.75 + Math.cos(i * 4.1) * 0.4, 0.035, 0.022, i, 0, 0, 8), '#dfb75a', { ep: TRAIT.detail }); } c.globalAlpha = 1;
-    if (k > 0.02) for (const [x, y, a, u] of [[1.9, 1.95, 2.4, 0], [1.2, 2.55, 5.3, 1], [2.9, 1.85, 3, 2], [3.7, 3.4, 0.4, 3]] as const) { const f = fini * 4; const pas = 0.05 * Math.sin(t * 5 + u * 2); souris(c, x + Math.cos(a + 2.2) * f + pas, y + Math.sin(a + 2.2) * f, f > 0.01 ? a + 2.2 : a, t + u); }
+    if (k > 0.02) for (const [x, y, a, u] of [[1.9, 1.95, 2.4, 0], [1.2, 2.55, 5.3, 1], [2.9, 1.85, 3, 2], [3.7, 3.4, 0.4, 3]] as const) { const f = fini * 4; const pas = 0.05 * Math.sin(t * 5 + u * 2); souris(c, x + Math.cos(a + 2.2) * f + pas, y + Math.sin(a + 2.2) * f, f > 0.01 ? a + 2.2 : a, t + u, u + 3); }
     if (fini > 0) { c.save(); c.globalAlpha = Math.min(1, fini * 2); for (const o of creerMeuble('chat', 2.2, 2.35, 0.5, { graine: 4 })) o.dessiner(c, env); c.restore(); }
   } else if (quoi === 'eau') {
     c.save(); c.beginPath(); for (const [x, y, l, h] of [[0.2, 0.2, 5.2, 4.2], [5.6, 0.2, 3.2, 4.2], [0.2, 4.65, 3.65, 3.2], [4.15, 4.65, 4.7, 4.7], [4.15, 9.65, 4.7, 4.2]] as const) c.rect(x, y, l, h); c.clip();

@@ -1,0 +1,40 @@
+import type { Vec } from './rendu/contrat';
+import { contourEncre, ligneEncre, polygoneEncre, polyligneEncre, TRAIT, tracer } from './rendu/encre';
+import { ovale, rectangle, rectangleArrondi } from './rendu/formes';
+import { envPourHeure } from './rendu/env';
+import { creerMeuble } from './rendu/meubles';
+import { PALETTE, alpha, assombrir, eclaircir } from './rendu/palette';
+import { carreaux, paille, planches, tissu } from './rendu/textures';
+import { biseau, ombreContact } from './rendu/volume';
+
+/** MAQUETTE SEULEMENT. Huit meubles proposés pour les étages, le grenier et le sous-sol, avec les pinceaux du jeu. Centrés sur (0, 0), en mètres. */
+type Ctx = CanvasRenderingContext2D;
+const env = { ...envPourHeure(13), pxParM: 56 };
+export const NEUFS = [
+  { nom: 'Lits superposés', niveau: 2, dit: 'Deux personnes dorment dans la place d’un seul lit.' },
+  { nom: 'Lit clos', niveau: 4, dit: 'Un lit dans une armoire : on y a chaud, même au grenier.' },
+  { nom: 'Malle basse', niveau: 2, dit: 'Un rangement assez bas pour aller sous la pente du toit.' },
+  { nom: 'Banc-coffre', niveau: 3, dit: 'On s’assoit dessus, on range dedans.' },
+  { nom: 'Poêle de faïence', niveau: 5, dit: 'Il chauffe un étage entier avec peu de bois.' },
+  { nom: 'Paravent', niveau: 4, dit: 'Il sépare une chambre en deux et coupe les courants d’air.' },
+  { nom: 'Panier du chat', niveau: 1, dit: 'Le chat y dort, et les souris restent loin du grain.' },
+  { nom: 'Poulie', niveau: 3, dit: 'Dehors, elle monte les grosses charges au grenier.' },
+] as const;
+const bois = (c: Ctx, x: number, y: number, l: number, h: number, a: number, t: string, g: number, ombre = 0.1): void => { const q = rectangle(x, y, l, h); if (ombre) ombreContact(c, q, ombre, 0.5); planches(c, q, { angle: a, teinte: t, largeur: 0.22, longueur: 3, graine: g, usure: 0.2 }); biseau(c, q, 0.04, 0.9); contourEncre(c, q, { ep: TRAIT.moyen, graine: g }); };
+const drap = (c: Ctx, x: number, y: number, l: number, h: number, t: string, g: number): void => { const q = rectangleArrondi(x, y, l, h, 0.06); tissu(c, q, { teinte: t, graine: g, plis: 0.15 }); contourEncre(c, q, { ep: TRAIT.moyen, graine: g }); };
+const oreiller = (c: Ctx, x: number, y: number, l: number): void => { const q = rectangleArrondi(x, y, l, 0.34, 0.1); polygoneEncre(c, q, PALETTE.tissuCreme, { ep: TRAIT.moyen }); biseau(c, q, 0.06, 0.7); };
+const [CH, FO] = [Math.PI / 2, 0];
+const DESSINS: readonly ((c: Ctx) => void)[] = [
+  (c) => { bois(c, 0.1, 0.12, 1.15, 2.1, CH, assombrir(PALETTE.bois, 0.2), 2, 0.2); drap(c, 0.16, 0.5, 0.95, 1.2, PALETTE.tissuBleu, 5); ombreContact(c, rectangle(-0.06, -0.06, 1.1, 2.05), 0.22, 0.6); bois(c, -0.06, -0.06, 1.1, 2.05, CH, PALETTE.bois, 4, 0); oreiller(c, -0.06, -0.78, 0.8); drap(c, -0.06, 0.18, 0.92, 1.4, PALETTE.tissuRouge, 8); for (const [x, y] of [[-0.58, -1.05], [0.46, -1.05], [-0.58, 0.93], [0.46, 0.93]] as const) bois(c, x, y, 0.16, 0.16, FO, PALETTE.boisClair, 3, 0.05);
+    for (const s of [-0.13, 0.13]) bois(c, 0.72, 0.35 + s * 1.7, 0.36, 0.07, FO, PALETTE.boisClair, 6, 0.04); for (const x of [0.58, 0.88]) bois(c, x, 0.35, 0.07, 0.75, CH, PALETTE.boisClair, 7, 0.04); },
+  (c) => { bois(c, 0, 0, 1.55, 2.2, CH, '#74391f', 3, 0.2); const q = rectangle(0.1, 0.05, 1.05, 1.85); c.fillStyle = '#2a1710'; tracer(c, q); c.fill(); drap(c, 0.1, 0.3, 0.95, 1.2, PALETTE.tissuVert, 5); oreiller(c, 0.1, -0.62, 0.85); bois(c, -0.63, 0, 0.18, 2.2, CH, '#8c4a28', 5, 0); for (const y of [-0.55, 0.55]) { bois(c, 0.74, y, 0.16, 1.02, CH, '#8c4a28', 9, 0.06); polygoneEncre(c, ovale(0.74, y, 0.045, 0.045, 1, 0, 0, 10), PALETTE.or, { ep: TRAIT.detail }); } c.fillStyle = alpha('#150b08', 0.28); c.fillRect(-0.45, -0.9, 1.1, 0.5); },
+  (c) => { bois(c, 0, 0, 1.5, 0.62, FO, PALETTE.bois, 4, 0.16); for (const x of [-0.5, 0, 0.5]) { const q = rectangle(x, 0, 0.1, 0.66); polygoneEncre(c, q, PALETTE.fer, { ep: TRAIT.fin }); for (const y of [-0.2, 0.2]) polygoneEncre(c, ovale(x, y, 0.025, 0.025, 1, 0, 0, 8), eclaircir(PALETTE.fer, 0.4), { ep: TRAIT.detail }); } polygoneEncre(c, rectangle(0.25, 0.3, 0.16, 0.1), PALETTE.or, { ep: TRAIT.fin }); for (const s of [-1, 1]) polyligneEncre(c, [{ x: s * 0.76, y: -0.13 }, { x: s * 0.88, y: 0 }, { x: s * 0.76, y: 0.13 }], { couleur: '#c9a265', ep: 0.05 }); },
+  (c) => { bois(c, 0, -0.26, 1.8, 0.14, FO, assombrir(PALETTE.bois, 0.1), 3, 0.12); bois(c, 0, 0.06, 1.8, 0.52, FO, PALETTE.boisClair, 6, 0.14); drap(c, -0.45, 0.06, 0.78, 0.42, PALETTE.tissuRouge, 4); drap(c, 0.45, 0.06, 0.78, 0.42, PALETTE.tissuRouge, 7); for (const s of [-1, 1]) bois(c, s * 0.92, -0.02, 0.13, 0.66, CH, PALETTE.bois, 5, 0.06); polygoneEncre(c, rectangle(0, 0.32, 0.14, 0.08), PALETTE.fer, { ep: TRAIT.fin }); },
+  (c) => { const q = rectangleArrondi(0, 0, 1.15, 1, 0.12); ombreContact(c, q, 0.24, 0.55); carreaux(c, q, { teinte: '#e8e2d2', teinte2: '#3f6f9a', taille: 0.23, graine: 3 }); biseau(c, q, 0.1, 1); contourEncre(c, q, { ep: TRAIT.fort, graine: 2 }); const h = rectangleArrondi(0, -0.05, 0.78, 0.62, 0.08); carreaux(c, h, { teinte: '#f4efe2', teinte2: '#4d84b3', taille: 0.16, graine: 6 }); biseau(c, h, 0.07, 1); contourEncre(c, h, { ep: TRAIT.moyen }); polygoneEncre(c, ovale(0, -0.1, 0.17, 0.17, 2, 0, 0, 20), PALETTE.fer, { ep: TRAIT.moyen }); polygoneEncre(c, ovale(0, -0.1, 0.1, 0.1, 2, 0, 0, 16), '#1a1210', { ep: TRAIT.fin }); polygoneEncre(c, rectangle(0, 0.5, 0.36, 0.13), PALETTE.fer, { ep: TRAIT.fin }); const g = c.createRadialGradient(0, 0.62, 0, 0, 0.62, 0.55); g.addColorStop(0, alpha(PALETTE.lumiereChaude, 0.75)); g.addColorStop(1, alpha(PALETTE.lumiereChaude, 0)); c.fillStyle = g; c.fillRect(-0.6, 0.5, 1.2, 0.8); },
+  (c) => { const z: Vec[] = [{ x: -1, y: 0.16 }, { x: -0.34, y: -0.16 }, { x: 0.34, y: 0.16 }, { x: 1, y: -0.16 }]; for (let i = 0; i < 3; i++) { const [a, b] = [z[i]!, z[i + 1]!]; c.save(); c.translate((a.x + b.x) / 2, (a.y + b.y) / 2); c.rotate(Math.atan2(b.y - a.y, b.x - a.x)); const l = Math.hypot(b.x - a.x, b.y - a.y); c.fillStyle = alpha('#1a1030', 0.35); c.fillRect(-l / 2 + 0.1, 0, l, 0.42); bois(c, 0, 0, l, 0.17, FO, '#8c4a28', i, 0); const q = rectangle(0, 0, l - 0.16, 0.08); tissu(c, q, { teinte: PALETTE.tissuVert, graine: i, plis: 0.1 }); contourEncre(c, q, { ep: TRAIT.fin }); c.restore(); } for (const q of z) polygoneEncre(c, ovale(q.x, q.y, 0.075, 0.075, 1, 0, 0, 12), PALETTE.or, { ep: TRAIT.fin }); },
+  (c) => { const q = ovale(0, 0, 0.6, 0.48, 3, 0.03, 0, 30); ombreContact(c, q, 0.16, 0.5); polygoneEncre(c, q, '#b98a4c', { ep: TRAIT.fort }); for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.283; ligneEncre(c, { x: Math.cos(a) * 0.47, y: Math.sin(a) * 0.36 }, { x: Math.cos(a + 0.12) * 0.59, y: Math.sin(a + 0.12) * 0.47 }, { ep: TRAIT.fin, graine: i }); } const d = ovale(0, 0, 0.45, 0.34, 4, 0.04, 0, 26); paille(c, d, { graine: 4, teinte: '#e3c676' }); contourEncre(c, d, { ep: TRAIT.moyen });
+    // Le chat roux du jeu, roulé en boule.
+    c.save(); c.scale(1.35, 1.35); for (const o of creerMeuble('chat', 0, 0, 0, { modele: 0, graine: 4 })) o.dessiner(c, env); c.restore(); },
+  (c) => { bois(c, 0, -0.75, 1.5, 0.3, FO, assombrir(PALETTE.bois, 0.15), 3, 0.1); bois(c, 0, -0.1, 0.2, 1.5, CH, PALETTE.bois, 5, 0.14); bois(c, -0.25, -0.42, 0.1, 0.62, CH, PALETTE.boisClair, 6, 0.04); bois(c, 0.25, -0.42, 0.1, 0.62, CH, PALETTE.boisClair, 7, 0.04); polygoneEncre(c, ovale(0, 0.52, 0.2, 0.2, 1, 0, 0, 24), PALETTE.boisClair, { ep: TRAIT.moyen }); polygoneEncre(c, ovale(0, 0.52, 0.06, 0.06, 1, 0, 0, 12), PALETTE.fer, { ep: TRAIT.fin }); polyligneEncre(c, [{ x: 0.19, y: 0.5 }, { x: 0.24, y: 0.72 }, { x: 0.18, y: 0.95 }], { couleur: '#d9bd84', ep: 0.05 }); const q = ovale(0.16, 1.1, 0.3, 0.25, 5, 0.08, 0, 22); ombreContact(c, q, 0.18, 0.5); polygoneEncre(c, q, '#cdb07a', { ep: TRAIT.moyen }); polyligneEncre(c, [{ x: 0.05, y: 1 }, { x: 0.17, y: 1.07 }, { x: 0.28, y: 1 }], { couleur: '#7a5a2e', ep: 0.045 }); },
+];
+export function dessinerNeuf(c: Ctx, i: number, x: number, y: number, k: number): void { c.save(); c.translate(x, y); c.scale(k, k); c.lineJoin = c.lineCap = 'round'; DESSINS[i]!(c); c.restore(); }

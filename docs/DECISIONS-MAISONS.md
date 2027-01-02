@@ -151,6 +151,19 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 
 - « tu peux construire aussi le prochaine chapitre dans la maquette » : le chapitre 7, les maisons qui vieillissent. Durées, états, soins et questions y sont des propositions.
 
+- « finalement construit tous les chapitre dans la maquette » : les chapitres 8 (les ruines), 9 (les nouveaux meubles) et 10 (gérer une maison) sont construits sans attendre ses choix entre chacun. Tout y est proposition.
+
+## Ses choix, tour 9 (mot à mot)
+
+- J’accepte : Les toits fermés ; Quand tu zoomes ; Les boutons selon la maison ; Les tuiles dans Construire ; Poser tes lucarnes ; Les échelles ; L’escalier du dehors ; Combien ça coûte ; Les greniers ; Un grenier sans étage ; À quoi il sert
+- On change : Le toit troué et les autres incidents (me refaire les souris avec nos graphique)
+- Avec le toit troué, quels incidents garder ? Les cinq.
+- À quelle fréquence ? Rares : un ou deux par année.
+- Qui les règle ? Mes gens tout seuls s’ils sont libres, sinon moi.
+- Encore à revoir : tout le sous-sol, la température, les maisons qui vieillissent. « je suis rendu au chapitre 5 ». Ses réponses collées sur ces chapitres (les mêmes que celles conseillées) ne comptent qu'une fois leurs pages acceptées.
+
+- « juste s'assurer que nous ne pouvons pas mettre des fenetre dans le sous-sol » : aucune fenêtre au sous-sol ; Construire refuse et dit pourquoi.
+
 ## Pas décidé
 
 Qui entretient, et avec quoi ; ce que changent les états ; comment il est prévenu ; ce qu'on fait d'une ruine ; le coût d'un étage ; combien d'étages au plus.

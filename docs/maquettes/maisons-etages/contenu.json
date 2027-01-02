@@ -104,16 +104,14 @@
     {
      "id": "grenier-usage",
      "nom": "À quoi il sert",
-     "dit": "Trois exemples : du grain, des lits ou du foin. Tu mélanges comme tu veux.",
-     "avant": "Annule tout, et reviens à l’ancienne formule.",
-     "fait": "C’est l’ancienne formule, avec le bonus convenu."
+     "dit": "Trois exemples : du grain, des lits ou du foin. Tu mélanges comme tu veux."
     },
     {
      "id": "incidents",
      "nom": "Le toit troué et les autres incidents",
      "dit": "Touche un incident, choisis l’hiver ou l’été, puis le bouton du bas pour le régler.",
-     "avant": "Refais la page du toit troué avec toutes les options, et toujours la même neige.",
-     "fait": "Les six incidents sont sur une seule page, avec la même neige partout. L’hiver, elle entre aussi par le toit troué et par la vitre cassée. Touche G une deuxième fois pour voir les trous du dehors."
+     "avant": "Refais-moi les souris avec nos graphiques.",
+     "fait": "Elles sont refaites avec le même pinceau que les lapins du jeu : le pelage, les oreilles rondes et les moustaches. Le reste n’a pas bougé."
     }
    ]
   },
@@ -124,8 +122,8 @@
      "id": "cave",
      "nom": "Le sous-sol",
      "dit": "Il passe sous le balcon et la rue. La trappe d’aujourd’hui devient son entrée, et garde ce qu’elle contient.",
-     "avant": "Aussi grand qu’on veut, dans sa zone.",
-     "fait": "Deux grandes pièces creusées plus loin que la maison."
+     "avant": "Aussi grand qu’on veut, dans sa zone. Et pas de fenêtre au sous-sol.",
+     "fait": "Deux grandes pièces creusées plus loin que la maison. Aucune fenêtre : dans le jeu, Construire refusera d’en poser une au sous-sol et dira pourquoi."
     },
     {
      "id": "chantier",
@@ -185,6 +183,42 @@
      "dit": "Touche « Une année passe » et lis l’avertissement. Essaie avec personne, puis avec tes gens.",
      "avant": "Ta maison peut tomber en ruine si elle n’est pas entretenue.",
      "fait": "Le jeu t’avertit à chaque état, avec le temps qu’il reste et ce qu’il faut pour réparer."
+    }
+   ]
+  },
+  {
+   "nom": "Les ruines",
+   "ecrans": [
+    {
+     "id": "ruine",
+     "nom": "Ce qu’on fait d’une ruine",
+     "dit": "Choisis les murs, puis ramasse, déblaie, rebâtis ou laisse-la.",
+     "avant": "On garde les ruines. Environ un quart des meubles et des réserves se perd.",
+     "fait": "La ruine reste sur la carte tant que tu n’y touches pas. Déblayer rend environ un tiers des matériaux."
+    }
+   ]
+  },
+  {
+   "nom": "Les nouveaux meubles",
+   "ecrans": [
+    {
+     "id": "neufs",
+     "nom": "Huit meubles neufs",
+     "dit": "Touche un nom pour voir le meuble de près et lire à quoi il sert.",
+     "avant": "Un chapitre pour de nouveaux meubles.",
+     "fait": "Huit meubles pour le grenier, l’étage et le sous-sol. Aucun n’existe déjà dans le jeu."
+    }
+   ]
+  },
+  {
+   "nom": "Gérer une maison",
+   "ecrans": [
+    {
+     "id": "gerer",
+     "nom": "La fiche d’une maison",
+     "dit": "Trois versions, à choisir en bas. Essaie les boutons de chacune.",
+     "avant": "Un chapitre sur la gestion d’une maison.",
+     "fait": "Version 1, une seule fiche. Version 2, étage par étage. Version 3, la maison en tranches, avec une petite image par étage."
     }
    ]
   }
@@ -562,7 +596,8 @@
     "Seulement ceux du temps : eau, neige et vitre",
     "Seulement les souris et la cheminée",
     "Aucun, le toit troué suffit"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 4,
@@ -571,7 +606,8 @@
    "reponses": [
     "Rares : un ou deux par année",
     "Plus souvent : un par saison"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 4,
@@ -580,7 +616,8 @@
    "reponses": [
     "Mes gens tout seuls s’ils sont libres, sinon moi",
     "Toujours moi"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 7,
@@ -626,6 +663,64 @@
    "reponses": [
     "À chaque état, avec le temps qu’il reste",
     "Seulement avant la ruine"
+   ]
+  },
+  {
+   "chapitre": 8,
+   "cle": "tiers",
+   "texte": "Combien de matériaux rend une ruine ?",
+   "reponses": [
+    "Environ un tiers",
+    "La moitié",
+    "Rien"
+   ]
+  },
+  {
+   "chapitre": 8,
+   "cle": "rebatir",
+   "texte": "Rebâtir au même endroit ?",
+   "reponses": [
+    "Un tiers de moins à payer, car les fondations ont servi",
+    "Le plein prix"
+   ]
+  },
+  {
+   "chapitre": 8,
+   "cle": "gens",
+   "texte": "Que pensent les gens d’une ruine au village ?",
+   "reponses": [
+    "Elle baisse un peu ton estime tant qu’elle est là",
+    "Rien du tout"
+   ]
+  },
+  {
+   "chapitre": 9,
+   "cle": "neufs",
+   "texte": "Quels meubles neufs garder ?",
+   "reponses": [
+    "Les huit",
+    "Seulement les lits et la malle",
+    "J’écris lesquels dans la case du haut"
+   ]
+  },
+  {
+   "chapitre": 10,
+   "cle": "fiche",
+   "texte": "Quelle version de la fiche ?",
+   "reponses": [
+    "La 2, étage par étage",
+    "La 1, une seule fiche",
+    "La 3, la maison en tranches"
+   ]
+  },
+  {
+   "chapitre": 10,
+   "cle": "ouvrir",
+   "texte": "Comment ouvrir cette fiche ?",
+   "reponses": [
+    "En touchant la maison, puis « Gérer »",
+    "Dans Royaume, Domaine, comme aujourd’hui",
+    "Les deux"
    ]
   }
  ]

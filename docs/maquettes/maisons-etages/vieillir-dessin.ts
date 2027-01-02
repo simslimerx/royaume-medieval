@@ -16,12 +16,12 @@ type Ctx = CanvasRenderingContext2D;
 export type Matiere = 'torchis' | 'bois' | 'colombages' | 'pierre' | 'marbre';
 export const AGES = ['Neuve', 'Patinée', 'Usée', 'Délabrée', 'Ruine'] as const;
 /** Années sans aucun soin, de neuve à ruine. */
-export const VIES: Record<Matiere, { nom: string; ans: number; toit: string; signes: readonly [string, string, string, string, string]; soin: string }> = {
-  torchis: { nom: 'Torchis', ans: 6, toit: 'chaume', signes: ['L’enduit est lisse.', 'L’enduit ternit.', 'Des fissures, et des plaques qui tombent.', 'Des trous dans les murs : on voit dehors.', 'Il reste des tas de terre et quelques piquets.'], soin: '12 paniers d’argile et 6 bottes de paille' },
-  bois: { nom: 'Bois', ans: 10, toit: 'bardeaux', signes: ['Le bois est clair.', 'Le bois grisonne.', 'Des planches se fendent.', 'Des planches manquent, le vent passe.', 'Il reste des poutres couchées.'], soin: '14 bûches et 8 planches' },
-  colombages: { nom: 'Colombage', ans: 14, toit: 'tuiles', signes: ['Les poutres et l’enduit sont nets.', 'L’enduit ternit entre les poutres.', 'L’enduit se fend entre les poutres.', 'L’enduit tombe, les poutres tiennent.', 'Il reste des poutres et de la terre.'], soin: '8 bûches et 8 paniers d’argile' },
-  pierre: { nom: 'Pierre', ans: 30, toit: 'tuiles_brunes', signes: ['Les joints sont pleins.', 'La mousse s’installe.', 'Les joints se creusent.', 'Des pierres tombent du haut des murs.', 'Il reste le bas des murs, pris par le lierre.'], soin: '20 pierres et 4 sacs de chaux' },
-  marbre: { nom: 'Marbre', ans: 60, toit: 'tuiles_vernissees', signes: ['Le marbre brille.', 'Le marbre ternit un peu.', 'De fines fentes et du lierre.', 'Des dalles se détachent.', 'Il reste de beaux murs blancs à demi debout.'], soin: '6 dalles de marbre et 4 sacs de chaux' },
+export const VIES: Record<Matiere, { nom: string; ans: number; toit: string; signes: readonly [string, string, string, string, string]; soin: string; /** Ce que l'on tire de la ruine, un tiers environ. */ recup: string }> = {
+  torchis: { nom: 'Torchis', ans: 6, toit: 'chaume', signes: ['L’enduit est lisse.', 'L’enduit ternit.', 'Des fissures, et des plaques qui tombent.', 'Des trous dans les murs : on voit dehors.', 'Il reste des tas de terre et quelques piquets.'], soin: '12 paniers d’argile et 6 bottes de paille', recup: '4 bûches et 8 paniers d’argile' },
+  bois: { nom: 'Bois', ans: 10, toit: 'bardeaux', signes: ['Le bois est clair.', 'Le bois grisonne.', 'Des planches se fendent.', 'Des planches manquent, le vent passe.', 'Il reste des poutres couchées.'], soin: '14 bûches et 8 planches', recup: '20 bûches et 9 planches' },
+  colombages: { nom: 'Colombage', ans: 14, toit: 'tuiles', signes: ['Les poutres et l’enduit sont nets.', 'L’enduit ternit entre les poutres.', 'L’enduit se fend entre les poutres.', 'L’enduit tombe, les poutres tiennent.', 'Il reste des poutres et de la terre.'], soin: '8 bûches et 8 paniers d’argile', recup: '24 bûches et 6 paniers d’argile' },
+  pierre: { nom: 'Pierre', ans: 30, toit: 'tuiles_brunes', signes: ['Les joints sont pleins.', 'La mousse s’installe.', 'Les joints se creusent.', 'Des pierres tombent du haut des murs.', 'Il reste le bas des murs, pris par le lierre.'], soin: '20 pierres et 4 sacs de chaux', recup: '70 pierres et 8 planches' },
+  marbre: { nom: 'Marbre', ans: 60, toit: 'tuiles_vernissees', signes: ['Le marbre brille.', 'Le marbre ternit un peu.', 'De fines fentes et du lierre.', 'Des dalles se détachent.', 'Il reste de beaux murs blancs à demi debout.'], soin: '6 dalles de marbre et 4 sacs de chaux', recup: '60 dalles de marbre et 30 pierres' },
 };
 const suivre = (c: Ctx, z: readonly Vec[]): void => { c.beginPath(); z.forEach((q, i) => (i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y))); c.closePath(); };
 
@@ -43,7 +43,7 @@ function lierre(c: Ctx, x: number, y: number, r: number, g: number): void {
 }
 
 /** `ouvert` : toit ôté. Une ruine n'a plus de toit. */
-export function peindreAgee(plan: PlanMaison, meubles: readonly { type: string; x: number; y: number; angle: number; modele: number }[], m: Matiere, age: number, ouvert: boolean): Image {
+export function peindreAgee(plan: PlanMaison, meubles: readonly { type: string; x: number; y: number; angle: number; modele: number }[], m: Matiere, age: number, ouvert: boolean, etat: 'debout' | 'ramassee' | 'deblayee' | 'laissee' = 'debout'): Image {
   const o = { x: plan.x, y: plan.y };
   const contour = plan.pieces[0]!.contour.map((q) => ({ x: q.x + o.x, y: q.y + o.y }));
   const b = boite(contour);
@@ -54,7 +54,17 @@ export function peindreAgee(plan: PlanMaison, meubles: readonly { type: string; 
   /** Un point du tour de la maison, `u` de 0 à 1 ; `d` : vers le dehors. */
   const tour = (u: number, d = 0): Vec & { h: boolean } => { const s = ((u % 1) + 1) % 1 * 2 * (L + H); if (s < L) return { x: b.x0 + s, y: b.y0 - d, h: true }; if (s < L + H) return { x: b.x1 + d, y: b.y0 + s - L, h: false }; if (s < 2 * L + H) return { x: b.x1 - (s - L - H), y: b.y1 + d, h: true }; return { x: b.x0 - d, y: b.y1 - (s - 2 * L - H), h: false }; };
   return batirImage(b, 2.6, (c, scene) => {
-    const objets: ObjetScene[] = meubles.flatMap((x, i) => creerMeuble(x.type, x.x, x.y, x.angle, { modele: x.modele, graine: i * 7 + 3, ...(age > 2 && /foyer|atre/.test(x.type) && { feu: 'vide' as const }) }));
+    if (etat === 'deblayee') {
+      // La place nette : la terre tassée, et ce que l'on a mis de côté.
+      for (const [d, a] of [[0.95, 0.3], [0.72, 0.6], [0.5, 1]] as const) {
+        const z = Array.from({ length: 72 }, (_, i) => { const p = tour(i / 72, d + 0.16 * (hacher(i, 90) - 0.3)); return { x: p.x, y: p.y + (p.y > b.y1 ? 0.35 : 0) }; });
+        c.save(); suivre(c, z); c.clip(); c.globalAlpha = a; terreBattue(c, rectangle((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, L + 4, H + 5), { teinte: '#8a6b42', graine: 5 }); c.restore();
+      }
+      for (let i = 0; i < 26; i++) debris(c, m, b.x0 + 0.9 + (i % 7) * 0.24 + hacher(i, 91) * 0.1, b.y0 + 0.8 + Math.floor(i / 7) * 0.24 + hacher(i, 92) * 0.1, 0.13, i);
+      for (let i = 0; i < 6; i++) { const q = rectangle(b.x1 - 1.35, b.y0 + 0.75 + i * 0.2, 1.9, 0.17, (hacher(i, 93) - 0.5) * 0.06); ombreContact(c, q, 0.06, 0.4); planches(c, q, { angle: 0, teinte: PALETTE.bois, largeur: 0.2, longueur: 3, graine: i, usure: 0.6 }); contourEncre(c, q, { ep: TRAIT.fin, graine: i }); }
+      return;
+    }
+    const objets: ObjetScene[] = (etat === 'ramassee' || etat === 'laissee' ? [] : meubles).flatMap((x, i) => creerMeuble(x.type, x.x, x.y, x.angle, { modele: x.modele, graine: i * 7 + 3, ...(age > 2 && /foyer|atre/.test(x.type) && { feu: 'vide' as const }) }));
     // Au pied des murs, dehors : ce qui est tombé, et l'herbe que l'on ne coupe plus.
     const egout = dedans ? 0.35 : 0.72;
     const dehors = (): void => {
@@ -95,6 +105,13 @@ export function peindreAgee(plan: PlanMaison, meubles: readonly { type: string; 
     }
     dehors();
     if (age > 1 && (m === 'pierre' || m === 'marbre')) for (let i = 0; i < age * 2; i++) { const p = tour(0.07 + i * 0.13); lierre(c, p.x, p.y, 0.24 + 0.08 * age, i); }
+    if (etat === 'laissee') {
+      // Dix ans plus tard : l'herbe, le lierre et un jeune arbre.
+      for (let i = 0; i < 60; i++) touffe(c, b.x0 - 0.4 + hacher(i, 95) * (L + 0.8), b.y0 - 0.2 + hacher(i, 96) * (H + 0.6), 0.3, i + 70);
+      for (let i = 0; i < 16; i++) { const p = tour(i / 16); lierre(c, p.x, p.y, 0.48, i + 9); }
+      const a = { x: b.x0 + 3.4, y: b.y0 + 1.5 }; c.fillStyle = alpha('#1a1030', 0.3); c.beginPath(); c.ellipse(a.x + 0.2, a.y + 0.3, 0.85, 0.75, 0, 0, 7); c.fill();
+      for (let i = 0; i < 90; i++) { const w = hacher(i, 97) * 6.28; const d = 0.78 * Math.sqrt(hacher(i, 98)); polygoneEncre(c, ovale(a.x + Math.cos(w) * d, a.y + Math.sin(w) * d, 0.14, 0.11, i, 0.15, 0, 9), ['#4c8a2c', '#69a83a', '#86c04c'][i % 3]!, { ep: TRAIT.detail, graine: i }); }
+    }
     void env;
   });
 }
