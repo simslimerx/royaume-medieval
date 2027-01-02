@@ -193,6 +193,7 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - Quelle version de la fiche ? La 2, étage par étage.
 - Comment ouvrir cette fiche ? En touchant la maison, puis « Gérer ».
 - « Rajoute aussi que au sous-sol il fait sombre, dont difficile a voir, le seul eclairage que nous pouvons est notre source de lumiere » : au sous-sol il fait noir ; on ne voit que ce qu'éclaire la lumière que l'on porte. À trancher au chapitre 5 : les lanternes posées, descendre sans lumière, ses gens.
+- « est ce que tu peux rajouter des effet de flamme dans la luminosité ? Genre un peu orangé et le cerclé de lumiere un peu comme si la flamme bougeait ? » : lumière orangée, bord qui danse ; la torche bouge beaucoup, la lanterne peu.
 - Pages encore à revoir : Le noir du sous-sol ; Le chantier (la pierre qui sort) ; Deux sous-sols ; Le toit troué et les autres incidents (souris refaites) ; Creuser plus loin ; La cave à vin ; Chaque réserve à sa place ; La température ; Chaque matériau à sa façon ; Les années passent ; Ce qu’on fait d’une ruine ; Huit meubles neufs ; La fiche d’une maison.
 
 ## Pas décidé

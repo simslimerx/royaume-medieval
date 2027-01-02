@@ -1,6 +1,6 @@
 import { env } from './etages-dessin';
 import type { Vec } from './rendu/contrat';
-import { PALETTE, alpha } from './rendu/palette';
+import { alpha } from './rendu/palette';
 import { creerPersonnage } from './rendu/personnages';
 
 /** MAQUETTE SEULEMENT. Le noir du sous-sol : on n'y voit que ce qu'éclaire la lumière que l'on porte, et les lanternes posées si on les allume. */
@@ -22,20 +22,44 @@ function marcheur(temps: number): Vec & { angle: number } {
   return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, angle: Math.atan2(b.y - a.y, b.x - a.x) + (u < 1 ? 0 : Math.PI) };
 }
 
+interface Feu extends Vec { r: number; clair: number; /** 1 : flamme nue ; 0,35 : derrière une vitre ; 0 : pas de feu. */ vif: number; graine: number }
+/** Des vagues qui ne se répètent pas à l'œil : entre -1 et 1. */
+const vague = (t: number, g: number): number => (Math.sin(t * 5.3 + g) + Math.sin(t * 8.9 + g * 2.3) * 0.7 + Math.sin(t * 14.7 + g * 4.1) * 0.4) / 2.1;
+const eclat = (f: Feu, t: number): number => 1 - f.vif * 0.1 + f.vif * 0.1 * vague(t, f.graine);
+/** La lumière d'un feu : un grand rond qui respire, et huit langues au bord, chacune à son rythme. */
+function langues(f: Feu, t: number): (Vec & { r: number; clair: number })[] {
+  const R = f.r * (1 + 0.06 * f.vif * vague(t, f.graine));
+  const coeur = { x: f.x + 0.07 * f.vif * vague(t * 0.8, f.graine + 9), y: f.y + 0.07 * f.vif * vague(t * 0.8, f.graine + 5), r: R, clair: f.clair };
+  if (!f.vif) return [coeur];
+  return [coeur, ...Array.from({ length: 8 }, (_, i) => { const a = i * 0.785 + 0.18 * vague(t * 0.5, i * 3 + f.graine); const d = R * (0.5 + 0.13 * f.vif * vague(t * 0.9, i * 1.9 + f.graine)); return { x: f.x + Math.cos(a) * d, y: f.y + Math.sin(a) * d, r: R * 0.52, clair: f.clair * 0.5 }; })];
+}
+
 let nuit: HTMLCanvasElement | null = null;
 /** `c` est en mètres, dans le repère de la maison . */
 export function assombrirSousSol(c: Ctx, o: Vec, source: Source, allumees: boolean, temps: number): void {
   const p = marcheur(temps);
-  const tremble = source === 'torche' ? 1 + 0.035 * Math.sin(temps * 9) + 0.02 * Math.sin(temps * 23) : 1;
   c.save(); c.translate(o.x, o.y);
   creerPersonnage({ graine: 23, role: 'paysan' }, { x: p.x, y: p.y, angle: p.angle, pose: 'marcher', phase: (temps / 1.2) % 1, ...(source !== 'rien' && { objetPorte: source }) }, 'meuble').dessiner(c, env);
-  const feux = [{ x: p.x, y: p.y, r: PORTEE[source] * tremble, clair: source === 'rien' ? 0.45 : 1 }, ...(allumees ? POSEES.map((q) => ({ ...q, r: 2.3, clair: 0.9 })) : [])];
+  const feux: Feu[] = [{ x: p.x, y: p.y, r: PORTEE[source], clair: source === 'rien' ? 0.45 : 1, vif: source === 'torche' ? 1 : source === 'lanterne' ? 0.35 : 0, graine: 0 }, ...(allumees ? POSEES.map((q, i) => ({ ...q, r: 2.3, clair: 0.9, vif: 0.35, graine: i * 2.7 + 1 })) : [])];
   nuit ??= document.createElement('canvas'); nuit.width = c.canvas.width; nuit.height = c.canvas.height;
   const k = nuit.getContext('2d')!; k.fillStyle = '#07040bf2'; k.fillRect(0, 0, nuit.width, nuit.height); k.setTransform(c.getTransform());
   k.globalCompositeOperation = 'destination-out';
-  for (const f of feux) { const g = k.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r); g.addColorStop(0, alpha('#000000', f.clair)); g.addColorStop(0.5, alpha('#000000', f.clair * 0.85)); g.addColorStop(1, alpha('#000000', 0)); k.fillStyle = g; k.fillRect(f.x - f.r, f.y - f.r, f.r * 2, f.r * 2); }
+  for (const f of feux) for (const q of langues(f, temps)) { const g = k.createRadialGradient(q.x, q.y, 0, q.x, q.y, q.r); g.addColorStop(0, alpha('#000000', q.clair)); g.addColorStop(0.55, alpha('#000000', q.clair * 0.8)); g.addColorStop(1, alpha('#000000', 0)); k.fillStyle = g; k.fillRect(q.x - q.r, q.y - q.r, q.r * 2, q.r * 2); }
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(nuit, 0, 0); c.restore();
-  c.globalCompositeOperation = 'soft-light';
-  for (const f of feux.slice(source === 'rien' ? 1 : 0)) { const g = c.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r); g.addColorStop(0, alpha(PALETTE.lumiereChaude, 0.8)); g.addColorStop(1, alpha(PALETTE.lumiereChaude, 0)); c.fillStyle = g; c.fillRect(f.x - f.r, f.y - f.r, f.r * 2, f.r * 2); }
+  // La couleur du feu : jaune au cœur, orange au bord, et qui danse avec lui.
+  for (const f of feux) {
+    if (!f.vif) continue;
+    const e = eclat(f, temps);
+    for (const [mode, force] of [['soft-light', 0.7], ['multiply', 0.42], ['screen', 0.06]] as const) {
+      c.globalCompositeOperation = mode;
+      for (const q of langues(f, temps).slice(0, mode === 'screen' ? 9 : 1)) {
+        const R = q.r * (mode === 'multiply' ? 1.3 : 1);
+        const a = force * e * (mode === 'screen' && q.r < f.r * 0.8 ? 0.45 : 1);
+        const g = c.createRadialGradient(q.x, q.y, 0, q.x, q.y, R);
+        g.addColorStop(0, alpha('#ffd68a', a * (mode === 'multiply' ? 0.7 : 1))); g.addColorStop(0.5, alpha('#ff9a3c', a * 0.85)); g.addColorStop(0.8, alpha('#e8601c', a * 0.6)); g.addColorStop(1, alpha('#c8400f', 0));
+        c.fillStyle = g; c.fillRect(q.x - R, q.y - R, R * 2, R * 2);
+      }
+    }
+  }
   c.restore();
 }
