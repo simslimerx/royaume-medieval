@@ -39,6 +39,7 @@ export function avecTresor(etat: EtatJeu, id: string, nom: string, fiche: Fiche 
   const infos: InfoFiche[] = [
     ...(v.abri ? [{ texte: 'À l’abri du prêteur', ton: 'bon' as const }] : [{ texte: 'Pas à l’abri du prêteur', ton: 'attente' as const }]),
     ...siens.slice(0, 5).map(([ressource, q]) => ({ ressource, texte: quantiteEnClair(ressource, Math.floor(q)) })),
+    ...(siens.length > 5 ? [{ texte: siens.length === 6 ? 'Et une autre sorte' : `Et ${nombre(siens.length - 5)} autres sortes` }] : []),
     ...(v.places ? [{ texte: 'Bijoux et pierres', etat: `${nombre(v.prises ?? 0)} sur ${nombre(v.places)}` }] : []),
     ...(!v.abri && !v.pieces ? [{ texte: lireOr(etat).par.size > 1 ? 'Ton or va d’abord dans tes coffres.' : 'Tu n’as pas de pièces.' }] : []),
   ];
