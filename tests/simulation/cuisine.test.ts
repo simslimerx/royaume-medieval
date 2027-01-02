@@ -1,3 +1,4 @@
+import { sorteRiche } from '../../src/donnees/richesses-meubles';
 import { MOBILIER } from '../../src/donnees/mobilier';
 import { describe, expect, it } from 'vitest';
 import type { IdRessource } from '../../src/donnees/ressources';
@@ -54,7 +55,7 @@ describe('les recettes', () => {
       expect(r.palier).toBeGreaterThanOrEqual(2);
     }
     expect(new Set(Object.values(R).map((r) => r.palier)).size).toBe(5);
-    const feux = Object.values(MEUBLES).filter((f) => f.categorie === 'cuisson').map((f) => f.id);
+    const feux = Object.values(MEUBLES).filter((f) => f.categorie === 'cuisson' && sorteRiche(f.id)?.famille !== 'poele').map((f) => f.id); // Un poêle chauffe, on n’y cuit rien.
     expect(Object.keys(FEUX).sort()).toEqual(feux.sort());
     // Les atouts montent avec le palier.
     for (const p of [3, 4, 5] as const) for (const k of ['heures', 'ouvrage', 'endurance', 'sante'] as const) expect(S.PALIERS[p].atouts[k]).toBeGreaterThanOrEqual(S.PALIERS[(p - 1) as S.Palier].atouts[k]);
