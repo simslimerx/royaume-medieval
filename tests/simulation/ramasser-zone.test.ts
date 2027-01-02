@@ -121,11 +121,26 @@ describe('les phrases', () => {
     expect(range(3)).toEqual({ couleur: 'rouge', phrase: expect.stringContaining('Pas de réserve pour le bois : pose un bûcher') });
     expect(range(0.09).couleur).toBe('gris');
   });
+  it('ce qui est au sec dans le baluchon ne demande pas de place, même quand un autre tas est pris', () => {
+    const e0 = ok(S.donnerConsignes(depart(), LUI, [{ travaux: ['abattre', 'ranger'] }])).etat;
+    const sac = { id: 'sac', genre: 'sol' as const, baluchon: true as const, ...p(12, 12), contenu: { pain: 17, graines_plants: 3 } };
+    const tas = { id: 'tas', genre: 'sol' as const, ...p(14, 14), contenu: { pierre: 2 } };
+    const avecTas = (l: object[]): EtatJeu => avecSim(e0, { stocks: [...e0.simulation!.stocks.filter((s) => s.genre !== 'sol'), ...l] as never });
+    const seul = S.sesTravaux(avecTas([sac]), LUI)[0]!;
+    expect(seul.phrase).not.toMatch(/pain/);
+    // L'autre tas est déjà pris par le personnage du joueur.
+    const autres = { ...tas, contenu: { pierre: 2 } };
+    const prise = avecTas([sac, autres]);
+    const e = avecSim(prise, { personnes: prise.simulation!.personnes.map((q) => (q.id === S.ID_JOUEUR ? { ...q, activite: { genre: 'porter', etape: 'aller', cle: 'g:tas', ressource: 'pierre', de: 'tas' } as never } : q)) });
+    expect(S.sesTravaux(e, LUI)[0]!.phrase).toBe(seul.phrase);
+    expect(S.sesTravaux(ok(S.donnerConsignes(avecTas([sac]), LUI, [{ travaux: ['ranger'] }])).etat, LUI)[0]!.couleur).toBe('gris');
+  });
   it('la nuit ou à table, sa liste dit ce qui l’arrête, sous le premier travail qui l’attend', () => {
     const e = ok(S.donnerConsignes(depart(), LUI, [{ travaux: ['glaner'], zone: zone(loinDeChezSoi(depart())) }, { travaux: ['glaner'], zone: zone(autour(depart(), 'arbre')[0]!) }])).etat;
     const pendant = (genre: string): string[] => S.sesTravaux(avecSim(e, { personnes: e.simulation!.personnes.map((q) => (q.id === LUI ? { ...q, activite: { genre, etape: 'faire' } as never } : q)) }), LUI).map((x) => x.phrase);
     expect(pendant('dormir')).toEqual(['Reprend à son réveil', 'Attend son tour']);
     expect(pendant('manger')).toEqual(['Reprend après son repas', 'Attend son tour']);
+    expect(pendant('travailler')).toEqual(['Finit d’abord son ouvrage', 'Attend son tour']);
     expect(pendant('oisif')).toEqual(['Attend son tour', 'Attend son tour']);
   });
 });
