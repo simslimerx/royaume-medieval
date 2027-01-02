@@ -148,6 +148,55 @@ describe('ce que l’on bâtit se relit tel quel', () => {
   });
 });
 
+describe('rouverte au milieu des travaux, la partie est celle que l’on a quittée', () => {
+  const sols = (o: { x: number; y: number }) => Array.from({ length: 16 * 6 }, (_, i) => ({ x: Math.round(o.x * 2) + (i % 16), y: Math.round((o.y + 6) * 2) + Math.floor(i / 16) }));
+  const peint = (L: Logis, n: M.Niveau): Logis => ({ ...L, e: aNiveau(L.e, n, (v) => M.peindreSol(v, sols(L.o), 'bois')) });
+  const un = (): Logis => peint(escalier(ajouter(logis({ galerie: true }), 1), 'etage'), 1);
+  const deux = (): Logis => { const L = ajouter(un(), 2); return peint(monter(L, { forme: 'droit', richesse: 3, point: { x: L.o.x + 5.5, y: L.o.y + 3 }, mene: 'etage' }, 1), 2); };
+  const sous = (): Logis => peint(escalier(ajouter(logis({ galerie: true }), M.GRENIER), 'grenier'), M.GRENIER);
+  it.each([['un étage', un, 1], ['un deuxième étage', deux, 2], ['un grenier', sous, M.GRENIER]] as const)('%s à balcon', (_nom, faire, n) => {
+    const L = fini(faire());
+    expect(C.balconsDe(la(L.e, L), n).length).toBe(1);
+    const x = la(L.e, L).liaisons!.find((y) => y.vers === n)!;
+    const e = S.avancer(fait(C.enrichirLiaison(L.e, L.id, x.id, 4)), 1);
+    expect([e.simulation!.chantiers.some((c) => c.id === nomDuNiveauBati(L.id, n)), S.niveauPret(e, la(e, L), n)]).toEqual([true, true]);
+    const r = M.deserialiser(M.serialiser(e));
+    if (!r.ok) throw new Error(r.raison);
+    expect([r.reparations, r.etat.simulation!.batis]).toEqual([[], e.simulation!.batis]);
+    expect([S.niveauPret(r.etat, la(r.etat, L), n), volees(r.etat).length]).toEqual([true, volees(e).length]);
+  });
+});
+it('des murs tracés dans un grenier commencé : dedans, ce sont ses cloisons ; dehors, ils s’en vont', () => {
+  const trait = (a: [number, number], b: [number, number]): M.EtageMaison => {
+    let L = escalier(logis(), 'grenier');
+    const { x, y } = L.o;
+    L = { ...L, e: aNiveau(L.e, M.GRENIER, (v) => M.poserMur(v, { x: x + a[0], y: y + a[1] }, { x: x + b[0], y: y + b[1] })) };
+    const e = aNiveau(L.e, M.GRENIER, (v) => M.peindreSol(v, [0, 1, 2, 3].map((i) => ({ x: Math.round(x * 2) + 10 + i, y: Math.round(y * 2) + 2 })), 'bois'));
+    relue(e);
+    const g = M.etageDe(la(e, L), M.GRENIER)!;
+    expect(g.commence).toBe(undefined);
+    return g;
+  };
+  expect(trait([6, 0], [6, 6]).salles.length).toBe(2);
+  expect(trait([0, 0], [8, 0]).murs.length).toBe(4);
+  expect(trait([5, 1], [7, 1]).murs.length).toBe(5);
+  // D'un coin à l'autre, il barrerait l'escalier : le grenier se ferme sans lui.
+  expect(trait([0, 0], [8, 6]).murs.length).toBe(4);
+});
+it('un escalier ne se pose jamais en travers d’une longue cloison de biais', () => {
+  const L = logis({ l: 9, h: 6 });
+  const e = fait(M.poserMur(L.e, L.o, { x: L.o.x + 9, y: L.o.y + 6 }));
+  let poses = 0;
+  for (let k = 1; k < 9; k++) {
+    const r = C.poserLiaison(e, 0, { forme: 'echelle', richesse: 1, point: { x: L.o.x + k, y: L.o.y + k / 1.5 }, mene: 'grenier' });
+    if (!r.ok) continue;
+    poses++;
+    const h = la(r.etat as EtatJeu, L);
+    const cotes = C.empriseLiaison(h.liaisons![0]!, -0.07).map((q) => { const p = M.versMonde(h, q); return p.y - L.o.y > (p.x - L.o.x) / 1.5; });
+    expect(new Set(cotes).size).toBe(1);
+  }
+  expect(poses).toBeGreaterThan(0);
+});
 it('une maison copiée : ses escaliers se comptent là où ils mènent, rien n’y est déjà bâti', () => {
   const L = fini(escalier(ajouter(logis(), M.GRENIER), 'grenier'));
   const e = fait(C.commeEnBas(fait(C.poserLiaison(L.e, 0, { forme: 'echelle', richesse: 1, point: { x: L.o.x + 6, y: L.o.y + 4 }, mene: 'etage' })), L.id, 1));

@@ -198,9 +198,24 @@ function surLePlancher(p: PlanMaison, zone: readonly Vec[]): boolean {
   if (![...zone, ...milieux].every((q) => formes.some((f) => contient(f, q, AU_SOL)))) return false;
   return !traverse(p, zone);
 }
-/** Un mur passe-t-il au travers de cette place ? */
+/** Un mur passe-t-il au travers de cette place ? `zone` : convexe. Le mur est coupé par chacun de ses côtés ; s'il en reste un bout, il la traverse. */
 function traverse(p: PlanMaison, zone: readonly Vec[]): boolean {
-  return segmentsMur(p).some((s) => s.genre !== 'poteaux' && Array.from({ length: 9 }, (_, i) => ({ x: s.a.x + ((s.b.x - s.a.x) * i) / 8, y: s.a.y + ((s.b.y - s.a.y) * i) / 8 })).some((q) => contient(zone, q, -AU_SOL)));
+  const c = { x: zone.reduce((s, q) => s + q.x, 0) / zone.length, y: zone.reduce((s, q) => s + q.y, 0) / zone.length };
+  return segmentsMur(p).some((s) => {
+    if (s.genre === 'poteaux') return false;
+    let [t0, t1] = [0, 1];
+    for (const [i, a] of zone.entries()) {
+      const b = zone[(i + 1) % zone.length]!;
+      const l = distance(a, b);
+      const sens = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x) < 0 ? -1 : 1;
+      const dedans = (q: Vec): number => (sens * ((b.x - a.x) * (q.y - a.y) - (b.y - a.y) * (q.x - a.x))) / l - AU_SOL;
+      const [u, v] = [dedans(s.a), dedans(s.b)];
+      if (u <= 0 && v <= 0) return false;
+      if (u < 0) t0 = Math.max(t0, u / (u - v));
+      else if (v < 0) t1 = Math.min(t1, u / (u - v));
+    }
+    return t1 - t0 > 1e-6;
+  });
 }
 /** Les niveaux qu'une échelle relie vraiment : tous ceux où elle trouve un plancher, d'une traite. Un escalier : ses deux bouts. */
 export function niveauxDeLiaison(plan: PlanMaison, x: Liaison): readonly number[] {

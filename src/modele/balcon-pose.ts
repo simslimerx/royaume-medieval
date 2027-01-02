@@ -4,12 +4,13 @@ import { suivreBalcons } from './balcon-suivi';
 import { RAISONS_ETAGE, accorderLiaisons, arrive, avecGrenier, empriseLiaison, enDallages, moule, niveauxDeLiaison, piecesFermees, vueOutils } from './chantier-etages';
 import { blocs, nettoyer, rangees, touche } from './contour';
 import { maisonDe, numeros, remplacerMaison } from './etat';
-import { GRENIER, appuiDe, avecEtage, estCommence, etageDe, planDuNiveau, porteUnPlancher, rendreNiveau, surLeBas, surPoteaux } from './etages-maison';
+import { GRENIER, appuiDe, avecEtage, enEtage, estCommence, etageDe, planDuNiveau, porteUnPlancher, rendreNiveau, surLeBas, surPoteaux, transporter } from './etages-maison';
 import { casesDans, couvre, galeries } from './galeries';
 import { contient, distance, projeter, versLocal, versMonde } from './geometrie';
 import { hallesDe } from './halles';
 import { conclure, prendre } from './murs';
-import { type Niveau, type PlanMaison, type PlanMurs, contoursExterieurs, segmentsMur } from './plan';
+import { type Niveau, type PlanMaison, type PlanMurs, contoursExterieurs, estEnMurs, segmentsMur } from './plan';
+import { daplomb } from './pont';
 import { type ResultatDetaille, echec } from './resultat';
 import { type Carreaux, MONDE, caseDe, centreCase, ecrireCarreaux, lieuEn, lireCarreaux, transposer } from './sols-dedans';
 
@@ -198,6 +199,20 @@ function avecPoteaux(etat: EtatJeu, n: Niveau, vue: EtatJeu): { etat: EtatJeu; v
   return { etat: apres, vue: { ...sansSol, ...(garde.length && { dallages: garde }), compteur: Math.max(vue.compteur ?? 0, apres.compteur ?? 0) }, poser };
 }
 
+/** Les murs déjà tracés dans un grenier commencé y deviennent ses cloisons ; ce qui dépasse du toit, ou barrerait l'escalier, s'en va. */
+function avecCloisons(h: PlanMaison, libres: readonly PlanMaison[], ids: ReturnType<typeof numeros>): PlanMaison {
+  const p = planDuNiveau(h, GRENIER) as PlanMurs;
+  const dedans = (c: Vec): boolean => p.pieces.some((q) => contient(q.contour, c, 0.05));
+  const l = libres.filter(estEnMurs).map((m) => transporter(m, h));
+  const bout = new Map(l.flatMap((m) => m.coins.map((c) => [c.id, c])));
+  const murs = l.flatMap((m) => m.murs).filter((m) => { const [a, b] = [bout.get(m.a)!, bout.get(m.b)!]; return [0, 0.25, 0.5, 0.75, 1].every((t) => dedans({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })); });
+  if (!murs.length) return h;
+  const pris = new Set(murs.flatMap((m) => [m.a, m.b]));
+  const gardes = new Set(murs.map((m) => m.id));
+  const plan = daplomb({ ...p, coins: [...p.coins, ...[...bout.values()].filter((c) => pris.has(c.id))], murs: [...p.murs, ...murs], ouvertures: [...p.ouvertures, ...l.flatMap((m) => m.ouvertures).filter((o) => gardes.has(o.murId!))] }, (genre) => ids.id(genre === 'salle' ? 'piece' : genre));
+  const suite = avecEtage(h, GRENIER, enEtage(GRENIER, plan));
+  return (h.liaisons ?? []).every((x) => !niveauxDeLiaison(h, x).includes(GRENIER) || arrive(suite, x, GRENIER)) ? suite : h;
+}
 /** Le premier trait de sol d'un grenier commencé le planchéie tout entier : on n'y laisse pas de trou, et le toit le ferme de partout. */
 function plancherDuGrenier(etat: EtatJeu, vue: EtatJeu): { etat: EtatJeu; vue: EtatJeu } {
   const l = etat.maisons.filter((h) => etageDe(h, GRENIER)?.commence);
@@ -209,10 +224,12 @@ function plancherDuGrenier(etat: EtatJeu, vue: EtatJeu): { etat: EtatJeu; vue: E
     const sols = new Map<string, number>();
     for (const [k, sol] of transposer(peints, MONDE, h)) { const c = caseDe(k); if (porteUnPlancher(h, GRENIER, centreCase(c.x, c.y))) sols.set(sol, (sols.get(sol) ?? 0) + 1); }
     const sol = [...sols].sort((a, b) => b[1] - a[1])[0]?.[0];
-    if (sol !== undefined) neufs.set(h.id, avecGrenier(h, sol, ids));
+    if (sol !== undefined) neufs.set(h.id, avecCloisons(avecGrenier(h, sol, ids), vue.enceintes?.filter((x) => x.id === h.id) ?? [], ids));
   }
   if (!neufs.size) return { etat, vue };
-  const { dallages: _d, ...reste } = vue;
+  const { dallages: _d, enceintes, ...sans } = vue;
+  const ailleurs = enceintes?.filter((x) => !neufs.has(x.id));
+  const reste = { ...sans, ...(ailleurs?.length && { enceintes: ailleurs }) };
   return { etat: { ...etat, maisons: etat.maisons.map((h) => neufs.get(h.id) ?? h), compteur: ids.compteur }, vue: { ...reste, maisons: [...vue.maisons, ...[...neufs.values()].map((h) => planDuNiveau(h, GRENIER)!)], compteur: ids.compteur } };
 }
 /** Rend à la partie ce que les outils ont fait à ce niveau ; les escaliers suivent. */
