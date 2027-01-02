@@ -29,21 +29,12 @@ export interface Ruine {
   /** Ce qu'on peut encore ramasser dans les débris. Absent : plus rien. */
   readonly reste?: Contenu;
 }
-/** Une lanterne (ou une torche que l'on a portée) qui a déjà servi. */
-export interface ResteLanterne {
-  /** Le meuble. */
-  readonly id: string;
-  /** Heures qu'il lui reste à brûler ; 0 : vide. */
-  readonly reste: number;
-}
 export interface EtatDemeures {
   /** Jour où le pays a reçu ce réglage : rien ne vieillit d'avant. */
   readonly depuis: number;
   /** Absent d'ici : neuve, jamais encore regardée. */
   readonly soins: readonly SoinMaison[];
   readonly ruines: readonly Ruine[];
-  /** Absente d'ici : pleine. Voir `lanternes.ts`. */
-  readonly lanternes?: readonly ResteLanterne[];
 }
 
 type Brut = Record<string, unknown>;
@@ -66,7 +57,5 @@ export function relireDemeures(v: unknown, plan: (v: unknown) => PlanMaison | nu
     const id = p && nom(b);
     return p && id ? [{ id, plan: p, jour: b['jour'] as number, ...(objet(b['reste']) && { reste: contenu(b['reste']) }) }] : [];
   });
-  vus.clear();
-  const lanternes = liste(v['lanternes']).flatMap((b): ResteLanterne[] => { const id = jour(b['reste']) ? nom(b) : null; return id === null ? [] : [{ id, reste: b['reste'] as number }]; });
-  return { depuis: v['depuis'], soins, ruines, ...(lanternes.length && { lanternes }) };
+  return { depuis: v['depuis'], soins, ruines };
 }

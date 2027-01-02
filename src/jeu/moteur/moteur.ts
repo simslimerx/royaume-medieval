@@ -1969,6 +1969,8 @@ export class MoteurGl implements MoteurJeu {
   private noir: Noir = 0;
   private etatVu: EtatJeu | null = null;
   private arreterAuxMurs(s: Scene, etat: EtatJeu): void {
+    // Sans la mise à jour des maisons, les lumières du dehors restent comme avant.
+    if (!this.braises) { this.murs = { plans: [], ouverte: () => 0, toit: () => 1 }; if (this.foule) this.foule.murer = () => null; return; }
     const plans = this.etageVise < -1 ? [] : maisonsPres(batis(etat), s.zone, 9).filter((m) => (this.vie.maisons.get(m.id)?.dessin.murs ?? 1) >= 1);
     const etats = new Map<string, ReturnType<typeof etatsOuvertures>>();
     const lire = (m: string): ReturnType<typeof etatsOuvertures> => { let e = etats.get(m); if (!e) etats.set(m, (e = etatsOuvertures(etat, plans.find((p) => p.id === m)!))); return e; };

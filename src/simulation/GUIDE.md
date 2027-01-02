@@ -1304,14 +1304,14 @@ Réglage `simulation.demeures`, posé par `activerDemeures` ; ÉTEINT (`MAISONS_
 
 `lanternes.ts`, nombres dans `donnees/lanternes.ts`. Rien sans `simulation.demeures`.
 
-- Le meuble `lanterne` du joueur s'épuise : 1, 2, 4 ou 7 nuits selon `MeublePose.richesse`. Il brûle la nuit ; au sous-sol, tant que quelqu'un y est ; porté, tant qu'on le tient. `demeures.lanternes` garde les heures qui restent (absente : pleine). Vide, il prend une bougie en réserve dès qu'il doit servir ; sans bougie, il reste éteint. Ni les lanternes des familles, ni celles du jardin, ni les lampadaires ne s'épuisent.
+- Le meuble `lanterne` du joueur s'épuise : 1, 2, 4 ou 7 nuits selon `MeublePose.richesse`. Il brûle la nuit ; au sous-sol, tant que quelqu'un y est ; porté, tant qu'on le tient. `demeures.lanternes` garde les heures qui restent (absente : pleine ; `relireLanternes` est prête, mais `relireDemeures` ne l'appelle pas encore). Vide, il prend une bougie en réserve dès qu'il doit servir ; sans bougie, il reste éteint. Ni les lanternes des familles, ni celles du jardin, ni les lampadaires ne s'épuisent.
 - `tenirLumieres` (chaque minute) : qui descend (`auNiveau` < 0) prend la meilleure lanterne libre de la maison, sinon une torche (`Personne.lumiere` : l'identifiant du meuble), et la rend en remontant. Une torche portée dure une demi-nuit, puis repart avec une paille.
 - `Personne.noir` : sous terre, ni lumière en main, ni lumière posée dans la pièce. On marche et on travaille deux fois moins vite, jamais moins.
 - À lire : `lumierePortee`, `lanternesEteintes` (vides ou portées), `resteDeLanterne`, `dureeDe`, `porteeDeLumiere`, `qualiteLanterne`.
 
 ### Ce que les lumières éclairent (`src/jeu/moteur/murs-lumiere.ts`)
 
-- `couper` : une lumière s'arrête à la face cachée du premier mur, et passe par les portes autant qu'elles sont ouvertes. Muret et poteaux n'arrêtent rien ; une fenêtre arrête. Sous un toit fermé, rien de ce qui passe une porte ne se voit, et la lumière du dehors ne monte pas sur le toit. Vaut TOUJOURS, réglage éteint compris : lampadaires, torches, lueur du personnage.
+- `couper` : une lumière s'arrête à la face cachée du premier mur, et passe par les portes autant qu'elles sont ouvertes. Muret et poteaux n'arrêtent rien ; une fenêtre arrête. Sous un toit fermé, rien de ce qui passe une porte ne se voit, et la lumière du dehors ne monte pas sur le toit. Lampadaires, torches et lueur du personnage compris, avec le réglage seulement : éteint, le moteur ne coupe rien, comme avant.
 - Pour un meuble qui arrête la lumière (paravent) : `ecransDe(pose, traits)`, à mettre dans `Murs.ecrans`. Pour un feu enfermé qui sort par ses ouvertures (poêle) : `feuParOuvertures(pose, feu, demi, baie)`, une lumière par côté.
 - `noir.ts`, avec le réglage seulement : `Affichage.etage` d'une maison, `n` < 0, met le moteur dans le noir (−1 : on devine ; −2 : rien). `vif` fait danser le bord d'une flamme, beaucoup quand elle est nue, peu derrière une vitre.
 
