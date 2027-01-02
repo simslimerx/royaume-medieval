@@ -7,7 +7,7 @@ Consigne pour une séance neuve. À lire avant : `CLAUDE.md`, `docs/METHODE-MAQU
 1. TOUTES les lumières du jeu s’arrêtent aux murs et passent par les portes ouvertes. Dedans, c’est déjà vrai. À corriger : celles du DEHORS (lampadaire, torche sur pied, lueur autour du personnage), qui traversent les murs dans le jeu en ligne.
 2. Une lumière de flamme est orangée, et son bord danse : beaucoup pour une torche, peu pour une lanterne.
 3. Au sous-sol, il fait noir ; au −2, « noir noir ». On ne voit que ce qu’éclaire une lumière portée ou posée. Descendre sans lumière : on voit à peine et l’on avance lentement.
-4. La torche et la lanterne PORTÉES, dont le dessin existe déjà, servent enfin : une place « Lumière » dans la page Équipement, pour le joueur et ses gens, garnie depuis la réserve ; elle s’allume en descendant et s’éteint en remontant. Les lanternes posées restent à leur place. Ses gens prennent seuls une lumière libre de la réserve ; sans rien, on descend dans le noir, plus lentement.
+4. La torche et la lanterne PORTÉES, dont le dessin existe déjà, servent enfin : une place « Lumière » dans la page Équipement, pour le joueur et ses gens, garnie depuis la réserve ; elle s’allume en descendant et s’éteint en remontant, et s’allume aussi la nuit dehors (réglage « Au sous-sol seulement »). Les lanternes posées restent à leur place. Ses gens prennent seuls une lumière libre de la réserve ; sans rien, on descend dans le noir, plus lentement.
 5. Lanternes : simple 1 nuit, bonne 2, belle 4, superbe 7 ; la meilleure éclaire plus loin. Vide, on y remet des bougies. `MeublePose.richesse` en dit la qualité.
 6. Une fonction que le lot 7 appellera : un meuble qui arrête la lumière (le paravent) et un feu qui sort par quatre ouvertures (le poêle).
 

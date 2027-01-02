@@ -359,6 +359,7 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - Poser le sol du balcon : « La balustrade est toujours rectangle. Je le veux en forme libre » : le balcon garde la forme que le doigt a peinte (en L, en escalier, autour d’un coin) ; poteaux et balustrade suivent son bord. REMPLACE le trait redressé en rectangle.
 - Un grenier : « On doit s'assurer que la zone on peindre est la zone qui es defini par l'étage » : on ne peint que dans la zone du niveau ; ce qui dépasse ne se peint pas et ne se paie pas.
 - Un étage glissé sous un grenier déjà là : « Le grenier monte avec le toit, mais on n’y a plus accès pendant les travaux ». REMPLACE le refus.
+- « Lorsque il fait nuit dehors, la personne peut utiliser sa lampe pour s'éclairer » : la lampe équipée s’allume « Toute seule » la nuit dehors, et s’éteint en rentrant ou au jour ; ses gens, « Oui, eux aussi ». Un réglage « Au sous-sol seulement » pour épargner les bougies.
 
 Dans ce cahier, quand deux lignes se contredisent, la plus récente (la plus basse) l’emporte.
 
