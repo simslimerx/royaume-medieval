@@ -364,6 +364,7 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - L’essai des meubles neufs est FINI : les seize écrans acceptés, « On change : rien ». Niveaux des présentoirs : table 8, comptoir 9, râtelier double 12, armurier 13. Niveaux des lanternes : simple 8, bonne 11, belle 15, superbe 19. Le poêle ne se range pas et ne se vend pas ; on n’y cuisine pas.
 - « On peut mettre plusieurs lanterne ? Ou une seule et avons nous une réserve de bougie pour la remplir ? Une jauge de consommation visible ? » : « Une seule » par personne, qui se remplit toute seule d’une bougie de la réserve ; la consommation se voit « Dans Équipement seulement », avec la barre et le nombre de bougies en réserve.
 - « On en porte 5 et on peux les ranger en réserve genre dans une commode ou non. Quand il nous reste une bougie, le personnage va faire le plein » : chacun porte jusqu’à 5 bougies pour sa lanterne ; quand il n’en reste qu’une, il va en reprendre dans la réserve. Les bougies se rangent aussi dans une commode. REMPLACE la bougie qui arrive toute seule de la réserve (pour la lanterne portée).
+- « Met la tuile dans équipement sous réserve et une tuile bougie avec son nombre » : dans la place Lumière, sous « En réserve », les tuiles des lanternes et une tuile « Bougies » avec son nombre. À lui montrer dans la page d’essai.
 
 Dans ce cahier, quand deux lignes se contredisent, la plus récente (la plus basse) l’emporte.
 
