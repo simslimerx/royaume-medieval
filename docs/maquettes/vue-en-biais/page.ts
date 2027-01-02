@@ -10,15 +10,15 @@ const gauche = $<HTMLCanvasElement>('#gauche'), droite = $<HTMLCanvasElement>('#
 const VUE = { pente: 0.93, tour: -0.5, perspective: true };
 /** Ce qui est refait, à revoir un par un ; « Voir » y mène la caméra. */
 const REFAITS = [
-  { cle: 'gens', nom: 'Le paysan et la paysanne', dit: 'Ta demande : revenir au modèle d’avant. C’est fait, ce sont exactement ceux du troisième tour.', cx: 13.9, cy: 11, echelle: 80, tour: 0 },
+  { cle: 'nuit', nom: 'La nuit', dit: 'Ta demande : plus sombre et plus noire. Les lampes, le feu et les fenêtres éclairent comme avant.', cx: 11.5, cy: 8.5, echelle: 36, tour: 0, nuit: true },
 ];
 let choix = { avis: {} as Record<string, string>, notes: {} as Record<string, string>, note: '' };
-try { choix = { ...choix, ...JSON.parse(localStorage.getItem('vue-en-biais-5') ?? '{}') }; } catch { /* rien de gardé */ }
+try { choix = { ...choix, ...JSON.parse(localStorage.getItem('vue-en-biais-6') ?? '{}') }; } catch { /* rien de gardé */ }
 const camera: Camera = { cx: 11.4, cy: 8.2, echelle: 20 };
 let tourne = 0;
 let [toits, nuit] = [false, false];
 let sale = true;
-const garder = (): void => { try { localStorage.setItem('vue-en-biais-5', JSON.stringify(choix)); } catch { /* tant pis */ } };
+const garder = (): void => { try { localStorage.setItem('vue-en-biais-6', JSON.stringify(choix)); } catch { /* tant pis */ } };
 
 const moteur = creerMoteur(gauche, { memoireMo: 64 });
 let vue: ReturnType<typeof creerVue> | null = null;
@@ -115,7 +115,7 @@ $('#refaits').append(...REFAITS.map((q) => {
   const bouton = (id: string, t: string, f: () => void): HTMLElement => e('button', { id: `${q.cle}-${id}`, textContent: t, onclick: f });
   const ligne = e('div', { className: 'rep' });
   ligne.append(
-    bouton('voir', 'Voir', () => { agrandir($('.n')); Object.assign(camera, { cx: q.cx, cy: q.cy, echelle: (q.echelle * taille.l) / 390 }); tourne = q.tour; toits = false; peindre(); }),
+    bouton('voir', 'Voir', () => { agrandir($('.n')); Object.assign(camera, { cx: q.cx, cy: q.cy, echelle: (q.echelle * taille.l) / 390 }); tourne = q.tour; toits = false; nuit = q.nuit; peindre(); }),
     bouton('oui', 'J’accepte', () => { choix.avis[q.cle] = 'oui'; peindre(); }),
     bouton('non', 'On change', () => { choix.avis[q.cle] = 'non'; peindre(); }),
   );
@@ -135,7 +135,7 @@ document.querySelectorAll<HTMLButtonElement>('.loupe').forEach((b) => { b.onclic
 $('#retour').onclick = () => agrandir(null);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && grand) agrandir(null); });
 $('#copier').onclick = async () => {
-  const t = ['Mes choix, la vue en biais, 5e tour', ...resume(), ...(choix.note.trim() ? [`Remarque : ${choix.note.trim()}`] : [])].join('\n'), b = $('#copier');
+  const t = ['Mes choix, la vue en biais, 6e tour', ...resume(), ...(choix.note.trim() ? [`Remarque : ${choix.note.trim()}`] : [])].join('\n'), b = $('#copier');
   try { await navigator.clipboard.writeText(t); b.textContent = 'Copié : colle-le dans la conversation'; } catch { const z = $<HTMLTextAreaElement>('#texte'); z.hidden = false; z.value = t; z.select(); b.textContent = 'Copie le texte ci-dessous'; }
   setTimeout(() => { b.textContent = 'Copier mes choix'; }, 4000);
 };

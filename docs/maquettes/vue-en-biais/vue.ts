@@ -74,23 +74,25 @@ uniform sampler2D uLum; uniform vec2 uTerrain;
 uniform float uNuit; uniform float uTemps;
 /** La nuit pâlit les couleurs du dehors, comme dans le jeu ; la lumière des flammes les rend. */
 vec3 palir(vec3 c,vec3 l){ return mix(c,vec3(dot(c,vec3(.3,.59,.11))),.5*uNuit*(1.-smoothstep(.45,.9,l.r))); }
+/** Nuit plus noire, à sa demande : loin des flammes, tout s'assombrit et perd son bleu ; ce qu'elles éclairent ne change pas. */
+vec3 noircir(vec3 c,vec3 l){ return mix(c,mix(vec3(dot(c,vec3(.3,.59,.11))),c,.55)*vec3(.4,.4,.43),uNuit*(1.-smoothstep(.45,.85,l.r))); }
 /** Les flammes vacillent, et ce qu'elles éclairent avec elles. */
 float vaciller(){ return 1.+uNuit*(.05*sin(uTemps*9.1)+.04*sin(uTemps*14.7+1.)+.03*sin(uTemps*23.)); }
 vec3 lueur(vec2 p){ vec3 l=texture(uLum,(p+${M.toFixed(1)})/(uTerrain+${(2 * M).toFixed(1)})).rgb; return l*mix(1.,vaciller(),smoothstep(.55,.95,l.r)); }`;
 const FS_MAILLE = `${TETE}${LUMIERE} uniform sampler2D uT; uniform float uSol; uniform float uCoupe; in vec2 vUv; in vec2 vClair; in vec2 vOu; out vec4 s;
-void main(){ vec2 uv=vUv; if(vClair.y>.99&&uSol<.5){ float h=1.-fract(vUv.y*6.); uv.x+=sin(uTemps*8.+h*6.+vOu.x*9.)*h*.0045; } vec4 c=image(uT,uv); if(uSol>.5){ c.rgb*=mix(1.,vaciller(),smoothstep(.08,.3,c.r-c.b)); s=c.a>.01?vec4(habiller(c.rgb/c.a)*c.a,c.a):c; return; } if(c.a<uCoupe) discard; c.rgb/=c.a; vec3 l=mix(lueur(vOu),vec3(1.),min(1.,vClair.y)); c.rgb=palir(c.rgb,l)*vClair.x*l; s=vec4(habiller(c.rgb)*c.a,c.a); }`;
+void main(){ vec2 uv=vUv; if(vClair.y>.99&&uSol<.5){ float h=1.-fract(vUv.y*6.); uv.x+=sin(uTemps*8.+h*6.+vOu.x*9.)*h*.0045; } vec4 c=image(uT,uv); if(uSol>.5){ c.rgb*=mix(1.,vaciller(),smoothstep(.08,.3,c.r-c.b)); s=c.a>.01?vec4(habiller(noircir(c.rgb/c.a,lueur(vOu)))*c.a,c.a):c; return; } if(c.a<uCoupe) discard; c.rgb/=c.a; vec3 l=mix(lueur(vOu),vec3(1.),min(1.,vClair.y)); c.rgb=palir(c.rgb,l)*vClair.x*l; s=vec4(habiller(noircir(c.rgb,l))*c.a,c.a); }`;
 const FS_VIVANT = `${TETE}${LUMIERE} uniform float uTrait; uniform vec3 uSoleil; in vec3 vN; in vec3 vC; in vec2 vG; in vec2 vOu; out vec4 s;
 float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5); }
 float grain(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y); }
 void main(){
   if(uSoleil.z>0.){ s=vec4(vec3(.10,.07,.16)*uSoleil.z,uSoleil.z); return; }
   vec3 l=lueur(vOu);
-  if(uTrait>0.){ s=vec4(vC*.16*l,1.); return; }
+  if(uTrait>0.){ s=vec4(noircir(vC*.16*l,l),1.); return; }
   float n=dot(normalize(vN),normalize(vec3(-.55,-.5,.8)));
   float k=mix(.56,.86,smoothstep(-.35,.05,n))+.22*smoothstep(.35,.6,n)+.1*smoothstep(.82,.95,n);
   k*=.93+.1*grain(vG*vec2(38.,14.))+.05*grain(vG*90.);
   vec3 c=vC*k; c=mix(c,c*vec3(.86,.84,1.08),1.-smoothstep(-.3,.3,n));
-  s=vec4(palir(c,l)*l,1.);
+  s=vec4(noircir(palir(c,l)*l,l),1.);
 }`;
 /** Une tranche par exemplaire ; la couleur des côtés est prise un peu en dedans du trait d'encre. */
 const VS_PILE = `${TETE}${VS_CAM} uniform vec4 uBoite; uniform vec2 uZ; uniform float uNb; out vec2 vP; out float vH;
@@ -109,7 +111,7 @@ void main(){
   vec3 t=c.rgb/c.a;
   float f=uRond>.5?mix(.5,1.06,smoothstep(.0,1.,vH)):mix(.46+.3*vH,1.,dessus);
   if(uRond<.5&&dessus<.5) f*=1.-.16*smoothstep(-.02,.02,d.x+d.y);
-  vec3 l=lueur(uPied.x>-90.?uPied:vP); s=vec4(habiller(palir(t,l)*f*l),1.);
+  vec3 l=lueur(uPied.x>-90.?uPied:vP); s=vec4(habiller(noircir(palir(t,l)*f*l,l)),1.);
 }`;
 
 const toile = (l: number, h: number): CanvasRenderingContext2D => { const c = document.createElement('canvas'); c.width = Math.max(2, Math.round(l)); c.height = Math.max(2, Math.round(h)); return c.getContext('2d')!; };
@@ -371,7 +373,7 @@ export function creerVue(canvas: HTMLCanvasElement, etat: EtatJeu): { rendre(v: 
       const cle = `${H}|${m.nuit}|${m.volets}`;
       if (!batis.has(cle)) batis.set(cle, [...maisons(H), ...poserMeubles(H)]);
       gl.viewport(0, 0, canvas.width, canvas.height);
-      const [r, g, b] = lireCouleur(m.nuit ? '#15141f' : '#2b2420') as unknown as number[];
+      const [r, g, b] = lireCouleur(m.nuit ? '#07070b' : '#2b2420') as unknown as number[];
       gl.clearColor((r ?? 30) / 255, (g ?? 28) / 255, (b ?? 30) / 255, 1);
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);

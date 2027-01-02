@@ -28,7 +28,10 @@ Donc : les gens du troisième tour font foi, les bêtes aussi. Le modèle détai
 ## Cinquième tour : ses choix, mot à mot
 « J’accepte : Le paysan et la paysanne. On change : rien. Encore à revoir : rien »
 
-Toute la maquette est acceptée. Le plan : `docs/PLAN-VUE-EN-BIAIS.md`.
+Toute la maquette est acceptée. Il attend que sa limite se renouvelle pour l'étape 1 du plan (« Attendre ma limite »).
+
+## Sixième tour : proposé, pas encore accepté
+« Sinon petite correction mettre la nuit plus sombre et plus noir ». Fait dans la maquette seulement ; la nuit de la vue du dessus n'a pas changé. Le plan : `docs/PLAN-VUE-EN-BIAIS.md`.
 
 ## Pas décidé
 - Le plan lui-même, et quand commencer. Rien n'est construit dans le jeu.
