@@ -14,7 +14,9 @@ import { estDeFamille } from './familles-union';
 import { resteARamasser } from './designation';
 import { ID_JOUEUR } from './donnees/depart';
 import { BUISSON_A_BAIES, GLANAGE, type IdGlanage, RECHERCHE, SOLS_TOUCHES, SOURCES, VERGER, aUnAge } from './donnees/travaux';
+import type { ZoneDeTravail } from './contrat';
 import { MINUTES_JOUR } from './monde';
+import { casesPeintes, dansLaZone, nombreDeCases } from './zone-peinte';
 
 /** Où trouver ce qui se ramasse : tout ce que le jeu conseille doit pouvoir se toucher. */
 
@@ -95,6 +97,68 @@ export interface Endroit {
   cible: { sauvageId: string } | { point: Vec };
   x: number;
   y: number;
+}
+interface DansLaZone { sauvages: unknown; decouvert: unknown; graine: number; pieds: readonly Sauvage[]; sol: Map<IdGlanage, readonly Vec[]> }
+const dansLesZones = new WeakMap<ZoneDeTravail, DansLaZone>();
+/** Ce que la nature met dans cette zone. Gardé tant que rien n'y est coupé ni découvert : on le relit à chaque choix de travail. */
+function natureDe(etat: EtatJeu, carte: Carte, z: ZoneDeTravail): DansLaZone {
+  const { sauvages, decouvert } = etat.carte!;
+  let la = dansLesZones.get(z);
+  if (la && la.sauvages === sauvages && la.decouvert === decouvert && la.graine === carte.graine) return la;
+  // Deux petits bouts peints loin l'un de l'autre : on ne fouille que les carrés touchés, pas tout ce qui les sépare.
+  const COTE = 32;
+  const carres = new Map<string, { x: number; y: number }>();
+  const toucher = (x: number, y: number): void => { const [a, b] = [Math.floor(x / COTE), Math.floor(y / COTE)]; carres.set(`${a},${b}`, { x: a * COTE, y: b * COTE }); };
+  if (z.cases) for (const l of z.cases) for (let i = 1; i < l.length; i += 2) { for (let x = l[i]!; x < l[i + 1]!; x += COTE) toucher(x, l[0]!); toucher(l[i + 1]! - 1, l[0]!); }
+  else for (let y = z.y - z.rayon; y < z.y + z.rayon + COTE; y += COTE) for (let x = z.x - z.rayon; x < z.x + z.rayon + COTE; x += COTE) toucher(x, y);
+  const bon = (p: Vec): boolean => dansLaZone(z, p) && constructible(carte, Math.floor(p.x), Math.floor(p.y)) && estDecouvert(etat, p.x, p.y);
+  const pieds = new Map<string, Sauvage>();
+  for (const c of carres.values()) for (const s of sauvagesPres(etat, { x0: c.x, y0: c.y, x1: c.x + COTE, y1: c.y + COTE }, 1)) if (sourcesDe(s).length && bon(s)) pieds.set(s.id, s);
+  dansLesZones.set(z, (la = { sauvages, decouvert, graine: carte.graine, pieds: [...pieds.values()], sol: new Map() }));
+  return la;
+}
+/** Les points d'herbe de la zone qui donnent cette ressource. */
+function solDe(etat: EtatJeu, z: ZoneDeTravail, la: DansLaZone, r: IdGlanage): readonly Vec[] {
+  let l = la.sol.get(r);
+  if (!l) {
+    const pas = RECHERCHE.pas;
+    const points: Vec[] = z.cases
+      ? z.cases.flatMap((c) => { const res: Vec[] = []; if (c[0]! % pas === 0) for (let i = 1; i < c.length; i += 2) for (let x = Math.ceil(c[i]! / pas) * pas; x < c[i + 1]!; x += pas) res.push({ x: x + 0.5, y: c[0]! + 0.5 }); return res; })
+      : Array.from({ length: Math.ceil((2 * z.rayon) / pas) ** 2 }, (_, i) => { const n = Math.ceil((2 * z.rayon) / pas); return { x: Math.floor(z.x - z.rayon + (i % n) * pas) + 0.5, y: Math.floor(z.y - z.rayon + Math.floor(i / n) * pas) + 0.5 }; });
+    const bons = (x: readonly Vec[]): Vec[] => x.filter((p) => dansLaZone(z, p) && estDecouvert(etat, p.x, p.y) && duSol(etat, p).includes(r));
+    l = bons(points);
+    // Une toute petite zone tombe entre les points : on regarde alors chacune de ses cases.
+    if (!l.length && z.cases && nombreDeCases(z) <= 100) l = bons(casesPeintes(z).map((c) => ({ x: c.x + 0.5, y: c.y + 0.5 })));
+    la.sol.set(r, l);
+  }
+  return l;
+}
+/**
+ * Dans une zone peinte : l'endroit le plus proche de `de` où ramasser cette ressource. `epuise` : il y en a, mais tout y est pris pour quelques jours.
+ * Null : cette zone n'en donne pas, ou rien qui ne soit dans `pris`. Les arbres et rochers posés comptent, sauf chez une famille (`chezElle`).
+ */
+export function trouverDansLaZone(etat: EtatJeu, r: IdGlanage, z: ZoneDeTravail, de: Vec, pris: ReadonlySet<string>, chezElle: (p: Vec) => boolean): (Vec & AuPied) | 'epuise' | null {
+  const carte = carteDe(etat);
+  if (!carte || !etat.carte) return null;
+  const la = natureDe(etat, carte, z);
+  let mieux: (Vec & AuPied) | null = null;
+  let d = Infinity;
+  let epuise = false;
+  const essayer = (p: Vec, pied: AuPied): void => {
+    const e = Math.hypot(p.x - de.x, p.y - de.y);
+    const id = idDuPied(pied);
+    if (e >= d || pris.has(id ?? `${p.x},${p.y}`) || chezElle(p)) return;
+    if (resteARamasser(etat, r, p, id).revient !== undefined) epuise = true;
+    else [mieux, d] = [{ x: p.x, y: p.y, ...pied }, e];
+  };
+  for (const s of la.pieds) if (sourcesDe(s).includes(r)) essayer(s, { sauvageId: s.id });
+  for (const e of objetsAutour(etat, { x0: z.x - z.rayon, y0: z.y - z.rayon, x1: z.x + z.rayon, y1: z.y + z.rayon })) {
+    const s = dansLaZone(z, e) ? commeSauvage(etat, e) : null;
+    if (s && sourcesDe(s).includes(r)) essayer(s, { exterieurId: s.id });
+  }
+  // Dans l'herbe : seulement s'il n'y a pas de touffe à toucher, comme pour `trouverOu`.
+  if (!mieux) for (const p of solDe(etat, z, la, r)) essayer(p, {});
+  return mieux ?? (epuise ? 'epuise' : null);
 }
 let vus: { cle: string; decouvert: unknown; ramasses: unknown; sauvages: unknown; trouves: Map<IdGlanage, Endroit | null> } | null = null;
 /**

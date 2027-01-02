@@ -1,3 +1,4 @@
+import { oublierSaZone, relireSaZone } from './collecte';
 import { lieuFerme } from './atteindre';
 import { interditParLAge } from './ages';
 import { estFemme } from './embauche';
@@ -32,7 +33,7 @@ import { recevoirCaravane } from './caravane';
 import { toutEstBati } from './ouvrages';
 import { fauteAmelioration, nouveauChantier, toutEstFait } from './chantiers';
 import { accorder } from './temps';
-import { type Designation, ajouterTache, preparer, reserver } from './designation';
+import { type Designation, ajouterDemande, preparer, reserver } from './designation';
 import { entend } from './ordres';
 import { rappelerDeLAutreRive } from './autre-rive';
 import { lacherVoyage, sansEntame, sousLesYeux } from './promenade';
@@ -137,7 +138,7 @@ export function commander(etat: EtatJeu, f: (m: Monde) => { raison: string; zone
 export const designer = (etat: EtatJeu, d: Designation, priorite: Priorite = 2): ResultatTache =>
   commander(etat, (m) => {
     const n = preparer(m.etat, d);
-    return 'raison' in n ? n : { tacheId: ajouterTache(m, n, priorite) };
+    return 'raison' in n ? n : { tacheId: ajouterDemande(m, n, priorite) };
   });
 
 const SORTES = { abattre: 'arbre', enlever_rocher: 'rocher', debroussailler: 'buisson' } as const;
@@ -156,7 +157,7 @@ export const designerZone = (etat: EtatJeu, genre: keyof typeof SORTES, cases: I
       if (s.sorte !== SORTES[genre] || !zone.has(`${Math.floor(s.x)},${Math.floor(s.y)}`)) continue;
       const n = preparer(m.etat, { genre, sauvageId: s.id } as Designation);
       if ('raison' in n) continue;
-      ajouterTache(m, n, priorite);
+      ajouterDemande(m, n, priorite);
       nombre++;
     }
     return nombre ? { nombre } : { raison: RIEN_ICI[genre] };
@@ -305,7 +306,7 @@ function traduire(m: Monde, p: Personne, d: Demande): Omit<Ordre, 'id' | 'donneP
     }
     default: {
       const n = preparer(m.etat, d);
-      return 'raison' in n ? n : { genre: 'travailler', cle: `t:${ajouterTache(m, n, 2, p.id)}` };
+      return 'raison' in n ? n : { genre: 'travailler', cle: `t:${ajouterDemande(m, n, 2, p.id)}` };
     }
   }
 }
@@ -396,7 +397,10 @@ export const donnerConsignes = (etat: EtatJeu, personneId: string, liste: readon
     }
     const { consignesEnAttente: _avant, ...reste } = p;
     const entendu = entend(m, p, ID_JOUEUR);
+    if (entendu) oublierSaZone(m, p);
     remplacer(m.sim.personnes, entendu ? { ...reste, consignes: liste } : { ...reste, consignesEnAttente: { donnePar: ID_JOUEUR, liste } });
+    // Parti ramasser ailleurs : sa zone vaut tout de suite.
+    if (entendu) relireSaZone(m, { ...reste, consignes: liste });
     return entendu ? undefined : { avis: pasEntendu(p) };
   });
 /** Prend-il les autres tâches désignées quand ses ordres ne lui donnent rien à faire ? */

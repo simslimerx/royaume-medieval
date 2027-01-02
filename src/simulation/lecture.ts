@@ -144,6 +144,8 @@ export interface Gens {
 
 const majuscule = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 /** `seul` : on ne fait que se déplacer. */
+/** Un employé sans liste attend la sienne, quoi qu'il fasse de ses mains : la phrase ne change pas d'une minute à l'autre. */
+const attendDuTravail = (p: Personne): string => (p.contrat && p.statut === 'solde' && !p.consignes.length && !p.consignesEnAttente ? 'Attend une liste de travaux' : 'Attend du travail');
 function phraseDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, t: Travail | null, seul: boolean, attend: boolean, enfant = false): string {
   if (p.etal) return { aller: 'Vient tenir son étal', tenir: 'Tient son étal', repartir: 'Reprend la route' }[p.etal.etape];
   if (p.venue && p.venue.etape !== 'attendre') return p.venue.etape === 'aller' ? 'Vient chercher du travail' : 'S’en va';
@@ -165,12 +167,12 @@ function phraseDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, t: Travail | null
     case 's_abriter': return enRoute ? 'Court s’abriter' : 'S’abrite du gros temps';
     case 'porter': if (porteUnSac(a)) return a.etape === 'aller' ? 'Va chercher le sac' : 'Porte le sac';
       return phraseRangement(m, p) ?? phraseTournee(m, p) ?? (t ? majuscule(faitDuTravail(m, t)) : 'Porte à la réserve');
-    case 'travailler': return t?.cle[0] === 'r' ? (enRoute ? 'Accourt avec un seau' : 'Éteint le feu à pleins seaux') : t && enRoute && lireSciage(t.cle) ? 'Va scier des planches' : t ? majuscule(faitDuTravail(m, t)) : 'Attend du travail';
+    case 'travailler': return t?.cle[0] === 'r' ? (enRoute ? 'Accourt avec un seau' : 'Éteint le feu à pleins seaux') : t && enRoute && lireSciage(t.cle) ? 'Va scier des planches' : t ? majuscule(faitDuTravail(m, t)) : attendDuTravail(p);
     case 'se_deplacer': return p.cherche !== undefined ? 'Cherche son chemin' : p.ordres.some((o) => o.id === a.ordre && o.genre === 'prevenir') ? 'Va donner un ordre' : 'Va où tu l’envoies';
     // Un employé qui vaque n'a rien à faire : le dire, au lieu de « Fait le tour des champs ». Sa vraie partie s'ouvrait ainsi.
-    case 'vaquer': return enfant ? 'Joue près de la maison' : p.contrat && p.statut === 'solde' ? (p.consignes.length || p.consignesEnAttente ? 'Attend du travail' : 'Attend une liste de travaux') : phraseVocation(p);
+    case 'vaquer': return enfant ? 'Joue près de la maison' : p.contrat && p.statut === 'solde' ? attendDuTravail(p) : phraseVocation(p);
     case 'conduire': return a.quoi === 'charger' ? 'Charge la charrette' : a.quoi === 'decharger' ? 'Décharge la charrette' : 'Mène la charrette';
-    case 'oisif': return enfant ? 'Joue près de la maison' : seul ? 'Regarde autour de lui' : p.voyage ? 'Va où tu l’envoies' : a.halte ? 'S’arrête un instant' : p.statut === 'joueur' && m.sim.travailSeul === false ? 'Attend tes ordres' : 'Attend du travail';
+    case 'oisif': return enfant ? 'Joue près de la maison' : seul ? 'Regarde autour de lui' : p.voyage ? 'Va où tu l’envoies' : a.halte ? 'S’arrête un instant' : p.statut === 'joueur' && m.sim.travailSeul === false ? 'Attend tes ordres' : attendDuTravail(p);
   }
 }
 
