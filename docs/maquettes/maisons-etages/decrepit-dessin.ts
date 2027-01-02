@@ -50,6 +50,33 @@ function fente(c: Ctx, x: number, y: number, l: number, a: number, g: number, ep
 }
 function flaque(c: Ctx, x: number, y: number, r: number, g: number): void { remplir(c, ovale(x, y, r * 1.25, r * 0.95, g, 0.14, 0, 34), alpha('#2b2018', 0.35)); const q = ovale(x, y, r, r * 0.7, g, 0.14, 0, 34); remplir(c, q, alpha('#7f9ba6', 0.75)); filet(c, [{ x: x - r * 0.5, y: y - r * 0.3 }, { x: x - r * 0.1, y: y - r * 0.42 }, { x: x + r * 0.3, y: y - r * 0.36 }], alpha('#ffffff', 0.5), 0.02); contourEncre(c, q, { ep: TRAIT.detail, graine: g }); }
 
+/** Où sont les creux (joints, fentes) : on lit l'image déjà peinte, et l'on garde les points plus sombres que leurs deux voisins. */
+function creux(c: Ctx, essais: readonly Vec[]): Vec[] {
+  const m = c.getTransform(); const k = m.a; const { width, height } = c.canvas; const d = c.getImageData(0, 0, width, height).data; const e = Math.max(2, Math.round(0.055 * k));
+  const l = (x: number, y: number): number => { if (x < 0 || y < 0 || x >= width || y >= height) return 0; const i = (y * width + x) * 4; return d[i]! * 0.3 + d[i + 1]! * 0.6 + d[i + 2]! * 0.1; };
+  const force = (x: number, y: number): number => { const v = l(x, y); return Math.max(Math.min(l(x - e, y), l(x + e, y)) - v, Math.min(l(x, y - e), l(x, y + e)) - v, Math.min(l(x - e, y - e), l(x + e, y + e)) - v, Math.min(l(x - e, y + e), l(x + e, y - e)) - v); };
+  const pas = Math.max(1, Math.round(0.02 * k)); const res: Vec[] = [];
+  for (const q of essais) {
+    // Du point tiré au hasard, on glisse jusqu'au creux le plus net des environs.
+    const [cx, cy] = [Math.round(q.x * k + m.e), Math.round(q.y * k + m.f)]; let mieux = 16; let la: Vec | null = null;
+    for (let u = -3; u <= 3; u++) for (let v = -3; v <= 3; v++) { const f = force(cx + u * pas, cy + v * pas); if (f > mieux) { mieux = f; la = { x: (cx + u * pas - m.e) / k, y: (cy + v * pas - m.f) / k }; } }
+    if (la) res.push(la);
+  }
+  return res;
+}
+/** La mousse qui remplit un creux : de petites boules serrées, pas plus larges que le joint. */
+const filMousse = (c: Ctx, lieux: readonly Vec[], r: number): void => { lieux.forEach((q, i) => remplir(c, ovale(q.x + 0.006, q.y + 0.01, r * 1.25, r * 1.1, i, 0.2, 0, 9), alpha('#1a1030', 0.3))); lieux.forEach((q, i) => remplir(c, ovale(q.x, q.y, r * (0.7 + 0.5 * hacher(i, 140)), r * (0.65 + 0.4 * hacher(i, 141)), i, 0.2, 0, 9), ['#4f7030', '#66893a', '#82a448'][i % 3]!)); };
+/** Une herbe qui sort d'un creux : petite, et toujours plantée dedans. */
+const herbes = (c: Ctx, lieux: readonly Vec[], n: number, r: number, fleurs: boolean): void => { for (let i = 0; i < Math.min(n, lieux.length); i++) { const q = lieux[Math.floor((i * lieux.length) / n)]!; rosette(c, q.x, q.y, r * (0.75 + 0.5 * hacher(i, 142)), i, fleurs && i % 6 === 0); } };
+/** Le lierre vu d'en haut : il grimpe sur la face du mur, on ne voit donc qu'une bande serrée à son pied, et quelques tiges qui passent sur le dessus. */
+export function lierreMur(c: Ctx, tour: (u: number, d?: number) => Vec, u0: number, long: number, age: number, g: number, face = 0.17): void {
+  const n = Math.round(long * 300 * (0.6 + 0.2 * age)); const feuille = (p: Vec, s: number, i: number): void => { const a = hacher(g, i, 7) * 6.283; const q = Array.from({ length: 10 }, (_, j) => { const w = a + (j / 10) * 6.283; const k = s * (j % 2 ? 0.72 : 1); return { x: p.x + Math.cos(w) * k, y: p.y + Math.sin(w) * k * 0.9 }; }); polygoneEncre(c, q, ['#3f6a2a', '#54803a', '#6c9a44', '#4a7432'][i % 4]!, { ep: 0.01, graine: i }); };
+  for (let i = 0; i < n; i++) { const p = tour(u0 + (hacher(g, i) - 0.5) * long, face + 0.03 + 0.07 * hacher(g, i, 2)); c.fillStyle = alpha('#1a1030', 0.22); c.beginPath(); c.arc(p.x + 0.03, p.y + 0.05, 0.06, 0, 7); c.fill(); }
+  for (let i = 0; i < n; i++) { const e = hacher(g, i) - 0.5; const d = face - 0.01 + (0.035 + 0.05 * (1 - 4 * e * e)) * hacher(g, i, 2); feuille(tour(u0 + e * long, d), 0.032 + 0.016 * hacher(g, i, 3), i); }
+  // Une tige tous les trente centimètres passe par-dessus.
+  for (let t = 0; t < Math.max(1, Math.round(long * 45)); t++) { const u = u0 + (hacher(g, t, 11) - 0.5) * long * 0.85; const haut = 0.1 + 0.16 * hacher(g, t, 12) * Math.min(1, age / 3); const q = Array.from({ length: 6 }, (_, j) => tour(u + (hacher(g, t, j + 13) - 0.5) * 0.004, face - (haut * j) / 5)); filet(c, q, '#4a3a22', 0.014); q.slice(1).forEach((p, j) => feuille({ x: p.x + (hacher(t, j, 15) - 0.5) * 0.03, y: p.y + (hacher(t, j, 16) - 0.5) * 0.03 }, 0.036 - 0.003 * j, t * 9 + j)); }
+}
+
 /** Le sol d'une pièce de (x0, y0), `L` sur `H` : tout part des deux endroits où le toit perce. */
 export function vieillirSol(c: Ctx, sol: Sol, age: number, x0: number, y0: number, L: number, H: number): void {
   if (!age) return;
@@ -82,17 +109,20 @@ export function vieillirSol(c: Ctx, sol: Sol, age: number, x0: number, y0: numbe
     for (let i = 0; i < [0, 0, 4, 7, 9][age]!; i++) { const p = mouille(i, 60); champignons(c, p.x, p.y, 0.065, i); }
     for (let i = 0; i < [0, 0, 0, 6, 26][age]!; i++) { const p = mouille(i, 70); rosette(c, p.x, p.y, 0.14 + 0.08 * hacher(i, 72), i, i % 6 === 0); }
   } else if (sol === 'pierre') {
-    for (let i = 0; i < [0, 9, 15, 20, 22][age]!; i++) { const p = i % 2 ? la(i, 80) : mouille(i, 80); lichen(c, p.x, p.y, 0.08 + 0.03 * age + 0.06 * hacher(i, 82), i); }
-    if (age > 2) for (let i = 0; i < age * 3; i++) { const p = mouille(i, 84); fente(c, p.x, p.y, 0.8, hacher(i, 86) * 6.28, i, 0.024); }
-    for (let i = 0; i < [0, 0, 22, 44, 90][age]!; i++) { const p = i % 3 ? mouille(i, 90) : la(i, 90); mousse(c, p.x, p.y, 0.05 + 0.022 * age, i); }
-    if (age > 2) for (let i = 0; i < age - 1; i++) { const p = mouille(i, 94); const q = ovale(p.x, p.y, 0.33, 0.25, i + 4, 0.14, 0.4, 9); ombreContact(c, q, 0.09, 0.6); polygoneEncre(c, q, '#a59c90', { ep: TRAIT.moyen, graine: i }); lichen(c, p.x + 0.06, p.y, 0.09, i); }
-    for (let i = 0; i < [0, 0, 5, 14, 34][age]!; i++) { const p = mouille(i, 96); rosette(c, p.x, p.y, 0.1 + 0.03 * age, i, age > 3 && i % 6 === 0); }
+    // Le lichen reste sur la pierre, en petites croûtes discrètes ; tout ce qui est vert pousse dans les joints et les fentes.
+    for (let i = 0; i < [0, 4, 6, 7, 7][age]!; i++) { const p = i % 2 ? la(i, 80) : mouille(i, 80); c.save(); c.globalAlpha = 0.55; lichen(c, p.x, p.y, 0.05 + 0.012 * age, i); c.restore(); }
+    if (age > 2) for (let i = 0; i < age * 3; i++) { const p = mouille(i, 84); fente(c, p.x, p.y, 0.8, hacher(i, 86) * 6.28, i, 0.026); }
+    const joints = creux(c, Array.from({ length: [0, 300, 1400, 2700, 4200][age]! }, (_, i) => (i % 4 ? mouille(i, 90) : la(i, 90))));
+    filMousse(c, joints, 0.013 + 0.0035 * age);
+    herbes(c, joints, [0, 3, 12, 26, 48][age]!, 0.05 + 0.024 * age, age > 2);
   } else {
     c.fillStyle = alpha('#a08a52', 0.09 * age); c.fillRect(x0, y0, L, H); c.fillStyle = alpha('#6a655c', 0.05 * age); c.fillRect(x0, y0, L, H);
     for (let i = 0; i < age * 3; i++) { const p = mouille(i, 100); voile(c, p.x, p.y, 0.3, age > 1 && i % 2 ? '#1c1816' : '#8a6a2c', 0.22 + 0.07 * age); }
     if (age > 1) for (let i = 0; i < [0, 0, 8, 18, 26][age]!; i++) { const p = i % 3 ? mouille(i, 104) : la(i, 104); fente(c, p.x, p.y, 0.5 + 0.22 * age, hacher(i, 106) * 6.28, i, 0.01 + 0.005 * age, '#3a2f2e'); }
     if (age > 2) for (let i = 0; i < (age === 3 ? 4 : 9); i++) { const p = mouille(i, 110); const trou = ovale(p.x, p.y, 0.24, 0.2, i, 0.3, 0, 8); remplir(c, trou, '#6b563c'); ombreInterne(c, trou, 0.05, 0.6); contourEncre(c, trou, { ep: TRAIT.fin, graine: i }); for (let j = 0; j < 5; j++) { const d = rayonne(hacher(i, j, 112) * 6.283, 0.3 * hacher(i, j, 113)); const q = ovale(p.x + d.x, p.y + d.y, 0.05 + 0.07 * hacher(i, j, 114), 0.05 + 0.04 * hacher(i, j, 115), i * 7 + j, 0.35, 0, 6); ombreContact(c, q, 0.03, 0.5); polygoneEncre(c, q, j % 2 ? '#ece6da' : '#d8cfbd', { ep: TRAIT.fin, graine: j }); } }
-    for (let i = 0; i < [0, 0, 0, 7, 24][age]!; i++) { const p = mouille(i, 118); rosette(c, p.x, p.y, 0.12 + 0.08 * hacher(i, 119), i, i % 6 === 0); }
+    const fentes = creux(c, Array.from({ length: [0, 0, 600, 1500, 3000][age]! }, (_, i) => (i % 4 ? mouille(i, 118) : la(i, 118))));
+    filMousse(c, fentes, 0.011 + 0.003 * age);
+    herbes(c, fentes, [0, 0, 5, 16, 38][age]!, 0.045 + 0.024 * age, age > 2);
   }
   c.restore();
 }
@@ -132,7 +162,8 @@ export function ternirMur(c: Ctx, m: Matiere, age: number, tour: (u: number, d?:
   const tache = m === 'marbre' ? '#8a6a2c' : m === 'pierre' ? '#3b3a2c' : '#33241a';
   for (let i = 0; i < age * 14; i++) { const p = tour(hacher(i, 41), (hacher(i, 42) - 0.5) * 0.24); voile(c, p.x, p.y, 0.28, tache, 0.15 + 0.06 * age); }
   if (m === 'bois' || m === 'colombages') for (let i = 0; i < age * 22; i++) { const p = tour(hacher(i, 43), (hacher(i, 44) - 0.5) * 0.3); const l = 0.12 + 0.2 * hacher(i, 45); filet(c, p.h ? [{ x: p.x - l, y: p.y }, { x: p.x + l, y: p.y + 0.01 }] : [{ x: p.x, y: p.y - l }, { x: p.x + 0.01, y: p.y + l }], alpha(i % 3 ? '#b9b0a2' : '#1d120c', i % 3 ? 0.35 : 0.7), 0.012); }
-  if (m === 'pierre') for (let i = 0; i < age * 11; i++) { const p = tour(hacher(i, 46), (hacher(i, 47) - 0.5) * 0.26); if (i % 2) lichen(c, p.x, p.y, 0.05 + 0.02 * age, i); else if (age > 1) mousse(c, p.x, p.y, 0.05 + 0.015 * age, i); }
+  if (m === 'pierre') for (let i = 0; i < age * 3; i++) { const p = tour(hacher(i, 46), (hacher(i, 47) - 0.5) * 0.2); c.save(); c.globalAlpha = 0.6; lichen(c, p.x, p.y, 0.035 + 0.01 * age, i); c.restore(); }
+  if (m === 'pierre' || m === 'marbre') { const joints = creux(c, Array.from({ length: (m === 'pierre' ? 130 : 70) * (age - 1) }, (_, i) => tour(hacher(i, 46, 2), (hacher(i, 47, 2) - 0.5) * 0.28))); filMousse(c, joints, 0.014 + 0.004 * age); herbes(c, joints, (age - 1) * 4, 0.04 + 0.014 * age, false); }
   if (m === 'marbre' && age > 1) for (let i = 0; i < age * 7; i++) { const p = tour(hacher(i, 48), (hacher(i, 49) - 0.5) * 0.28); voile(c, p.x, p.y, 0.17, '#141010', 0.6); }
   if (age > 1) for (let i = 0; i < age * (m === 'bois' ? 3 : 8); i++) { const p = tour(hacher(i, 51), 0.16); fente(c, p.x, p.y, 0.3, p.h ? (p.y < tour(0.5).y ? 1.57 : -1.57) : hacher(i, 52) * 6.28, i, 0.016 + 0.004 * age); }
 }
@@ -140,7 +171,7 @@ export function ternirMur(c: Ctx, m: Matiere, age: number, tour: (u: number, d?:
 /** La table aux vivres : un pain, des pommes, un fromage, un jambon. */
 export function vivres(c: Ctx, x: number, y: number, age: number): void {
   c.save(); c.translate(x, y); c.lineJoin = c.lineCap = 'round';
-  const q = rectangleArrondi(0, 0, 1.3, 0.78, 0.04); ombreContact(c, q, 0.14, 0.55); planches(c, q, { teinte: ['#a5703f', '#98714b', '#8a7258', '#7c6c5a', '#6f6356'][age]!, largeur: 0.2, longueur: 3, graine: 6, usure: 0.2 * age }); contourEncre(c, q, { ep: TRAIT.moyen, graine: 4 });
+  const q = rectangleArrondi(0, 0, 1.3, 0.78, 0.04); ombreContact(c, q, 0.14, 0.55); planches(c, q, { teinte: age < 3 ? '#a5703f' : age === 3 ? '#7c6c5a' : '#6f6356', largeur: 0.2, longueur: 3, graine: 6, usure: age < 3 ? 0.2 : 0.8 }); contourEncre(c, q, { ep: TRAIT.moyen, graine: 4 });
   const moisi = (px: number, py: number, r: number, g: number): void => { for (let i = 0; i < 8; i++) { const p = rayonne(hacher(g, i) * 6.283, r * 0.75 * Math.sqrt(hacher(g, i, 2))); remplir(c, ovale(px + p.x, py + p.y, r * 0.24, r * 0.21, i, 0.2, 0, 10), alpha(['#7f9a7a', '#dfe4da', '#5f7f74'][i % 3]!, 0.85)); } };
   const tacheDe = (px: number, py: number, r: number): void => voile(c, px, py, r, '#1f140e', 0.5);
   const lieux = { pain: [-0.42, -0.14], pommes: [-0.3, 0.2], fromage: [0.13, -0.15], jambon: [0.36, 0.15] } as const;

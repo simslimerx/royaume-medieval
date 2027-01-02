@@ -191,9 +191,16 @@
     {
      "id": "annees",
      "nom": "Les années passent",
-     "dit": "Choisis les murs et le sol, puis touche « Une année passe ».",
-     "avant": "« Me refaire la décrépitude des murs. De la terre : de la mauvaise herbe. De la pierre : du lichen. Du marbre : il se craque. »",
-     "fait": "Tout part de l’eau qui entre par le toit. Les murs montrent ce qu’ils ont dans le ventre, chaque sol s’abîme à sa façon, et les vivres laissés sur la table se gâtent."
+     "dit": "Essaie les trois entretiens : personne, tes gens, et sans matériaux. Puis fais passer les années.",
+     "avant": "« Les végétaux plus entre les craques de la pierre. » « Même chose pour le marbre. » « Le lierre, on dirait qu’il est étalé. »",
+     "fait": "La mousse et l’herbe sortent des joints et des fentes, dans la pierre comme dans le marbre. Le lierre grimpe sur la face du mur : d’en haut, on n’en voit qu’une bande étroite, et quelques tiges qui passent dessus."
+    },
+    {
+     "id": "usure",
+     "nom": "Les meubles suivent la maison",
+     "dit": "Touche un état, puis un meuble pour le voir de près.",
+     "avant": "« L’état des meubles ne changera pas en patinée et usée, mais délabrée, alors il change d’état. »",
+     "fait": "Trois états. Intact jusqu’à « usée », abîmé quand la maison est délabrée, brisé en ruine. Chaque meuble s’abîme selon sa matière."
     }
    ]
   },
@@ -866,8 +873,64 @@
    "cle": "vivres-abandon",
    "texte": "La nourriture laissée dans une maison abandonnée ?",
    "reponses": [
-    "Elle se gâte sous tes yeux, et le jeu t’avertit avant",
-    "Elle disparaît d’un coup quand elle est perdue"
+    "Elle se gâte sous tes yeux, sans avertissement",
+    "Elle se gâte, et le jeu t’avertit avant"
+   ],
+   "choisie": 0
+  },
+  {
+   "chapitre": 7,
+   "cle": "entretien-visite",
+   "texte": "Que demande l’entretien d’une maison ?",
+   "reponses": [
+    "Une petite visite par année, avec un peu de la matière des murs et du toit",
+    "Une visite par saison, plus petite",
+    "Seulement du temps, sans matériaux"
+   ]
+  },
+  {
+   "chapitre": 7,
+   "cle": "entretien-manque",
+   "texte": "S’il manque des gens ou des matériaux ?",
+   "reponses": [
+    "La maison recommence à vieillir, et le jeu dit ce qui manque",
+    "Elle attend un an avant de recommencer à vieillir"
+   ]
+  },
+  {
+   "chapitre": 7,
+   "cle": "reparer-prix",
+   "texte": "Combien coûte une réparation ?",
+   "reponses": [
+    "Patinée un quart, usée la moitié, délabrée le plein prix",
+    "Le même prix à chaque état"
+   ]
+  },
+  {
+   "chapitre": 7,
+   "cle": "reparer-qui",
+   "texte": "Comment on répare ?",
+   "reponses": [
+    "Je touche la maison, puis « Réparer » : mes gens y vont avec mes réserves, et je peux les aider",
+    "Seulement moi, avec ce que je porte"
+   ]
+  },
+  {
+   "chapitre": 7,
+   "cle": "meubles-effet2",
+   "texte": "Un meuble abîmé sert-il moins bien ?",
+   "reponses": [
+    "Oui, un peu moins ; brisé, il ne sert plus",
+    "Non, c’est seulement pour l’œil"
+   ]
+  },
+  {
+   "chapitre": 7,
+   "cle": "meubles-reparer2",
+   "texte": "Réparer les meubles ?",
+   "reponses": [
+    "Abîmé : un peu de sa matière suffit. Brisé : il faut le refaire",
+    "Il faut toujours le refaire à neuf"
    ]
   },
   {

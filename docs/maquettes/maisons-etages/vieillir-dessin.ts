@@ -1,16 +1,17 @@
 import { type Image, batirImage, env } from './etages-dessin';
 import type { PlanMaison } from './modele/plan';
 import { hacher } from './rendu/alea';
-import type { ObjetScene, Vec } from './rendu/contrat';
+import type { Vec } from './rendu/contrat';
 import { contourEncre, polygoneEncre, polyligneEncre, TRAIT, tracer } from './rendu/encre';
 import { boite, decaler, ovale, rectangle } from './rendu/formes';
 import { creerMaison } from './rendu/maison';
 import { materiauMur } from './rendu/maison/murs';
-import { creerMeuble } from './rendu/meubles';
 import { PALETTE, alpha, assombrir, eclaircir } from './rendu/palette';
 import { planches, terreBattue } from './rendu/textures';
 import { ombreContact } from './rendu/volume';
-import { type Sol, plaie, rosette, ternirMur, vieillirSol, vivres } from './decrepit-dessin';
+import { MEUBLES } from './donnees/meubles';
+import { ageMeuble, dessinerVieux } from './meubles-vieux';
+import { type Sol, lierreMur, plaie, rosette, ternirMur, vieillirSol, vivres } from './decrepit-dessin';
 
 /** MAQUETTE SEULEMENT. Une petite maison qui vieillit, de neuve à ruine, selon la matière de ses murs. Les durées sont des propositions. */
 type Ctx = CanvasRenderingContext2D;
@@ -24,6 +25,13 @@ export const VIES: Record<Matiere, { nom: string; ans: number; toit: string; sig
   pierre: { nom: 'Pierre', ans: 30, toit: 'tuiles_brunes', signes: ['Les joints sont pleins.', 'La mousse s’installe.', 'Les joints se creusent.', 'Des pierres tombent du haut des murs.', 'Il reste le bas des murs, pris par le lierre.'], soin: '20 pierres et 4 sacs de chaux', recup: '70 pierres et 8 planches' },
   marbre: { nom: 'Marbre', ans: 60, toit: 'tuiles_vernissees', signes: ['Le marbre brille.', 'Le marbre ternit un peu.', 'De fines fentes et du lierre.', 'Des dalles se détachent.', 'Il reste de beaux murs blancs à demi debout.'], soin: '6 dalles de marbre et 4 sacs de chaux', recup: '60 dalles de marbre et 30 pierres' },
 };
+/** Ce que coûte une réparation : un quart quand elle est patinée, la moitié usée, tout quand elle est délabrée. */
+export const REPARER = [0, 0.25, 0.5, 1] as const;
+export const JOURS_REPARER = [0, 1, 2, 4] as const;
+const partDuSoin = (m: Matiere, part: number): string => VIES[m].soin.replace(/(\d+) (\S+)/g, (_, n: string, mot: string) => { const q = Math.ceil(Number(n) * part); return `${q} ${q < 2 ? mot.replace(/s$/, '') : mot}`; });
+export const soinDe = (m: Matiere, age: number): string => partDuSoin(m, REPARER[age] ?? 1);
+/** La visite de chaque année, qui empêche la maison de vieillir. */
+export const visiteDe = (m: Matiere): string => partDuSoin(m, 1 / 12);
 const suivre = (c: Ctx, z: readonly Vec[]): void => { c.beginPath(); z.forEach((q, i) => (i ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y))); c.closePath(); };
 
 /** Un débris de la matière des murs. */
@@ -37,9 +45,6 @@ function debris(c: Ctx, m: Matiere, x: number, y: number, r: number, g: number):
   polygoneEncre(c, ovale(x, y, r, r * 0.75, g, 0.24, 0, 14), m === 'torchis' ? '#b08a5c' : '#d3bd92', { ep: TRAIT.fin, graine: g });
 }
 const touffe = (c: Ctx, x: number, y: number, r: number, g: number): void => rosette(c, x, y, r * 0.8, g, g % 7 === 0);
-function lierre(c: Ctx, x: number, y: number, r: number, g: number): void {
-  for (let i = 0; i < 22; i++) { const a = hacher(g, i) * 6.28; const d = r * Math.sqrt(hacher(g, i, 3)); polygoneEncre(c, ovale(x + Math.cos(a) * d * 1.3, y + Math.sin(a) * d * 0.7, 0.085, 0.065, i, 0.18, 0, 9), [PALETTE.herbeFoncee, '#4f7a32', '#6a9440'][i % 3]!, { ep: TRAIT.detail, graine: i }); }
-}
 
 /** Les étages tombés les uns sur les autres : pans de plancher, solives, l'échelle couchée, et les meubles d'en haut brisés, sauf si on les a ramassés. */
 function effondrer(c: Ctx, m: Matiere, b: { x0: number; y0: number; x1: number; y1: number }, vide: boolean): void {
@@ -83,7 +88,7 @@ export function peindreAgee(plan: PlanMaison, meubles: readonly { type: string; 
       for (let i = 0; i < 6; i++) { const q = rectangle(b.x1 - 1.35, b.y0 + 0.75 + i * 0.2, 1.9, 0.17, (hacher(i, 93) - 0.5) * 0.06); ombreContact(c, q, 0.06, 0.4); planches(c, q, { angle: 0, teinte: PALETTE.bois, largeur: 0.2, longueur: 3, graine: i, usure: 0.6 }); contourEncre(c, q, { ep: TRAIT.fin, graine: i }); }
       return;
     }
-    const objets: ObjetScene[] = (etat === 'ramassee' || etat === 'laissee' ? [] : meubles).flatMap((x, i) => creerMeuble(x.type, x.x + o.x, x.y + o.y, x.angle, { modele: x.modele, graine: i * 7 + 3, ...(age > 0 && /foyer|atre/.test(x.type) && { feu: 'vide' as const }) }));
+    const garde = etat === 'ramassee' || etat === 'laissee' ? [] : meubles;
     // Au pied des murs, dehors : ce qui est tombé, et l'herbe que l'on ne coupe plus.
     const egout = dedans ? 0.35 : 0.72;
     const dehors = (): void => {
@@ -94,7 +99,7 @@ export function peindreAgee(plan: PlanMaison, meubles: readonly { type: string; 
     if (!dedans) {
       scene(creerMaison(nu, { opaciteToit: 1, etatToit: age ? { palier: (['neuf', 'patine', 'vieilli', 'troue'] as const)[age]!, trous: age === 3 ? 3 : 0 } : null }), decaler(contour, 0.5));
       dehors();
-      if (age > 1) for (let i = 0; i < (m === 'pierre' || m === 'marbre' ? age * 2 : age - 1); i++) { const p = tour(0.07 + i * 0.19, 0.3); lierre(c, p.x, p.y, 0.3 + 0.1 * age, i); }
+      if (age > 1) for (let i = 0; i < (m === 'pierre' || m === 'marbre' ? age * 2 : age - 1); i++) lierreMur(c, tour, 0.07 + i * 0.19, 0.035 + 0.02 * age, age, i, 0.52);
       return;
     }
     if (ruine) { c.save(); c.globalAlpha = 0.9; ombreContact(c, contour, 0.4, 0.5); c.restore(); }
@@ -103,7 +108,8 @@ export function peindreAgee(plan: PlanMaison, meubles: readonly { type: string; 
     const mur = 0.16;
     vieillirSol(c, sol, age, b.x0 + mur, b.y0 + mur, L - 2 * mur, H - 2 * mur);
     if (ruine) for (const [x, y, l, a] of [[1.9, 1.5, 3, 0.5], [3.4, 2.5, 2.4, -0.7]] as const) { const q = rectangle(o.x + x, o.y + y, l, 0.19, a); ombreContact(c, q, 0.1, 0.5); planches(c, q, { angle: a, teinte: assombrir(PALETTE.bois, 0.15), largeur: 0.25, longueur: 3, graine: 5, usure: 0.8 }); contourEncre(c, q, { ep: TRAIT.moyen, graine: 3 }); }
-    if (objets.length) scene(objets, decaler(contour, 0.16));
+    // Chaque meuble a son propre état, selon sa matière.
+    for (const [i, x] of garde.entries()) { const f = MEUBLES[x.type]; if (f) dessinerVieux(c, x.type, x.x + o.x, x.y + o.y, x.angle, ageMeuble(age), /foyer|atre/.test(x.type) ? ['pierre'] : /paillasse/.test(x.type) ? ['tissu'] : ['bois'], f.l, f.h, { modele: x.modele, graine: i * 7 + 3, eteint: age > 0 }); }
     if (etat === 'debout') vivres(c, b.x0 + 3.75, b.y0 + 3.2, age);
     if (ruine && etages) effondrer(c, m, b, etat !== 'debout');
     // Les murs : ils ternissent, puis les mêmes plaies s'ouvrent et s'allongent.
@@ -114,11 +120,11 @@ export function peindreAgee(plan: PlanMaison, meubles: readonly { type: string; 
       if (m !== 'torchis') for (let w = 0; w < (age - 1) * 3; w++) { const a = (hacher(i, w, 61) - 0.5) * l * 1.2; const d = (hacher(i, w, 62) < 0.5 ? -1 : 1) * (0.28 + 0.4 * hacher(i, w, 64) * (age / 4)); debris(c, m, p.x + (p.h ? a : d), p.y + (p.h ? d : a), 0.06 + 0.07 * hacher(i, w, 63), i * 11 + w); }
     }
     dehors();
-    if (age > 1 && (m === 'pierre' || m === 'marbre')) for (let i = 0; i < age * 2; i++) { const p = tour(0.07 + i * 0.13); lierre(c, p.x, p.y, 0.24 + 0.08 * age, i); }
+    if (age > 1 && (m === 'pierre' || m === 'marbre')) for (let i = 0; i < age * 2; i++) lierreMur(c, tour, 0.07 + i * 0.13, 0.025 + 0.018 * age, age, i);
     if (etat === 'laissee') {
       // Dix ans plus tard : l'herbe, le lierre et un jeune arbre.
       for (let i = 0; i < 60; i++) touffe(c, b.x0 - 0.4 + hacher(i, 95) * (L + 0.8), b.y0 - 0.2 + hacher(i, 96) * (H + 0.6), 0.3, i + 70);
-      for (let i = 0; i < 16; i++) { const p = tour(i / 16); lierre(c, p.x, p.y, 0.48, i + 9); }
+      for (let i = 0; i < 16; i++) lierreMur(c, tour, i / 16, 0.07, 4, i + 9);
       const a = { x: b.x0 + 3.4, y: b.y0 + 1.5 }; c.fillStyle = alpha('#1a1030', 0.3); c.beginPath(); c.ellipse(a.x + 0.2, a.y + 0.3, 0.85, 0.75, 0, 0, 7); c.fill();
       for (let i = 0; i < 90; i++) { const w = hacher(i, 97) * 6.28; const d = 0.78 * Math.sqrt(hacher(i, 98)); polygoneEncre(c, ovale(a.x + Math.cos(w) * d, a.y + Math.sin(w) * d, 0.14, 0.11, i, 0.15, 0, 9), ['#4c8a2c', '#69a83a', '#86c04c'][i % 3]!, { ep: TRAIT.detail, graine: i }); }
     }
