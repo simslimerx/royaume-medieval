@@ -1,0 +1,136 @@
+import type { Recette } from '../donnees/recettes';
+import type { EtatJeu } from '../jeu/contrat';
+import { GRENIER, NIVEAUX, appuiDe, niveauxDe, planDuNiveau } from '../modele/etages-maison';
+import { balconsDe, niveauxDeLiaison, partCouverte } from '../modele/chantier-etages';
+import type { Liaison, PlanMaison } from '../modele/plan';
+import { batiMaisonDe } from './bati';
+import { HAUSSE, PRIX_DOUBLE, RECETTES_ECHELLES, RECETTES_ESCALIERS, RECETTE_LUCARNE, RESTE_DE_TOIT } from './donnees/etages-maisons';
+
+/**
+ * Les étages d'une maison, pour de bon : ce qu'ils coûtent, s'ils sont bâtis, et comment on y monte. Pour les chantiers, chaque niveau est une
+ * maison à part, de nom « <maison>^<niveau> » : mêmes étapes, même registre, même démolition que le bas. Sans étage, rien d'ici ne sert.
+ */
+
+// ───────────── Un niveau, comme une maison ─────────────
+
+export const nomDuNiveauBati = (maisonId: string, n: number): string => `${maisonId}^${n}`;
+/** « maison-1^2 » → la maison et le niveau ; null : le nom d'une maison entière. */
+export function lireNom(id: string): { maisonId: string; n: number } | null {
+  const i = id.lastIndexOf('^');
+  const n = i < 0 ? NaN : Number(id.slice(i + 1));
+  return Number.isInteger(n) && n !== 0 ? { maisonId: id.slice(0, i), n } : null;
+}
+/** Le niveau d'un registre, même mis de côté (« maison-1^2~piece-4~120 ») ; 0 : le bas. */
+export const niveauDuNom = (id: string): number => lireNom(id.split('~')[0]!)?.n ?? 0;
+const virtuels = new WeakMap<PlanMaison, readonly PlanMaison[]>();
+const origines = new WeakMap<PlanMaison, { bas: PlanMaison; n: number }>();
+const AUCUN: readonly PlanMaison[] = [];
+/** Ses niveaux d'en haut et d'en dessous, chacun comme une maison, du premier bâti au dernier. */
+export function niveauxBatis(bas: PlanMaison): readonly PlanMaison[] {
+  if (!bas.etages) return AUCUN;
+  let r = virtuels.get(bas);
+  if (!r) {
+    r = NIVEAUX.flatMap((n) => {
+      const p = planDuNiveau(bas, n);
+      if (!p) return [];
+      const v = { ...p, id: nomDuNiveauBati(bas.id, n) };
+      origines.set(v, { bas, n });
+      return [v];
+    });
+    virtuels.set(bas, r);
+  }
+  return r;
+}
+const listes = new WeakMap<readonly PlanMaison[], readonly PlanMaison[]>();
+/** Les maisons et tous leurs niveaux. La liste elle-même tant qu'aucune n'a d'étage. */
+export function avecNiveaux(maisons: readonly PlanMaison[]): readonly PlanMaison[] {
+  let r = listes.get(maisons);
+  if (!r) listes.set(maisons, (r = maisons.some((h) => h.etages) ? maisons.flatMap((h) => [h, ...niveauxBatis(h)]) : maisons));
+  return r;
+}
+/** Ce plan est-il celui d'un niveau ? Sa maison, et lequel. */
+export const origineDe = (h: PlanMaison): { bas: PlanMaison; n: number } | undefined => origines.get(h);
+
+// ───────────── Ce qu'il coûte ─────────────
+
+export interface PosteHaut { cle: string; quantite: number; recette: Recette; niveau: number }
+const fois = (r: Recette, k: number): Recette => ({ ...r, materiaux: Object.fromEntries(Object.entries(r.materiaux).map(([x, q]) => [x, q * k])) as Recette['materiaux'], jours: r.jours * k });
+/** « droit-5-double » : le modèle d'une liaison, dans la clé de son poste. */
+const modeleDe = (x: Pick<Liaison, 'forme' | 'richesse' | 'double'>): string => `${x.forme === 'echelle' ? 'echelle' : x.forme}-${x.richesse}${x.double ? '-double' : ''}`;
+const MODELE = /^(echelle|droit|tournant|rond)-(\d)(-double)?$/;
+/** La recette d'une échelle ou d'un escalier, pour un niveau franchi. */
+export function recetteLiaison({ forme, richesse, double }: Pick<Liaison, 'forme' | 'richesse' | 'double'>): Recette {
+  const t = forme === 'echelle' ? RECETTES_ECHELLES : RECETTES_ESCALIERS;
+  const r = t[richesse] ?? Object.values(t)[0]!;
+  return double ? fois(r, PRIX_DOUBLE) : r;
+}
+const CLE_LIAISON = 'sols/liaison/';
+const CLE_LUCARNE = 'toit/lucarne/simple';
+/** Une unité d'un poste propre aux étages, d'après sa clé ; null : ce n'en est pas un. Pour ce que rend une démolition. */
+export function recetteHaute(cle: string): Recette | null {
+  if (cle === CLE_LUCARNE) return RECETTE_LUCARNE;
+  const m = cle.startsWith(CLE_LIAISON) ? MODELE.exec(cle.slice(CLE_LIAISON.length)) : null;
+  return m && recetteLiaison({ forme: m[1] as Liaison['forme'], richesse: Number(m[2]), ...(m[3] && { double: true as const }) });
+}
+/** À quel niveau se paie chaque volée : celui des deux qui est le plus loin du bas. */
+const voleesDe = (bas: PlanMaison, n: number): Liaison[] => (bas.liaisons ?? []).filter((x) => { const l = niveauxDeLiaison(bas, x); return l.some((a, i) => i > 0 && (a > 0 ? a : l[i - 1]!) === n); });
+/** Les postes qu'un niveau a en plus de ses murs, de ses sols et de son toit : ce qui y monte, et les lucarnes posées par le joueur sur le plus haut. */
+export function postesHauts(h: PlanMaison): PosteHaut[] {
+  const o = origines.get(h);
+  if (!o) return [];
+  const res = new Map<string, PosteHaut>();
+  const ajouter = (cle: string, niveau: number, quantite = 1): void => { const p = res.get(cle); if (p) p.quantite += quantite; else res.set(cle, { cle, quantite, recette: recetteHaute(cle)!, niveau }); };
+  for (const x of voleesDe(o.bas, o.n)) ajouter(`${CLE_LIAISON}${modeleDe(x)}`, x.richesse);
+  if (o.bas.lucarnes?.length && o.n === Math.max(...niveauxDe(o.bas))) ajouter(CLE_LUCARNE, 2, o.bas.lucarnes.length);
+  return [...res.values()];
+}
+/** Le plancher des balcons de ce niveau, par sol (m²). */
+export function solsDesBalcons(h: PlanMaison): ReadonlyMap<string, number> {
+  const o = origines.get(h);
+  const res = new Map<string, number>();
+  if (o) for (const b of balconsDe(o.bas, o.n)) for (const [sol, q] of b.sols) res.set(sol, (res.get(sol) ?? 0) + q);
+  return res;
+}
+/** Combien coûte ce niveau par rapport au bas : 1, 1,1 ou 1,2. */
+export const hausseDe = (h: PlanMaison): number => { const o = origines.get(h); return o ? (HAUSSE[o.n] ?? 1) : 1; };
+export const hausseDuNom = (id: string): number => HAUSSE[niveauDuNom(id)] ?? 1;
+/**
+ * Un poste du devis ordinaire, tel qu'il compte vraiment : un grenier tient sous le toit de la maison et n'a pas de murs à lui ; le toit d'un niveau
+ * n'est payé que là où rien n'est au-dessus. `surface` : tout le toit du plan (m²).
+ */
+export function quantiteReelle(h: PlanMaison, poste: string, quantite: number): number {
+  const o = origines.get(h);
+  if (o?.n === GRENIER && (poste === 'mur' || poste === 'toit')) return 0;
+  if (poste !== 'toit' || (o ? o.n < 0 : !h.etages)) return o && o.n < 0 && poste === 'toit' ? 0 : quantite;
+  const couvert = partCouverte(o?.bas ?? h, o?.n ?? 0);
+  return couvert ? Math.max(RESTE_DE_TOIT, quantite * (1 - couvert)) : quantite;
+}
+/** Le toit d'un niveau sur lequel on a bâti est perdu : il ne rend rien. */
+export const estToitPerdu = (h: PlanMaison | undefined, cle: string): boolean => !!h && /^(charpente|toit_bas|toit)\/toit\//.test(cle) && partCouverte(origines.get(h)?.bas ?? h, origines.get(h)?.n ?? 0) > 0;
+
+// ───────────── Est-il bâti ? ─────────────
+
+/** Ses murs, son toit et son plancher sont faits : on y va, on y dort, on y range. Une fois prêt, il le reste pendant qu'on le change. Le bas : toujours. */
+export function niveauPret(etat: EtatJeu, maison: PlanMaison, n: number): boolean {
+  if (n === 0 || !etat.simulation?.batis) return true;
+  const v = niveauxBatis(maison).find((x) => origines.get(x)!.n === n);
+  const b = v && batiMaisonDe(etat, v.id);
+  return !!b && (!!b.debout?.pieces.length || acheve(v, b.postes));
+}
+let acheve: (h: PlanMaison, postes: Readonly<Record<string, number>>) => boolean = () => true;
+/** `chantiers.ts` sait compter ce qui manque ; il a besoin de ce fichier, et non l'inverse. */
+export const brancherAcheve = (f: typeof acheve): void => void (acheve = f);
+/** Peut-on commencer ce niveau ? Seulement quand celui qui le porte est fini. */
+export const peutCommencer = (etat: EtatJeu, h: PlanMaison, porteurFini: (porteur: PlanMaison) => boolean): boolean => {
+  const o = origines.get(h);
+  if (!o) return true;
+  const a = appuiDe(o.bas, o.n);
+  const porteur = a === 0 ? o.bas : niveauxBatis(o.bas).find((x) => origines.get(x)!.n === a)!;
+  return porteurFini(porteur);
+};
+/** Cette échelle, cet escalier est-il bâti jusqu'à ce niveau ? Ceux d'un même modèle se bâtissent dans l'ordre où on les a posés. */
+export function voleeFaite(etat: EtatJeu, maison: PlanMaison, x: Liaison, n: number): boolean {
+  if (!etat.simulation?.batis) return true;
+  const memes = voleesDe(maison, n).filter((y) => modeleDe(y) === modeleDe(x));
+  return (batiMaisonDe(etat, nomDuNiveauBati(maison.id, n))?.postes[`${CLE_LIAISON}${modeleDe(x)}`] ?? 0) > memes.indexOf(x) + 0.5;
+}

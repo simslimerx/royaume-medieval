@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import type { EtatJeu } from '../../src/jeu/contrat';
+import { type Logis, aNiveau, ajouter, fini, garnirChantier, logis, monter } from '../../src/jeu/banc/etages';
+import * as M from '../../src/modele';
+import * as C from '../../src/modele/chantier-etages';
+import * as S from '../../src/simulation';
+import { planDe } from '../../src/simulation/chantiers';
+import { niveauPret, niveauxBatis } from '../../src/simulation/etages-maisons';
+import { ID_JOUEUR } from '../../src/simulation/donnees/depart';
+import { comparer, ecarts } from './comptes';
+import { brancher, ok } from './joueur';
+
+brancher();
+const maison = (L: Logis) => L.e.maisons.find((h) => h.id === L.id)!;
+const somme = (l: Iterable<{ quantite: number; materiaux: Record<string, number> | object; heures: number }>): { m: Record<string, number>; h: number } => {
+  const m: Record<string, number> = {};
+  let h = 0;
+  for (const p of l) { h += p.quantite * p.heures; for (const [r, q] of Object.entries(p.materiaux) as [string, number][]) m[r] = (m[r] ?? 0) + q * p.quantite; }
+  return { m, h };
+};
+const poste = (h: M.PlanMaison, re: RegExp) => somme([...planDe(h).values()].filter((p) => re.test(p.cle)));
+/** Le joueur y travaille jusqu'au bout. */
+function batir(L: Logis, n: number, jours = 40): Logis {
+  let { e } = L;
+  let compte = ecarts(e);
+  const fait = (): boolean => niveauPret(e, e.maisons.find((h) => h.id === L.id)!, n);
+  for (let j = 0; j < jours * 4 && !fait(); j++) {
+    for (const c of e.simulation!.chantiers) { const r = S.ordonner(e, ID_JOUEUR, { genre: 'chantier', chantierId: c.id }); if (r.ok) e = r.etat; }
+    e = S.avancer(e, 6);
+    compte = comparer(compte, e, `étage ${n}, quart de jour ${j}`);
+  }
+  expect(fait()).toBe(true);
+  return { ...L, e };
+}
+
+describe('ce que coûte un étage', () => {
+  it('10 % de plus à l’étage et au grenier, 20 % au deuxième, en matériaux et en temps, au chiffre près', () => {
+    const L = ajouter(ajouter(ajouter(logis({ mur: 'pierre' }), 1), 2), M.GRENIER);
+    const bas = maison(L);
+    const [un, deux, grenier] = niveauxBatis(bas);
+    const nu = { ...M.planDuNiveau(bas, 1)!, id: 'seul' };
+    for (const [h, k] of [[un!, 1.1], [deux!, 1.2]] as const) for (const re of [/\/mur\//, /\/sol\//, /\/fenetre\//]) {
+      const [a, b] = [poste(nu, re), poste(h, re)];
+      for (const r of Object.keys(a.m)) expect(b.m[r]! / a.m[r]!).toBeCloseTo(k, 9);
+      expect(b.h / a.h).toBeCloseTo(k, 9);
+    }
+    // Le toit se paie une fois, tout en haut ; le grenier n'est que son plancher, à l'abri du toit.
+    expect(poste(un!, /\/toit\//).m['paille'] ?? 0).toBeLessThan(0.2);
+    expect(poste(deux!, /\/toit\//).m['paille']! / poste(nu, /\/toit\//).m['paille']!).toBeCloseTo(1.2, 9);
+    expect([...planDe(grenier!).keys()].every((c) => /\/(sol|liaison|cloison)\//.test(c))).toBe(true);
+    expect(poste(grenier!, /\/sol\//).m['planches']! / poste(nu, /\/sol\//).m['planches']!).toBeCloseTo(1.1, 9);
+  });
+  it('le bas ne change pas de prix, sauf son toit, qui n’est plus à faire', () => {
+    const [a, b] = [logis(), ajouter(logis(), 1)];
+    for (const [cle, p] of planDe(maison(a))) if (!cle.includes('/toit/')) expect(planDe(maison(b)).get(cle)).toEqual(p);
+    expect(poste(maison(b), /\/toit\//).m['paille']).toBeLessThan(0.2);
+    const g = ajouter(logis(), M.GRENIER);
+    expect([...planDe(maison(g)).values()]).toEqual([...planDe(maison(a)).values()]);
+  });
+});
+
+describe('un étage est un vrai chantier', () => {
+  it('matériaux et temps ; on habite le bas pendant les travaux ; l’ancien toit est perdu ; rien d’autre ne disparaît', { timeout: 120_000 }, () => {
+    let L = garnirChantier(ajouter(logis({ mur: 'bois' }), 1));
+    L = { ...L, e: S.avancer(L.e, 1) };
+    expect(L.e.simulation!.chantiers.map((c) => [c.id, c.etape])).toEqual([[`${L.id}^1`, 'murs_bas']]);
+    expect(S.estCouverte(L.e, maison(L))).toBe(true);
+    expect(niveauPret(L.e, maison(L), 1)).toBe(false);
+    L = batir(L, 1);
+    expect(S.estCouverte(L.e, maison(L))).toBe(true);
+    expect(L.e.simulation!.bilan.rendu['paille'] ?? 0).toBe(0);
+    expect(L.e.simulation!.bilan.utilise['paille']).toBeGreaterThan(0);
+  });
+  it('annuler dans les six heures ne coûte rien ; plus tard, le chantier rend ce qu’on y avait apporté', () => {
+    const avant = garnirChantier(logis({ mur: 'bois' }));
+    const L = ajouter(avant, 1);
+    let e = S.avancer(L.e, 3);
+    const batis = avant.e.simulation!.batis!.find((b) => b.id === L.id)!.postes;
+    expect(e.simulation!.batis!.find((b) => b.id === L.id)!.postes).toEqual(batis);
+    e = { ...e, maisons: avant.e.maisons };
+    let compte = ecarts(e);
+    for (let i = 0; i < 12; i++) { e = S.avancer(e, 1); compte = comparer(compte, e, `heure ${i}`); }
+    expect(e.simulation!.chantiers).toEqual([]);
+    expect(e.simulation!.batis!.find((b) => b.id === L.id)!.postes).toEqual(batis);
+  });
+  it('ôté une fois bâti, il rend la moitié, et le bas a besoin d’un toit neuf', { timeout: 60_000 }, () => {
+    const L = fini(ajouter(logis({ mur: 'bois' }), 1));
+    let e = ok(C.retirerNiveau(L.e, L.id, 1)).etat as EtatJeu;
+    let compte = ecarts(e);
+    for (let i = 0; i < 10; i++) { e = S.avancer(e, 1); compte = comparer(compte, e, `heure ${i}`); }
+    expect(e.simulation!.batis!.some((b) => b.id === `${L.id}^1`)).toBe(false);
+    expect(e.simulation!.bilan.rendu['bois']).toBeGreaterThan(20);
+    expect(e.simulation!.chantiers.map((c) => [c.id, c.etape])).toEqual([[L.id, 'charpente']]);
+  });
+  it('le deuxième étage attend le premier, et chaque volée se paie à son niveau', () => {
+    let L = ajouter(ajouter(logis({ mur: 'pierre' }), 1), 2);
+    L = monter(L, { point: { x: L.o.x + 2, y: L.o.y + 2 } });
+    const [un, deux] = niveauxBatis(maison(L));
+    for (const h of [un!, deux!]) expect(planDe(h).get('sols/liaison/echelle-1')?.quantite).toBe(1);
+    L = { ...L, e: S.avancer(L.e, 1) };
+    expect(L.e.simulation!.chantiers.map((c) => c.id)).toEqual([`${L.id}^1`]);
+  });
+  it('le registre et le chantier d’un étage survivent à l’enregistrement', () => {
+    let L = garnirChantier(ajouter(fini(ajouter(logis({ mur: 'pierre' }), 1)), M.GRENIER));
+    L = { ...L, e: S.avancer(L.e, 2) };
+    const r = M.deserialiser(M.serialiser(L.e));
+    if (!r.ok) throw new Error(r.raison);
+    expect(r.etat.simulation!.chantiers).toEqual(L.e.simulation!.chantiers);
+    expect(r.etat.simulation!.batis!.map((b) => [b.id, b.postes])).toEqual(L.e.simulation!.batis!.map((b) => [b.id, b.postes]));
+    expect(niveauPret(r.etat, maison({ ...L, e: r.etat }), 1)).toBe(true);
+  });
+  it('un balcon paie son plancher, pas de toit', () => {
+    let L = ajouter(logis({ galerie: true }), 1);
+    const cases = Array.from({ length: 96 }, (_, i) => ({ x: L.o.x * 2 + (i % 16), y: (L.o.y + 6) * 2 + Math.floor(i / 16) }));
+    const sans = poste(niveauxBatis(maison(L))[0]!, /\/sol\//).m['planches']!;
+    L = { ...L, e: aNiveau(L.e, 1, (v) => M.peindreSol(v, cases, 'bois')) };
+    expect(poste(niveauxBatis(maison(L))[0]!, /\/sol\//).m['planches']! / sans).toBeCloseTo(72 / 48, 6);
+  });
+});
