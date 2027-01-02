@@ -2,6 +2,7 @@ import type { EtatJeu, ExterieurPose, MeublePose, TracePose } from '../jeu/contr
 import { type Boite, boite } from '../rendu/formes';
 import { type PlanMaison } from './plan';
 import { boiteMaison } from './etat';
+import { meublesEnBas } from './etages-maison';
 
 /**
  * Index par blocs : « qu'y a-t-il près d'ici ? » sans parcourir toute la carte. Chaque liste de l'état a le sien, fabriqué à la
@@ -99,8 +100,8 @@ export function parIdentifiant<T extends { id: string }>(liste: readonly T[]): R
   return r;
 }
 const parMaison = new WeakMap<readonly MeublePose[], Map<string, MeublePose[]>>();
-/** Meubles d'une maison, dans l'ordre de la liste. */
-export function meublesDeMaison(etat: EtatJeu, maisonId: string): readonly MeublePose[] {
+/** Meubles d'une maison, à tous ses niveaux, dans l'ordre de la liste. */
+export function meublesDeMaison(etat: Pick<EtatJeu, 'meubles'>, maisonId: string): readonly MeublePose[] {
   let m = parMaison.get(etat.meubles);
   if (!m) {
     m = new Map();
@@ -114,3 +115,5 @@ export function meublesDeMaison(etat: EtatJeu, maisonId: string): readonly Meubl
   }
   return m.get(maisonId) ?? [];
 }
+/** Ceux du bas : les seuls que gênent les murs, les pas et les doigts posés sur le rez-de-chaussée. */
+export const meublesDuBas = (etat: Pick<EtatJeu, 'meubles'>, maisonId: string): readonly MeublePose[] => meublesDeMaison({ meubles: meublesEnBas(etat.meubles) }, maisonId);

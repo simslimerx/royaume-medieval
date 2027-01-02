@@ -322,6 +322,8 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 
 - J’accepte : Sept meubles neufs ; Fondre un lingot d’or ; Quatre présentoirs. On change : rien. Encore à revoir : rien.
 - Avec la fiche d’une maison, acceptée juste avant, tous les chapitres de la maquette sont arrêtés. Le découpage de la construction : `docs/PLAN-MAISONS.md`.
+- Les quatre réglages (fenêtre de choix, 2 janvier) : prix des richesses, bon 2 fois le simple, beau 4 fois, superbe 8 fois ; « un peu mieux », 5, 10 et 15 % ; un marchand reprend un lingot 1 000 pièces, son plein prix ; sur les présentoirs, ce qu’il a déjà (outils, bijoux, nourriture, tissus), les armes et armures avec les commerçants.
+- « si tu as des enjeux d'incompatibilité avec ce que le jeux fonctionne et ce que tu pense, me le poser en question ».
 
 Dans ce cahier, quand deux lignes se contredisent, la plus récente (la plus basse) l’emporte.
 

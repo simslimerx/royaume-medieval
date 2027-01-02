@@ -37,11 +37,8 @@ Les décisions du créateur, mot à mot : `docs/DECISIONS-MAISONS.md` (la ligne 
 
 Les lots 0, 1, 2, 5, 6, 7 et 8 touchent aux règles ou aux ressources : GitHub vert ET vérificateur indépendant avant la mise en ligne.
 
-## À régler en construisant
+## Réglé le 2 janvier
 
-Le créateur ne s’est pas prononcé sur ces points ; proposer une valeur et la lui dire :
+Prix des richesses 2, 4 et 8 fois le simple ; effet 5, 10 et 15 % ; un lingot se reprend 1 000 pièces ; les présentoirs reçoivent ce qui existe déjà (outils, bijoux, nourriture, tissus), sans armes ni armures avant le chapitre des commerçants.
 
-- le prix et les matériaux de chaque richesse des sept meubles et des présentoirs ;
-- ce que « un peu mieux » vaut en repos, en place et en chaleur ;
-- le prix auquel un marchand reprend un lingot, et qui en achète ;
-- ce qu’on peut poser sur les présentoirs avant le chapitre des commerçants (les armes de la maquette ne sont que des dessins).
+Une incompatibilité entre une décision et le jeu se pose AU CRÉATEUR, en question, avec une recommandation : ne pas trancher seul.

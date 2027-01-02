@@ -433,6 +433,17 @@ Une porte est ouverte ou fermée, barrée (verrouillée) ou non ; barrée, elle 
 - **Simulation.** `brancherPortes(REGLES_PORTES)`. Au passage d'une porte : `ouvrirPour`, puis `refermerApres` une fois la personne de l'autre côté. Quand l'horloge avance sans passer par `avancer` du modèle : `auMatin(etat, heureAvant, heureAvant + heures)`. Froid : `ouvertSurDehors` compte tout ce qui est ouvert, à toute heure ; `REGLES_PORTES.ouvertesDehors` ne compte les volets que la nuit. Sous une halle, chaque rangée de poteaux compte comme un passage ouvert ; qui s'y trouve n'occupe pas la maison.
 - **Ce qui suit.** La sauvegarde garde tout. « Dupliquer » et les plans gardent les habitudes, pas l'état du moment ni le propriétaire. « Annuler » ne touche jamais à un battant.
 
+## Étages, grenier et sous-sols
+
+Ils sont DANS le plan de leur maison (`PlanMaison.etages`, `liaisons`, `lucarnes`) et la suivent partout : déplacée, tournée, copiée, réunie, coupée, annulée, enregistrée. `pieces`, `murs` et `ouvertures` d'une maison sont toujours ceux du bas, et `etat.meubles` contient ceux de tous les niveaux : `meublesEnBas(etat.meubles)` pour ceux du bas et du dehors. Fichier : `etages-maison.ts`.
+```ts
+const vue = vueDuNiveau(h.present, 1);                       // l'étage y est le rez-de-chaussée
+const r = poserMur(vue, a, b, options);                      // n'importe quelle commande du modèle
+const s = r.ok ? rendreNiveau(h.present, 1, r.etat) : r;     // refuse, en une phrase, un étage qui dépasse
+if (s.ok) h = pousser(h, s.etat);
+```
+Tant que `MAISONS_BRANCHEES` est éteint, aucune commande n'en crée.
+
 ## Pour qui modifie le modèle
 
 - Toute commande de construction finit par `conclure` (`murs.ts`) : déduire les salles, séparer ou réunir les maisons, ajuster les ouvertures, ranger et rattacher les meubles, faire suivre les sols peints.

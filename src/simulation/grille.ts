@@ -7,7 +7,7 @@ import { COTE_DALLE, type EtatJeu, type ExterieurPose, type MeublePose, type Pon
 import { type OuverturePlacee, type PlanMaison, type SegmentMur, acceptePortail, boiteDallage, carteDe, climatDe, contoursMonde, empriseObjet, estHalle, estMeubleMural, morceauxCloture, placerOuvertures, portailsPlaces, poseMonde, segmentsMur, tailleMeuble, versMonde } from '../modele';
 import { batis as batisDe, boiteMaison } from '../modele/etat';
 import { contient, projeter } from '../modele/geometrie';
-import { batisAutour, boiteTrace, elargir, meublesDeMaison, meublesDehorsAutour, objetsAutour, tracesAutour } from '../modele/index-spatial';
+import { batisAutour, boiteTrace, elargir, meublesDuBas, meublesDehorsAutour, objetsAutour, tracesAutour } from '../modele/index-spatial';
 import { contientCase } from '../modele/masque';
 import { gene, rayonSauvage, sauvagesPres } from '../modele/monde';
 import { rayonPied, segmentsTrace } from '../modele/regles';
@@ -434,7 +434,7 @@ function voisinage(g: Grille, b: Boite): Voisinage {
     leves: proches.flatMap((m) => deboutDe(etat, m) ?? []),
     traces: tracesAutour(etat, b).filter((t) => acceptePortail(t.type) && touche(boiteTrace(t), b, 3)).flatMap((t) => ((bati) => (bati ? [{ basse: CLOTURES_BASSES.has(t.type), bati }] : []))(clotureDebout(etat, t))),
     objets: objetsAutour(etat, b).filter((e) => pres(e, 4) && estFait(etat, e.id)),
-    meubles: [...batis.flatMap((m) => meublesDeMaison(etat, m.id)), ...meublesDehorsAutour(etat, b).filter((m) => m.maisonId === null && pres(m, 2))].filter((m) => encombre(m) && estFait(etat, m.id)),
+    meubles: [...batis.flatMap((m) => meublesDuBas(etat, m.id)), ...meublesDehorsAutour(etat, b).filter((m) => m.maisonId === null && pres(m, 2))].filter((m) => encombre(m) && estFait(etat, m.id)),
     ponts: pontsEnService(etat).filter((p) => touche({ x0: Math.min(p.a.x, p.b.x), y0: Math.min(p.a.y, p.b.y), x1: Math.max(p.a.x, p.b.x), y1: Math.max(p.a.y, p.b.y) }, b, 3)),
     dallages: solsEnService(etat).filter((d) => {
       const k = boiteDallage({ ...d, graine: 0 });

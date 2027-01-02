@@ -51,6 +51,12 @@ export interface MeublePose {
   l?: number; // taille libre (tapis)
   h?: number;
   teinte?: string;
+  /** Le niveau de sa maison où il est (`Niveau`). Absent : en bas, ou dehors. Ce n'est PAS l'étage de la mine. */
+  auNiveau?: number;
+  /** Sa richesse, pour les meubles qui en ont plusieurs : 1 bon, 2 beau, 3 superbe. Absent : simple. En changer demande un meuble neuf. */
+  richesse?: number;
+  /** Un coffre laissé ouvert par le joueur : on voit ce qu'il contient. Absent : fermé. */
+  ouvert?: true;
 }
 
 /** Un objet d'extérieur posé (arbre, buisson, lampadaire…), dans le monde. */

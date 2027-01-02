@@ -1,7 +1,7 @@
 import { type EtatJeu } from '../jeu/contrat';
 import { MEUBLES, estAPlat } from '../donnees/meubles';
 import { contoursMonde, poseMonde, tailleMeuble } from '../modele';
-import { batisAutour, meublesDeMaison, meublesDehorsAutour, objetsAutour, tracesAutour } from '../modele/index-spatial';
+import { batisAutour, meublesDuBas, meublesDehorsAutour, objetsAutour, tracesAutour } from '../modele/index-spatial';
 import { contient, projeter, rectangle } from '../modele/geometrie';
 import { estMeubleMural } from '../modele/muraux';
 import { rayonGenant, segmentsTrace } from '../modele/regles';
@@ -80,7 +80,7 @@ export function surUnMeubleOuUnMur(etat: EtatJeu, g: Grille, p: Vec, { mur, meub
     const forme = rectangle(q.x, q.y, t.l, t.h, q.angle);
     return contient(forme, p) || bord(forme) < meuble;
   };
-  if (batisAutour(etat, b, 2).some((h) => contoursMonde(h).some((c) => bord(c) < mur) || meublesDeMaison(etat, h.id).some(pris))) return true;
+  if (batisAutour(etat, b, 2).some((h) => contoursMonde(h).some((c) => bord(c) < mur) || meublesDuBas(etat, h.id).some(pris))) return true;
   return porteProche(g, p, porte) !== null || meublesDehorsAutour(etat, b).some((x) => x.maisonId === null && pris(x));
 }
 /** La place la plus proche où un tas ne gêne rien et reste à portée de tous. Lui-même si l'endroit convient. */

@@ -24,6 +24,7 @@ import { accorderPonts, avecTabliers, lirePonts } from './tabliers';
 import { dissiper, nouvellePartieCarte } from './territoire';
 import { type TraceEcrite, champTexte } from './texte';
 import { type Ouverture, type Piece, type PlanMaison, estEnMurs } from './plan';
+import { estNiveau, vueDuNiveau } from './etages-maison';
 import { murer } from './pont';
 import { lireBattants, lireHabitudes } from './portes';
 import { PORTILLON_DEVENU, erreurStyle, estPortillon, porteOrdinaire } from './styles';
@@ -37,9 +38,12 @@ export function serialiser(etat: EtatJeu): string {
   return JSON.stringify({
     ...etat,
     maisons: etat.maisons.map(ecrire),
-    ...(etat.simulation?.batis?.some((b) => b.debout) && {
+    ...((etat.simulation?.batis?.some((b) => b.debout) || etat.simulation?.demeures?.ruines.length) && {
       // Achevée, une maison tient debout telle que son plan la montre : on ne l'écrit pas deux fois (`retenirDebout` la retrouve).
-      simulation: { ...etat.simulation, batis: etat.simulation.batis.map(({ debout, ...b }) => { const h = etat.maisons.find((m) => m.id === b.id); return debout && !(h && estAchevee(h, b)) ? { ...b, debout: ecrire(debout) } : b; }) },
+      simulation: {
+        ...etat.simulation, ...(etat.simulation.demeures?.ruines.length && { demeures: { ...etat.simulation.demeures, ruines: etat.simulation.demeures.ruines.map((r) => ({ ...r, plan: ecrire(r.plan) })) } }),
+        ...(etat.simulation.batis && { batis: etat.simulation.batis.map(({ debout, ...b }) => { const h = etat.maisons.find((m) => m.id === b.id); return debout && !(h && estAchevee(h, b)) ? { ...b, debout: ecrire(debout) } : b; }) }),
+      },
     }),
     ...(enceintes && { enceintes: enceintes.map(ecrire) }),
     ...(etat.dallages && { dallages: etat.dallages.map((d) => ({ ...d, cases: coderMasque(d.cases) })) }),
@@ -196,7 +200,7 @@ function lire(b: Brut, version: number): Lecture {
   // Un seul usage par identifiant : les doublons et les absents en reçoivent un neuf, pris au-dessus de tous les autres.
   const numero = (source: unknown): number => numeroDe(typeof source === 'string' ? source : '');
   const maisonsBrutes = [...liste(b['maisons']), ...liste(b['enceintes'])];
-  const elements = [...maisonsBrutes.flatMap((m) => [m, ...['pieces', 'ouvertures', 'coins', 'murs', 'salles', 'souvenirs'].flatMap((k) => liste(m[k]))]), ...liste(b['meubles']), ...liste(b['exterieurs']), ...liste(b['traces']), ...liste(b['traces']).flatMap((t) => liste(t['portails'])), ...liste(b['dallages']), ...liste(b['ponts'])];
+  const elements = [...maisonsBrutes.flatMap((m) => [m, ...liste(m['liaisons']), ...liste(m['lucarnes']), ...[m, ...liste(m['etages'])].flatMap((e) => ['pieces', 'ouvertures', 'coins', 'murs', 'salles', 'souvenirs'].flatMap((k) => liste(e[k])))]), ...liste(b['meubles']), ...liste(b['exterieurs']), ...liste(b['traces']), ...liste(b['traces']).flatMap((t) => liste(t['portails'])), ...liste(b['dallages']), ...liste(b['ponts'])];
   const n = numeros(etat, Math.max(compteurValable(b['compteur']) ? b['compteur'] : 0, ...elements.map((e) => numero(e['id']))));
   const pris = new Set<string>();
   const identifier = (v: unknown, genre: string): string => {
@@ -272,7 +276,16 @@ function lire(b: Brut, version: number): Lecture {
       id: identifier(m['id'], 'meuble'), type, modele: modele(m['modele'], MEUBLES[type]!.modeles.length), graine: nombre(m['graine'], 1),
       maisonId: texte(m['maisonId']), x: m.x, y: m.y, angle: nombre(m['angle'], 0),
       ...(l !== undefined && { l }), ...(prof !== undefined && { h: prof }), ...(teinte && { teinte }),
+      ...((m['richesse'] === 1 || m['richesse'] === 2 || m['richesse'] === 3) && { richesse: m['richesse'] }), ...(m['ouvert'] === true && { ouvert: true as const }),
     };
+    if (estNiveau(m['auNiveau'])) {
+      // À l'étage : ce sont les murs de l'étage qui comptent. S'il a disparu, son meuble redescend, et la suite lui trouve une place.
+      const n = m['auNiveau'];
+      const vue = vueDuNiveau(etat, n);
+      const chez = vue.maisons.find((x) => x.id === meuble.maisonId);
+      if (chez && pieceSous(vue, poseMonde(vue, meuble))?.maison.id === chez.id) { meubles.push({ ...meuble, auNiveau: n }); continue; }
+      reparer('Un meuble d’un étage abîmé est redescendu.');
+    }
     const existe = etat.maisons.some((x) => x.id === meuble.maisonId);
     const pose = poseMonde(etat, meuble);
     const lieu = pieceSous(etat, pose);

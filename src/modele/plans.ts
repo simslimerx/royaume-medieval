@@ -9,7 +9,7 @@ import { lireHabitudes } from './portes';
 import { ecrireMurs, lireMurs } from './lecture-murs';
 import { copierMurs, fondre, numeroteur } from './murs';
 import { installerBati } from './retouches';
-import { type Ouverture, type Piece, estEnMurs } from './plan';
+import { type Ouverture, type Piece, type PlanMaison, estEnMurs } from './plan';
 import { murer } from './pont';
 import { fauteDeForme, ramener } from './regles';
 import { erreurStyle } from './styles';
@@ -72,11 +72,14 @@ export function enregistrerPlan(plans: readonly PlanPersonnel[], etat: EtatJeu, 
     id: `perso-${suite}`,
     nom: propre,
     niveau: Math.max(1, ...niveaux.map((x) => x ?? 1)),
-    maison: { pieces: maison.pieces, ouvertures: maison.ouvertures, toit: maison.toit, ...lireHabitudes(maison), ...(estEnMurs(maison) && { coins: maison.coins, murs: maison.murs, salles: maison.salles }), ...(dalles && { dalles }) },
+    maison: { pieces: maison.pieces, ouvertures: maison.ouvertures, toit: maison.toit, ...lireHabitudes(maison), ...(estEnMurs(maison) && { coins: maison.coins, murs: maison.murs, salles: maison.salles }), ...(dalles && { dalles }), ...hautsDe(maison) },
     meubles: meubles.map(({ id: _id, graine: _graine, maisonId: _maison, ...m }) => m),
   };
   return { ok: true, plans: [...plans, plan], planId: plan.id };
 }
+
+/** Étages, escaliers et lucarnes, s'il y en a. */
+const hautsDe = ({ etages, liaisons, lucarnes }: Partial<PlanMaison>): Pick<PlanMaison, 'etages' | 'liaisons' | 'lucarnes'> => ({ ...(etages && { etages }), ...(liaisons && { liaisons }), ...(lucarnes && { lucarnes }) });
 
 export const supprimerPlan = (plans: readonly PlanPersonnel[], planId: string): readonly PlanPersonnel[] => plans.filter((p) => p.id !== planId);
 
@@ -121,7 +124,7 @@ function lirePlan(brut: unknown): PlanPersonnel | null {
       });
       if (!lue || abime) return null;
       const { coins, murs, salles, pieces, ouvertures, dalles } = lue;
-      return { ...entete, maison: { pieces, ouvertures, toit: p.maison.toit, ...lireHabitudes(p.maison), coins, murs, salles, ...(dalles && { dalles }) } };
+      return { ...entete, maison: { pieces, ouvertures, toit: p.maison.toit, ...lireHabitudes(p.maison), coins, murs, salles, ...(dalles && { dalles }), ...hautsDe(lue) } };
     }
     const pieces: Piece[] = p.maison.pieces.map((q) => ({ id: String(q.id), sol: q.sol, mur: q.mur, contour: q.contour.map(({ x, y }) => ({ x, y })) }));
     const bonnes = pieces.length > 0 && new Set(pieces.map((q) => q.id)).size === pieces.length

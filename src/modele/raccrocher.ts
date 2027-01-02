@@ -83,7 +83,7 @@ export function geneMeubleMural(etat: EtatJeu, m: MeublePose, p: Pose): Faute | 
   const zone = rectangle(p.x, p.y, l, h, p.angle);
   if (auDos(autourDe(etat, p, false), p, h).some((f) => surTrou(f, p, l))) return { raison: SUR_OUVERTURE, zone };
   const pris = etat.meubles.some((x) => {
-    if (x.id === m.id || !veutSaPlace(x)) return false;
+    if (x.id === m.id || (x.auNiveau ?? 0) !== (m.auNiveau ?? 0) || !veutSaPlace(x)) return false;
     const q = poseMonde(etat, x);
     return (Math.cos(q.angle - p.angle) > 0.9 || !estMeubleMural(x) || !estMeubleMural(m)) && distance(q, p) < (tailleMeuble(x).l + l) / 2 - 0.02;
   });
@@ -97,7 +97,7 @@ export function ecarterDesOuvertures(avant: EtatJeu, etat: EtatJeu): { etat: Eta
   let suite = etat;
   let ranges = 0;
   for (const m of etat.meubles) {
-    if (!veutSaPlace(m) || estMeubleMural(m)) continue;
+    if (m.auNiveau || !veutSaPlace(m) || estMeubleMural(m)) continue;
     const p = poseMonde(suite, m);
     const { l, h } = tailleMeuble(m);
     const devantTrou = (e: EtatJeu): Face[] => auDos(autourDe(e, p, false), p, h).filter((f) => surTrou(f, p, l));
@@ -159,7 +159,7 @@ export function objetsDecroches(etat: EtatJeu): ReadonlySet<string> {
   if (vu && vu.de.maisons === etat.maisons && vu.de.enceintes === etat.enceintes && vu.de.exterieurs === etat.exterieurs) return vu.r;
   const r = new Set<string>();
   for (const m of etat.meubles) {
-    if (!estMeubleMural(m)) continue;
+    if (m.auNiveau || !estMeubleMural(m)) continue;
     const p = poseMonde(etat, m);
     if (!tientAu(autourDe(etat, p, false), p, tailleMeuble(m).h)) r.add(m.id);
   }

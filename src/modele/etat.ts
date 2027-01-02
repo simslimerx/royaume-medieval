@@ -14,7 +14,7 @@ export const batiDe = (etat: Pick<EtatJeu, 'maisons' | 'enceintes'>, id: string)
 /** Oublie l'état des portes et des volets qui n'existent plus. À appeler quand des ouvertures ont pu disparaître. */
 export function oublierBattants(etat: EtatJeu): EtatJeu {
   if (!etat.portes && !etat.volets) return etat;
-  const types = new Map(batis(etat).flatMap((m) => m.ouvertures).filter((o) => !o.libre).map((o): [string, 'porte' | 'fenetre'] => [o.id, o.type]));
+  const types = new Map(batis(etat).flatMap((m) => [...m.ouvertures, ...(m.etages ?? []).flatMap((e) => e.ouvertures)]).filter((o) => !o.libre).map((o): [string, 'porte' | 'fenetre'] => [o.id, o.type]));
   for (const t of etat.traces) for (const p of t.portails ?? []) types.set(p.id, 'porte');
   const garder = <T>(table: Readonly<Record<string, T>> | undefined, type: 'porte' | 'fenetre'): Readonly<Record<string, T>> | undefined => {
     const reste = Object.entries(table ?? {}).filter(([id]) => types.get(id) === type);
@@ -48,6 +48,7 @@ export function tousLesIds(etat: EtatJeu): string[] {
     ...batis(etat).flatMap((m) => [
       m.id, ...m.pieces.map((p) => p.id), ...m.ouvertures.map((o) => o.id), ...(m.coins ?? []).map((c) => c.id), ...(m.murs ?? []).map((x) => x.id),
       ...(m.salles ?? []).filter((s) => s.cour).map((s) => s.id), ...(m.souvenirs ?? []).map((s) => s.id),
+      ...(m.etages ?? []).flatMap((e) => [e.coins, e.murs, e.salles.filter((s) => s.cour), e.pieces, e.ouvertures, e.souvenirs ?? []].flatMap((l) => l.map((x) => x.id))), ...[...(m.liaisons ?? []), ...(m.lucarnes ?? [])].map((x) => x.id),
     ]),
     ...etat.meubles.map((m) => m.id),
     ...etat.exterieurs.map((e) => e.id),
@@ -167,7 +168,8 @@ export function pieceDuMeuble(etat: EtatJeu, meubleId: string): { maisonId: stri
   const m = etat.meubles.find((x) => x.id === meubleId);
   const maison = m?.maisonId ? maisonDe(etat, m.maisonId) : undefined;
   if (!m || !maison) return null;
-  const piece = maison.pieces.find((p) => contient(p.contour, m, 1e-6));
+  const pieces = m.auNiveau ? maison.etages?.find((e) => e.n === m.auNiveau)?.pieces : maison.pieces;
+  const piece = pieces?.find((p) => contient(p.contour, m, 1e-6));
   return piece ? { maisonId: maison.id, pieceId: piece.id } : null;
 }
 

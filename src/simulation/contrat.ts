@@ -1,5 +1,6 @@
 import type { ChoixCases } from './cases';
 import type { EtatTriche } from './triche-etat';
+import type { EtatDemeures } from './demeures-etat';
 import type { IdFinition } from '../donnees/finitions';
 import type { Metal } from '../donnees/legendes';
 import type { IdMetier } from '../donnees/metiers';
@@ -409,6 +410,8 @@ export interface Personne {
   chemin: readonly Vec[];
   /** −1 à −5 sous la montagne. Absent : à la surface, ou à −1 si sa case y est creusée. */
   etage?: number;
+  /** Le niveau de la maison où il est (`modele/etages-maison.ts`) : en haut, ou au sous-sol. Absent : en bas, ou dehors. Rien à voir avec `etage`. */
+  auNiveau?: number;
   /** Entre deux étages. */
   echelle?: AEchelle;
   /** Heures d'ouvrage par métier (`Simulation.metiersNouveaux`) : la plus longue fait sa spécialité. */
@@ -435,6 +438,8 @@ export interface Stock {
   charrette?: string;
   /** −2 à −5. Absent : à la surface, ou au premier étage de la mine. */
   etage?: number;
+  /** Un tas posé à l'étage ou au sous-sol d'une maison. Absent : en bas, ou dehors. La réserve d'un meuble suit le niveau de son meuble. */
+  auNiveau?: number;
 }
 
 /** Étapes d'un chantier de maison, dans l'ordre ; puis l'ouvrage d'un meuble ou d'un objet, et sa pose. */
@@ -595,6 +600,8 @@ export interface MeubleRange {
   avant?: { x: number; y: number; angle: number };
   /** Il a déjà été sorti, puis il est revenu (`Fait.sorti`). */
   revenu?: true;
+  /** Sa richesse (`MeublePose.richesse`). Absent : simple. */
+  richesse?: number;
 }
 /** Un meuble sur la charrette du marchand. */
 export interface MeubleEtal {
@@ -993,6 +1000,8 @@ export interface Simulation {
   chasse?: EtatChasse;
   /** RÉGLAGE (`activerMeteo`). Présent : pluie, orage, vent, neige et gelée, annoncés la veille (`meteo-etat.ts`). */
   meteo?: EtatMeteo;
+  /** RÉGLAGE (`activerDemeures`). Présent : étages, sous-sols, et maisons qui vieillissent (`demeures-etat.ts`). */
+  demeures?: EtatDemeures;
   /** RÉGLAGE (`activerRoles`). Présent : chaque meuble a son rôle (`roles-etat.ts`). */
   roles?: EtatRoles;
   /** Les quantités à garder, bâtiment par bâtiment (`entrepots-etat.ts`). Absent : aucune n'est réglée. */

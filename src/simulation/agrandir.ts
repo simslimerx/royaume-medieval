@@ -1,6 +1,7 @@
 import type { EtatJeu } from '../jeu/contrat';
 import { type PlanMaison, type PlanMurs, estEnMurs } from '../modele/plan';
 import { boiteMaison } from '../modele/etat';
+import { sansHauts } from '../modele/etages-maison';
 import { fondre } from '../modele/murs';
 import { accorder } from '../modele/pont';
 import { suivreMurs } from '../modele/raccrocher';
@@ -28,7 +29,7 @@ function dansSonRepere(debout: PlanMaison, h: PlanMaison): PlanMaison {
   const commun = { id: h.id, x: h.x, y: h.y, angle: h.angle, ...(h.habitude && { habitude: h.habitude }), ...(h.habitudeVolets && { habitudeVolets: h.habitudeVolets }), ...(h.proprietaire !== undefined && { proprietaire: h.proprietaire }) };
   if (debout.x === h.x && debout.y === h.y && debout.angle === h.angle) return { ...nu, ...commun };
   if (!estEnMurs(debout) || !estEnMurs(h)) return h;
-  const { dalles: _d, souvenirs: _s, ...cadre } = h;
+  const { dalles: _d, souvenirs: _s, ...cadre } = sansHauts(h);
   return reunis([{ ...cadre, toit: debout.toit, graine: debout.graine, coins: [], murs: [], salles: [], ouvertures: [], pieces: [] }, debout]);
 }
 /** Des maisons finies que l'on réunit par des travaux : elles tiennent toutes debout. */

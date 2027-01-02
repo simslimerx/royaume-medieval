@@ -6,6 +6,8 @@ export type { Faute, ResultatDetaille } from './resultat';
 export type { Coin, GenreMur, Habitude, HabitudeVolets, Mur, Ouverture, OuverturePlacee, Piece, PlanMaison, PlanMurs, Salle, SalleOuverte, SegmentMur, SolPeint } from './plan';
 export { SANS_SOL, estEnMurs, placerOuvertures, segmentsMur } from './plan';
 export { estHalle, facade } from './halles';
+export type { EtageMaison, Liaison, Lucarne, Niveau } from './plan';
+export { GRENIER, NIVEAUX, NOMS_NIVEAU, appuiDe, estNiveau, etageDe, meublesEnBas, niveauDuMeuble, niveauxDe, planDuNiveau, rendreNiveau, tientDessus, vueDuNiveau } from './etages-maison';
 export { versLocal, versMonde } from './geometrie';
 export { LARGEURS } from './places';
 export { PORTEE_MURALE, estMeubleMural } from './muraux';

@@ -10,7 +10,8 @@ import { decouper } from './faces';
 import { ecrireCarreaux, lireCarreaux, partager, transposer } from './sols-dedans';
 import { aire, boite, contient, distance, estPoint, fois, intersection, largeurMin, milieu, moins, penetration, plus, projeter, rectangle, scalaire, segmentDans, versLocal, versMonde } from './geometrie';
 import { type Graphe, type Numeroteur, composantes, deduireSalles, normaliserMurs, panDe } from './graphe';
-import { batisAutour, boitePoint, elargir, meublesDeMaison, meublesDehorsAutour, objetsAutour, tracesAutour } from './index-spatial';
+import { batisAutour, boitePoint, elargir, meublesDehorsAutour, meublesDuBas, objetsAutour, tracesAutour } from './index-spatial';
+import { aDesHauts, copierHauts, fondreHauts, partagerHauts, suivreEnHaut } from './etages-maison';
 import { LIEU_PROTEGE, PHRASES_SAUVAGES, chezSoi, maisonsPres } from './monde';
 import { direPassages, passagesDuMuret } from './portails-chemin';
 import { hallesDe } from './halles';
@@ -74,6 +75,7 @@ export const RAISONS_MUR = {
   traverse: 'Ce coin passerait de l’autre côté d’un mur.',
   relie: 'Sans ce mur, une pièce resterait toute seule au milieu d’une autre.',
   depasse: 'Ce mur passerait de l’autre côté d’un autre.',
+  etage: 'Cette maison a un étage ou un sous-sol : enlève-le d’abord.',
 } as const;
 const ROUVERTE = 'Cette maison n’est plus fermée.';
 const PIECE_ROUVERTE = 'Une pièce n’est plus fermée.';
@@ -178,7 +180,7 @@ export function fondre(groupe: readonly PlanMurs[]): PlanMurs {
   const carreaux = lireCarreaux(hote.dalles);
   for (const m of autres) if (m.dalles) for (const [k, sol] of transposer(lireCarreaux(m.dalles), m, hote)) if (!carreaux.has(k)) carreaux.set(k, sol);
   return {
-    ...hote, coins: tous.flatMap((m) => m.coins), murs: tous.flatMap((m) => m.murs), salles: tous.flatMap((m) => m.salles), ouvertures: tous.flatMap((m) => m.ouvertures), souvenirs, ...(carreaux.size && { dalles: ecrireCarreaux(carreaux) }),
+    ...hote, ...fondreHauts(hote, autres), coins: tous.flatMap((m) => m.coins), murs: tous.flatMap((m) => m.murs), salles: tous.flatMap((m) => m.salles), ouvertures: tous.flatMap((m) => m.ouvertures), souvenirs, ...(carreaux.size && { dalles: ecrireCarreaux(carreaux) }),
   };
 }
 
@@ -363,10 +365,10 @@ export function conclure({ etat, n, anciens, avant, voulu, trait, neufs = trait 
     if (max) attentes[bords.indexOf(max)]!.push(s);
   }
   const { souvenirs: _souvenirs, ...tronc } = voulu;
-  const derives = groupes.map(({ c, siennes }, i): PlanMurs => {
+  const derives = partagerHauts(voulu, groupes.map(({ c, siennes }, i): PlanMurs => {
     const mid = i ? n.id('maison') : voulu.id;
     return deriver({ ...tronc, id: mid, graine: i ? n.graine(mid) : voulu.graine, ...(attentes[i]!.length && { souvenirs: attentes[i] }) }, c, siennes);
-  });
+  }));
 
   // Le sol peint suit le lieu où il se trouve : sa pièce, ou le dehors s'il n'est plus dans aucune.
   const { maisons: partages, reste: dessusDehors } = voulu.dalles ? partager(derives, lireCarreaux(voulu.dalles)) : { maisons: derives, reste: new Map<number, string>() };
@@ -392,6 +394,8 @@ export function conclure({ etat, n, anciens, avant, voulu, trait, neufs = trait 
 
   // ── L'état, et les meubles.
   const [closes, libres] = [nouveaux.filter((m) => m.pieces.length), nouveaux.filter((m) => !m.pieces.length)];
+  // Sans pièce en bas, plus rien ne tient l'étage ni ne mène au sous-sol.
+  if (libres.some(aDesHauts)) return echec(RAISONS_MUR.etage);
   const remplacer = (liste: readonly PlanMaison[], neufs: readonly PlanMaison[]): PlanMaison[] => {
     const restants = [...neufs];
     const res = liste.flatMap((m) => {
@@ -407,7 +411,7 @@ export function conclure({ etat, n, anciens, avant, voulu, trait, neufs = trait 
   const suivant: EtatJeu = { ...reste, maisons, ...(enceintes.length && { enceintes }), compteur: n.compteur };
 
   const zone = boite([...anciens, ...nouveaux].flatMap((m) => { const b = boiteMaison(m); return [{ x: b.x0, y: b.y0 }, { x: b.x1, y: b.y1 }]; }));
-  const candidats = new Set([...anciens.flatMap((m) => meublesDeMaison(etat, m.id)), ...meublesDehorsAutour(etat, elargir(zone, 1)).filter((m) => m.maisonId === null)]);
+  const candidats = new Set([...anciens.flatMap((m) => meublesDuBas(etat, m.id)), ...meublesDehorsAutour(etat, elargir(zone, 1)).filter((m) => m.maisonId === null)]);
   const murs = batisAutour(suivant, zone, 3).flatMap(mursMonde);
   const chezEux = (m: MeublePose): Vec[][] | null => {
     if (!tire || m.maisonId === null) return null;
@@ -422,6 +426,7 @@ export function conclure({ etat, n, anciens, avant, voulu, trait, neufs = trait 
   if (faute) return refuser(faute);
   let entres = 0;
   const meubles = etat.meubles.map((m) => {
+    if (m.auNiveau) return siens.has(m.maisonId ?? '') ? suivreEnHaut(etat, m, nouveaux) : m;
     if (!candidats.has(m)) return m;
     const pose = { ...poseMonde(etat, m), ...poses.get(m.id) };
     const lieu = maisonsPres(maisons, boitePoint(pose), 1).find((x) => contoursMonde(x).some((c) => contient(c, pose))) ?? null;
@@ -610,7 +615,7 @@ export function copierMurs(source: PlanMurs, meubles: readonly MeublePose[], n: 
   const [coin, mur, salle] = [table(source.coins, 'coin'), table(source.murs, 'mur'), table(source.salles, 'piece')];
   const { proprietaire: _proprietaire, souvenirs, ...reste } = source;
   const attente = (souvenirs ?? []).map((x) => ({ ...x, id: n.id('piece') }));
-  const maison = deriver({ ...reste, id, ...repere, graine: n.graine(id), ...(attente.length && { souvenirs: attente }) }, {
+  const maison = deriver({ ...reste, ...copierHauts(source, (genre) => n.id(genre)), id, ...repere, graine: n.graine(id), ...(attente.length && { souvenirs: attente }) }, {
     coins: source.coins.map((c) => ({ ...c, id: coin(c.id) })),
     murs: source.murs.map((m) => ({ ...m, id: mur(m.id), a: coin(m.a), b: coin(m.b) })),
     ouvertures: source.ouvertures.map((o) => ({ ...o, id: n.id('ouverture'), pieceId: salle(o.pieceId), murId: mur(o.murId!) })),

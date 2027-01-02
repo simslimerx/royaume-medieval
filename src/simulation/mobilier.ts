@@ -109,7 +109,7 @@ function decrire(m: Monde, id: string, faire: string): { pose: MeublePose; range
   return {
     pose, range: {
       id, type: pose.type, modele: pose.modele, graine: pose.graine, ...(pose.teinte !== undefined && { teinte: pose.teinte }), ...(pose.l !== undefined && { l: pose.l }), ...(pose.h !== undefined && { h: pose.h }),
-      finition: finitionDe(m.etat, pose), qualite: f.qualite, ...(f.offert && { offert: true as const }), maisonId: '', depuis: m.sim.pas, avant: { x, y, angle },
+      finition: finitionDe(m.etat, pose), qualite: f.qualite, ...(pose.richesse !== undefined && { richesse: pose.richesse }), ...(f.offert && { offert: true as const }), maisonId: '', depuis: m.sim.pas, avant: { x, y, angle },
     },
   };
 }

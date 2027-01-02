@@ -96,6 +96,50 @@ export interface SolPeint {
   cases: Masque;
 }
 
+/** Un niveau de maison : 1 et 2 les étages, `GRENIER` sous le toit, −1 et −2 les sous-sols. 0, le bas, n'est jamais écrit : c'est la maison elle-même. */
+export type Niveau = -2 | -1 | 1 | 2 | 3;
+/**
+ * Les murs d'un étage, d'un grenier ou d'un sous-sol, dans le repère de SA maison. Mêmes champs qu'une maison faite de murs : pour le lire,
+ * le peindre ou le changer comme un rez-de-chaussée, passer par `etages-maison.ts` (`planDuNiveau`, `vueDuNiveau`, `rendreNiveau`).
+ */
+export interface EtageMaison {
+  readonly n: Niveau;
+  readonly coins: readonly Coin[];
+  readonly murs: readonly Mur[];
+  readonly salles: readonly Salle[];
+  readonly pieces: Piece[];
+  readonly ouvertures: Ouverture[];
+  readonly souvenirs?: readonly SalleOuverte[];
+  /** Sols peints. Hors des pièces et au-dessus de poteaux : le plancher d'un balcon. */
+  readonly dalles?: readonly SolPeint[];
+}
+export const FORMES_LIAISON = ['echelle', 'droit', 'tournant', 'rond'] as const;
+/** Une échelle ou un escalier, dans le repère de la maison. Une échelle traverse tous les niveaux de `de` à `vers` au même endroit. */
+export interface Liaison {
+  readonly id: string;
+  readonly forme: (typeof FORMES_LIAISON)[number];
+  readonly x: number;
+  readonly y: number;
+  readonly angle: number;
+  /** Du niveau le plus bas au plus haut ; 0 : le bas. */
+  readonly de: number;
+  readonly vers: number;
+  /** Richesse, de 1 à 9. */
+  readonly richesse: number;
+  /** Deux personnes s'y croisent sans attendre (escaliers seulement). */
+  readonly double?: true;
+  /** Contre le mur du dehors, jusqu'à un balcon ou une porte de l'étage ; ou la trappe du dehors d'un sous-sol. */
+  readonly dehors?: true;
+}
+/** Une lucarne posée par le joueur, dans le repère de la maison. S'il n'en met aucune, le jeu en dessine. */
+export interface Lucarne {
+  readonly id: string;
+  readonly x: number;
+  readonly y: number;
+  readonly angle: number;
+  readonly modele: number;
+}
+
 /** Quand on barre (verrouille) ses portes : dès qu'on sort (et la nuit), la nuit seulement, ou jamais. */
 export type Habitude = 'sortie' | 'nuit' | 'jamais';
 /** Quand on ferme ses volets : quand on dort, dès la nuit, ou jamais. */
@@ -125,6 +169,12 @@ export interface PlanMaison {
   souvenirs?: readonly SalleOuverte[];
   /** Sols peints dedans, un par matériau. Une case n'a jamais qu'un seul sol. À lire par `solsDedans`. Absent : aucun. */
   dalles?: readonly SolPeint[];
+  /** Étages, grenier et sous-sols, un par niveau, du plus bas au plus haut. Absent : rien que le bas. */
+  etages?: readonly EtageMaison[];
+  /** Échelles et escaliers. Absent : aucun. */
+  liaisons?: readonly Liaison[];
+  /** Lucarnes posées par le joueur. Absent : aucune. */
+  lucarnes?: readonly Lucarne[];
 }
 /** Une maison faite de murs. */
 export type PlanMurs = PlanMaison & Required<Pick<PlanMaison, 'coins' | 'murs' | 'salles'>>;

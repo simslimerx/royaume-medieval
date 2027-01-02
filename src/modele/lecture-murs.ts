@@ -1,8 +1,9 @@
 import { MURS, SOLS } from '../donnees/materiaux';
 import type { Vec } from '../rendu/contrat';
+import { enEtage, estNiveau } from './etages-maison';
 import { estPoint } from './geometrie';
 import type { Numeroteur } from './graphe';
-import { type Coin, type Mur, type Ouverture, type PlanMaison, type PlanMurs, SANS_SOL, type Salle, type SalleOuverte, placerOuvertures } from './plan';
+import { type Coin, type EtageMaison, FORMES_LIAISON, type Liaison, type Lucarne, type Mur, type Ouverture, type PlanMaison, type PlanMurs, SANS_SOL, type Salle, type SalleOuverte, placerOuvertures } from './plan';
 import { coderMasque, decoderMasque } from './masque';
 import { accorder } from './pont';
 import { type Carreaux, lireCarreaux, partager } from './sols-dedans';
@@ -19,10 +20,11 @@ const liste = (v: unknown): Brut[] => (Array.isArray(v) ? v.filter(estObjet) : [
 /** Ce qu'on écrit d'une maison (ou d'un plan) faite de murs. */
 export function ecrireMurs<T extends Pick<PlanMaison, 'pieces' | 'ouvertures'>>(m: T): Omit<T, 'pieces'> {
   const { pieces: _pieces, ...reste } = m;
-  const { dalles } = m as Partial<PlanMaison>;
+  const { dalles, etages } = m as Partial<PlanMaison>;
   return {
     ...reste, ouvertures: m.ouvertures.map(({ cote: _cote, position: _position, ...o }) => o),
     ...(dalles && { dalles: dalles.map(({ cases, ...d }) => ({ ...d, largeur: cases.largeur, hauteur: cases.hauteur, cases: coderMasque(cases) })) }),
+    ...(etages && { etages: etages.map(ecrireMurs) }),
   } as unknown as Omit<T, 'pieces'>;
 }
 
@@ -52,8 +54,41 @@ function lireDalles(brut: unknown): Carreaux | null {
   return res;
 }
 
-/** Relit les murs de `b` dans `base`. Null s'il n'en reste aucun. Ne lève jamais d'erreur. */
-export function lireMurs(base: Omit<PlanMaison, 'pieces' | 'ouvertures'>, b: Brut, { identifier, neuf, reparer, bonCoin }: OptionsLecture): PlanMurs | null {
+/** Étages, échelles et lucarnes. Une maison qui n'en a pas est rendue telle quelle. */
+function lireHauts(plan: PlanMurs, b: Brut, o: OptionsLecture): PlanMurs {
+  const abime = (): null => (o.reparer('Un étage abîmé a été réparé.'), null);
+  const vus = new Set<number>();
+  const etages = liste(b['etages']).flatMap((e): EtageMaison[] => {
+    const n = e['n'];
+    if (!estNiveau(n) || vus.has(n)) return (abime(), []);
+    const { bonCoin: _b, ...sansBornes } = o;
+    const lu = lireUnNiveau({ id: plan.id, x: plan.x, y: plan.y, angle: plan.angle, toit: plan.toit, graine: plan.graine }, e, n < 0 ? o : sansBornes);
+    if (!lu) return (abime(), []);
+    vus.add(n);
+    // « Aucune fenêtre au sous-sol. »
+    const sombres = n < 0 ? lu.ouvertures.filter((x) => x.type !== 'fenetre') : lu.ouvertures;
+    if (sombres.length !== lu.ouvertures.length) abime();
+    return [enEtage(n, { ...lu, ouvertures: sombres })];
+  }).sort((x, y) => x.n - y.n);
+  const fini = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+  const place = (x: Brut, genre: string): { id: string; x: number; y: number; angle: number } | null => (estPoint(x) && typeof x['id'] === 'string' ? { id: o.identifier(x['id'], genre), x: x.x, y: x.y, angle: fini(x['angle']) ? x['angle'] : 0 } : abime());
+  const la = (v: unknown): v is number => v === 0 || estNiveau(v);
+  const liaisons = liste(b['liaisons']).flatMap((x): Liaison[] => {
+    const { forme, de, vers, richesse } = x;
+    if (!FORMES_LIAISON.includes(forme as Liaison['forme']) || !la(de) || !la(vers) || de >= vers) return (abime(), []);
+    const p = place(x, 'liaison');
+    return p ? [{ ...p, forme: forme as Liaison['forme'], de, vers, richesse: fini(richesse) ? Math.max(1, Math.min(9, Math.round(richesse))) : 1, ...(x['double'] === true && forme !== 'echelle' && { double: true as const }), ...(x['dehors'] === true && { dehors: true as const }) }] : [];
+  });
+  const lucarnes = liste(b['lucarnes']).flatMap((x): Lucarne[] => { const p = place(x, 'lucarne'); return p ? [{ ...p, modele: Number.isInteger(x['modele']) && (x['modele'] as number) >= 0 ? (x['modele'] as number) : 0 }] : []; });
+  return etages.length || liaisons.length || lucarnes.length ? { ...plan, ...(etages.length && { etages }), ...(liaisons.length && { liaisons }), ...(lucarnes.length && { lucarnes }) } : plan;
+}
+
+/** Relit les murs de `b` dans `base`, avec ses étages. Null s'il n'en reste aucun. Ne lève jamais d'erreur. */
+export function lireMurs(base: Omit<PlanMaison, 'pieces' | 'ouvertures'>, b: Brut, o: OptionsLecture): PlanMurs | null {
+  const bas = lireUnNiveau(base, b, o);
+  return bas && lireHauts(bas, b, o);
+}
+function lireUnNiveau(base: Omit<PlanMaison, 'pieces' | 'ouvertures'>, b: Brut, { identifier, neuf, reparer, bonCoin }: OptionsLecture): PlanMurs | null {
   // Les références du fichier passent par ces tables : un identifiant refait reste relié aux bons murs.
   const table = <T extends { id: string }>(brutes: readonly Brut[], genre: string, faire: (x: Brut, id: () => string) => T | null): Map<string, T> => {
     const res = new Map<string, T>();

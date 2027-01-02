@@ -1295,3 +1295,7 @@ Seulement ceux que le joueur met en terre : `Fait.plante` retient l'instant (min
 - `terre.loyer` : le loyer d'un an convenu ; `tauxPour` en fait une part de ce qu'elle gagne. `terre.refus` : le pas de leur dernier refus de revendre.
 - `tenirLesPrises` (chaque heure, par `tenirTerres`) rend la zone d'une famille partie. `empieteSurUneZone` garde les zones prises ; une famille d'avant les zones, sans zone, garde les règles d'avant.
 - Essais : `tests/simulation/louer-vendre.test.ts`, `tests/interface/louer-vendre.test.ts`.
+
+## La mise à jour des maisons
+
+Réglage `simulation.demeures`, posé par `activerDemeures` ; ÉTEINT (`MAISONS_BRANCHEES`) tant que ses lots ne sont pas réunis, `#allume=maisons` pour l'essayer. Absent, la partie est la même qu'avant, au bit près. Une maison sans entrée dans `soins` est NEUVE : une ancienne partie ne trouve donc aucune maison abîmée. Fichiers : `demeures-etat.ts` (types, relecture), `demeures.ts` (l'interrupteur, les lectures), `facades/demeures.ts` ; nombres dans `donnees/demeures.ts`. `auNiveau`, sur les gens, les tas et les meubles, est le niveau d'une maison ; `etage` reste celui de la mine. Consignes des lots : `docs/lots-maisons/`.

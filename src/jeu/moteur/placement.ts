@@ -1,5 +1,6 @@
 import { MEUBLES } from '../../donnees/meubles';
 import { batis } from '../../modele/etat';
+import { meublesEnBas } from '../../modele/etages-maison';
 import type { PlanMaison } from '../../modele/plan';
 import type { Lumiere, Vec } from '../../rendu/contrat';
 import { envPourHeure } from '../../rendu/env';
@@ -65,7 +66,7 @@ export function repartir(etat: Pick<EtatJeu, 'maisons' | 'enceintes' | 'meubles'
   // Les meubles d'une maison rouverte restent à leur place, dans le repère de son enceinte.
   const maisons = new Map(batis(etat).map((m) => [m.id, m]));
   const lumiere = new Map(batis(etat).map((m) => [m.id, m.pieces.map(() => 0)]));
-  const places = etat.meubles.map((meuble): PlaceMeuble => {
+  const places = meublesEnBas(etat.meubles).map((meuble): PlaceMeuble => {
     const decroche = decroches.has(meuble.id) ? { decroche: true } : {};
     const maison = (meuble.maisonId !== null && maisons.get(meuble.maisonId)) || null;
     if (!maison) return { meuble, maison: null, pieceId: null, x: meuble.x, y: meuble.y, angle: meuble.angle, ...decroche };

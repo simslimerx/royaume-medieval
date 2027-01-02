@@ -1,8 +1,9 @@
+import { meublesEnBas } from './etages-maison';
 import { type ExterieurTrace, ficheExterieur } from '../donnees/exterieur';
 import type { Cible, CibleNature, EtatJeu, ExterieurPose } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { decaler, polygoneRegulier, ruban } from '../rendu/formes';
-import { batisAutour, boitePoint, elargir, meublesDehorsAutour, meublesDeMaison, objetsAutour, tracesAutour } from './index-spatial';
+import { batisAutour, boitePoint, elargir, meublesDehorsAutour, meublesDuBas, objetsAutour, tracesAutour } from './index-spatial';
 import { estDecouvert, lieuxDe, lieuxDecouverts, rayonCouronne, rayonSauvage, sauvageDe, sauvagesPres, zoneLieu } from './monde';
 import { croissanceDe } from './croissance';
 import { batiDe, boiteMaison, contoursMonde, maisonDe, poseMonde, tailleMeuble } from './etat';
@@ -90,7 +91,7 @@ export function quoiSous(etat: EtatJeu, point: Vec, options: OptionsRecherche): 
   }
 
   // Un meuble peut dépasser un peu de sa maison : 4 m de marge suffisent largement. L'ordre de pose est gardé.
-  const poses = etat.meubles.length <= 64 ? etat.meubles : [...proches.flatMap((m) => meublesDeMaison(etat, m.id)), ...meublesDehorsAutour(etat, elargir(ici, tObjet)).filter((m) => m.maisonId === null)];
+  const poses = etat.meubles.length <= 64 ? meublesEnBas(etat.meubles) : [...proches.flatMap((m) => meublesDuBas(etat, m.id)), ...meublesDehorsAutour(etat, elargir(ici, tObjet)).filter((m) => m.maisonId === null)];
   poses.forEach((m, i) => {
     if (options.maisonId && m.maisonId !== options.maisonId) return;
     if (m.maisonId !== null ? !ouvert(m.maisonId) : sousToit) return;

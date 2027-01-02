@@ -55,6 +55,9 @@ export const TERRES_BRANCHEES: boolean = reste('terres');
 /** La pluie, l'orage, le vent, la neige et la gelée : `#eteins=meteo`. Ce qui s'en voit se règle dans le Menu (`ciel.ts`). */
 export const METEO_BRANCHEE: boolean = reste('meteo');
 
+/** La mise à jour des maisons : étages, sous-sols, maisons qui vieillissent. ÉTEINTE tant que tous ses lots ne sont pas réunis : `#allume=maisons` pour l'essayer. */
+export const MAISONS_BRANCHEES: boolean = false || allume('maisons');
+
 /** Un rôle pour chaque meuble : `#eteins=roles`. */
 export const ROLES_BRANCHES: boolean = reste('roles');
 /** L'habit au niveau des gens (chapitre 6), qui a besoin des rôles : `#eteins=tenue`. */
