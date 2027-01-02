@@ -3,13 +3,15 @@ import { PALETTE } from './palette';
 
 /** Lumières toutes prêtes. Contraste recherché la nuit : dedans doré, dehors bleu lavande. */
 
+/** Ce qu'une source répand dans toute la pièce. Un feu caché sous son bord (un poêle) n'éclaire que par ses ouvertures : il en reste peu pour les coins. */
+export const partRepandue = (l: Pick<Lumiere, 'decoupe'>): number => (l.decoupe ? 0.08 : 1);
 /**
  * Clarté d'une pièce, 0 à 1, d'après les lumières qu'elle contient : plus il y a de sources, et plus
  * elles sont fortes, plus il fait clair ; plus la pièce est grande, plus il en faut. Repères pour
  * 20 m² : une bougie 0,17 ; une lanterne 0,4 ; un âtre 0,75 ; un âtre et deux lanternes 0,9.
  */
 export function clarte(sources: readonly Lumiere[], surface: number): number {
-  const puissance = sources.reduce((s, l) => s + l.rayon ** 2 * l.intensite, 0);
+  const puissance = sources.reduce((s, l) => s + l.rayon ** 2 * l.intensite * partRepandue(l), 0);
   return 1 - Math.exp((-1.4 * puissance) / Math.max(4, surface));
 }
 

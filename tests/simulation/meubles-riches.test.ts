@@ -3,7 +3,7 @@ import { climatPour, generateur } from '../../src/carte';
 import { MEUBLES, MEUBLES_MAISONS } from '../../src/donnees/meubles';
 import { FAMILLES_RICHES, IDS_DU_LOT, NIVEAUX_RICHES, type Richesse, estUneLanterne, familleDe, idRiche, sorteRiche } from '../../src/donnees/richesses-meubles';
 import { coutMeuble } from '../../src/economie';
-import { chauffe, maisonNeuve } from '../../src/jeu/banc/meubles-neufs';
+import { chauffe, laNuit, maisonNeuve, maisonnee } from '../../src/jeu/banc/meubles-neufs';
 import { avecSim } from '../../src/jeu/banc/ferme';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { devisObjet } from '../../src/jeu/interface/devis';
@@ -23,8 +23,6 @@ import { commander } from '../../src/simulation/taches';
 
 beforeAll(() => M.brancherCarte(generateur, climatPour));
 const ok = <T extends { ok: boolean }>(r: T): Extract<T, { ok: true }> => { if (!r.ok) throw new Error((r as unknown as { raison: string }).raison); return r as Extract<T, { ok: true }>; };
-/** `n` personnes de la maison, sans lit, à l'image du joueur. */
-const maisonnee = (e: EtatJeu, n: number) => { const { lit: _l, litReserve: _r, ...j } = e.simulation!.personnes.find((p) => p.statut === 'joueur')!; return Array.from({ length: n }, (_, i) => (i ? { ...j, id: `journalier-${800 + i}`, nom: `Ami${i}`, statut: 'solde' as const, autonome: true } : j)); };
 const RANGS = [0, 1, 2, 3] as const;
 const TOUS = FAMILLES_RICHES.flatMap((f) => RANGS.map((r) => [idRiche(f, r), f, r] as const));
 const eteint = (e: EtatJeu): EtatJeu => { const { demeures: _d, ...sim } = e.simulation!; return { ...e, simulation: sim as NonNullable<EtatJeu['simulation']> }; };
@@ -112,7 +110,7 @@ describe('ce qu’ils font', () => {
     const lits = (e: EtatJeu): number => e.meubles.filter((m) => m.maisonId === l.maison && MEUBLES[m.type]!.categorie === 'lit').length;
     // Une maison sans lit compte une place par terre ; avec les lits superposés, deux.
     expect([lits(l.e), S.couchages(l.e) - S.couchages(sans)]).toEqual([1, 1]);
-    const [a, b, c] = maisonnee(l.e, 3);
+    const [a, b, c] = maisonnee(l, 3);
     const e3 = avecSim(l.e, { personnes: [a!, b!, c!] });
     const un = ok(S.donnerLeLit(e3, id, a!.id)).etat; const deux = ok(S.donnerLeLit(un, id, b!.id)).etat;
     expect(S.quiDortLa(deux, id).map((p) => p.id).sort()).toEqual([a!.id, b!.id].sort());
@@ -128,12 +126,11 @@ describe('ce qu’ils font', () => {
     expect(S.quiDortLa(ok(S.donnerLeLit(ok(S.donnerLeLit(simple, id, a!.id)).etat, id, b!.id)).etat, id).map((p) => p.id)).toEqual([b!.id]);
   });
   it('le soir, ils s’y couchent tous les deux', { timeout: 120_000 }, () => {
-    const l = maisonNeuve(); const [a, b] = maisonnee(l.e, 2).map((p) => ({ ...p, ...l.chambre, besoins: { ...p.besoins, sommeil: 0.95, faim: 0, froid: 0, soif: 0 } }));
-    let e: EtatJeu = avecSim(l.e, { personnes: [a!, b!] });
-    e = { ...e, horloge: { ...e.horloge, heure: 23 } };
+    const l = maisonNeuve(); const e = laNuit(0);
     const la = (): number => e.simulation!.personnes.filter((p) => p.activite.genre === 'dormir' && p.activite.etape === 'faire' && p.activite.meubleId === l.pose.lits).length;
-    for (let i = 0; i < 60 && la() < 2; i++) e = S.avancer(e, 2);
     expect(la()).toBe(2);
+    // Le poêle brûle : quelqu'un dort dans la maison, et c'est l'hiver.
+    expect(S.feux(e).find((f) => f.objetId === l.pose.poele)?.etat).toBe('allume');
   });
   it('le poêle brûle moitié moins de bois qu’un autre feu, et chauffe un peu mieux quand il est plus riche', () => {
     const l = maisonNeuve(); const e = chauffe(l, 8, 12); const m = lire(e)!;

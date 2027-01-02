@@ -1,4 +1,5 @@
 import { MEUBLES } from '../../donnees/meubles';
+import { partRepandue } from '../../rendu/lumieres';
 import { batis } from '../../modele/etat';
 import { meublesEnBas } from '../../modele/etages-maison';
 import type { PlanMaison } from '../../modele/plan';
@@ -56,7 +57,7 @@ export function puissanceDe(m: MeublePose): number {
   let p = puissances.get(m);
   if (p === undefined) {
     const lumieres: Lumiere[] = creerMeuble(m.type, 0, 0, 0, { graine: m.graine, modele: m.modele }).flatMap((o) => o.lumieres?.(ENV) ?? []);
-    p = lumieres.reduce((s, l) => s + l.rayon ** 2 * l.intensite, 0);
+    p = lumieres.reduce((s, l) => s + l.rayon ** 2 * l.intensite * partRepandue(l), 0);
     puissances.set(m, p);
   }
   return p;

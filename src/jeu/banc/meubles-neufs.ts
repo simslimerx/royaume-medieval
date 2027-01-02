@@ -3,7 +3,10 @@ import { MEUBLES } from '../../donnees/meubles';
 import type { IdRessource } from '../../donnees/ressources';
 import * as M from '../../modele';
 import * as S from '../../simulation';
+import { JOURS_ANNEE } from '../../carte/contrat';
 import type { EtatJeu } from '../contrat';
+
+type Personne = NonNullable<EtatJeu['simulation']>['personnes'][number];
 import { domaine } from './domaine';
 import { type P, avecSim, batirPiece, batiTout } from './ferme';
 
@@ -27,7 +30,7 @@ export function rangees(): { e: EtatJeu; riches: Pose[][]; presentoirs: Pose[][]
   const mettre = (type: string, ou: P): Pose => { const r = poser(e, type, ou); e = r.e; return { type, id: r.id, ou }; };
   let y = d.pre.y + 2;
   const riches = FAMILLES_RICHES.filter((f) => f !== 'poulie').map((f) => { const { h } = MEUBLES[f]!; y += h / 2; const r = ([0, 1, 2, 3] as const).map((q) => mettre(idRiche(f, q), { x: d.pre.x + 2 + q * 2.9, y })); y += h / 2 + 0.55; return r; });
-  const presentoirs = Object.keys(GARNIS).map((t, i) => [0, 1].map((plein): Pose => { const p = mettre(t, { x: d.pre.x + 15 + plein * 2.9, y: d.pre.y + 2.6 + i * 1.7 }); if (plein) contenus.set(p.id, GARNIS[t]!); return p; }));
+  const presentoirs = Object.keys(GARNIS).map((t, i) => [0, 1].map((plein): Pose => { const p = mettre(t, { x: d.pre.x + 15 + plein * 2.9, y: d.pre.y + 7 + i * 1.7 }); if (plein) contenus.set(p.id, GARNIS[t]!); return p; }));
   e = garnir(S.avancer(batiTout(e), 0.02), contenus);
   return { e, riches, presentoirs, pre: d.pre };
 }
@@ -45,7 +48,7 @@ export function maisonNeuve(r: Richesse = 0): Logis {
   const mettre = (type: IdMeubleRiche | string, ou: P, angle = 0): string => { const q = poser(e, type, ou, angle); e = q.e; return q.id; };
   const pose = {
     poele: mettre(idRiche('poele', r), p(27, 18)), banc: mettre(idRiche('banc_coffre', r), p(28.6, 15.7)), panier: mettre(idRiche('panier_chat', r), p(25.2, 16)),
-    lits: mettre(idRiche('lits_superposes', r), p(35, 16.4)), malle: mettre(idRiche('malle_basse', r), p(31.3, 15.6)), paravent: mettre(idRiche('paravent', r), p(33.4, 18.2)), lanterne: mettre('lanterne', p(33.4, 16.6)),
+    lits: mettre(idRiche('lits_superposes', r), p(35, 16.4)), malle: mettre(idRiche('malle_basse', r), p(31.3, 15.6)), paravent: mettre(idRiche('paravent', r), p(33.4, 18.2)), lanterne: mettre(['lanterne', 'lanterne_bon', 'lanterne_beau', 'lanterne_superbe'][r]!, p(33.4, 17.2)),
     poulie: mettre(idRiche('poulie', r), p(33, 14)),
   };
   e = S.avancer(batiTout(e), 0.02);
@@ -53,8 +56,22 @@ export function maisonNeuve(r: Richesse = 0): Logis {
   logis.set(r, v);
   return v;
 }
-/** Le poêle a du bois ; l'heure et la saison données ; en pause. */
-export function chauffe(l: Logis, bois: number, heure: number, jour?: number): EtatJeu {
+/** Le poêle a du bois ; l'heure donnée ; en pause. */
+export function chauffe(l: Logis, bois: number, heure: number): EtatJeu {
   const e = garnir(l.e, new Map([[l.pose.poele, { bois }]]));
-  return { ...e, horloge: { ...e.horloge, heure, vitesse: 0, ...(jour !== undefined && { jour }) } };
+  return { ...e, horloge: { ...e.horloge, heure, vitesse: 0 } };
+}
+/** `n` personnes de la maison, sans lit, à l'image du joueur ; fatiguées, dans la chambre. */
+export function maisonnee(l: Logis, n: number): readonly Personne[] {
+  const { lit: _l, litReserve: _r, ...j } = l.e.simulation!.personnes.find((p) => p.statut === 'joueur')!;
+  const las = { ...j, x: l.chambre.x, y: l.chambre.y, chemin: [], besoins: { ...j.besoins, sommeil: 0.95, faim: 0, froid: 0, ...(j.besoins.soif !== undefined && { soif: 0 }) } };
+  return Array.from({ length: n }, (_, i) => (i ? { ...las, id: `journalier-${800 + i}`, nom: ['', 'Ameline', 'Perrin'][i] ?? `Ami ${i}`, statut: 'solde' as const, autonome: true } : las));
+}
+/** Une nuit d'hiver : deux personnes dorment dans les lits superposés, et le poêle brûle. */
+export function laNuit(r: Richesse): EtatJeu {
+  const l = maisonNeuve(r);
+  let e = avecSim(chauffe(l, 8, 23), { personnes: maisonnee(l, 2) });
+  e = { ...e, horloge: { ...e.horloge, jour: Math.floor((e.horloge.jour ?? 0) / JOURS_ANNEE) * JOURS_ANNEE + Math.round(JOURS_ANNEE * 0.95) } };
+  for (let i = 0; i < 60 && e.simulation!.personnes.filter((p) => p.activite.genre === 'dormir' && p.activite.etape === 'faire' && p.activite.meubleId === l.pose.lits).length < 2; i++) e = S.avancer(e, 2);
+  return { ...e, horloge: { ...e.horloge, vitesse: 0 } };
 }

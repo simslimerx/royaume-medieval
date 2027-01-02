@@ -3260,7 +3260,7 @@ async function recolte(vue) {
 
 /** Un petit pays tout neuf, sur l'un des trois écrans, et de quoi y jouer. */
 /** Le morceau que chaque essai allume, tant qu'il est éteint dans le jeu. */
-const ALLUME = { noir: 'maisons', reservespleines: 'maisons', cultures: 'cultures', entretien: 'cultures,peche,outils,usure', terre: 'cultures,peche,outils,usure,terre,attelage,montagne', 'batir-niveaux': 'niveaux', rangs: 'niveaux,metiers', etages: 'etages,fours' };
+const ALLUME = { noir: 'maisons', meublesneufs: 'maisons', reservespleines: 'maisons', cultures: 'cultures', entretien: 'cultures,peche,outils,usure', terre: 'cultures,peche,outils,usure,terre,attelage,montagne', 'batir-niveaux': 'niveaux', rangs: 'niveaux,metiers', etages: 'etages,fours' };
 /** Place le joueur à ce niveau de richesse : l'essai porte sur autre chose que ce qu'il faut pour y monter. */
 const auNiveau = (lire, n) => lire((k) => { const { session: s } = window.jeu; const e = s.partie.etat; s.partie.vivre({ ...e, simulation: { ...e.simulation, richesse: { ...e.simulation.richesse, niveau: k, rang: Math.ceil(k / 5) } } }); s.version++; }, n);
 async function paysNeuf(vue, prefixe, recit, texte) {
@@ -11604,6 +11604,84 @@ async function reserve(vue) {
   console.log(`Un meuble en réserve : la pastille, « Rien à payer », posé, annulé, reposé ; « Voir » depuis la page Réserves (${vue}).`);
 }
 
+let neufsPrets = null;
+async function preparerNeufs() {
+  if (neufsPrets) return neufsPrets;
+  const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  const [M, c, N] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/jeu/banc/meubles-neufs.ts'].map((x) => v.ssrLoadModule(x)));
+  M.brancherCarte(c.generateur, c.climatPour);
+  const texte = (nom, e) => JSON.stringify({ nom, partie: M.serialiser(e) });
+  const { e, riches, presentoirs, pre } = N.rangees();
+  const logis = [0, 1, 2, 3].map((r) => { const l = N.maisonNeuve(r); return { maison: l.maison, pose: l.pose, chambre: l.chambre, salle: l.salle, poele: l.cle(27, 18), paravent: l.cle(33.4, 18.2), dehors: l.cle(33, 14), coin: l.cle(24, 15), jour: N.chauffe(l, 8, 11), nuit: N.laNuit(r) }; });
+  neufsPrets = { rangees: texte('Les meubles neufs', e), riches, presentoirs, pre, logis };
+  await v.close();
+  return neufsPrets;
+}
+/** Les vingt-huit dessins, de jour et de nuit ; le poêle, le paravent et les lits où l'on dort à deux ; les présentoirs vides et pleins ; et le choix de la richesse dans Construire. */
+async function meublesNeufs(vue) {
+  const d = await preparerNeufs();
+  const TAILLES = { portrait: [['390', 390, 844], ['320', 320, 568]], paysage: [['844', 844, 390], ['568', 568, 320]], ordinateur: [['1366', 1366, 768]] }[vue].filter(([t]) => !options.taille || t === options.taille);
+  const o = await paysNeuf(vue, 'meublesneufs', undefined, d.rangees);
+  const { page, lire, attendre } = o;
+  await lire(() => { const { moteur } = window.jeu; const rendre = moteur.rendre.bind(moteur); window.neufs = []; moteur.rendre = (e, c, a, t) => rendre(e, c, { ...a, toitsOuverts: window.neufs }, t); });
+  const depart = await lire(() => { window.jeu.session.partie.reglerVitesse(0); return window.jeu.session.partie.etat; });
+  const mettre = (e, ouverts = []) => lire(([x, l]) => { const { session: s } = window.jeu; window.neufs = l; s.partie.remplacer(x); s.version++; }, [e, ouverts]);
+  const poser = async () => { await attendre(900); await page.waitForFunction(() => window.jeu.moteur.pret(), null, { timeout: 20000 }).catch(() => remarques.add(`Le moteur ne se dit jamais prêt (meublesneufs ${vue})`)); await attendre(400); };
+  const aLHeure = (e, heure) => ({ ...e, horloge: { ...e.horloge, heure, vitesse: 0 } });
+  /** Clarté moyenne (0..255) de petits carrés de sol. */
+  const clartes = async (points) => {
+    const places = await Promise.all(points.map((q) => o.m(q.x, q.y)));
+    const url = `data:image/png;base64,${(await page.screenshot()).toString('base64')}`;
+    return lire(async ([u, l]) => {
+      const i = new Image(); i.src = u; await i.decode();
+      const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0);
+      const k = i.width / innerWidth;
+      return l.map((q) => { const { data } = x.getImageData(Math.round(q.x * k) - 4, Math.round(q.y * k) - 4, 9, 9); let t = 0; for (let j = 0; j < data.length; j += 4) t += (data[j] * 3 + data[j + 1] * 6 + data[j + 2]) / 10; return Math.round(t / (data.length / 4)); });
+    }, [url, places]);
+  };
+  for (const [taille, width, height] of TAILLES) {
+    await page.setViewportSize({ width, height });
+    const large = width > height;
+    const photo = async (nom) => { await o.t.net(`meubles neufs ${taille}, ${nom}`); await page.screenshot({ path: join(sortie, `meublesneufs-${taille}-${nom}.png`) }); };
+    await mettre(depart); await attendre(300);
+    const rangs = d.riches; const milieu = (l) => ({ x: l.reduce((s, q) => s + q.ou.x, 0) / l.length, y: l.reduce((s, q) => s + q.ou.y, 0) / l.length });
+    for (const [nom, heure] of [['jour', 12], ['nuit', 23]]) {
+      await mettre(aLHeure(depart, heure));
+      for (const [k, groupe] of [rangs.slice(0, 3), rangs.slice(3)].entries()) { await o.autour(milieu(groupe.flat()), large ? 3.4 : 6.2); await poser(); await photo(`richesses-${nom}-${k + 1}`); }
+    }
+    await mettre(aLHeure(depart, 12));
+    await o.autour(milieu(d.presentoirs.flat()), large ? 3.9 : 4.2); await poser(); await photo('presentoirs');
+    const vus = await lire((ids) => ids.map((l) => l.map((id) => Object.values(window.jeu.moteur.recolte.gardes.get(id)?.stock ?? {}).reduce((a, b) => a + b, 0))), d.presentoirs.map((l) => l.map((q) => q.id)));
+    verifier(JSON.stringify(vus.map((l) => l[1])) === '[12,16,12,10]', `les présentoirs pleins montrent tout ce qu’ils gardent (${JSON.stringify(vus)})`);
+    for (const r of [0, 3]) {
+      const l = d.logis[r]; const ou = [l.maison];
+      await mettre(l.jour, ou); await o.autour(milieu([{ ou: l.salle }, { ou: l.chambre }]), large ? 4 : 6.6); await poser(); await photo(`maison-jour-${r}`);
+      await mettre(l.nuit, ou); await poser();
+      const q = l.poele; const sol = await clartes([{ x: q.x, y: q.y + 1.5 }, { x: q.x - 1.7, y: q.y + 1.7 }, { x: l.paravent.x, y: l.paravent.y + 0.55 }, { x: l.paravent.x - 1.55, y: l.paravent.y - 1 }, { x: l.coin.x - 0.9, y: q.y }]);
+      await photo(`maison-nuit-${r}`);
+      if (process.env.ESSAI_MESURES) console.log(taille, r, JSON.stringify(sol));
+      verifier(sol[0] > sol[1] + 15, `le feu du poêle sort devant lui, pas par ses coins (${sol})`);
+      verifier(sol[3] > sol[2] + 6, `le paravent fait de l’ombre derrière lui (${sol})`);
+      verifier(sol[0] > sol[4] + 15, `la lumière du poêle s’arrête au mur (${sol})`);
+      await o.autour(l.poele, 2.1); await poser(); await photo(`poele-nuit-${r}`);
+      await o.autour({ x: l.chambre.x + 1.4, y: l.chambre.y - 1 }, 2.1); await poser(); await photo(`chambre-nuit-${r}`);
+      await mettre(l.jour, []); await o.autour({ x: l.dehors.x, y: l.dehors.y }, 2.3); await poser(); await photo(`poulie-${r}`);
+    }
+    // Construire : une seule carte par meuble, ses quatre richesses dedans, leurs noms et leurs niveaux en entier.
+    await mettre(aLHeure(depart, 12)); await auNiveau(lire, 30);
+    for (const [section, caseK, noms] of [['dormir', 'Lits superposés', ['Lits superposés', 'Bons lits superposés', 'Beaux lits superposés', 'Superbes lits superposés']], ['cuisiner', 'Poêle', ['Poêle', 'Bon poêle', 'Beau poêle', 'Poêle superbe']], ['ranger', 'Présentoirs', ['Comptoir à outils', 'Table de présentation', 'Râtelier double', 'Armurier']]]) {
+      await o.t.main.section(section); await attendre(400);
+      await o.t.main.clic('.case-k', caseK); await attendre(900);
+      const liste = await lire(() => document.querySelector('.liste-k').innerText);
+      for (const n of noms) verifier(liste.includes(n), `« ${n} » dans ${caseK} (${liste})`);
+      await photo(`construire-${section}`);
+      await o.t.main.clic('.retour-k'); await attendre(300);
+    }
+  }
+  await o.contexte.close();
+  console.log(`Sept meubles neufs en quatre richesses, quatre présentoirs, le poêle et le paravent la nuit (${vue}).`);
+}
+
 let sceneNoire = null;
 async function preparerNoir() {
   if (sceneNoire) return sceneNoire;
@@ -11686,7 +11764,7 @@ async function noir(vue) {
   console.log(`La lumière s’arrête aux murs, et le sous-sol est noir (${vue}).`);
 }
 
-const SPECIALES = ['reservespleines', 'noir', 'vendreterre', 'montures', 'espace', 'rebatir', 'barreordi', 'equipement', 'productions', 'vin', 'touches', 'vitesse', 'champsdujour', 'fichemoi', 'defilantes', 'doigtleve', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'pendant', 'glisser', 'sols', 'personnage', 'recolte', 'chantier', 'ouvertures', 'longe', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'atelier', 'reserve', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots', 'lieux'];
+const SPECIALES = ['meublesneufs', 'reservespleines', 'noir', 'vendreterre', 'montures', 'espace', 'rebatir', 'barreordi', 'equipement', 'productions', 'vin', 'touches', 'vitesse', 'champsdujour', 'fichemoi', 'defilantes', 'doigtleve', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'pendant', 'glisser', 'sols', 'personnage', 'recolte', 'chantier', 'ouvertures', 'longe', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'atelier', 'reserve', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots', 'lieux'];
 let echec = null;
 try {
   for (const vue of SPECIALES.includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
@@ -11711,7 +11789,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) { await debutant(v); await personnage(v); }
   if (!options.vue || options.vue === 'recolte') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['noir', noir], ['equipement', equipement], ['productions', productions], ['vin', vinAuChoix], ['reservespleines', reservesPleines], ['mafamille', maFamille], ['pendant', pendant], ['barreordi', barreOrdi], ['touches', touchesOrdi], ['vitesse', vitesseTenue], ['champsdujour', champsDuJour], ['fichemoi', ficheMoi], ['defilantes', defilantes], ['doigtleve', doigtLeve], ['installer', installer], ['vendreterre', vendreTerre], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['longe', longe], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['atelier', atelier], ['atelier', gabarit], ['atelier', montures], ['reserve', reserve], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['rebatir', rebatir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo], ['lieux', lieux]]) if (!options.vue || options.vue === nom || (options.vue === 'montures' && jouer === montures) || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur', ...(nom === 'lieux' ? ['petit'] : [])]) await jouer(v);
+  for (const [nom, jouer] of [['noir', noir], ['meublesneufs', meublesNeufs], ['equipement', equipement], ['productions', productions], ['vin', vinAuChoix], ['reservespleines', reservesPleines], ['mafamille', maFamille], ['pendant', pendant], ['barreordi', barreOrdi], ['touches', touchesOrdi], ['vitesse', vitesseTenue], ['champsdujour', champsDuJour], ['fichemoi', ficheMoi], ['defilantes', defilantes], ['doigtleve', doigtLeve], ['installer', installer], ['vendreterre', vendreTerre], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['longe', longe], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['atelier', atelier], ['atelier', gabarit], ['atelier', montures], ['reserve', reserve], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['rebatir', rebatir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo], ['lieux', lieux]]) if (!options.vue || options.vue === nom || (options.vue === 'montures' && jouer === montures) || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur', ...(nom === 'lieux' ? ['petit'] : [])]) await jouer(v);
   if (!options.vue || options.vue === 'espace') await espace();
   if (!options.vue || options.vue === 'cartes') await cartesGens();
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();
