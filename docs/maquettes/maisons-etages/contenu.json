@@ -214,23 +214,30 @@
     {
      "id": "neufs",
      "nom": "Sept meubles neufs",
-     "dit": "Touche le banc-coffre et change sa richesse. Touche le paravent et allume la lanterne.",
-     "avant": "« Plus de détail » pour le poêle, le banc-coffre, le paravent et la poulie.",
-     "fait": "Le poêle a ses carreaux peints un à un. Le banc-coffre a quatre richesses. Derrière le paravent, il fait noir. La poulie a son treuil, sa manivelle, sa corde tressée et ses ferrures."
+     "dit": "Change la richesse, puis baisse « Ton niveau » pour voir ce qui se bloque.",
+     "avant": "« Ouvrir les 4 coins du poêle », « la sortie de cheminée est vue de face », « mettre le niveau de richesse pour débloquer ».",
+     "fait": "Le poêle est ouvert sur le feu aux quatre coins, et sa cheminée est un rond vu du dessus. Chaque meuble a quatre richesses, et chacune affiche le niveau qui la débloque."
     },
     {
      "id": "coffres",
      "nom": "Les coffres qui se remplissent",
      "dit": "Touche « Remplir » et regarde l’or monter. Ajoute ou enlève aussi un peu à la fois.",
-     "avant": "« Plus le coffre est riche, plus il y a de variété : diamants, bijoux. » « Augmente le nombre d’images dans le coffre. »",
-     "fait": "L’or monte à chaque ajout. Le coffre à serrure (1 500 pièces) montre surtout des pièces, le clouté (4 000) des bijoux, le coffre-fort (10 000) des diamants, des lingots et une couronne. Le surplus fait un tas par terre."
+     "avant": "« Le tas d’or pourrait être plus varié : deux tas qui fusionnent, avec des reliefs comme des montagnes. »",
+     "fait": "L’or par terre fait deux montagnes, avec leurs sommets et leurs crêtes. En grossissant, elles se rejoignent en une seule. Les coffres se remplissent toujours petit à petit, et montrent des bijoux quand ils sont riches."
     },
     {
      "id": "ors",
-     "nom": "Cinq façons de poser l’or",
+     "nom": "Le tas, les lingots et les sacs",
      "dit": "Touche une version, puis ajoute ou prends des pièces.",
-     "avant": "« As-tu d’autres présentations de visuel ? »",
-     "fait": "En tas, en piles, en sacs, en lingots, ou sur un tapis avec les bijoux. Les sacs et les piles sont refaits vus du dessus."
+     "avant": "« On garde seulement le tas et les lingots. » « Les sacs peuvent être déposés sur un meuble, valant 1 500 pièces. » « Refaire les lingots. »",
+     "fait": "Les piles et le tapis sont enlevés. Les lingots sont refaits, avec leurs côtés inclinés et une couronne frappée dessus. Les sacs se posent sur un meuble, comme ici une table."
+    },
+    {
+     "id": "fondre",
+     "nom": "Fondre un lingot d’or",
+     "dit": "Touche les quatre étapes, de gauche à droite.",
+     "avant": "« Ce serait une recette à faire dans le fourneau à lingots. »",
+     "fait": "Huit pépites d’or et deux paniers de charbon donnent un lingot valant 1 000 pièces. C’est le four de fondeur du jeu : il fond déjà l’or et il lui faut un fondeur."
     },
     {
      "id": "rangements",
@@ -985,6 +992,33 @@
   },
   {
    "chapitre": 9,
+   "cle": "neufs-niveaux",
+   "texte": "Les niveaux pour débloquer chaque richesse ?",
+   "reponses": [
+    "Ceux de la maquette, différents pour chaque meuble",
+    "Les mêmes pour tous : 2, 4, 6 et 8"
+   ]
+  },
+  {
+   "chapitre": 9,
+   "cle": "neufs-richesse",
+   "texte": "Passer d’une richesse à l’autre ?",
+   "reponses": [
+    "On améliore le meuble sur place, en payant la différence",
+    "Il faut en fabriquer un neuf"
+   ]
+  },
+  {
+   "chapitre": 9,
+   "cle": "neufs-effet",
+   "texte": "Un meuble plus riche fait-il mieux ?",
+   "reponses": [
+    "Oui, un peu : plus de repos, de place ou de chaleur, et il embellit la pièce",
+    "Non, il embellit seulement la pièce"
+   ]
+  },
+  {
+   "chapitre": 9,
    "cle": "coffre-ouvrir",
    "texte": "Comment ouvrir et fermer un coffre ?",
    "reponses": [
@@ -1036,16 +1070,29 @@
   {
    "chapitre": 9,
    "cle": "or-modele",
-   "texte": "Comment poser l’or par terre ?",
+   "texte": "Que garder pour l’or ?",
    "reponses": [
-    "Les cinq : je choisis en le posant",
-    "1. En tas",
-    "2. En piles",
-    "3. En sacs",
-    "4. En lingots",
-    "5. Sur un tapis, avec les bijoux"
+    "Le tas et les lingots par terre, et les sacs sur un meuble"
    ],
    "choisie": 0
+  },
+  {
+   "chapitre": 9,
+   "cle": "lingot-four",
+   "texte": "Où fond-on les lingots ?",
+   "reponses": [
+    "Dans le four de fondeur du jeu, avec une recette de plus",
+    "Dans un nouveau fourneau, seulement pour les lingots"
+   ]
+  },
+  {
+   "chapitre": 9,
+   "cle": "lingot-retour",
+   "texte": "Et si j’ai besoin de l’argent d’un lingot ?",
+   "reponses": [
+    "Je le dépense comme mes pièces : il compte dans ma bourse",
+    "Je dois d’abord le vendre à un marchand"
+   ]
   },
   {
    "chapitre": 10,

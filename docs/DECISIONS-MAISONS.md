@@ -281,6 +281,12 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - « me refaire le meuble lits superposé, les barriere vue de face » : refait vu du dessus. « enlever lit clos » : abandonné, il reste sept meubles neufs. Poulie refaite aussi (sac sous la roue).
 - « me refaire un meilleur visuel et plus de detail pour le poele de faience » : refait. « refaire visuel de banc coffre avec plusieurs niveau de richesse » : quatre richesses (simple, bon, beau, superbe ; niveaux 2, 4, 6, 8 proposés). « me refaire le paravent et s'assurer que cela coupe la lumiere aussi » : refait ; il arrête la lumière comme un mur.
 - « plus de detail dans la pouli » : refaite avec treuil, manivelle, corde tressée, roue à gorge, ferrures et sac de jute.
+- « POSSIBLE DE ME FAIRE DES ETAT DE RICHESSE POUR LES NOVUEAU MEUBLE AUSSI » : les sept meubles neufs ont quatre richesses (simple, bon, beau, superbe), avec un niveau demandé pour chacune. À trancher : améliorer sur place, et ce que la richesse apporte.
+- « tres beau pour le poele, possible d'ouvrir les 4 coins comme pour eclairer un centre ? et le tuyau est vue de face », « la sorti de cheminee » : quatre ouvertures sur le feu aux coins, cheminée ronde vue d'en haut avec sa fumée.
+- « et mettre le niveau de richesse pour debloquer » : chaque richesse a son niveau. Proposé : lits, malle, banc, paravent et poulie 2/4/6/8 ; poêle 3/5/7/9 ; panier du chat 1/3/5/7.
+- « pour la page les coffres qui se remplissent, le tas d'or pourait etre plus variée, genre 2 tase qui se forme en 1 tas se fusionnent, on voir des relief comme des montagne dans l'or » : deux tas avec sommets, crêtes et ombres, qui se rejoignent en grossissant.
+- « me refaire les lingots, et ce serait une recette a faire dans le fourneau a lingot » : lingots refaits vus d'en haut. Recette proposée dans le four de fondeur du jeu : 8 pépites d'or et 2 paniers de charbon donnent 1 lingot valant 1 000 pièces (1 h 30 d'ouvrage, 12 h de cuisson, il faut un fondeur). À trancher : ce four ou un nouveau, et comment un lingot redevient de l'argent.
+- « pour les cinq facons de poser l'or, on va seulement garder le tas et les lingo. Si on veut mettre un tapis, on a le meuble pour et on pourras le mettre en dessous. Pour les sac, ils peuvent etre deposer sur un meuble en soit. Valant 1500 piece » : REMPLACE « Les cinq : je choisis en le posant ». Par terre : le tas et les lingots. Le sac est un objet de 1 500 pièces qui se pose sur un meuble. Piles et version sur tapis abandonnées ; le tapis du jeu peut aller dessous.
 
 ## Pas décidé
 
