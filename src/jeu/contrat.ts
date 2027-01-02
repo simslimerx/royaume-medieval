@@ -26,6 +26,12 @@ import type { Simulation } from '../simulation/contrat';
 
 /** Numéro de version du format de sauvegarde. À augmenter à chaque changement incompatible. */
 export const VERSION_ETAT = 6;
+/**
+ * Le numéro d'une partie enregistrée avec la mise à jour des maisons (`Simulation.demeures`). Le mettre à 7 suffit pour qu'une page restée sur
+ * l'ancienne version du jeu refuse de l'ouvrir, au lieu d'effacer en silence étages et sous-sols en l'enregistrant. Dans l'état, `version` reste
+ * `VERSION_ETAT` ; une partie sans ce réglage s'écrit comme avant.
+ */
+export const VERSION_DEMEURES: number = VERSION_ETAT;
 
 /** Le terrain de l'étape 1 : une seule parcelle rectangulaire. */
 export interface Terrain {

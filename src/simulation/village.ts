@@ -36,6 +36,7 @@ import { MINUTES_JOUR, type Monde, noter, parEtat, quantite } from './monde';
 import { NOURRITURE } from './donnees/ressources';
 import { libreDe, prendreLibre } from './cote';
 import { graineTexte, hacher } from '../rendu/alea';
+import { suivreSoin } from './demeures';
 import { vieillirToit } from './usure';
 import { cleMaison, nomDonne, pancarteDuLieu, planterOfferte, recopier } from './noms-lieux';
 import { type ResultatTache, commander } from './taches';
@@ -258,6 +259,7 @@ function reprendreMurs(m: Monde, l: MaisonLaissee): string | undefined {
     m.etat = { ...m.etat, exterieurs: m.etat.exterieurs.map((x) => cales.get(x.id) ?? x) };
     inscrireBati(m, { ...siens, exterieurs: [...cales.values()] });
     maisonId = siens.maison.id;
+    suivreSoin(m.sim, l.maison.id, siens.maison);
     if (sonNom !== undefined) planterOfferte(m, cleMaison(maisonId), sonNom, sonNom, l.exterieurs.find((x) => x.texte !== undefined));
   }
   // Elle a vieilli sans personne : son toit est à refaire, et cela se voit.

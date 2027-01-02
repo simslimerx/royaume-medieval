@@ -64,6 +64,8 @@ export interface ApparenceMeuble {
   l?: number;
   h?: number;
   teinte?: string;
+  /** `MeublePose.richesse`. */
+  richesse?: number;
 }
 
 const propre = (o: ApparenceMeuble): ApparenceMeuble => {
@@ -73,6 +75,7 @@ const propre = (o: ApparenceMeuble): ApparenceMeuble => {
     ...(o.l !== undefined && { l: taille(o.l) }),
     ...(o.h !== undefined && { h: taille(o.h) }),
     ...(o.teinte !== undefined && { teinte: o.teinte }),
+    ...((o.richesse === 1 || o.richesse === 2 || o.richesse === 3) && { richesse: o.richesse }),
   };
 };
 

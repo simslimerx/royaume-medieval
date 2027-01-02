@@ -1,5 +1,8 @@
 import type { PlanMaison } from '../modele/plan';
 import type { Contenu } from './contrat';
+import { type Creusements, relireCreusements } from './creusements-etat';
+import { type Incidents, relireIncidents } from './incidents-etat';
+import { type Lanternes, relireLanternes } from './lanternes-etat';
 
 /**
  * Ce que l'état retient des maisons qui vieillissent (`Simulation.demeures`), et sa relecture. Une maison sans entrée est NEUVE : une
@@ -18,6 +21,8 @@ export interface SoinMaison {
   readonly moi?: true;
   /** Rang du dernier état annoncé (`ETATS_MAISON`) : chaque avertissement ne se dit qu'une fois. */
   readonly dit?: number;
+  /** Ses pièces du bas : elles la font reconnaître si elle change de numéro (`accorderSoins`). */
+  readonly pieces?: readonly string[];
 }
 export interface Ruine {
   /** L'identifiant de la maison tombée. */
@@ -35,6 +40,13 @@ export interface EtatDemeures {
   /** Absent d'ici : neuve, jamais encore regardée. */
   readonly soins: readonly SoinMaison[];
   readonly ruines: readonly Ruine[];
+  /**
+   * Un champ par lot, facultatif, avec son type et sa relecture dans SON fichier ; ce fichier-ci n'est plus à toucher. Une relecture rend
+   * `undefined` quand il n'y a rien, et ne lève jamais d'erreur.
+   */
+  readonly creusements?: Creusements;
+  readonly lanternes?: Lanternes;
+  readonly incidents?: Incidents;
 }
 
 type Brut = Record<string, unknown>;
@@ -47,9 +59,9 @@ export function relireDemeures(v: unknown, plan: (v: unknown) => PlanMaison | nu
   const nom = (b: Brut): string | null => { const { id } = b; return typeof id === 'string' && id && !vus.has(id) ? (vus.add(id), id) : null; };
   const liste = (l: unknown): Brut[] => (Array.isArray(l) ? l.filter(objet) : []);
   const soins = liste(v['soins']).flatMap((b): SoinMaison[] => {
-    const { usure, soin, attend, dit } = b;
+    const { usure, soin, attend, dit, pieces } = b;
     const id = typeof usure === 'number' && Number.isFinite(usure) && jour(soin) ? nom(b) : null;
-    return id === null ? [] : [{ id, usure: Math.max(0, Math.min(1, usure as number)), soin: soin as number, ...(jour(attend) && { attend }), ...(b['moi'] === true && { moi: true as const }), ...(Number.isInteger(dit) && (dit as number) >= 0 && (dit as number) <= 4 && { dit: dit as number }) }];
+    return id === null ? [] : [{ id, usure: Math.max(0, Math.min(1, usure as number)), soin: soin as number, ...(jour(attend) && { attend }), ...(b['moi'] === true && { moi: true as const }), ...(Number.isInteger(dit) && (dit as number) >= 0 && (dit as number) <= 4 && { dit: dit as number }), ...(Array.isArray(pieces) && pieces.every((p) => typeof p === 'string') && { pieces: pieces as string[] }) }];
   });
   vus.clear();
   const ruines = liste(v['ruines']).flatMap((b): Ruine[] => {
@@ -57,5 +69,6 @@ export function relireDemeures(v: unknown, plan: (v: unknown) => PlanMaison | nu
     const id = p && nom(b);
     return p && id ? [{ id, plan: p, jour: b['jour'] as number, ...(objet(b['reste']) && { reste: contenu(b['reste']) }) }] : [];
   });
-  return { depuis: v['depuis'], soins, ruines };
+  const [creusements, lanternes, incidents] = [relireCreusements(v['creusements']), relireLanternes(v['lanternes']), relireIncidents(v['incidents'])];
+  return { depuis: v['depuis'], soins, ruines, ...(creusements && { creusements }), ...(lanternes && { lanternes }), ...(incidents && { incidents }) };
 }

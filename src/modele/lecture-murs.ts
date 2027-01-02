@@ -1,12 +1,15 @@
 import { MURS, SOLS } from '../donnees/materiaux';
+import { ficheExterieur } from '../donnees/exterieur';
+import type { ExterieurPose } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
-import { enEtage, estNiveau } from './etages-maison';
+import { avecEtage, enEtage, estNiveau, surBalcon, surPoteaux } from './etages-maison';
 import { estPoint } from './geometrie';
 import type { Numeroteur } from './graphe';
 import { type Coin, type EtageMaison, FORMES_LIAISON, type Liaison, type Lucarne, type Mur, type Ouverture, type PlanMaison, type PlanMurs, SANS_SOL, type Salle, type SalleOuverte, placerOuvertures } from './plan';
 import { coderMasque, decoderMasque } from './masque';
 import { accorder } from './pont';
-import { type Carreaux, lireCarreaux, partager } from './sols-dedans';
+import { type Carreaux, caseDe, centreCase, ecrireCarreaux, lireCarreaux, partager } from './sols-dedans';
+import { champTexte } from './texte';
 import { PORTILLON_DEVENU, erreurStyle, estPortillon, porteOrdinaire } from './styles';
 
 /**
@@ -58,11 +61,12 @@ function lireDalles(brut: unknown): Carreaux | null {
 function lireHauts(plan: PlanMurs, b: Brut, o: OptionsLecture): PlanMurs {
   const abime = (): null => (o.reparer('Un étage abîmé a été réparé.'), null);
   const vus = new Set<number>();
+  const hors = new Map<number, Carreaux>();
   const etages = liste(b['etages']).flatMap((e): EtageMaison[] => {
     const n = e['n'];
     if (!estNiveau(n) || vus.has(n)) return (abime(), []);
     const { bonCoin: _b, ...sansBornes } = o;
-    const lu = lireUnNiveau({ id: plan.id, x: plan.x, y: plan.y, angle: plan.angle, toit: plan.toit, graine: plan.graine }, e, n < 0 ? o : sansBornes);
+    const lu = lireUnNiveau({ id: plan.id, x: plan.x, y: plan.y, angle: plan.angle, toit: plan.toit, graine: plan.graine }, e, n < 0 ? o : sansBornes, hors.set(n, new Map()).get(n));
     if (!lu) return (abime(), []);
     vus.add(n);
     // « Aucune fenêtre au sous-sol. »
@@ -80,7 +84,28 @@ function lireHauts(plan: PlanMurs, b: Brut, o: OptionsLecture): PlanMurs {
     return p ? [{ ...p, forme: forme as Liaison['forme'], de, vers, richesse: fini(richesse) ? Math.max(1, Math.min(9, Math.round(richesse))) : 1, ...(x['double'] === true && forme !== 'echelle' && { double: true as const }), ...(x['dehors'] === true && { dehors: true as const }) }] : [];
   });
   const lucarnes = liste(b['lucarnes']).flatMap((x): Lucarne[] => { const p = place(x, 'lucarne'); return p ? [{ ...p, modele: Number.isInteger(x['modele']) && (x['modele'] as number) >= 0 ? (x['modele'] as number) : 0 }] : []; });
-  return etages.length || liaisons.length || lucarnes.length ? { ...plan, ...(etages.length && { etages }), ...(liaisons.length && { liaisons }), ...(lucarnes.length && { lucarnes }) } : plan;
+  if (!etages.length && !liaisons.length && !lucarnes.length) return plan;
+  let fait: PlanMurs = { ...plan, ...(etages.length && { etages }), ...(liaisons.length && { liaisons }), ...(lucarnes.length && { lucarnes }) };
+  // Les balcons, une fois tous les niveaux connus : leur plancher est au-dessus de poteaux, et ce qu'on y a posé sur ce plancher.
+  for (const e of etages) {
+    const peints = hors.get(e.n)!;
+    const la = new Map([...peints].filter(([k]) => { const c = caseDe(k); return surPoteaux(fait, e.n, centreCase(c.x, c.y)); }));
+    if (la.size !== peints.size) o.reparer('Un sol peint abîmé a été réparé.');
+    if (la.size) fait = avecEtage(fait, e.n, { ...e, dalles: ecrireCarreaux(new Map([...lireCarreaux(e.dalles), ...la])) });
+    const brutes = liste(liste(b['etages']).find((x) => x['n'] === e.n)!['dehors']);
+    const dehors = brutes.flatMap((x): ExterieurPose[] => {
+      const type = typeof x['type'] === 'string' ? x['type'] : '';
+      const fiche = ficheExterieur(type);
+      if (fiche?.mode !== 'pose' || !estPoint(x) || !surBalcon(fait, e.n, x)) return (o.reparer('Un objet mal placé a été retiré.'), []);
+      const { modele, graine, angle, echelle } = x as unknown as Brut;
+      return [{
+        id: o.identifier((x as unknown as Brut)['id'], 'objet'), type, modele: Number.isInteger(modele) && (modele as number) >= 0 && (modele as number) < fiche.modeles.length ? (modele as number) : 0, graine: fini(graine) ? graine : 1,
+        x: x.x, y: x.y, angle: fini(angle) ? angle : 0, ...(fini(echelle) && { echelle: Math.max(0.2, Math.min(3, echelle)) }), ...champTexte(type, (x as unknown as Brut)['texte']),
+      }];
+    });
+    if (dehors.length) fait = avecEtage(fait, e.n, { ...fait.etages!.find((x) => x.n === e.n)!, dehors });
+  }
+  return fait;
 }
 
 /** Relit les murs de `b` dans `base`, avec ses étages. Null s'il n'en reste aucun. Ne lève jamais d'erreur. */
@@ -88,7 +113,7 @@ export function lireMurs(base: Omit<PlanMaison, 'pieces' | 'ouvertures'>, b: Bru
   const bas = lireUnNiveau(base, b, o);
   return bas && lireHauts(bas, b, o);
 }
-function lireUnNiveau(base: Omit<PlanMaison, 'pieces' | 'ouvertures'>, b: Brut, { identifier, neuf, reparer, bonCoin }: OptionsLecture): PlanMurs | null {
+function lireUnNiveau(base: Omit<PlanMaison, 'pieces' | 'ouvertures'>, b: Brut, { identifier, neuf, reparer, bonCoin }: OptionsLecture, hors?: Carreaux): PlanMurs | null {
   // Les références du fichier passent par ces tables : un identifiant refait reste relié aux bons murs.
   const table = <T extends { id: string }>(brutes: readonly Brut[], genre: string, faire: (x: Brut, id: () => string) => T | null): Map<string, T> => {
     const res = new Map<string, T>();
@@ -163,6 +188,8 @@ function lireUnNiveau(base: Omit<PlanMaison, 'pieces' | 'ouvertures'>, b: Brut, 
   if (b['dalles'] === undefined) return fini;
   const carreaux = lireDalles(b['dalles']);
   const { maisons, reste } = partager([fini], carreaux ?? new Map());
-  if (!carreaux || reste.size) reparer('Un sol peint abîmé a été réparé.');
+  // À un étage, ce qui est hors des pièces est peut-être un balcon : à voir avec le niveau du dessous.
+  if (hors) for (const [k, sol] of reste) hors.set(k, sol);
+  if (!carreaux || (reste.size && !hors)) reparer('Un sol peint abîmé a été réparé.');
   return maisons[0]!;
 }

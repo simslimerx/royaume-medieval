@@ -19,6 +19,7 @@ import { rayonGenant, segmentsTrace } from '../modele/regles';
 import type { Vec } from '../rendu/contrat';
 import { deboutEnsemble, etatDebout, maisonDebout } from './agrandir';
 import { enPlace, trousEnPlace, estRefermee, piecesOtees, restesAPart, sallesEnPlace, sansSalles } from './pieces-otees';
+import { accorderSoins } from './demeures';
 import { batiMaisonDe, estCouverte, estFait, faitDe, sortiDe } from './bati';
 import type { BatiMaison, Chantier, Contenu, EtapeMaison, Fait, IdEtape, Personne, Pieces } from './contrat';
 import { MAITRE } from './donnees/legendes';
@@ -484,6 +485,7 @@ export function accorderChantiers(m: Monde, demolir = true): void {
   const avant = demolir ? 0 : cachetDe(m);
   convertirPassages(m);
   if (demolir) accorderMaisons(m);
+  accorderSoins(m.sim, m.etat.maisons);
   accorderCaravane(m);
   for (const h of avecNiveaux(maisons)) {
     if (!peutCommencer(m.etat, h, (x) => !manques(x, batiMaisonDe(m.etat, x.id)).length)) continue;

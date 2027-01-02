@@ -1,4 +1,4 @@
-import type { Masque } from '../jeu/contrat';
+import type { ExterieurPose, Masque } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { ouverturesDuGraphe, segmentsDuGraphe } from './segments-graphe';
 
@@ -112,6 +112,8 @@ export interface EtageMaison {
   readonly souvenirs?: readonly SalleOuverte[];
   /** Sols peints. Hors des pièces et au-dessus de poteaux : le plancher d'un balcon. */
   readonly dalles?: readonly SolPeint[];
+  /** Ce qui est posé sur son balcon (banc, pot de fleurs, linge), dans le repère de la maison ; `vueDuNiveau` le montre dans `exterieurs`. Absent : rien. */
+  readonly dehors?: readonly ExterieurPose[];
 }
 export const FORMES_LIAISON = ['echelle', 'droit', 'tournant', 'rond'] as const;
 /** Une échelle ou un escalier, dans le repère de la maison. Une échelle traverse tous les niveaux de `de` à `vers` au même endroit. */

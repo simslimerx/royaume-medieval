@@ -2,7 +2,7 @@ import { ficheExterieur } from '../donnees/exterieur';
 import { MURS, SOLS, TOITS } from '../donnees/materiaux';
 import { MEUBLES } from '../donnees/meubles';
 import { COTE_CARTE, type TailleCarte, VERSION_GENERATEUR } from '../carte/contrat';
-import { type Dallage, type EtatJeu, type ExterieurPose, type MeublePose, type PartieCarte, type SauvageChange, type TracePose, VERSION_ETAT } from '../jeu/contrat';
+import { type Dallage, type EtatJeu, type ExterieurPose, type MeublePose, type PartieCarte, type SauvageChange, type TracePose, VERSION_DEMEURES, VERSION_ETAT } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { estAchevee, retenirDebout } from '../simulation/agrandir';
 import { lireSimulation } from '../simulation/sauvegarde';
@@ -11,7 +11,7 @@ import { avecDallages, grilleSol, rognerDallages } from './dallage';
 import { ecrireMurs, lireMurs } from './lecture-murs';
 import { mursMonde } from './murs-monde';
 import { placerMeuble } from './place-meuble';
-import { type EtatModele, compteurDe, compteurValable, batis, boiteMaison, contoursMonde, etatInitial, numeroDe, numeros, pieceSous, poseMonde, rattacherA, tailleMeuble } from './etat';
+import { type EtatModele, compteurDe, compteurValable, batis, boiteMaison, contoursMonde, etatInitial, maisonDe, numeroDe, numeros, pieceSous, poseMonde, rattacherA, tailleMeuble } from './etat';
 import { estPoint, penetration, segmentDans, versMonde } from './geometrie';
 import { batisAutour, boitePoint, maisonsAutour } from './index-spatial';
 import { casesDes, coderMasque, decoderMasque, morceaux, plagesDe, retirerPlages } from './masque';
@@ -24,7 +24,7 @@ import { accorderPonts, avecTabliers, lirePonts } from './tabliers';
 import { dissiper, nouvellePartieCarte } from './territoire';
 import { type TraceEcrite, champTexte } from './texte';
 import { type Ouverture, type Piece, type PlanMaison, estEnMurs } from './plan';
-import { estNiveau, vueDuNiveau } from './etages-maison';
+import { estNiveau, niveauxDe, planDuNiveau, surBalcon, vueDuNiveau } from './etages-maison';
 import { murer } from './pont';
 import { lireBattants, lireHabitudes } from './portes';
 import { PORTILLON_DEVENU, erreurStyle, estPortillon, porteOrdinaire } from './styles';
@@ -47,7 +47,7 @@ export function serialiser(etat: EtatJeu): string {
     }),
     ...(enceintes && { enceintes: enceintes.map(ecrire) }),
     ...(etat.dallages && { dallages: etat.dallages.map((d) => ({ ...d, cases: coderMasque(d.cases) })) }),
-    version: VERSION_ETAT,
+    version: etat.simulation?.demeures ? VERSION_DEMEURES : VERSION_ETAT,
     compteur: compteurDe(etat),
     ...(carte && { carte: { ...carte, possede: coderMasque(carte.possede), decouvert: coderMasque(carte.decouvert) } }),
   });
@@ -119,7 +119,8 @@ export function deserialiser(source: string, migrations: Migrations = MIGRATIONS
     return { ok: false, raison: 'Cette sauvegarde est abîmée : elle est illisible.' };
   }
   if (!estObjet(brut)) return { ok: false, raison: 'Ce fichier n’est pas une sauvegarde du jeu.' };
-  const migre = migrer(brut, migrations, version);
+  // Enregistrée avec la mise à jour des maisons : le même format, sous un numéro que les anciennes pages refusent d'ouvrir.
+  const migre = migrer(version === VERSION_ETAT && brut['version'] === VERSION_DEMEURES ? { ...brut, version } : brut, migrations, version);
   if (typeof migre === 'string') return { ok: false, raison: migre };
   if (!estObjet(migre['terrain']) || !Array.isArray(migre['maisons'])) return { ok: false, raison: 'Ce fichier n’est pas une sauvegarde du jeu.' };
   try {
@@ -283,7 +284,7 @@ function lire(b: Brut, version: number): Lecture {
       const n = m['auNiveau'];
       const vue = vueDuNiveau(etat, n);
       const chez = vue.maisons.find((x) => x.id === meuble.maisonId);
-      if (chez && pieceSous(vue, poseMonde(vue, meuble))?.maison.id === chez.id) { meubles.push({ ...meuble, auNiveau: n }); continue; }
+      if (chez && (pieceSous(vue, poseMonde(vue, meuble))?.maison.id === chez.id || surBalcon(maisonDe(etat, chez.id)!, n, meuble))) { meubles.push({ ...meuble, auNiveau: n }); continue; }
       reparer('Un meuble d’un étage abîmé est redescendu.');
     }
     const existe = etat.maisons.some((x) => x.id === meuble.maisonId);
@@ -377,7 +378,7 @@ function lire(b: Brut, version: number): Lecture {
     etat = accorderPonts(poses);
     if (abimes || etat !== poses) reparer('Un pont abîmé a été retiré.');
   }
-  etat = { ...etat, ...lireBattants(batis(etat), b['portes'], b['volets'], traces.flatMap((t) => t.portails ?? [])) };
+  etat = { ...etat, ...lireBattants(batis(etat).flatMap((m) => niveauxDe(m).map((n) => planDuNiveau(m, n)!)), b['portes'], b['volets'], traces.flatMap((t) => t.portails ?? [])) };
   const fini = { ...etat, meubles, exterieurs, traces, compteur: n.compteur } as EtatModele;
   return { ok: true, etat: oublierLesDisparus(retenirDebout(convertirRoutes(fini))), reparations };
 }

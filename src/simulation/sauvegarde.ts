@@ -266,7 +266,7 @@ export function lireSimulation(v: unknown): Simulation | null {
       apporte: contenu(b['apporte']), priorite: priorite(b['priorite']), x: b.x, y: b.y, soin: positif(b['soin']), heures: positif(b['heures']), ...(vers && { vers }), ...(b['transforme'] === true && { transforme: true as const }), ...(b['tarif'] === 2 && { tarif: 2 as const }), ...(fini(b['absent']) && { absent: positif(b['absent']) }),
     }];
   }));
-  const tailleDuRange = (s: Brut): NonNullable<Fait['sorti']> => ({ modele: positif(s['modele']), graine: positif(s['graine']), ...(texte(s['teinte']) && { teinte: texte(s['teinte'])! }), ...(fini(s['l']) && { l: positif(s['l']) }), ...(fini(s['h']) && { h: positif(s['h']) }) });
+  const tailleDuRange = (s: Brut): NonNullable<Fait['sorti']> => ({ modele: positif(s['modele']), graine: positif(s['graine']), ...(texte(s['teinte']) && { teinte: texte(s['teinte'])! }), ...(fini(s['l']) && { l: positif(s['l']) }), ...(fini(s['h']) && { h: positif(s['h']) }), ...((s['richesse'] === 1 || s['richesse'] === 2 || s['richesse'] === 3) && { richesse: s['richesse'] }) });
   const faits = uniques(liste(v['faits']).flatMap((b): Fait[] => {
     const [id, type, f] = [texte(b['id']), texte(b['type']), finition(b['finition'])];
     if (!id || !type || !point(b)) return [];
