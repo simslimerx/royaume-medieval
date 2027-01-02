@@ -4,7 +4,7 @@
 
 « Corrigé » : un essai le montrait, il passe maintenant. « Reporté » : il reste, et on dit pourquoi. Les essais sont dans `tests/simulation/defauts-connus.test.ts`, sauf mention.
 
-**Aucun n'empêche de jouer. Aucun n'abîme une partie en temps normal.** Il en reste deux : les numéros 4 et 5. Le numéro 10 ne s'est plus montré, sans que l'on y ait touché.
+**Aucun n'empêche de jouer. Aucun n'abîme une partie en temps normal.** Il en reste trois : les numéros 4, 5 et 17. Le numéro 10 ne s'est plus montré, sans que l'on y ait touché.
 
 - **Moyen** : on peut le rencontrer en jouant, et il gêne.
 - **Petit** : rare, ou sans vraie conséquence.
@@ -29,6 +29,7 @@
 | 14 | La page d'accueil du projet est périmée | Petit | **Corrigé** |
 | 15 | Un avis du babillard avec une zone « Ramasser » ne fait rien | Petit | **Corrigé**, déjà en ligne (essai : `babillard-ramasser.test.ts`) |
 | 16 | La nuit, une ligne de sa liste dit encore « Attend son tour » | Petit | **Corrigé** (essai : `ramasser-zone.test.ts`) |
+| 17 | De très grands nombres se chevauchent dans la barre du haut, petit téléphone couché, fenêtre ouverte | Petit | **Reporté** : il faut une maquette |
 
 ## Le détail
 
@@ -150,6 +151,12 @@
 - **Ce qui se passe :** un employé dort. Sa première ligne dit « Reprend à son réveil », et la suivante « Attend son tour ».
 - **Vérifié par un essai**, trois jours de suite.
 - **Corrigé le 2 janvier :** endormi, toutes les lignes qui l'attendent disent « Reprend à son réveil ». À table ou en route, rien ne change.
+
+### 17. De très grands nombres dans la barre du haut
+
+- **Ce qui se passe :** à 568 × 320, la fenêtre d'un atelier ouverte, il reste une centaine de pixels pour les quatre nombres. Avec 12 649 bûches et 11 385 pierres, ils se chevauchent. Fenêtre fermée, tout se lit.
+- **Vérifié par un essai** du vérificateur, le 2 janvier. C'était déjà ainsi en ligne.
+- **Reporté :** il faudrait abréger les nombres (« 12 k »), donc changer ce que tu vois : une maquette d'abord. Conseil : le faire avec le prochain travail sur les menus.
 
 ## Ce qui n'est pas un défaut
 

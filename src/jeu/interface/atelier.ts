@@ -68,11 +68,11 @@ export const quiFera = (etat: EtatJeu, metiers: readonly IdMetier[], oblige: boo
 /** Celui du métier qui s'occupe déjà de cet ouvrage, même s'il en est encore à porter la matière ; le joueur, seulement une fois à l'ouvrage. Null : personne encore. */
 function quiYEst(etat: EtatJeu, q: VueFournee | null | undefined, ceux: readonly QuiVue[]): QuiVue | null {
   if (!q) return null;
-  const aLui = (c: QuiVue): boolean => {
-    const a = etat.simulation!.personnes.find((p) => p.id === c.id)?.activite;
-    return !c.toi && c.sait && (a?.vers === q.id || a?.cle === `d:four/${q.id}`);
-  };
-  return ceux.find((c) => c.id === q.personneId) ?? ceux.find((c) => c.id === q.pour) ?? ceux.find(aLui) ?? null;
+  const activite = (c: QuiVue): Gens['activite'] | undefined => etat.simulation!.personnes.find((p) => p.id === c.id)?.activite;
+  // `personneId` dit aussi bien qui porte que qui travaille : on regarde ce que chacun fait.
+  const ouvre = (c: QuiVue): boolean => { const a = activite(c); return a?.cle === `d:four/${q.id}` && a.genre === 'travailler'; };
+  const porte = (c: QuiVue): boolean => { const a = activite(c); return !c.toi && c.sait && (a?.vers === q.id || a?.cle === `d:four/${q.id}`); };
+  return ceux.find(ouvre) ?? ceux.find((c) => c.id === q.pour) ?? ceux.find(porte) ?? null;
 }
 
 // ───────────── Les choses à faire ─────────────

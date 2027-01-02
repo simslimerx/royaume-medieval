@@ -102,6 +102,25 @@ describe('7. la fenêtre de l’atelier nomme celui qui s’y est mis', () => {
   });
 });
 
+it('7. en jouant : tant qu’on porte la matière, elle nomme un potier, jamais « Toi » ; ensuite, celui qui travaille', () => {
+  const a = unAtelier('four_potier');
+  let e = engager(vivant(a.e), 'potier', { x: a.p.x + 2, y: a.p.y + 3 }, 'lautre');
+  e = avecSim(e, { personnes: e.simulation!.personnes.map((p) => (p.id === 'lautre' ? { ...p, nom: 'Lautre', metiers: { potier: 0.3 } } : p.vocation === 'potier' ? { ...p, nom: 'Habile', metiers: { potier: 1.2 } } : p)) });
+  e = ok(S.commanderOuvrage(e, { objetId: a.id, recette: 'poterie' })).etat;
+  let [portent, travaillent] = [0, 0];
+  for (let k = 0; k < 36 * 12; k++) {
+    e = S.avancer(e, 1 / 12);
+    const f = vue(e, a.id).fournee;
+    if (!f) continue;
+    const { dit } = lireAtelier(e, a.id)!;
+    const la = e.simulation!.personnes.filter((p) => p.activite.cle === `d:four/${f.id}`);
+    const main = la.filter((p) => p.activite.genre === 'travailler');
+    if (main.length) { travaillent++; expect(main.some((p) => dit.startsWith(p.id === S.ID_JOUEUR ? 'Toi' : p.nom)), dit).toBe(true); }
+    else { if (la.length) portent++; expect(dit).toMatch(/^(Habile|Lautre), /); }
+  }
+  expect([portent > 5, travaillent > 5]).toEqual([true, true]);
+});
+
 describe('12. un artisan resté dans un atelier sans issue', () => {
   it('l’atelier est dit fermé tout de suite, avec son remède', () => {
     const p = paysDAteliers({ metiers: ['tisserand'] });
