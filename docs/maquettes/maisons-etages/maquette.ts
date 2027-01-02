@@ -58,7 +58,7 @@ document.head.append(habit);
 let n: number | null = null;
 let gout: Gout = { ...GOUT };
 /** Ce que le panneau du bas permet de choisir. */
-let regle: 'gout' | 'echelles' | 'escaliers' | 'grenier' | 'fuite' | 'creuser' | 'vin' | null = null;
+let regle: 'gout' | 'echelles' | 'escaliers' | 'grenier' | 'fuite' | 'creuser' | 'vin' | 'lucarnes' | null = null;
 const NOMS: Record<number, string> = { 2: 'Les greniers', 1: 'Les étages', 0: 'Le bas', [-1]: 'Les sous-sols' };
 const pres = (): boolean => nouveau && app.session.camera.vue.echelle >= PRES;
 function aller(x: number | null): void {
@@ -70,13 +70,40 @@ function aller(x: number | null): void {
   attendus = [...session.toits].sort().join();
   habiller();
 }
+/** Poser une lucarne d'un toucher : ce voile prend les touchers à la place de la carte. */
+let refus = '';
+const touche = document.createElement('div');
+touche.style.cssText = 'position:absolute;inset:0;z-index:2;touch-action:none';
+touche.addEventListener('click', (ev) => {
+  const a = maisons.find((m) => m.type === 'maison_artisan');
+  if (!a) return;
+  const z = touche.getBoundingClientRect();
+  const q = app.session.camera.versMonde({ x: ev.clientX - z.left, y: ev.clientY - z.top });
+  const h = app.session.partie.etat.maisons.find((m) => m.id === a.id)!;
+  const [x, y] = [q.x - h.x, q.y - h.y];
+  const nord = y < 2.25;
+  refus = '';
+  if (x < -0.5 || x > 9.5 || y < -0.5 || y > 5) {
+    const ici = maisons.find((m) => m.type === 'chaumiere_simple' && q.x > m.ferme.x + 1.4 && q.x < m.ferme.x + m.ferme.l - 1.4 && q.y > m.ferme.y + 1.4 && q.y < m.ferme.y + m.ferme.h - 1.4);
+    refus = ici ? 'Cette chaumière n’a ni étage ni grenier : pas de lucarne.' : 'Touche le toit de la grande maison.';
+  } else {
+    const la = gout.lucarnes.find((l) => l.nord === nord && Math.abs(l.x - x) < 0.75);
+    const place = Math.max(2.3, Math.min(nord ? 6.9 : 7.5, x));
+    if (la) gout = { ...gout, lucarnes: gout.lucarnes.filter((l) => l !== la) };
+    else if (gout.lucarnes.some((l) => l.nord === nord && Math.abs(l.x - place) < 1.4)) refus = 'Trop près d’une autre lucarne.';
+    else gout = { ...gout, lucarnes: [...gout.lucarnes, { x: place, nord }] };
+    rebatir();
+  }
+  habiller();
+});
 let attendus = '';
 let proche = false;
 function habiller(): void {
   proche = pres();
   racine.classList.toggle('regle', nouveau && !!regle);
   racine.classList.toggle('echelles', regle === 'echelles' || regle === 'grenier' || regle === 'fuite' || regle === 'vin');
-  racine.classList.toggle('sans-etages', regle === 'gout' || regle === 'escaliers' || regle === 'creuser');
+  racine.classList.toggle('sans-etages', regle === 'gout' || regle === 'escaliers' || regle === 'creuser' || regle === 'lucarnes');
+  touche.hidden = !(nouveau && regle === 'lucarnes');
   colonne.classList.toggle('la', proche); colonne.inert = !proche; panneau.hidden = !(nouveau && !!regle); titre.hidden = !nouveau || n === null;
   if (n !== null) titre.textContent = NOMS[n]!;
   const bouton = (mot: string, nom: string, actif: boolean, f: () => void, classe = 'niveau'): HTMLButtonElement => { const b = document.createElement('button'); b.type = 'button'; b.className = classe; b.textContent = mot; b.setAttribute('aria-label', nom); b.setAttribute('aria-pressed', String(actif)); b.onclick = f; return b; };
@@ -93,6 +120,7 @@ function habiller(): void {
   const FUITES = { bon: 'Le toit est bon : tout reste au sec.', vieilli: 'Le toit vieillit, une tache paraît. Le jeu t’avertit : répare-le.', troue: 'Le toit est troué : le grain mouillé s’abîme peu à peu.' };
   const rangs = {
     grenier: () => [dit(USAGES[gout.usage]), rang('On y met', 'usage', [['grain', 'Le grain'], ['dormir', 'Des lits'], ['foin', 'Du foin']])],
+    lucarnes: () => [dit(refus || (gout.lucarnes.length ? (gout.lucarnes.length === 1 ? 'Une lucarne posée par toi. Touche-la pour l’ôter.' : `${gout.lucarnes.length} lucarnes posées par toi. Touches-en une pour l’ôter.`) : 'Aucune posée par toi : le jeu met les siennes. Touche le toit pour poser la tienne.')), (() => { const d = document.createElement('div'); const b = bouton('Tout ôter', 'Ôter mes lucarnes', false, () => { refus = ''; gout = { ...gout, lucarnes: [] }; rebatir(); habiller(); }, ''); b.disabled = !gout.lucarnes.length; d.append(b); return d; })()],
     creuser: () => [dit(gout.fosse === 'terre' ? 'Ligne rouge : la terre d’une famille. On ne creuse pas plus loin.' : gout.fosse === 'jardin' ? 'Deux pièces de plus, sous le balcon et la rue.' : 'Le sous-sol s’arrête aux murs de la maison.'), rang('Jusqu’où', 'fosse', [['maison', 'La maison'], ['jardin', 'Le jardin'], ['terre', 'Ta terre']]), rang('Les murs', 'fini', [['terre', 'Terre'], ['bois', 'Planches'], ['pierre', 'Pierre']])],
     vin: () => [dit({ vin: 'Au frais et dans le noir, ton vin se bonifie plus vite.', vivres: 'Légumes, viande et fromage se gardent au frais.', tresor: 'Tes coffres, loin des regards.' }[gout.reserve]), rang('On y met', 'reserve', [['vin', 'Le vin'], ['vivres', 'Les vivres'], ['tresor', 'Le trésor']])],
     fuite: () => [dit(FUITES[gout.tuiles]), rang('Le toit', 'tuiles', [['bon', 'Bon'], ['vieilli', 'Vieilli'], ['troue', 'Troué']])],
@@ -135,8 +163,8 @@ function peindre(): void {
   }
 }
 
-const SITUATIONS: Record<string, { n: number | null; large: number; dx?: number; dy?: number; gout?: Partial<Gout>; regle?: 'gout' | 'echelles' | 'escaliers' | 'grenier' | 'fuite' | 'creuser' | 'vin' }> = {
-  carte: { n: null, large: 19, dx: 3.6, dy: 5 }, zoom: { n: null, large: 13 }, etage: { n: 1, large: 17.2, dx: 2.6, dy: 3 }, grenier: { n: 2, large: 17.2, dx: 2.6, dy: 3 }, 'grenier-usage': { n: 2, large: 11, dx: 0.3, dy: 0.5, regle: 'grenier' }, fuite: { n: 2, large: 11, dx: 0.3, dy: 0.5, regle: 'fuite' }, cave: { n: -1, large: 15, dy: 4 }, creuser: { n: -1, large: 17.5, dx: 2.1, dy: 6.2, gout: { fini: 'terre' }, regle: 'creuser' }, vin: { n: -1, large: 10.5, dx: 0.2, dy: 1, gout: { fini: 'pierre' }, regle: 'vin' },
+const SITUATIONS: Record<string, { n: number | null; large: number; dx?: number; dy?: number; gout?: Partial<Gout>; regle?: 'gout' | 'echelles' | 'escaliers' | 'grenier' | 'fuite' | 'creuser' | 'vin' | 'lucarnes' }> = {
+  carte: { n: null, large: 19, dx: 3.6, dy: 5 }, zoom: { n: null, large: 13 }, lucarnes: { n: null, large: 15, dx: 1.2, dy: 5.2, regle: 'lucarnes' }, etage: { n: 1, large: 17.2, dx: 2.6, dy: 3 }, grenier: { n: 2, large: 17.2, dx: 2.6, dy: 3 }, 'grenier-usage': { n: 2, large: 11, dx: 0.3, dy: 0.5, regle: 'grenier' }, fuite: { n: 2, large: 11, dx: 0.3, dy: 0.5, regle: 'fuite' }, cave: { n: -1, large: 15, dy: 4 }, creuser: { n: -1, large: 17.5, dx: 2.1, dy: 6.2, gout: { fini: 'terre' }, regle: 'creuser' }, vin: { n: -1, large: 10.5, dx: 0.2, dy: 1, gout: { fini: 'pierre' }, regle: 'vin' },
   balcon: { n: 1, large: 11.5, dx: 1.4, dy: 1.5 }, dessous: { n: 0, large: 11.5, dx: 1.4, dy: 1.5 }, gout: { n: 1, large: 13, dx: 0.3, dy: 3.2, regle: 'gout' },
   echelles: { n: 0, large: 7.4, dx: 0.3, dy: -0.5, regle: 'echelles' }, escaliers: { n: 0, large: 6.6, dx: -1.75, dy: 0.2, gout: { essai: true }, regle: 'escaliers' }, places: { n: 0, large: 11, dx: 0.5, dy: 0.5, gout: { monte: 'escalier', niveau: 4 } },
 };
@@ -147,6 +175,7 @@ async function montrer(id: string): Promise<void> {
   const a = maisons.find((m) => m.type === 'maison_artisan');
   if (!a) return;
   regle = s.regle ?? null;
+  refus = '';
   gout = { ...GOUT, ...s.gout };
   rebatir();
   const c = { x: a.centre.x + (s.dx ?? 0.6), y: a.centre.y + (s.dy ?? 0.5) };
@@ -171,7 +200,7 @@ void (async () => {
   p.nom = 'Pays d’exemple';
   document.querySelector('#attente')?.remove();
   app = creerApplication(racine, p, (x) => console.error(x), { nom: p.nom, cle: 'maquette', accueil: () => {} });
-  racine.querySelector('canvas.scene')!.after(toile, titre, colonne, panneau);
+  racine.querySelector('canvas.scene')!.after(toile, touche, titre, colonne, panneau);
   rebatir();
   habiller();
   Object.assign(window, { jeu: app, montrer, regler: (x: boolean) => { nouveau = x; } });

@@ -68,6 +68,10 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 
 - « Fait le prochain chapitre et je pourrais valider les 2 apres » : les chapitres 4 et 5 se valident ensemble.
 
+- Les lucarnes (complète sa réponse du tour 2) : « J'aimerais aussi avoir l'option de la rajouter, seul les maison a étage ou grenier peuvent le rajouter. Si nous ne le mettons pas, le jeu en met par defaut pour distinguer ceux d'une maison sans etage avec ceux etage ».
+
+- Chapitre 1, « J’accepte : Les toits fermés ; Quand tu zoomes ». Puis : « Prend juste l'information pour le chapitre 1 ». Les réponses collées en même temps sur le grenier et le sous-sol ne comptent donc pas : ces deux chapitres restent à décider.
+
 ## Pas décidé
 
 Qui entretient, et avec quoi ; ce que changent les états ; comment il est prévenu ; ce qu'on fait d'une ruine ; le coût d'un étage ; combien d'étages au plus.

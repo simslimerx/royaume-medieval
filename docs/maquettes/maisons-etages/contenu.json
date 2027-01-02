@@ -9,16 +9,19 @@
     {
      "id": "carte",
      "nom": "Les toits fermés",
-     "dit": "Deux maisons ont des étages, la chaumière n’en a pas.",
-     "avant": "À changer : est-ce que tout fonctionne en mode Regarder et en mode Agir ?",
-     "fait": "Oui, dans les deux. En Regarder, tu choisis l’étage à regarder. En Agir, c’est pareil, et toucher le plancher d’un étage y enverra ton personnage."
+     "dit": "Deux maisons ont des étages, la chaumière n’en a pas."
     },
     {
      "id": "zoom",
      "nom": "Quand tu zoomes",
-     "dit": "Les boutons apparaissent tout seuls près des maisons. Touche G, 1, 0 ou −1. Recule : tout se referme.",
-     "avant": "À changer : un petit effet doux quand les boutons apparaissent.",
-     "fait": "Les boutons glissent et apparaissent en douceur. Agrandis le téléphone de droite, puis recule et rapproche-toi pour le voir."
+     "dit": "Les boutons apparaissent tout seuls près des maisons. Touche G, 1, 0 ou −1. Recule : tout se referme."
+    },
+    {
+     "id": "lucarnes",
+     "nom": "Poser tes lucarnes",
+     "dit": "Agrandis le téléphone de droite et touche le toit : une lucarne se pose. Touche-la encore pour l’ôter. Essaie aussi la chaumière.",
+     "avant": "Pouvoir en ajouter moi-même, seulement sur une maison à étage ou à grenier. Sinon, le jeu en met.",
+     "fait": "Dès que tu en poses une, celles du jeu s’en vont. Si tu ôtes toutes les tiennes, les siennes reviennent. Dans le jeu, cela se fera dans Construire."
     }
    ]
   },

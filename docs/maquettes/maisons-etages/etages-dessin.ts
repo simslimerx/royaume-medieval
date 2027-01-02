@@ -24,8 +24,9 @@ const MARGE = 2;
 const env = { ...envPourHeure(13), pxParM: PX };
 const [HAUT, GAUCHE, BAS] = [0, -Math.PI / 2, Math.PI];
 type Pose = [type: string, x: number, y: number, angle: number, plus?: { modele?: number; l?: number; h?: number }];
-export interface Gout { taille: 'petit' | 'grand' | 'sans'; mur: string; sol: string; monte: 'echelle' | 'escalier'; echelle: number; /** La grande salle vidée, avec un seul escalier au milieu. */ essai: boolean; forme: Forme; double: boolean; niveau: number; /** Ce que l'on met au grenier. */ usage: 'grain' | 'dormir' | 'foin'; tuiles: 'bon' | 'vieilli' | 'troue'; /** Le sous-sol : jusqu'où, ses murs, ce qu'on y met. */ fosse: 'maison' | 'jardin' | 'terre'; fini: 'mixte' | 'terre' | 'bois' | 'pierre'; reserve: 'vin' | 'vivres' | 'tresor' }
-export const GOUT: Gout = { taille: 'petit', mur: 'colombages', sol: 'bois', monte: 'echelle', echelle: 2, essai: false, forme: 'droit', double: false, niveau: 3, usage: 'grain', tuiles: 'bon', fosse: 'jardin', fini: 'mixte', reserve: 'vin' };
+export interface Gout { taille: 'petit' | 'grand' | 'sans'; mur: string; sol: string; monte: 'echelle' | 'escalier'; echelle: number; /** La grande salle vidée, avec un seul escalier au milieu. */ essai: boolean; forme: Forme; double: boolean; niveau: number; /** Ce que l'on met au grenier. */ usage: 'grain' | 'dormir' | 'foin'; tuiles: 'bon' | 'vieilli' | 'troue'; /** Le sous-sol : jusqu'où, ses murs, ce qu'on y met. */ fosse: 'maison' | 'jardin' | 'terre'; fini: 'mixte' | 'terre' | 'bois' | 'pierre'; reserve: 'vin' | 'vivres' | 'tresor'; /** Posées par le joueur, le long du toit ; aucune : le jeu met les siennes. */ lucarnes: readonly { x: number; nord: boolean }[] }
+export const GOUT: Gout = { taille: 'petit', mur: 'colombages', sol: 'bois', monte: 'echelle', echelle: 2, essai: false, forme: 'droit', double: false, niveau: 3, usage: 'grain', tuiles: 'bon', fosse: 'jardin', fini: 'mixte', reserve: 'vin', lucarnes: [] };
+export const LUCARNES_DU_JEU: Gout['lucarnes'] = [{ x: 5.1, nord: false }, { x: 7.2, nord: false }, { x: 4.6, nord: true }];
 export interface Image { c: HTMLCanvasElement; x: number; y: number; l: number; h: number }
 export interface Batie { id: string; type: string; centre: Vec; /** Ce que l'on voit à chaque étage ; absent : elle n'a pas cet étage. */ vues: Map<number, Image>; /** Toit fermé : lucarnes, étage plus petit, balcon. */ ferme: Image; /** Le toit entier, pour qui n'a pas l'étage regardé. */ toit: Image }
 
@@ -284,7 +285,7 @@ export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
       c.save(); c.beginPath(); chemin(c, egout); c.clip(); ombre(c, bord, 1.6); c.restore();
       scene(c, objets, bord);
     }
-    if (avecBalcon) { lucarne(c, o.x + 5.1, o.y + 3.55, false, plan.toit, 3); lucarne(c, o.x + 7.2, o.y + 3.55, false, plan.toit, 8); lucarne(c, o.x + 4.6, o.y + 0.95, true, plan.toit, 12); }
+    if (avecBalcon) (g.lucarnes.length ? g.lucarnes : LUCARNES_DU_JEU).forEach((q, k) => lucarne(c, o.x + q.x, o.y + (q.nord ? 0.95 : 3.55), q.nord, plan.toit, 3 + k * 5));
     if (tour) lucarne(c, o.x + 2.6, o.y + 4.15, false, plan.toit, 5);
   });
   return { id: plan.id, type, centre: { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }, vues, ferme, toit: image(b, MARGE, toitEntier) };
