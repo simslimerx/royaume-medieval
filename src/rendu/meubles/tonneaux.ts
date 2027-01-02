@@ -14,7 +14,8 @@ import { cercle, douelles } from './tonnellerie';
 
 /** Les trois tonneaux, vus d'en haut : le petit (celui du jeu, dix-huit places), le gros ouvert et le gros à robinet (quarante). Le couvercle est posé à côté ; le vin et la bière baissent, la nourriture s'empile en couches. */
 export const [PLEIN_TONNEAU, PLEIN_PETIT] = [40, 18] as const;
-const CHENES = ['#a5703f', '#85532f'] as const;
+/** Une teinte de bois par modèle : en changer se voit toujours. */
+const CHENES = ['#a5703f', '#85532f', '#b98a55'] as const;
 const LIQUIDES = ['vin', 'biere'];
 /** Ce qui se voit dedans : la boisson (sa sorte la plus présente, et toutes ses mesures), et chaque morceau à sa place, en rayons du tonneau. */
 export function dansLeTonneau(stock: Stock, places: number): { liquide: 'vin' | 'biere' | null; doses: number; morceaux: PlaceVue[] } {
@@ -138,6 +139,6 @@ function couche(c: Ctx, stock: Stock, BOIS: string): void {
 }
 const cadre = (p: Plan, dessiner: (c: Ctx) => void, y = 0, k = 1): ObjetScene[] => [objetMeuble(p, ovale(0, 0, p.l / 2 - 0.01, p.h / 2 - 0.01, 1, 0, 0, 40), (c) => poser(c, 0, y, 0, k, () => dessiner(c)))];
 /** Le tonneau du jeu, à sa taille exacte. Seulement quand on sait ce qu'il garde. */
-export const petitTonneau = (p: Plan): ObjetScene[] => cadre(p, (c) => debout(c, 0.345, p.stock!, PLEIN_PETIT, p.teinte ?? CHENES[p.modele ? 1 : 0]));
+export const petitTonneau = (p: Plan): ObjetScene[] => cadre(p, (c) => debout(c, 0.345, p.stock!, PLEIN_PETIT, p.teinte ?? CHENES[p.modele] ?? CHENES[0]));
 export const grosTonneau = (p: Plan): ObjetScene[] => cadre(p, (c) => debout(c, 0.36, stockDe(p, { fruits: 30 }), PLEIN_TONNEAU, CHENES[p.modele ? 1 : 0]), 0, 1.36);
 export const tonneauRobinet = (p: Plan): ObjetScene[] => cadre(p, (c) => couche(c, stockDe(p, { vin: 28 }), CHENES[p.modele ? 1 : 0]), -0.055);

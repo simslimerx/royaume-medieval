@@ -45,7 +45,10 @@ function sommets(n: number, m: number): { x: number; y: number; h: number; r: nu
   const milieu = Math.max(0, v - 0.66) / 0.34; return [...tas(-m, 1), ...tas(m, 0.86), ...(milieu > 0 ? [{ x: 0.05, y: -0.05, h: 1.25 * milieu, r: 1.05 * milieu, g: 19 }] : [])];
 }
 let pieces: HTMLCanvasElement | null = null;
+/** Le même tas se repeint souvent (ombre, zoom, voisinage) : les derniers reliefs se gardent. */
+const reliefs = new Map<string, HTMLCanvasElement>();
 function relief(n: number, m: number): HTMLCanvasElement {
+  const cle = `${n}/${m}`; const vu = reliefs.get(cle); if (vu) return vu;
   const [L, H] = [Math.round(LT * CARTE), Math.round(HT * CARTE)]; const S = sommets(n, m); const alt = new Float32Array(L * H);
   for (let j = 0; j < H; j++) for (let i = 0; i < L; i++) {
     const [x, y] = [i / CARTE - LT / 2, j / CARTE - HT / 2]; let a = 0;
@@ -72,7 +75,8 @@ function relief(n: number, m: number): HTMLCanvasElement {
   w.globalCompositeOperation = 'destination-in'; w.drawImage(masque, 0, 0, q.width, q.height);
   // Le trait d'encre, tout autour.
   const fini = creerCanevas(q.width, q.height); const f = fini.getContext('2d')!; for (let a = 0; a < 12; a++) f.drawImage(masque, Math.cos(a * 0.5236) * 2.6, Math.sin(a * 0.5236) * 2.6, q.width, q.height); f.globalCompositeOperation = 'source-in'; f.fillStyle = '#2b1a10'; f.fillRect(0, 0, q.width, q.height); f.globalCompositeOperation = 'source-over'; f.drawImage(q, 0, 0);
-  return fini;
+  if (reliefs.size >= 4) reliefs.delete(reliefs.keys().next().value!);
+  reliefs.set(cle, fini); return fini;
 }
 /** L'or par terre : des pièces éparses, puis deux montagnes, puis une seule chaîne. Dans son repère de 4,40 m sur 2,90 m. */
 function tas(c: Ctx, n: number, m: number): void {

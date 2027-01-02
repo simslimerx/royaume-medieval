@@ -1,6 +1,7 @@
 import { EXTERIEUR, type DefExterieur } from '../donnees/exterieur';
 import { MURS, SOLS, TOITS, type MateriauMur, type MateriauSol, type MateriauToit } from '../donnees/materiaux';
-import { MEUBLES, type FicheMeuble } from '../donnees/meubles';
+import { MEUBLES, MEUBLES_MAISONS, type FicheMeuble } from '../donnees/meubles';
+import { MAISONS_BRANCHEES } from '../jeu/interface/ajouts';
 import { MOBILIER, type DefMobilier, ficheMobilier, texteLibreDe } from '../donnees/mobilier';
 import { NIVEAUX } from '../donnees/niveaux';
 import { type Modele, OUVERTURES } from '../donnees/ouvertures';
@@ -250,6 +251,12 @@ export function rangerCatalogue(c: Catalogue): Catalogue {
       { titre: 'Ruches et serres', prend: (e) => estRuche(e) || estSerre(e) }, { titre: 'Réserves du dehors', prend: garde },
     ]) } : x.id === 'meubles' ? { ...x, groupes: extraire(x.groupes, TITRES_MEUBLES.decor!, [{ titre: 'Animaux de la maison', prend: estAnimal }]) } : x)),
   };
+}
+
+/** Ce que les pages publiques montrent : sans les meubles d'une mise à jour qui n'est pas encore en ligne. */
+export function catalogueEnLigne(c: Catalogue, caches: ReadonlySet<string> = MAISONS_BRANCHEES ? new Set() : MEUBLES_MAISONS): Catalogue {
+  const sections = c.sections.map((s) => ({ ...s, groupes: s.groupes.map((g) => ({ ...g, entrees: g.entrees.filter((e) => e.source !== 'meuble' || !caches.has(e.id)) })).filter((g) => g.entrees.length) }));
+  return { ...totaux(sections), signalements: c.signalements };
 }
 
 /** Le catalogue réduit à un niveau, sans rappel, ni groupe ni section vides. Sans `niveau` : tout. */

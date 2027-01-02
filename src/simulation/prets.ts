@@ -238,6 +238,9 @@ function saisir(m: Monde, p: Pret): void {
   const poche = Math.floor(Math.max(0, m.sim.pieces - piecesALAbri(m)));
   if (poche > 0) payer(m, p, poche);
   let du = Math.ceil(detteDe(etat(m).liste.find((x) => x.id === p.id)!, m.sim.pas) - 1e-9);
+  // Un coffre en gage part sans ce qu'il tenait : posé à terre, cela reste à l'abri de cette saisie.
+  const proteges = new Map<IdRessource, number>();
+  for (const { g } of tous) if (g.genre === 'meuble' && auCoffre(m, g.id)) for (const [r, q] of entrees(m.sim.stocks.find((x) => x.objetId === g.id)?.contenu ?? {})) proteges.set(r, (proteges.get(r) ?? 0) + q);
   const seul = tous.filter((x) => x.valeur >= du).sort((a, b) => a.valeur - b.valeur)[0];
   // On ne dit que ce qui a vraiment été pris ; une garantie introuvable laisse la place aux autres.
   const pris: string[] = [];
@@ -248,7 +251,7 @@ function saisir(m: Monde, p: Pret): void {
   }
   const garantie = pris.length > 0;
   // La garantie n'y suffit pas : il se sert dans les marchandises, sauf au coffre. Seulement pour un prêt demandé depuis que cette règle existe.
-  if (du > 0 && prendAussi(m, p)) du = prendreDesMarchandises(m, du, pris, p.id);
+  if (du > 0 && prendAussi(m, p)) du = prendreDesMarchandises(m, du, pris, p.id, proteges);
   const e = etat(m);
   const rendu = Math.max(0, Math.floor(-du));
   m.sim.pieces += rendu;
@@ -259,13 +262,14 @@ function saisir(m: Monde, p: Pret): void {
 /** Ce prêt fut-il demandé depuis que le prêteur se sert aussi dans les marchandises ? */
 const prendAussi = (m: Pick<Monde, 'sim'>, p: Pret): boolean => !!m.sim.roles && p.fin - (PRET.jours + p.delais * PRET.delai.jours) * MINUTES_JOUR > m.sim.roles.depuis;
 /** Les marchandises les moins chères d'abord, par unités entières, et rien de plus une fois la dette couverte. Rend ce qui reste dû, négatif s'il a pris de trop (`saisir` le rend en pièces) ; jamais de quoi vivre ni de quoi travailler. */
-function prendreDesMarchandises(m: Monde, du: number, pris: string[], pret: string): number {
+function prendreDesMarchandises(m: Monde, du: number, pris: string[], pret: string, proteges: ReadonlyMap<IdRessource, number>): number {
   const l = m.sim.stocks.flatMap((s) => entrees(s.contenu).filter(([r]) => !auCoffre(m, s.objetId) && saisissable(m, s, r, estNourriture(r))).map(([r, q]) => ({ s, r, q: Math.floor(q + 1e-6), prix: coutRessource(r) }))).filter((x) => x.q >= 1 && x.prix > 0);
   const compte = new Map<IdRessource, number>();
+  const aPrendre = (r: IdRessource): number => (proteges.has(r) ? Math.max(0, Math.floor(l.reduce((n, y) => n + (y.r === r ? y.q : 0), 0) - proteges.get(r)! + 1e-6) - (compte.get(r) ?? 0)) : Infinity);
   for (const x of l.sort((a, b) => a.prix - b.prix || (a.s.id < b.s.id ? -1 : 1))) {
     if (du <= 0) break;
     // Un bijou en gage d'un autre prêt n'est pas à prendre.
-    const n = Math.min(x.q, Math.ceil(du / x.prix), estBijou(x.r) ? bijouxLibres(m, x.r, pret) : Infinity);
+    const n = Math.min(x.q, aPrendre(x.r), Math.ceil(du / x.prix), estBijou(x.r) ? bijouxLibres(m, x.r, pret) : Infinity);
     if (n < 1) continue;
     prendre(m, m.sim.stocks.find((s) => s.id === x.s.id)!, x.r, n);
     noter(m, 'vendu', x.r, n);

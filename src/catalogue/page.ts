@@ -17,6 +17,7 @@ import { creerOnglets, creerTitre } from './entete';
 import { type EntreeFinition, TEMOIN, TEMOIN_GARNITURE, TEMOIN_PRIX, chercherFinitions, coutFinition, cransGarniture, listerFinitions, niveauxVisibles } from './finitions';
 import {
   type EntreeCatalogue, type SectionCatalogue, allureMaison, chercher, ecritureDe, entreesDe, estAnimal, estDecor, estSerre, familleDe, filtrerCatalogue, memeNiveau, montrees, texteNiveau, texteTaille,
+  catalogueEnLigne,
 } from './index';
 import { momentAffiche } from './moment';
 import { accordsDe, recetteLisible } from './mots';
@@ -32,7 +33,7 @@ import { preparerVignette } from './vignette';
  * et les fiches : #meuble-lit-bois, #ressource-planches, #finition-cire.
  * Options pour les captures : ?nuit ou ?jour, et ?tout (tout peindre d'emblée).
  */
-const catalogue = catalogueComplet();
+const catalogue = catalogueEnLigne(catalogueComplet());
 const entrees = catalogue.sections.flatMap(entreesDe);
 const fiches = new Map(entrees.map((e) => [e.ancre, e]));
 const finitions = listerFinitions();

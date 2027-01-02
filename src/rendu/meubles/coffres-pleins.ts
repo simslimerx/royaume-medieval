@@ -30,6 +30,9 @@ export function joyau(c: Ctx, r: string, x: number, y: number, k: number, i: num
   const forme = estBijou(r) ? BIJOUX[r].forme : r === 'monture_chaine' ? 'collier' : r.startsWith('monture') ? 'anneau' : 'pierre';
   c.save(); c.translate(x, y); c.rotate((hacher(i, 17) - 0.5) * 0.8); c.scale(k, k); c.lineJoin = c.lineCap = 'round';
   if (forme === 'pierre') { ombreContact(c, ovale(0, 0, 0.032, 0.032, 1, 0, 0, 14), 0.02, 0.6); gemme(c, 0, 0, 0.032, pierre ?? PIERRES.diamant); }
+  // Une monture attend sa pierre : un large cercle nu, ou un anneau au chaton vide.
+  else if (r.startsWith('monture_cercle')) { const q = ovale(0, 0, 0.06, 0.052, 1, 0, 0, 28); ombreContact(c, q, 0.02, 0.5); dorure(c, q, m, 0.013, true); }
+  else if (r === 'monture_anneau') { const q = ovale(0, 0, 0.032, 0.032, 1, 0, 0, 22); ombreContact(c, q, 0.02, 0.5); dorure(c, q, m, 0.013, true); dorure(c, ovale(0, -0.036, 0.014, 0.014, 1, 0, 0, 14), m, 0.007, true); }
   else if (forme === 'anneau') { const q = ovale(0, 0, 0.032, 0.032, 1, 0, 0, 22); ombreContact(c, q, 0.02, 0.5); dorure(c, q, m, 0.013, true); if (pierre) gemme(c, 0, -0.034, 0.02, pierre, m); }
   else if (forme === 'bracelet') { const q = ovale(0, 0, 0.055, 0.046, 1, 0, 0, 26); ombreContact(c, q, 0.02, 0.5); dorure(c, q, m, 0.02, true); if (pierre) for (const a of [0.9, 1.57, 2.24]) gemme(c, Math.cos(a) * 0.055, Math.sin(a) * 0.046, 0.014, pierre, m); }
   else if (forme === 'collier') {

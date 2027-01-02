@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { chercher, entreesDe, familleDe, filtrerCatalogue, listerCatalogue, memeNiveau, montrees, rangerCatalogue, texteNiveau, texteTaille } from '../src/catalogue';
+import { chercher, entreesDe, familleDe, catalogueEnLigne, filtrerCatalogue, listerCatalogue, memeNiveau, montrees, rangerCatalogue, texteNiveau, texteTaille } from '../src/catalogue';
 import { EAUX, ESSENCES, ROCHES, SAISONS, SOLS as SOLS_CARTE } from '../src/carte/contrat';
 import { catalogueComplet, explicationDe } from '../src/catalogue/complet';
 import { PONTS, allureDe, cloturePortail } from '../src/catalogue/chemins';
@@ -10,7 +10,7 @@ import { ajouterNature, sorteNature } from '../src/catalogue/nature';
 import { changeAvecSaisons, climatDe } from '../src/catalogue/saisons';
 import { EXTERIEUR } from '../src/donnees/exterieur';
 import { MURS, SOLS, TOITS } from '../src/donnees/materiaux';
-import { MEUBLES } from '../src/donnees/meubles';
+import { MEUBLES, MEUBLES_MAISONS } from '../src/donnees/meubles';
 import { MOBILIER } from '../src/donnees/mobilier';
 import { ANIMAUX, LIEUX, ROCHERS } from '../src/donnees/nature';
 import { NIVEAUX } from '../src/donnees/niveaux';
@@ -254,4 +254,9 @@ describe('catalogue', () => {
     const lumieres = section('lumieres').groupes.flatMap(montrees);
     expect(lumieres.map((x) => x.cle).sort()).toEqual(entrees.filter((x) => x.eclaireLaNuit).map((x) => x.cle).sort());
   });
+});
+
+it('les pages publiques ne montrent pas les meubles d’une mise à jour qui n’est pas en ligne', () => {
+  const [tout, montre] = [catalogueComplet(), catalogueEnLigne(catalogueComplet())].map((c) => c.sections.flatMap(entreesDe).map((e) => e.cle));
+  expect(tout!.filter((x) => !montre!.includes(x)).sort()).toEqual([...MEUBLES_MAISONS].map((id) => `meuble-${id}`).sort());
 });

@@ -1,6 +1,5 @@
 import { estBijou } from '../../donnees/recettes';
 import type { IdRessource } from '../../donnees/ressources';
-import { RESSOURCES } from '../../donnees/ressources';
 import { nombre, quantiteEnClair } from '../../economie';
 import { coutRessource } from '../../economie';
 import { type Demande, type VueTresor, lireCoffre, lireOr, ouvrirCoffre, stocks } from '../../simulation';
@@ -26,7 +25,7 @@ function lignesBijoux(etat: EtatJeu, id: string, v: VueTresor, proposer: Propose
   if (!ici) return [];
   const vus = new Map<IdRessource, string>();
   for (const s of stocks(etat)) if (s.genre !== 'foyer' && !(s.objetId !== undefined && lireCoffre(etat, s.objetId)?.abri)) for (const [r, q] of Object.entries(s.contenu) as [IdRessource, number][]) if (estJoyau(r) && q >= 1 && !vus.has(r)) vus.set(r, s.id);
-  return [...vus].sort(([a], [b]) => coutRessource(b) - coutRessource(a)).slice(0, 2).map(([ressource, de]) => proposer(etat, { id: `bijou/${ressource}`, nom: `Y mettre : ${RESSOURCES[ressource].compte[0]}`, bouton: 'Ranger', detail: 'Il ira le chercher, et le posera dans le coffre.', donne: ressource }, { genre: 'porter', ressource, de, vers: ici.id, quantite: 1 } as Demande));
+  return [...vus].sort(([a], [b]) => coutRessource(b) - coutRessource(a)).slice(0, 2).map(([ressource, de]) => proposer(etat, { id: `bijou/${ressource}`, nom: `Ranger ${quantiteEnClair(ressource, 1)}`, bouton: 'Ranger', detail: 'Il ira le chercher, et le posera dans le coffre.', donne: ressource }, { genre: 'porter', ressource, de, vers: ici.id, quantite: 1 } as Demande));
 }
 /** `fiche` : ce que dit déjà la réserve, pour un coffre à vêtements. Rend `fiche` telle quelle si ce n'est rien de tout cela. */
 export function avecTresor(etat: EtatJeu, id: string, nom: string, fiche: Fiche | null, proposer: Proposer): Fiche | null {
