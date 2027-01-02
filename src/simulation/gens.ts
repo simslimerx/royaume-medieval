@@ -34,6 +34,7 @@ import { trouverOu } from './lieux';
 import { GLANAGE } from './donnees/travaux';
 import { aBout, dernierRecours, destination, stockHorsDAtteinte } from './atteindre';
 import { avecLui, issue, murOuvert, prison } from './evasion';
+import { ouvrageDansLeNoir, pasDansLeNoir } from './lanternes';
 import { ardeurAuVin, vinATable } from './vin';
 import { apresRepas, atoutsDe, boire, boisDuFeuIci, estPlat, goutDeLaTable, feuDeCuisine, mangerAuPlat, platPour } from './cuisine';
 import { arroseDesArbres, arroserLesArbres } from './arbres-eau';
@@ -108,7 +109,7 @@ const gene = (p: Personne, b: Exclude<Besoin, 'soif'>): number => {
 /** Part de ses moyens dont dispose une personne, selon ses besoins et sa santé. */
 export const vigueur = (p: Personne): number => Math.max(VIGUEUR_MIN, gene(p, 'faim') * gene(p, 'sommeil') * gene(p, 'froid') * gene(p, 'repos') * (p.besoins.soif === undefined ? 1 : geneDeSoif(p)) * (0.4 + 0.6 * p.sante) * (MORAL.effet[0] + (MORAL.effet[1] - MORAL.effet[0]) * p.moral));
 /** Mètres d'herbe parcourus par heure. La fatigue pèse moins sur la marche que sur l'ouvrage. L'âge aussi, une fois qu'il compte (`ages.ts`). */
-export const allure = (p: Personne): number => (p.alite !== undefined ? A_BOUT.allure : 1) * ALLURE * (p.vie?.marche ?? 1) * Math.sqrt(vigueur(p)) * (1 - (p.mene ? 0 : 1) * (RALENTI_CHARGE * Math.min(CAPACITE_PORTAGE, chargeDe(p.porte) / (p.aDeux ? 2 : 1))) / CAPACITE_PORTAGE);
+export const allure = (p: Personne): number => (p.alite !== undefined ? A_BOUT.allure : 1) * pasDansLeNoir(p) * ALLURE * (p.vie?.marche ?? 1) * Math.sqrt(vigueur(p)) * (1 - (p.mene ? 0 : 1) * (RALENTI_CHARGE * Math.min(CAPACITE_PORTAGE, chargeDe(p.porte) / (p.aDeux ? 2 : 1))) / CAPACITE_PORTAGE);
 export const ralentiNeige = (neige: number, cout: number): number => 1 + neige * (cout <= MARCHE.pave ? RALENTI_NEIGE.route : RALENTI_NEIGE.herbe);
 
 export const maisonOu = (m: Pick<Monde, 'etat'>, p: { x: number; y: number }): PlanMaison | null => {
@@ -1165,7 +1166,7 @@ function travailler(m: Monde, p: Personne): Personne {
   const avant = m.sim.personnes.find((q) => q.id === p.id);
   const [planches, sciees] = [lireSciage(t.cle), quantite(m.sim.bilan.fabrique, 'planches')];
   const ouvre = p.mene?.avec === 'araire' ? m.sim.parcelles.find((x) => x.id === t.cle.slice(2)) : undefined;
-  const fini = ouvrer(m, t, elanDe(m.sim, p) * h * (p.vie?.ouvrage ?? 1) * vigueur(p) * efficacite * DT * (1 + atoutsDe(m.sim, p.id).ouvrage) * (p.contrat?.plainte ? CONTRAT.ouvrage : 1) * (m.sim.meteo ? ouvrageDehors(m, r.p) : 1) * (la?.rendement ?? 1) * (p.mene ? rendementAraire(m, p) : 1) * (m.sim.metiersNouveaux ? aideDuMetier(m, p, t) : 1) * ardeurAuVin(m.sim, p.id), (connu ? h : SANS_METIER.qualite) * (sorte === 'fortune' ? 0.8 : 1));
+  const fini = ouvrer(m, t, elanDe(m.sim, p) * h * (p.vie?.ouvrage ?? 1) * vigueur(p) * efficacite * DT * (1 + atoutsDe(m.sim, p.id).ouvrage) * (p.contrat?.plainte ? CONTRAT.ouvrage : 1) * (m.sim.meteo ? ouvrageDehors(m, r.p) : 1) * (la?.rendement ?? 1) * (p.mene ? rendementAraire(m, p) : 1) * (m.sim.metiersNouveaux ? aideDuMetier(m, p, t) : 1) * ardeurAuVin(m.sim, p.id) * ouvrageDansLeNoir(p), (connu ? h : SANS_METIER.qualite) * (sorte === 'fortune' ? 0.8 : 1));
   // Ce que l'araire a ouvert compte pour la récolte.
   const champ = ouvre && m.sim.parcelles.find((x) => x.id === ouvre.id);
   if (champ) remplacer(m.sim.parcelles, { ...champ, araire: Math.min(1, (champ.araire ?? 0) + Math.max(0, (fini ? t.heures : champ.fait) - ouvre.fait) / t.heures) });

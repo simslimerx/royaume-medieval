@@ -412,6 +412,10 @@ export interface Personne {
   etage?: number;
   /** Le niveau de la maison où il est (`modele/etages-maison.ts`) : en haut, ou au sous-sol. Absent : en bas, ou dehors. Rien à voir avec `etage`. */
   auNiveau?: number;
+  /** La lanterne ou la torche de sa maison qu'il tient, sous terre (`lanternes.ts`). Il la rend en remontant. */
+  lumiere?: string;
+  /** Sous terre, sans aucune lumière : il va lentement. */
+  noir?: true;
   /** Entre deux étages. */
   echelle?: AEchelle;
   /** Heures d'ouvrage par métier (`Simulation.metiersNouveaux`) : la plus longue fait sa spécialité. */

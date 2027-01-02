@@ -26,6 +26,7 @@ import { gesteDessine } from './postes';
 import { depasse } from './enjamber';
 import { type Grille, coutEn, ecartAuMur, gueEn, surGlace } from './grille';
 import { type Monde, entrees, froideur } from './monde';
+import { lumierePortee } from './lanternes';
 import { sacPorte } from './tas';
 import { eauLaPlusProche } from './terre';
 
@@ -229,8 +230,10 @@ export function optionsDe(etat: EtatJeu, m: Monde, p: Personne, pose: PoseDessin
   // À l'échelle, un cycle fait deux barreaux ; à rebours, il descend.
   if (gravi !== undefined) return { ...optionsDe(etat, m, p, pose, ou, angle, avance, passage), phase: (gravi * ECHELLE_CHANTIER.haut / 0.6) % 1, ...(objet && pose !== 'grimper_echelle' && { objetPorte: objet }) };
   if (objet) return { ...optionsDe(etat, m, p, pose === 'marcher' ? 'porter' : pose, ou, angle, avance, passage), objetPorte: objet };
-  return { x: ou.x, y: ou.y, angle, pose, phase, ...((pose === 'porter' || (CHARGEE.has(pose) && entrees(p.porte).length > 0)) && { objetPorte: objetPorte(p.porte) }), ...(outre !== undefined && { outre }), ...(froideur(m) > 0.3 && { hiver: true }), nuit: etat.horloge.heure < 6 || etat.horloge.heure >= 20 ? 1 : 0 };
+  return { x: ou.x, y: ou.y, angle, pose, phase, ...((pose === 'porter' || (CHARGEE.has(pose) && entrees(p.porte).length > 0)) && { objetPorte: objetPorte(p.porte) }), ...(outre !== undefined && { outre }), ...(froideur(m) > 0.3 && { hiver: true }), nuit: etat.horloge.heure < 6 || etat.horloge.heure >= 20 ? 1 : 0, ...lumiereTenue(etat, p) };
 }
+/** Sous terre, la lumière qu'il tient, toujours allumée. */
+const lumiereTenue = (etat: EtatJeu, p: Personne): Pick<OptionsPersonne, 'lumiere' | 'nuit'> => { const l = lumierePortee(etat, p); return l ? { lumiere: l.sorte, nuit: 1 } : {}; };
 /** Ce que l'on franchit chargé comme les mains vides : la charge se voit s'il y en a une. */
 const CHARGEE: ReadonlySet<PoseDessin> = new Set(['marcher_gue', 'marcher_glace', 'enjamber']);
 /** Le messager tend la lettre, le joueur la prend : un seul geste, joué une fois. */

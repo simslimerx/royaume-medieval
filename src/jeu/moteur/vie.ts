@@ -6,7 +6,7 @@ import { estDeFamille } from '../../simulation/familles-union';
 import { type PlanMaison, placerOuvertures, segmentsMur } from '../../modele/plan';
 import { boiteMaison } from '../../modele/etat';
 import { TOIT } from '../../simulation/donnees/village';
-import { lireRang, lireRangEnChantier, ateliersDesFamilles, planchesDeVente, ETAPES_CHANTIER, etatLaissee, occupants, etapeDeLeurMaison, foyersDesFamilles, tentesDesFamilles, ATELIERS, lireElevage, aReparer, appuisDuChantier, besoinsActifs, champs, chantiers, collets, degats, depotsDuChantier, etatCloture, etatToit, feuDeToit, etapeMaison, feuilles, feux, lireFours, pillages, recolteActive, scenesDeChasse } from '../../simulation';
+import { lanternesEteintes, lireRang, lireRangEnChantier, ateliersDesFamilles, planchesDeVente, ETAPES_CHANTIER, etatLaissee, occupants, etapeDeLeurMaison, foyersDesFamilles, tentesDesFamilles, ATELIERS, lireElevage, aReparer, appuisDuChantier, besoinsActifs, champs, chantiers, collets, degats, depotsDuChantier, etatCloture, etatToit, feuDeToit, etapeMaison, feuilles, feux, lireFours, pillages, recolteActive, scenesDeChasse } from '../../simulation';
 import { type AvancementMaison, COTE_CARREAU, ETATS_COLLET, type FeuilletAffiche, carreauxDuChamp, etatDuChamp, paliersDeTas, quantiteDuPalier } from '../../rendu/chantiers';
 import { carreauxDuPre } from '../../rendu/elevage/pre';
 import { climatDe, poseMonde } from '../../modele';
@@ -276,6 +276,13 @@ export class Vie {
       const h = m && (m.maisonId === null ? undefined : parIdentifiant(etat.maisons).get(m.maisonId));
       // Un feu change la clarté de toute sa maison ; ses blocs hors de l'écran seront refaits en y revenant.
       if (m) places.set(`f:${f.objetId}`, { cle: f.etat, zone: carre(h ?? m, h ? 12 : 3) });
+    }
+    // Une lanterne vide, ou que quelqu'un tient à la main.
+    for (const id of lanternesEteintes(etat)) {
+      eteints.set(id, 'vide');
+      const m = parIdentifiant(etat.meubles).get(id);
+      const h = m && m.maisonId !== null ? parIdentifiant(etat.maisons).get(m.maisonId) : undefined;
+      if (m) places.set(`f:${id}`, { cle: 'vide', zone: carre(h ?? m, h ? 12 : 3) });
     }
     // Leur feu, aux heures où quelqu'un s'en sert.
     for (const f of foyersDesFamilles(etat)) {

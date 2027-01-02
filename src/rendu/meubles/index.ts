@@ -305,5 +305,7 @@ export function creerMeuble(type: string, x: number, y: number, angle: number, o
   const p = preparer(fiche, options);
   const objets = garnir(DESSINS[type as IdMeuble](p), p);
   if (p.feu) for (const o of objets) delete o.lumieres;
+  // Une lanterne vide : ni flamme, ni lumière.
+  if (fiche.categorie === 'lumiere' && options.feu) return objets.map((o) => placer({ ...o, lumieres: undefined, dessiner: (ctx, env) => o.dessiner(ctx, { ...env, eteint: true }) }, x, y, angle));
   return objets.map((o) => placer(o, x, y, angle));
 }

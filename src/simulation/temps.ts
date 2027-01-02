@@ -42,6 +42,7 @@ import { finirLaPromenade, tenirLignee } from './lignee';
 import { passerMeteo } from './meteo';
 import { saler, tenirRoles } from './roles';
 import { vieillirSentiers } from './sentiers';
+import { tenirLumieres } from './lanternes';
 import { tenirVin } from './vin';
 import { comblerLesBetes } from './triche';
 import { betesSansBesoins } from './triche-etat';
@@ -101,6 +102,7 @@ function unPas(m: Monde): void {
   if (m.etat !== avant) accorder(m, true);
   if (m.sim.terrassement) couler(m);
   if (m.sim.montagne?.filons) tenirEtages(m);
+  if (m.sim.demeures) tenirLumieres(m);
   if (m.sim.pas % TAS_DEGAGES === 0) degagerLesTas(m, true);
   if (m.sim.lignee?.promenade) finirLaPromenade(m);
   if (m.sim.pas % 60) return;
