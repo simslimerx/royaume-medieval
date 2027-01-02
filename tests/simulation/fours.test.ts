@@ -81,8 +81,10 @@ describe('les tables', () => {
     expect(coutRessource('charbon') / CHALEUR.charbon).toBe(chaud);
     for (const id of IDS_RECETTES_FOUR) {
       const r: RecetteFour = RECETTES_FOUR[id];
-      const entre = Object.entries(r.materiaux).reduce((s, [x, q]) => s + q! * coutRessource(x as IdRessource), r.chaleur * chaud);
+      const entre = Object.entries(r.materiaux).reduce((s, [x, q]) => s + q! * coutRessource(x as IdRessource), r.chaleur * chaud + (r.pieces ?? 0));
       const sort = r.meuble ? coutMeuble(r.meuble).total : r.produit.quantite * coutRessource(r.produit.ressource);
+      // Fondre ses pièces n'en fait jamais naître : on y perd le charbon.
+      if (r.pieces) { expect(sort, id).toBe(r.pieces); expect(sort, id).toBeLessThan(entre); continue; }
       expect(sort / entre, id).toBeGreaterThanOrEqual(1);
       expect(r.materiaux, id).not.toHaveProperty('charbon');
       // Le potier passe deux jours à tourner seize pots avec un peu de terre : presque tout le prix est son travail, comme dans la recette qui le fixe.
@@ -132,13 +134,16 @@ describe('une fournée', () => {
     const r: RecetteFour = RECETTES_FOUR[recette];
     const c = matieres(r);
     const { e: e0, id } = pays(r.atelier, c);
-    const depart = metier(e0, { [r.metiers[0]!]: 1 });
+    const la = metier(e0, { [r.metiers[0]!]: 1 });
+    // Le lingot d'or n'existe qu'avec la mise à jour des maisons ; l'un des deux se paie en pièces.
+    const depart = r.maisons ? avecSim(ok(S.activerDemeures(la)).etat, { pieces: 1500 }) : la;
     const avant = Object.fromEntries(Object.keys(c).map((x) => [x, a(depart, x as IdRessource)]));
     const e = jusqua(lancer(depart, id, recette), (x) => f(x).etat === 'vide');
     const { utilise, brule, fabrique } = e.simulation!.bilan;
     expect(fabrique[r.produit.ressource]).toBe(r.produit.quantite);
     for (const [x, q] of Object.entries(r.materiaux) as [IdRessource, number][]) if (x !== 'bois') expect([utilise[x], a(e, x)], x).toEqual([q, avant[x]! - q]);
     expect(brule.charbon_bois ?? 0).toBe(r.chaleur);
+    if (r.maisons) expect(e.simulation!.pieces).toBe(1500 - (r.pieces ?? 0));
   });
   it('un joueur seul casse une brique sur cinq, et va plus lentement', () => {
     const r = RECETTES_FOUR.briques;

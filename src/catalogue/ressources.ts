@@ -40,15 +40,16 @@ function origine(f: FicheRessource, id: IdRessource): string {
 
 let toutes: Map<IdRessource, EntreeRessource> | undefined;
 function table(): Map<IdRessource, EntreeRessource> {
-  return toutes ??= new Map((Object.keys(RESSOURCES) as IdRessource[]).map((id): [IdRessource, EntreeRessource] => {
-    const f = RESSOURCES[id];
-    return [id, {
-      id, ancre: `ressource-${id.replace(/_/g, '-')}`, nom: f.nom, groupe: f.groupe, unite: f.unite, niveau: f.niveau, origine: origine(f, id),
-      metier: f.metier && majuscule(METIERS[f.metier].nom), valeur: coutRessource(id), depart: f.niveau === 1,
-    }];
-  }));
+  return toutes ??= new Map((Object.keys(RESSOURCES) as IdRessource[]).map((id) => [id, entreeDe(id)]));
 }
-export const ressource = (id: IdRessource): EntreeRessource => table().get(id)!;
+function entreeDe(id: IdRessource): EntreeRessource {
+  const f = RESSOURCES[id];
+  return {
+    id, ancre: `ressource-${id.replace(/_/g, '-')}`, nom: f.nom, groupe: f.groupe, unite: f.unite, niveau: f.niveau, origine: origine(f, id),
+    metier: f.metier && majuscule(METIERS[f.metier].nom), valeur: coutRessource(id), depart: f.niveau === 1,
+  };
+}
+export const ressource = (id: IdRessource): EntreeRessource => table().get(id) ?? entreeDe(id);
 
 /** Toutes les ressources par groupe, des plus simples aux plus rares. Celles que rien ne donne encore (`attend`) n'y sont que si `aussi` les veut : un joueur qui en a. */
 export function listerRessources(aussi: (id: IdRessource) => boolean = () => false): { id: GroupeRessource; titre: string; entrees: EntreeRessource[] }[] {

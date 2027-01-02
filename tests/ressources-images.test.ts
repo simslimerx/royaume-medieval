@@ -22,6 +22,9 @@ function fauxContexte(journal: Journal) {
   const base: Record<string, unknown> = {
     canvas: { width: 96, height: 96 },
     globalAlpha: 1,
+    // Le lingot prend le grain des métaux, peint au pixel.
+    createPattern: () => ({ setTransform: () => undefined }),
+    getImageData: (_x: number, _y: number, l: number, h: number) => ({ data: new Uint8ClampedArray(l * h * 4) }),
     getTransform: () => ({ a: m[0], b: m[1], c: m[2], d: m[3], e: m[4], f: m[5] }),
     createLinearGradient: () => ({ addColorStop: () => undefined, toString: () => 'degrade' }),
     createRadialGradient: () => ({ addColorStop: () => undefined, toString: () => 'degrade' }),
@@ -64,6 +67,7 @@ function relever(id: IdRessource, taille: number, nuit = false): Journal & { pos
 }
 
 beforeAll(() => {
+  vi.stubGlobal('DOMMatrix', class {});
   vi.stubGlobal('document', { createElement: () => { const ctx = fauxContexte(journal); return { getContext: () => ctx }; } });
 });
 afterAll(() => {
@@ -71,8 +75,8 @@ afterAll(() => {
 });
 
 describe('images des ressources', () => {
-  // Les métaux de légende ne sont dans aucune liste, mais ont leur image.
-  const ids = [...(Object.keys(RESSOURCES) as IdRessource[]), ...IDS_LEGENDE];
+  // Les métaux de légende et le lingot d'or ne sont dans aucune liste, mais ont leur image.
+  const ids = [...(Object.keys(RESSOURCES) as IdRessource[]), ...IDS_LEGENDE, 'lingot_or' as const];
 
   it('chaque ressource a une image, et aucune image n’est orpheline', () => {
     expect([...RESSOURCES_DESSINEES].sort()).toEqual([...ids].sort());

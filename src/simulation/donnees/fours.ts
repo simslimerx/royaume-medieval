@@ -232,10 +232,6 @@ export const RECETTES_FOUR = {
   bronze: grand('Bronze', { cuivre: 8, etain: 2 }, 4, 'bronze', 10),
   acier: grand('Acier', { fer: 6 }, 16, 'acier', 6, { cuisson: 24, visites: 2, metiers: ['fondeur', 'forgeron'] }),
 
-  // Le lingot d'or : mille pièces, ou huit pépites. Jamais sans un ordre : personne ne fond la bourse du joueur de lui-même.
-  lingot_pieces: grand('Lingot de pièces', {}, 2, 'lingot_or', 1, { pieces: PIECES_DU_LINGOT, surOrdre: true, rendue: true, maisons: true }),
-  lingot_pepites: grand('Lingot de pépites', { or: 8 }, 2, 'lingot_or', 1, { surOrdre: true, rendue: true, maisons: true }),
-
   // Chapitre 5. Les heures d'ouvrage en tout : 5 pour les cuirs, 6 pour le fil, 3 pour le fromage, 1,5 pour les chandelles. Les prix ne lisent rien ici.
   cuir: { atelier: 'cuve_tanneur', nom: 'Cuir', materiaux: { peaux: 4, bois: 2 }, chaleur: 0, ouvrage: 3.5, cuisson: 96, visites: 2, visite: 0.5, sortir: 0.5, produit: { ressource: 'cuir', quantite: 4 }, metiers: ['tanneur'], casse: 0.25 },
   fil: { atelier: 'rouet', nom: 'Fil de laine', materiaux: { laine: 8 }, chaleur: 0, ouvrage: 6, cuisson: 0, visites: 0, visite: 0, sortir: 0, produit: { ressource: 'fil', quantite: 10 }, metiers: ['fileuse'], casse: 0.2 },
@@ -318,6 +314,9 @@ export const RECETTES_FOUR = {
   bijou_diamant: dUnTrait('bijoux_diamant'),
   bijou_diademe_lapis: dUnTrait('bijoux_diademe_lapis'),
   bijou_couronne: dUnTrait('bijoux_couronne'),
+  // Le lingot d'or : mille pièces, ou huit pépites. Jamais sans un ordre : personne ne fond la bourse du joueur de lui-même.
+  lingot_pieces: grand('Lingot de pièces', {}, 2, 'lingot_or', 1, { pieces: PIECES_DU_LINGOT, surOrdre: true, rendue: true, maisons: true }),
+  lingot_pepites: grand('Lingot de pépites', { or: 8 }, 2, 'lingot_or', 1, { surOrdre: true, rendue: true, maisons: true }),
 } as const satisfies Record<string, RecetteFour>;
 export type IdRecetteFour = keyof typeof RECETTES_FOUR;
 /**

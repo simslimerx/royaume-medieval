@@ -255,7 +255,7 @@ describe('meubles', () => {
       for (const g of c.groupes ?? []) expect(GROUPES[g], `${f.id}, ${g}`).toBeDefined();
     }
     // Les casiers, et les meubles des métaux qui gardent aussi un peu de quelque chose, sans être des réserves.
-    for (const f of listerMeubles()) expect(!!f.capacite, f.id).toBe(f.categorie === 'tresor' || f.categorie === 'reserve' || f.categorie === 'rangement' || mineraux.includes(f) || !!(f.capacite && 'cases' in f.capacite) || (METAUX.includes(f.id) && f.id !== 'cheminee_calcaire'));
+    for (const f of listerMeubles()) expect(!!f.capacite, f.id).toBe(f.categorie === 'tresor' || f.categorie === 'reserve' || f.categorie === 'rangement' || mineraux.includes(f) || f.id === 'pile_lingots' || !!(f.capacite && 'cases' in f.capacite) || (METAUX.includes(f.id) && f.id !== 'cheminee_calcaire'));
   });
 
   it('donne à chaque meuble des métaux une utilité que les règles tiennent déjà', () => {

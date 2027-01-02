@@ -51,7 +51,7 @@ describe('le verbe suit la nature de l’ouvrage', () => {
       Planter: 'chene arbre_bleu buisson massif_fleurs haie bouleau sapin hetre pin saule pommier cerisier olivier fougere herbes_hautes roseaux potager bac_fleurs roses lavande tulipes marguerites tournesols coquelicots bordure_fleurs rang_vigne',
       Creuser: 'puits puits_fortune',
       Accueillir: 'chat chien',
-      Poser: 'tas_or plante_pot vase_fleurs rocher statue lampadaire',
+      Poser: 'tas_or pile_lingots plante_pot vase_fleurs rocher statue lampadaire',
       Tailler: 'souche buche billot buste pierre_gravee pierre_souvenir',
       Peindre: 'portrait',
       Monter: 'etal meule_foin meule_charbon meule_briques',
