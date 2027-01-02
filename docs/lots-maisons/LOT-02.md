@@ -9,6 +9,7 @@ Consigne pour une séance neuve. À lire avant : `CLAUDE.md`, `docs/METHODE-MAQU
 3. Ce qui sort : de la pierre à coup sûr, parfois un peu d’argile ou de sable, très rarement du charbon ou du minerai de fer. JAMAIS de terre. Les gens la portent à l’entrepôt le plus proche qui l’accepte ; sinon, en tas dehors, et le chantier continue.
 4. Une trappe dehors pour descendre les tonneaux, si le joueur la bâtit. On dort au sous-sol, un peu moins bien.
 5. Le frais : vin, légumes, fruits, viande et fromage s’y gardent plus longtemps ; le vin s’y bonifie deux fois plus vite. Le grenier est l’endroit sec (grain, farine, herbes, foin). Une réserve au mauvais endroit marche, mais garde moins longtemps. Un foyer allumé ne réchauffe que sa pièce.
+6. Les familles du village bâtissent un étage quand elles s’enrichissent (tour 2), et leur sous-sol reste sous leur terrain. Même chantier que le joueur, avec les fonctions du lot 1 ; rarement, et jamais aux dépens de leurs vivres.
 
 ## Les décisions qui comptent, à relire mot à mot
 
@@ -26,7 +27,7 @@ Tours 10, 11 et 12 ; « Creuser » ; « juste s'assurer que nous ne pouvons pas 
 
 **À toi** : `src/simulation/sous-sols.ts`, `src/simulation/donnees/sous-sols.ts`, `src/rendu/maison/sous-sol.ts`, leurs essais. Départ : `chantier-soussol.ts` et `mursSousSol` (`etages-dessin.ts`) de la maquette.
 
-**Partagés, au plus court** (une ligne d’appel, jamais un remaniement) : les fichiers du lot 1 (tuile Étage), `chantiers.ts`, `garde-manger.ts` et `conserves.ts` (le bonus de place), `vin.ts`, `depots.ts`.
+**Partagés, au plus court** (une ligne d’appel, jamais un remaniement) : les fichiers du lot 1 (tuile Étage), `chantiers.ts`, les fichiers des familles (`familles-*.ts`, la décision de bâtir), `garde-manger.ts` et `conserves.ts` (le bonus de place), `vin.ts`, `depots.ts`.
 
 **N’y touche pas** : la mine (`montagne.ts`, `roche.ts`, `filons.ts`), le noir et les lanternes (lot 3), les meubles (lots 6 et 7).
 
@@ -35,6 +36,7 @@ Tours 10, 11 et 12 ; « Creuser » ; « juste s'assurer que nous ne pouvons pas 
 - Limites : terrain d’une famille, trois mètres de l’eau, sous une autre de ses maisons.
 - Temps au mètre carré, à une et à quatre personnes ; −2 deux fois plus long.
 - Ce qui sort est compté, porté, rangé ou en tas ; rien ne se perd ni ne se crée ; même tirage à chaque relecture.
+- Une famille assez riche bâtit son étage ; une famille pauvre, jamais.
 - Durées de garde au sec, au frais et au mauvais endroit.
 
 ## Les vues à jouer
