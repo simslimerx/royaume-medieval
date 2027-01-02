@@ -3,6 +3,7 @@ import { D_ATELIER, MEUBLES } from '../../src/donnees/meubles';
 import { peupler } from '../../src/jeu/interface/morceaux';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
+import { estPoulie } from '../../src/modele/poulies';
 import * as S from '../../src/simulation';
 import { BAINS, BEAUTE, SEL, VEILLEE } from '../../src/simulation/donnees/roles';
 import { tracerPiece } from '../modele/outils';
@@ -65,7 +66,8 @@ const maisons = ((): { e: EtatJeu; types: string[] }[] => {
   while (reste.length) {
     let e = maison([['harpe', 7, 6], ['paillasse', 1, 1.4], ['baquet', 3, 1.2]]);
     const types: string[] = [];
-    for (const type of reste) pose: for (let y = 0.4; y < H - 2; y += 0.6) for (let x = 0.4; x < L; x += 0.6) {
+    // Une poulie ne s'accroche que dehors, au mur : on la cherche au pied de celui du bas.
+    for (const type of reste) pose: for (let y = estPoulie({ type }) ? H : 0.4; y < (estPoulie({ type }) ? H + 2 : H - 2); y += estPoulie({ type }) ? 0.1 : 0.6) for (let x = 0.4; x < L; x += 0.6) {
       // Une tapisserie ne se commence pas sur place : elle sort de la réserve, déjà faite.
       const p = M.poserMeuble(e, { type, point: { x: o.x + x, y: o.y + y }, angle: 0, ...(D_ATELIER.has(type) && { range: true as const }) });
       if (p.ok) { e = p.etat; types.push(type); break pose; }
