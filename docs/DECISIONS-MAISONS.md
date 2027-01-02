@@ -331,6 +331,7 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - « Rajoute aussi dans les travail dans la fiche employé entretenir maison » : un travail de plus à donner à un employé, « Entretenir les maisons », dans la liste de ses travaux. Proposé : celui qui l’a dans sa liste fait les visites de l’année et les réparations demandées ; si personne ne l’a, ceux qui sont libres s’en chargent, comme décidé avant.
 - Où vont ses pièces, entre le coffre et le tas par terre ? « Le coffre d’abord » : les coffres se remplissent en premier ; le tas prend ce qui déborde, et baisse en premier quand on dépense.
 - Le casier à vin et la caisse, plus grands dans la maquette que dans le jeu : « La taille du jeu » ; même dessin, mêmes places, plus serré.
+- Le numéro des parties avec les maisons passe-t-il à 7 à l’allumage (une page restée sur l’ancienne version refuse alors de les ouvrir, au lieu d’effacer les étages) ? « Oui » (dans la conversation principale). `VERSION_DEMEURES` = 7 à la réunion ; `VERSION_ETAT` reste 6, et une ancienne partie s’ouvre toujours.
 
 Dans ce cahier, quand deux lignes se contredisent, la plus récente (la plus basse) l’emporte.
 
