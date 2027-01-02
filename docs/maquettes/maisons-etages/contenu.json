@@ -34,6 +34,13 @@
      "dit": "Quatre niveaux de richesse. Touche 1, 0 ou −1 : l’échelle est toujours au même endroit, et on monte tout droit."
     },
     {
+     "id": "modeles",
+     "nom": "Cinq modèles d’échelle",
+     "dit": "1, marches plates. 2, un seul montant. 3, évasée. 4, croisillons. 5, tronc à encoches. Touche un numéro pour le voir de près.",
+     "avant": "Cinq modèles, parce que les miens se ressemblaient tous.",
+     "fait": "Cinq structures différentes, chacune en quatre richesses."
+    },
+    {
      "id": "escaliers",
      "nom": "Les escaliers",
      "dit": "Essaie les trois formes, simple ou double, et les sept niveaux de richesse."
@@ -203,6 +210,19 @@
     "Non, il faut le démolir et le refaire"
    ],
    "choisie": 0
+  },
+  {
+   "chapitre": 2,
+   "cle": "modele",
+   "texte": "Quel modèle d’échelle garder ?",
+   "reponses": [
+    "Les cinq : je choisis dans Construire",
+    "Le 1, marches plates",
+    "Le 2, un seul montant",
+    "Le 3, évasée",
+    "Le 4, croisillons",
+    "Le 5, tronc à encoches"
+   ]
   },
   {
    "chapitre": 3,

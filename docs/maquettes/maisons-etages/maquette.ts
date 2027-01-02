@@ -7,7 +7,7 @@ import { Partie } from './jeu/interface/magasin';
 import { peupler } from './jeu/interface/morceaux';
 import type { EtatJeu } from './jeu/contrat';
 import type { Vec } from './rendu/contrat';
-import { NOMS_ECHELLES, NOMS_ESCALIERS } from './escaliers-dessin';
+import { MODELES_ECHELLES, NOMS_ECHELLES, NOMS_ESCALIERS } from './escaliers-dessin';
 import { type Batie, GOUT, type Gout, type Image, batir } from './etages-dessin';
 
 /** MAQUETTE. Le vrai jeu, sur un pays d'exemple ; du côté « nouveau », les étages sont peints par-dessus la carte. Rien n'est enregistré. */
@@ -58,7 +58,7 @@ document.head.append(habit);
 let n: number | null = null;
 let gout: Gout = { ...GOUT };
 /** Ce que le panneau du bas permet de choisir. */
-let regle: 'gout' | 'echelles' | 'escaliers' | 'grenier' | 'fuite' | 'creuser' | 'vin' | 'lucarnes' | null = null;
+let regle: 'gout' | 'echelles' | 'escaliers' | 'grenier' | 'fuite' | 'creuser' | 'vin' | 'lucarnes' | 'modeles' | null = null;
 const NOMS: Record<number, string> = { 2: 'Les greniers', 1: 'Les étages', 0: 'Le bas', [-1]: 'Les sous-sols' };
 const pres = (): boolean => nouveau && app.session.camera.vue.echelle >= PRES;
 function aller(x: number | null): void {
@@ -102,7 +102,7 @@ function habiller(): void {
   proche = pres();
   racine.classList.toggle('regle', nouveau && !!regle);
   racine.classList.toggle('echelles', regle === 'echelles' || regle === 'grenier' || regle === 'fuite' || regle === 'vin');
-  racine.classList.toggle('sans-etages', regle === 'gout' || regle === 'escaliers' || regle === 'creuser' || regle === 'lucarnes');
+  racine.classList.toggle('sans-etages', regle === 'gout' || regle === 'escaliers' || regle === 'creuser' || regle === 'lucarnes' || regle === 'modeles');
   touche.hidden = !(nouveau && regle === 'lucarnes');
   colonne.classList.toggle('la', proche); colonne.inert = !proche; panneau.hidden = !(nouveau && !!regle); titre.hidden = !nouveau || n === null;
   if (n !== null) titre.textContent = NOMS[n]!;
@@ -120,6 +120,7 @@ function habiller(): void {
   const FUITES = { bon: 'Le toit est bon : tout reste au sec.', vieilli: 'Le toit vieillit, une tache paraît. Le jeu t’avertit : répare-le.', troue: 'Le toit est troué : le grain mouillé s’abîme peu à peu.' };
   const rangs = {
     grenier: () => [dit(USAGES[gout.usage]), rang('On y met', 'usage', [['grain', 'Le grain'], ['dormir', 'Des lits'], ['foin', 'Du foin']])],
+    modeles: () => [dit(gout.modele < 0 ? 'De gauche à droite : 1, 2, 3, 4, 5' : `Modèle ${gout.modele + 1} : ${MODELES_ECHELLES[gout.modele]}`), rang('Modèle', 'modele', [[-1, 'Tous'], [0, '1'], [1, '2'], [2, '3'], [3, '4'], [4, '5']]), rang('Richesse', 'echelle', [[1, '1'], [2, '2'], [3, '3'], [4, '4']])],
     lucarnes: () => [dit(refus || (gout.lucarnes.length ? (gout.lucarnes.length === 1 ? 'Une lucarne posée par toi. Touche-la pour l’ôter.' : `${gout.lucarnes.length} lucarnes posées par toi. Touches-en une pour l’ôter.`) : 'Aucune posée par toi : le jeu met les siennes. Touche le toit pour poser la tienne.')), (() => { const d = document.createElement('div'); const b = bouton('Tout ôter', 'Ôter mes lucarnes', false, () => { refus = ''; gout = { ...gout, lucarnes: [] }; rebatir(); habiller(); }, ''); b.disabled = !gout.lucarnes.length; d.append(b); return d; })()],
     creuser: () => [dit(gout.fosse === 'terre' ? 'Ligne rouge : la terre d’une famille. On ne creuse pas plus loin.' : gout.fosse === 'jardin' ? 'Deux pièces de plus, sous le balcon et la rue.' : 'Le sous-sol s’arrête aux murs de la maison.'), rang('Jusqu’où', 'fosse', [['maison', 'La maison'], ['jardin', 'Le jardin'], ['terre', 'Ta terre']]), rang('Les murs', 'fini', [['terre', 'Terre'], ['bois', 'Planches'], ['pierre', 'Pierre']])],
     vin: () => [dit({ vin: 'Au frais et dans le noir, ton vin se bonifie plus vite.', vivres: 'Légumes, viande et fromage se gardent au frais.', tresor: 'Tes coffres, loin des regards.' }[gout.reserve]), rang('On y met', 'reserve', [['vin', 'Le vin'], ['vivres', 'Les vivres'], ['tresor', 'Le trésor']])],
@@ -163,10 +164,10 @@ function peindre(): void {
   }
 }
 
-const SITUATIONS: Record<string, { n: number | null; large: number; dx?: number; dy?: number; gout?: Partial<Gout>; regle?: 'gout' | 'echelles' | 'escaliers' | 'grenier' | 'fuite' | 'creuser' | 'vin' | 'lucarnes' }> = {
+const SITUATIONS: Record<string, { n: number | null; large: number; dx?: number; dy?: number; gout?: Partial<Gout>; regle?: 'gout' | 'echelles' | 'escaliers' | 'grenier' | 'fuite' | 'creuser' | 'vin' | 'lucarnes' | 'modeles' }> = {
   carte: { n: null, large: 19, dx: 3.6, dy: 5 }, zoom: { n: null, large: 13 }, lucarnes: { n: null, large: 15, dx: 1.2, dy: 5.2, regle: 'lucarnes' }, etage: { n: 1, large: 17.2, dx: 2.6, dy: 3 }, grenier: { n: 2, large: 17.2, dx: 2.6, dy: 3 }, 'grenier-usage': { n: 2, large: 11, dx: 0.3, dy: 0.5, regle: 'grenier' }, fuite: { n: 2, large: 11, dx: 0.3, dy: 0.5, regle: 'fuite' }, cave: { n: -1, large: 15, dy: 4 }, creuser: { n: -1, large: 17.5, dx: 2.1, dy: 6.2, gout: { fini: 'terre' }, regle: 'creuser' }, vin: { n: -1, large: 10.5, dx: 0.2, dy: 1, gout: { fini: 'pierre' }, regle: 'vin' },
   balcon: { n: 1, large: 11.5, dx: 1.4, dy: 1.5 }, dessous: { n: 0, large: 11.5, dx: 1.4, dy: 1.5 }, gout: { n: 1, large: 13, dx: 0.3, dy: 3.2, regle: 'gout' },
-  echelles: { n: 0, large: 7.4, dx: 0.3, dy: -0.5, regle: 'echelles' }, escaliers: { n: 0, large: 6.6, dx: -1.75, dy: 0.2, gout: { essai: true }, regle: 'escaliers' }, places: { n: 0, large: 11, dx: 0.5, dy: 0.5, gout: { monte: 'escalier', niveau: 4 } },
+  echelles: { n: 0, large: 7.4, dx: 0.3, dy: -0.5, regle: 'echelles' }, modeles: { n: 0, large: 6.2, dx: -1.75, dy: 0.1, gout: { essai: 'echelles' }, regle: 'modeles' }, escaliers: { n: 0, large: 6.6, dx: -1.75, dy: 0.2, gout: { essai: true }, regle: 'escaliers' }, places: { n: 0, large: 11, dx: 0.5, dy: 0.5, gout: { monte: 'escalier', niveau: 4 } },
 };
 async function montrer(id: string): Promise<void> {
   const s = SITUATIONS[id];

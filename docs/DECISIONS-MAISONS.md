@@ -72,6 +72,8 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 
 - Chapitre 1, « J’accepte : Les toits fermés ; Quand tu zoomes ». Puis : « Prend juste l'information pour le chapitre 1 ». Les réponses collées en même temps sur le grenier et le sous-sol ne comptent donc pas : ces deux chapitres restent à décider.
 
+- « as-tu 5 idée comme modele pour les echelles ? », « dessine moi 5 modele pour lechelle normal, car toutes tes modele se ressemble en terme de structure » : cinq structures dessinées au chapitre 2 (marches plates, un seul montant, évasée, croisillons, tronc à encoches) ; à choisir.
+
 ## Pas décidé
 
 Qui entretient, et avec quoi ; ce que changent les états ; comment il est prévenu ; ce qu'on fait d'une ruine ; le coût d'un étage ; combien d'étages au plus.

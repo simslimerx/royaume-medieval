@@ -140,3 +140,55 @@ export function dessinerEchelle(c: Ctx, x: number, y: number, niveau: number, tr
   if (niveau === 4) for (const s of [-1, 1]) { const q = [p(s * 0.4, 0.5), p(s * 0.47, -0.75)]; tirer(q, PALETTE.encre, 0.12); tirer(q, PALETTE.boisClair, 0.08); tirer(q.map((a) => p(a.x - 0.012, a.y)), alpha(PALETTE.jour, 0.5), 0.02); for (const a of q) dessinerPoteau(c, a, 0, 0.16, PALETTE.bois, 5); }
   c.restore();
 }
+
+/** Cinq structures d'échelle, du pied (en bas de l'image) à la tête (en haut, plus près de l'œil). */
+export const MODELES_ECHELLES = ['Marches plates', 'Un seul montant', 'Évasée', 'Croisillons', 'Tronc à encoches'] as const;
+export function dessinerModeleEchelle(c: Ctx, x: number, y: number, modele: number, niveau: number, k = 1): void {
+  const bois = ['#8a5a38', '#8a5a38', '#b98a55', '#a06c40', '#74391f'][niveau]!;
+  const tirer = (q: readonly Vec[], l: number, t = bois): void => {
+    const trait = (u: string, w: number, d = 0): void => { c.strokeStyle = u; c.lineWidth = w; c.beginPath(); q.forEach((a, i) => (i ? c.lineTo(a.x + d, a.y + d) : c.moveTo(a.x + d, a.y + d))); c.stroke(); };
+    trait(PALETTE.encre, l + 0.045); trait(t, l); trait(alpha(PALETTE.jour, 0.42), l * 0.22, -l * 0.2);
+  };
+  const ombrer = (q: readonly Vec[], l: number): void => { c.save(); c.strokeStyle = alpha('#1a1030', 0.4); c.lineWidth = l; c.beginPath(); q.forEach((a, i) => { const h = (0.95 - a.y) / 1.9; const d = 0.05 + 0.24 * h; if (i) c.lineTo(a.x + d, a.y + d * 0.8); else c.moveTo(a.x + d, a.y + d * 0.8); }); c.stroke(); c.restore(); };
+  const lien = (q: Vec): void => {
+    // Ce qui tient les pièces : la corde, les clous, puis la cheville de fer et l'or.
+    if (niveau === 1) for (const s of [-1, 1]) { tirer([p(q.x - 0.07, q.y - 0.05 * s), p(q.x + 0.07, q.y + 0.05 * s)], 0.03, '#d9bd84'); }
+    else polygoneEncre(c, ovale(q.x, q.y, niveau === 4 ? 0.04 : 0.026, niveau === 4 ? 0.04 : 0.026, 1, 0, 0, 10), niveau === 4 ? PALETTE.or : PALETTE.fer, { ep: TRAIT.detail });
+  };
+  const plat = (cx: number, cy: number, l: number, h: number, angle: number, graine: number, t = bois): void => { const q = rectangle(cx, cy, l, h); planches(c, q, { angle, teinte: t, largeur: 0.2, longueur: 3, graine, usure: niveau < 3 ? 0.4 : 0.05 }); biseau(c, q, 0.03, 0.9); contourEncre(c, q, { ep: TRAIT.moyen, graine }); };
+  c.save(); c.translate(x, y); c.scale(k, k); c.lineJoin = c.lineCap = 'round';
+  const [B, H] = [0.95, -0.95];
+  if (modele === 0) {
+    // Deux larges planches de chant, et de vraies marches où poser le pied.
+    for (const s of [-1, 1]) ombrer([p(s * 0.42, B), p(s * 0.46, H)], 0.14);
+    for (let i = 0; i < 7; i++) { const yy = B - 0.14 - i * 0.265; ombreContact(c, rectangle(0, yy, 0.84, 0.2), 0.07, 0.55); plat(0, yy, 0.84, 0.2, 0, i + 3, eclaircir(bois, 0.04 + i * 0.03)); }
+    for (const s of [-1, 1]) { plat(s * 0.45, 0, 0.11, 1.95, Math.PI / 2, 20 + s, assombrir(bois, 0.08)); for (let i = 0; i < 7; i++) lien(p(s * 0.45, B - 0.14 - i * 0.265)); }
+  } else if (modele === 1) {
+    // Un mât, et des barreaux qui le traversent.
+    ombrer([p(0, B), p(0, H)], 0.18);
+    for (let i = 0; i < 7; i++) { const yy = B - 0.2 - i * 0.265; const d = niveau === 1 ? Math.sin(i * 2.1) * 0.05 : 0; const q = [p(-0.42, yy + d), p(0.42, yy - d)]; ombrer(q, 0.08); tirer(q, 0.085, eclaircir(bois, 0.1)); for (const s of [-1, 1]) polygoneEncre(c, ovale(s * 0.43, yy - s * d, 0.055, 0.055, i, 0, 0, 12), eclaircir(bois, 0.28), { ep: TRAIT.fin }); }
+    tirer(niveau === 1 ? [p(0.02, B), p(-0.04, 0.3), p(0.03, -0.4), p(0, H)] : [p(0, B), p(0, H)], 0.17);
+    for (let i = 0; i < 7; i++) lien(p(0, B - 0.2 - i * 0.265));
+  } else if (modele === 2) {
+    // Large au pied, presque pointue en haut.
+    const w = (t: number): number => 0.55 - 0.43 * t;
+    for (const s of [-1, 1]) ombrer([p(s * w(0), B), p(s * w(1), H)], 0.11);
+    for (let i = 0; i < 7; i++) { const t = 0.08 + i * 0.135; const yy = B + (H - B) * t; tirer([p(-w(t) - 0.03, yy), p(w(t) + 0.03, yy)], 0.075, eclaircir(bois, 0.12)); }
+    for (const s of [-1, 1]) { tirer([p(s * w(0), B), p(s * w(1), H)], 0.11); for (let i = 0; i < 7; i++) { const t = 0.08 + i * 0.135; lien(p(s * w(t), B + (H - B) * t)); } }
+    plat(0, H + 0.02, 0.36, 0.12, 0, 9, eclaircir(bois, 0.1));
+  } else if (modele === 3) {
+    // Des barreaux, et des croix de bois entre eux.
+    for (const s of [-1, 1]) ombrer([p(s * 0.38, B), p(s * 0.38, H)], 0.11);
+    for (let i = 0; i < 3; i++) { const [y0, y1] = [B - 0.1 - i * 0.58, B - 0.1 - (i + 1) * 0.58]; tirer([p(-0.36, y0), p(0.36, y1)], 0.055, assombrir(bois, 0.1)); tirer([p(0.36, y0), p(-0.36, y1)], 0.055, assombrir(bois, 0.1)); lien(p(0, (y0 + y1) / 2)); }
+    for (let i = 0; i < 4; i++) tirer([p(-0.42, B - 0.1 - i * 0.58), p(0.42, B - 0.1 - i * 0.58)], 0.09, eclaircir(bois, 0.12));
+    for (const s of [-1, 1]) { tirer([p(s * 0.38, B), p(s * 0.38, H)], 0.11); for (let i = 0; i < 4; i++) lien(p(s * 0.38, B - 0.1 - i * 0.58)); }
+  } else {
+    // Un seul gros tronc où l'on a taillé des marches.
+    const t = [p(-0.25, B), p(0.25, B), p(0.29, 0.2), p(0.27, H), p(-0.27, H), p(-0.3, 0.1)];
+    ombrer([p(0, B), p(0, H)], 0.5);
+    planches(c, t, { angle: Math.PI / 2, teinte: bois, largeur: 0.16, longueur: 4, graine: 5, usure: niveau < 3 ? 0.6 : 0.1 }); biseau(c, t, 0.11, 1); contourEncre(c, t, { ep: TRAIT.fort, graine: 4 });
+    for (let i = 0; i < 6; i++) { const yy = B - 0.24 - i * 0.29; const creux = [p(-0.21, yy + 0.07), p(0.21, yy + 0.07), p(0.25, yy - 0.08), p(-0.25, yy - 0.08)]; planches(c, creux, { angle: 0, teinte: eclaircir(bois, 0.34), largeur: 0.2, longueur: 2, graine: i }); ombreInterne(c, creux, 0.07, 0.55); contourEncre(c, creux, { ep: TRAIT.fin, graine: i }); if (niveau === 4) polyligneEncre(c, [p(-0.2, yy + 0.08), p(0.2, yy + 0.08)], { couleur: PALETTE.or, ep: 0.03, graine: i }); }
+    polygoneEncre(c, ovale(0, H, 0.27, 0.11, 6, 0.06, 0, 22), eclaircir(bois, 0.4), { ep: TRAIT.moyen }); polygoneEncre(c, ovale(0, H, 0.13, 0.05, 7, 0.06, 0, 16), eclaircir(bois, 0.25), { ep: TRAIT.detail });
+  }
+  c.restore();
+}
