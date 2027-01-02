@@ -19,7 +19,7 @@ async function voir(c: Aide, q: P, k: number, maison?: string): Promise<void> {
   await c.attendre(600);
 }
 /** Les quatre richesses : simple et bon en haut, beau et superbe en bas. */
-const sorte = (f: string, base = 'sortes'): Situation => ({ etat: lire(base), montrer: (c) => voir(c, B.lieux[f]!, B.lieux[f]!.k) });
+const sorte = (f: string, base = 'sortes'): Situation => ({ etat: lire(base), montrer: (c) => voir(c, B.lieux[f]!, B.lieux[f]!.k * 0.82) });
 const presentoirs = (a: string, b: string): Situation => ({ etat: lire('presentoirs'), montrer: (c) => { const [p, q] = [B.lieux.presentoirs[a]!, B.lieux.presentoirs[b]!]; return voir(c, { x: p.x, y: (p.y + q.y) / 2 }, 2.7); } });
 const maison = (r: 0 | 1, moment: 'jour' | 'nuit', ou: 'salle' | 'chambre' | 'poulie' | 'tout', k: number): Situation => ({
   etat: lire(`${moment}${r ? 3 : 0}`),
@@ -32,8 +32,8 @@ export const SITUATIONS: Record<string, Situation> = {
   poele: sorte('poele'),
   paravent: sorte('paravent'),
   panier: sorte('panier_chat'),
-  poulie: maison(0, 'jour', 'poulie', 2.2),
-  poulies: maison(1, 'jour', 'poulie', 2.2),
+  poulie: maison(0, 'jour', 'poulie', 1.7),
+  poulies: maison(1, 'jour', 'poulie', 1.7),
   presentoirs1: presentoirs('presentoir_outils', 'presentoir_ratelier'),
   presentoirs2: presentoirs('presentoir_armurier', 'presentoir_table'),
   maison: maison(0, 'jour', 'tout', 6.6),
