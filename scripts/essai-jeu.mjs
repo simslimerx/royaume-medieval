@@ -11733,7 +11733,8 @@ async function preparerNoir() {
   const { e, ...d } = s;
   const nuit = N.aLHeure(e, 23);
   const caves = { rien: N.enBas(s, -1), torche: N.enBas(s, -1, { porte: 'torche' }), simple: N.enBas(s, -1, { porte: 'lanterne' }), superbe: N.enBas(s, -1, { porte: 'lanterne', richesse: 3 }), posees: N.enBas(s, -1, { posees: true }), ouverte: N.enBas(s, -1, { porte: 'lanterne', richesse: 3, ouverte: true }), fond: N.enBas(s, -2, { porte: 'torche' }) };
-  sceneNoire = { d, texte: JSON.stringify({ nom: 'Clairval', partie: M.serialiser(nuit) }), nuit, portes: N.aLHeure(e, 23, [d.dedans, d.dehors]), jour: N.aLHeure(e, 12), caves };
+  const lampes = { avec: N.dehorsLaNuit(s, true), sans: N.dehorsLaNuit(s, false) };
+  sceneNoire = { d, lampes, texte: JSON.stringify({ nom: 'Clairval', partie: M.serialiser(nuit) }), nuit, portes: N.aLHeure(e, 23, [d.dedans, d.dehors]), jour: N.aLHeure(e, 12), caves };
   await v.close();
   return sceneNoire;
 }
@@ -11742,7 +11743,7 @@ async function preparerNoir() {
  * que ce qu'éclaire une lumière. Mesuré sur les pixels du jeu, à chaque format, puis photographié.
  */
 async function noir(vue) {
-  const { d, texte, nuit, portes, jour, caves } = await preparerNoir();
+  const { d, lampes, texte, nuit, portes, jour, caves } = await preparerNoir();
   const o = await paysNeuf(vue, 'noir', undefined, texte);
   const { page, lire, attendre } = o;
   const tailles = (o.ordi ? [[1366, 768]] : vue === 'paysage' ? [[844, 390], [568, 320]] : [[390, 844], [320, 568]]).filter(([l]) => !options.taille || Number(options.taille) === l);
@@ -11770,11 +11771,11 @@ async function noir(vue) {
     const photo = (quoi) => page.screenshot({ path: join(sortie, `noir-${vue}-${l}-${quoi}.png`) });
     await o.autour(ici(0, 0.6), h < l ? 4.2 : 7.2);
     await mettre(nuit); await poser();
-    const ferme = await clartes([d.droite, ici(3.5, 0), ici(5.7, 0.3)]);
+    const ferme = await clartes([d.droite, ici(3.5, 0), ici(4.9, 1)]);
     await photo('01-nuit-toit');
     verifier(ferme[2] > ferme[1] + 15, `le lampadaire éclaire l’herbe, pas le toit (${ferme})`);
     await mettre(nuit, 0, undefined, [d.maison]); await poser();
-    const dedans = await clartes([ici(3.3, 0), ici(3.3, 2), ici(1, 0), ici(5.7, 0.3)]);
+    const dedans = await clartes([ici(3.3, 0), ici(3.3, 2), ici(1, 0), ici(4.9, 1)]);
     await photo('02-nuit-dedans');
     verifier(Math.abs(dedans[0] - dedans[1]) < 12 && dedans[3] > dedans[0], `rien du lampadaire dans la pièce : au pied du mur comme au coin (${dedans})`);
     const avant = await clartes([ici(0.9, 0.3)]);
@@ -11783,15 +11784,39 @@ async function noir(vue) {
     await photo('03-nuit-portes');
     verifier(apres[0] > avant[0] + 4, `la porte ouverte laisse passer la lumière (${avant} puis ${apres})`);
     await mettre(jour, 0, undefined, [d.maison]); await poser(); await photo('04-jour');
+    // Dehors, la nuit : sa lanterne éclaire l'herbe autour de lui, pas l'intérieur.
+    const autourDeLui = [ici(2.9, 4.6), ici(1.5, 1.5)];
+    await o.autour(ici(2, 3.2), h < l ? 4.2 : 7.2); // sur un écran bas, il serait sous le bord
+    await mettre(lampes.sans, 0, undefined, [d.maison]); await poser();
+    const sansLampe = await clartes(autourDeLui);
+    await mettre(lampes.avec, 0, undefined, [d.maison]); await poser();
+    const avecLampe = await clartes(autourDeLui);
+    await photo('14-nuit-lampes');
+    verifier(avecLampe[0] > sansLampe[0] + 12 && Math.abs(avecLampe[1] - sansLampe[1]) < 8, `dehors la nuit, sa lampe éclaire l’herbe et s’arrête au mur (${sansLampe} puis ${avecLampe})`);
+    await o.autour(ici(0, 0.6), h < l ? 4.2 : 7.2);
+
+    // Sa place « Lumière » : vide, puis la lanterne posée dans la maison, prise d'un toucher.
+    await mettre(jour); await poser();
+    await o.t.bouton('Royaume', '.outils');
+    await versPage(o, 'Domaine', 'Équipement');
+    await toucherCle(o, 'place/joueur/lumiere');
+    await photo('05-place-vide');
+    const grand = await lire(() => [...document.querySelectorAll('.royaume .places-porte button')].filter((b) => b.offsetParent).map((b) => { const r = b.getBoundingClientRect(); return { h: Math.round(r.height), dehors: r.left < 0 || r.right > innerWidth + 0.5, coupe: [...b.querySelectorAll('b, em')].some((x) => x.scrollWidth > x.clientWidth + 1), dit: b.innerText.replace(/\s+/g, ' ') }; }));
+    verifier(grand.length >= 2 && grand.every((b) => b.h >= 44 && !b.dehors && !b.coupe), `les places se lisent et se touchent (${JSON.stringify(grand)})`);
+    await toucherCle(o, await lire(() => document.querySelector('.royaume [data-cle^="prendre/joueur/"]').dataset.cle));
+    await photo('06-place-prise');
+    verifier(await lire(() => { const { simulation: s, meubles } = window.jeu.session.partie.etat; const { lumiere: id } = s.personnes.find((p) => p.statut === 'joueur'); return !!id && s.ranges.some((r) => r.id === id) && !meubles.some((m) => m.id === id); }), 'un toucher la range et la lui met');
+    await page.keyboard.press('Escape'); await attendre(300);
+    if (await page.locator('.royaume').isVisible()) { await page.keyboard.press('Escape'); await attendre(300); }
 
     const cave = async (quoi, n, nom) => { await mettre(caves[quoi].e, n, caves[quoi].vue, [d.maison]); await poser(); await photo(nom); return clartes([d.gauche, ici(-1.1, 1.2), ici(-3.5, -1.2), d.droite, ici(4.7, 0.3), ici(0.9, 0.1)].map((q) => ({ x: q.x + (q === d.gauche ? 0.75 : 0), y: q.y }))); };
-    const rien = await cave('rien', -1, '05-sous-sol-rien');
-    const torche = await cave('torche', -1, '06-sous-sol-torche');
-    const simple = await cave('simple', -1, '07-sous-sol-lanterne');
-    const superbe = await cave('superbe', -1, '08-sous-sol-superbe');
-    const ouverte = await cave('ouverte', -1, '09-sous-sol-porte');
-    const posees = await cave('posees', -1, '10-sous-sol-posees');
-    const fond = await cave('fond', -2, '11-deuxieme');
+    const rien = await cave('rien', -1, '07-sous-sol-rien');
+    const torche = await cave('torche', -1, '08-sous-sol-torche');
+    const simple = await cave('simple', -1, '09-sous-sol-lanterne');
+    const superbe = await cave('superbe', -1, '10-sous-sol-superbe');
+    const ouverte = await cave('ouverte', -1, '11-sous-sol-porte');
+    const posees = await cave('posees', -1, '12-sous-sol-posees');
+    const fond = await cave('fond', -2, '13-deuxieme');
     const dit = JSON.stringify({ rien, torche, simple, superbe, ouverte, posees, fond });
     if (process.env.ESSAI_MESURES) console.log(vue, l, dit);
     verifier(rien.slice(1, 5).every((x) => x < 25) && rien[0] > rien[4], `sans lumière, on voit à peine ses pieds (${dit})`);

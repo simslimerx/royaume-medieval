@@ -54,16 +54,26 @@ export function enBas(s: SceneNoire, n: -1 | -2, o: { porte?: 'torche' | 'lanter
   const ici = (x: number, y: number): P => ({ x: s.milieu.x + x, y: s.milieu.y + y });
   const meubles = [
     meuble(1, 'tonneau', ici(-3.4, -1.9), n), meuble(2, 'tonneau', ici(-2.7, -1.9), n), meuble(3, 'table_bois', ici(2, 0), n), meuble(4, 'coffre', ici(3.2, 1.9), n), meuble(5, 'etagere', ici(1.5, -2.1), n),
-    ...(o.porte ? [meuble(6, o.porte, ici(-3.4, 1.9), 0, o.richesse)] : []),
     ...(o.posees ? [meuble(7, 'lanterne', ici(-3.2, 1.6), n), meuble(8, 'lanterne', ici(3.2, -1.6), n)] : []),
   ];
   const garni = batiTout({ ...s.e, meubles: [...s.e.meubles, ...meubles] });
   const sim = garni.simulation!;
   const e = aLHeure({
     ...garni,
-    simulation: { ...sim, personnes: sim.personnes.map((q) => (q.statut === 'joueur' ? { ...q, ...s.gauche, chemin: [], auNiveau: n, ...(o.porte ? { lumiere: 'meuble-900006' } : { noir: true as const }) } : q)) },
+    simulation: { ...sim, ...(o.porte && { ranges: [...(sim.ranges ?? []), { id: 'meuble-900006', type: o.porte, modele: 0, graine: 6, finition: 'brut' as const, qualite: 1, maisonId: s.maison, depuis: 0, ...(o.richesse && { richesse: o.richesse }) }] }), personnes: sim.personnes.map((q) => (q.statut === 'joueur' ? { ...q, ...s.gauche, chemin: [], auNiveau: n, ...(o.porte ? { lumiere: 'meuble-900006', eclaire: true as const } : { noir: true as const }) } : q)) },
   }, 11, o.ouverte ? s.caves : []);
   // Le moteur ne place que les meubles du bas : ici, ce niveau EST le bas.
   const vue = M.vueDuNiveau(e, n, s.maison);
   return { e, vue: { ...vue, meubles: vue.meubles.map(({ auNiveau: _n, ...m }) => m) } };
+}
+/** La nuit, devant la maison : le joueur et l'un de ses gens, une lumière à la main, ou rien. */
+export function dehorsLaNuit(s: SceneNoire, porte: boolean): EtatJeu {
+  const sim = s.e.simulation!;
+  const moi = sim.personnes.find((q) => q.statut === 'joueur')!;
+  const lampe = (id: string, type: string) => ({ id, type, modele: 0, graine: 6, finition: 'brut' as const, qualite: 1, maisonId: s.maison, depuis: 0 });
+  const tient = (id: string) => (porte ? { lumiere: id, eclaire: true as const } : {});
+  const ici = (x: number, y: number): P => ({ x: s.milieu.x + x, y: s.milieu.y + y });
+  return aLHeure({ ...s.e, simulation: { ...sim, ranges: [...(sim.ranges ?? []), lampe('meuble-900010', 'lanterne'), lampe('meuble-900011', 'torche')], personnes: [
+    ...sim.personnes.map((q) => (q === moi ? { ...q, ...ici(1.5, 4.2), chemin: [], ...tient('meuble-900010') } : q)), { ...moi, id: 'personne-900', nom: 'Aubin', statut: 'solde' as const, ...ici(4.2, 5.4), chemin: [], ...tient('meuble-900011') },
+  ] } }, 23);
 }

@@ -164,6 +164,20 @@ describe('ce qu’ils font', () => {
   });
 });
 
+describe('les lanternes riches, à la place « Lumière »', () => {
+  it('rangées, elles s’équipent, éclairent plus loin sous terre, et reviennent telles quelles', () => {
+    const { e } = enBas(noir(), -1, {}); const sim = e.simulation!; const moi = sim.personnes.find((p) => p.statut === 'joueur')!;
+    const portees = (['lanterne', 'lanterne_bon', 'lanterne_beau', 'lanterne_superbe'] as const).map((type, i) => {
+      const id = `meuble-${880_000 + i}`;
+      const x = avecSim(e, { ranges: [...(sim.ranges ?? []), { id, type, modele: 0, graine: 1, finition: 'brut' as const, qualite: 1, maisonId: noir().maison, depuis: 0 }], personnes: sim.personnes.map((p) => (p === moi ? { ...p, lumiere: id } : p)) });
+      const r = M.deserialiser(M.serialiser(x)); if (!r.ok) throw new Error(r.raison);
+      expect(r.etat.simulation!.ranges!.filter((y) => y.id === id).map((y) => y.type)).toEqual([type]);
+      return S.lumierePortee(r.etat, { lumiere: id, eclaire: true })?.portee;
+    });
+    expect(portees).toEqual([2.8, 3.4, 4.1, 5]);
+  });
+});
+
 describe('« Ranger »', () => {
   it('un bouton pour ce qui se range ; pas pour un feu, ni pour un chat, ni maisons éteintes', () => {
     const l = maisonNeuve(1);

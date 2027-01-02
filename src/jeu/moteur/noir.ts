@@ -39,5 +39,11 @@ export function lueurSousTerre(etat: EtatJeu, qui: { id: string; x: number; y: n
   const vif = l ? (l.sorte === 'torche' ? VIF.nue : VIF.vitre) : 0;
   return { l: { x: qui.x, y: qui.y, rayon: portee * (l ? 1 : 1.5), couleur: l ? PALETTE.lumiereChaude : '#b9b2c8', intensite: l ? 1 : 0.45 }, part: 1, piece: true, ...(vif && { vif, franche: true as const }) };
 }
+/** Dehors, la nuit : sa lumière allumée remplace la petite lueur du personnage. Elle meurt peu à peu, comme celle d'un lampadaire ; `portee` est l'endroit où l'on y voit encore. */
+export function lueurDehors(etat: EtatJeu, qui: { id: string; x: number; y: number }): LumierePosee | null {
+  const p = etat.simulation?.personnes.find((q) => q.id === qui.id);
+  const l = p && lumierePortee(etat, p);
+  return l ? { l: { x: qui.x, y: qui.y, rayon: l.portee * 1.5, couleur: PALETTE.lumiereChaude, intensite: 1 }, part: 1, vif: l.sorte === 'torche' ? VIF.nue : VIF.vitre } : null;
+}
 /** Dans le noir, rien d'autre que les flammes : ni clarté répandue dans la pièce, ni lueur de fenêtre ; et chaque flamme est franche. */
 export const dansLeNoir = (l: readonly LumierePosee[]): LumierePosee[] => l.filter((q) => q.l.scintille && !q.l.remplit).map((q) => ({ ...q, franche: true as const, l: { ...q.l, intensite: Math.min(1, q.l.intensite * 1.15) } }));

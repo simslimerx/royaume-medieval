@@ -6,9 +6,11 @@ import { contoursMonde, poseMonde } from '../modele/etat';
 import { niveauDuMeuble, planDuNiveau, vueDuNiveau } from '../modele/etages-maison';
 import { contient } from '../modele/geometrie';
 import type { PlanMaison } from '../modele/plan';
-import { PROPRIETAIRE_JOUEUR, proprietaireDe } from '../modele/portes';
+import { PROPRIETAIRE_JOUEUR, faitNuit, proprietaireDe } from '../modele/portes';
 import { COUCHER, LEVER } from '../rendu/env';
-import type { Personne, Stock } from './contrat';
+import type { IdFinition } from '../donnees/finitions';
+import type { Alerte } from './alertes';
+import type { MeubleRange, Personne, Stock } from './contrat';
 import { estFait } from './bati';
 import { libreLa, prendreLibre } from './cote';
 import type { IdRessource } from '../donnees/ressources';
@@ -16,16 +18,27 @@ import type { EtatDemeures } from './demeures-etat';
 import type { ResteLanterne } from './lanternes-etat';
 import { DANS_LE_NOIR, HEURES_NUIT, LANTERNES, REGARNIR, TORCHE } from './donnees/lanternes';
 import { DT, type Monde, mettre, noter, parEtat, quantite, vue } from './monde';
+import { finitionDe } from './chantiers';
+import { maisonOu } from './gens';
+import { creuseEn } from './roche';
+import { meubleDeFamille } from './familles-union';
+import { enGage, rangerMeuble } from './mobilier';
+import { type ResultatTache, commander } from './taches';
 import { estPrise, peutSeServir } from './terres';
 
 /**
- * Les lanternes s'épuisent et se regarnissent ; sous terre, chacun prend une lumière de sa maison, ou va lentement dans le noir. Rien de
- * tout cela tant que `Simulation.demeures` est absent.
+ * Les lanternes s'épuisent et se regarnissent ; sous terre, chacun s'éclaire avec la lumière qu'il a à sa place « Lumière », ou va lentement
+ * dans le noir. Rien de tout cela tant que `Simulation.demeures` est absent.
  *
- * Une lanterne brûle la nuit ; au sous-sol, tant que quelqu'un y est ; portée, tant qu'on la tient. Vide, on y remet une bougie dès qu'elle
- * doit servir, s'il y en a en réserve. Celles des familles, et celles du jardin, ne s'épuisent pas.
+ * Une lanterne posée brûle la nuit ; au sous-sol, tant que quelqu'un y est. Personne ne l'emprunte. Une lumière ÉQUIPÉE vient de la réserve de
+ * meubles et y RESTE inscrite (`Simulation.ranges`) ; la personne n'en garde que l'identifiant (`Personne.lumiere`). Qui part ou meurt la rend
+ * donc sans rien faire, et l'avoir, le prêteur et la place sous le toit la comptent une fois. Elle s'allume toute seule sous terre, et dehors la
+ * nuit sauf « Au sous-sol seulement » ; elle ne s'use qu'allumée. Vide, on y remet
+ * une bougie dès qu'elle doit servir, s'il y en a. Celles des familles, et celles du jardin, ne s'épuisent pas.
  */
 type Lumineux = Pick<MeublePose, 'type' | 'richesse'>;
+/** Posée ou rangée. */
+type Lampe = Lumineux & { readonly id: string };
 const estLanterne = (m: Lumineux): boolean => estUneLanterne(m.type);
 const sePorte = (m: Lumineux): boolean => estLanterne(m) || m.type === 'torche';
 export const qualiteLanterne = (m: Lumineux): (typeof LANTERNES)[number] => LANTERNES[richesseDuMeuble(m)]!;
@@ -36,22 +49,22 @@ export const porteeDeLumiere = (m: Lumineux): number => (estLanterne(m) ? qualit
 
 const restes = (etat: EtatJeu): readonly ResteLanterne[] => etat.simulation?.demeures?.lanternes ?? [];
 /** Heures qu'il lui reste : pleine si l'on n'en sait rien. */
-export const resteDeLanterne = (etat: EtatJeu, m: MeublePose): number => Math.min(dureeDe(m), restes(etat).find((l) => l.id === m.id)?.reste ?? Infinity);
-/** Posées mais sans lumière : vides, ou dans la main de quelqu'un. */
+export const resteDeLanterne = (etat: EtatJeu, m: Lampe): number => Math.min(dureeDe(m), restes(etat).find((l) => l.id === m.id)?.reste ?? Infinity);
+/** Posées, mais vides. */
 export const lanternesEteintes = parEtat((etat): ReadonlySet<string> => {
-  const sim = etat.simulation;
-  if (!sim?.demeures) return new Set();
   const vides = new Set(restes(etat).filter((l) => l.reste <= 0).map((l) => l.id));
-  const portees = sim.personnes.flatMap((p) => (p.lumiere === undefined ? [] : [p.lumiere]));
-  // Une torche usée à la main se rallume une fois reposée.
-  return new Set([...etat.meubles.filter((m) => estLanterne(m) && vides.has(m.id)).map((m) => m.id), ...portees]);
+  return vides.size ? new Set(etat.meubles.filter((m) => estLanterne(m) && vides.has(m.id)).map((m) => m.id)) : vides;
 });
 
 const sousTerre = (p: Pick<Personne, 'auNiveau'>): boolean => (p.auNiveau ?? 0) < 0;
-/** Ce que porte cette personne pour s'éclairer. */
-export function lumierePortee(etat: EtatJeu, p: Pick<Personne, 'lumiere'>): { sorte: 'torche' | 'lanterne'; portee: number } | null {
-  const m = p.lumiere === undefined ? undefined : etat.meubles.find((x) => x.id === p.lumiere);
-  return m && sePorte(m) ? { sorte: estLanterne(m) ? 'lanterne' : 'torche', portee: porteeDeLumiere(m) } : null;
+type Lu = Pick<Monde, 'etat' | 'sim'>;
+/** Ce qu'il a à sa place « Lumière » : une lumière rangée, que l'on n'a pas ressortie entre-temps. */
+const equipee = ({ etat, sim }: Lu, p: Pick<Personne, 'lumiere'>): MeubleRange | undefined => (p.lumiere === undefined || etat.meubles.some((x) => x.id === p.lumiere) ? undefined : sim.ranges?.find((r) => r.id === p.lumiere && sePorte(r)));
+/** Ce qui l'éclaire en ce moment : sa lumière, si elle est allumée. */
+export function lumierePortee(etat: EtatJeu, p: Pick<Personne, 'lumiere' | 'eclaire'>): { sorte: 'torche' | 'lanterne'; portee: number } | null {
+  const sim = etat.simulation;
+  const l = sim?.demeures && p.eclaire ? equipee({ etat, sim }, p) : undefined;
+  return l && resteDeLanterne(etat, l) > 0 ? { sorte: estLanterne(l) ? 'lanterne' : 'torche', portee: porteeDeLumiere(l) } : null;
 }
 /** Part de son allure dans le noir. */
 export const pasDansLeNoir = (p: Pick<Personne, 'noir'>): number => (p.noir ? DANS_LE_NOIR.marche : 1);
@@ -63,8 +76,8 @@ function maisonDessus(etat: EtatJeu, p: Personne): PlanMaison | undefined {
   return sous(0) ?? sous(0.3);
 }
 
-const resteDe = (m: Monde, l: MeublePose): number => Math.min(dureeDe(l), m.sim.demeures!.lanternes?.find((x) => x.id === l.id)?.reste ?? Infinity);
-function ecrire(m: Monde, l: MeublePose, reste: number): void {
+const resteDe = (m: Monde, l: Lampe): number => Math.min(dureeDe(l), m.sim.demeures!.lanternes?.find((x) => x.id === l.id)?.reste ?? Infinity);
+function ecrire(m: Monde, l: Lampe, reste: number): void {
   const d = m.sim.demeures!;
   const autres = (d.lanternes ?? []).filter((x) => x.id !== l.id);
   const { lanternes: _l, ...sans } = d;
@@ -78,7 +91,7 @@ function ecrire(m: Monde, l: MeublePose, reste: number): void {
  * Y remettre de quoi brûler, pris en réserve. Faux : il n'y en a plus, elle reste éteinte. `p` : qui la tient, et il ne prend que là où il a
  * le droit ; personne : c'est celle du joueur, posée chez lui, et ses réserves à lui servent, jamais celles d'une famille.
  */
-function regarnie(m: Monde, l: MeublePose, p?: Personne): boolean {
+function regarnie(m: Monde, l: Lampe, p?: Personne): boolean {
   const [[r, q]] = Object.entries(estLanterne(l) ? REGARNIR.lanterne : REGARNIR.torche) as [[IdRessource, number]];
   // Ce qui est mis de côté pour un atelier n'est pas à nous.
   const la = (s: Stock): boolean => (p ? peutSeServir(m, p, s, r) : !estPrise(m, s));
@@ -88,37 +101,129 @@ function regarnie(m: Monde, l: MeublePose, p?: Personne): boolean {
   return true;
 }
 /** Elle doit servir : pleine, ou regarnie. */
-const prete = (m: Monde, l: MeublePose, p?: Personne): boolean => resteDe(m, l) > 0 || regarnie(m, l, p);
+const prete = (m: Monde, l: Lampe, p?: Personne): boolean => resteDe(m, l) > 0 || regarnie(m, l, p);
 /** Encore en chantier, elle n'éclaire pas, ne brûle rien et ne se prend pas. */
-const faite = (m: Monde, l: MeublePose): boolean => estFait(vue(m), l.id);
+const faite = (m: Lu, l: Lampe): boolean => estFait(vue(m), l.id);
 
-/** Chaque minute : on prend une lumière en descendant, on la rend en remontant, et elle s'use dans la main. */
+/** Dehors, la nuit, debout : là où les lanternes posées brûlent aussi. Ni sous un toit, ni dans la montagne, ni couché. */
+const dehorsLaNuit = (m: Monde, p: Personne): boolean =>
+  faitNuit(m.heure) && !p.auNiveau && p.etage === undefined && !(p.activite.genre === 'dormir' && p.activite.etape === 'faire') && !maisonOu(m, p) && !(m.sim.montagne && creuseEn(m.etat, p));
+/** Chaque minute : chacun s'éclaire avec la sienne, là où elle sert, et elle s'use ; ses gens qui n'en ont pas en prennent une avant de descendre. */
 export function tenirLumieres(m: Monde): void {
   const { personnes } = m.sim;
   for (const [i, p] of personnes.entries()) {
-    if (!sousTerre(p)) {
-      if (p.lumiere === undefined && !p.noir) continue;
-      const { lumiere: _l, noir: _n, ...libre } = p;
-      mettre(personnes, i, libre);
-      continue;
+    const bas = sousTerre(p);
+    if (p.lumiere === undefined && !p.noir && !p.eclaire && !bas) continue;
+    let sienne = equipee(m, p);
+    let enBas = !!p.lumiereEnBas;
+    let noir = false;
+    let prise: MeubleRange | undefined;
+    if (bas || (sienne && !enBas && dehorsLaNuit(m, p))) {
+      prise = sienne && prete(m, sienne, p) ? sienne : undefined;
+      // Le joueur choisit la sienne ; ses gens se servent, pour descendre seulement, si ce qu'il leur a donné manque ou est vide.
+      if (!prise && bas && p.statut === 'solde') {
+        prise = libres(m).sort(meilleure).find((l) => prete(m, l, p));
+        if (prise) [sienne, enBas] = [prise, true];
+      }
+      if (prise) ecrire(m, prise, resteDe(m, prise) - DT);
+      noir = bas && !prise && !eclaireeIci(m, p);
     }
-    let porte = p.lumiere === undefined ? undefined : m.etat.meubles.find((l) => l.id === p.lumiere && sePorte(l) && faite(m, l));
-    if (porte && !prete(m, porte, p)) porte = undefined;
-    porte ??= aPrendre(m, p);
-    if (porte) ecrire(m, porte, resteDe(m, porte) - DT);
-    const noir = !porte && !eclaireeIci(m, p);
-    if (p.lumiere === porte?.id && !!p.noir === noir) continue;
-    const { lumiere: _l, noir: _n, ...libre } = p;
-    mettre(personnes, i, { ...libre, ...(porte && { lumiere: porte.id }), ...(noir && { noir: true as const }) });
+    if (p.lumiere !== sienne?.id || !!p.noir !== noir || !!p.eclaire !== !!prise || (!!p.lumiereEnBas !== enBas && !!sienne)) ecrireSur(m, i, p, { lumiere: sienne?.id, enBas, noir, eclaire: !!prise });
   }
   if (m.sim.pas % 60 === 0) brulerPosees(m);
 }
-/** La meilleure lumière de sa maison que personne ne tient : une lanterne d'abord, une torche sinon. Celles du sous-sol restent à leur place. */
-function aPrendre(m: Monde, p: Personne): MeublePose | undefined {
-  const chez = maisonDessus(m.etat, p);
-  if (!chez) return undefined;
-  const prises = new Set(m.sim.personnes.flatMap((q) => (q.lumiere !== undefined && q.id !== p.id ? [q.lumiere] : [])));
-  return m.etat.meubles.filter((l) => l.maisonId === chez.id && sePorte(l) && niveauDuMeuble(l) >= 0 && !prises.has(l.id) && faite(m, l)).sort((a, b) => porteeDeLumiere(b) - porteeDeLumiere(a) || (a.id < b.id ? -1 : 1)).find((l) => prete(m, l, p));
+function ecrireSur(m: Monde, i: number, p: Personne, { lumiere, enBas, noir, eclaire }: { lumiere: string | undefined; enBas?: boolean; noir?: boolean; eclaire?: boolean }): void {
+  const { lumiere: _l, lumiereEnBas: _b, noir: _n, eclaire: _e, ...libre } = p;
+  mettre(m.sim.personnes, i, { ...libre, ...(lumiere !== undefined && { lumiere, ...(enBas && { lumiereEnBas: true as const }) }), ...(noir && { noir: true as const }), ...(eclaire && lumiere !== undefined && { eclaire: true as const }) });
+}
+const meilleure = (a: Lampe, b: Lampe): number => porteeDeLumiere(b) - porteeDeLumiere(a) || (a.id < b.id ? -1 : 1);
+/** En réserve, que personne n'a et que l'on n'a ni ressorties ni mises en gage. */
+function libres(m: Lu): MeubleRange[] {
+  const prises = new Set(m.sim.personnes.map((p) => p.lumiere));
+  return (m.sim.ranges ?? []).filter((r) => sePorte(r) && !prises.has(r.id) && !m.etat.meubles.some((x) => x.id === r.id) && !enGage(m, r.id));
+}
+
+// ───────────── La place « Lumière » ─────────────
+
+export interface LumiereVue { id: string; type: string; modele: number; finition: IdFinition; /** « Lanterne ». */ nom: string; /** Mètres. */ portee: number; /** Nuits, pleine. */ nuits: number; /** Ce qu'il lui reste, 0..1. */ part: number }
+export interface VueLumiere {
+  /** À qui est la place. */
+  id: string;
+  porte?: LumiereVue;
+  /** « Au sous-sol seulement » ; sinon, dehors la nuit aussi. */
+  enBas: boolean;
+  /** Libres, en réserve, la meilleure d'abord ; `la` : combien de pareilles. */
+  offres: readonly (LumiereVue & { la: number })[];
+  /** Posées dans ses maisons ou dehors, jamais chez une famille : le joueur peut en prendre une (`prendrePosee`). */
+  posees: readonly LumiereVue[];
+}
+/** Null : pas de mise à jour des maisons, ou ce n'est pas quelqu'un de chez toi. */
+export function placeLumiere(etat: EtatJeu, id: string): VueLumiere | null {
+  const sim = etat.simulation;
+  const p = sim?.personnes.find((x) => x.id === id);
+  if (!sim?.demeures || !sim.ranges || !p || p.statut === 'libre') return null;
+  const m = { etat, sim: sim as Monde['sim'] };
+  const voir = (r: MeubleRange | (MeublePose & { finition: IdFinition })): LumiereVue => ({ id: r.id, type: r.type, modele: r.modele, finition: r.finition, nom: MEUBLES[r.type]!.nom, portee: porteeDeLumiere(r), nuits: dureeDe(r) / HEURES_NUIT, part: resteDeLanterne(etat, r) / dureeDe(r) });
+  const la = new Map<string, LumiereVue & { la: number }>();
+  for (const v of libres(m).sort(meilleure).map(voir)) {
+    const cle = [v.type, v.modele, v.finition, v.portee, v.part.toFixed(2)].join('/');
+    const x = la.get(cle);
+    if (x) x.la++; else la.set(cle, { ...v, la: 1 });
+  }
+  const sienne = equipee(m, p);
+  return { id, enBas: !!sienne && !!p.lumiereEnBas, ...(sienne && { porte: voir(sienne) }), offres: [...la.values()], posees: posees(m).sort(meilleure).map((l) => voir({ ...l, finition: finitionDe(etat, l) })) };
+}
+/** Une lumière bâtie, à toi : ni chez une famille, ni en garantie chez le prêteur. */
+const posees = (m: Lu): MeublePose[] => m.etat.meubles.filter((l) => sePorte(l) && faite(m, l) && !enGage(m, l.id) && aMoi(m.etat, l));
+const aMoi = (etat: EtatJeu, l: MeublePose): boolean => {
+  const chez = l.maisonId === null ? undefined : etat.maisons.find((x) => x.id === l.maisonId);
+  return !meubleDeFamille(etat, l) && !(chez && proprietaireDe(chez) !== PROPRIETAIRE_JOUEUR);
+};
+const quiEst = (m: Monde, id: string): number => (m.sim.demeures ? m.sim.personnes.findIndex((p) => p.id === id && p.statut !== 'libre') : -1);
+/** Met cette lumière de la réserve à sa place. Celle d'avant est de nouveau libre. */
+export const equiperLumiere = (recu: EtatJeu, id: string, meubleId: string): ResultatTache =>
+  commander(recu, (m) => {
+    const i = quiEst(m, id);
+    const l = libres(m).find((r) => r.id === meubleId);
+    if (i < 0) return { raison: 'Cela ne peut pas se mettre.' };
+    if (!l) return { raison: m.sim.personnes.some((p) => p.lumiere === meubleId) ? 'Quelqu’un la porte déjà.' : 'Elle n’est plus en réserve.' };
+    const p = m.sim.personnes[i]!;
+    ecrireSur(m, i, p, { lumiere: meubleId, noir: !!p.noir });
+    return { avis: `${MEUBLES[l.type]!.nom} : ${p.statut === 'joueur' ? 'tu l’allumes' : `${p.nom} l’allume`} dehors la nuit, et au sous-sol.` };
+  });
+/** Prend une lumière posée chez toi et la lui met, d'un seul geste : c'est toujours le joueur qui le décide. */
+export function prendrePosee(recu: EtatJeu, id: string, meubleId: string): ResultatTache {
+  if (!placeLumiere(recu, id)?.posees.some((l) => l.id === meubleId)) return { ok: false, raison: 'Elle n’est plus là.' };
+  const r = rangerMeuble(recu, meubleId);
+  return r.ok ? equiperLumiere(r.etat, id, meubleId) : r;
+}
+/** Ôte sa lumière : elle est de nouveau libre, en réserve. */
+export const oterLumiere = (recu: EtatJeu, id: string): ResultatTache =>
+  commander(recu, (m) => {
+    const i = quiEst(m, id);
+    const p = m.sim.personnes[i];
+    if (!p || p.lumiere === undefined) return { raison: 'Il n’y a rien à enlever.' };
+    ecrireSur(m, i, p, { lumiere: undefined, noir: !!p.noir });
+    return { avis: 'Elle est retournée en réserve.' };
+  });
+/** « La nuit et au sous-sol », ou « Au sous-sol seulement » pour épargner les bougies. */
+export const reglerLumiere = (recu: EtatJeu, id: string, enBas: boolean): ResultatTache =>
+  commander(recu, (m) => {
+    const i = quiEst(m, id);
+    const p = m.sim.personnes[i];
+    if (!p || p.lumiere === undefined) return { raison: 'Mets d’abord une lumière.' };
+    ecrireSur(m, i, p, { lumiere: p.lumiere, enBas, noir: !!p.noir, eclaire: !!p.eclaire && (!enBas || sousTerre(p)) });
+    return { avis: enBas ? 'Elle ne s’allumera qu’au sous-sol.' : 'Elle s’allumera dehors la nuit, et au sous-sol.' };
+  });
+/** Une seule à la fois : il est dans le noir, en bas ; sinon, une lanterne posée s'est éteinte faute de bougies. */
+export function alertesLumiere(m: Monde): Alerte[] {
+  const p = m.sim.personnes.find((x) => x.statut === 'joueur');
+  if (!p?.noir) {
+    const portees = m.sim.personnes.flatMap((x) => (x.statut === 'libre' ? [] : equipee(m, x) ?? []));
+    const vide = [...posees(m), ...portees].some((l) => estLanterne(l) && resteDe(m, l) <= 0) && libreLa(m, 'bougies', (s) => !estPrise(m, s)) < REGARNIR.lanterne.bougies;
+    return vide ? [{ id: 'lanterne_vide', niveau: 'info', phrase: 'Une lanterne s’est éteinte : tu n’as plus de bougies. Le marchand en vend, ou fais-en dans un moule à chandelles.' }] : [];
+  }
+  return [{ id: 'noir', niveau: 'info', personneId: p.id, cause: equipee(m, p) ? 'vide' : 'rien', phrase: equipee(m, p) ? `Ta lumière est vide : tu n’as plus de ${estLanterne(equipee(m, p)!) ? 'bougies' : 'paille'}. Tu avances lentement dans le noir.` : 'Tu es dans le noir et tu avances lentement. Mets-toi une lumière dans Royaume, Équipement.' }];
 }
 /** Une lumière posée éclaire-t-elle la pièce où il est ? */
 function eclaireeIci(m: Monde, p: Personne): boolean {
@@ -136,16 +241,13 @@ const allumee = (m: Monde, l: MeublePose): boolean => MEUBLES[l.type]!.categorie
 /** Heures de nuit dans l'heure qui vient de passer. */
 const nuitPassee = (heure: number): number => { const h = (Math.round(heure) + 23) % 24; return h >= COUCHER || h < LEVER ? 1 : 0; };
 function brulerPosees(m: Monde): void {
-  const tenues = new Set(m.sim.personnes.flatMap((p) => (p.lumiere === undefined ? [] : [p.lumiere])));
   const lanternes = m.etat.meubles.filter((l) => estLanterne(l) && faite(m, l));
   // Celles qu'on a enlevées s'oublient ; rangée en réserve, ou portée à sa place, elle garde ce qui lui reste.
   const la = new Set([...m.etat.meubles.filter(sePorte), ...(m.sim.ranges ?? []), ...(m.sim.faits ?? []).filter((f) => f.sorti)].map((l) => l.id));
   if (m.sim.demeures!.lanternes?.some((l) => !la.has(l.id))) { const { lanternes: l, ...sans } = m.sim.demeures!; const reste = l!.filter((x) => la.has(x.id)); const suite: EtatDemeures = { ...sans, ...(reste.length && { lanternes: reste }) }; m.sim.demeures = suite; }
   const occupes = new Set(m.sim.personnes.filter(sousTerre).map((p) => `${maisonDessus(m.etat, p)?.id}/${p.auNiveau}`));
   for (const l of lanternes) {
-    if (tenues.has(l.id)) continue;
-    const chez = l.maisonId === null ? undefined : m.etat.maisons.find((x) => x.id === l.maisonId);
-    if (chez && proprietaireDe(chez) !== PROPRIETAIRE_JOUEUR) continue;
+    if (!aMoi(m.etat, l)) continue;
     const n = niveauDuMeuble(l);
     const sert = n < 0 ? (occupes.has(`${l.maisonId}/${n}`) ? 1 : 0) : nuitPassee(m.heure);
     if (sert && prete(m, l)) ecrire(m, l, resteDe(m, l) - sert);

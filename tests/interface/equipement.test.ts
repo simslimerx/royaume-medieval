@@ -50,6 +50,39 @@ function ouvrir(depart: EtatJeu, ecran: EcranRoyaume) {
 }
 const porte = (e: EtatJeu, id: string = S.ID_JOUEUR): (string | undefined)[] => S.lirePlaces(e, id)!.places.map((p) => p.porte?.objet);
 
+describe('la place « Lumière »', () => {
+  const sousSols = (e: EtatJeu): EtatJeu => {
+    const r = S.activerDemeures(e);
+    if (!r.ok) throw new Error(r.raison);
+    const lampe = (id: string, type: string) => ({ id, type, modele: 0, graine: 1, finition: 'brut' as const, qualite: 1, maisonId: e.maisons[0]?.id ?? 'x', depuis: 0 });
+    return { ...r.etat, simulation: { ...r.etat.simulation!, ranges: [lampe('l1', 'lanterne'), lampe('l2', 'lanterne'), lampe('t1', 'torche')] } };
+  };
+  it('sans la mise à jour des maisons, elle n’existe pas', () => expect(ouvrir(garni, 'Équipement').places()).toHaveLength(6));
+  it('la septième : vide, puis une lanterne de la réserve, puis rien', () => {
+    const p = ouvrir(sousSols(garni), 'Équipement');
+    const sept = (): unknown => p.places().at(-1);
+    expect(p.places()).toHaveLength(7);
+    expect(sept()).toEqual(['Lumière', '3 à mettre', 'vide-porte', 'appel-porte']);
+    p.toucher(`place/${S.ID_JOUEUR}/lumiere`);
+    expect(p.texte()).toMatch(/elle s’allume toute seule, dehors la nuit et au sous-sol/);
+    p.toucher(`allumer/${S.ID_JOUEUR}/l1`);
+    expect(sept()).toEqual(['Lumière', 'lanterne']);
+    expect(p.etat().simulation!.personnes.find((q) => q.id === S.ID_JOUEUR)!.lumiere).toBe('l1');
+    expect(p.cle(`quand/${S.ID_JOUEUR}/nuit`)!.getAttribute('aria-pressed')).toBe('true');
+    p.toucher(`quand/${S.ID_JOUEUR}/bas`);
+    expect(p.etat().simulation!.personnes.find((q) => q.id === S.ID_JOUEUR)!.lumiereEnBas).toBe(true);
+    p.toucher(`allumer/${S.ID_JOUEUR}/l1`);
+    expect(p.etat().simulation!.personnes.find((q) => q.id === S.ID_JOUEUR)!.lumiere).toBeUndefined();
+  });
+  it('ni habit, ni bijou, ni lanterne : la place dit comment en avoir une', () => {
+    const e = sousSols(domaine().e);
+    const sans = { ...e, meubles: e.meubles.filter((m) => m.type !== 'lanterne' && m.type !== 'torche'), simulation: { ...e.simulation!, ranges: [] } };
+    const p = ouvrir(sans, 'Équipement');
+    p.toucher(`place/${S.ID_JOUEUR}/lumiere`);
+    expect(p.texte()).toMatch(/Fabrique une lanterne dans Construire, puis prends-la ici/);
+  });
+});
+
 describe('la page Équipement', () => {
   it('ni habit ni bijou dans la partie : les outils seuls, comme avant', () => {
     const { e } = domaine();

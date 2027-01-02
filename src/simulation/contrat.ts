@@ -412,8 +412,12 @@ export interface Personne {
   etage?: number;
   /** Le niveau de la maison où il est (`modele/etages-maison.ts`) : en haut, ou au sous-sol. Absent : en bas, ou dehors. Rien à voir avec `etage`. */
   auNiveau?: number;
-  /** La lanterne ou la torche de sa maison qu'il tient, sous terre (`lanternes.ts`). Il la rend en remontant. */
+  /** Sa place « Lumière » : la lanterne ou la torche, toujours inscrite dans `ranges`, qui s'allume quand il descend (`lanternes.ts`). */
   lumiere?: string;
+  /** Elle est allumée en ce moment : au sous-sol, ou dehors la nuit. */
+  eclaire?: true;
+  /** « Au sous-sol seulement » : elle reste éteinte dehors, la nuit. Choisi par le joueur, ou par ses gens quand ils l'ont prise seuls. */
+  lumiereEnBas?: true;
   /** Sous terre, sans aucune lumière : il va lentement. */
   noir?: true;
   /** Entre deux étages. */
