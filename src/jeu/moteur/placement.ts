@@ -1,3 +1,4 @@
+import { sorteRiche } from '../../donnees/richesses-meubles';
 import { MEUBLES } from '../../donnees/meubles';
 import { partRepandue } from '../../rendu/lumieres';
 import { batis } from '../../modele/etat';
@@ -63,18 +64,23 @@ export function puissanceDe(m: MeublePose): number {
   return p;
 }
 
+/** Un paravent arrête la lumière : il en reste peu de répandue dans toute la pièce, sinon son ombre ne se verrait pas. */
+const DERRIERE_UN_PARAVENT = 0.15;
 export function repartir(etat: Pick<EtatJeu, 'maisons' | 'enceintes' | 'meubles'>, decroches: ReadonlySet<string> = new Set(), eteints: ReadonlySet<string> = new Set()): Repartition {
   // Les meubles d'une maison rouverte restent à leur place, dans le repère de son enceinte.
   const maisons = new Map(batis(etat).map((m) => [m.id, m]));
   const lumiere = new Map(batis(etat).map((m) => [m.id, m.pieces.map(() => 0)]));
+  const coupees = new Map<number[], Set<number>>();
   const places = meublesEnBas(etat.meubles).map((meuble): PlaceMeuble => {
     const decroche = decroches.has(meuble.id) ? { decroche: true } : {};
     const maison = (meuble.maisonId !== null && maisons.get(meuble.maisonId)) || null;
     if (!maison) return { meuble, maison: null, pieceId: null, x: meuble.x, y: meuble.y, angle: meuble.angle, ...decroche };
     const i = maison.pieces.findIndex((p) => contient(p.contour, meuble));
     if (i >= 0 && !decroche.decroche && !eteints.has(meuble.id)) lumiere.get(maison.id)![i]! += puissanceDe(meuble);
+    if (i >= 0 && sorteRiche(meuble.type)?.famille === 'paravent') { const l = lumiere.get(maison.id)!; coupees.set(l, (coupees.get(l) ?? new Set()).add(i)); }
     return { meuble, maison, pieceId: maison.pieces[i]?.id ?? null, ...versMonde(maison, meuble), angle: maison.angle + meuble.angle, ...decroche };
   });
+  for (const [l, pieces] of coupees) for (const i of pieces) l[i]! *= DERRIERE_UN_PARAVENT;
   return { places, puissances: lumiere };
 }
 

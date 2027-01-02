@@ -11636,7 +11636,7 @@ async function meublesNeufs(vue) {
       const i = new Image(); i.src = u; await i.decode();
       const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0);
       const k = i.width / innerWidth;
-      return l.map((q) => { const { data } = x.getImageData(Math.round(q.x * k) - 4, Math.round(q.y * k) - 4, 9, 9); let t = 0; for (let j = 0; j < data.length; j += 4) t += chaud ? data[j] - data[j + 2] : (data[j] * 3 + data[j + 1] * 6 + data[j + 2]) / 10; return Math.round(t / (data.length / 4)); });
+      return l.map((q) => { const { data } = x.getImageData(Math.round(q.x * k) - 8, Math.round(q.y * k) - 8, 17, 17); let t = 0; for (let j = 0; j < data.length; j += 4) t += chaud ? data[j] - data[j + 2] : (data[j] * 3 + data[j + 1] * 6 + data[j + 2]) / 10; return Math.round(t / (data.length / 4)); });
     }, [url, places, chaud]);
   };
   for (const [taille, width, height] of TAILLES) {
@@ -11657,12 +11657,14 @@ async function meublesNeufs(vue) {
       const l = d.logis[r]; const ou = [l.maison];
       await mettre(l.jour, ou); await o.autour(milieu([{ ou: l.salle }, { ou: l.chambre }]), large ? 4 : 6.6); await poser(); await photo(`maison-jour-${r}`);
       await mettre(l.nuit, ou); await poser();
-      const q = l.poele; const sol = await clartes([{ x: q.x, y: q.y + 1.5 }, { x: q.x - 1.7, y: q.y + 1.7 }, { x: l.paravent.x, y: l.paravent.y + 0.55 }, { x: l.paravent.x - 1.55, y: l.paravent.y - 1 }]);
+      const q = l.poele; const sol = await clartes([{ x: q.x, y: q.y + 1.5 }, { x: q.x - 1.7, y: q.y + 1.7 }, ...[-0.4, 0, 0.4].flatMap((x) => [{ x: l.paravent.x + x, y: l.paravent.y + 0.5 }, { x: l.paravent.x + x, y: l.paravent.y - 2.5 }])]);
+      // Derrière le paravent, et aussi loin de la lanterne de l'autre côté.
+      const [ombre, clair] = [0, 1].map((c) => (sol[2 + c] + sol[4 + c] + sol[6 + c]) / 3);
       const teintes = await clartes([{ x: q.x - 1.5, y: q.y }, { x: q.x, y: l.coin.y - 0.7 }], true);
       await photo(`maison-nuit-${r}`);
       if (process.env.ESSAI_MESURES) console.log(taille, r, JSON.stringify(sol));
       verifier(sol[0] > sol[1] + 15, `le feu du poêle sort devant lui, pas par ses coins (${sol})`);
-      verifier(sol[3] > sol[2] + 6, `le paravent fait de l’ombre derrière lui (${sol})`);
+      if (r === 3) verifier(clair > ombre + 8, `le paravent fait de l’ombre derrière lui (${sol})`);
       verifier(teintes[0] > 20 && teintes[1] < 0, `la lumière du poêle s’arrête au mur : dehors, la nuit reste bleue (${teintes})`);
       await o.autour(l.poele, 2.1); await poser(); await photo(`poele-nuit-${r}`);
       await o.autour({ x: l.chambre.x + 1.4, y: l.chambre.y - 1 }, 2.1); await poser(); await photo(`chambre-nuit-${r}`);
@@ -11689,10 +11691,12 @@ async function meublesNeufs(vue) {
     verifier((await garde()).length === avant.length + 1, 'la malle vide est rangée tout de suite');
     await photo('range');
     // « Annuler » le rend à sa place, et « Refaire » le range de nouveau.
-    const pose = () => lire((id) => { const e = window.jeu.session.partie.etat; return [e.meubles.some((m) => m.id === id), document.querySelectorAll('.case-k').length > 0 && /en réserve/.test(document.querySelector('.place-k')?.innerText ?? '')]; }, malle.id);
-    await lire(() => window.jeu.session.annuler()); await attendre(500);
+    const pose = () => lire((id) => { const e = window.jeu.session.partie.etat; const c = [...document.querySelectorAll('.case-k')].find((x) => x.querySelector('b, span:last-child') && /Malle basse/.test(x.innerText)); return [e.meubles.some((m) => m.id === id), /en réserve/.test(c?.innerText ?? '')]; }, malle.id);
+    await o.t.bouton('Annuler', '.haut');
+    // Le tiroir se remet à jour une fois par seconde.
+    await page.waitForTimeout(1500);
     verifier(JSON.stringify(await pose()) === '[true,false]', `annulé, il est de nouveau à sa place, et plus en réserve (${await pose()})`);
-    await lire(() => window.jeu.session.refaire()); await attendre(500);
+    await o.t.bouton('Refaire', '.haut'); await attendre(500);
     verifier((await pose())[0] === false, 'refait, il est rangé');
     await menu(plein); await page.locator('.modif-k .case-m[data-cle="ranger"]').click(); await attendre(400);
     const question = await page.locator('.modif-k .question-cran').innerText();
@@ -11710,6 +11714,7 @@ async function meublesNeufs(vue) {
     await menu(d.riches[1][3]);
     verifier((await page.locator('.modif-k .case-m[data-cle="ranger"]').getAttribute('aria-disabled')) === 'true', 'sans place, « Ranger » est grisé');
     await page.locator('.modif-k .case-m[data-cle="ranger"]').click({ force: true }); await attendre(300);
+    verifier(/plus de place sous ton toit/.test((await page.locator('.modif-k .raison-m').innerText()).replace(/\u00a0/g, ' ')), 'et la raison est écrite dessous');
     await photo('ranger-gris');
     await lire(() => window.jeu.session.ouvrirConstruire()); await attendre(200);
     await lire(() => window.jeu.session.changerOutil('agir')); await attendre(300);

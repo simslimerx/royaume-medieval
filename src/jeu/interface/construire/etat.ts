@@ -57,7 +57,7 @@ export class Construire {
   infos: string | null = null;
   retouche: Retouche | null = null;
   /** « Demander Oui » dans le petit menu : un geste sans retour attend sa réponse. */
-  question: { titre: string; texte: string; faire(): void; /** Le nom que « Oui » fera perdre, déjà dit dans `texte` (`Nommer.perte`) : on ne le redemande pas. */ perte?: string } | null = null;
+  question: { titre: string; texte: string; faire(): void; /** L'action qui la pose, si ce n'est pas celle qui enlève : sur un petit écran, elle seule reste à côté. */ de?: string; /** Le nom que « Oui » fera perdre, déjà dit dans `texte` (`Nommer.perte`) : on ne le redemande pas. */ perte?: string } | null = null;
   /** La même encore : on y renonce. */
   demander(q: NonNullable<Construire['question']>): void {
     this.question = this.question?.titre === q.titre ? null : q;

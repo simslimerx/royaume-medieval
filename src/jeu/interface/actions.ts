@@ -203,7 +203,7 @@ function composer(s: Session): PetitMenu | null {
       const v = lireRanger(etat, m.id);
       const mettreEnReserve = (): void => { if (s.appliquer(rangerMeuble(s.partie.etat, m.id))) { const la = ouSeRange(m.type); s.ouvrirConstruire(); s.avis(`Rangé. Pour le reposer : Construire, ${la}.`, 'info', true); } };
       const rangement = !v ? [] : [a('ranger', 'Ranger', 'reserve', v.plein && v.possible
-        ? () => k.demander({ titre: 'Le ranger plein ?', texte: 'Ce qu’il contient sera posé à terre, ici même. Rien n’est perdu.', faire: mettreEnReserve }) : mettreEnReserve, v.possible ? {} : { raison: v.raison ?? 'Il ne se range pas.' })];
+        ? () => k.demander({ de: 'ranger', titre: 'Le ranger plein ?', texte: 'Ce qu’il contient sera posé à terre, ici même. Rien n’est perdu.', faire: mettreEnReserve }) : mettreEnReserve, v.possible ? {} : { raison: v.raison ?? 'Il ne se range pas.' })];
       return {
         titre: coffre?.abri || (MEUBLES_MAISONS.has(m.type) && f.modeles.length < 2) ? f.nom : nomComplet(f.nom, f.modeles[m.modele]), details,
         actions: [

@@ -58,12 +58,11 @@ export function creerPetitMenu(s: Session): PetitMenuVue {
     return z;
   }
   const caseDe = (a: Action): HTMLElement => {
-    const b = marquer(bouton(`case-m${a.danger ? ' oter-k' : ''}${a.raison ? ' gris-m' : ''}`, () => {
+    const b = marquer(bouton(`case-m${a.danger ? ' oter-k' : ''}${a.raison ? ' gris-m' : ''}${k.question?.de === a.id ? ' demande-m' : ''}`, () => {
       s.arreterGeste();
       // L'état a pu changer depuis que la case est là : on prend l'action du moment.
-      const du = petitMenu(s)?.actions.find((x) => x.id === a.id);
-      if (du?.raison) s.avis(du.raison, 'limite');
-      else s.nommer.avec(() => du?.faire());
+      // Grisé : sa raison est écrite sous les cases.
+      s.nommer.avec(() => { const du = petitMenu(s)?.actions.find((x) => x.id === a.id); if (!du?.raison) du?.faire(); });
       s.version++;
     }, icone(a.icone), h('b', '', a.libelle)), a.commande ?? (a.id === 'ecrire' ? 'valider' : a.id), a.libelle);
     b.dataset.cle = a.id;
@@ -88,6 +87,7 @@ export function creerPetitMenu(s: Session): PetitMenuVue {
         if (element.hidden) parait();
         element.hidden = false;
         element.setAttribute('aria-label', m.titre);
+        element.toggleAttribute('data-demande', !!k.question?.de);
         const n = m.actions.length;
         // Une ou deux cases sur une rangée, quatre en carré, trois par rangée jusqu'à six, quatre au-delà.
         element.dataset.rang = String(n < 3 ? n : n === 4 ? 2 : n > 6 ? 4 : 3);
@@ -97,7 +97,7 @@ export function creerPetitMenu(s: Session): PetitMenuVue {
         fermer.tabIndex = -1;
         const i = m.details && bouton('rond-k info-k', m.details, h('i', '', 'i'));
         i?.setAttribute('aria-label', `À quoi sert : ${m.titre}`);
-        element.replaceChildren(h('div', 'tete-m', h('p', '', h('b', '', m.titre), m.sous ? h('span', '', insecables(m.sous)) : null), i || null), h('div', 'cases-m', ...m.actions.map(caseDe)), ...dessinerQuestion(k.question, () => k.repondre()), fermer);
+        element.replaceChildren(h('div', 'tete-m', h('p', '', h('b', '', m.titre), m.sous ? h('span', '', insecables(m.sous)) : null), i || null), h('div', 'cases-m', ...m.actions.map(caseDe)), ...m.actions.flatMap((x) => (x.raison ? [h('p', 'raison-m', insecables(x.raison))] : [])), ...dessinerQuestion(k.question, () => k.repondre()), fermer);
         rendreLeClavier(element, garde);
       }
       const z = libre();

@@ -113,7 +113,7 @@ export const MEUBLES_RICHES = toutes(ficheRiche);
 // ───────────── Les lanternes ─────────────
 
 const NOMS_LANTERNES = ['', 'Bonne lanterne', 'Belle lanterne', 'Lanterne superbe'] as const;
-/** PROPOSÉ : le même écart que les sept meubles, à partir du niveau 8 de la simple. */
+/** Confirmés par le créateur, 2 janvier : le même écart que les sept meubles, à partir du niveau 8 de la simple. */
 const NIVEAUX_LANTERNES = [8, 11, 15, 19] as const;
 const lanternes = <T>(dire: (r: Richesse) => T): Record<IdLanterneRiche, T> => Object.fromEntries([...LANTERNES_RICHES].map(([id, r]) => [id, dire(r)])) as Record<IdLanterneRiche, T>;
 export const MEUBLES_LANTERNES = lanternes((r): Fiche => {
@@ -138,7 +138,7 @@ export const PRESENTOIRS = {
   presentoir_ratelier: { nom: 'Râtelier double', categorie: 'reserve', niveau: 4, l: 2.16, h: 0.72, hauteur: 1.1, modeles: ['Poutre de chêne'], finitionVisible: false, capacite: { quantite: 16, ressources: ['outils'] }, utilite: 'Seize outils debout, huit de chaque côté de la poutre.' },
 } as const satisfies Readonly<Record<string, Fiche>>;
 export type IdPresentoir = keyof typeof PRESENTOIRS;
-/** PROPOSÉ : le créateur n'a pas dit de niveau pour les présentoirs. */
+/** Confirmés par le créateur, 2 janvier. */
 const NIVEAUX_PRESENTOIRS: Readonly<Record<IdPresentoir, number>> = { presentoir_table: 8, presentoir_outils: 9, presentoir_ratelier: 12, presentoir_armurier: 13 };
 
 export const RECETTES_RICHES: Readonly<Record<string, RecetteMeuble>> = {

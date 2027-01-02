@@ -1,3 +1,4 @@
+import { MAISONS_BRANCHEES } from '../ajouts';
 import type { Peintre } from '../../../catalogue/peintre';
 import type { PlanTout } from '../../../modele';
 import type { EtatJeu } from '../../contrat';
@@ -178,7 +179,7 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
     element.dataset.cle = c.id;
     const gardes = compterGardes(l.flatMap((x) => x.garde ?? []));
     element.setAttribute('aria-label', `${n > 1 ? `${nom}, ${n} modèles` : nom}${gardes ? `, ${gardes} en réserve` : ''}`);
-    if (gardes) element.append(h('span', 'gardes-k', `${gardes} en réserve`));
+    if (gardes) element.append(h('span', `gardes-k${MAISONS_BRANCHEES ? ' haut-k' : ''}`, `${gardes} en réserve`));
     if (n > 1) element.append(h('span', 'combien', String(n)));
     return element;
   }

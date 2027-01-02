@@ -167,8 +167,9 @@
 [data-rang='2'] > .cases-m { grid-template-columns: repeat(2, minmax(84px, 1fr)); }
 [data-rang='4'] > .cases-m { grid-template-columns: repeat(4, 66px); }
 .case-m { display: grid; justify-items: center; align-content: center; gap: 3px; min-width: 0; height: 52px; padding: 2px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); }
-/* Grisé : le toucher dit pourquoi. */
+/* Grisé, et la raison dessous. */
 .case-m.gris-m > * { opacity: 0.45; }
+.raison-m { max-width: 290px; margin: 4px 6px 2px; font-size: 12.5px; line-height: 1.25; }
 .case-m .icone { width: 21px; height: 21px; }
 .case-m b { max-width: 100%; font-size: 12px; line-height: 1.05; letter-spacing: -0.02em; text-align: center; white-space: nowrap; }
 .modif-k > .question-cran { max-width: 290px; padding: 8px 6px 4px; }
@@ -206,9 +207,11 @@
 .rangee .bi.terminer:disabled { background: color-mix(in srgb, var(--trait) 45%, var(--carte)); color: color-mix(in srgb, var(--encre) 50%, transparent); }
 :is(.sections-k, .case-k, .ligne-k, .info-k, .look-k, .retour-k, .fort-k, .case-m, .rond-k, .loupe-k):focus-visible { outline-offset: -2px; }
 /* La question « Oui », sur un téléphone couché : seul reste au-dessus le bouton qui l'a posée, et tout tient entre le bandeau et le prix. */
-@media (orientation: landscape) and (max-height: 480px) { .modif-k:has(> .question-cran) > .cases-m { display: block; } .modif-k:has(> .question-cran) > .cases-m > .case-m:not(.oter-k) { display: none; } .modif-k:has(> .question-cran) > .cases-m > .oter-k { width: 72px; } .modif-k > .question-cran > .oui-cran { margin-top: 4px; } }
+@media (orientation: landscape) and (max-height: 480px) { .modif-k:has(> .question-cran) > .cases-m { display: block; } .modif-k:has(> .question-cran) > .cases-m > .case-m:not(.oter-k) { display: none; } .modif-k[data-demande]:has(> .question-cran) > .cases-m > .case-m { display: none; } .modif-k[data-demande]:has(> .question-cran) > .cases-m > .demande-m { display: grid; } .modif-k:has(> .question-cran) > .cases-m > .oter-k { width: 72px; } .modif-k > .question-cran > .oui-cran { margin-top: 4px; } }
 /* « 2 en réserve », au bas de l'image : déjà faits, il n'y a qu'à les placer. */
 .gardes-k { position: absolute; left: 2px; right: 2px; bottom: 26px; padding: 1px 2px; overflow: hidden; border-radius: 8px; background: #5f7f35; color: #fff; font-size: 10.5px; font-weight: 700; line-height: 1.2; text-align: center; pointer-events: none; }
+/* Sur un petit écran, le nom prend deux lignes : la pastille passe en haut, à la place du nombre de modèles. */
+@media (max-height: 600px) { .gardes-k.haut-k { top: 2px; bottom: auto; padding: 1px 0; font-size: 9.5px; letter-spacing: -0.03em; white-space: nowrap; } .case-k:has(> .haut-k) > .combien { display: none; } }
 
 /* La bulle « i » : une question, sa réponse, et presque rien entre deux (demande du créateur). */
 .infos-k > .infos-meuble { display: grid; gap: 5px; }
