@@ -1,6 +1,6 @@
 import { alertesDesTerres } from './terres';
 import { alertesDesAbsents } from './listes-laissees';
-import { alertesDesListes } from './ses-travaux';
+import { alertesDesListes, miettes } from './ses-travaux';
 import { sansBesoins } from './triche-etat';
 import { JOURS_ANNEE } from '../carte/contrat';
 import { MEUBLES } from '../donnees/meubles';
@@ -349,7 +349,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   const manque = vit ? alerteEntrepots(m) : null;
   if (manque) res.push({ id: 'entrepots', niveau: 'info', phrase: manque.phrase, cause: manque.cause, entrepots: manque.lieux.map((l) => l.cle), ou: { x: manque.lieux[0]!.x, y: manque.lieux[0]!.y } });
   for (const { travail: t, raison } of bloques(m)) {
-    if (deLuiMeme(m, t.cle)) continue;
+    if (deLuiMeme(m, t.cle) || miettes(m, t)) continue;
     // L'outil qui manque a déjà sa phrase, avec son bouton.
     if (dites.has(raison) || (m.sim.outils && raisonOutil(m, t) === raison)) continue;
     // Un tas de vivres n'est pas un ennui : l'alerte `ranger` en parle, doucement, et seulement s'il se perd. Sauf quand sa réserve est là, mais enfermée.

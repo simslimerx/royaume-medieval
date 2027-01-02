@@ -22,7 +22,7 @@ import { estNourriture, phraseSansPlace, placePour, stockDe } from './stocks';
 import { aDegager, aRemplir, deLaCle, remplirSelonSaListe } from './entrepots';
 import { dansLaZone } from './zone-peinte';
 import { pecherOuPieger } from './peche-de-chaque-jour';
-import { collecter, ramasserDansSaZone } from './collecte';
+import { collecter, oublierSaZone, ramasserDansSaZone, relireSaZone } from './collecte';
 import { assezDeBois } from './production';
 import { estPorteur, livraison, rangerAuRepos, travailDuPorteur } from './ramassage';
 import { arbresPlantes, replanterPour } from './replante';
@@ -84,6 +84,7 @@ export function transmettre(m: Monde, p: Personne): Personne {
   const q = ordres === p.ordres ? p : { ...p, ordres };
   if (!q.consignesEnAttente || !entend(m, p, q.consignesEnAttente.donnePar)) return q;
   const { consignesEnAttente, ...reste } = q;
+  oublierSaZone(m, p);
   return { ...reste, consignes: consignesEnAttente.liste };
 }
 export const ordreActif = (p: Personne): Ordre | undefined => p.ordres.find((o) => o.transmis && o.attend === undefined);
@@ -186,6 +187,7 @@ export const debuter = (t: Travail): Activite =>
 
 /** Le travail que demandent les ordres permanents : un champ qui n'attend plus, puis la première consigne qui a quelque chose de faisable ; à défaut, le champ que le personnage du joueur lui gardait. */
 export function travailPermanent(m: Monde, p: Personne): Travail | null {
+  relireSaZone(m, p);
   const presse = champConfieQuiPresse(m, p);
   if (presse) return presse;
   for (const c of p.consignes) {

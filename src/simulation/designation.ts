@@ -144,6 +144,13 @@ export function reserver(t: Tache, pour: string | undefined): Tache {
   const { pour: _avant, ...libre } = t;
   return pour === undefined ? libre : { ...libre, pour };
 }
+/** Demandé par le joueur : ce qu'un employé s'était noté de lui-même devient un vrai ordre, que personne n'efface. */
+export function ajouterDemande(m: Monde, n: Neuve, priorite: Priorite, pour?: string): string {
+  const id = ajouterTache(m, n, priorite, pour);
+  const t = m.sim.taches.find((x) => x.id === id);
+  if (t?.genre === 'glaner' && t.pour !== undefined && t.priorite === 1 && priorite > 1) remplacer(m.sim.taches, { ...t, priorite });
+  return id;
+}
 /** Ajoute la tâche. Désigner autrement une chose déjà désignée (enlever un rocher au lieu de le déplacer) remplace l'ancienne tâche. */
 export function ajouterTache(m: Monde, n: Neuve, priorite: Priorite, pour?: string): string {
   const avant = m.sim.taches.find((t) => memeObjet(t, n));

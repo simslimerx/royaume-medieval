@@ -7,7 +7,7 @@ import { OUTILS_VRAIS } from './donnees/outils';
 import { SCIAGE } from './donnees/chantiers';
 import { TRAVAUX } from './donnees/travaux';
 import { horsDesFeux, stockDe, tientDansLeSac } from './stocks';
-import { etatDuRamassage } from './collecte';
+import { endroitFerme, etatDuRamassage, rentreSaCollecte } from './collecte';
 import { lire } from './lecture';
 import { type Monde, entrees } from './monde';
 import { aPrendreIci } from './ordres';
@@ -34,13 +34,13 @@ const peutCouper = (m: Monde, q: Personne): boolean => assezDeBois(m) || tousLes
 const possible = (phrase = ''): Fait => ({ phrase, possible: true });
 const repos = (phrase: string): Fait => ({ phrase, possible: false, repos: true });
 /** Moins d'un de chaque : un reste par terre, sans place où le ranger, ne vaut ni une alerte ni un meuble de plus. */
-const miettes = (m: Monde, t: Travail): boolean => { const s = t.genre === 'ranger' ? stockDe(m, t.cle.slice(2)) : undefined; return !!s && entrees(s.contenu).every(([, q]) => q < 1); };
+export const miettes = (m: Monde, t: Travail): boolean => { const s = t.genre === 'ranger' ? stockDe(m, t.cle.slice(2)) : undefined; return !!s && entrees(s.contenu).every(([, q]) => q < 1); };
 /** Ses provisions, dans le baluchon où elles se gardent : rien à ranger là. */
 const auSec = (m: Monde, t: Travail): boolean => { const s = t.genre === 'ranger' ? stockDe(m, t.cle.slice(2)) : undefined; return !!s?.baluchon && entrees(s.contenu).every(([r]) => tientDansLeSac(r)); };
 function faitDe(m: Monde, p: Personne, c: Consigne, tous: readonly Travail[]): Fait {
   const metier = c.travaux.every((g) => !saitLeMetier(p, g)) ? METIER_VOULU[c.travaux[0]!]?.[0] : undefined;
   if (metier) return { phrase: `Il faut être ${METIERS[metier].nom}`, possible: false };
-  const tout = tous.filter((t) => repondA(t, c) && (t.pour === undefined || t.pour === p.id) && !((miettes(m, t) || auSec(m, t)) && !faisable(m, p, t)));
+  const tout = tous.filter((t) => repondA(t, c) && (t.pour === undefined || t.pour === p.id) && !endroitFerme(m, p, t.cle) && !((miettes(m, t) || auSec(m, t)) && !faisable(m, p, t)));
   // « Ranger » accompagne un bouquet : un tas sans place n'arrête pas « Tenir les champs ».
   const sansRanger = (x: readonly Travail[]): readonly Travail[] => (c.travaux.length > 1 && !x.some((t) => faisable(m, p, t)) ? x.filter((t) => t.genre !== 'ranger') : x);
   const ouverts = sansRanger(tout);
@@ -89,6 +89,11 @@ function faitDe(m: Monde, p: Personne, c: Consigne, tous: readonly Travail[]): F
     switch (r.etat) {
       case 'va': return possible();
       case 'assez': return repos('Il y en a assez');
+      case 'par_terre': return repos('Il y en a déjà par terre, à ranger');
+      case 'petit': return repos('Encore trop jeune pour y aller tout seul');
+      case 'autre': return repos('On en rapporte déjà assez');
+      case 'arrete': return repos(r.phrase);
+      case 'ferme': return { phrase: r.phrase.replace(/\.$/, ''), possible: false };
       case 'revient': return { phrase: 'Tout est ramassé dans sa zone : ça revient en quelques jours', possible: false, viendra: true };
       case 'saison': return repos('Rien à ramasser là en hiver');
       case 'regler': return { phrase: `Dis d’abord combien garder ${r.r === 'paille' ? 'de paille' : 'de pierre'} dans un dépôt`, possible: false };
@@ -120,7 +125,7 @@ function pastilles(m: Monde, p: Personne): Pastille[] {
   if (!p.consignes.length) return [];
   const tous = tousLesTravaux(m);
   const t = p.activite.ordre === undefined ? travailDe(m, p.activite.cle) : null;
-  const rang = t ? p.consignes.findIndex((c) => repondA(t, c) && (t.genre !== 'approvisionner' || pourCeDepot(m, c, t.cle))) : -1;
+  const rang = t ? p.consignes.findIndex((c) => rentreSaCollecte(c, t) || (repondA(t, c) && (t.genre !== 'approvisionner' || pourCeDepot(m, c, t.cle)))) : -1;
   const pause = rang < 0 ? PAUSES[p.activite.genre] : undefined;
   const faits = p.consignes.map((c, i) => (i === rang ? possible(`${TRAVAUX[t!.genre].fait[0]!.toUpperCase()}${TRAVAUX[t!.genre].fait.slice(1)}`) : faitDe(m, p, c, tous)));
   // Aucun de ses travaux n'est en cours : sous le premier qui l'attend, on dit ce qui l'en tient éloigné.
