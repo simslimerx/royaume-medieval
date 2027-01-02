@@ -139,7 +139,7 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - Encore à revoir au chapitre 4 : À quoi il sert ; Quand le toit est troué.
 - Les réponses collées en même temps sur le sous-sol (5) et la chaleur (6) ne sont pas prises.
 
-- « Pour la page a quoi il sert. Nous pourrions une meilleur gestion de plusieurs cas ? » : proposé, chaque pièce du grenier a son usage et les effets s'additionnent ; dans le jeu, rien à régler, ce sont les meubles posés qui comptent. À confirmer.
+- « Pour la page a quoi il sert. Nous pourrions une meilleur gestion de plusieurs cas ? » : proposé, chaque pièce du grenier a son usage et les effets s'additionnent ; dans le jeu, rien à régler, ce sont les meubles posés qui comptent. Refusé : « POUR La section a quoi il sert, revient a lancienne version, car je veux que tout soit libre. Peu importe ou on met les choses, ceci n'a pas dincident. » À éclaircir : est-ce seulement dans le grenier, ou aussi pour le bonus du grenier au sec et du sous-sol au frais ?
 
 ## Pas décidé
 

@@ -24,9 +24,8 @@ const MARGE = 2.6;
 export const env = { ...envPourHeure(13), pxParM: PX };
 const [HAUT, GAUCHE, BAS] = [0, -Math.PI / 2, Math.PI];
 type Pose = [type: string, x: number, y: number, angle: number, plus?: { modele?: number; l?: number; h?: number }];
-export type Usage = 'grain' | 'dormir' | 'foin' | 'vide';
-export interface Gout { taille: 'petit' | 'grand' | 'sans'; mur: string; sol: string; monte: 'echelle' | 'escalier'; echelle: number; /** La trappe rabattue sur le trou du plancher. */ trappe: boolean; /** La grande salle vidée, avec un seul escalier au milieu. */ essai: boolean | 'echelles'; /** Celui des cinq modèles que l'on regarde de près ; -1 : les cinq. */ modele: number; forme: Forme; double: boolean; niveau: number; /** Ce que l'on met au grenier. */ usage: Usage; /** Dans la petite pièce. */ usage2: Usage; tuiles: 'bon' | 'vieilli' | 'troue'; /** Le sous-sol : jusqu'où, ses murs, ce qu'on y met. */ fosse: 'maison' | 'chantier' | 'jardin' | 'terre'; fini: 'mixte' | 'terre' | 'bois' | 'pierre'; reserve: 'vin' | 'vivres' | 'tresor'; /** Posées par le joueur, le long du toit ; aucune : le jeu met les siennes. */ lucarnes: readonly { x: number; nord: boolean }[]; /** Hausse du premier étage et du grenier (%) ; le double au deuxième. */ hausse: number; /** La chaumière a son grenier, sans étage. */ /** L'âtre du bas brûle. */ feu: boolean; chaumiere: boolean; /** L'escalier du jardin au balcon. */ dehors: 'non' | 'droit' | 'tournant' }
-export const GOUT: Gout = { taille: 'petit', mur: 'colombages', sol: 'bois', monte: 'echelle', echelle: 2, trappe: false, essai: false, modele: -1, forme: 'droit', double: false, niveau: 3, usage: 'grain', usage2: 'grain', tuiles: 'bon', fosse: 'jardin', fini: 'mixte', reserve: 'vin', lucarnes: [], hausse: 10, feu: true, chaumiere: false, dehors: 'non' };
+export interface Gout { taille: 'petit' | 'grand' | 'sans'; mur: string; sol: string; monte: 'echelle' | 'escalier'; echelle: number; /** La trappe rabattue sur le trou du plancher. */ trappe: boolean; /** La grande salle vidée, avec un seul escalier au milieu. */ essai: boolean | 'echelles'; /** Celui des cinq modèles que l'on regarde de près ; -1 : les cinq. */ modele: number; forme: Forme; double: boolean; niveau: number; /** Ce que l'on met au grenier. */ usage: 'grain' | 'dormir' | 'foin'; tuiles: 'bon' | 'vieilli' | 'troue'; /** Le sous-sol : jusqu'où, ses murs, ce qu'on y met. */ fosse: 'maison' | 'chantier' | 'jardin' | 'terre'; fini: 'mixte' | 'terre' | 'bois' | 'pierre'; reserve: 'vin' | 'vivres' | 'tresor'; /** Posées par le joueur, le long du toit ; aucune : le jeu met les siennes. */ lucarnes: readonly { x: number; nord: boolean }[]; /** Hausse du premier étage et du grenier (%) ; le double au deuxième. */ hausse: number; /** La chaumière a son grenier, sans étage. */ /** L'âtre du bas brûle. */ feu: boolean; chaumiere: boolean; /** L'escalier du jardin au balcon. */ dehors: 'non' | 'droit' | 'tournant' }
+export const GOUT: Gout = { taille: 'petit', mur: 'colombages', sol: 'bois', monte: 'echelle', echelle: 2, trappe: false, essai: false, modele: -1, forme: 'droit', double: false, niveau: 3, usage: 'grain', tuiles: 'bon', fosse: 'jardin', fini: 'mixte', reserve: 'vin', lucarnes: [], hausse: 10, feu: true, chaumiere: false, dehors: 'non' };
 export const LUCARNES_DU_JEU: Gout['lucarnes'] = [{ x: 5.1, nord: false }, { x: 7.2, nord: false }, { x: 4.6, nord: true }];
 export interface Image { c: HTMLCanvasElement; x: number; y: number; l: number; h: number }
 export interface Batie { id: string; type: string; centre: Vec; /** Ce que l'on voit à chaque étage ; absent : elle n'a pas cet étage. */ vues: Map<number, Image>; /** Toit fermé : lucarnes, étage plus petit, balcon. */ ferme: Image; /** Le toit entier, pour qui n'a pas l'étage regardé. */ toit: Image }
@@ -181,13 +180,12 @@ export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
       pieces: pieces(g.sol, g.mur), ouvertures: [...passages, fen('f1', 'p0', 0, 0.17), fen('f2', 'p0', 0, 0.6), fen('f3', 'p0', 3, 0.4), fen('f4', 'p1', 2, 0.4), fen('f5', 'p1', 0, 0.5), porte('balcon', 'p1', 3, 0.5)],
       meubles: [['lit_bois', 1.1, 1.4, HAUT], ['tapis', 2.7, 2.2, 0], ['coffre', 0.55, 3.1, GAUCHE], ['lit_planches', 6.3, 1.25, HAUT], ['lit_planches', 7.6, 1.25, HAUT], ['tapis', 7.1, 2.9, 0, { modele: 1 }], ...(grand ? [['table_bois', 2, 6, 0], ['chaise', 2, 6.75, BAS], ['etagere', 0.45, 5.9, GAUCHE]] as Pose[] : [])], gens: [[2.9, 2.2, 1.1, 'tisserande']],
     });
-    const affaires: Record<Usage, Pose[]> = {
-      vide: [],
+    const affaires: Record<Gout['usage'], Pose[]> = {
       grain: [['sacs_grain', 0.9, 1.1, 0], ['sacs_grain', 1.9, 1.1, 0.2], ['sacs_grain', 2.9, 1.1, 0.1], ['sacs_grain', 1, 2.1, 0.1], ['sechoir_herbes', 2.7, 2.7, 0], ['coffre_grain', 1.2, 3.5, BAS], ['caisse', 6.3, 1.2, 0], ['caisse', 7.1, 1.2, 0], ['panier', 8.2, 2.7, 0], ['jarre', 6.4, 3.6, 0], ['sacs_grain', 7.4, 3.5, 0]],
       dormir: [['paillasse', 1, 1.6, 0], ['paillasse', 2.3, 1.6, 0.05], ['lit_planches', 3.5, 1.65, 0], ['tapis', 2.6, 3.3, 0], ['coffre', 0.9, 3.6, GAUCHE], ['bougie', 4, 3.2, 0], ['paillasse', 6.4, 1.6, 0], ['paillasse', 7.6, 1.7, 0], ['coffre', 7, 3.7, BAS], ['tabouret', 8.2, 3, 0]],
       foin: [['panier', 4.6, 3.4, 0], ['coffre', 8.1, 3.4, -GAUCHE]],
     };
-    niveaux.set(2, { grenier: true, pieces: pieces('bois', 'bois'), ouvertures: passages, meubles: [...affaires[g.usage].filter((m) => m[1] < 5.5), ...affaires[g.usage2].filter((m) => m[1] >= 5.5)] });
+    niveaux.set(2, { grenier: true, pieces: pieces('bois', 'bois'), ouvertures: passages, meubles: affaires[g.usage] });
   }
   const seul = type === 'chaumiere_simple' && g.chaumiere;
   if (seul) niveaux.set(2, { grenier: true, pieces: plan.pieces.map(({ id, contour: q }) => ({ id, contour: q, sol: 'bois', mur: 'bois' })), ouvertures: [], meubles: [['sacs_grain', 0.9, 1.1, 0], ['sacs_grain', 1.8, 1.1, 0.2], ['paillasse', 1, 2.7, 0], ['panier', 2.6, 2.9, 0], ['sechoir_herbes', 2.8, 1.5, 0]] });
@@ -243,8 +241,7 @@ export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
       if (niveau.cave) { const terre = decaler(tour2, 0.5); ombreContact(c, terre, 0.3, 0.8); polygoneEncre(c, terre, '#3d2a1c', { ep: TRAIT.fort, graine: 8 }); ombreInterne(c, terre, 0.4, 0.8); }
       const bord = decaler(tour2, 0.16);
       scene(c, objets, bord);
-      if (niveau.grenier && artisan) for (const [x, y, l, h, k] of [[1.5, 1.5, 1.25, 0.95, 3], [2.7, 2.9, 1.3, 0.9, 8], [1.1, 3.1, 0.8, 0.8, 12], [7.1, 1.8, 1.1, 1.05, 17]] as const) {
-        if ((x < 5.5 ? g.usage : g.usage2) !== 'foin') continue;
+      if (niveau.grenier && g.usage === 'foin') for (const [x, y, l, h, k] of [[1.5, 1.5, 1.25, 0.95, 3], [2.7, 2.9, 1.3, 0.9, 8], [1.1, 3.1, 0.8, 0.8, 12], [7.1, 1.8, 1.1, 1.05, 17]] as const) {
         const tas = ovale(o.x + x, o.y + y, l, h, k, 0.13, 0, 26);
         ombre(c, tas, 0.35); ombreContact(c, tas, 0.2, 0.5);
         paille(c, tas, { graine: k, teinte: PALETTE.toitChaume, desordre: 0.9 }); bomber(c, tas, 0.5); contourEncre(c, tas, { ep: TRAIT.moyen, graine: k });
