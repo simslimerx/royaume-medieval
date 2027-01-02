@@ -66,8 +66,6 @@ it('des gestes au hasard sur des maisons à étages : rien dans le vide, rien à
       if (faute) { const c = `${nom.split(' ')[0]} : ${faute}`; if (!vus.has(c) || vus.get(c)!.length > journal.join().length) vus.set(c, `g${g} ${journal.join('\n  ')}`); break; }
     }
   }
-  expect([...vus].map(([a, b]) => `${a}
-  ${b}`).join('
-')).toBe('');
+  expect([...vus].map(([a, b]) => `${a} : ${b}`)).toEqual([]);
   expect(acceptes).toBeGreaterThan(500);
 });
