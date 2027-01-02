@@ -6,13 +6,15 @@ import { contient } from '../modele/geometrie';
 import type { PlanMaison } from '../modele/plan';
 import { PROPRIETAIRE_JOUEUR, proprietaireDe } from '../modele/portes';
 import { COUCHER, LEVER } from '../rendu/env';
-import type { Personne } from './contrat';
-import { libreDe, prendreLibre } from './cote';
+import type { Personne, Stock } from './contrat';
+import { estFait } from './bati';
+import { libreLa, prendreLibre } from './cote';
 import type { IdRessource } from '../donnees/ressources';
 import type { EtatDemeures } from './demeures-etat';
 import type { ResteLanterne } from './lanternes-etat';
 import { DANS_LE_NOIR, HEURES_NUIT, LANTERNES, REGARNIR, TORCHE } from './donnees/lanternes';
-import { DT, type Monde, mettre, noter, parEtat, quantite } from './monde';
+import { DT, type Monde, mettre, noter, parEtat, quantite, vue } from './monde';
+import { estPrise, peutSeServir } from './terres';
 
 /**
  * Les lanternes s'épuisent et se regarnissent ; sous terre, chacun prend une lumière de sa maison, ou va lentement dans le noir. Rien de
@@ -53,29 +55,40 @@ export function lumierePortee(etat: EtatJeu, p: Pick<Personne, 'lumiere'>): { so
 export const pasDansLeNoir = (p: Pick<Personne, 'noir'>): number => (p.noir ? DANS_LE_NOIR.marche : 1);
 export const ouvrageDansLeNoir = (p: Pick<Personne, 'noir'>): number => (p.noir ? DANS_LE_NOIR.ouvrage : 1);
 
-/** La maison sous laquelle il est. */
-const maisonDessus = (etat: EtatJeu, p: Personne): PlanMaison | undefined => etat.maisons.find((m) => { const q = planDuNiveau(m, p.auNiveau!); return !!q && contoursMonde(q).some((c) => contient(c, p, 0.3)); });
+/** La maison sous laquelle il est : celle qui le contient vraiment ; à défaut, contre son mur. Deux maisons peuvent se toucher. */
+function maisonDessus(etat: EtatJeu, p: Personne): PlanMaison | undefined {
+  const sous = (marge: number): PlanMaison | undefined => etat.maisons.find((m) => { const q = planDuNiveau(m, p.auNiveau!); return !!q && contoursMonde(q).some((c) => contient(c, p, marge)); });
+  return sous(0) ?? sous(0.3);
+}
 
 const resteDe = (m: Monde, l: MeublePose): number => Math.min(dureeDe(l), m.sim.demeures!.lanternes?.find((x) => x.id === l.id)?.reste ?? Infinity);
 function ecrire(m: Monde, l: MeublePose, reste: number): void {
   const d = m.sim.demeures!;
   const autres = (d.lanternes ?? []).filter((x) => x.id !== l.id);
   const { lanternes: _l, ...sans } = d;
-  const liste = reste >= dureeDe(l) ? autres : [...autres, { id: l.id, reste: Math.max(0, reste) }].sort((a, b) => (a.id < b.id ? -1 : 1));
+  // Un arrondi de calcul ne laisse pas une lanterne ni vide ni allumée.
+  if (reste < 1e-6) reste = 0;
+  const liste = reste >= dureeDe(l) ? autres : [...autres, { id: l.id, reste }].sort((a, b) => (a.id < b.id ? -1 : 1));
   const suite: EtatDemeures = { ...sans, ...(liste.length && { lanternes: liste }) };
   m.sim.demeures = suite;
 }
-/** Y remettre de quoi brûler, pris en réserve. Faux : il n'y en a plus, elle reste éteinte. */
-function regarnie(m: Monde, l: MeublePose): boolean {
+/**
+ * Y remettre de quoi brûler, pris en réserve. Faux : il n'y en a plus, elle reste éteinte. `p` : qui la tient, et il ne prend que là où il a
+ * le droit ; personne : c'est celle du joueur, posée chez lui, et ses réserves à lui servent, jamais celles d'une famille.
+ */
+function regarnie(m: Monde, l: MeublePose, p?: Personne): boolean {
   const [[r, q]] = Object.entries(estLanterne(l) ? REGARNIR.lanterne : REGARNIR.torche) as [[IdRessource, number]];
   // Ce qui est mis de côté pour un atelier n'est pas à nous.
-  if (libreDe(m, r) < q) return false;
-  noter(m, 'brule', r, prendreLibre(m, r, q));
+  const la = (s: Stock): boolean => (p ? peutSeServir(m, p, s, r) : !estPrise(m, s));
+  if (libreLa(m, r, la) < q) return false;
+  noter(m, 'brule', r, prendreLibre(m, r, q, undefined, la));
   ecrire(m, l, dureeDe(l));
   return true;
 }
 /** Elle doit servir : pleine, ou regarnie. */
-const prete = (m: Monde, l: MeublePose): boolean => resteDe(m, l) > 1e-9 || regarnie(m, l);
+const prete = (m: Monde, l: MeublePose, p?: Personne): boolean => resteDe(m, l) > 0 || regarnie(m, l, p);
+/** Encore en chantier, elle n'éclaire pas, ne brûle rien et ne se prend pas. */
+const faite = (m: Monde, l: MeublePose): boolean => estFait(vue(m), l.id);
 
 /** Chaque minute : on prend une lumière en descendant, on la rend en remontant, et elle s'use dans la main. */
 export function tenirLumieres(m: Monde): void {
@@ -87,8 +100,8 @@ export function tenirLumieres(m: Monde): void {
       mettre(personnes, i, libre);
       continue;
     }
-    let porte = p.lumiere === undefined ? undefined : m.etat.meubles.find((l) => l.id === p.lumiere && sePorte(l));
-    if (porte && !prete(m, porte)) porte = undefined;
+    let porte = p.lumiere === undefined ? undefined : m.etat.meubles.find((l) => l.id === p.lumiere && sePorte(l) && faite(m, l));
+    if (porte && !prete(m, porte, p)) porte = undefined;
     porte ??= aPrendre(m, p);
     if (porte) ecrire(m, porte, resteDe(m, porte) - DT);
     const noir = !porte && !eclaireeIci(m, p);
@@ -103,7 +116,7 @@ function aPrendre(m: Monde, p: Personne): MeublePose | undefined {
   const chez = maisonDessus(m.etat, p);
   if (!chez) return undefined;
   const prises = new Set(m.sim.personnes.flatMap((q) => (q.lumiere !== undefined && q.id !== p.id ? [q.lumiere] : [])));
-  return m.etat.meubles.filter((l) => l.maisonId === chez.id && sePorte(l) && niveauDuMeuble(l) >= 0 && !prises.has(l.id)).sort((a, b) => porteeDeLumiere(b) - porteeDeLumiere(a) || (a.id < b.id ? -1 : 1)).find((l) => prete(m, l));
+  return m.etat.meubles.filter((l) => l.maisonId === chez.id && sePorte(l) && niveauDuMeuble(l) >= 0 && !prises.has(l.id) && faite(m, l)).sort((a, b) => porteeDeLumiere(b) - porteeDeLumiere(a) || (a.id < b.id ? -1 : 1)).find((l) => prete(m, l, p));
 }
 /** Une lumière posée éclaire-t-elle la pièce où il est ? */
 function eclaireeIci(m: Monde, p: Personne): boolean {
@@ -112,8 +125,8 @@ function eclaireeIci(m: Monde, p: Personne): boolean {
   const plan = chez && planDuNiveau(chez, n);
   const piece = plan && contoursMonde(plan).find((c) => contient(c, p, 0.3));
   if (!piece) return false;
-  const vue = vueDuNiveau(m.etat, n, chez.id);
-  return vue.meubles.some((l) => !!MEUBLES[l.type]?.lumiere && contient(piece, poseMonde(vue, l)) && (!estLanterne(l) || resteDe(m, l) > 1e-9) && allumee(m, l));
+  const ici = vueDuNiveau(m.etat, n, chez.id);
+  return ici.meubles.some((l) => !!MEUBLES[l.type]?.lumiere && faite(m, l) && contient(piece, poseMonde(ici, l)) && (!estLanterne(l) || resteDe(m, l) > 0) && allumee(m, l));
 }
 /** Un foyer n'éclaire que s'il a du bois. */
 const allumee = (m: Monde, l: MeublePose): boolean => MEUBLES[l.type]!.categorie !== 'cuisson' || m.sim.stocks.some((s) => s.objetId === l.id && quantite(s.contenu, 'bois') > 0);
@@ -122,9 +135,9 @@ const allumee = (m: Monde, l: MeublePose): boolean => MEUBLES[l.type]!.categorie
 const nuitPassee = (heure: number): number => { const h = (Math.round(heure) + 23) % 24; return h >= COUCHER || h < LEVER ? 1 : 0; };
 function brulerPosees(m: Monde): void {
   const tenues = new Set(m.sim.personnes.flatMap((p) => (p.lumiere === undefined ? [] : [p.lumiere])));
-  const lanternes = m.etat.meubles.filter(estLanterne);
-  // Celles qu'on a enlevées s'oublient.
-  const la = new Set([...lanternes.map((l) => l.id), ...m.etat.meubles.filter((l) => l.type === 'torche').map((l) => l.id)]);
+  const lanternes = m.etat.meubles.filter((l) => estLanterne(l) && faite(m, l));
+  // Celles qu'on a enlevées s'oublient ; rangée en réserve, ou portée à sa place, elle garde ce qui lui reste.
+  const la = new Set([...m.etat.meubles.filter(sePorte), ...(m.sim.ranges ?? []), ...(m.sim.faits ?? []).filter((f) => f.sorti)].map((l) => l.id));
   if (m.sim.demeures!.lanternes?.some((l) => !la.has(l.id))) { const { lanternes: l, ...sans } = m.sim.demeures!; const reste = l!.filter((x) => la.has(x.id)); const suite: EtatDemeures = { ...sans, ...(reste.length && { lanternes: reste }) }; m.sim.demeures = suite; }
   const occupes = new Set(m.sim.personnes.filter(sousTerre).map((p) => `${maisonDessus(m.etat, p)?.id}/${p.auNiveau}`));
   for (const l of lanternes) {
