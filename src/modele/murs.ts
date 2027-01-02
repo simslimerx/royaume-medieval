@@ -12,7 +12,7 @@ import { ecrireCarreaux, lireCarreaux, partager, transposer } from './sols-dedan
 import { aire, boite, contient, distance, estPoint, fois, intersection, largeurMin, milieu, moins, penetration, plus, projeter, rectangle, scalaire, segmentDans, versLocal, versMonde } from './geometrie';
 import { type Graphe, type Numeroteur, composantes, deduireSalles, normaliserMurs, panDe } from './graphe';
 import { batisAutour, boitePoint, elargir, meublesDehorsAutour, meublesDuBas, objetsAutour, tracesAutour } from './index-spatial';
-import { aDesHauts, copierHauts, fondreHauts, neTientPlus, partagerHauts, planDuNiveau, suivreEnHaut } from './etages-maison';
+import { aDesHauts, copierHauts, fondreHauts, hautsDaplomb, neTientPlus, partagerHauts, planDuNiveau, suivreEnHaut } from './etages-maison';
 import { LIEU_PROTEGE, PHRASES_SAUVAGES, chezSoi, maisonsPres } from './monde';
 import { direPassages, passagesDuMuret } from './portails-chemin';
 import { hallesDe } from './halles';
@@ -375,7 +375,7 @@ export function conclure({ etat, n, anciens, avant, voulu, trait, neufs = trait 
   // Le sol peint suit le lieu où il se trouve : sa pièce, ou le dehors s'il n'est plus dans aucune.
   const { maisons: partages, reste: dessusDehors } = voulu.dalles ? partager(derives, lireCarreaux(voulu.dalles)) : { maisons: derives, reste: new Map<number, string>() };
   // Une maison seulement déplacée garde ses listes : ce qui s'en souvient n'est pas à refaire.
-  const nouveaux = partages.map((m) => garderListes(m, anciens.find((x) => x.id === m.id)));
+  const nouveaux = partages.map((m) => garderListes(anciens.length > 1 ? hautsDaplomb(m, id) : m, anciens.find((x) => x.id === m.id)));
 
   // Une pièce au milieu d'une autre, qui ne tenait que par ce mur : elle ferait une maison dans la maison.
   for (const [i, m] of nouveaux.entries()) for (const x of nouveaux.slice(i + 1)) {

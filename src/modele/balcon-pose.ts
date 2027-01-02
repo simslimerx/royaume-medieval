@@ -117,7 +117,7 @@ function avecPoteaux(etat: EtatJeu, n: Niveau, vue: EtatJeu): { etat: EtatJeu; v
   const libres = dansUnOuvert ? [] : vides.filter(([k]) => !hauts.some((h) => surLeBas(h, n, versLocal(h, point(k)))) && (!ouverts.length || pourraitPorter(etat, n, point(k))));
   if (!vides.length && !gommees.length) return null;
   const zone = vides.length ? [point(vides[0]![0])] : undefined;
-  let projet: (Projet & { bouge: number }) | null = null;
+  let projet: (Projet & { bouge: number; contre: number; loin: number }) | null = null;
   let [commence, petit] = [false, false];
   for (const h of hauts) {
     if (estCommence(h, n)) { commence = true; continue; }
@@ -145,7 +145,10 @@ function avecPoteaux(etat: EtatJeu, n: Niveau, vue: EtatJeu): { etat: EtatJeu; v
     const gardes = tous.filter((b) => b === avecNeuf[0] || ![...b].some(neuf) || [...b].some((k) => fixes.has(k) || restes.has(k)));
     const S = new Set(gardes.flatMap((b) => [...b]));
     const bouge = [...S].filter(neuf).length + parties.size;
-    if (!bouge || (projet && bouge <= projet.bouge)) continue;
+    // Entre deux maisons, il est à celle contre laquelle on l'a peint, ou à son balcon que l'on prolonge ; sinon à la plus proche.
+    const contre = ajoutees.filter(([k]) => touche(new Set([k]), (v) => maison(v) || la.has(v))).length;
+    const loin = Math.min(Infinity, ...ajoutees.map(([k]) => Math.min(...bordsSous(h, n).map(([p, q]) => projeter(point(k), p, q).d))));
+    if (!bouge || (projet && (contre - projet.contre || projet.loin - loin || bouge - projet.bouge) <= 0)) continue;
     if (!parties.size && !avecNeuf.length) continue;
     const sien = plusDe(ajoutees.map(([, s]) => s)) ?? plusDe(la.values()) ?? 'bois';
     const peinte = new Map(ajoutees);
@@ -154,7 +157,7 @@ function avecPoteaux(etat: EtatJeu, n: Niveau, vue: EtatJeu): { etat: EtatJeu; v
     // Ne se refont que les galeries que le neuf touche, ou que la gomme a entamées.
     const touchees = new Set([...G.keys()].filter((id) => pleines.has(id) || gardes.some((b) => [...b].some(neuf) && cases.get(id)!.some((k) => b.has(k)))));
     const voisins = gardes.filter((b) => [...b].some((k) => neuf(k) || restes.has(k)));
-    projet = { maison: h, a, sols: new Map([...sols].filter(([k]) => voisins.some((b) => b.has(k)))), fondues: touchees, bouge };
+    projet = { maison: h, a, sols: new Map([...sols].filter(([k]) => voisins.some((b) => b.has(k)))), fondues: touchees, bouge, contre, loin };
   }
   // Ce qui dépasse d'un trait qui tient s'en va sans rien dire.
   if (!projet) return !vides.length || vides.length < neuves.length ? null : { raison: commence ? RAISONS_ETAGE.ferme : !libres.length ? RAISONS_BALCON.toit : petit && libres.length < 4 ? RAISONS_BALCON.petit : RAISONS_ETAGE.poteaux, ...(zone && { zone }) };

@@ -1,6 +1,6 @@
 import type { Peintre } from '../../../catalogue/peintre';
 import type { Recette } from '../../../donnees/recettes';
-import { RESSOURCES } from '../../../donnees/ressources';
+import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
 import { recettePoste } from '../../../economie/couts';
 import { GRENIER, type Niveau, appuiDe, estCommence, etageDe, pieceSous, planDuNiveau, versMonde } from '../../../modele';
 import {
@@ -8,7 +8,7 @@ import {
   retirerNiveau, sommetDe,
 } from '../../../modele/chantier-etages';
 import { lireCarreaux } from '../../../modele/sols-dedans';
-import { type Commence, MODELES_BALUSTRADE, type ModeleBalustrade, type PlanMaison, segmentsMur } from '../../../modele/plan';
+import { type Commence, type Liaison, MODELES_BALUSTRADE, type ModeleBalustrade, type PlanMaison, segmentsMur } from '../../../modele/plan';
 import { balconDe, changerBalustrade, estOte, longueurBalustrade, modeleBalustrade, oterPan, remettrePan } from '../../../modele/balustrade';
 import { dessinerBalustrade } from '../../../rendu/maison/balcon';
 import { dessinerPoteau } from '../../../rendu/maison/murs';
@@ -20,6 +20,8 @@ import { dessinerLucarne } from '../../../rendu/maison/lucarnes';
 import { PALETTE } from '../../../rendu/palette';
 import { planches, tuiles } from '../../../rendu/textures';
 import { recetteLiaison } from '../../../simulation';
+import { batiMaisonDe } from '../../../simulation/bati';
+import { nomDuNiveauBati } from '../../../simulation/etages-maisons';
 import { BALUSTRADES, HAUSSE, NIVEAU_ETAGE, NOMS_ECHELLES, NOMS_ESCALIERS, NOMS_FORMES, RECETTE_LUCARNE } from '../../../simulation/donnees/etages-maisons';
 import type { EtatJeu } from '../../contrat';
 import { type Devis, devisDeMaison, devisDuNiveau } from '../devis';
@@ -119,8 +121,12 @@ export function prixDIci(s: Session): Morceau[] | null {
     const a = appuiDe(m, n);
     const dessous = vieux && JSON.stringify(planDuNiveau(vieux, a)!.murs) !== JSON.stringify(planDuNiveau(m, a)!.murs) ? (a ? devisDuNiveau(e.etat, m.id, a) : devisDeMaison(e.etat, m)) : null;
     if (dessous) return [...enMorceaux(ensemble(devisDuNiveau(e.etat, m.id, n)?.lignes ?? [], dessous.lignes)), { texte: 'Poteaux compris' }];
-    return [...enMorceaux(devisDuNiveau(e.etat, m.id, n)?.lignes ?? []), ...(perdu ? [{ texte: etageDe(m, GRENIER) ? 'Le grenier monte, le toit d’avant est perdu' : 'Le toit d’avant est perdu' }] : [])];
+    return [...enMorceaux(avecLeBout(e.etat, m, n, devisDuNiveau(e.etat, m.id, n)?.lignes ?? [])), ...(perdu ? [{ texte: etageDe(m, GRENIER) ? 'Le grenier monte, le toit d’avant est perdu' : 'Le toit d’avant est perdu' }] : [])];
   });
+}
+/** Sous un grenier déjà bâti, l'échelle continue jusqu'à lui : ce bout de plus se paie avec l'étage. */
+function avecLeBout(etat: EtatJeu, m: PlanMaison, n: number, lignes: Devis['lignes']): Devis['lignes'] {
+  return n < GRENIER && etageDe(m, GRENIER) && batiMaisonDe(etat, nomDuNiveauBati(m.id, GRENIER)) ? ensemble(lignes, devisDuNiveau(etat, m.id, GRENIER)?.lignes ?? []) : lignes;
 }
 /** Deux devis à payer ensemble. */
 function ensemble(a: Devis['lignes'], b: Devis['lignes']): Devis['lignes'] {
@@ -195,7 +201,7 @@ export function menuCommence(s: Session): { titre: string; sous: string; copier?
       const r = commeEnBas(s.partie.reel, id, n);
       if (!r.ok) return s.avis(r.raison, 'limite');
       const d = s.vit ? devisDuNiveau(r.etat, id, n) : null;
-      const prix = d?.lignes.map((l) => `${l.voulu}\u00a0${RESSOURCES[l.ressource].nom.toLowerCase()}`).join(', ');
+      const prix = d && avecLeBout(r.etat, r.etat.maisons.find((x) => x.id === id)!, n, d.lignes).map((l) => `${l.voulu}\u00a0${RESSOURCES[l.ressource].nom.toLowerCase()}`).join(', ');
       s.construire.demander({ titre: 'Comme en bas ?', texte: `Les murs et les fenêtres d’en bas, d’un coup.${prix ? ` Il faut ${prix} ; ${d!.duree}.` : ''} Le toit d’avant est perdu.${etageDe(c.maison, GRENIER) ? ` Le grenier monte avec le toit. ${SOULEVER.texte}` : ''}`, faire: () => void s.appliquer(s.partie.surLeTout((e) => commeEnBas(e, id, n)), false) });
     },
   };
@@ -255,9 +261,19 @@ export function menuHaut(s: Session): { titre: string; sous?: string; richesse?:
   const mieux = x.richesse < max && !dispoDe(s.partie.etat, x.richesse + 1).acquis;
   return {
     titre: `${NOMS_FORMES[x.forme]}${x.double ? ', double' : ''}`, sous: noms[x.richesse] ?? '',
-    ...(mieux && { richesse: () => { if (faire((e) => enrichirLiaison(e, m.id, x.id, x.richesse + 1))) s.avis(`${noms[x.richesse + 1]} : c’est commandé.`, 'info', true); } }),
+    ...(mieux && { richesse: () => enrichir(s, m, x, noms[x.richesse + 1]!) }),
     enlever: () => { if (faire((e) => retirerLiaison(e, m.id, x.id))) s.hautChoisi = null; },
   };
+}
+/** Plus riche d'un cran : le prix d'abord, puis « Oui ». */
+function enrichir(s: Session, m: PlanMaison, x: Liaison, nom: string): void {
+  const richesse = x.richesse + 1;
+  const faire = (): void => { if (s.appliquer(s.partie.surLeTout((e) => enrichirLiaison(e, m.id, x.id, richesse)), false)) s.avis(`${nom} : c’est commandé.`, 'info', true); };
+  if (!s.vit) return faire();
+  const r = recetteLiaison({ ...x, richesse });
+  const k = x.bati !== undefined ? (HAUSSE[x.bati] ?? 1) : niveauxDeLiaison(m, x).slice(1).reduce((t, n) => t + (HAUSSE[n] ?? 1), 0);
+  const prix = Object.entries(fois(r, k)).map(([q, v]) => `${v}\u00a0${RESSOURCES[q as IdRessource].nom.toLowerCase()}`).join(', ');
+  s.construire.demander({ titre: `${nom} ?`, texte: `Il faut ${prix} ; ${enTemps(r.jours * k)}. L’ancien sert jusqu’à ce que le neuf soit bâti, puis rend la moitié de ses matériaux.`, faire });
 }
 const nomBalustrade = (m: ModeleBalustrade | 'simple'): string => (m === 'simple' ? 'Bois simple' : BALUSTRADES[m].nom);
 /** Le modèle de la balustrade que l'on touche : tout le tour change. */

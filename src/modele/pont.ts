@@ -55,6 +55,12 @@ export function accorder(plan: PlanMurs, id: Numeroteur, avant: PlanMurs | null 
   const g = normaliserMurs(plan, id);
   return deriver(plan, g, deduireSalles(g, avant, id, sol));
 }
+/** Un plan refait d'aplomb, comme à la lecture d'une partie : sans mur en double, ni porte sans mur. */
+export function daplomb(plan: PlanMurs, id: Numeroteur): PlanMurs {
+  const net = accorder(plan, id);
+  const placees = new Set(placerOuvertures(net).map((o) => o.ouverture));
+  return placees.size === net.ouvertures.length ? net : { ...net, ouvertures: net.ouvertures.filter((o) => placees.has(o)) };
+}
 /** Assemble la maison à partir d'un graphe d'aplomb et de ses salles. */
 export function deriver(plan: PlanMaison, g: Graphe, salles: Salle[]): PlanMurs {
   const couvertes = salles.filter((s) => !s.cour);
