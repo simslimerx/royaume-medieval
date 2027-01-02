@@ -12,7 +12,7 @@ import { caseLibre, grilleDe } from './grille';
 import { type Monde, ajouterA, entrees, quantite } from './monde';
 import { nomDuRangement } from './rangement';
 import { estOffert } from './richesse';
-import { type Conteneur, aDesCases, capaciteDe, casesDe, conteneursDe, enTout, poserASol, prendre, stockDe } from './stocks';
+import { type Conteneur, aDesCases, capaciteIci, casesDe, conteneursDe, enTout, poserASol, prendre, stockDe } from './stocks';
 import { type ResultatTache, commander } from './taches';
 
 /** Les rangements à cases, côté joueur : lire ce qu'il y a dans chacune, et choisir ce qu'on y met. Le compte des cases : `cases.ts` ; ce qu'elles valent pour qui range : `stocks.ts`, `rangement.ts`, `entrepots.ts`. */
@@ -91,7 +91,7 @@ export function vueAmelioration(m: Pick<Monde, 'etat' | 'sim'>, objetId: string)
   if (!c && !offre.visible) return null;
   const f = c ? null : faisable(m.etat, { genre, type });
   const raison = c ? undefined : !offre.permis ? 'Ton rang ne le permet pas encore.' : f?.possible === false ? f.raison : undefined;
-  const par = casesDe(m.etat, { objetId, type })?.par ?? capaciteDe(type)?.quantite ?? 0;
+  const par = casesDe(m.etat, { objetId, type })?.par ?? capaciteIci(m.etat, type)?.quantite ?? 0;
   return { type, nom: nomDuRangement(type), par, materiaux: besoinPalier(genre, k.type, type, tarifDe(m.etat, objetId))?.materiaux ?? {}, ...(c && { avancement: c.total > 0 ? Math.min(1, c.fait / c.total) : 0 }), ...(raison && { raison }) };
 }
 /** Où déposer les matériaux : devant, puisqu'on ne marche pas dans un rangement déjà bâti. */

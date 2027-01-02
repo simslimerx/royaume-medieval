@@ -3,7 +3,7 @@ import { sauvageDe } from '../../modele';
 import { croissanceDe } from '../../modele/croissance';
 import { parIdentifiant } from '../../modele/index-spatial';
 import { SAC } from '../../simulation/donnees/ressources';
-import { ATELIERS, ateliersDesFamilles, croutesDeSel, ETABLE, type IdAtelier, lireCases, lireElevage, lireFours, aRamasserAuPied, culturesActives, fauchee, jeunesArbres, marquesAuSol, recolteActive, outils, piedDe, stocks, tachesMarquees, arbresLaisses } from '../../simulation';
+import { ATELIERS, ateliersDesFamilles, croutesDeSel, ETABLE, type IdAtelier, lireCases, lireElevage, lireFours, reservesVues, aRamasserAuPied, culturesActives, fauchee, jeunesArbres, marquesAuSol, recolteActive, outils, piedDe, stocks, tachesMarquees, arbresLaisses } from '../../simulation';
 import type { RAMASSAGE } from '../../simulation/donnees/travaux';
 import type { Sauvage } from '../../carte/contrat';
 import type { Vec } from '../../rendu/contrat';
@@ -108,7 +108,7 @@ export class Recolte {
   private jour = -1;
   private saison = '';
   private etatRamasses = '';
-  private lu: { taches: unknown; entames: unknown; stocks: unknown; marques: unknown; ramasses: unknown; sauvages: unknown; outils: unknown; fours: unknown; meubles: unknown; a: number } | null = null;
+  private lu: { taches: unknown; entames: unknown; stocks: unknown; marques: unknown; ramasses: unknown; sauvages: unknown; outils: unknown; fours: unknown; meubles: unknown; or: unknown; a: number } | null = null;
   private places = new Map<string, { cle: string; zone: Boite }>();
   /** Arbres plantés vus en train de tomber : une souche ne retient pas son essence. */
   private readonly tombes: (Origine & Vec)[] = [];
@@ -125,10 +125,12 @@ export class Recolte {
       return this.changer([], new Map(), etat);
     }
     const { lu } = this;
-    const meme = !!lu && lu.taches === s.taches && lu.entames === s.entames && lu.stocks === s.stocks && lu.marques === s.marques && lu.ramasses === s.ramasses && lu.sauvages === etat.carte.sauvages && lu.outils === s.outils && lu.fours === s.fours && (lu.meubles === etat.meubles || !this.gardes.size);
+    // L'or que l'on voit bouge avec les pièces, et avec ce que l'on finit de bâtir. Maisons éteintes : rien à suivre.
+    const or = s.demeures ? `${Math.floor(s.pieces)}|${s.faits?.length ?? 0}` : undefined;
+    const meme = !!lu && lu.or === or && lu.taches === s.taches && lu.entames === s.entames && lu.stocks === s.stocks && lu.marques === s.marques && lu.ramasses === s.ramasses && lu.sauvages === etat.carte.sauvages && lu.outils === s.outils && lu.fours === s.fours && (lu.meubles === etat.meubles || !(this.gardes.size || s.demeures));
     // Les souches vieillissent même quand rien d'autre ne bouge.
     if (lu && t - lu.a < (meme ? 5000 : CADENCE)) return [];
-    this.lu = { taches: s.taches, entames: s.entames, stocks: s.stocks, marques: s.marques, ramasses: s.ramasses, sauvages: etat.carte.sauvages, outils: s.outils, fours: s.fours, meubles: etat.meubles, a: t };
+    this.lu = { taches: s.taches, entames: s.entames, stocks: s.stocks, marques: s.marques, ramasses: s.ramasses, sauvages: etat.carte.sauvages, outils: s.outils, fours: s.fours, meubles: etat.meubles, or, a: t };
     const liste: Recoltee[] = [];
     const designes: { x: number; y: number; r: number }[] = [];
     // Un arbre tombé que l'on a laissé là reste couché, sans personne autour.
@@ -232,6 +234,8 @@ export class Recolte {
     const rateliers = etat.meubles.filter((m) => m.type === 'ratelier_outils');
     const libres = rateliers.length ? outils(etat)?.familles.flatMap((f) => f.outils.filter((o) => o.tenuPar === undefined)) : undefined;
     if (libres) rateliers.forEach((m, i) => gardes.set(m.id, { outils: libres.slice(i * OUTILS_PAR_RATELIER, (i + 1) * OUTILS_PAR_RATELIER).map((o) => ({ type: o.outil, qualite: o.qualite, usure: cran(1 - o.etat, CRANS_USURE) })) }));
+    // Maisons allumées : ces meubles-là montrent ce qu'ils gardent à l'unité près, et les coffres leur or.
+    for (const [id, stock] of reservesVues(etat)) gardes.set(id, { stock });
     this.gardes = gardes;
     this.sortes = sortes;
     this.designes = designes;

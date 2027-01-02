@@ -1,3 +1,4 @@
+import { MEUBLES_MAISONS } from '../donnees/meubles';
 import type { IdRessource } from '../donnees/ressources';
 import { fetePartagee } from './lignee';
 import { entrainDeFete } from './metiers';
@@ -78,6 +79,7 @@ function possede(etat: EtatJeu, id: string): boolean {
 }
 /** Une seule fonction pour tous les menus et le marchand : faut-il le montrer, et peut-on en prendre un neuf ? Les deux vont ensemble, sauf pour ce que l'on possède déjà de bien plus riche : cela se voit, se pose et se déplace, sans se racheter. Tout, tant que le réglage est éteint. */
 export function estOffert(etat: EtatJeu, id: string): { visible: boolean; permis: boolean } {
+  if (MEUBLES_MAISONS.has(id.slice(id.indexOf('/') + 1)) && etat.simulation && !etat.simulation.demeures) return { visible: false, permis: false };
   const n = niveauDesChoses(etat);
   if (n === null) return { visible: true, permis: true };
   const permis = achetableAuNiveau(id, n);
@@ -94,7 +96,7 @@ export interface Ouverture {
 /** Tout ce que l'échelle place à ce niveau, ce qui n'est pas libre d'abord. On le voit et on le pose déjà trois niveaux plus tôt. */
 export const ouvertesAuNiveau = (niveau: number): Ouverture[] =>
   (Object.entries(NIVEAUX_OBJETS) as [FamilleObjet, Readonly<Record<string, NiveauObjet>>][])
-    .flatMap(([famille, l]) => Object.entries(l).flatMap(([id, o]): Ouverture[] => (o.niveau === niveau && !o.attend ? [{ id: `${famille}/${id}`, famille, nom: o.nom, conseil: !!o.libre }] : [])))
+    .flatMap(([famille, l]) => Object.entries(l).flatMap(([id, o]): Ouverture[] => (o.niveau === niveau && !o.attend && !o.maisons ? [{ id: `${famille}/${id}`, famille, nom: o.nom, conseil: !!o.libre }] : [])))
     .sort((a, b) => Number(a.conseil) - Number(b.conseil));
 
 // ───────────── Monter, descendre ─────────────

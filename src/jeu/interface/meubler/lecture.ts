@@ -16,7 +16,7 @@ import { FOURNEES, PLAT_AU_GARDE_MANGER, RANGEMENT, SALE, lieuDuType } from '../
 import { BAIN, BAINS, BEAUTE, BOIS_SEC, ETUDE, LITS, SAISIE, SEL, TABLE, TRIES, VEILLEE } from '../../../simulation/donnees/roles';
 import { LIT_POUR_DEUX } from '../../../simulation/donnees/lignee';
 import { EPOUVANTAIL } from '../../../simulation/donnees/travaux';
-import { accepteIci, capaciteDe, minerauxRanges } from '../../../simulation/stocks';
+import { accepteIci, capaciteIci, minerauxRanges } from '../../../simulation/stocks';
 import type { EtatJeu } from '../../contrat';
 import { devisObjet, etatCarte } from '../devis';
 import { devisAuMetre, lireTresor } from '../lectures';
@@ -65,13 +65,17 @@ export function ressourceConnue(etat: EtatJeu, r: IdRessource): boolean {
 }
 /** Les ressources que ce meuble accepte dans ce pays, et que le joueur connaît. */
 export const ressourcesDe = (etat: EtatJeu, type: string): IdRessource[] =>
-  (capaciteDe(type) ? (Object.keys(RESSOURCES) as IdRessource[]).filter((r) => accepteIci(etat, type, r) && ressourceConnue(etat, r)) : []);
+  (capaciteIci(etat, type) ? (Object.keys(RESSOURCES) as IdRessource[]).filter((r) => accepteIci(etat, type, r) && ressourceConnue(etat, r)) : []);
 
 function lireRangement(etat: EtatJeu, type: string): LectureMeuble['rangement'] {
-  const c = capaciteDe(type);
+  const c = capaciteIci(etat, type);
   const tresor = MEUBLES[type]?.capacite;
   // Les pièces s'y comptent toutes seules : rien à porter.
-  if (tresor && 'or' in tresor) return { phrase: `Garde ${nombre(tresor.or)} pièces à l’abri, sans rien à y porter.`, lignes: [] };
+  if (tresor && 'or' in tresor) {
+    const pieces = `Garde ${nombre(tresor.or)} pièces à l’abri, sans rien à y porter.`;
+    // Maisons allumées : ses places à part, pour de vrais bijoux.
+    return c ? { phrase: `${pieces} À part : ${c.quantite > 1 ? `${nombre(c.quantite)} places` : 'une place'} pour tes bijoux et tes pierres fines.`, lignes: [] } : { phrase: pieces, lignes: [] };
+  }
   const l = ressourcesDe(etat, type);
   if (!c || !l.length) return { phrase: 'On n’y range rien.', lignes: [] };
   if (l.length === 1) return { phrase: '', lignes: [{ ressource: l[0]!, texte: quantiteEnClair(l[0]!, c.quantite) }] };

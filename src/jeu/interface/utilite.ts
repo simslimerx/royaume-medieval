@@ -1,7 +1,8 @@
 import { ficheExterieur } from '../../donnees/exterieur';
 import { ficheMobilier } from '../../donnees/mobilier';
 import { ABRIS } from '../../simulation/donnees/chantiers';
-import { MEUBLES } from '../../donnees/meubles';
+import { CAPACITES_MAISONS, MEUBLES } from '../../donnees/meubles';
+import { MAISONS_BRANCHEES } from './ajouts';
 import { RESSOURCES } from '../../donnees/ressources';
 
 /** À quoi servent les meubles d'une même famille, quand leur fiche ne le dit pas. */
@@ -38,7 +39,7 @@ export function utiliteDehors(id: string): string {
 export function utiliteDe(type: string): string {
   const f = MEUBLES[type];
   if (!f) return '';
-  const c = f.capacite;
+  const c = (MAISONS_BRANCHEES && 'quantite' in (f.capacite ?? {}) && CAPACITES_MAISONS[type]) || f.capacite;
   const garde = c && 'ressources' in c ? `Garde jusqu’à ${c.quantite} mesures${c.ressources.length <= 3 ? ` : ${c.ressources.map((r) => RESSOURCES[r].nom.toLowerCase()).join(', ')}` : ''}.` : '';
   return f.utilite ?? (garde || USAGES[f.categorie] || '');
 }

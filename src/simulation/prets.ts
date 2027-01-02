@@ -27,6 +27,7 @@ import { type EtatPrets, type Gage, type Pret, type Rect, SANS_PRET, detteDe, de
 import { piecesALAbri, saisissable } from './roles';
 import { estNourriture, prendre } from './stocks';
 import { type ResultatTache, commander } from './taches';
+import { auCoffre } from './tresors';
 import { type Regard, LE_BANQUIER, deplaire, leSeigneur, malusDe, refusDeTenue } from './tenue';
 
 /**
@@ -255,7 +256,7 @@ function saisir(m: Monde, p: Pret): void {
 const prendAussi = (m: Pick<Monde, 'sim'>, p: Pret): boolean => !!m.sim.roles && p.fin - (PRET.jours + p.delais * PRET.delai.jours) * MINUTES_JOUR > m.sim.roles.depuis;
 /** Les marchandises les moins chères d'abord, par unités entières, et rien de plus une fois la dette couverte. Rend ce qui reste dû, négatif s'il a pris de trop (`saisir` le rend en pièces) ; jamais de quoi vivre ni de quoi travailler. */
 function prendreDesMarchandises(m: Monde, du: number, pris: string[], pret: string): number {
-  const l = m.sim.stocks.flatMap((s) => entrees(s.contenu).filter(([r]) => saisissable(m, s, r, estNourriture(r))).map(([r, q]) => ({ s, r, q: Math.floor(q + 1e-6), prix: coutRessource(r) }))).filter((x) => x.q >= 1 && x.prix > 0);
+  const l = m.sim.stocks.flatMap((s) => entrees(s.contenu).filter(([r]) => !auCoffre(m, s.objetId) && saisissable(m, s, r, estNourriture(r))).map(([r, q]) => ({ s, r, q: Math.floor(q + 1e-6), prix: coutRessource(r) }))).filter((x) => x.q >= 1 && x.prix > 0);
   const compte = new Map<IdRessource, number>();
   for (const x of l.sort((a, b) => a.prix - b.prix || (a.s.id < b.s.id ? -1 : 1))) {
     if (du <= 0) break;

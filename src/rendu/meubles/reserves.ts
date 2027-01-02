@@ -463,7 +463,7 @@ export function gardeManger(p: Plan) {
 }
 
 /** Bouteille couchée, goulot vers la pièce. */
-function couchee(ctx: Ctx, x: number, y: number, L: number, W: number, verre: string, graine: number, cire: string): void {
+export function couchee(ctx: Ctx, x: number, y: number, L: number, W: number, verre: string, graine: number, cire: string): void {
   const [a, b] = [y - L / 2, y + L / 2];
   const forme = [{ x: x - W / 2, y: a }, { x: x + W / 2, y: a }, { x: x + W / 2, y: b - L * 0.36 }, { x: x + W * 0.17, y: b - L * 0.22 }, { x: x + W * 0.17, y: b }, { x: x - W * 0.17, y: b }, { x: x - W * 0.17, y: b - L * 0.22 }, { x: x - W / 2, y: b - L * 0.36 }];
   ombreContact(ctx, forme, 0.025, 0.55);

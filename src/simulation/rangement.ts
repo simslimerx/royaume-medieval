@@ -24,7 +24,7 @@ import { plusAuSel } from './roles';
 import type { Conserve, OrdreConserve } from './cuisine-etat';
 import { type Monde, changer, entrees, estVide, memoire, noter, quantite, remplacer, retirer, total, version } from './monde';
 import { prendAutour } from './terres';
-import { accepte, capaciteDe, casesDe, conteneursDe, deposer, prendre } from './stocks';
+import { accepte, capaciteDe, capaciteIci, casesDe, conteneursDe, deposer, prendre } from './stocks';
 
 /**
  * Ranger, c'est garder. Rien n'oblige à le faire : le sac et la caravane du départ tiennent tout au sec, et un tas se mange d'abord. Mais par
@@ -163,7 +163,7 @@ function lotDe(m: Monde, stockId: string, quoi?: Conserve, qui?: Personne): LotT
   const s = m.sim.stocks.find((x) => x.id === stockId);
   const f = s && FOURNEES[typeDe(m, s) ?? ''];
   if (!m.sim.cuisine || !s || !f) return { raison: 'On ne peut ni fumer ni sécher ici.' };
-  const place = capaciteDe(typeDe(m, s)!)!.quantite - total(s.contenu);
+  const place = capaciteIci(m.etat, typeDe(m, s)!)!.quantite - total(s.contenu);
   if (place < FOURNEE.min) return { raison: f.quoi === 'frais' ? 'Le fumoir est plein.' : 'Le séchoir est plein.' };
   const pres = m.sim.stocks.filter((x) => x.genre !== 'foyer' && x.id !== s.id && Math.hypot(x.x - s.x, x.y - s.y) <= FOURNEE.rayon).sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y));
   let reste = Math.min(place, f.parFournee);
@@ -251,7 +251,7 @@ export function vueConserves(m: Monde, objetId: string): VueConserves | null {
   const type = s && typeDe(m, s);
   const f = m.sim.cuisine && type ? FOURNEES[type] : undefined;
   if (!s || !f || !type) return null;
-  const capacite = capaciteDe(type)!.quantite;
+  const capacite = capaciteIci(m.etat, type)!.quantite;
   const pres = m.sim.stocks.filter((x) => x.genre !== 'foyer' && x.id !== s.id && Math.hypot(x.x - s.x, x.y - s.y) <= FOURNEE.rayon);
   const herbesAutour = f.quoi === 'herbes' ? Math.max(0, herbesDe(m) - m.sim.stocks.filter((x) => herbesPendues(m, x)).reduce((n, x) => n + quantite(x.contenu, 'legumes'), 0)) : 0;
   const offres = (f.quoi === 'frais' ? (['poisson', 'viande'] as const) : (['herbes'] as const)).map((quoi): OffreConserve => {
@@ -332,7 +332,7 @@ function denree(m: Monde, s: Stock, r: IdRessource, q: number): DenreeRangee {
 export function vueReserve(m: Monde, s: Stock): VueReserve {
   const type = typeDe(m, s);
   const lieu = lieuDuStock(m, s);
-  const capacite = type ? capaciteDe(type)?.quantite : undefined;
+  const capacite = type ? capaciteIci(m.etat, type)?.quantite : undefined;
   const occupe = total(s.contenu);
   const contenu = entrees(s.contenu).sort((a, b) => b[1] - a[1]).map(([r, q]) => denree(m, s, r, q));
   return {
@@ -369,8 +369,8 @@ export interface SePerd {
 }
 /** Le meuble à conseiller : que l'on sache faire, et assez grand pour la moitié de ce qui traîne ; sinon le plus grand qu'on sache faire. */
 function meublePour(m: Monde, f: FicheRangement & { ressource: IdRessource }, q: number): string | undefined {
-  const bons = f.meubles.filter((t) => accepte(capaciteDe(t)!, f.ressource) && faisable(m.etat, { genre: Object.hasOwn(MEUBLES, t) ? 'meuble' : 'exterieur', type: t }).possible);
-  return bons.find((t) => capaciteDe(t)!.quantite >= q / 2) ?? bons.sort((a, b) => capaciteDe(b)!.quantite - capaciteDe(a)!.quantite)[0];
+  const bons = f.meubles.filter((t) => accepte(capaciteIci(m.etat, t)!, f.ressource) && faisable(m.etat, { genre: Object.hasOwn(MEUBLES, t) ? 'meuble' : 'exterieur', type: t }).possible);
+  return bons.find((t) => capaciteIci(m.etat, t)!.quantite >= q / 2) ?? bons.sort((a, b) => capaciteIci(m.etat, b)!.quantite - capaciteIci(m.etat, a)!.quantite)[0];
 }
 const PLURIELS: ReadonlySet<IdRessource> = new Set(['legumes', 'legumes_serre', 'fruits', 'graines_plants']);
 /** Ce qui se perd en ce moment, le plus gros d'abord, et quoi faire. Vide quand le réglage est éteint. */

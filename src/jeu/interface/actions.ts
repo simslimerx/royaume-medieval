@@ -11,6 +11,7 @@ import type { PlanMaison } from '../../modele/plan';
 import { longueurTrace } from '../../modele/trace';
 import type { Vec } from '../../rendu/contrat';
 import type { Cible, CibleMur, CibleNature, EtatJeu } from '../contrat';
+import { lireCoffre, ouvrirCoffre } from '../../simulation';
 import { resteCaravane } from './caravane';
 import { type Ouvre, ouvrirMur } from './construire/changer';
 import { QUART, tournerDe } from './edition';
@@ -191,10 +192,13 @@ function composer(s: Session): PetitMenu | null {
       const f = m && MEUBLES[m.type];
       if (!m || !f) return null;
       const mieux = lireMeublePose(etat, m.id)?.amelioration;
+      // Maisons allumées : un coffre s'ouvre et se ferme ; son modèle ne dit plus s'il est ouvert.
+      const coffre = lireCoffre(etat, m.id);
+      const ouvrir = coffre?.ouvrable ? [a('ouvrir-coffre', coffre.ouvert ? 'Fermer' : 'Ouvrir', 'coffre', () => void s.appliquer(ouvrirCoffre(etat, m.id, !coffre.ouvert)))] : [];
       return {
-        titre: nomComplet(f.nom, f.modeles[m.modele]), details,
+        titre: coffre?.abri ? f.nom : nomComplet(f.nom, f.modeles[m.modele]), details,
         actions: [
-          deplacer, ...(autres(sorteDuMeuble(m.type), f.modeles.length) ? [changer('modele', 'Modèle', 'modele')] : []),
+          ...ouvrir, deplacer, ...(autres(sorteDuMeuble(m.type), f.modeles.length) ? [changer('modele', 'Modèle', 'modele')] : []),
           ...(mieux && typeof mieux !== 'string' ? [changer('ameliorer', 'Améliorer', 'monter')] : []),
           ...(m.type === 'tapis' ? [tiroir('teinte', 'Couleur', 'teinte')] : []),
           ...(offre(etat, { source: 'meuble', id: m.type }).permis ? [copie()] : []),

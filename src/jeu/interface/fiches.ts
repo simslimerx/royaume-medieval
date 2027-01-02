@@ -43,6 +43,7 @@ import { ficheGibier, lignesChien } from './chasse';
 import { closAupres, ficheBasseCour, ficheEnclos, ficheGarder, fichePre, ficheRatelier, ficheRuche, infosEtable, lignePre, lignesClos, lignesFumier } from './elevage';
 import { direCout, fautDemander } from './demander';
 import { type Materiau, abregerPhrase, direAttente, infosMateriaux, materiauxDe } from './materiaux';
+import { avecTresor } from './tresor-fiche';
 import { lignesReparation, lignesToit } from './entretien';
 import { ficheConfier, lignesConfier } from './confier';
 import { ficheAQui, ligneAQui, ligneSonLit } from './lits';
@@ -452,7 +453,7 @@ function ficheReserve(etat: EtatJeu, nom: string, s: VueStock): Fiche {
 function ficheUsage(etat: EtatJeu, id: string, nom: string, abrite: boolean): Fiche | null {
   if (abrite) return { titre: nom, lignes: [...ligneAQui(etat, id), dormir(etat)] };
   const s = stockDeLObjet(etat, id);
-  return !s ? null : s.genre === 'foyer' ? ficheFeu(etat, id, nom, s) : ficheReserve(etat, nom, s);
+  return avecTresor(etat, id, nom, !s ? null : s.genre === 'foyer' ? ficheFeu(etat, id, nom, s) : ficheReserve(etat, nom, s), proposer);
 }
 
 // ───────────────────────────── Le personnage ─────────────────────────────

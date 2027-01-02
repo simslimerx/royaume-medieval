@@ -10,6 +10,8 @@ export interface NiveauObjet {
   readonly niveau: number;
   readonly libre?: true;
   readonly attend?: true;
+  /** Apporté par la mise à jour des maisons : pas annoncé dans les listes de niveaux tant qu'elle n'est pas en ligne. */
+  readonly maisons?: true;
 }
 const libre = (nom: string, niveau: number): NiveauObjet => ({ nom, niveau, libre: true });
 const des = (nom: string, niveau: number): NiveauObjet => ({ nom, niveau });
@@ -22,6 +24,9 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     bois_cerf: { nom: 'Ramure de cerf', niveau: 21, attend: true }, hure_sanglier: { nom: 'Hure de sanglier', niveau: 23, attend: true }, peau_loup: { nom: 'Peau de loup', niveau: 24, attend: true }, peau_ours: { nom: 'Peau d’ours', niveau: 25, attend: true },
     // Elle sort du métier à tapisser : jamais proposée à la commande.
     tapisserie: { nom: 'Tapisserie', niveau: 18, attend: true },
+    // La mise à jour des maisons : proposés seulement quand elle est allumée (`estOffert`).
+    tas_or: { nom: 'Tas d’or', niveau: 3, libre: true, maisons: true }, sac_pieces: { nom: 'Sac de pièces', niveau: 4, libre: true, maisons: true }, cordes_viande: { nom: 'Cordes à viande', niveau: 4, libre: true, maisons: true }, barre_viande: { nom: 'Barre à viande', niveau: 6, libre: true, maisons: true },
+    couronne_viande: { nom: 'Couronne à viande', niveau: 8, maisons: true }, tonneau_gros: { nom: 'Gros tonneau ouvert', niveau: 9, maisons: true }, tonneau_robinet: { nom: 'Tonneau à robinet', niveau: 11, maisons: true }, table_fromages: { nom: 'Table à fromages', niveau: 10, maisons: true },
     souche: libre('Souche', 1), billot: libre('Billot de cuisine', 1), foyer: libre('Foyer', 1), paillasse: libre('Paillasse', 1), grande_paillasse: libre('Grande paillasse', 1), berceau: libre('Berceau', 1),
     buche: libre('Bûche', 2), bougie: libre('Bougie', 2), chat: libre('Chat', 2), tablette: libre('Tablette', 2), sechoir_herbes: libre('Séchoir à herbes', 2), panier: libre('Panier', 2),
     pot_cache: libre('Pot de terre caché', 3), perche_peaux: libre('Perche à peaux', 3), sacs_grain: libre('Sacs de grain', 3), cruche_bols: libre('Cruche et bols', 3), seau: libre('Seau', 3), ecritoire: libre('Écritoire', 3),

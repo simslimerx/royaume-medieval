@@ -51,7 +51,7 @@ describe('le verbe suit la nature de l’ouvrage', () => {
       Planter: 'chene arbre_bleu buisson massif_fleurs haie bouleau sapin hetre pin saule pommier cerisier olivier fougere herbes_hautes roseaux potager bac_fleurs roses lavande tulipes marguerites tournesols coquelicots bordure_fleurs rang_vigne',
       Creuser: 'puits puits_fortune',
       Accueillir: 'chat chien',
-      Poser: 'plante_pot vase_fleurs rocher statue lampadaire',
+      Poser: 'tas_or plante_pot vase_fleurs rocher statue lampadaire',
       Tailler: 'souche buche billot buste pierre_gravee pierre_souvenir',
       Peindre: 'portrait',
       Monter: 'etal meule_foin meule_charbon meule_briques',
@@ -61,7 +61,7 @@ describe('le verbe suit la nature de l’ouvrage', () => {
         'perche_peaux armoire_peaux armoire_apparat tapisserie banc_polisseur paillasse lit_bois coffre etagere table_bois chaise bougie lanterne tapis tapis_noue tapis_haute_laine tapis_apparat tonneau banc baquet lit_planches lit_sculpte panier armoire treteaux table_ciree tabouret banc_coussins tablette ecritoire bureau_simple comptoir seau bassine baignoire_bois torche chandelier ' +
         'lit_colonnes lit_rideaux lit_courtines baldaquin baldaquin_dore buffet commode cabinet_tiroirs armoire_marquetee armoire_joyaux table_ronde table_sculptee table_marquetee table_marbre table_banquet chaise_haut_dossier fauteuil canape fauteuil_brode trone bureau_casiers secretaire table_ecriture bureau_marbre cabinet_royal ' +
         'cuve_drap baignoire_cuivre baignoire_etain bain_pierre bassin_marbre lampe_huile candelabre torchere lustre lustre_diamants pot_cache bourse_cuir cassette coffre_serrure coffre_cloute coffre_fort coffre_fort_scelle armoire_forte tresor_royal casier_bois rangee_bois casier_pierre rangee_pierre casier_marbre rangee_marbre sacs_grain jarre caisse huche_pain saloir ratelier_outils garde_manger casier_vin coffre_grain cellier armoire_etoffes sechoir_herbes crochets_cheminee ' +
-        'ratelier_barres ratelier_foin rouet egouttoir moule_chandelles table_couture ecrin_gemmes table_cuisine etabli_cuisine comptoir_cuisine plan_carrele pierre_eau comptoir_patissier comptoir_marbre office_royal balai_seau cruche_bols peau_bete trophee_chasse bois_cerf hure_sanglier peau_loup peau_ours cage_oiseau instrument miroir metier_tapisserie horloge armure harpe garde_feu chaudron_cuivre mortier_bronze pichets_etain vaisselier_etain evier_gres coutellerie_acier miroir_argent gueridon_marbre aiguiere_argent nef_or enclume soufflet_forge ' +
+        'sac_pieces tonneau_gros tonneau_robinet barre_viande couronne_viande cordes_viande table_fromages ratelier_barres ratelier_foin rouet egouttoir moule_chandelles table_couture ecrin_gemmes table_cuisine etabli_cuisine comptoir_cuisine plan_carrele pierre_eau comptoir_patissier comptoir_marbre office_royal balai_seau cruche_bols peau_bete trophee_chasse bois_cerf hure_sanglier peau_loup peau_ours cage_oiseau instrument miroir metier_tapisserie horloge armure harpe garde_feu chaudron_cuivre mortier_bronze pichets_etain vaisselier_etain evier_gres coutellerie_acier miroir_argent gueridon_marbre aiguiere_argent nef_or enclume soufflet_forge ' +
         'banc_jardin abreuvoir tonneaux_caisses charrette panneau pancarte_piquet pancarte_poteaux ecriteau_suspendu ardoise_chevalet plaque_bronze banderole enseigne torche_jardin brasero lanterne_jardin lanterne_murale fanions guirlande_lanternes ruche_paille ruche_tronc epouvantail meule_affuter babillard mangeoire cuve_tanneur chevalet_sciage grande_paillasse berceau meule_bras cuve_biere metier_tisser pupitre_copiste bibliotheque etabli_orfevre coffret_etoiles arbre_oiseaux oeuf_nid couronne_fete',
     };
     const du = new Map(Object.entries(attendus).flatMap(([verbe, ids]) => ids.split(' ').map((id) => [id, verbe] as const)));
@@ -73,8 +73,8 @@ describe('le verbe suit la nature de l’ouvrage', () => {
   });
   it('chaque chose du jeu a le bon article', () => {
     const masculins = new Set(('abreuvoir appentis arbre âtre babillard bac bain balai baldaquin banc baquet bas bassin berceau billot bouleau brasero bûcher buffet buisson bureau buste cabinet canapé candélabre casier cerisier chandelier chat chaudron chevalet ' +
-      'chêne chien coffre coffret comptoir dépôt écriteau écrin établi œuf égouttoir épouvantail étal évier fauteuil fourneau four foyer fumoir garde grenier guéridon hêtre instrument kiosque lampadaire lit lustre massif métier miroir mortier moule moulin muret office olivier ' +
-      'panier panneau parc pin plan pommier portrait pot potager poulailler pressoir puits pupitre rang râtelier rayonnage rocher rouet rucher saloir sapin saule séchoir seau secrétaire soufflet tabouret tapis tas tonneau trésor trône trophée vaisselier vase').split(' '));
+      'chêne chien coffre coffret comptoir dépôt écriteau écrin établi œuf égouttoir épouvantail étal évier fauteuil fourneau four foyer fumoir garde grenier gros guéridon hêtre instrument kiosque lampadaire lit lustre massif métier miroir mortier moule moulin muret office olivier ' +
+      'panier panneau parc pin plan pommier portrait pot potager poulailler pressoir puits pupitre rang râtelier rayonnage rocher rouet rucher sac saloir sapin saule séchoir seau secrétaire soufflet tabouret tapis tas tonneau trésor trône trophée vaisselier vase').split(' '));
     const types = new Set([...Object.keys(RECETTES_EXTERIEUR), ...Object.keys(ABRIS), ...Object.keys(RECETTES_OBJETS)]);
     const noms = [...Object.values(MEUBLES).map((f) => f.nom), ...[...types].flatMap((t) => ficheExterieur(t)?.nom ?? [])];
     // Un nouveau nom ? Range son premier mot ici, ou parmi les féminins et les pluriels de `libelles.ts`.
