@@ -9,32 +9,32 @@
     {
      "id": "casier",
      "nom": "Le casier à vin",
-     "dit": "En haut vide, au milieu à moitié, en bas plein. Vingt-quatre places, une par bouteille."
+     "dit": "En haut vide, en bas plein. Au milieu, il se remplit d’une unité à la fois, puis se vide. Vingt-quatre places, une par bouteille."
     },
     {
      "id": "tonneaux",
      "nom": "Les trois tonneaux",
-     "dit": "En haut vide, au milieu à moitié, en bas plein. Le petit de poisson (18 places), le gros ouvert de viande (40) et celui à robinet (40). Les deux gros sont neufs : à gauche, ils n’existent pas."
+     "dit": "En haut vide, en bas plein. Au milieu, il se remplit d’une unité à la fois, puis se vide. Le petit de poisson (18 places), le gros ouvert de viande (40) et celui à robinet (40). Les deux gros sont neufs : à gauche, ils n’existent pas."
     },
     {
      "id": "caisse",
      "nom": "La caisse et le panier",
-     "dit": "En haut vide, au milieu à moitié, en bas plein. La caisse passe de 20 à 40 places."
+     "dit": "En haut vide, en bas plein. Au milieu, il se remplit d’une unité à la fois, puis se vide. La caisse passe de 20 à 40 places."
     },
     {
      "id": "maie",
      "nom": "La maie et la table à fromages",
-     "dit": "En haut vide, au milieu à moitié, en bas plein. Le blé monte dans la maie ; la table à fromages est neuve."
+     "dit": "En haut vide, en bas plein. Au milieu, il se remplit d’une unité à la fois, puis se vide. Le blé monte dans la maie ; la table à fromages est neuve."
     },
     {
      "id": "viande",
      "nom": "La viande pendue",
-     "dit": "En haut vide, au milieu à moitié, en bas plein. La barre, la couronne et les cordes : douze crochets chacune. Tout est neuf."
+     "dit": "En haut vide, en bas plein. Au milieu, il se remplit d’une unité à la fois, puis se vide. La barre, la couronne et les cordes : douze crochets chacune. Tout est neuf."
     },
     {
      "id": "vetements",
      "nom": "Le coffre à vêtements",
-     "dit": "En haut vide, au milieu à moitié, en bas plein. Ouvert, on y voit le tissu et les habits."
+     "dit": "En haut vide, en bas plein. Au milieu, il se remplit d’une unité à la fois, puis se vide. Ouvert, on y voit le tissu et les habits."
     }
    ]
   },
@@ -44,40 +44,45 @@
     {
      "id": "petits",
      "nom": "Les petits coffres",
-     "dit": "Le pot caché, la bourse de cuir et la cassette. Ils se remplissent en premier."
+     "dit": "Le pot caché, la bourse de cuir et la cassette. Ton or monte puis redescend : le plus petit se remplit d’abord."
     },
     {
-     "id": "coffrespeu",
-     "nom": "Les grands coffres, peu d’or",
-     "dit": "Avec 4 000 pièces. Les bijoux qu’on y voit sont les vrais. Dans Agir, tiens le doigt sur un coffre pour le fermer ou l’ouvrir."
-    },
-    {
-     "id": "coffresplein",
-     "nom": "Les grands coffres pleins",
-     "dit": "Avec 46 050 pièces. Les coffres se remplissent d’abord, puis les sacs, puis le tas par terre."
+     "id": "grands",
+     "nom": "Les grands coffres",
+     "dit": "Le coffre à serrure, le clouté et le coffre-fort. Ton or monte puis redescend."
     },
     {
      "id": "sacs",
      "nom": "Les sacs de pièces",
-     "dit": "Un sac tient 1 500 pièces et se pose sur un meuble."
+     "dit": "Quand les coffres sont pleins, les sacs se remplissent : 1 500 pièces chacun."
     },
     {
-     "id": "tas500",
-     "nom": "Le tas : 500 pièces",
-     "dit": "Ici, aucun coffre : tout l’or est par terre."
+     "id": "tas",
+     "nom": "Le tas d’or",
+     "dit": "De 0 à 30 000 pièces, puis de retour à 0."
     },
     {
-     "id": "tas5000",
-     "nom": "Le tas : 5 000 pièces",
-     "dit": "Le même tas, dix fois plus d’or."
+     "id": "bijoux",
+     "nom": "Les bijoux dans le coffre",
+     "dit": "Un bijou de plus, puis un de moins. Ils ont leurs places à part : ils ne prennent jamais la place de l’or."
     },
     {
-     "id": "tas30000",
-     "nom": "Le tas : 30 000 pièces",
-     "dit": "Deux montagnes qui se rejoignent."
+     "id": "porter",
+     "nom": "Mettre un bijou au coffre",
+     "dit": "Ton personnage ramasse chaque bijou et le porte au coffre. Dans ton jeu : Agir, tiens le doigt sur le coffre, puis « Y mettre » et « Ranger »."
     }
    ]
   }
  ],
- "questions": []
+ "questions": [
+  {
+   "chapitre": 2,
+   "cle": "bijoumain",
+   "texte": "Un bijou par terre se voit comme une petite caisse, et ton personnage le porte dans son sac à dos. Que veux-tu ?",
+   "reponses": [
+    "Voir le vrai bijou, par terre et dans sa main",
+    "Garder la caisse et le sac à dos"
+   ]
+  }
+ ]
 }
