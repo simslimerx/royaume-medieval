@@ -78,13 +78,35 @@ let ruine: 'debout' | 'ramassee' | 'deblayee' | 'laissee' = 'debout';
 let fiche = 2;
 /** La ruine d'une maison qui avait des étages. */
 let hauts = false;
+/** La ruine laissée à la nature : deux, cinq ou dix ans. */
+let friche: 1 | 2 | 3 = 3;
 /** Le sol de la maison qui vieillit. */
 let sol: Sol = 'terre_battue';
 let agee: { cle: string; image: Image } | null = null;
+/** Trois formes de bâtiment, pour voir que la ruine épouse la sienne. */
+type Forme3 = 'rectangle' | 'l' | 'tour';
+let forme: Forme3 = 'rectangle';
+const FORMES: Record<Exclude<Forme3, 'rectangle'>, { contour: [number, number][]; porte: number; fenetre: number }> = {
+  l: { contour: [[0, 0], [5.2, 0], [5.2, 2.4], [2.6, 2.4], [2.6, 4.6], [0, 4.6]], porte: 4, fenetre: 0 },
+  tour: { contour: [[1.45, 0], [3.55, 0], [5, 1.4], [5, 3.1], [3.55, 4.5], [1.45, 4.5], [0, 3.1], [0, 1.4]], porte: 4, fenetre: 0 },
+};
+let planAge: EtatJeu['maisons'][number] | null = null;
+/** La vraie maison du pays s'efface le temps de la page des ruines : sinon, on la verrait dépasser sous une autre forme. */
+function cacher(oui: boolean): void {
+  const { partie } = app.session; const e = partie.etat; const interne = partie as unknown as { h: { present: EtatJeu } };
+  const la = planAge && e.maisons.some((h) => h.id === planAge!.id);
+  if (oui && !la) return; if (!oui && (la || !planAge)) return;
+  interne.h = { ...interne.h, present: { ...e, maisons: oui ? e.maisons.filter((h) => h.id !== planAge!.id) : [...e.maisons, planAge!] } };
+  app.session.version++;
+}
 function imageAgee(m: Batie): Image {
   const [a, o] = [age, n === 0];
-  const k = `${matiere}${a}${o}${ruine}${sol}${hauts}`;
-  if (agee?.cle !== k) agee = { cle: k, image: peindreAgee(app.session.partie.etat.maisons.find((h) => h.id === m.id)!, planToutFait('chaumiere_simple')!.meubles, matiere, a, o, ruine, sol, hauts) };
+  const k = `${matiere}${a}${o}${ruine}${sol}${hauts}${friche}${forme}`;
+  if (agee?.cle !== k) {
+    const h = app.session.partie.etat.maisons.find((q) => q.id === m.id) ?? planAge!; const f = forme === 'rectangle' ? null : FORMES[forme];
+    const plan = f ? { ...h, pieces: [{ ...h.pieces[0]!, contour: f.contour.map(([x, y]) => ({ x, y })) }], ouvertures: [{ ...h.ouvertures[0]!, cote: f.porte, position: 0.5 }, { ...h.ouvertures[1]!, cote: f.fenetre, position: 0.5 }] } : h;
+    agee = { cle: k, image: peindreAgee(plan, planToutFait('chaumiere_simple')!.meubles, matiere, a, o, ruine, sol, hauts, friche) };
+  }
   return agee.image;
 }
 const selonAns = (): number => Math.min(4, Math.floor((ans / VIES[matiere].ans) * 4 + 1e-9));
@@ -222,9 +244,8 @@ function habiller(): void {
       const l = (b: HTMLElement[]): HTMLElement => { const d = document.createElement('div'); d.append(...b); return d; };
       const f = VIES[matiere];
       const faire = (q: typeof ruine, a = 4): void => { ruine = q; age = a; cle = ''; habiller(); };
-      const rebatie = age === 0;
-      const mot = rebatie ? (hauts ? 'On recommence par le bas, un tiers de moins à payer. Les étages se rebâtissent ensuite, un par un.' : 'Rebâtie au même endroit. Un tiers de moins à payer : les fondations ont servi.') : hauts && ruine === 'debout' ? 'Tout s’est effondré : les étages sont tombés les uns sur les autres. Il faut recommencer.' : hauts && ruine === 'deblayee' ? `La place est nette. Tu as repris ${f.recup}, et un tiers du bois des étages.` : { debout: 'Ta maison est en ruine. Tes meubles et tes réserves sont dans les débris.', ramassee: 'Tu as repris les trois quarts de tes affaires. Le reste est brisé ou gâté.', deblayee: `La place est nette. Tu as repris ${f.recup}.`, laissee: 'Dix ans plus tard : l’herbe et un jeune arbre l’ont gagnée. Elle ne disparaît jamais seule.' }[ruine];
-      return [dit(mot), l([bouton('Sans étage', 'Sans étage', !hauts, () => { hauts = false; faire('debout'); }, ''), bouton('Avec des étages', 'Avec des étages', hauts, () => { hauts = true; faire('debout'); }, '')]), l((Object.keys(VIES) as Matiere[]).map((x) => bouton(VIES[x].nom, VIES[x].nom, x === matiere, () => { matiere = x; faire('debout'); }, ''))), l([bouton('Ramasser', 'Ramasser', ruine === 'ramassee', () => faire('ramassee'), ''), bouton('Déblayer', 'Déblayer', ruine === 'deblayee', () => faire('deblayee'), ''), bouton('Rebâtir', 'Rebâtir', rebatie, () => faire('debout', 0), ''), bouton('La laisser', 'La laisser', ruine === 'laissee', () => faire('laissee'), '')]), l([bouton('Revoir la ruine', 'Revoir la ruine', false, () => faire('debout'), '')])];
+      const mot = { debout: hauts ? 'Tout s’est effondré : les étages sont tombés les uns sur les autres.' : 'Ta maison est en ruine. Tes meubles et tes réserves sont dans les débris.', ramassee: 'Tu as repris les trois quarts de tes affaires. Le reste est brisé ou gâté.', deblayee: `Tu as repris ${f.recup}${hauts ? ', et un tiers du bois des étages' : ''}. Pour rebâtir, passe par Construire.`, laissee: ['', 'Deux ans plus tard : les herbes et le lierre arrivent.', 'Cinq ans plus tard : des buissons, des fougères et un petit bouleau.', 'Dix ans plus tard : la nature a tout repris. La ruine ne disparaît jamais seule.'][friche]! }[ruine];
+      return [dit(mot), l([...([['rectangle', 'Carrée'], ['l', 'En L'], ['tour', 'Tour']] as const).map(([x, m]) => bouton(m, `Forme : ${m}`, forme === x, () => { forme = x; faire(ruine); }, '')), bouton(hauts ? 'Avec étages' : 'Sans étage', 'Étages', hauts, () => { hauts = !hauts; faire('debout'); }, '')]), l((Object.keys(VIES) as Matiere[]).map((x) => bouton(VIES[x].nom, VIES[x].nom, x === matiere, () => { matiere = x; faire(ruine); }, ''))), l([bouton('La ruine', 'La ruine', ruine === 'debout', () => faire('debout'), ''), bouton('Ramasser', 'Ramasser', ruine === 'ramassee', () => faire('ramassee'), ''), bouton('Déblayer', 'Déblayer', ruine === 'deblayee', () => faire('deblayee'), ''), bouton('La laisser', 'La laisser', ruine === 'laissee', () => faire('laissee'), '')]), ...(ruine === 'laissee' ? [l(([[1, '2 ans'], [2, '5 ans'], [3, '10 ans']] as const).map(([x, m]) => bouton(m, m, friche === x, () => { friche = x; faire('laissee'); }, '')))] : [])];
     },
     casier: () => {
       const f = CASIERS[casier]!;
@@ -306,7 +327,7 @@ function habiller(): void {
       const mot = soin === 'gens' ? (ans ? `Après ${ans} an${ans > 1 ? 's' : ''}, elle est toujours comme neuve.` : 'Tes gens passent une fois par année.') : age === 0 ? `Elle est neuve. Premier signe dans ${suite} an${suite > 1 ? 's' : ''}.` : age === 4 ? 'Elle est en ruine. Le jeu t’avait averti quatre fois.' : `Attention : elle est ${AGES[age]!.toLowerCase()}. ${age === 3 ? 'Ruine' : AGES[age + 1]!} dans ${suite} an${suite > 1 ? 's' : ''}.`;
       const passer = (): void => { ans = soin !== 'gens' && age === 4 ? ans : ans + pas; age = soin === 'gens' ? 0 : selonAns(); cle = ''; habiller(); };
       const refaire = (): void => { ans = 0; age = 0; cle = ''; habiller(); };
-      return [dit(mot), dit(soin === 'gens' ? `Chaque année : une demi-journée, ${visiteDe(matiere)}.` : soin === 'manque' && age < 4 ? `Il manque ${visiteDe(matiere)} cette année : elle recommence à vieillir.${age ? ` Réparer : ${soinDe(matiere, age)}.` : ''}` : age ? `${VIVRES[age]} ${age === 4 ? 'On ne répare plus : il faut rebâtir.' : `Réparer : ${soinDe(matiere, age)}, ${JOURS_REPARER[age as 1 | 2 | 3]} jour${age > 1 ? 's' : ''}${age === 3 ? ', et les meubles abîmés en plus' : ''}.`}` : 'Rien à réparer.'), l('', (Object.keys(VIES) as Matiere[]).map((x) => bouton(VIES[x].nom, VIES[x].nom, x === matiere, () => { matiere = x; refaire(); }, ''))), l('Le sol', (Object.keys(SOLS) as Sol[]).map((x) => bouton(SOLS[x].nom, `Sol : ${SOLS[x].nom}`, x === sol, () => { sol = x; cle = ''; habiller(); }, ''))), l('Entretien', [bouton('Personne', 'Entretien : personne', soin === 'personne', () => { soin = 'personne'; refaire(); }, ''), bouton('Mes gens', 'Entretien : mes gens', soin === 'gens', () => { soin = 'gens'; refaire(); }, ''), bouton('Sans matériaux', 'Entretien : sans matériaux', soin === 'manque', () => { soin = 'manque'; refaire(); }, '')]),
+      return [dit(mot), dit(soin === 'gens' ? `Chaque année : une demi-journée, ${visiteDe(matiere)}.` : soin === 'manque' && age < 4 ? `Il manque ${visiteDe(matiere)} cette année : elle recommence à vieillir.${age ? ` Réparer : ${soinDe(matiere, age)}.` : ''}` : age ? `${VIVRES[age]} ${age === 4 ? 'On ne répare plus : il faut déblayer.' : `Réparer : ${soinDe(matiere, age)}, ${JOURS_REPARER[age as 1 | 2 | 3]} jour${age > 1 ? 's' : ''}${age === 3 ? ', et les meubles abîmés en plus' : ''}.`}` : 'Rien à réparer.'), l('', (Object.keys(VIES) as Matiere[]).map((x) => bouton(VIES[x].nom, VIES[x].nom, x === matiere, () => { matiere = x; refaire(); }, ''))), l('Le sol', (Object.keys(SOLS) as Sol[]).map((x) => bouton(SOLS[x].nom, `Sol : ${SOLS[x].nom}`, x === sol, () => { sol = x; cle = ''; habiller(); }, ''))), l('Entretien', [bouton('Personne', 'Entretien : personne', soin === 'personne', () => { soin = 'personne'; refaire(); }, ''), bouton('Mes gens', 'Entretien : mes gens', soin === 'gens', () => { soin = 'gens'; refaire(); }, ''), bouton('Sans matériaux', 'Entretien : sans matériaux', soin === 'manque', () => { soin = 'manque'; refaire(); }, '')]),
         l('', [bouton(pas > 1 ? 'Cinq ans passent' : 'Une année passe', 'Le temps passe', true, passer, ''), bouton(age === 4 ? 'Recommencer' : 'Réparer', 'Réparer', false, refaire, '')])];
     },
     incidents: () => {
@@ -529,7 +550,10 @@ async function montrer(id: string): Promise<void> {
   tuiles = nouveau && id === 'tuiles';
   refus = ''; parti = null; finie = null;
   gout = { ...GOUT, ...s.gout };
+  cacher(false); forme = 'rectangle';
   rebatir();
+  planAge = app.session.partie.etat.maisons.find((h) => h.id === maisons.find((m) => m.type === 'chaumiere_simple')?.id) ?? planAge;
+  if (nouveau && id === 'ruine') cacher(true);
   denree = 'legumes'; ici = 'maison_artisanfalse';
   if (id === 'chaleur') { couleurs = true; enDegres = false; }
   incident = 'toit'; regleA = null; hauts = id === 'ruine'; meubleVu = -1;

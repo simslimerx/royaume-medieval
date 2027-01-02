@@ -256,6 +256,10 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - « comment on repare une maison delabrer ou chaque etat ? » : proposé, un quart du prix patinée, la moitié usée, le plein prix délabrée avec les meubles en plus (1, 2 et 4 jours) ; une ruine se rebâtit. À trancher au chapitre 7.
 - « pour ta question chaque dans chapitre 7 concernant la nourriture laissée dans une maison abandonnée, elle se gate mais pas d'avertissement. » : décidé. Les avertissements sur l'état de la maison restent.
 - « et comment entretenir une maison pour eviter quelle tombe ou change detat ? » : proposé, une visite par année de ses gens (une demi-journée, un douzième du prix d'une réparation complète) garde la maison comme neuve ; s'il manque des gens ou des matériaux, elle recommence à vieillir et le jeu dit ce qui manque. À trancher au chapitre 7.
+- « pour le chapitre 8, enelver rebatir, car nous devons rebatir avec les options construire, donc on peux pas la reconstruire comme avant. me refaire les vegetaux plus realiste sur l'option la laisser » : REMPLACE « Rebâtir au même endroit ? Un tiers de moins à payer ». Une ruine se ramasse, se déblaie ou se laisse ; ensuite on bâtit du neuf avec Construire, au prix normal. La friche se peint avec les plantes du jeu (herbes, fougères, buissons, bouleau, jeune chêne), à 2, 5 et 10 ans.
+- « et les ruines epouse quand meme les formes du batiment » : une ruine garde le tracé des murs de sa maison, quelle que soit sa forme, même après dix ans de friche.
+- « pas besoin d'Avoir ceci devant le robinet » (le seau) : enlevé.
+- « pour les 3 petits, fait en sorte qu'il soit plus petit et que cest plus remplir comme les pommes », « je crois que comme meuble, nous avons un seul tonneau, donc represente le comme sa » : le petit tonneau est UN meuble de 18 places, qu'on pose autant de fois qu'on veut ; rempli serré.
 
 ## Pas décidé
 

@@ -71,9 +71,9 @@ function interieur(c: Ctx, R: number, quoi: Dedans, n: number, places: number): 
     const sel = quoi !== 'pommes';
     if (sel && n) remplir(c, rond(FOND + 0.05), '#d8d2c2'); else if (n) paille(c, rond(FOND), { graine: 3, teinte: '#c9a65a', desordre: 0.9 });
     for (let e = 0; e * par < n; e++) {
-      const haut = e / Math.max(1, couches - 1); const etend = 0.5 + 0.28 * haut;
-      if (e) { remplir(c, bord, alpha('#160c08', quoi === 'poisson' ? 0.15 : 0.22)); if (sel) for (let i = 0; i < 26; i++) { const a = hacher(e, i, 81) * 6.283; const d = R * (0.6 + 0.3 * haut) * Math.sqrt(hacher(e, i, 82)); remplir(c, ovale(Math.cos(a) * d, Math.sin(a) * d, 0.009, 0.008, 1, 0, 0, 6), alpha('#f6f1e4', 0.75)); } }
-      for (let j = 0; j < par && e * par + j < n; j++) { const i = e * par + j; const dehors = j < par - 3; const a = dehors ? (j / (par - 3)) * 6.283 + e * 0.47 : ((j - par + 3) / 3) * 6.283 + e * 0.9; const d = R * etend * (dehors ? 1 : 0.34); morceau(c, quoi, Math.cos(a) * d, Math.sin(a) * d, a + 1.35 + (hacher(i, 83) - 0.5) * 0.9, k * (0.86 + 0.2 * haut), i); }
+      const haut = e / Math.max(1, couches - 1); const etend = places > 20 ? 0.5 + 0.26 * haut : 0.48 + 0.2 * haut; const gros = (places > 20 ? 1 : quoi === 'pommes' ? 1.5 : 1.22) * (quoi === 'viande' ? 1.2 : quoi === 'poisson' ? 1.12 : 1);
+      if (e) { remplir(c, rond(FOND + 0.34 * haut), alpha(sel ? (quoi === 'viande' ? '#4a211a' : '#3d4a52') : '#160c08', sel ? 0.34 : 0.22)); if (sel) for (let i = 0; i < 26; i++) { const a = hacher(e, i, 81) * 6.283; const d = R * (0.6 + 0.3 * haut) * Math.sqrt(hacher(e, i, 82)); remplir(c, ovale(Math.cos(a) * d, Math.sin(a) * d, 0.009, 0.008, 1, 0, 0, 6), alpha('#f6f1e4', 0.75)); } }
+      for (let j = 0; j < par && e * par + j < n; j++) { const i = e * par + j; const coeur = places > 20 ? 3 : 1; const tour = par - coeur; const dehors = j < tour; const a = dehors ? (j / tour) * 6.283 + e * (places > 20 ? 0.47 : 0.63) : ((j - tour) / 3) * 6.283 + e * 0.9; const d = R * etend * (dehors ? 1 : coeur > 1 ? 0.34 : 0.04); morceau(c, quoi, Math.cos(a) * d, Math.sin(a) * d, a + 1.35 + (hacher(i, 83) - 0.5) * 0.9, k * gros * (0.86 + 0.2 * haut), i); }
     }
   }
   ombreInterne(c, bord, 0.06 + 0.07 * (1 - part), 0.6);
@@ -104,10 +104,7 @@ export function dessinerRobinet(c: Ctx, x: number, y: number, quoi: Dedans, n: n
   // Le berceau : deux longerons, deux traverses, et des cales contre le flanc.
   for (const s of [-1, 1]) { const q = rectangle(s * 0.27, 0, 0.1, L + 0.2); ombreContact(c, q, 0.09, 0.5); planches(c, q, { angle: Math.PI / 2, teinte: '#6a4128', largeur: 0.1, longueur: 2, graine: 3 }); contourEncre(c, q, { ep: 0.02, graine: 3 }); }
   for (const s of [-0.62, 0.62]) { const q = rectangle(0, (s * L) / 2, 1.02, 0.12); ombreContact(c, q, 0.08, 0.5); planches(c, q, { angle: 0, teinte: '#7a4e30', largeur: 0.12, longueur: 2, graine: 6 }); biseau(c, q, 0.014, 0.9); contourEncre(c, q, { ep: 0.024, graine: 5 }); for (const e of [-1, 1]) { const w = large(s); const cale = [{ x: e * (w + 0.005), y: (s * L) / 2 - 0.05 }, { x: e * (w + 0.11), y: (s * L) / 2 - 0.035 }, { x: e * (w + 0.11), y: (s * L) / 2 + 0.035 }, { x: e * (w + 0.005), y: (s * L) / 2 + 0.05 }]; ombreContact(c, cale, 0.03, 0.5); polygoneEncre(c, cale, '#a9774a', { ep: 0.016, graine: 2 }); } }
-  // Le robinet de laiton et le seau qui attend dessous.
-  const yr = L / 2; const seau = ovale(0, yr + 0.27, 0.15, 0.15, 1, 0, 0, 36); ombreContact(c, seau, 0.08, 0.55); douelles(c, 0.15, 0.15, 0, 0.032, 14, '#b98a58', 4, 0.6);
-  c.save(); c.translate(0, yr + 0.27); cercle(c, 0.15, 0.15, 0.014, 0.014, METAUX.fer, 3); c.restore();
-  c.save(); c.translate(0, yr + 0.27); douelles(c, 0.15, 0.15, 0, 0.034, 14, '#b98a58', 4, 0.6); cercle(c, 0.15, 0.15, 0.012, 0.014, METAUX.fer, 3); const se = ovale(0, 0, 0.116, 0.116, 1, 0, 0, 32); remplir(c, se, assombrir(teinte, 0.12)); ombreInterne(c, se, 0.04, 0.6); filet(c, courbe([{ x: -0.075, y: -0.01 }, { x: -0.055, y: -0.055 }, { x: -0.01, y: -0.075 }], 6), alpha('#fff6e6', 0.6), 0.012); contourEncre(c, se, { ep: 0.012, graine: 2 }); contourEncre(c, ovale(0, 0, 0.15, 0.15, 1, 0, 0, 36), { ep: 0.02, graine: 2 }); c.restore();
+  const yr = L / 2;
   const flanc = bande(-1, 1); ombreContact(c, flanc, 0.13, 0.62);
   c.save(); tracer(c, flanc); c.clip(); remplir(c, flanc, BOIS);
   // Les douves, larges au milieu et serrées sur les côtés : un vrai rond vu de dessus.
@@ -136,10 +133,9 @@ export function dessinerRobinet(c: Ctx, x: number, y: number, quoi: Dedans, n: n
   for (let i = 1; i < 4; i++) { const yy = jh / 2 - 0.01 - ((jh - 0.02) * i) / 4; filet(c, [{ x: jx - 0.02, y: yy }, { x: jx + 0.02, y: yy }], PALETTE.encre, 0.008); } contourEncre(c, tube, { ep: 0.014, graine: 1 });
   // La bonde de liège.
   const bonde = ovale(0, -0.315, 0.036, 0.036, 1, 0.02, 0, 20); ombreContact(c, bonde, 0.02, 0.6); polygoneEncre(c, bonde, '#d9ab70', { ep: 0.014, graine: 2 });
-  // Le robinet par-dessus : le corps, la clef en croix, le bec au-dessus du seau.
+  // Le robinet par-dessus : le corps, la clef en croix, le bec vers la pièce.
   const OR = '#e0ac45'; const corps = rectangleArrondi(0, yr + 0.09, 0.062, 0.24, 0.018); ombreContact(c, corps, 0.05, 0.55); polygoneEncre(c, corps, OR, { ep: 0.018, graine: 2 }); filet(c, [{ x: -0.014, y: yr }, { x: -0.014, y: yr + 0.18 }], '#fff0b8', 0.01);
   const col = rectangleArrondi(0, yr + 0.005, 0.11, 0.045, 0.012); polygoneEncre(c, col, '#b98226', { ep: 0.016, graine: 2 }); const clef = rectangleArrondi(0, yr + 0.085, 0.2, 0.042, 0.02); ombreContact(c, clef, 0.03, 0.55); polygoneEncre(c, clef, OR, { ep: 0.016, graine: 3 }); for (const s of [-1, 1]) polygoneEncre(c, ovale(s * 0.1, yr + 0.085, 0.029, 0.029, 1, 0, 0, 18), OR, { ep: 0.014 }); polygoneEncre(c, ovale(0, yr + 0.085, 0.026, 0.026, 1, 0, 0, 18), '#f4d27a', { ep: 0.012 });
-  if (n) remplir(c, ovale(0, yr + 0.235, 0.014, 0.02, 1, 0, 0, 12), teinte);
   c.restore();
 }
 export const PENDUS: readonly Pendu[] = ['jambon', 'saucisses', 'lard', 'jambon', 'jambon', 'saucisses', 'lard', 'jambon', 'saucisses', 'jambon', 'lard', 'jambon'];

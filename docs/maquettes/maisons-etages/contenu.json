@@ -160,8 +160,8 @@
      "id": "tonneaux",
      "nom": "Trois tonneaux",
      "dit": "Touche une version, choisis ce qu’il y a dedans, puis vide-le ou remplis-le.",
-     "avant": "« Refaire mieux le tonneau à robinet, plus de détail dedans. 40 pour les plus gros, 18 pour les petits, et la nourriture superposée. »",
-     "fait": "Le robinet est refait, seulement pour le vin et la bière. Les deux autres prennent tout, et la nourriture s’empile couche par couche. Le foudre et la cuve de pierre sont enlevés."
+     "avant": "« Plus petit, et plus rempli, comme les pommes. » « Comme meuble, nous avons un seul tonneau. »",
+     "fait": "Le petit est seul, plus petit, et bien rempli : 18 places. Le gros en a 40. Le robinet est pour le vin et la bière, sans seau devant."
     },
     {
      "id": "places",
@@ -210,9 +210,9 @@
     {
      "id": "ruine",
      "nom": "Ce qu’on fait d’une ruine",
-     "dit": "Choisis avec ou sans étages, puis ramasse, déblaie, rebâtis, ou laisse-la.",
-     "avant": "« Si une maison en ruine a des étages, alors tout s’effondre et on recommence à reconstruire. »",
-     "fait": "Les étages tombent les uns sur les autres. On ramasse, on déblaie, puis on rebâtit en partant du bas. Une ruine reste sur la carte tant que tu n’y touches pas."
+     "dit": "Change la forme de la maison, puis ramasse, déblaie, ou laisse-la 2, 5 et 10 ans.",
+     "avant": "« Les ruines épousent quand même les formes du bâtiment. » « Enlever Rebâtir. » « Les végétaux plus réalistes. »",
+     "fait": "Carrée, en L ou en tour : la ruine garde le tracé de ses murs, même après dix ans. Les plantes sont celles du jeu. Pour rebâtir, on déblaie, puis on passe par Construire."
     }
    ]
   },
@@ -745,13 +745,12 @@
   },
   {
    "chapitre": 5,
-   "cle": "tonneau-trois",
-   "texte": "Quel tonneau ?",
+   "cle": "tonneau-sortes",
+   "texte": "Quels tonneaux garder ?",
    "reponses": [
-    "Les trois",
-    "1. Ouvert, le couvercle à côté",
-    "2. Couché, avec un robinet",
-    "3. Trois petits tonneaux"
+    "Les trois : ouvert, à robinet, et petit",
+    "Seulement l’ouvert et le robinet",
+    "Seulement le petit et le robinet"
    ]
   },
   {
@@ -941,16 +940,6 @@
     "Environ un tiers",
     "La moitié",
     "Rien"
-   ],
-   "choisie": 0
-  },
-  {
-   "chapitre": 8,
-   "cle": "rebatir",
-   "texte": "Rebâtir au même endroit ?",
-   "reponses": [
-    "Un tiers de moins à payer, car les fondations ont servi",
-    "Le plein prix"
    ],
    "choisie": 0
   },

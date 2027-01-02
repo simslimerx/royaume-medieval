@@ -5,6 +5,7 @@ import { contourEncre, polygoneEncre, polyligneEncre, remplir, TRAIT } from './r
 import { ovale, rectangle, rectangleArrondi } from './rendu/formes';
 import { filet } from './rendu/meubles/outils';
 import { PALETTE, alpha, assombrir, eclaircir } from './rendu/palette';
+import { touffes } from './rendu/nature/outils';
 import { herbe, planches, terreBattue } from './rendu/textures';
 import { ombreContact, ombreInterne } from './rendu/volume';
 
@@ -21,15 +22,11 @@ export const VIVRES = ['Les vivres sont frais.', 'Le pain et les fruits ont mois
 
 const rayonne = (a: number, r: number): Vec => ({ x: Math.cos(a) * r, y: Math.sin(a) * r });
 const voile = (c: Ctx, x: number, y: number, r: number, teinte: string, force: number): void => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, alpha(teinte, force)); g.addColorStop(0.6, alpha(teinte, force * 0.7)); g.addColorStop(1, alpha(teinte, 0)); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
-/** Une herbe vue d'en haut : des feuilles en étoile autour de son cœur. */
+/** Une herbe vue d'en haut, avec le pinceau des herbes folles du jeu : de longs brins en éventail. */
 export function rosette(c: Ctx, x: number, y: number, r: number, g: number, fleur = false): void {
-  c.fillStyle = alpha('#1a1030', 0.25); c.beginPath(); c.ellipse(x + r * 0.15, y + r * 0.2, r * 0.8, r * 0.7, 0, 0, 7); c.fill();
-  const n = 7 + Math.floor(hacher(g, 1) * 4);
-  for (let t = 0; t < 2; t++) for (let i = 0; i < n; i++) {
-    const a = (i / n) * 6.283 + g + t * 0.4; const l = r * (t ? 0.6 : 1) * (0.75 + 0.45 * hacher(g, i, t)); const w = l * 0.16; const [b, h] = [rayonne(a, l), rayonne(a + 1.57, w)]; const m = rayonne(a + 0.12, l * 0.55);
-    polygoneEncre(c, [{ x, y }, { x: x + m.x + h.x, y: y + m.y + h.y }, { x: x + b.x, y: y + b.y }, { x: x + m.x - h.x, y: y + m.y - h.y }], [PALETTE.herbeFoncee, '#6d9a3c', '#8cb54a'][(i + t) % 3]!, { ep: TRAIT.detail, graine: i });
-  }
-  if (fleur) { for (let i = 0; i < 6; i++) { const p = rayonne(i * 1.047, r * 0.17); remplir(c, ovale(x + p.x, y + p.y, r * 0.12, r * 0.12, 1, 0, 0, 10), g % 2 ? '#f6f0dc' : '#e9c23c'); } remplir(c, ovale(x, y, r * 0.09, r * 0.09, 1, 0, 0, 10), '#c97f22'); }
+  c.fillStyle = alpha('#1a1030', 0.22); c.beginPath(); c.ellipse(x + r * 0.15, y + r * 0.2, r * 0.8, r * 0.7, 0, 0, 7); c.fill();
+  touffes(c, [{ x, y }, { x: x + r * 0.16, y: y - r * 0.1 }], r * 1.25, g, undefined, g % 4 ? undefined : '#8fa64a');
+  if (fleur) { for (let i = 0; i < 6; i++) { const p = rayonne(i * 1.047, r * 0.15); remplir(c, ovale(x + p.x, y + p.y, r * 0.1, r * 0.1, 1, 0, 0, 10), g % 2 ? '#f6f0dc' : '#e9c23c'); } remplir(c, ovale(x, y, r * 0.08, r * 0.08, 1, 0, 0, 10), '#c97f22'); }
 }
 /** Une croûte de lichen : des lobes serrés, plus clairs au bord. */
 export function lichen(c: Ctx, x: number, y: number, r: number, g: number): void {
@@ -158,14 +155,14 @@ export function plaie(c: Ctx, m: Matiere, l: number, degre: number, g: number, t
   if (m === 'torchis' || (m === 'colombages' && degre > 1)) for (const s of [-1, 1]) for (let i = 0; i < 2 + degre * 2; i++) { const x = (hacher(g, i, s + 21) - 0.5) * l; const r = 0.07 + 0.05 * degre * hacher(g, i, s + 23); remplir(c, ovale(x, s * (E + 0.03 + 0.1 * hacher(g, i, s + 25)), r * 1.5, r, i, 0.22, 0, 16), alpha(assombrir(teinte, 0.12 * (i % 3)), 0.85)); }
 }
 /** Le dessus du mur, avant qu'il perce : taches d'eau, joints creux, lichen, croûtes noires. `tour` : un point du mur, `u` de 0 à 1. */
-export function ternirMur(c: Ctx, m: Matiere, age: number, tour: (u: number, d?: number) => Vec & { h: boolean }): void {
+export function ternirMur(c: Ctx, m: Matiere, age: number, tour: (u: number, d?: number) => Vec & { h: boolean; n: Vec }): void {
   const tache = m === 'marbre' ? '#8a6a2c' : m === 'pierre' ? '#3b3a2c' : '#33241a';
   for (let i = 0; i < age * 14; i++) { const p = tour(hacher(i, 41), (hacher(i, 42) - 0.5) * 0.24); voile(c, p.x, p.y, 0.28, tache, 0.15 + 0.06 * age); }
   if (m === 'bois' || m === 'colombages') for (let i = 0; i < age * 22; i++) { const p = tour(hacher(i, 43), (hacher(i, 44) - 0.5) * 0.3); const l = 0.12 + 0.2 * hacher(i, 45); filet(c, p.h ? [{ x: p.x - l, y: p.y }, { x: p.x + l, y: p.y + 0.01 }] : [{ x: p.x, y: p.y - l }, { x: p.x + 0.01, y: p.y + l }], alpha(i % 3 ? '#b9b0a2' : '#1d120c', i % 3 ? 0.35 : 0.7), 0.012); }
   if (m === 'pierre') for (let i = 0; i < age * 3; i++) { const p = tour(hacher(i, 46), (hacher(i, 47) - 0.5) * 0.2); c.save(); c.globalAlpha = 0.6; lichen(c, p.x, p.y, 0.035 + 0.01 * age, i); c.restore(); }
   if (m === 'pierre' || m === 'marbre') { const joints = creux(c, Array.from({ length: (m === 'pierre' ? 130 : 70) * (age - 1) }, (_, i) => tour(hacher(i, 46, 2), (hacher(i, 47, 2) - 0.5) * 0.28))); filMousse(c, joints, 0.014 + 0.004 * age); herbes(c, joints, (age - 1) * 4, 0.04 + 0.014 * age, false); }
   if (m === 'marbre' && age > 1) for (let i = 0; i < age * 7; i++) { const p = tour(hacher(i, 48), (hacher(i, 49) - 0.5) * 0.28); voile(c, p.x, p.y, 0.17, '#141010', 0.6); }
-  if (age > 1) for (let i = 0; i < age * (m === 'bois' ? 3 : 8); i++) { const p = tour(hacher(i, 51), 0.16); fente(c, p.x, p.y, 0.3, p.h ? (p.y < tour(0.5).y ? 1.57 : -1.57) : hacher(i, 52) * 6.28, i, 0.016 + 0.004 * age); }
+  if (age > 1) for (let i = 0; i < age * (m === 'bois' ? 3 : 8); i++) { const p = tour(hacher(i, 51), 0.16); fente(c, p.x, p.y, 0.3, Math.atan2(-p.n.y, -p.n.x) + (hacher(i, 52) - 0.5), i, 0.016 + 0.004 * age); }
 }
 
 /** La table aux vivres : un pain, des pommes, un fromage, un jambon. */

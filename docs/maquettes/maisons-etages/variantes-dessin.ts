@@ -38,8 +38,8 @@ export const VIANDE: readonly Version[] = [
 ];
 export const TONNEAUX: readonly Version[] = [
   { nom: 'Ouvert', places: 40, dit: 'Un gros tonneau pour tout : la nourriture s’empile en quatre couches.', dessiner: (c, n, q) => dessinerTonneau(c, MILIEU.x, MILIEU.y - 0.05, q, n, 2.5) },
-  { nom: 'Robinet', places: 40, dit: 'Pour le vin et la bière : une trappe vitrée, une jauge et un seau.', dessiner: (c, n, q) => dessinerRobinet(c, MILIEU.x, MILIEU.y - 0.28, q, n, 1.95) },
-  { nom: 'Trois petits', places: 54, dit: 'Dix-huit dans chacun, en trois couches. Ils se vident l’un après l’autre.', dessiner: (c, n, q) => { for (let i = 0; i < 3; i++) dessinerTonneau(c, MILIEU.x + (i - 1) * 1.18, MILIEU.y - 0.1 + (i === 1 ? 0.3 : 0), q, Math.max(0, Math.min(18, n - i * 18)), 1.75, { R: 0.315, couvercle: false, places: 18 }); } },
+  { nom: 'Robinet', places: 40, dit: 'Pour le vin et la bière : une trappe vitrée et une jauge.', dessiner: (c, n, q) => dessinerRobinet(c, MILIEU.x, MILIEU.y - 0.28, q, n, 1.95) },
+  { nom: 'Petit', places: 18, dit: 'Un petit tonneau, dix-huit places en trois couches bien serrées.', dessiner: (c, n, q) => dessinerTonneau(c, MILIEU.x, MILIEU.y - 0.05, q, n, 1.75, { R: 0.315, places: 18 }) },
 ];
 /** Une bourse vue d'en haut : le cuir rebondi, les plis qui montent vers le nœud. */
 const sacDessus = (c: Ctx, x: number, y: number, r: number, t: string, g: number): void => ici(c, x, y, r, () => {
