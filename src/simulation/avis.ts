@@ -5,6 +5,7 @@ import { ID_JOUEUR } from './donnees/depart';
 import { FEUILLE } from './donnees/embauche';
 import { TRAVAUX } from './donnees/travaux';
 import { BABILLARD } from './donnees/vocations';
+import { oublierLaFeuille } from './collecte';
 import { rayonGenant } from '../modele/regles';
 import type { Monde } from './monde';
 import type { Travail } from './travaux';
@@ -45,6 +46,7 @@ export function finirDevant(m: Monde, p: Personne, cle: string): boolean {
   }
   const a = avis.find((x) => x.babillardId === id && attend(x));
   if (!a) return false;
+  if (a.etat === 'a_retirer') for (const q of a.pris) oublierLaFeuille(m, q, consigneDe(m, a));
   m.sim.avis = a.etat === 'a_retirer' ? avis.filter((x) => x !== a) : avis.map((x) => (x === a ? { ...a, etat: 'affiche' as const } : x));
   return m.sim.avis.some((x) => x.babillardId === id && attend(x));
 }

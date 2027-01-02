@@ -22,7 +22,7 @@ import { estNourriture, phraseSansPlace, placePour, stockDe } from './stocks';
 import { aDegager, aRemplir, deLaCle, remplirSelonSaListe } from './entrepots';
 import { dansLaZone } from './zone-peinte';
 import { pecherOuPieger } from './peche-de-chaque-jour';
-import { collecter, oublierSaZone, ramasserDansSaZone, relireSaZone } from './collecte';
+import { collecter, feuilleRamassee, oublierLaFeuille, oublierSaZone, ramasserDansSaZone, relireSaZone } from './collecte';
 import { assezDeBois } from './production';
 import { estPorteur, livraison, rangerAuRepos, travailDuPorteur } from './ramassage';
 import { arbresPlantes, replanterPour } from './replante';
@@ -200,7 +200,7 @@ export function travailPermanent(m: Monde, p: Personne): Travail | null {
 }
 const travailDAvis = (m: Monde, p: Personne, a: Avis): Travail | null => {
   const c = consigneDe(m, a);
-  return lePlusUtile(m, p, (x) => repondA(x, c), true) ?? choisirDansLaZone(m, p, c);
+  return lePlusUtile(m, p, (x) => repondA(x, c), true) ?? choisirDansLaZone(m, p, c) ?? ramasserDansSaZone(m, p, c);
 };
 /** Pour ses gens qui n'ont plus d'ordre à suivre : l'avis qu'ils ont pris, sinon aller en lire un au babillard le plus proche. */
 export function travailAffiche(m: Monde, p: Personne): Travail | null {
@@ -212,7 +212,9 @@ export function travailAffiche(m: Monde, p: Personne): Travail | null {
     const c = consigneDe(m, mien);
     // Sans outil libre, le travail n'est pas fini : il attend.
     const outil = m.sim.outils ? outilLibre(m, p, c.travaux) : !c.travaux.some((g) => TRAVAUX[g].outil) || outilDe(m, p) !== null;
-    lacher(m, p, mien, outil && !tousLesTravaux(m).some((x) => repondA(x, c)));
+    const fini = outil && feuilleRamassee(m, p, c);
+    oublierLaFeuille(m, p.id, c);
+    lacher(m, p, mien, fini && !tousLesTravaux(m).some((x) => repondA(x, c)));
   }
   const la = babillardDe(m.etat, p);
   if (!la) return null;
