@@ -34,9 +34,9 @@ const scene = (k: string, n = 0, ouvert = true, centre: P = { x: 0, y: 0.6 }, co
   },
 });
 export const SITUATIONS: Record<string, Situation> = {
-  dehors: scene('nuit', 0, false, { x: 2, y: 0.8 }),
-  dedans: scene('nuit', 0, true, { x: 2, y: 0.8 }),
-  portes: scene('portes', 0, true, { x: -0.5, y: 1.2 }),
+  dehors: scene('nuit', 0, false, { x: 4, y: 0.4 }, 2.6),
+  dedans: scene('nuit', 0, true, { x: 4, y: 0.4 }, 2.6),
+  portes: scene('portes', 0, true, { x: -0.4, y: 1 }, 3.6),
   rien: scene('rien', -1),
   torche: scene('torche', -1),
   simple: scene('simple', -1),

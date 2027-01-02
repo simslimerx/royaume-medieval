@@ -9,6 +9,7 @@ Consigne pour une séance neuve. À lire avant : `CLAUDE.md`, `docs/METHODE-MAQU
 3. Ce qu’ils font : deux personnes dans la place d’un lit ; malle assez basse pour la pente du toit ; banc où l’on s’assoit et où l’on range ; poêle qui chauffe un étage avec peu de bois ; paravent qui arrête la lumière ; le chat éloigne les souris du grain ; la poulie monte les grosses charges au grenier.
 4. Le poêle : ses quatre faces sont différentes, le feu est SOUS le bord, sa lumière sort en éventail de chaque côté ; la cheminée est un rond vu du dessus.
 5. Présentoirs : comptoir à outils 12, armurier 12, table 10, râtelier double 16 (la poutre vue du dessus). Ils reçoivent ce qui existe déjà : outils, bijoux, nourriture, tissus. Les armes et les armures attendent le chapitre des commerçants : ne crée aucune ressource.
+6. Un bouton « Ranger » dans le menu d’un meuble posé, en Construire : il va dans la réserve, avec sa richesse et sa finition, et se repose ailleurs.
 
 ## Les décisions qui comptent, à relire mot à mot
 
