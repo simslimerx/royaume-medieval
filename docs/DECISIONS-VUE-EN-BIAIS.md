@@ -25,7 +25,10 @@ Proposé : le paysan et la paysanne tout en courbes, très détaillés. Refusé.
 
 Donc : les gens du troisième tour font foi, les bêtes aussi. Le modèle détaillé reste dans l'historique (commit 286332b), au cas où.
 
-Le reste de la maquette est accepté. Le plan : `docs/PLAN-VUE-EN-BIAIS.md`.
+## Cinquième tour : ses choix, mot à mot
+« J’accepte : Le paysan et la paysanne. On change : rien. Encore à revoir : rien »
+
+Toute la maquette est acceptée. Le plan : `docs/PLAN-VUE-EN-BIAIS.md`.
 
 ## Pas décidé
 - Le plan lui-même, et quand commencer. Rien n'est construit dans le jeu.
