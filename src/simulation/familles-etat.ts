@@ -201,7 +201,7 @@ export interface Famille {
   /** Leur nom le jour où ils se sont installés, une fois qu'il a changé : la chronique garde celui-là. */
   readonly arrives?: string;
 }
-/** Une maison laissée. Le joueur a un an pour la racheter à moitié prix ; ensuite une autre famille peut la prendre. */
+/** Une maison laissée. Le joueur a un an pour la racheter, à son plein prix moins l'usure du toit ; ensuite une autre famille peut la prendre. */
 export interface MaisonLaissee {
   readonly id: string;
   /** Le nom de ceux qui y vivaient. */
@@ -218,7 +218,7 @@ export interface MaisonLaissee {
   readonly entree?: Vec;
   /** Chassés, ils l'ont abîmée en partant : ce qu'il en reste, de 0 à 1. */
   readonly abimee?: number;
-  /** Le joueur les a fait partir : elle se rachète à son plein prix (décision du créateur). */
+  /** Elle se rachète à son plein prix : toutes, depuis la décision du 2 janvier. Absent : laissée avant par une famille partie d'elle-même, elle garde la moitié de prix qu'elle affichait. */
   readonly chassee?: true;
   /** Une maison du joueur, vendue à crédit : la part qu'ils en avaient payée. Le reste n'a jamais cessé d'être à lui. */
   readonly payee?: number;

@@ -5,6 +5,7 @@ import { domaine as village, familles, jusqua, quandIlsAttendent } from '../../s
 import { avecSim, donner, engager } from '../../src/jeu/banc/ferme';
 import { regler } from '../../src/jeu/banc/village';
 import { lireAtelier } from '../../src/jeu/interface/atelier';
+import { deserialiser, serialiser } from '../../src/modele';
 import * as S from '../../src/simulation';
 import { RELIRE_LA_FILE } from '../../src/simulation/fours';
 import { brancher, ok } from './joueur';
@@ -106,19 +107,32 @@ describe('13. faire partir une famille, puis racheter et revendre sa maison : pa
     return { e, recu: e.simulation!.pieces - avant.simulation!.pieces };
   };
   const [louee, vendue] = [installer('louer'), installer('vendre')];
-  const parImpots = (e: EtatJeu): EtatJeu => regler(e, { part: { pas: e.simulation!.pas + 1, cause: 'impots' } });
+  /** Le départ est noté d'avance, avec sa raison. */
+  const cause = (c: 'impots' | 'faim' | 'toit' | 'malheur' | 'dette') => (e: EtatJeu): EtatJeu => regler(e, { part: { pas: e.simulation!.pas + 1, cause: c } });
+  const partir = (chasser: (e: EtatJeu) => EtatJeu, e: EtatJeu): EtatJeu => S.avancer(jusqua(chasser(avecSim(e, { pieces: 50_000 })), (x) => !familles(x).some((f) => f.terre), 24 * 60), 1);
   it.each([
     ['renvoyée', louee, (e: EtatJeu): EtatJeu => ok(S.renvoyerFamille(e, famille(e).id)).etat],
     ['loyer impossible', louee, (e: EtatJeu): EtatJeu => ok(S.changerLoyer(e, famille(e).id, S.lireFamilles(e)!.familles[0]!.bail!.max)).etat],
-    ['impôts, sur une terre louée', louee, parImpots],
-    ['impôts, sur une terre vendue', vendue, parImpots],
+    ...(['impots', 'faim', 'toit', 'malheur', 'dette'] as const).flatMap((c) => [[`${c}, sur une terre louée`, louee, cause(c)], [`${c}, sur une terre vendue`, vendue, cause(c)]] as const),
   ] as const)('%s', (_nom, { e, recu }, chasser) => {
-    const debut = avecSim(e, { pieces: 50_000 });
-    const parti = S.avancer(jusqua(chasser(debut), (x) => !familles(x).some((f) => f.terre), 24 * 60), 1);
-    const l = S.lireFamilles(parti)!.laissees[0];
-    let fin = l ? ok(S.racheterMaison(parti, l.id)).etat : parti;
+    const parti = partir(chasser, e);
+    const l = S.lireFamilles(parti)!.laissees[0]!;
+    let fin = ok(S.racheterMaison(parti, l.id)).etat;
+    // Le prix affiché est le prix pris.
+    expect(parti.simulation!.pieces - fin.simulation!.pieces).toBe(l.prix);
     for (const z of S.lesZones(fin) ?? []) { const r = S.effacerTerre(fin, z.id); if (r.ok) fin = r.etat; }
     // Ce qu'il a en main, et ce que vaut ce coin à la revente, contre ce qu'il avait avant eux.
     expect(recu + fin.simulation!.pieces - 50_000 + conseil(fin)).toBeLessThanOrEqual(nue);
+  });
+  it('une maison laissée avant cette règle garde le prix qu’elle affichait, même enregistrée et relue', () => {
+    const parti = partir(cause('malheur'), louee.e);
+    const f = parti.simulation!.familles!;
+    const avant = avecSim(parti, { familles: { ...f, laissees: f.laissees!.map(({ chassee: _chassee, ...l }) => l) } });
+    const [plein, demi] = [S.lireFamilles(parti)!.laissees[0]!, S.lireFamilles(avant)!.laissees[0]!];
+    expect(Math.abs(plein.prix - 2 * demi.prix)).toBeLessThanOrEqual(2);
+    const lu = deserialiser(serialiser(avant));
+    expect(lu.ok && S.lireFamilles(lu.etat)!.laissees[0]!.prix).toBe(demi.prix);
+    const lu2 = deserialiser(serialiser(parti));
+    expect(lu2.ok && S.lireFamilles(lu2.etat)!.laissees[0]!.prix).toBe(plein.prix);
   });
 });

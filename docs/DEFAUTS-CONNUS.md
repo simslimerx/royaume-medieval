@@ -117,7 +117,7 @@
 
 - **Ce qui se passerait :** une famille a bâti sa maison chez toi. Tu la renvoies, tu rachètes sa maison à moitié prix, tu la revends plus cher.
 - **Vérifié par lecture seulement :** le cahier « employés et zones » l'écrit, avec un gain de 676 pièces dans un exemple. Il ajoute que le renvoi ordinaire, déjà en ligne, en donnait autant. À rejouer avant d'y toucher.
-- **Corrigé** avec le morceau « employés et zones », selon ta réponse du 1er janvier : la maison d'une famille que tu fais partir se rachète à son plein prix, moins l'usure du toit. Partie d'elle-même, sa maison reste à moitié prix.
+- **Corrigé** avec le morceau « employés et zones », selon ta réponse du 1er janvier : la maison d'une famille que tu fais partir se rachète à son plein prix, moins l'usure du toit.
 - **Rejoué le 2 janvier sur la v6.045**, pièces comptées avant et après, maison rachetée puis revendue au prix conseillé. Une famille qui a bâti sur une terre peinte :
 
 | Comment elle part | Rachat | Ce que le joueur y gagne |
@@ -126,11 +126,11 @@
 | Loyer impossible | 956 | il perd 92 |
 | Impôts, terre louée | 1 177 | il perd 130 |
 | Impôts, terre vendue | 1 643 | il perd 130 |
-| D'elle-même, terre louée | 621 | il gagne 490 |
-| D'elle-même, terre vendue | 854 | il gagne 723 |
+| D'elle-même, terre louée | 621, puis 1 242 | il gagnait 490, il perd 131 |
+| D'elle-même, terre vendue | 854, puis 1 708 | il gagnait 723, il perd 131 |
 
-- **Renvoi, loyer, impôts :** plus aucun gain. Quand la maison est à toi, il n'y a rien à racheter : tu perds de 8 à 53 pièces, l'usure du toit.
-- **Partie d'elle-même** (faim, toit, malheur, dettes) : le gain vient de ta décision, « une maison laissée se rachète à la moitié ». Rien n'a été changé. Si tu veux le fermer un jour, il suffit de demander le plein prix là aussi.
+- **Partie d'elle-même** (faim, toit, malheur, dettes) : le gain venait de la règle « une maison laissée se rachète à la moitié ». **Fermé le 2 janvier**, selon ta réponse : plein prix là aussi, moins l'usure du toit.
+- **Dans une ancienne partie**, une maison déjà laissée garde le prix qu'elle affichait. Les départs suivants sont au plein prix.
 
 ### 14. La page d'accueil du projet
 
