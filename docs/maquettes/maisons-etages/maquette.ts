@@ -145,7 +145,7 @@ function habiller(): void {
 }
 /** Les tuiles neuves, dans le vrai tiroir de Construire, à la suite des siennes. Le tiroir se refait seul : on regarde à chaque image. */
 let tuiles = false;
-const NEUVES: readonly (readonly [id: string, nom: string, vers: string])[] = [['etage', 'Étage', 'gout'], ['grenier', 'Grenier', 'grenier-usage'], ['soussol', 'Sous-sol', 'creuser'], ['lucarne', 'Lucarne', 'lucarnes'], ['echelle', 'Échelle', 'echelles'], ['escalier', 'Escalier', 'escaliers'], ['balustrade', 'Balustrade', 'balcon']];
+const NEUVES: readonly (readonly [id: string, nom: string, vers: string])[] = [['etage', 'Étage', 'gout'], ['grenier', 'Grenier', 'grenier-usage'], ['soussol', 'Sous-sol', 'creuser'], ['lucarne', 'Lucarne', 'lucarnes'], ['echelle', 'Échelle', 'echelles'], ['escalier', 'Escalier', 'escaliers']];
 function ranger(): void {
   const cases = tuiles ? racine.querySelector<HTMLElement>('.cases-k') : null;
   const modele = cases?.querySelector<HTMLElement>('[data-cle="k-portillon"]');

@@ -19,9 +19,9 @@
     {
      "id": "tuiles",
      "nom": "Les tuiles dans Construire",
-     "dit": "Dans Construire, Maison : glisse la rangée vers la gauche pour voir les sept tuiles neuves. Touche « Lucarne », ou une autre.",
-     "avant": "Nous aurons une tuile dans Construire ?",
-     "fait": "Oui. Une tuile Lucarne, et six autres : Étage, Grenier, Sous-sol, Échelle, Escalier et Balustrade."
+     "dit": "Dans Construire, Maison : glisse la rangée vers la gauche pour voir les six tuiles neuves. Touche « Lucarne », ou une autre.",
+     "avant": "Pourquoi une tuile Balustrade, et non la tuile Sol ?",
+     "fait": "Tu as raison, je l’ai ôtée. Le balcon se fait avec tes tuiles d’aujourd’hui : Mur, puis Poteaux, et Sol par-dessus."
     },
     {
      "id": "lucarnes",
@@ -315,6 +315,15 @@
     "25 % à l’étage et au grenier, 50 % au deuxième étage",
     "10 % à l’étage et au grenier, 20 % au deuxième étage",
     "50 % à l’étage et au grenier, le double au deuxième étage"
+   ]
+  },
+  {
+   "chapitre": 3,
+   "cle": "barriere",
+   "texte": "La barrière autour du balcon ?",
+   "reponses": [
+    "Le jeu la met tout seul sur les bords ouverts, dès que le sol est posé",
+    "Je la pose moi-même, dans la tuile Mur, à côté de Muret et Poteaux"
    ]
   },
   {
