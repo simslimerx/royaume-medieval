@@ -64,10 +64,13 @@ describe('la place « Lumière »', () => {
     expect(p.places()).toHaveLength(7);
     expect(sept()).toEqual(['Lumière', '3 à mettre', 'vide-porte', 'appel-porte']);
     p.toucher(`place/${S.ID_JOUEUR}/lumiere`);
-    expect(p.texte()).toMatch(/elle s’allume toute seule au sous-sol/);
+    expect(p.texte()).toMatch(/elle s’allume toute seule, dehors la nuit et au sous-sol/);
     p.toucher(`allumer/${S.ID_JOUEUR}/l1`);
     expect(sept()).toEqual(['Lumière', 'lanterne']);
     expect(p.etat().simulation!.personnes.find((q) => q.id === S.ID_JOUEUR)!.lumiere).toBe('l1');
+    expect(p.cle(`quand/${S.ID_JOUEUR}/nuit`)!.getAttribute('aria-pressed')).toBe('true');
+    p.toucher(`quand/${S.ID_JOUEUR}/bas`);
+    expect(p.etat().simulation!.personnes.find((q) => q.id === S.ID_JOUEUR)!.lumiereEnBas).toBe(true);
     p.toucher(`allumer/${S.ID_JOUEUR}/l1`);
     expect(p.etat().simulation!.personnes.find((q) => q.id === S.ID_JOUEUR)!.lumiere).toBeUndefined();
   });

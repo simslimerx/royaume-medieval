@@ -414,6 +414,10 @@ export interface Personne {
   auNiveau?: number;
   /** Sa place « Lumière » : la lanterne ou la torche, toujours inscrite dans `ranges`, qui s'allume quand il descend (`lanternes.ts`). */
   lumiere?: string;
+  /** Elle est allumée en ce moment : au sous-sol, ou dehors la nuit. */
+  eclaire?: true;
+  /** « Au sous-sol seulement » : elle reste éteinte dehors, la nuit. Choisi par le joueur, ou par ses gens quand ils l'ont prise seuls. */
+  lumiereEnBas?: true;
   /** Sous terre, sans aucune lumière : il va lentement. */
   noir?: true;
   /** Entre deux étages. */

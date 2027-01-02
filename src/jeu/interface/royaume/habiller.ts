@@ -1,5 +1,5 @@
-import { type IdPorte, type LumiereVue, PORTABLES, type Place, type VueLumiere, type VuePlace, type VuePlaces, enlever, equiperLumiere, mettreSurLui, oterLumiere, prendrePosee } from '../lectures';
-import { h } from '../dom';
+import { type IdPorte, type LumiereVue, PORTABLES, type Place, type VueLumiere, type VuePlace, type VuePlaces, enlever, equiperLumiere, mettreSurLui, oterLumiere, prendrePosee, reglerLumiere } from '../lectures';
+import { bouton, h, presser } from '../dom';
 import { icone } from '../icones';
 import { insecables } from '../mode';
 import { dansLOrdre, nomCourt } from './donnees-habits';
@@ -56,11 +56,22 @@ export function creerHabiller(o: Outils): (v: VuePlaces, q: QuiHabiller) => HTML
     return h('div', '', h('p', '', insecables(dit)), cases, gages.length ? std.ligne({ dessin: icone('barrer'), titre: 'En gage chez le prêteur', sous: 'Rembourse pour le porter', boutons: [std.bouton({ texte: 'Voir', cle: `gage/${v.id}/voir`, dit: `Voir le prêt, dans ${nomDePage('Prêts')}`, clair: true, faire: () => o.aller('Prêts') })] }) : null);
   }
   const dessinLumiere = (ou: string, x: LumiereVue): Element => o.dessinMeuble(ou, x) ?? iconeRoyaume('place_lumiere');
+  /** Dehors la nuit aussi, ou en bas seulement : un réglage par personne. */
+  const quand = (l: VueLumiere): HTMLElement => {
+    const s = h('div', 'segments choix-r', ...([[false, 'La nuit et au sous-sol'], [true, 'Au sous-sol seulement']] as const).map(([enBas, texte]) => {
+      const b = bouton('', () => void o.agirSurPlace((e) => reglerLumiere(e, l.id, enBas)), texte);
+      b.dataset['cle'] = `quand/${l.id}/${enBas ? 'bas' : 'nuit'}`;
+      presser(b, l.enBas === enBas);
+      return b;
+    }));
+    s.setAttribute('role', 'group'); s.setAttribute('aria-label', 'Quand l’allumer');
+    return s;
+  };
   /** Ce que l'on met à sa place « Lumière » : une lanterne ou une torche de la réserve de meubles. */
   function choixLumiere(l: VueLumiere, q: QuiHabiller): HTMLElement {
     const tout = [...(l.porte ? [{ ...l.porte, la: 0 }] : []), ...l.offres];
     if (!tout.length && !l.posees.length) return h('p', '', insecables('Fabrique une lanterne dans Construire, puis prends-la ici. Sans lumière, on va lentement au sous-sol.'));
-    const dit = !tout.length ? 'Rien en réserve.' : !l.porte ? 'Touche pour mettre : elle s’allume toute seule au sous-sol.' : l.offres.length ? 'Touche pour changer, ou pour enlever.' : 'Rien d’autre. Touche pour enlever.';
+    const dit = !tout.length ? 'Rien en réserve.' : !l.porte ? 'Touche pour mettre : elle s’allume toute seule, dehors la nuit et au sous-sol.' : l.offres.length ? 'Touche pour changer, ou pour enlever.' : 'Rien d’autre. Touche pour enlever.';
     return h('div', '', h('p', '', insecables(dit)), std.cases(`${q.groupe}/choix`, tout.map((x) => {
       const la = x.id === l.porte?.id;
       return {
@@ -68,7 +79,7 @@ export function creerHabiller(o: Outils): (v: VuePlaces, q: QuiHabiller) => HTML
         ...(la && { coin: h('i', 'coche-porte', icone('valider')) }), dit: `${x.nom}. ${direLumiere(x)}. ${la ? `${q.toi ? 'Tu la portes' : 'Portée'}. Enlever` : `${x.la} en réserve. Mettre`}`,
         ...(o.peutAgir && { faire: () => void o.agirSurPlace((s) => (la ? oterLumiere(s, l.id) : equiperLumiere(s, l.id, x.id))) }),
       };
-    }), 'choix-porte'), ...(l.posees.length ? [h('p', '', insecables(`Posées chez toi. Touche pour en prendre une : elle n’éclairera plus sa pièce.`)), std.cases(`${q.groupe}/posees`, l.posees.map((x) => ({
+    }), 'choix-porte'), ...(l.porte && o.peutAgir ? [h('p', '', insecables('Quand l’allumer ?')), quand(l)] : []), ...(l.posees.length ? [h('p', '', insecables(`Posées chez toi. Touche pour en prendre une : elle n’éclairera plus sa pièce.`)), std.cases(`${q.groupe}/posees`, l.posees.map((x) => ({
       cle: `prendre/${l.id}/${x.id}`, gros: x.nom, petit: x.part <= 0 ? 'posée, vide' : `posée, ${metres(x.portee)} m`, dessin: dessinLumiere(`posee/${l.id}`, x), jauge: [x.part, tonDe(x.part, 0.2, 0.4)] as const,
       dit: `${x.nom} posée chez toi. ${direLumiere(x)}. La prendre et ${q.toi ? 'te' : 'lui'} la mettre`,
       ...(o.peutAgir && { faire: () => void o.agirSurPlace((s) => prendrePosee(s, l.id, x.id)) }),

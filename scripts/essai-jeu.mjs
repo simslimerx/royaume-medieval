@@ -11517,7 +11517,8 @@ async function preparerNoir() {
   const { e, ...d } = s;
   const nuit = N.aLHeure(e, 23);
   const caves = { rien: N.enBas(s, -1), torche: N.enBas(s, -1, { porte: 'torche' }), simple: N.enBas(s, -1, { porte: 'lanterne' }), superbe: N.enBas(s, -1, { porte: 'lanterne', richesse: 3 }), posees: N.enBas(s, -1, { posees: true }), ouverte: N.enBas(s, -1, { porte: 'lanterne', richesse: 3, ouverte: true }), fond: N.enBas(s, -2, { porte: 'torche' }) };
-  sceneNoire = { d, texte: JSON.stringify({ nom: 'Clairval', partie: M.serialiser(nuit) }), nuit, portes: N.aLHeure(e, 23, [d.dedans, d.dehors]), jour: N.aLHeure(e, 12), caves };
+  const lampes = { avec: N.dehorsLaNuit(s, true), sans: N.dehorsLaNuit(s, false) };
+  sceneNoire = { d, lampes, texte: JSON.stringify({ nom: 'Clairval', partie: M.serialiser(nuit) }), nuit, portes: N.aLHeure(e, 23, [d.dedans, d.dehors]), jour: N.aLHeure(e, 12), caves };
   await v.close();
   return sceneNoire;
 }
@@ -11526,7 +11527,7 @@ async function preparerNoir() {
  * que ce qu'éclaire une lumière. Mesuré sur les pixels du jeu, à chaque format, puis photographié.
  */
 async function noir(vue) {
-  const { d, texte, nuit, portes, jour, caves } = await preparerNoir();
+  const { d, lampes, texte, nuit, portes, jour, caves } = await preparerNoir();
   const o = await paysNeuf(vue, 'noir', undefined, texte);
   const { page, lire, attendre } = o;
   const tailles = (o.ordi ? [[1366, 768]] : vue === 'paysage' ? [[844, 390], [568, 320]] : [[390, 844], [320, 568]]).filter(([l]) => !options.taille || Number(options.taille) === l);
@@ -11567,6 +11568,16 @@ async function noir(vue) {
     await photo('03-nuit-portes');
     verifier(apres[0] > avant[0] + 4, `la porte ouverte laisse passer la lumière (${avant} puis ${apres})`);
     await mettre(jour, 0, undefined, [d.maison]); await poser(); await photo('04-jour');
+    // Dehors, la nuit : sa lanterne éclaire l'herbe autour de lui, pas l'intérieur.
+    const autourDeLui = [ici(2.9, 4.6), ici(1.5, 1.5)];
+    await o.autour(ici(2, 3.2), h < l ? 4.2 : 7.2); // sur un écran bas, il serait sous le bord
+    await mettre(lampes.sans, 0, undefined, [d.maison]); await poser();
+    const sansLampe = await clartes(autourDeLui);
+    await mettre(lampes.avec, 0, undefined, [d.maison]); await poser();
+    const avecLampe = await clartes(autourDeLui);
+    await photo('14-nuit-lampes');
+    verifier(avecLampe[0] > sansLampe[0] + 12 && Math.abs(avecLampe[1] - sansLampe[1]) < 8, `dehors la nuit, sa lampe éclaire l’herbe et s’arrête au mur (${sansLampe} puis ${avecLampe})`);
+    await o.autour(ici(0, 0.6), h < l ? 4.2 : 7.2);
 
     // Sa place « Lumière » : vide, puis la lanterne posée dans la maison, prise d'un toucher.
     await mettre(jour); await poser();

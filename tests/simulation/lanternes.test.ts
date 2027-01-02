@@ -6,7 +6,7 @@ import { batiTout } from '../../src/jeu/banc/ferme';
 import { peupler } from '../../src/jeu/interface/morceaux';
 import { brancherCarte, deserialiser, serialiser, versMonde } from '../../src/modele';
 import type { EtageMaison, PlanMurs } from '../../src/modele/plan';
-import { ID_JOUEUR, LANTERNES, TORCHE, aPlacer, equiperLumiere, oterLumiere, placeLumiere, prendrePosee, ressortirMeuble, activerDemeures, avancer, dureeDe, lanternesEteintes, lumierePortee, porteeDeLumiere, resteDeLanterne } from '../../src/simulation';
+import { ID_JOUEUR, LANTERNES, TORCHE, aPlacer, equiperLumiere, oterLumiere, placeLumiere, prendrePosee, reglerLumiere, ressortirMeuble, activerDemeures, avancer, dureeDe, lanternesEteintes, lumierePortee, porteeDeLumiere, resteDeLanterne } from '../../src/simulation';
 import type { Simulation } from '../../src/simulation/contrat';
 import { relireLanternes } from '../../src/simulation/lanternes-etat';
 import { alertesLumiere, ouvrageDansLeNoir, pasDansLeNoir, tenirLumieres } from '../../src/simulation/lanternes';
@@ -141,6 +141,32 @@ describe('la place « Lumière », et le sous-sol', () => {
     const famille = { ...d.e, maisons: d.e.maisons.map((m, i) => (i ? m : { ...m, proprietaire: 'famille-9' })) };
     const chantier = { ...d.e, simulation: { ...d.e.simulation!, faits: d.e.simulation!.faits!.filter((f) => f.id !== ID(0)) } };
     for (const e of [famille, chantier]) { expect(placeLumiere(e, ID_JOUEUR)!.posees).toEqual([]); expect(prendrePosee(e, ID_JOUEUR, ID(0)).ok).toBe(false); }
+  });
+  it('dehors, la nuit, celle que le joueur a mise s’allume ; ni le jour, ni sous un toit, ni couché, ni « Au sous-sol seulement »', () => {
+    const d = enReserve(pays([{}]));
+    const loin = { x: d.maison.x + 200, y: d.maison.y + 200 };
+    const dehors = (plus: object = {}): EtatJeu => ({ ...d.e, simulation: { ...d.e.simulation!, personnes: [{ ...moi(d.e), ...loin, chemin: [], activite: { genre: 'rien', etape: 'faire' }, lumiere: ID(0), ...plus } as never] } });
+    const a = (e: EtatJeu, h: number): boolean => !!lumierePortee(passer(e, 1 / 60, h), moi(passer(e, 1 / 60, h)));
+    expect([a(dehors(), 22), a(dehors(), 3), a(dehors(), 12)]).toEqual([true, true, false]);
+    expect(a(dehors({ lumiereEnBas: true }), 22)).toBe(false);
+    expect(a(dehors({ activite: { genre: 'dormir', etape: 'faire' } }), 22)).toBe(false);
+    const couvert = { ...d.e, ...batiTout(dehors({ ...d.centre })) };
+    expect(a(couvert, 22)).toBe(false);
+    // Dix heures de nuit : elle est vide au matin. Sans bougie, la nuit n'est ni plus noire ni plus lente qu'aujourd'hui.
+    const matin = passer(dehors(), 24);
+    expect([resteDeLanterne(matin, { id: ID(0), type: 'lanterne' }), moi(matin).noir]).toEqual([0, undefined]);
+    const suivante = passer(matin, 1, 22);
+    expect([lumierePortee(suivante, moi(suivante)), pasDansLeNoir(moi(suivante))]).toEqual([null, 1]);
+    expect(alertesLumiere(ouvrir(suivante)).map((x) => x.id)).toEqual(['lanterne_vide']);
+  });
+  it('prise tout seul pour descendre, elle ne brûle pas dehors ; le joueur peut en décider autrement, et cela se garde', () => {
+    const e = passer(bas(enReserve(pays([{}])), 1, false), 1 / 60);
+    expect([moi(e).lumiereEnBas, placeLumiere(e, moi(e).id)!.enBas]).toEqual([true, true]);
+    const regle = oui(reglerLumiere(e, moi(e).id, false));
+    expect(placeLumiere(regle, moi(e).id)!.enBas).toBe(false);
+    const seulement = oui(reglerLumiere(regle, moi(e).id, true));
+    const lu = lire(serialiser(seulement));
+    expect([moi(lu).lumiereEnBas, moi(lu).lumiere]).toEqual([true, ID(0)]);
   });
   it('sans lumière : lentement, mais jamais arrêté ; et le jeu dit quoi faire', () => {
     const e = passer(bas(pays([])), 1);

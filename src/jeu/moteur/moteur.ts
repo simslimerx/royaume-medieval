@@ -60,7 +60,7 @@ import { FLAMMES_MAX, type LumierePosee, distanceAuBord, ecrireLumiere, porteeDe
 import { ENCRE_MUR, mursLibres, teinteDeLoin } from './loin';
 import { MiniCarte } from './mini-carte';
 import { ATTENTE_VUE, FONDU_VUE, Monde, PATIENCE, PATIENCE_VUE } from './monde';
-import { type Noir, dansLeNoir, envDuNoir, fondDe, grandeurDe, lueurSousTerre, noirDe, vifDe, voileDe } from './noir';
+import { type Noir, dansLeNoir, envDuNoir, fondDe, grandeurDe, lueurDehors, lueurSousTerre, noirDe, vifDe, voileDe } from './noir';
 import { blocsNature } from './nature';
 import { type TuilePosee, niveauPour } from './pavage';
 import { Recolte } from './recolte';
@@ -1989,9 +1989,19 @@ export class MoteurGl implements MoteurJeu {
   }
   /** La lueur de son personnage, arrêtée par les murs elle aussi. */
   private lueursDesGens(): LumierePosee[] {
-    if (this.noir) return (this.foule?.vus ?? []).flatMap((v) => { const q = lueurSousTerre(this.etatVu!, v.aura ? { id: v.id, x: v.aura.x, y: v.aura.y } : v, !!v.aura); return q ? couper(q, this.murs) : []; });
-    return (this.foule?.vus ?? []).flatMap((v) => (v.aura ? couper({ l: lueurAura(v.aura), part: 1 }, this.murs) : []));
+    const vus = this.foule?.vus ?? [];
+    const { portees: c } = this;
+    if (c && c.vus === vus && c.murs === this.murs && c.etat === this.etatVu) return c.l;
+    const l = vus.flatMap((v) => {
+      const ou = v.aura ? { id: v.id, x: v.aura.x, y: v.aura.y } : v;
+      const aura: LumierePosee | null = v.aura && { l: lueurAura(v.aura), part: 1 };
+      const q = this.noir ? lueurSousTerre(this.etatVu!, ou, !!v.aura) : (this.braises && !v.figure && lueurDehors(this.etatVu!, ou)) || aura;
+      return q ? couper(q, this.murs) : [];
+    });
+    this.portees = { vus, murs: this.murs, etat: this.etatVu, l };
+    return l;
   }
+  private portees: { vus: unknown; murs: Murs; etat: unknown; l: LumierePosee[] } | null = null;
 
   /** Envoie les lumières d'une scène à la carte graphique. */
   private poserLumieres(s: Scene): void {
@@ -5048,7 +5058,7 @@ export class MoteurGl implements MoteurJeu {
     });
     allumer(this.temps);
     // Tant que le jour l'emporte, le scintillement des lampes ne se voit pas.
-    if (!this.vivant && env.nuit > 0.12) this.vivant = lumieres.some((q, i) => !!q.l.scintille && seTouchent(portees[i]!, this.zone)) || (!!this.noir && places.length > 0);
+    if (!this.vivant && env.nuit > 0.12) this.vivant = lumieres.some((q, i) => !!q.l.scintille && seTouchent(portees[i]!, this.zone)) || (this.braises && this.lueursDesGens().some((q) => q.vif));
     const coin = this.coins;
     let px = (this.cam.echelle * this.ratio) / REDUCTION_LUMIERE;
     // Beaucoup de lampes sur un appareil lent : les flammes vacillent un peu moins souvent, la carte glisse avec le monde.
