@@ -231,4 +231,20 @@ describe('un étage commencé par son escalier', () => {
     const mur = plan(e).murs![0]!.id;
     expect(M.supprimerMur(e, id(e), mur).ok).toBe(false);
   });
+  it('deux maisons que l’on réunit : l’étage de l’une, celui que l’autre commence ; rien ne tombe, l’escalier reste', () => {
+    let e = geler(avecPieces([3, 3, 8, 9], [10, 3, 15, 9]));
+    const [a, b] = e.maisons.map((m) => m.id) as [string, string];
+    const relier = (x: EtatJeu): EtatJeu => fait(M.poserMur(x, p(8, 4), p(10, 4)) as ResultatDetaille);
+    e = fait(C.poserLiaison(e, 0, { forme: 'echelle', richesse: 3, point: p(12, 6) }));
+    e = fait(peindre(e, 1, 10, 3, 12, 5));
+    // Les deux commencés, ou l'une finie : dans les deux cas l'état se garde.
+    for (const x of [relier(e), relier(fait(C.ajouterNiveau(e, a, 1)))]) {
+      expect(x.maisons).toHaveLength(1);
+      expect([M.tientDessus(plan(x), 1), plan(x).liaisons!.length]).toEqual([true, 1]);
+      rendu(x);
+    }
+    expect(M.etageDe(plan(relier(e)), 1)!.commence).toBe('etage');
+    expect(M.etageDe(plan(relier(fait(C.ajouterNiveau(e, a, 1)))), 1)).not.toHaveProperty('commence');
+    expect(b).not.toBe(a);
+  });
 });
