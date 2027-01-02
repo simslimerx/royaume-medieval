@@ -6,7 +6,7 @@ Consigne pour une séance neuve. À lire avant : `CLAUDE.md`, `docs/METHODE-MAQU
 
 1. Deux recettes de plus au Four de fondeur : 1 000 pièces, ou 8 pépites d’or, avec 2 paniers de charbon ; 1 h 30 d’ouvrage, 12 h de cuisson, un fondeur obligatoire. Un lingot en sort.
 2. Le lingot est une ressource neuve. Il se pose par terre et s’empile (dessin du lot 6), ou se range dans un coffre.
-3. Il ne se dépense pas : pour ravoir l’argent, on le vend à un marchand, 1 000 pièces.
+3. Il ne se dépense pas : pour ravoir l’argent, on le vend à un marchand, 1 000 pièces payées tout de suite, en dehors de sa bourse ; UN lingot par passage, pas plus.
 4. Fondre 1 000 pièces est une dépense : « Demander Oui ».
 
 ## Les décisions qui comptent, à relire mot à mot

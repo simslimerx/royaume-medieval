@@ -345,6 +345,10 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - Les murs d’en haut : « À la main, avec une aide » : les murs du bas se voient en pâle, et un bouton « Comme en bas » les copie.
 - Un plancher en haut, sans murs autour : « Un chantier pas fini » : rien ne compte tant que les murs ne sont pas fermés, et le toit du bas reste en place en attendant. Pas de terrasse.
 - Étage ou grenier ? « Un choix en arrivant » : en haut, le jeu demande une fois « Étage ou Grenier ? », puis on pose le sol et les murs.
+- L’escalier, « Monte ou Descend je prend l'autre option » : REMPLACE « Monte ou Descend » et « Un choix en arrivant ». En posant l’escalier ou l’échelle, trois boutons : « Il mène où ? » Étage, Grenier ou Sous-sol, avec la flèche qui montre le sens. Plus de question en arrivant en haut.
+- Les balustrades, essayées dans la page : J’accepte : Bois simple ; Bois sculpté ; Pierre ; Fer forgé. « Oui, les quatre ». On change : rien. Encore à revoir : Le sol et la balustrade (l’essai du balcon au doigt).
+- Le marchand n’a que 120 pièces par passage, et un lingot en vaut 1 000 : « Un lingot par passage », environ six par an. Il le paie 1 000 pièces tout de suite, en dehors de sa bourse.
+- Une page d’essai pour les réserves et l’or : « Oui, montre-les-moi ».
 
 Dans ce cahier, quand deux lignes se contredisent, la plus récente (la plus basse) l’emporte.
 
