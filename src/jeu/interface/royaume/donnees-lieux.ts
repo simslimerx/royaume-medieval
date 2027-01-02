@@ -7,7 +7,7 @@ import type { EtatJeu } from '../../contrat';
 import { vueEnclos } from '../elevage';
 import { ficheDe } from '../fiches';
 import { AVEC_ARTICLE } from '../../../simulation/donnees/ressources';
-import { type Lieu, ID_JOUEUR, aPorteeDuLieu, enclosA, habitants, lieuDe, lieuxDe, lireCommuns, nomDonne, nomDuLieu, pancarteDuLieu, sorteDuLieu, stocks, PANCARTE_SIMPLE, chantierDe, cleMaison, estFait, leLieu } from '../lectures';
+import { type Lieu, ID_JOUEUR, parPlace, aPorteeDuLieu, enclosA, habitants, lieuDe, lieuxDe, lireCommuns, nomDonne, nomDuLieu, pancarteDuLieu, sorteDuLieu, stocks, PANCARTE_SIMPLE, chantierDe, cleMaison, estFait, leLieu } from '../lectures';
 import { zoneSous } from '../lieux';
 
 /** Ce que montre la page « Lieux », et où chacun travaille en ce moment. Tiré de la simulation, sans DOM. */
@@ -65,7 +65,7 @@ function contenu(etat: EtatJeu, l: Lieu): string {
     case 'maison': {
       const eux = habitants(etat, l);
       if (eux) return `les ${eux.nom} y vivent`;
-      const lits = etat.meubles.filter((m) => m.maisonId === l.id && MEUBLES[m.type]?.categorie === 'lit').length;
+      const lits = etat.meubles.filter((m) => m.maisonId === l.id && MEUBLES[m.type]?.categorie === 'lit').flatMap(parPlace).length;
       return chantierDe(etat, l.id) ? 'en chantier' : lits ? pluriel(lits, 'lit') : 'aucun lit';
     }
     case 'zone': {

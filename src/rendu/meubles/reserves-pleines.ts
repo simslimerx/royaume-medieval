@@ -269,7 +269,7 @@ function fromages(c: Ctx, places: readonly PlaceVue[], bois: readonly [string, s
 // ───────────── Le coffre à vêtements, ouvert : vingt-quatre étoffes pliées ─────────────
 
 export const PLACES_COFFRE = 24;
-const ETOFFES: Readonly<Record<string, string>> = { tissu: '#4f7fa8', fil: '#e6d8b4', cuir: '#8a5634', fourrures: '#7a5a40', peaux: '#a07a50', laine: '#efe8d8', lin: '#d9cfae', manteaux: '#5a4636', habits_noblesse: '#7c1c3f', habits_cour: '#27549a', beaux_habits: '#6b3a78', habits_chauds: '#8a4a30', habits_metier: '#4c6b3a', habits_paysan: '#9a8258', tapis: '#9c3428' };
+export const ETOFFES: Readonly<Record<string, string>> = { tissu: '#4f7fa8', fil: '#e6d8b4', cuir: '#8a5634', fourrures: '#7a5a40', peaux: '#a07a50', laine: '#efe8d8', lin: '#d9cfae', manteaux: '#5a4636', habits_noblesse: '#7c1c3f', habits_cour: '#27549a', beaux_habits: '#6b3a78', habits_chauds: '#8a4a30', habits_metier: '#4c6b3a', habits_paysan: '#9a8258', tapis: '#9c3428' };
 /** Six piles de quatre : on voit dépasser un bord de chacune. */
 export const placesCoffre = (stock: Stock, L: number, H: number): PlaceVue[] => uneParUne(stock, PLACES_COFFRE).map((quoi, i) => { const [e, j] = [Math.floor(i / 6), i % 6]; return { x: ((j + 0.5) / 6 - 0.5) * L, y: (e - 1.5) * -H * 0.09, a: (hacher(i, 61) - 0.5) * 0.08, quoi, couche: e }; });
 export function coffreOuvert(p: Plan): ObjetScene[] {

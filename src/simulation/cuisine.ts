@@ -13,6 +13,7 @@ import { type GenreEffet, effetIci, meublesActifs, prestigeDesMeubles } from './
 import { logementDe } from './roche';
 import { communeDe, compterGarde, gardeDe, sortir } from './garde-manger';
 import { type Monde, RIEN, memoire, nouvelId, noter, quantite } from './monde';
+import { partDuBois } from './meubles-riches';
 import { heuresDuPlat } from './rangement';
 import { boisSec } from './roles';
 import { boireATable } from './soif';
@@ -64,7 +65,7 @@ function feuPourRecette(m: Monde, p: Vec, sorte: SorteFeu): Stock | null {
 /** Où est ce feu, pour les avantages des meubles d'à côté. */
 const logementDuFeu = (m: Pick<Monde, 'etat'>, s: Stock): string | null => conteneursDe(m.etat).get(s.id)?.maisonId ?? null;
 /** Part du bois ordinaire que mange ce feu : un garde-feu tout près en épargne. */
-export const boisDuFeuIci = (m: Pick<Monde, 'etat' | 'sim'>, s: Stock): number => (1 - effetIci(m.etat, 'epargne_bois', s, logementDuFeu(m, s))) * (1 - boisSec(m, s));
+export const boisDuFeuIci = (m: Pick<Monde, 'etat' | 'sim'>, s: Stock): number => (1 - effetIci(m.etat, 'epargne_bois', s, logementDuFeu(m, s))) * (1 - boisSec(m, s)) * partDuBois(conteneursDe(m.etat).get(s.id)?.type);
 export const maisonDe = (m: Pick<Monde, 'etat'>, p: Vec): string | null => logementDe(m.etat, { maisonId: pieceSous(m.etat, p)?.maison.id ?? null, x: p.x, y: p.y });
 /** Goût en plus quand on mange près du vaisselier. */
 export const goutDeLaTable = (m: Pick<Monde, 'etat'>, p: Vec): number => effetIci(m.etat, 'gout', p, maisonDe(m, p));

@@ -1,3 +1,4 @@
+import { parPlace } from './meubles-riches';
 import { JOURS_ANNEE } from '../carte/contrat';
 import { type IdMetier, METIERS } from '../donnees/metiers';
 import { DUREE_JOUR_S, type EtatJeu } from '../jeu/contrat';
@@ -111,7 +112,7 @@ function chezDe(etat: EtatJeu, f: Famille): Chez {
     };
     const cour = (cle: string, q: Vec, vers?: Vec): void => void e.set(cle, { p: hors(q), ou: 'cour', ...(vers && { vers }) });
     const dedans = (cle: string, q: Vec, plus: Partial<Endroit> = {}): void => void e.set(cle, { p: q, ou: 'dedans', ...plus });
-    const lits = (f.meubles ?? []).filter((x) => x.id.includes('/lit-'));
+    const lits = (f.meubles ?? []).filter((x) => x.id.includes('/lit-')).flatMap(parPlace);
     f.membres.forEach((_, i) => {
       const l = lits[i] ?? lits[lits.length - 1];
       // Plus de monde que de lits : le dernier se serre au pied d'un autre.
@@ -143,7 +144,7 @@ function chezDe(etat: EtatJeu, f: Famille): Chez {
     r = { endroits: e, entree, seuil, maison: boite, plan: h };
   } else {
     // Dans une maison du joueur, tout se cherche dans la vraie grille, chaque nuit (`familles.ts`).
-    const lits = etat.meubles.filter((x) => x.maisonId === terre?.maisonId && f.chemins?.[`lit:${x.id}`]);
+    const lits = etat.meubles.filter((x) => x.maisonId === terre?.maisonId && f.chemins?.[`lit:${x.id}`]).flatMap(parPlace);
     r = { endroits: e, entree: f.chemins?.['entree']?.[0] ?? f.sortie };
     f.membres.forEach((_, i) => {
       const l = lits[i];

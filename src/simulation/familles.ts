@@ -1,3 +1,4 @@
+import { parPlace } from './meubles-riches';
 import { JOURS_ANNEE } from '../carte/contrat';
 import { guesOuverts } from '../carte/gues';
 import { type IdMetier, METIERS } from '../donnees/metiers';
@@ -186,7 +187,7 @@ export function maisonsVides(m: EtatJeu): { maisonId: string; lits: number }[] {
   return m.maisons.flatMap((h) => {
     if (!estCouverte(m, h) || !aUnePorte(h) || h.pieces.every((p) => estHalle(h, p.id)) || sim.chantiers.some((c) => c.id === h.id)) return [];
     if (raisonOccupee(m, h) !== null) return [];
-    return [{ maisonId: h.id, lits: m.meubles.filter((x) => x.maisonId === h.id && MEUBLES[x.type]?.categorie === 'lit' && estFait(m, x.id)).length }];
+    return [{ maisonId: h.id, lits: m.meubles.filter((x) => x.maisonId === h.id && MEUBLES[x.type]?.categorie === 'lit' && estFait(m, x.id)).flatMap(parPlace).length }];
   });
 }
 /** Pourquoi cette maison n'est pas à prendre ; null : elle est vide. */

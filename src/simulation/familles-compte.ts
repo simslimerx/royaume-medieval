@@ -1,3 +1,4 @@
+import { parPlace } from './meubles-riches';
 import { contientCase } from '../modele/masque';
 import { lesZones } from './terres';
 import { JOURS_ANNEE, JOURS_SAISON } from '../carte/contrat';
@@ -121,7 +122,7 @@ export function causesBonheur(f: Famille & { compte: CompteFamille }, a: Alentou
   const l: CauseBonheur[] = [];
   const dire = (quoi: string, points: number): void => { if (Math.abs(points) >= 0.5) l.push({ quoi, points }); };
   dire(c.faim > 0 ? 'Ils ne mangent pas à leur faim' : 'Ils mangent à leur faim', c.faim > 0 ? BONHEUR.faim : BONHEUR.nourris);
-  const lits = f.maison ? (f.meubles ?? []).filter((m) => MEUBLES[m.type]?.categorie === 'lit').length : etat.meubles.filter((m) => m.maisonId === f.terre?.maisonId && MEUBLES[m.type]?.categorie === 'lit').length;
+  const lits = f.maison ? (f.meubles ?? []).filter((m) => MEUBLES[m.type]?.categorie === 'lit').flatMap(parPlace).length : etat.meubles.filter((m) => m.maisonId === f.terre?.maisonId && MEUBLES[m.type]?.categorie === 'lit').flatMap(parPlace).length;
   if (c.toit >= TOIT.fuit) dire('Leur toit fuit', BONHEUR.fuite);
   else if (lits >= Math.min(f.membres.length, 3)) dire('Ils sont bien logés', BONHEUR.toit);
   dire(a.poids > 0 ? `L’impôt est ${jugementDe(a.poids)}` : 'Ils ne paient pas d’impôt', Math.round(lireTable(BONHEUR.impots, a.poids)));

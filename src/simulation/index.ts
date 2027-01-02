@@ -120,6 +120,7 @@ export { groupeDe, lireChasse, lireGibier, prisesDuGibier, scenesDeChasse } from
 export * from './facades/meteo';
 export * from './facades/demeures';
 export * from './facades/tresors';
+export * from './facades/meubles-riches';
 export * from './facades/roles';
 export * from './facades/bijoux';
 export * from './facades/vin';

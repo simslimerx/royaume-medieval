@@ -2,8 +2,9 @@ import type { Vec } from '../../rendu/contrat';
 import { MEUBLES } from '../../donnees/meubles';
 import { contourCible, poseMonde } from '../../modele';
 import type { EtatJeu } from '../contrat';
-import { ID_JOUEUR, aQuiEstLeLit, donnerLeLit, litADonner, sonLit } from './lectures';
+import { ID_JOUEUR, aQuiEstLeLit, donnerLeLit, litADonner, placesDuLit, quiDortLa, sonLit } from './lectures';
 import type { Fiche, LigneFiche } from './fiches';
+import { majuscule } from './atelier';
 
 /**
  * À qui est chaque lit : « À qui ? » dans le menu d'un lit, fini ou en chantier ; « Son lit » dans la fiche d'une personne ; et la petite
@@ -13,27 +14,30 @@ import type { Fiche, LigneFiche } from './fiches';
 type Personne = NonNullable<EtatJeu['simulation']>['personnes'][number];
 const siens = (etat: EtatJeu): readonly Personne[] => etat.simulation?.personnes.filter((p) => p.statut !== 'libre') ?? [];
 const nomDuLit = (etat: EtatJeu, id: string): string => MEUBLES[etat.meubles.find((f) => f.id === id)?.type ?? '']?.nom ?? 'Lit';
+/** À qui est ce lit ; dans des lits superposés, tous les deux. */
+const leursNoms = (etat: EtatJeu, id: string): readonly { id: string; nom: string }[] => { const a = aQuiEstLeLit(etat, id); return placesDuLit(etat.meubles.find((f) => f.id === id)?.type ?? '') > 1 ? quiDortLa(etat, id) : a ? [a] : []; };
 const nomDe = (p: { id: string; nom: string }): string => (p.id === ID_JOUEUR ? 'Toi' : p.nom);
 
 /** « À qui ? », dans le menu d'un lit : à qui il est, et de quoi en changer. */
 export function ligneAQui(etat: EtatJeu, meubleId: string): LigneFiche[] {
   if (!litADonner(etat, meubleId)) return [];
-  const a = aQuiEstLeLit(etat, meubleId);
-  return [{ id: 'a-qui', nom: 'À qui ?', bouton: 'Choisir', detail: 'Dire qui y dort. Il est gardé, même vide.', sous: !a ? 'Au premier venu' : a.id === ID_JOUEUR ? 'À toi' : `À ${a.nom}`, sorte: 'proposee', vers: { lit: meubleId } }];
+  const a = leursNoms(etat, meubleId);
+  return [{ id: 'a-qui', nom: 'À qui ?', bouton: 'Choisir', detail: 'Dire qui y dort. Il est gardé, même vide.', sous: !a.length ? 'Au premier venu' : majuscule(a.map((x) => (x.id === ID_JOUEUR ? 'à toi' : `à ${x.nom}`)).join(' et ')), sorte: 'proposee', vers: { lit: meubleId } }];
 }
 /** La liste des noms, et « Au premier venu ». */
 export function ficheAQui(etat: EtatJeu, meubleId: string): Fiche | null {
   if (!litADonner(etat, meubleId)) return null;
-  const a = aQuiEstLeLit(etat, meubleId);
+  const a = leursNoms(etat, meubleId);
   const donner = (id: string | null) => (e: EtatJeu): ReturnType<typeof donnerLeLit> => donnerLeLit(e, meubleId, id);
   return {
     choix: true, sansPause: true, details: null, titre: 'À qui ?', dit: nomDuLit(etat, meubleId),
     lignes: [
       ...siens(etat).map((p): LigneFiche => {
-        const sous = a?.id === p.id ? (p.id === ID_JOUEUR ? 'C’est ton lit' : 'C’est son lit') : sonLit(etat, p.id) ? 'A déjà un lit' : 'Sans lit';
-        return { id: `a-qui-${p.id}`, nom: nomDe(p), bouton: 'Donner', detail: `${sous}.`, petit: sous, sous, sorte: 'proposee', ...(a?.id === p.id && { choisie: true as const }), ordre: donner(p.id) };
+        const sien = a.some((x) => x.id === p.id);
+        const sous = sien ? (p.id === ID_JOUEUR ? 'C’est ton lit' : 'C’est son lit') : sonLit(etat, p.id) ? 'A déjà un lit' : 'Sans lit';
+        return { id: `a-qui-${p.id}`, nom: nomDe(p), bouton: 'Donner', detail: `${sous}.`, petit: sous, sous, sorte: 'proposee', ...(sien && { choisie: true as const }), ordre: donner(p.id) };
       }),
-      { id: 'a-qui-premier', nom: 'Au premier venu', bouton: 'Laisser', detail: 'Qui n’a pas de lit y dort.', petit: 'Qui n’en a pas y dort', sous: 'Qui n’en a pas y dort', sorte: 'proposee', ...(!a && { choisie: true as const }), ordre: donner(null) },
+      { id: 'a-qui-premier', nom: 'Au premier venu', bouton: 'Laisser', detail: 'Qui n’a pas de lit y dort.', petit: 'Qui n’en a pas y dort', sous: 'Qui n’en a pas y dort', sorte: 'proposee', ...(!a.length && { choisie: true as const }), ordre: donner(null) },
     ],
   };
 }
@@ -75,11 +79,12 @@ export function pastillesDesLits(etat: EtatJeu, ouvertes: ReadonlySet<string>): 
   const initiale = (nom: string): string => (noms.filter((n) => n[0] === nom[0]).length > 1 ? nom.slice(0, 2) : nom.slice(0, 1));
   return etat.meubles.flatMap((f) => {
     if (!litADonner(etat, f.id) || (f.maisonId !== null && !ouvertes.has(f.maisonId))) return [];
-    const a = aQuiEstLeLit(etat, f.id);
-    if (!a) return [];
+    const gens = leursNoms(etat, f.id);
+    if (!gens.length) return [];
     const { x, y, angle } = poseMonde(etat, f);
     const pied = (f.h ?? MEUBLES[f.type]!.h) / 2;
-    return [{ x: x - Math.sin(angle) * pied, y: y + Math.cos(angle) * pied, initiale: initiale(nomDe(a)), pale: !sonLit(etat, a.id)?.fini && sonLit(etat, a.id)?.meubleId === f.id }];
+    // Deux dormeurs : chacun sa pastille, côte à côte.
+    return gens.map((a, i) => { const u = (i - (gens.length - 1) / 2) * 0.75; return { x: x - Math.sin(angle) * pied + Math.cos(angle) * u, y: y + Math.cos(angle) * pied + Math.sin(angle) * u, initiale: initiale(nomDe(a)), pale: !sonLit(etat, a.id)?.fini && sonLit(etat, a.id)?.meubleId === f.id }; });
   });
 }
 

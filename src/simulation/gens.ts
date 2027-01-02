@@ -44,7 +44,7 @@ import { effetDuMeuble, effetIci } from './effets';
 import { CONTRAT } from './donnees/embauche';
 import { tenirEtal } from './commerce';
 import { passer, seLasse } from './embauche';
-import { couchePourLaNuit, finirSonLit, litPourLeJoueur, litsPris, reservesAuxAutres } from './lits';
+import { couchePourLaNuit, finirSonLit, litPourLeJoueur, litsPleins, reservesAuxAutres } from './lits';
 import { type PosteDeChantier, avancerPerche, passeurEnHaut, posteAuChantier, posteEnEquipe, poserPerche } from './postes';
 import { appelAuFeu, fuiteDuToit } from './usure';
 import { ATTELAGE } from './donnees/attelage';
@@ -223,7 +223,7 @@ export const litPourDeux = (etat: EtatJeu, id: string): boolean => (MEUBLES[parI
 function lieuDeSommeil(m: Monde, p: Personne): Activite {
   // Les lits sont à la maisonnée : un passant dort dehors.
   if (p.statut === 'libre') return { genre: 'dormir', etape: 'faire' };
-  const pris = new Set(m.sim.personnes.filter((q) => q.id !== p.id && q.statut !== 'libre').flatMap(litsPris));
+  const pris = new Set(litsPleins(m.etat, m.sim.personnes.filter((q) => q.id !== p.id && q.statut !== 'libre')));
   // Un lit large se partage avec son conjoint.
   const moitie = p.parente?.conjoint !== undefined ? m.sim.personnes.find((q) => q.id === p.parente!.conjoint) : undefined;
   const partage = [moitie?.litReserve, moitie?.lit].find((id) => id !== undefined && litPourDeux(m.etat, id));

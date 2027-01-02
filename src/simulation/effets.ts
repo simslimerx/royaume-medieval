@@ -1,4 +1,5 @@
 import { type EffetMeuble, MEUBLES } from '../donnees/meubles';
+import { familleDe } from '../donnees/richesses-meubles';
 import type { EtatJeu, MeublePose } from '../jeu/contrat';
 import { poseMonde } from '../modele';
 import type { Vec } from '../rendu/contrat';
@@ -33,7 +34,7 @@ export function effetIci(etat: EtatJeu, genre: GenreEffet, ici: Vec, logement: s
   for (const s of meublesActifs(etat, genre, ici, logement)) par.set(s.type, s.valeur);
   return [...par.values()].reduce((n, v) => n + v, 0);
 }
-/** Le prestige de tout le domaine : les nefs de table, les belles cheminées. Chaque sorte compte une fois. */
-export const prestigeDesMeubles = (etat: EtatJeu): number => [...new Map(sources(etat).filter((s) => s.genre === 'prestige').map((s) => [s.type, s.valeur])).values()].reduce((n, v) => n + v, 0);
+/** Le prestige de tout le domaine : les nefs de table, les belles cheminées. Chaque sorte compte une fois ; d'un meuble en quatre richesses, la plus riche. */
+export const prestigeDesMeubles = (etat: EtatJeu): number => [...sources(etat).filter((s) => s.genre === 'prestige').reduce((par, s) => par.set(familleDe(s.type), Math.max(s.valeur, par.get(familleDe(s.type)) ?? 0)), new Map<string, number>()).values()].reduce((n, v) => n + v, 0);
 /** Ce que ce meuble-là donne à qui s'en sert (la chaleur d'une cheminée). */
 export const effetDuMeuble = (type: string | undefined, genre: GenreEffet): number => MEUBLES[type ?? '']?.effets?.find((e) => e.genre === genre)?.valeur ?? 0;

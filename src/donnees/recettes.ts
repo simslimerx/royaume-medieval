@@ -1,6 +1,7 @@
 import type { IdFinition } from './finitions';
 import type { IdMetier } from './metiers';
 import type { IdRessource } from './ressources';
+import { RECETTES_RICHES } from './richesses-meubles';
 import { ABRIS, RECETTES_OBJETS } from '../simulation/donnees/chantiers';
 
 /**
@@ -345,6 +346,7 @@ export const RECETTES_MEUBLES: Readonly<Record<string, RecetteMeuble>> = {
   cordes_viande: { materiaux: { bois: 1, paille: 2 }, jours: 0.5, metier: 'paysan' },
   table_fromages: { materiaux: { planches: 22, clous: 4 }, jours: 4.5, metier: 'menuisier' },
   tas_or: { materiaux: { bois: 1 }, jours: 0.1, metier: 'paysan' },
+  ...RECETTES_RICHES,
   sac_pieces: { materiaux: { peaux: 1 }, jours: 0.3, metier: 'paysan' },
   crochets_cheminee: { materiaux: { bois: 1, fer: 2, clous: 1 }, jours: 1, metier: 'forgeron', ouvrage: 1.3 },
   cave_voutee: { materiaux: { pierre: 20, pierre_taillee: 10, planches: 8, chaux: 3, fer: 2, cuivre: 1 }, jours: 9, metier: 'macon', ouvrage: 2 },

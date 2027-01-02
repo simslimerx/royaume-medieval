@@ -8,6 +8,7 @@ import { type IdMetier, METIERS } from '../donnees/metiers';
 import { hacher } from '../rendu/alea';
 import type { Vec } from '../rendu/contrat';
 import { estCouverte, estFait } from './bati';
+import { placesDuLit } from './meubles-riches';
 import { maisonsPrises } from './familles-union';
 import type { Personne, Plainte } from './contrat';
 import type { Vie } from './lignee-etat';
@@ -54,7 +55,7 @@ export function couchages(etat: EtatJeu): number {
   const prises = maisonsPrises(etat);
   for (const f of etat.meubles) {
     const ou = MEUBLES[f.type]?.categorie === 'lit' && estFait(etat, f.id) ? logementDe(etat, f) : null;
-    if (ou !== null) lits.set(ou, (lits.get(ou) ?? 0) + 1);
+    if (ou !== null) lits.set(ou, (lits.get(ou) ?? 0) + placesDuLit(f.type));
   }
   const maisons = etat.maisons.filter((h) => estCouverte(etat, h) && aUnePorte(h) && !prises.has(h.id)).reduce((n, h) => n + (lits.get(h.id) ?? 1), 0);
   const roche = creuseDe(etat).demeures.reduce((n, d) => n + (lits.get(d.id) ?? 1), 0);
@@ -73,7 +74,7 @@ export function litsVoulus(m: Pick<Monde, 'sim' | 'etat'>, siens: number): numbe
 export function comptesDeLits(etat: EtatJeu): { voulus: number; roche: number } {
   const sim = etat.simulation;
   if (!sim) return { voulus: 0, roche: 0 };
-  const roche = etat.meubles.filter((f) => !f.maisonId && MEUBLES[f.type]?.categorie === 'lit' && estFait(etat, f.id) && logementDe(etat, f) !== null).length;
+  const roche = etat.meubles.filter((f) => !f.maisonId && MEUBLES[f.type]?.categorie === 'lit' && estFait(etat, f.id) && logementDe(etat, f) !== null).reduce((n, f) => n + placesDuLit(f.type), 0);
   return { voulus: litsVoulus({ etat, sim: sim as unknown as Monde['sim'] }, sim.personnes.filter((p) => p.statut !== 'libre').length), roche };
 }
 export interface Attrait {

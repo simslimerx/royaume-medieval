@@ -52,6 +52,10 @@ import { panier } from './vannerie';
 import { coffrePlein } from './coffres-pleins';
 import { sacPieces, tasOr } from './or-par-terre';
 import { barreViande, caissePleine, casierPlein, coffreOuvert, cordesViande, couronneViande, maiePleine, panierPlein, tableFromages } from './reserves-pleines';
+import { bancCoffre, litsSuperposes, malleBasse, panierDuChat, poulie } from './meubles-riches';
+import { paravent } from './paravent';
+import { poele } from './poele';
+import { presentoirArmurier, presentoirOutils, presentoirRatelier, presentoirTable } from './presentoirs';
 import { grosTonneau, petitTonneau, tonneauRobinet } from './tonneaux';
 
 /** Registre : une fonction de dessin par fiche du catalogue (TypeScript signale les oublis). */
@@ -244,6 +248,14 @@ const DESSINS: Record<IdMeuble, Dessinateur> = {
   table_fromages: tableFromages,
   tas_or: tasOr,
   sac_pieces: sacPieces,
+  lits_superposes: litsSuperposes, lits_superposes_bon: litsSuperposes, lits_superposes_beau: litsSuperposes, lits_superposes_superbe: litsSuperposes,
+  malle_basse: malleBasse, malle_basse_bon: malleBasse, malle_basse_beau: malleBasse, malle_basse_superbe: malleBasse,
+  banc_coffre: bancCoffre, banc_coffre_bon: bancCoffre, banc_coffre_beau: bancCoffre, banc_coffre_superbe: bancCoffre,
+  poele: poele, poele_bon: poele, poele_beau: poele, poele_superbe: poele,
+  paravent: paravent, paravent_bon: paravent, paravent_beau: paravent, paravent_superbe: paravent,
+  panier_chat: panierDuChat, panier_chat_bon: panierDuChat, panier_chat_beau: panierDuChat, panier_chat_superbe: panierDuChat,
+  poulie: poulie, poulie_bon: poulie, poulie_beau: poulie, poulie_superbe: poulie,
+  presentoir_outils: presentoirOutils, presentoir_armurier: presentoirArmurier, presentoir_table: presentoirTable, presentoir_ratelier: presentoirRatelier,
 };
 /** Ceux du jeu qui montrent leur contenu à l'unité près, dès qu'on le leur dit (`stock`) : seulement quand les maisons sont allumées (`reservesVues`, `simulation/tresors.ts`). Sinon, leur dessin d'avant. */
 const PLEINS: Partial<Record<IdMeuble, Dessinateur>> = {

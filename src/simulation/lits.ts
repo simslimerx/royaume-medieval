@@ -9,6 +9,7 @@ import { FINIR_SON_LIT } from './donnees/travaux';
 import { estFemme } from './embauche';
 import { maisonsPrises } from './familles-union';
 import { litPourDeux, vigueur } from './gens';
+import { placesDuLit } from './meubles-riches';
 import { type Monde, remplacer } from './monde';
 import { debuter } from './ordres';
 import { logementDe } from './roche';
@@ -28,11 +29,17 @@ export function litsPris({ activite: a, lit, litReserve }: Personne): readonly (
   const dans = a.genre === 'dormir' ? a.meubleId : undefined;
   return litReserve !== undefined && dans !== undefined && dans !== litReserve ? [dans, lit === litReserve ? undefined : lit] : [dans, lit, litReserve];
 }
+/** Les lits où il n'y a plus de place pour quelqu'un d'autre. Dans des lits superposés, on est deux, chacun chez soi. */
+export function litsPleins(etat: EtatJeu, gens: readonly Personne[], siens: (p: Personne) => readonly (string | undefined)[] = litsPris): readonly (string | undefined)[] {
+  const combien = new Map<string | undefined, number>();
+  for (const p of gens) for (const id of new Set(siens(p))) combien.set(id, (combien.get(id) ?? 0) + 1);
+  return [...combien].filter(([id, n]) => n >= placesDuLit(meubleDe(etat, id)?.type ?? '')).map(([id]) => id);
+}
 /** Il couche ailleurs que dans le lit qu'on lui a donné : celui-ci reste le sien, l'autre n'est que pour la nuit. */
 export const couchePourLaNuit = (m: Pick<Monde, 'etat'>, p: Personne): boolean => p.litReserve !== undefined && p.activite.meubleId !== p.litReserve && enPlace(m.etat, p.litReserve);
 /** Les lits que le joueur garde à d'autres : nul autre n'en fait le sien. */
-export const reservesAuxAutres = (m: Pick<Monde, 'sim'>, p: Personne): readonly string[] =>
-  m.sim.personnes.flatMap((q) => (q.id !== p.id && q.statut !== 'libre' && q.litReserve !== undefined ? [q.litReserve] : []));
+export const reservesAuxAutres = (m: Pick<Monde, 'sim' | 'etat'>, p: Personne): readonly (string | undefined)[] =>
+  litsPleins(m.etat, m.sim.personnes.filter((q) => q.id !== p.id && q.statut !== 'libre' && q.litReserve !== undefined), (q) => [q.litReserve]);
 /**
  * Celui de ces lits libres que ses ouvriers laissent au personnage du joueur, tant qu'il n'en a pas : dans sa première maison d'abord. Il en
  * reste un autre : ils le prennent. Le lit où un ouvrier dort déjà reste le sien. `chaud`, par grand froid : le lit est-il près d'un feu garni ?
@@ -77,6 +84,11 @@ export function finirSonLit(m: Monde, p: Personne): Activite | null | undefined 
 
 // ───────────── Ce que le joueur en décide ─────────────
 
+/** Tous ceux à qui est ce lit, ceux à qui on l'a donné d'abord : deux au plus dans des lits superposés, et un couple dans un grand lit. */
+export function quiDortLa(etat: EtatJeu, meubleId: string): readonly { id: string; nom: string; donne: boolean }[] {
+  const siens = (etat.simulation?.personnes ?? []).filter((p) => p.statut !== 'libre' && (p.litReserve === meubleId || p.lit === meubleId));
+  return siens.map((p) => ({ id: p.id, nom: p.nom, donne: p.litReserve === meubleId })).sort((a, b) => Number(b.donne) - Number(a.donne));
+}
 /** À qui est ce lit : celui à qui on l'a donné, sinon celui qui y dort chaque soir. Null : au premier venu. */
 export function aQuiEstLeLit(etat: EtatJeu, meubleId: string): { id: string; nom: string; donne: boolean } | null {
   const siens = etat.simulation?.personnes.filter((p) => p.statut !== 'libre') ?? [];
@@ -102,8 +114,10 @@ export const donnerLeLit = (etat: EtatJeu, meubleId: string, personneId: string 
     if (personneId !== null && (!p || p.statut === 'libre')) return { raison: 'Cette personne ne vit pas chez toi.' };
     const fini = estFait(m.etat, meubleId);
     const perdants: string[] = [];
+    // Dans des lits superposés, l'autre garde le sien ; s'ils étaient déjà deux, c'est celui à qui il n'était pas donné qui s'en va.
+    const restent = new Set(p ? quiDortLa(m.etat, meubleId).filter((q) => q.id !== p.id).slice(0, placesDuLit(meubleDe(m.etat, meubleId)!.type) - 1).map((q) => q.id) : []);
     for (const q of [...m.sim.personnes]) {
-      if (q.id === p?.id || (q.lit !== meubleId && q.litReserve !== meubleId)) continue;
+      if (q.id === p?.id || restent.has(q.id) || (q.lit !== meubleId && q.litReserve !== meubleId)) continue;
       // Un couple partage un grand lit.
       if (p && p.parente?.conjoint === q.id && litPourDeux(m.etat, meubleId)) continue;
       const { lit, litReserve, ...reste } = q;

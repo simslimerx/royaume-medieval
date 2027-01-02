@@ -8,6 +8,7 @@ import { estPoint, normaliserAngle, rectangle } from './geometrie';
 import { chezSoi } from './monde';
 import { geneMeubleMural, veutSaPlace } from './raccrocher';
 import { placerMeuble } from './place-meuble';
+import { estPoulie, genePoulie } from './poulies';
 import { fauteNature, geneMeubleSeul } from './regles';
 import { IMMOBILE, INTROUVABLE, POSITION_ILLISIBLE, type ResultatDetaille, echec, surPlace } from './resultat';
 
@@ -33,6 +34,8 @@ function installer(etat: EtatJeu, m: MeublePose, point: Vec, angle: number): Meu
     if (!a.aimants.length) return { raison: 'Ce meuble s’accroche à un mur : approche-le d’un mur.', zone: zoneDe(point, angle, t) };
     ({ point, angle } = a);
   }
+  const dedans = estPoulie(m) ? genePoulie(etat, m, { ...point, angle }) : null;
+  if (dedans) return { raison: dedans, zone: zoneDe(point, angle, t) };
   const gene = veutSaPlace(m) ? geneMeubleMural(etat, m, { ...point, angle }) : null;
   if (gene) return gene;
   const c = placerMeuble(etat, point, angle, t.l, t.h);

@@ -1,6 +1,8 @@
 import { MEUBLES } from '../../donnees/meubles';
 
 import { parIdentifiant } from '../../modele/index-spatial';
+import { sorteRiche } from '../../donnees/richesses-meubles';
+import { LIT_DU_BAS, LIT_DU_HAUT } from '../../rendu/personnages/usages';
 import { PALETTE } from '../../rendu/palette';
 import { type OptionsPersonne, type Personne, dansLeMonde, dessinerCouverture, dessinerPersonne, usagesDe } from '../../rendu/personnages';
 import type { EtatJeu, MeublePose } from '../contrat';
@@ -21,6 +23,8 @@ export interface Lit {
   y: number;
   angle: number;
   tous: readonly number[];
+  /** Dans des lits superposés : en haut, ou en bas, à moitié caché par l'autre. */
+  etage?: 'haut' | 'bas';
 }
 
 const LAINE = '#8a5a4c';
@@ -35,6 +39,8 @@ const COUVERTURES: Readonly<Record<string, readonly string[]>> = {
   baldaquin: [PALETTE.tissuRouge, PALETTE.tissuBleu, PALETTE.tissuVert],
   baldaquin_dore: ['#2c4b8c', '#7a2447', '#2f7a58'],
 };
+/** Lits superposés, par richesse : la couverture du haut, celle du bas. */
+const SUPERPOSES = [['#8c7a5c', '#7d6c52'], ['#a8362f', '#33608c'], ['#a8362f', '#33608c'], ['#5b2352', '#1f4f4a']] as const;
 
 export interface Couchable {
   x: number;
@@ -50,6 +56,8 @@ const litDe = (m: MeublePose, rang: number, combien: number): Lit | null => {
   const places = usagesDe(m.type).filter((u) => u.ordre === 'couverture');
   const p = places[rang % Math.max(1, places.length)];
   if (!f || !p) return null;
+  const riche = sorteRiche(m.type);
+  if (riche) { const bas = rang % 2; return { l: 0.94, h: f.h, couleur: SUPERPOSES[riche.richesse][bas]!, x: p.x, y: p.y, angle: p.angle, tous: [p.x], etage: bas ? 'bas' : 'haut' }; }
   const teintes = COUVERTURES[m.type];
   return { l: f.l, h: f.h, couleur: m.teinte ?? teintes?.[m.modele % teintes.length] ?? LAINE, x: p.x, y: p.y, angle: p.angle, tous: places.slice(0, combien).map((u) => u.x) };
 };
@@ -79,6 +87,20 @@ export function coucher<T extends Couchable>(etat: EtatJeu, gens: readonly T[]):
 
 /** Le dormeur puis sa couverture, dans le repère du lit : seule la tête dépasse. */
 export function peindreDormeur(ctx: Ctx, qui: Personne, lit: Lit, o: OptionsPersonne): void {
+  if (lit.etage) {
+    const milieu = lit.etage === 'haut' ? LIT_DU_HAUT : LIT_DU_BAS;
+    ctx.save();
+    // Celui du bas ne se voit que par le côté qui dépasse, jusqu'à l'échelle, et dans l'ombre du lit du haut.
+    const vu = () => { ctx.beginPath(); ctx.rect(0.345, -lit.h / 2 + 0.06, 0.34, lit.h / 2 + 0.01); };
+    if (lit.etage === 'bas') { vu(); ctx.clip(); }
+    dessinerPersonne(ctx, qui, { ...o, pose: 'dormir_lit', x: lit.x, y: lit.y, angle: lit.angle });
+    ctx.translate(milieu, 0);
+    dessinerCouverture(ctx, { l: lit.l, h: lit.h, couleur: lit.couleur, dormeurs: [{ x: lit.x - milieu }], phase: o.phase });
+    ctx.translate(-milieu, 0);
+    if (lit.etage === 'bas') { ctx.fillStyle = 'rgba(26, 16, 48, 0.24)'; vu(); ctx.fill(); }
+    ctx.restore();
+    return;
+  }
   dessinerPersonne(ctx, qui, { ...o, pose: 'dormir_lit', x: lit.x, y: lit.y, angle: lit.angle });
   dessinerCouverture(ctx, { l: lit.l, h: lit.h, couleur: lit.couleur, dormeurs: lit.tous.map((x) => ({ x })), phase: o.phase });
 }

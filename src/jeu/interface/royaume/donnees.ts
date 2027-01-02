@@ -15,7 +15,7 @@ import { estHalle, jourDe } from '../../../modele';
 import { meublesDeMaison, parIdentifiant } from '../../../modele/index-spatial';
 import type { Vec } from '../../../rendu/contrat';
 import type { Personne as Apparence } from '../../../rendu/personnages';
-import { type VueFilon, type VuePierre, jaugeDeSoif, lireEtages, lireFours, metierPour, nomDuBatiment, nomDuLieu, lieuDe, BRUT_SANS_MINEUR, FILONS_MINE, METIERS_PIERRES, PIERRES, RECETTES_FOUR, ATELIERS, type Alerte, type Champ, type AReparer, type Filon, attelage, detenteur, deblais, filons, terrassements, type VueOutils, type VuePeche, type VueToit, aReparer, etatToit, outils, peche, type LieuReserves, type NiveauAlerte, type SePerd, culturesActives, ordonner, comptesDeLits, familleDansMaison, reserves as lieuxDeReserve, seGate, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, besoinsActifs, champs, chantiers, devisChantier, disponible, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, manqueEnTout, pieces, recolteActive, stocks, tachesMarquees } from '../lectures';
+import { type VueFilon, type VuePierre, jaugeDeSoif, lireEtages, lireFours, metierPour, nomDuBatiment, nomDuLieu, lieuDe, BRUT_SANS_MINEUR, FILONS_MINE, METIERS_PIERRES, PIERRES, RECETTES_FOUR, ATELIERS, type Alerte, type Champ, type AReparer, type Filon, attelage, detenteur, deblais, filons, terrassements, type VueOutils, type VuePeche, type VueToit, aReparer, etatToit, outils, peche, type LieuReserves, type NiveauAlerte, type SePerd, culturesActives, ordonner, comptesDeLits, parPlace, familleDansMaison, reserves as lieuxDeReserve, seGate, type VueChantier, type VueStock, ABRIS, ID_JOUEUR, TRAVAUX, alertes, besoinsActifs, champs, chantiers, devisChantier, disponible, estCouverte, estFait, gens, inventaire, joursDeNourriture, lettres, manqueEnTout, pieces, recolteActive, stocks, tachesMarquees } from '../lectures';
 import type { EtatJeu } from '../../contrat';
 import { phaseDuChamp } from '../fiches';
 import { cran, lireFatigue } from '../fatigue';
@@ -374,13 +374,13 @@ function logementsDe(etat: EtatJeu, enCours: ReadonlyMap<string, VueChantier>): 
   const maisons = etat.maisons.flatMap((h): Logement[] => {
     if (!h.pieces.some((p) => !estHalle(h, p.id))) return [];
     const lits = meublesDeMaison(etat, h.id).filter((m) => estLit(m.type));
-    const prets = estCouverte(etat, h) ? lits.filter((m) => estFait(etat, m.id)).length : 0;
+    const prets = estCouverte(etat, h) ? lits.filter((m) => estFait(etat, m.id)).flatMap(parPlace).length : 0;
     const c = enCours.get(h.id);
     const famille = familleDansMaison(etat, h.id)?.nom;
     const detail = c ? `En chantier : ${c.nom.toLowerCase()}` : prets ? pluriel(prets, 'lit') : lits.length ? 'Son lit n’est pas encore fait' : 'Aucun lit';
     const toit = c ? null : etatToit(etat, h.id);
     const reparer = toit && aReparer(etat).find((r) => r.maisonId === h.id);
-    return [{ id: h.id, nom: nomDuBatiment(etat, h.id), ...(toit && { toit }), ...(reparer && { reparer }), detail, genre: 'maison', ...(famille && { famille }), couchages: famille ? 0 : prets, poses: famille ? 0 : lits.length, ou: { x: h.x, y: h.y }, ...(c && { etape: c.nom, avancement: cran(c.avancement) }) }];
+    return [{ id: h.id, nom: nomDuBatiment(etat, h.id), ...(toit && { toit }), ...(reparer && { reparer }), detail, genre: 'maison', ...(famille && { famille }), couchages: famille ? 0 : prets, poses: famille ? 0 : lits.flatMap(parPlace).length, ou: { x: h.x, y: h.y }, ...(c && { etape: c.nom, avancement: cran(c.avancement) }) }];
   });
   const abris = etat.exterieurs.filter((x) => Object.hasOwn(ABRIS, x.type)).map((x): Logement => {
     const c = enCours.get(x.id);
@@ -519,7 +519,7 @@ export function lireRoyaume(etat: EtatJeu): VueRoyaume | null {
   // Quand quelqu'un dort mal, la simulation le dit déjà.
   if (vit && sansLit > 0 && !prevenir.some((a) => a.id.startsWith('lit:'))) {
     // Un lit posé, que ton personnage n'a pas encore installé, ne manque plus : il attend son tour.
-    const poses = etat.meubles.filter((m) => m.maisonId && !prises.has(m.maisonId) && estLit(m.type) && !estFait(etat, m.id)).length;
+    const poses = etat.meubles.filter((m) => m.maisonId && !prises.has(m.maisonId) && estLit(m.type) && !estFait(etat, m.id)).flatMap(parPlace).length;
     manques.push({ id: 'lits', niveau: 'attention', phrase: poses < sansLit ? `Il manque ${pluriel(sansLit - poses, 'lit')} : bâtis une maison et pose un lit dedans.` : poses > 1 ? 'Tes lits sont posés : ils seront installés bientôt.' : 'Ton lit est posé : il sera installé bientôt.' });
   }
 

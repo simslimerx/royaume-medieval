@@ -41,7 +41,7 @@ export function grain(ctx: Ctx, forme: readonly Vec[], teinte: string, graine: n
 }
 
 /** Sac de toile : ventru, noué par une corde, ou ouvert, bord roulé sur ce qu'il contient. */
-function sac(ctx: Ctx, x: number, y: number, r: number, teinte: string, graine: number, dedans?: string, plein = 1): void {
+export function sac(ctx: Ctx, x: number, y: number, r: number, teinte: string, graine: number, dedans?: string, plein = 1): void {
   if (plein <= 0) return sacVide(ctx, x, y, r, teinte, graine);
   if (plein < 1) {
     // Entamé : ouvert, affaissé, le grain au fond.

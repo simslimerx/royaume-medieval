@@ -2,6 +2,7 @@ import { MEUBLES } from '../donnees/meubles';
 import { OUVERTURES_PAR_DEFAUT, RECETTES_OUVERTURES } from '../donnees/recettes';
 import { CHEFS_D_OEUVRE, estBijou } from '../donnees/recettes';
 import type { IdRessource } from '../donnees/ressources';
+import { familleDe } from '../donnees/richesses-meubles';
 import type { EtatJeu, MeublePose } from '../jeu/contrat';
 import { pieceSous, poseMonde, tailleMeuble } from '../modele';
 import type { Vec } from '../rendu/contrat';
@@ -18,6 +19,7 @@ import { porterDepuisLeDebut, toutRendre } from './habits';
 import { MINUTES_JOUR, type Monde, froideur, mettre, noter, quantite } from './monde';
 import { logementDe } from './roche';
 import type { EtatRoles } from './roles-etat';
+import { sommeilRiche } from './meubles-riches';
 import { conteneursDe, prendre } from './stocks';
 import { type ResultatTache, commander } from './taches';
 
@@ -119,7 +121,7 @@ export function posesDe(etat: EtatJeu): Poses {
     etude: mieux(de('bureau'), (x) => ETUDE.base + ETUDE.parNiveau * (x.niveau - 1)), musique: mieux(la.filter((x) => Object.hasOwn(VEILLEE.instruments, x.type)), (x) => VEILLEE.instruments[x.type]!),
     abri: la.reduce((n, x) => n + ((c) => (c && 'or' in c ? c.or : 0))(MEUBLES[x.type]!.capacite), 0),
     chefs: CHEFS_D_OEUVRE.reduce((n, t) => n + (la.some((x) => x.type === t && x.maisonId !== null) ? BIJOUX_CHEZ_SOI.chefs[t] : 0), 0),
-    beaux: new Set(la.filter((x) => x.niveau >= BEAUTE.niveau && !Object.hasOwn(BIJOUX_CHEZ_SOI.chefs, x.type)).map((x) => x.type)).size,
+    beaux: new Set(la.filter((x) => x.niveau >= BEAUTE.niveau && !Object.hasOwn(BIJOUX_CHEZ_SOI.chefs, x.type)).map((x) => familleDe(x.type))).size,
   };
   connus = { meubles: etat.meubles, faits, maisons: etat.maisons, creusees, prises, r };
   return r;
@@ -138,7 +140,7 @@ function pointDuLit(m: Pick<Monde, 'etat'>, p: Pick<Personne, 'lit' | 'x' | 'y'>
 // ───────────── Dormir ─────────────
 
 /** Ce que l'on récupère dans ce lit, par rapport à un lit de planches. */
-export const sommeilDuLit = (m: Pick<Monde, 'etat' | 'sim'>, id: string): number => (m.sim.roles ? LITS.sommeil[(MEUBLES[meubleDe(m.etat, id)?.type ?? '']?.niveau ?? 2) - 1] ?? 1 : 1);
+export const sommeilDuLit = (m: Pick<Monde, 'etat' | 'sim'>, id: string): number => (m.sim.roles ? ((t) => sommeilRiche(t) ?? LITS.sommeil[(MEUBLES[t]?.niveau ?? 2) - 1] ?? 1)(meubleDe(m.etat, id)?.type ?? '') : 1);
 export const reveilDuLit = (m: Pick<Monde, 'etat' | 'sim'>, id: string | undefined): number => (m.sim.roles && id !== undefined ? LITS.reveil[(MEUBLES[meubleDe(m.etat, id)?.type ?? '']?.niveau ?? 1) - 1] ?? 0 : 0);
 
 // ───────────── Le tapis ─────────────

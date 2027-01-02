@@ -45,6 +45,7 @@ import { type Monde, MINUTES_JOUR, RIEN, cachetDe, changer, entrees, froideur, g
 import { abordStock, chargeDe, phraseSansPlace, placePour, poserASol, prendre, sansCouper, rationsDe, enTout, foyersDe, stockDe, stocksAvec, tasEtFeux, contenancePour, reservesDe, tientDansLeSac, conteneursDe, estNourriture, aDesCases, horsDesFeux } from './stocks';
 import { affichage, affichages, consigneDe, lecture } from './avis';
 import { estFait, litsBatis, meubleDe } from './bati';
+import { placesDuLit } from './meubles-riches';
 import { DEBUT_HIVER, provisions } from './provisions';
 import { URGENCE_MONTAGE } from './donnees/caravane';
 import { TAILLE } from './donnees/montagne';
@@ -414,7 +415,7 @@ function dUnChantier(m: Monde, id: string): Travail | null {
 }
 const estUnLit = (c: Chantier): boolean => c.genre === 'meuble' && MEUBLES[c.type ?? '']?.categorie === 'lit';
 /** Combien des siens dorment encore par terre, faute de lit en place. */
-export const litsManquants = (m: Monde): number => maisonneeDe(m).length - litsLoges([litsBatis(m), m.etat.simulation?.montagne], () => litsBatis(m).filter((f) => logementDe(m.etat, f) !== null).length);
+export const litsManquants = (m: Monde): number => maisonneeDe(m).length - litsLoges([litsBatis(m), m.etat.simulation?.montagne], () => litsBatis(m).reduce((n, f) => n + (logementDe(m.etat, f) !== null ? placesDuLit(f.type) : 0), 0));
 const litsLoges = memoire<number>();
 const litsAttendusVus = memoire<ReadonlySet<string>>();
 /** Les lits en chantier que quelqu'un attend, autant qu'il en manque : ceux déjà donnés à qui n'en a pas, puis les plus avancés. Un couple partage un grand lit. */
@@ -422,7 +423,7 @@ export const litsAttendus = (m: Monde): ReadonlySet<string> => litsAttendusVus([
   const lits = m.sim.chantiers.filter((c) => estUnLit(c) && meubleDe(m.etat, c.id) && logementDe(m.etat, meubleDe(m.etat, c.id)!) !== null);
   if (!lits.length) return AUCUN;
   const loges = litsBatis(m).filter((f) => logementDe(m.etat, f) !== null);
-  const manque = litsVoulus(m, maisonneeDe(m).length) - loges.length;
+  const manque = litsVoulus(m, maisonneeDe(m).length) - loges.reduce((n, f) => n + placesDuLit(f.type), 0);
   if (manque <= 0) return AUCUN;
   const aLit = new Set(loges.map((f) => f.id));
   const attendu = (c: Chantier): number => (c.etape === 'pose' ? 2 : m.sim.personnes.some((p) => p.litReserve === c.id && !(p.lit !== undefined && aLit.has(p.lit))) ? 1 : 0);

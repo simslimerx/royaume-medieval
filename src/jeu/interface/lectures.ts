@@ -117,6 +117,8 @@ export type { Conserve, OffreConserve, VueConserves } from '../../simulation';
 /** Les lits qu'il faut, et ceux que l'on a sous la montagne. */
 export const comptesDeLits = sure('comptesDeLits', S.comptesDeLits, { voulus: 0, roche: 0 });
 /** À qui est chaque lit. */
+export const quiDortLa = sure('quiDortLa', S.quiDortLa, []);
+export const { parPlace, placesDuLit } = S;
 export const aQuiEstLeLit = sure('aQuiEstLeLit', S.aQuiEstLeLit, null);
 export const sonLit = sure('sonLit', S.sonLit, null);
 export const litADonner = sure('litADonner', S.litADonner, false);

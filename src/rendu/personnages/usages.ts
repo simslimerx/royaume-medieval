@@ -1,4 +1,5 @@
 import { MEUBLES } from '../../donnees/meubles';
+import { familleDe } from '../../donnees/richesses-meubles';
 import { type MobilierPose, MOBILIER } from '../../donnees/mobilier';
 import type { Vec } from '../contrat';
 import { tourner } from '../formes';
@@ -29,6 +30,8 @@ const [BAS, HAUT] = [Math.PI / 2, -Math.PI / 2];
 const TETE_COUCHEE = 0.435 * G;
 
 const u = (x: number, y: number, angle: number, pose: Pose, ordre: Usage['ordre'] = 'dessus'): Usage => ({ x, y, angle, pose, ordre });
+/** Le milieu du matelas du haut, et du bas, dans des lits superposés (m). */
+export const [LIT_DU_HAUT, LIT_DU_BAS] = [-0.195, 0.235];
 /** Largeur d'une personne assise, coudes au corps. */
 const PLACE_ASSISE = 0.5 * G;
 /** Places réparties sur une largeur : une par personne assise. */
@@ -42,6 +45,8 @@ export function usagesDe(type: string): Usage[] {
   const m = MEUBLES[type];
   if (m) {
     const devant = m.h / 2 + 0.3 * G;
+    // Lits superposés : celui du haut, puis celui du bas, dont on ne voit que le côté qui dépasse.
+    if (familleDe(type) === 'lits_superposes') return [LIT_DU_HAUT, 0.48].map((x) => u(x, -m.h / 2 + 0.27 + TETE_COUCHEE, HAUT, 'dormir_lit', 'couverture'));
     if (m.categorie === 'lit') return (m.l >= 1.4 ? [-m.l * 0.23, m.l * 0.23] : [0]).map((x) => u(x, -m.h / 2 + 0.27 + TETE_COUCHEE, HAUT, 'dormir_lit', 'couverture'));
     if (m.categorie === 'siege') return rang(m.l).map((x) => u(x, 0.02, BAS, 'assis'));
     if (type === 'souche') return [u(0, 0, BAS, 'assis')];
