@@ -6,7 +6,7 @@ Consigne pour une séance neuve. À lire avant : `CLAUDE.md`, `docs/METHODE-MAQU
 
 1. Réunir les dix autres lots, un à la fois, la suite entière entre deux.
 2. Allumer : `MAISONS_BRANCHEES` devient `reste('maisons')`, comme les autres morceaux, et `#eteins=maisons` l’éteint pour un essai. Dans le MÊME envoi, `VERSION_DEMEURES` (`src/jeu/contrat.ts`) passe de `VERSION_ETAT` à 7 : le créateur a dit oui. `VERSION_ETAT` reste 6.
-3. L’Aide, les notices, les dessins de l’Aide ; `docs/CHAPITRES.md`, les `GUIDE.md`, le numéro de version et les nouveautés.
+3. L’Aide, les notices, les dessins de l’Aide ; `docs/CHAPITRES.md`, les `GUIDE.md`, le numéro de version et les nouveautés (dont : les lanternes usent maintenant des bougies, et se portent par la place « Lumière » d’Équipement).
 4. Mesurer sur un téléphone modeste : la nuit au village, et un mur que l’on tire jusqu’au bord de l’étage (16 ms par geste sur la machine d’essai ; `couvert` dans `etages-maison.ts`). Relire l’ensemble avec les yeux du créateur : prix, durées, mots, avertissements trop nombreux.
 5. Une seule mise en ligne, avec son « oui » donné dans la séance principale.
 
