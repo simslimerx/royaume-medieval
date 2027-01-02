@@ -2,11 +2,11 @@ import type { EtatJeu, ExterieurPose, MeublePose, Resultat } from '../jeu/contra
 import type { Vec } from '../rendu/contrat';
 import { boiteMaison, compteurDe, contoursMonde, maisonDe, oublierBattants, pieceSous, poseMonde, rattacherA } from './etat';
 import { aire, boite, contient, distance, intersection, versLocal, versMonde } from './geometrie';
-import { composantes } from './graphe';
+import { type Numeroteur, composantes } from './graphe';
 import { estHalle } from './halles';
 import type { Commence, EtageMaison, Lucarne, Liaison, Niveau, PlanMaison, PlanMurs } from './plan';
 import { estEnMurs } from './plan';
-import { deriver } from './pont';
+import { daplomb, deriver } from './pont';
 import { type Carreaux, MONDE, caseDe, caseEn, centreCase, cleCase, ecrireCarreaux, lieuEn, lireCarreaux, transposer } from './sols-dedans';
 
 /**
@@ -127,7 +127,14 @@ export function vueDuNiveau(etat: EtatJeu, n: number, maisonId?: string): EtatJe
   const maisons = tous.every((m) => m.pieces.length) ? tous : tous.filter((m) => m.pieces.length);
   const libres = tous.filter((m) => !m.pieces.length && m.murs?.length);
   const la = new Set(maisons.map((m) => m.id));
-  return { ...reste, maisons, ...(libres.length && { enceintes: libres }), meubles: etat.meubles.filter((m) => niveauDuMeuble(m) === n && m.maisonId !== null && la.has(m.maisonId)), exterieurs: dehorsDe(ici, n), traces: RIEN, compteur: compteurDe(etat) };
+  // Un balcon dont l'étage est rouvert : ses meubles y sont toujours, comme en bas ceux du dehors.
+  const rouverts = new Map(tous.filter((m) => !m.pieces.length).map((m) => [m.id, m]));
+  const meublesIci = etat.meubles.flatMap((m): MeublePose[] => {
+    if (niveauDuMeuble(m) !== n || m.maisonId === null) return [];
+    const h = rouverts.get(m.maisonId);
+    return la.has(m.maisonId) ? [m] : h ? [rattacherA(m, null, { ...versMonde(h, m), angle: m.angle + h.angle })] : [];
+  });
+  return { ...reste, maisons, ...(libres.length && { enceintes: libres }), meubles: meublesIci, exterieurs: dehorsDe(ici, n), traces: RIEN, compteur: compteurDe(etat) };
 }
 
 /** Un plan ramené dans le repère d'un autre ; lui-même s'il y est déjà. */
@@ -288,13 +295,17 @@ export function rendreNiveau(etat: EtatJeu, n: Niveau, vue: EtatJeu, maisonId?: 
   const parId = new Map(maisons.map((m) => [m.id, m]));
   const ici: EtatJeu = { ...vue, maisons: maisons.flatMap((m) => planDuNiveau(m, n) ?? []), enceintes: [] };
   const poses: MeublePose[] = [];
+  const vieux = new Map(etat.meubles.map((m) => [m.id, m]));
   for (const m of vue.meubles) {
     const pose = poseMonde(vue, m);
     const sien = m.maisonId === null ? undefined : parId.get(hotes.get(m.maisonId) ?? '');
     const sous = pieceSous(ici, pose)?.maison.id;
     const chez = sien && (sous === sien.id || surBalcon(sien, n, versLocal(sien, pose))) ? sien : sous !== undefined ? parId.get(sous) : balconDe(pose);
     if (!chez) return { ok: false, raison: DANS_LE_VIDE, zone: [{ x: pose.x, y: pose.y }] };
-    poses.push({ ...(m.maisonId === chez.id ? m : rattacherA(m, chez, pose)), auNiveau: n });
+    const rendu = { ...(m.maisonId === chez.id ? m : rattacherA(m, chez, pose)), auNiveau: n };
+    // Il n'a pas bougé : aller et venir d'un repère à l'autre ne le décale pas d'un cheveu.
+    const v = vieux.get(m.id);
+    poses.push(v && v.maisonId === chez.id && distance(v, rendu) < 1e-9 && Math.abs(v.angle - rendu.angle) < 1e-9 ? { ...rendu, x: v.x, y: v.y, angle: v.angle } : rendu);
   }
   const changes = new Map(poses.map((m) => [m.id, m]));
   const gardes = etat.meubles.flatMap((m) => (avant.has(m.id) ? (changes.get(m.id) ?? []) : [m]));
@@ -349,6 +360,11 @@ export function fondreHauts(hote: PlanMurs, autres: readonly PlanMurs[]): Hauts 
   const [liaisons, lucarnes] = [tous.flatMap((m) => (m.liaisons ?? []).map(poser(m))) as Liaison[], tous.flatMap((m) => (m.lucarnes ?? []).map(poser(m))) as Lucarne[]];
   return { ...(etages.length && { etages }), ...(liaisons.length && { liaisons }), ...(lucarnes.length && { lucarnes }) };
 }
+/** Des maisons que l'on vient de réunir : deux étages qui se touchent n'ont plus qu'un mur entre eux, comme en bas. */
+export function hautsDaplomb<T extends PlanMaison>(plan: T, id: Numeroteur): T {
+  if (!plan.etages) return plan;
+  return { ...plan, etages: plan.etages.map((e) => (e.murs.length ? { ...e, ...enEtage(e.n, daplomb(planDuNiveau(plan, e.n) as PlanMurs, id)) } : e)) };
+}
 /** La maison `plan` vient d'être coupée en `parts`, dans le même repère : chacune garde ce qui est au-dessus et au-dessous d'elle. */
 export function partagerHauts(plan: PlanMurs, parts: readonly PlanMurs[]): readonly PlanMurs[] {
   if (!aDesHauts(plan) || parts.length < 2) return parts;
@@ -394,8 +410,9 @@ export function copierHauts(plan: PlanMaison, neuf: (genre: string) => string): 
     const table = (l: readonly { id: string }[], genre: string): ((v: string) => string) => { const t = new Map(l.map((x) => [x.id, neuf(genre)])); return (v) => t.get(v) ?? v; };
     const [coin, mur, salle] = [table(e.coins, 'coin'), table(e.murs, 'mur'), table(e.salles, 'piece')];
     // Une pièce découpée d'une salle a son propre nom ; la première porte celui de la salle.
-    const morceau = table(e.pieces.filter((p) => !e.salles.some((s) => s.id === p.id)), 'piece');
-    const piece = (v: string): string => morceau(salle(v));
+    const morceaux = new Map(e.pieces.flatMap((p): [string, string][] => (p.salle !== undefined && p.id.startsWith(`${p.salle}~`) ? [[p.id, salle(p.salle) + p.id.slice(p.salle.length)]] : [])));
+    const morceau = table(e.pieces.filter((p) => !morceaux.has(p.id) && !e.salles.some((s) => s.id === p.id)), 'piece');
+    const piece = (v: string): string => morceaux.get(v) ?? morceau(salle(v));
     return {
       ...e, coins: e.coins.map((c) => ({ ...c, id: coin(c.id) })), murs: e.murs.map((m) => ({ ...m, id: mur(m.id), a: coin(m.a), b: coin(m.b) })),
       salles: e.salles.map((s) => ({ ...s, id: salle(s.id), depart: coin(s.depart), murs: s.murs.map(mur) })), pieces: e.pieces.map((p) => ({ ...p, id: piece(p.id), ...(p.salle !== undefined && { salle: salle(p.salle) }) })),

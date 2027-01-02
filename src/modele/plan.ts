@@ -149,6 +149,8 @@ export interface Liaison {
   readonly dehors?: true;
   /** Bâti quand il menait plus haut, avant qu'un étage ne se glisse dessous : c'est à ce niveau-là qu'il est payé. */
   readonly bati?: number;
+  /** Ses richesses d'avant : tant que la neuve n'est pas bâtie, on passe encore par l'ancienne. */
+  readonly anciens?: readonly number[];
 }
 /** Une lucarne posée par le joueur, dans le repère de la maison. S'il n'en met aucune, le jeu en dessine. */
 export interface Lucarne {

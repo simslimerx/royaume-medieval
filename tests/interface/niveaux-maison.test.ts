@@ -194,7 +194,10 @@ describe('bâtir au doigt', () => {
     t.toucher(haute.o.x + x.x, haute.o.y + x.y);
     const m = contexte(t.s);
     expect([m.titre, m.actions.map((a) => a.libelle)]).toEqual(['Échelle', ['Améliorer', 'Enlever']]);
+    // Le prix d'abord, puis « Oui ».
     m.actions[0]!.faire();
+    expect([t.maison().liaisons![0]!.richesse, t.s.construire.question!.texte]).toEqual([3, expect.stringMatching(/^Il faut \d/)]);
+    t.s.construire.question!.faire();
     expect(t.maison().liaisons![0]!.richesse).toBe(4);
     contexte(t.s).actions.at(-1)!.faire();
     expect(t.maison().liaisons ?? []).toEqual([]);

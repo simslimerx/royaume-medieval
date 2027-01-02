@@ -1,6 +1,6 @@
 import type { Peintre } from '../../../catalogue/peintre';
 import type { Recette } from '../../../donnees/recettes';
-import { RESSOURCES } from '../../../donnees/ressources';
+import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
 import { recettePoste } from '../../../economie/couts';
 import { GRENIER, type Niveau, appuiDe, estCommence, etageDe, pieceSous, planDuNiveau, versMonde } from '../../../modele';
 import {
@@ -8,7 +8,7 @@ import {
   retirerNiveau, sommetDe,
 } from '../../../modele/chantier-etages';
 import { lireCarreaux } from '../../../modele/sols-dedans';
-import { type Commence, MODELES_BALUSTRADE, type ModeleBalustrade, type PlanMaison, segmentsMur } from '../../../modele/plan';
+import { type Commence, type Liaison, MODELES_BALUSTRADE, type ModeleBalustrade, type PlanMaison, segmentsMur } from '../../../modele/plan';
 import { balconDe, changerBalustrade, estOte, longueurBalustrade, modeleBalustrade, oterPan, remettrePan } from '../../../modele/balustrade';
 import { dessinerBalustrade } from '../../../rendu/maison/balcon';
 import { dessinerPoteau } from '../../../rendu/maison/murs';
@@ -255,9 +255,19 @@ export function menuHaut(s: Session): { titre: string; sous?: string; richesse?:
   const mieux = x.richesse < max && !dispoDe(s.partie.etat, x.richesse + 1).acquis;
   return {
     titre: `${NOMS_FORMES[x.forme]}${x.double ? ', double' : ''}`, sous: noms[x.richesse] ?? '',
-    ...(mieux && { richesse: () => { if (faire((e) => enrichirLiaison(e, m.id, x.id, x.richesse + 1))) s.avis(`${noms[x.richesse + 1]} : c’est commandé.`, 'info', true); } }),
+    ...(mieux && { richesse: () => enrichir(s, m, x, noms[x.richesse + 1]!) }),
     enlever: () => { if (faire((e) => retirerLiaison(e, m.id, x.id))) s.hautChoisi = null; },
   };
+}
+/** Plus riche d'un cran : le prix d'abord, puis « Oui ». */
+function enrichir(s: Session, m: PlanMaison, x: Liaison, nom: string): void {
+  const richesse = x.richesse + 1;
+  const faire = (): void => { if (s.appliquer(s.partie.surLeTout((e) => enrichirLiaison(e, m.id, x.id, richesse)), false)) s.avis(`${nom} : c’est commandé.`, 'info', true); };
+  if (!s.vit) return faire();
+  const r = recetteLiaison({ ...x, richesse });
+  const k = x.bati !== undefined ? (HAUSSE[x.bati] ?? 1) : niveauxDeLiaison(m, x).slice(1).reduce((t, n) => t + (HAUSSE[n] ?? 1), 0);
+  const prix = Object.entries(fois(r, k)).map(([q, v]) => `${v}\u00a0${RESSOURCES[q as IdRessource].nom.toLowerCase()}`).join(', ');
+  s.construire.demander({ titre: `${nom} ?`, texte: `Il faut ${prix} ; ${enTemps(r.jours * k)}. L’ancien sert jusqu’à ce que le neuf soit bâti, puis rend la moitié de ses matériaux.`, faire });
 }
 const nomBalustrade = (m: ModeleBalustrade | 'simple'): string => (m === 'simple' ? 'Bois simple' : BALUSTRADES[m].nom);
 /** Le modèle de la balustrade que l'on touche : tout le tour change. */

@@ -743,8 +743,8 @@ function accorderMaisons(m: Monde): void {
     const manque = (g: string): Poste[] => [...plan.values()].filter((p) => groupe(p.cle) === g && p.quantite - (l.postes[p.cle] ?? 0) > 0.01);
     let enTrop: number | undefined;
     for (const cle of Object.keys(l.postes)) {
-      // Un autre sol dans une maison finie : gratuit, comme les sols du dehors, tant qu'ils ne sont pas un travail.
-      if (cle.startsWith('sols/') && !m.sim.ouvrages) {
+      // Un autre sol dans une maison finie : gratuit, comme les sols du dehors, tant qu'ils ne sont pas un travail. Un escalier, une balustrade, eux, se paient.
+      if (cle.startsWith('sols/') && !recetteHaute(cle) && !m.sim.ouvrages) {
         for (const p of surplus(l, cle) > 0.01 ? manque(groupe(cle)) : []) {
           const n = Math.min(surplus(l, cle), p.quantite - (l.postes[p.cle] ?? 0));
           if (n <= MINI) continue;
