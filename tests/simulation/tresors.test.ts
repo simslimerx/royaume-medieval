@@ -123,6 +123,12 @@ it('un bijou porté au coffre y entre vraiment, un par un, jusqu’à la derniè
   expect([fiche.avance!.texte.replace(/\s/g, ' '), ligne.sorte, fiche.lignes[0]!.bouton]).toEqual(['0 pièce sur 1 500', 'proposee', 'Fermer']);
   // Le petit menu garde ce nom tel quel : ni deux points, ni article à deviner.
   expect(ligne.nom.replace(/\s/g, ' ')).toBe('Ranger 1 anneau d’or');
+  // « Ce bijou » ou « cette pierre » : la phrase s'accorde, pour une couronne comme pour une émeraude.
+  for (const r of PRECIEUX) {
+    const autre = avecSim(e, { stocks: e.simulation!.stocks.map((s) => (s.id === 'sol-essai' ? { ...s, contenu: { [r]: 1 } } : s)) });
+    const dit = ficheDe(autre, { meubleId: c.id }, {})!.lignes.find((l) => l.id === `bijou/${r}`)!.detail;
+    expect(dit, r).toBe(IDS_BIJOUX.includes(r as never) ? 'Il ira chercher ce bijou, et le posera dans le coffre.' : 'Il ira chercher cette pierre, et la posera dans le coffre.');
+  }
   e = (ligne.ordre!(e) as { etat: EtatJeu }).etat;
   for (let k = 0; k < 40 && dans(e, c.id) < 3; k++) { e = S.avancer(e, 0.1); expect(joyaux(e)).toBeCloseTo(n, 9); }
   expect(dans(e, c.id)).toBeGreaterThanOrEqual(3);

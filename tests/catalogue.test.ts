@@ -259,4 +259,8 @@ describe('catalogue', () => {
 it('les pages publiques ne montrent pas les meubles d’une mise à jour qui n’est pas en ligne', () => {
   const [tout, montre] = [catalogueComplet(), catalogueEnLigne(catalogueComplet())].map((c) => c.sections.flatMap(entreesDe).map((e) => e.cle));
   expect(tout!.filter((x) => !montre!.includes(x)).sort()).toEqual([...MEUBLES_MAISONS].map((id) => `meuble-${id}`).sort());
+  // Groupe par groupe, rappels compris : rien d'autre ne manque, et l'ordre est le même.
+  const lire = (c: ReturnType<typeof catalogueComplet>): unknown => c.sections.map((s) => [s.titre, s.groupes.map((g) => [g.titre, g.entrees.map((e) => e.cle).filter((k) => !MEUBLES_MAISONS.has(k.replace('meuble-', ''))), (g.rappels ?? []).map((e) => e.cle)])]);
+  expect(lire(catalogueEnLigne(catalogueComplet()))).toEqual(lire(catalogueComplet()));
+  expect(JSON.stringify(lire(catalogueEnLigne(catalogueComplet())))).toContain('Dans la maison aussi');
 });

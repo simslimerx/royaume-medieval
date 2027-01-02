@@ -255,7 +255,9 @@ export function rangerCatalogue(c: Catalogue): Catalogue {
 
 /** Ce que les pages publiques montrent : sans les meubles d'une mise à jour qui n'est pas encore en ligne. */
 export function catalogueEnLigne(c: Catalogue, caches: ReadonlySet<string> = MAISONS_BRANCHEES ? new Set() : MEUBLES_MAISONS): Catalogue {
-  const sections = c.sections.map((s) => ({ ...s, groupes: s.groupes.map((g) => ({ ...g, entrees: g.entrees.filter((e) => e.source !== 'meuble' || !caches.has(e.id)) })).filter((g) => g.entrees.length) }));
+  const montre = (e: EntreeCatalogue): boolean => e.source !== 'meuble' || !caches.has(e.id);
+  // Un groupe peut n'avoir que des rappels (« Dans la maison aussi ») : il reste.
+  const sections = c.sections.map((s) => ({ ...s, groupes: s.groupes.map((g) => ({ ...g, entrees: g.entrees.filter(montre), ...(g.rappels && { rappels: g.rappels.filter(montre) }) })).filter((g, i) => g.entrees.length || g.rappels?.length || !s.groupes[i]!.entrees.length) }));
   return { ...totaux(sections), signalements: c.signalements };
 }
 
