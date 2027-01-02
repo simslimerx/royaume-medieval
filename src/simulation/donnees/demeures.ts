@@ -1,8 +1,8 @@
 /** Les maisons qui vieillissent : les nombres choisis par le créateur (`docs/DECISIONS-MAISONS.md`, tours 10 à 16). De la plus fragile à la plus solide. */
-export const MATIERES_MAISON = ['torchis', 'bois', 'colombage', 'brique', 'pierre_taille', 'pierre', 'marbre'] as const;
+export const MATIERES_MAISON = ['torchis', 'bois', 'colombage', 'brique', 'pierre', 'pierre_taille', 'marbre'] as const;
 export type MatiereMaison = (typeof MATIERES_MAISON)[number];
 /** Années avant la ruine, sans aucun soin. */
-export const ANS_AVANT_RUINE: Readonly<Record<MatiereMaison, number>> = { torchis: 6, bois: 10, colombage: 14, brique: 15, pierre_taille: 20, pierre: 30, marbre: 60 };
+export const ANS_AVANT_RUINE: Readonly<Record<MatiereMaison, number>> = { torchis: 6, bois: 10, colombage: 14, brique: 15, pierre: 30, pierre_taille: 45, marbre: 60 };
 /** Chaque matériau de mur du jeu, et la matière dont il suit la vie. */
 export const MATIERE_DU_MUR: Readonly<Record<string, MatiereMaison>> = { torchis: 'torchis', bois: 'bois', colombages: 'colombage', pierre: 'pierre', brique: 'brique', pierre_taille: 'pierre_taille', marbre: 'marbre' };
 

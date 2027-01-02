@@ -327,6 +327,7 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - Quand on touche « Réparer », que répare-t-on ? Le toit et les murs : un seul bouton, un seul prix.
 - La brique et la pierre de taille, combien de temps sans soin avant la ruine ? « 15 et 20 » : brique 15 ans, pierre de taille 20 ans (la pierre garde 30, le marbre 60).
 - Ses vrais bijoux dans les coffres d’argent : des places à part. Chaque coffre garde autant de pièces qu’avant, et gagne quelques places pour les bijoux et les pierres.
+- « Mettre 45 ans » : la pierre de taille dure 45 ans (REMPLACE 20). La brique garde 15.
 
 Dans ce cahier, quand deux lignes se contredisent, la plus récente (la plus basse) l’emporte.
 

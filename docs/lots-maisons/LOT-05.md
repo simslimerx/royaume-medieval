@@ -4,7 +4,7 @@ Consigne pour une séance neuve. À lire avant : `CLAUDE.md`, `docs/METHODE-MAQU
 
 ## Ce que tu bâtis
 
-1. Une maison sans soin passe de neuve à patinée, usée, délabrée, puis ruine : torchis 6 ans, bois 10, colombage 14, brique 15, pierre de taille 20, pierre 30, marbre 60. Un toit troué la fait vieillir deux fois plus vite. Le jeu avertit à chaque état, avec le temps qu’il reste.
+1. Une maison sans soin passe de neuve à patinée, usée, délabrée, puis ruine : torchis 6 ans, bois 10, colombage 14, brique 15, pierre 30, pierre de taille 45, marbre 60. Un toit troué la fait vieillir deux fois plus vite. Le jeu avertit à chaque état, avec le temps qu’il reste.
 2. L’entretien : une visite par année, du TEMPS seulement, aucun matériau, par ses gens ou par le joueur (`SoinMaison.moi`). S’il manque des gens, elle attend un an avant de recommencer à vieillir. Chaque famille entretient la sienne.
 3. Réparer, depuis la maison : patinée un quart du prix, usée la moitié, délabrée le plein prix ; 1, 2 et 4 jours ; ses gens, ses réserves, et le joueur peut aider. Un SEUL bouton « Réparer » et un seul prix, pour le toit et les murs ensemble.
 4. Usée ou délabrée, on perd de la chaleur, du confort, du loyer et de la valeur. Les meubles restent intacts jusqu’à « usée », abîmés (ils servent un peu moins) à « délabrée », brisés en ruine.

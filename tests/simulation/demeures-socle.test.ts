@@ -25,7 +25,7 @@ beforeAll(() => brancherCarte(generateur, climatPour));
 it('le réglage est éteint tant que les lots ne sont pas réunis', () => expect(MAISONS_BRANCHEES).toBe(false));
 it('chaque mur du jeu a sa matière, et cinq états se suivent', () => {
   expect(Object.keys(MATIERE_DU_MUR).sort()).toEqual(Object.keys(MURS).sort());
-  expect(ANS_AVANT_RUINE).toEqual({ torchis: 6, bois: 10, colombage: 14, brique: 15, pierre_taille: 20, pierre: 30, marbre: 60 });
+  expect(ANS_AVANT_RUINE).toEqual({ torchis: 6, bois: 10, colombage: 14, brique: 15, pierre: 30, pierre_taille: 45, marbre: 60 });
   expect([0, 0.24, 0.25, 0.5, 0.75, 0.99, 1].map(etatSelon)).toEqual(['neuve', 'neuve', 'patinee', 'usee', 'delabree', 'delabree', 'ruine']);
 });
 
