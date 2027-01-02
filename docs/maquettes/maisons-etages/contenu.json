@@ -126,8 +126,8 @@
      "id": "chantier",
      "nom": "Le chantier du sous-sol",
      "dit": "Agrandis le téléphone de droite et touche « Lancer le chantier ». Cinq jours passent en quelques secondes.",
-     "avant": "On choisit une zone, on voit le petit bonhomme creuser, puis il installe les murs et le plancher.",
-     "fait": "Il creuse case par case avec sa pelle, sort la terre et la pierre, monte les murs, puis pose le plancher."
+     "avant": "Le voir piocher, et voir le trou se former.",
+     "fait": "Il pioche. La terre se fendille, des mottes sautent à chaque coup, et le trou s’agrandit peu à peu. Ensuite il monte les murs, puis pose le plancher."
     },
     {
      "id": "creuser",

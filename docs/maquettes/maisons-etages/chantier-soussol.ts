@@ -12,7 +12,7 @@ type Ctx = CanvasRenderingContext2D;
 export const ZONE = { x: 4.15, y: 4.65, l: 5, h: 4 };
 const JOURS = 5;
 /** Secondes de chaque étape, en accéléré. */
-const DUREES = { creuser: 14, murs: 5, sol: 4 };
+const DUREES = { creuser: 20, murs: 5, sol: 4 };
 export const TOTAL = DUREES.creuser + DUREES.murs + DUREES.sol;
 export function etapeDe(s: number | null): { nom: 'zone' | 'creuser' | 'murs' | 'sol' | 'fini'; part: number; mot: string } {
   if (s === null) return { nom: 'zone', part: 0, mot: 'La zone est choisie : 20 m², cinq jours à creuser.' };
@@ -35,6 +35,48 @@ function preparer(): void {
   trou ??= toile(ZONE.l, ZONE.h, (c) => terreBattue(c, rectangle(ZONE.l / 2, ZONE.h / 2, ZONE.l, ZONE.h), { teinte: '#a07a4e', graine: 4 }));
 }
 
+/** Le trou : chaque case cède sous la pioche, et les bords restent irréguliers, comme de la vraie terre. */
+const COUP = 1.6;
+let masque: HTMLCanvasElement | null = null;
+let fond: HTMLCanvasElement | null = null;
+function creuser(c: Ctx, fait: number, temps: number): void {
+  if (fait <= 0) return;
+  const z = ZONE;
+  masque ??= toile(z.l, z.h, () => {}); fond ??= toile(z.l, z.h, () => {});
+  const m = masque.getContext('2d')!; const f = fond.getContext('2d')!;
+  for (const k of [m, f]) { k.save(); k.setTransform(1, 0, 0, 1, 0, 0); k.globalCompositeOperation = 'source-over'; k.clearRect(0, 0, masque.width, masque.height); k.restore(); }
+  const n = Math.min(CASES.length - 1, Math.floor(fait));
+  const bord = (k: Ctx, r: number): void => CASES.forEach((q, i) => {
+    if (i > n) return;
+    // Elle s'ouvre par à-coups : un peu plus à chaque coup de pioche.
+    const p = i < n || fait >= CASES.length ? 1 : Math.ceil((fait - i) * 5) / 5;
+    const g = ovale(q.x + 0.5, q.y + 0.5, (0.12 + 0.6 * p) + r, (0.12 + 0.6 * p) + r, i + 3, 0.2, 0, 22);
+    k.beginPath(); g.forEach((a, u) => (u ? k.lineTo(a.x, a.y) : k.moveTo(a.x, a.y))); k.closePath(); k.fill();
+  });
+  m.fillStyle = '#000'; bord(m, 0);
+  // Le bord de la terre, clair d'un côté ; puis le fond, et l'ombre de la paroi qui y tombe.
+  f.fillStyle = PALETTE.encre; bord(f, 0.075); f.fillStyle = '#7a5736'; bord(f, 0.045);
+  c.drawImage(fond, z.x, z.y, z.l, z.h);
+  f.save(); f.setTransform(1, 0, 0, 1, 0, 0); f.clearRect(0, 0, fond.width, fond.height);
+  f.drawImage(trou!, 0, 0);
+  f.fillStyle = '#1a0e08'; f.globalAlpha = 0.72;
+  const nuit = document.createElement('canvas'); nuit.width = fond.width; nuit.height = fond.height;
+  const k = nuit.getContext('2d')!; k.fillStyle = '#1a0e08'; k.fillRect(0, 0, nuit.width, nuit.height); k.globalCompositeOperation = 'destination-out'; k.filter = 'blur(9px)'; k.drawImage(masque, 8, 11);
+  f.drawImage(nuit, 0, 0); f.globalAlpha = 1; f.globalCompositeOperation = 'destination-in'; f.drawImage(masque, 0, 0); f.restore();
+  c.drawImage(fond, z.x, z.y, z.l, z.h);
+  if (fait >= CASES.length) return;
+  // La case d'après se fendille, et chaque coup fait sauter des mottes.
+  const ici = CASES[n]!; const [X, Y] = [z.x + ici.x + 0.5, z.y + ici.y + 0.5];
+  const p = fait - n;
+  c.strokeStyle = alpha('#150b07', 0.75); c.lineWidth = 0.035;
+  for (let i = 0; i < 6; i++) { const a = i * 1.05 + n; const r0 = 0.12 + 0.6 * p; const r1 = r0 + 0.28 * (0.5 + 0.5 * Math.sin(i * 5 + n)); c.beginPath(); c.moveTo(X + Math.cos(a) * r0, Y + Math.sin(a) * r0); c.lineTo(X + Math.cos(a + 0.2) * (r0 + r1) * 0.5, Y + Math.sin(a + 0.2) * (r0 + r1) * 0.5); c.lineTo(X + Math.cos(a) * r1, Y + Math.sin(a) * r1); c.stroke(); }
+  const t = ((temps / COUP) % 1 + 1 - 0.5) % 1;
+  if (t < 0.42) for (let i = 0; i < 9; i++) {
+    const a = i * 0.7 + Math.floor(temps / COUP) * 1.3; const d = (0.25 + 0.5 * ((i * 37) % 10) / 10) * Math.sqrt(t / 0.42); const r = 0.035 + 0.04 * ((i * 53) % 7) / 7;
+    c.globalAlpha = 1 - t / 0.5; polygoneEncre(c, ovale(X + Math.cos(a) * d, Y + Math.sin(a) * d - Math.sin((t / 0.42) * Math.PI) * 0.16, r * 1.2, r, i, 0.25, 0, 8), i % 3 ? '#8a623c' : '#9a9186', { ep: TRAIT.detail, graine: i }); c.globalAlpha = 1;
+  }
+}
+
 /** `c` est en mètres, dans le repère de la maison ; `s` : secondes depuis le départ, null tant qu'on n'a pas lancé. */
 export function dessinerChantier(c: Ctx, o: Vec, s: number | null, finie: Batie, temps: number): void {
   preparer();
@@ -47,13 +89,7 @@ export function dessinerChantier(c: Ctx, o: Vec, s: number | null, finie: Batie,
   if (e.nom === 'zone' || e.nom === 'creuser') {
     const fait = e.nom === 'creuser' ? e.part * CASES.length : 0;
     c.drawImage(terre!, z.x, z.y, z.l, z.h);
-    CASES.forEach((q, i) => {
-      if (i >= Math.ceil(fait)) return;
-      // La case en cours s'éclaircit à mesure qu'elle se vide.
-      c.save(); c.globalAlpha = Math.min(1, fait - i); c.drawImage(trou!, q.x * PX, q.y * PX, PX, PX, z.x + q.x, z.y + q.y, 1.01, 1.01); c.restore();
-    });
-    c.save(); c.beginPath(); for (const [i, q] of CASES.entries()) if (i < fait) c.rect(z.x + q.x, z.y + q.y, 1, 1); c.clip();
-    c.strokeStyle = alpha('#120a08', 0.4); c.lineWidth = 0.3; c.beginPath(); for (const [i, q] of CASES.entries()) if (i >= fait) c.rect(z.x + q.x, z.y + q.y, 1, 1); c.stroke(); c.restore();
+    creuser(c, fait, temps);
     ombreInterne(c, bloc, 0.3, 0.5);
     if (e.nom === 'zone') { c.fillStyle = alpha('#fff3d6', 0.14 + 0.06 * Math.sin(temps * 3)); c.fillRect(z.x, z.y, z.l, z.h); }
     c.strokeStyle = '#fff3d6'; c.lineWidth = 0.07; c.setLineDash([0.28, 0.2]); c.lineDashOffset = -temps * 0.3; c.strokeRect(z.x, z.y, z.l, z.h); c.setLineDash([]);
@@ -76,11 +112,13 @@ export function dessinerChantier(c: Ctx, o: Vec, s: number | null, finie: Batie,
   // Lui, et la terre qu'il sort.
   if (e.nom !== 'fini') {
     let ou = { x: z.x + z.l - 0.9, y: z.y - 1.1, a: Math.PI / 2 };
-    if (e.nom === 'creuser') { const k = Math.min(CASES.length - 1, Math.floor(e.part * CASES.length)); const q = CASES[k]!; const sens = q.y % 2 ? -1 : 1; ou = { x: z.x + q.x + 0.5 + sens * 0.62, y: z.y + q.y + 0.5, a: sens > 0 ? Math.PI : 0 }; }
+    if (e.nom === 'creuser') { const k = Math.min(CASES.length - 1, Math.floor(e.part * CASES.length)); const q = CASES[k]!; const sens = q.y % 2 ? -1 : 1; ou = { x: z.x + q.x + 0.5 + sens * 0.62, y: z.y + q.y + 0.5, a: sens > 0 ? Math.PI : 0 };
+      // Au bout d'une rangée, il est resté dans la case du dessus : c'est de là qu'il attaque la suivante.
+      if (k % z.l === 0) ou = { x: z.x + q.x + 0.5, y: z.y + q.y - 0.12, a: Math.PI / 2 }; }
     else if (e.nom === 'murs') { const t = e.part * 3; ou = t < 1 ? { x: z.x + z.l - 1, y: z.y + t * z.h, a: 0 } : t < 2 ? { x: z.x + z.l - 0.5 - (t - 1) * (z.l - 1), y: z.y + z.h - 1, a: Math.PI / 2 } : { x: z.x + 0.9, y: z.y + z.h - 0.5 - (t - 2) * (z.h - 1), a: Math.PI }; }
     else if (e.nom === 'sol') ou = { x: Math.min(z.x + z.l - 0.6, z.x + 0.9 + e.part * (z.l - 1)), y: z.y + 2, a: Math.PI };
     if (e.nom === 'creuser') for (let i = 0; i < 3; i++) { const r = 0.16 + 0.24 * Math.min(1, Math.max(0, e.part * 3 - i * 0.7)); if (r < 0.18) continue; const tas = ovale(1 + i * 0.85, 7.35 - (i % 2) * 0.25, r * 1.25, r, i + 2, 0.18, 0, 20); c.fillStyle = alpha('#1a1030', 0.35); c.beginPath(); c.ellipse(1.1 + i * 0.85, 7.45 - (i % 2) * 0.25, r * 1.3, r, 0, 0, 7); c.fill(); polygoneEncre(c, tas, i === 2 ? '#9a9186' : '#7b5636', { ep: TRAIT.moyen, graine: i }); contourEncre(c, tas, { ep: TRAIT.fin, graine: i }); }
-    const g = creerPersonnage({ graine: 4, role: 'paysan' }, { x: ou.x, y: ou.y, angle: ou.a, pose: e.nom === 'creuser' ? 'creuser_pelle' : e.nom === 'zone' ? 'attendre' : 'marteler', phase: (temps / (e.nom === 'creuser' ? 2.6 : 0.8)) % 1 }, 'meuble');
+    const g = creerPersonnage({ graine: 4, role: 'paysan' }, { x: ou.x, y: ou.y, angle: ou.a, pose: e.nom === 'creuser' ? 'piocher' : e.nom === 'zone' ? 'attendre' : 'marteler', phase: (temps / (e.nom === 'creuser' ? COUP : 0.8)) % 1 }, 'meuble');
     c.save(); c.fillStyle = alpha('#1a1030', 0.35); c.beginPath(); c.ellipse(ou.x + 0.1, ou.y + 0.12, 0.34, 0.3, 0, 0, 7); c.fill(); g.dessiner(c, env); c.restore();
     const l = c.createRadialGradient(ou.x, ou.y, 0, ou.x, ou.y, 2); l.addColorStop(0, alpha(PALETTE.lumiereChaude, 0.28)); l.addColorStop(1, alpha(PALETTE.lumiereChaude, 0)); c.fillStyle = l; c.fillRect(ou.x - 2, ou.y - 2, 4, 4);
   }

@@ -86,6 +86,8 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 
 - Creuser : « Rajoute le temps de creuser lorsque nous fesons le sous-sol. Donc, si nous selectionnons par exemple, une zone pour le sous-sol, on voit le petit bonhomme creuser et une fois terminé, il installer les mur et plancher »
 
+- « Pourquoi pas le voir piocher car on est dans la terre et voir le trou se former ? » : il pioche, et le trou se forme sous ses coups.
+
 Proposé, à trancher dans la maquette : murs et planchers à +25 % au premier étage et au grenier, +50 % au deuxième étage ; au sous-sol, le prix du bas plus un quart de journée par mètre carré à creuser.
 
 ## Pas décidé
