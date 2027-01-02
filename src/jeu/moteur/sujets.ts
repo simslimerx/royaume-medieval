@@ -1,3 +1,4 @@
+import type { PieceEtage, SujetEtage } from './niveaux';
 import type { Climat, Lieu, Sauvage } from '../../carte/contrat';
 import { type PlanMaison, estEnMurs } from '../../modele/plan';
 import type { JeuneArbre } from '../../donnees/croissance';
@@ -95,7 +96,9 @@ export type Sujet =
   | { genre: 'cheminee'; angle: number; graine: number }
   | { genre: 'fumee'; angle: number; graine: number }
   /** Petit feu dans un toit ; `force` 0 : il n'en reste qu'un filet de fumée. */
-  | { genre: 'feu_toit'; plan: PlanMaison; force: number };
+  | { genre: 'feu_toit'; plan: PlanMaison; force: number }
+  /** Ce qu'une maison à étages a de plus (`niveaux.ts`). */
+  | (SujetEtage & { climat?: Climat });
 
 /** Angle auquel un sujet est peint : ses images le portent déjà. */
 export const angleDe = (s: Sujet): number => ('angle' in s ? s.angle : 'plan' in s ? s.plan.angle : 0);
@@ -310,6 +313,9 @@ export function poseFeuDeToit(plan: PlanMaison, force: number): Pose {
   const cle = `F|${clePlan(plan).cle}|${force}`;
   return { id: `feu:${plan.id}`, fixe: `feu:${plan.id}`, cle, cleSansAngle: cle, sujet: { genre: 'feu_toit', plan: aLorigine(plan), force }, x: plan.x, y: plan.y, angle: plan.angle };
 }
+
+/** Un morceau d'une maison à étages. */
+export const poseEtage = (q: PieceEtage, plan: PlanMaison): Pose => ({ id: q.id, fixe: q.id, cle: q.cle, cleSansAngle: q.cle, sujet: q.sujet, x: plan.x, y: plan.y, angle: plan.angle });
 
 export const MARGE_SOL = 1.6;
 

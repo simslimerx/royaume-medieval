@@ -1,3 +1,4 @@
+import { aUnAutreNiveau, cleDesTravaux, montrer, ouvertsAuNiveau, piecesDesEtages, travauxDuNiveau } from './niveaux';
 import { jeuneDe } from '../../modele/croissance';
 import { climatPour } from '../../carte/saisons';
 import { COTE_BLOC_SAUVAGES, COTE_CELLULE_BROUILLARD, type AnimalSauvage, type Sauvage } from '../../carte/contrat';
@@ -65,7 +66,7 @@ import { Recolte } from './recolte';
 import { DUREE_VOL, Vie } from './vie';
 import { A_CONDUIT, type Repartition, contient, enveloppe, repartir, versMonde } from './placement';
 import { distancePolygone } from '../../modele/geometrie';
-import { CRANS_BATTANT, CRANS_HEURE, FERME, type Garde, type Pose, type Stocke, type Sujet, angleDe, poseExterieur, poseFeuDeToit, poseLieu, poseBattant, poseCaravane, poseChantier, poseEboulis, poseMaison, poseMeuble, poseRallonge, poseMurs, posePont, posePortail, poseRecolte, poseSauvage, poseSol, posesCheminee, posesTraces, saisonner, zoneModifiee } from './sujets';
+import { CRANS_BATTANT, CRANS_HEURE, FERME, type Garde, type Pose, type Stocke, type Sujet, angleDe, poseEtage, poseExterieur, poseFeuDeToit, poseLieu, poseBattant, poseCaravane, poseChantier, poseEboulis, poseMaison, poseMeuble, poseRallonge, poseMurs, posePont, posePortail, poseRecolte, poseSauvage, poseSol, posesCheminee, posesTraces, saisonner, zoneModifiee } from './sujets';
 
 export interface OptionsMoteur {
   /** Plafond de mémoire des images en cache, en Mo. Par défaut 96, ou 64 sur un appareil modeste. */
@@ -689,15 +690,24 @@ export class MoteurGl implements MoteurJeu {
     this.gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
 
+  /** Le niveau des maisons que l'on regarde, et où en sont les étages que l'on bâtit (`niveaux.ts`). */
+  private niveau: Affichage['niveau'];
+  private travauxDesEtages = '';
+
   rendre(recu: EtatJeu, camera: Camera, voulu: Affichage, tempsS: number): void {
     if (this.detruit || this.perdu) return;
     // Ce que les familles ont bâti se dessine avec le reste ; les règles, elles, ne lisent que l'état reçu (`familles-union.ts`).
     const tenus = portesTenues(recu);
     const etat = avecFamilles(pourDessin(recu), tenus);
-    const affichage = voulu.apercu ? { ...voulu, apercu: avecFamilles(apercuPourDessin(voulu.apercu, recu), tenus) } : voulu;
+    const recus = voulu.apercu ? { ...voulu, apercu: avecFamilles(apercuPourDessin(voulu.apercu, recu), tenus) } : voulu;
+    const affichage = voulu.niveau?.n ? { ...recus, toitsOuverts: ouvertsAuNiveau(recus.apercu ?? etat, voulu.niveau, voulu.toitsOuverts) } : recus;
     const t = performance.now();
     const ecart = this.chrono.debut(heureImage());
-    const vu = affichage.apercu ?? etat;
+    const entier = affichage.apercu ?? etat;
+    const vu = montrer(entier, voulu.niveau);
+    this.niveau = voulu.niveau;
+    const travaux = entier.maisons.some((h) => h.etages) ? cleDesTravaux(recu) : '';
+    if (travaux !== this.travauxDesEtages) [this.travauxDesEtages, this.aRefaire] = [travaux, true];
     const { heure } = etat.horloge;
     this.suivreMonde(vu, etat, camera);
     this.suivreGens(etat, camera, tempsS);
@@ -2209,7 +2219,7 @@ export class MoteurGl implements MoteurJeu {
       battants(plan, dessous(plan.id));
     }
     for (const plan of maisons) {
-      const enTravaux = this.vie.maisons.get(plan.id);
+      const enTravaux = this.vie.maisons.get(plan.id) ?? travauxDuNiveau(etat, plan);
       if (enTravaux) {
         vusToits.add(plan.id);
         let toit = 0;
@@ -2239,6 +2249,7 @@ export class MoteurGl implements MoteurJeu {
       const portee = Math.max(0, ...plan.pieces.flatMap((p) => p.contour.map((q) => Math.hypot(q.x, q.y))));
       ajouter(pose, autour(plan, portee), { toit, interieur: toit < 0.997, roles: toit < 0.5 ? ['plancher', 'mur'] : ['plancher', 'toit'] });
       battants(plan);
+      for (const q of piecesDesEtages(etat, plan, !!this.niveau?.voulu)) if (!(q.dedans && toit >= 0.997) && !(q.avecToit && toit <= 0.003)) ajouter(sous(poseEtage(q, plan)), q.place, { ...(q.avecToit && { toit }), ...(q.voile && { voile: 0.4 }) });
       const { feu } = this.vie;
       if (feu?.maisonId === plan.id && toit > 0.003) ajouter(poseFeuDeToit(plan, feu.force), autour(plan, portee + 4), { toit });
     }
@@ -3354,7 +3365,7 @@ export class MoteurGl implements MoteurJeu {
     const zone = zoneVisible(camera, this.largeur, this.hauteur);
     this.foule.suivre(monde.loin >= 1 ? [] : this.passants, zone, camera.echelle, this.ratio, tempsS, this.etageMontre < -1 ? 0 : envDuJeu(etat.horloge.heure).nuit, monde.dominante.climat.neige, this.changement?.soleil ?? this.soleil,
       // Sous leur toile, on ne les voit pas.
-      (g) => !!g.abri?.startsWith('famille-') || (g.lieu !== 'dehors' && g.maisonId !== undefined && (this.toits.get(g.maisonId)?.t ?? 1) >= 0.997) || ((g.lieu === 'dehors' || this.etageMontre < 0) && this.fouille.cache(g, vu)),
+      (g) => !!g.abri?.startsWith('famille-') || aUnAutreNiveau(this.vuAvant ?? etat, g, this.niveau) || (g.lieu !== 'dehors' && g.maisonId !== undefined && (this.toits.get(g.maisonId)?.t ?? 1) >= 0.997) || ((g.lieu === 'dehors' || this.etageMontre < 0) && this.fouille.cache(g, vu)),
       (g) => Math.max(monde.foret.couverture(g.x, g.y), this.sousFeuillage(g)), (g) => this.ombrageVu(g),
       monde.loin >= 1 ? [] : figures, figures.length ? envDuJeu(12, { climat: monde.dominante.climat }) : null);
     // Caché par un toit fermé, le joueur y laisse un fanion : on sait dans quelle maison il est, pas où.

@@ -1,3 +1,4 @@
+import { avecNiveaux } from './etages-maisons';
 import { solDe } from './niveaux-grille';
 import { surLEscalier } from './niveaux-marche';
 import type { PlanMaison } from '../modele/plan';
@@ -474,7 +475,7 @@ export interface EtapeDeMaison {
 /** L'étape en cours d'une maison ; null si elle n'existe pas. Ce qui se bâtit sans chantier (Atelier, premier morceau du chapitre 3) est fini. */
 export function etapeMaison(etat: EtatJeu, maisonId: string): EtapeDeMaison | null {
   // Une vue du dessin montre la maison qui tient debout : les travaux se comptent sur le plan voulu.
-  const h = sourceDe(etat).maisons.find((x) => x.id === maisonId) ?? etat.maisons.find((x) => x.id === maisonId);
+  const h = avecNiveaux(sourceDe(etat).maisons).find((x) => x.id === maisonId) ?? etat.maisons.find((x) => x.id === maisonId);
   if (!h) return null;
   const m = lire(etat);
   const c = m?.sim.chantiers.find((x) => x.id === maisonId && x.genre === 'maison');

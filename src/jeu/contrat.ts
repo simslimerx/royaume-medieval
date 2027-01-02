@@ -315,6 +315,8 @@ export interface Affichage {
   pancartesDeLieu?: ReadonlySet<string>;
   /** Étage montré : `lieu` vaut `montagne`, ou plus tard l'identifiant d'une maison ; `n` : 0 la surface, −1 et plus bas sous terre. Absent : comme avant, d'après `toitsOuverts`. */
   etage?: { lieu: string; n: number };
+  /** Le niveau des maisons que l'on regarde, pour tout le terrain : 1 et 2 les étages, 3 le grenier, −1 et −2 les sous-sols. `voulu` : tel que le joueur le trace, même pas encore bâti. Absent : le bas. */
+  niveau?: { n: number; voulu?: true };
   /** Pluie, neige, brume et feuilles au vent : toutes (défaut), un tiers, ou aucune. La couleur du ciel, elle, change toujours. */
   ciel?: 'completes' | 'legeres' | 'coupees';
   /** Partie sur la carte : cases en cours de peinture au doigt, à ajouter au terrain ou à rendre (voir `devisTerrain`). */

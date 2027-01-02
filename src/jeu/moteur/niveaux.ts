@@ -1,0 +1,157 @@
+import type { EtatJeu, MeublePose } from '../contrat';
+import { accorderLiaisons, balconsDe, niveauxDeLiaison } from '../../modele/chantier-etages';
+import { GRENIER, avecEtage, etageDe, niveauDuMeuble, niveauxDe, planDuNiveau } from '../../modele/etages-maison';
+import { boiteMaison } from '../../modele/etat';
+import type { Liaison, Niveau, PlanMaison } from '../../modele/plan';
+import type { Boite } from '../../rendu/formes';
+import type { ObjetScene } from '../../rendu/contrat';
+import { MARGE_ETAGES, type MorceauEtage, aCeMorceau, creerMorceauEtage } from '../../rendu/maison/etages';
+import { creerMaisonEnChantier } from '../../rendu/chantiers';
+import type { DessinChantier } from './sujets';
+import { etapeMaison, niveauPret } from '../../simulation';
+import { batiMaisonDe } from '../../simulation/bati';
+import { lireNom, niveauxBatis, nomDuNiveauBati, origineDe, voleeFaite } from '../../simulation/etages-maisons';
+import { venantDe } from '../../simulation/monde';
+
+/**
+ * Regarder le pays à un niveau : chaque maison qui a ce niveau y montre ses murs et ses meubles de là-haut, et le reste du moteur n'en sait rien. Une
+ * maison plus basse montre son toit. Aucune maison à étages dans le pays : l'état reçu, tel quel, et pas une pose de plus.
+ */
+export interface NiveauVu { readonly n: number; /** Dans Construire : tel qu'on le veut, même pas encore bâti. */ readonly voulu?: true }
+
+/** La maison entière de chaque plan montré à un niveau. */
+const entiers = new WeakMap<PlanMaison, { plan: PlanMaison; n: number }>();
+const entier = (plan: PlanMaison): { plan: PlanMaison; n: number } => entiers.get(plan) ?? { plan, n: 0 };
+let vue: { cle: readonly unknown[]; maisons: readonly PlanMaison[]; meubles: EtatJeu['meubles']; ouverts: readonly string[] } | null = null;
+const nus = new WeakMap<MeublePose, MeublePose>();
+const sansNiveau = (m: MeublePose): MeublePose => { let r = nus.get(m); if (!r) { const { auNiveau: _n, ...bas } = m; nus.set(m, (r = bas)); } return r; };
+const plans = new WeakMap<PlanMaison, { debout: unknown; r: PlanMaison }>();
+function auNiveau(h: PlanMaison, n: number, debout: PlanMaison | undefined): PlanMaison {
+  const p = planDuNiveau(h, n)!;
+  const vu = plans.get(p);
+  if (vu && vu.debout === debout) return vu.r;
+  const r = { ...(debout ?? p), id: h.id };
+  plans.set(p, { debout, r });
+  entiers.set(r, { plan: h, n });
+  return r;
+}
+function calculer(etat: EtatJeu, v: NiveauVu): NonNullable<typeof vue> {
+  const cle = [etat.maisons, etat.meubles, etat.simulation?.batis, v.n, v.voulu];
+  if (vue && vue.cle.every((x, i) => x === cle[i])) return vue;
+  const montres = new Set<string>();
+  const maisons = etat.maisons.map((h) => {
+    if (!v.n || !etageDe(h, v.n) || (!v.voulu && !niveauPret(etat, h, v.n))) return h;
+    montres.add(h.id);
+    return auNiveau(h, v.n, v.voulu ? undefined : batiMaisonDe(etat, nomDuNiveauBati(h.id, v.n))?.debout);
+  });
+  const meubles = etat.meubles.flatMap((m) => {
+    const n = niveauDuMeuble(m);
+    return m.maisonId !== null && montres.has(m.maisonId) ? (n === v.n ? [sansNiveau(m)] : []) : n ? [] : [m];
+  });
+  return (vue = { cle, maisons: montres.size ? maisons : etat.maisons, meubles: meubles.length === etat.meubles.length && !montres.size ? etat.meubles : meubles, ouverts: [...montres] });
+}
+const derniers = new WeakMap<EtatJeu, { v: unknown; r: EtatJeu }>();
+/** L'état à peindre à ce niveau ; lui-même s'il n'y a rien à y changer. */
+export function montrer(etat: EtatJeu, v: NiveauVu | undefined): EtatJeu {
+  if (!etat.maisons.some((h) => h.etages)) return etat;
+  const c = calculer(etat, v ?? { n: 0 });
+  if (c.maisons === etat.maisons && c.meubles === etat.meubles) return etat;
+  const d = derniers.get(etat);
+  if (d?.v === c) return d.r;
+  const r = venantDe({ ...etat, maisons: c.maisons as EtatJeu['maisons'], meubles: c.meubles }, etat);
+  derniers.set(etat, { v: c, r });
+  return r;
+}
+/** Les maisons dont on voit l'intérieur : en haut, toutes celles qui ont ce niveau, et elles seules. */
+export const ouvertsAuNiveau = (etat: EtatJeu, v: NiveauVu | undefined, ouverts: readonly string[]): readonly string[] => (v?.n && etat.maisons.some((h) => h.etages) ? calculer(etat, v).ouverts : ouverts);
+/** Quelqu'un que l'on ne voit pas d'ici : il est à un autre niveau de la maison que l'on regarde. */
+export const aUnAutreNiveau = (vu: EtatJeu, g: { auNiveau?: number; maisonId?: string }, v: NiveauVu | undefined): boolean => {
+  const n = g.auNiveau ?? 0;
+  if (!v?.n) return n !== 0;
+  if (n === v.n) return false;
+  return n !== 0 || (g.maisonId !== undefined && vu.maisons.some((h) => h.id === g.maisonId && entiers.has(h)));
+};
+
+// ───────────── Ce qui est bâti, et ce qui ne l'est pas encore ─────────────
+
+const batis = new WeakMap<PlanMaison, { batis: unknown; r: { debout: PlanMaison; attendues: readonly Liaison[] } }>();
+/** La maison sans les niveaux ni les escaliers qui restent à faire ; et ces escaliers. */
+function cequiEstDebout(etat: EtatJeu, h: PlanMaison): { debout: PlanMaison; attendues: readonly Liaison[] } {
+  const b = etat.simulation?.batis;
+  const vu = batis.get(h);
+  if (vu && vu.batis === b) return vu.r;
+  let debout = h;
+  for (const n of niveauxDe(h)) if (n && !niveauPret(etat, h, n)) debout = avecEtage(debout, n as Niveau, null);
+  const faite = (x: Liaison): boolean => niveauxDeLiaison(h, x).every((n) => !n || voleeFaite(etat, h, x, n));
+  const attendues = (h.liaisons ?? []).filter((x) => !faite(x));
+  if (attendues.length) { const { liaisons, ...reste } = debout; const l = (liaisons ?? []).filter(faite); debout = { ...reste, ...(l.length && { liaisons: l }) }; }
+  const r = { debout: debout === h ? h : accorderLiaisons(debout), attendues };
+  batis.set(h, { batis: b, r });
+  return r;
+}
+const cran = (v: number): number => Math.round(v * 16) / 16;
+/** Un niveau en travaux, tel que le dessine `creerMaisonEnChantier` ; null : fini, ou pas commencé. */
+export function travauxDuNiveau(etat: EtatJeu, plan: PlanMaison): { dessin: DessinChantier; couverte: boolean } | undefined {
+  const o = entiers.get(plan);
+  if (!o || niveauPret(etat, o.plan, o.n)) return undefined;
+  const e = etapeMaison(etat, nomDuNiveauBati(o.plan.id, o.n));
+  return !e || e.finie ? undefined : { dessin: Object.fromEntries(Object.entries(e.dessin).map(([k, v]) => [k, cran(v)])) as unknown as DessinChantier, couverte: false };
+}
+/** Change dès qu'un étage avance : la scène est alors à refaire. */
+export function cleDesTravaux(etat: EtatJeu): string {
+  const l = etat.simulation?.chantiers?.filter((c) => c.genre === 'maison' && lireNom(c.id));
+  return l?.length ? l.map((c) => { const e = etapeMaison(etat, c.id); return `${c.id}${e ? Object.values(e.dessin).map(cran).join() : ''}`; }).join('|') : '';
+}
+
+// ───────────── Ce qu'il y a de plus à peindre ─────────────
+
+export type SujetEtage = { genre: 'etage'; plan: PlanMaison; morceau: MorceauEtage | 'chantier'; n: number; dessin?: DessinChantier };
+export interface PieceEtage { id: string; cle: string; sujet: SujetEtage; place: Boite; /** S'efface avec le toit. */ avecToit?: true; /** Seulement quand on voit dedans. */ dedans?: true; /** Pas encore bâti : on devine sa place. */ voile?: true }
+const cles = new WeakMap<PlanMaison, string>();
+function cleDe(p: PlanMaison): string {
+  let c = cles.get(p);
+  if (!c) cles.set(p, (c = JSON.stringify([p.angle, p.toit, p.graine, p.pieces.map((q) => [q.contour, q.mur, q.sol]), p.murs?.map((m) => m.genre), p.etages, p.liaisons, p.lucarnes])));
+  return c;
+}
+const AUCUNE: readonly PieceEtage[] = [];
+/** Tout ce qu'une maison montrée a de plus à cause de ses étages. `plan` : celui de la vue (`montrer`). Vide pour une maison ordinaire. */
+export function piecesDesEtages(etat: EtatJeu, plan: PlanMaison, voulu = false): readonly PieceEtage[] {
+  const { plan: h, n } = entier(plan);
+  if (!h.etages) return AUCUNE;
+  const { debout, attendues } = cequiEstDebout(etat, h);
+  const res: PieceEtage[] = [];
+  const b = boiteMaison(h);
+  const place = { x0: b.x0 - MARGE_ETAGES, y0: b.y0 - MARGE_ETAGES, x1: b.x1 + MARGE_ETAGES, y1: b.y1 + MARGE_ETAGES };
+  const ajouter = (p: PlanMaison, morceau: MorceauEtage, plus: Partial<PieceEtage> = {}): void => {
+    if (!aCeMorceau(p, morceau, n)) return;
+    const cle = `E|${morceau}|${n}|${cleDe(p)}`;
+    res.push({ id: `E:${h.id}/${morceau}${plus.voile ? '/voile' : ''}`, cle, sujet: { genre: 'etage', plan: { ...p, x: 0, y: 0 }, morceau, n }, place, ...plus });
+  };
+  const ici = voulu && n ? h : debout;
+  if (!n) ajouter(debout, 'toit', { avecToit: true });
+  if (n) ajouter(ici, 'dessous');
+  ajouter(debout, 'dedans', { dedans: true });
+  ajouter(debout, 'dehors');
+  if (attendues.length) {
+    const voile = { ...h, liaisons: attendues };
+    ajouter(voile, 'dedans', { dedans: true, voile: true });
+    ajouter(voile, 'dehors', { voile: true });
+  }
+  // L'étage que l'on bâtit : il monte à la place du toit que l'on a ôté.
+  if (!n) for (const v of niveauxBatis(h)) {
+    const o = origineDe(v)!;
+    if (o.n < 0 || o.n === GRENIER || niveauPret(etat, h, o.n)) continue;
+    const e = etapeMaison(etat, v.id);
+    if (!e || e.finie || !(e.avancement > 0)) continue;
+    const dessin = Object.fromEntries(Object.entries(e.dessin).map(([k, x]) => [k, cran(x)])) as unknown as DessinChantier;
+    res.push({ id: `E:${h.id}/chantier`, cle: `E|chantier|${Object.values(dessin).join()}|${cleDe(h)}`, sujet: { genre: 'etage', plan: { ...v, x: 0, y: 0 }, morceau: 'chantier', n: o.n, dessin }, place, avecToit: true });
+  }
+  return res;
+}
+/** Les objets d'un de ces sujets, autour de l'origine. */
+export function objetsDuSujet(s: SujetEtage): ObjetScene[] {
+  if (s.morceau !== 'chantier') return creerMorceauEtage(s.plan, s.morceau, s.n);
+  return creerMaisonEnChantier({ ...s.plan, pieces: s.plan.pieces }, s.dessin!, { tas: false, opaciteToit: 1 }).map(({ dessinerOmbre: _o, ...o }): ObjetScene => ({ ...o, couche: 'toit' }));
+}
+/** Y a-t-il un balcon au-dessus de ce point de la galerie ? */
+export const aUnBalcon = (plan: PlanMaison): boolean => niveauxDe(plan).some((n) => n > 0 && balconsDe(plan, n).length > 0);
