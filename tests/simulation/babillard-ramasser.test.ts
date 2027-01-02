@@ -135,6 +135,15 @@ describe('« Ramasser » au babillard', () => {
     const d = ok(S.ordonner(pres, LUI, { genre: 'tache', tacheId: t.id })).etat;
     expect(ok(S.donnerConsignes(d, LUI, [{ travaux: ['ranger'] }])).etat.simulation!.taches.map((x) => x.id)).toContain(t.id);
   });
+  it('un endroit fermé ailleurs ne change rien à ce que l’on dit d’une zone', () => {
+    const e = depart();
+    const c = ok(S.donnerConsignes(e, LUI, [{ travaux: ['glaner'], zone: S.zonePeinte([{ x: Math.floor(p(18, 16).x), y: Math.floor(p(18, 16).y) }])! }])).etat;
+    const dit = (x: EtatJeu): S.Pastille => S.sesTravaux(x, LUI)[0]!;
+    expect(dit(avecSim(c, { inaccessibles: { 'ramasse/ailleurs': 1e9 } }))).toEqual(dit(c));
+    const a = arbres(e)[0]!;
+    const la = ok(S.donnerConsignes(e, LUI, [{ travaux: ['glaner'], zone: zone(a, 1) }])).etat;
+    expect(dit(avecSim(la, { inaccessibles: { [`ramasse/${a.id}`]: 1e9 } }))).toEqual({ couleur: 'rouge', phrase: 'Aucun chemin jusque-là' });
+  });
   it('un autre ordre direct en plein travail : personne n’hérite de ce qu’il s’était noté', () => {
     const e = depart(2);
     let c = clouer(e, zone(arbres(e)[0]!, 21));

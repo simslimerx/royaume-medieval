@@ -154,8 +154,10 @@ export function etatDuRamassage(m: Monde, p: Personne, zone: ZoneDeTravail): Ram
   if (la.some((x) => x.manque)) return { etat: 'revient' };
   const ferme = notes.find((t) => manqueEncore(m, ressourceDe(t)) >= 1);
   if (ferme) { const t = travailDe(m, `t:${ferme.id}`); return { etat: 'ferme', phrase: (t && raisonBlocage(m, t, p.id)) ?? 'Aucun chemin jusque-là' }; }
-  if (oublies.length && PAR_TERRE.some((r) => manqueEncore(m, r) >= 1 && ouDansLaZone(m, p, zone, r, new Set()))) return { etat: 'ferme', phrase: 'Aucun chemin jusque-là' };
-  if (!la.length) return { etat: notes.length || oublies.length ? 'assez' : m.climat.saison === 'hiver' ? 'saison' : 'rien' };
+  // Ce qu'elle donnerait sans les endroits fermés : ceux d'une autre zone ne comptent pas ici.
+  const fermeIci = la.length || !oublies.length ? [] : PAR_TERRE.filter((r) => ouDansLaZone(m, p, zone, r, new Set()));
+  if (fermeIci.some((r) => manqueEncore(m, r) >= 1)) return { etat: 'ferme', phrase: 'Aucun chemin jusque-là' };
+  if (!la.length) return { etat: notes.length || fermeIci.length ? 'assez' : m.climat.saison === 'hiver' ? 'saison' : 'rien' };
   // Le bois a toujours ses dix bûches ; la pierre et la paille, seulement ce qu'un dépôt demande.
   const regle = (r: IdGlanage): boolean => r === 'bois' || !!m.sim.entrepots?.some((e) => e.regles[r]?.garder) || (r === 'paille' && !!m.sim.attelage?.betes.length);
   if (la.some((x) => manque(m, x.r) >= 1)) return { etat: 'par_terre' };
