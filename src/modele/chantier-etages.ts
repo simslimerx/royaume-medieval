@@ -99,7 +99,7 @@ export function ajouterNiveau(etat: EtatJeu, maisonId: string, n: Niveau): Resul
   const m = maisonDe(etat, maisonId);
   if (!m) return echec(INTROUVABLE.maison);
   const faute = fauteNiveau(m, n) ?? (enAgrandissement(etat, maisonId) ? RAISONS_ETAGE.travaux : null);
-  const dessous = faute ? null : moule(planDuNiveau(m, appuiDe(m, n)) as PlanMurs, n !== GRENIER);
+  const dessous = faute ? null : moule(planDuNiveau(m, appuiDe(m, n)) as PlanMurs, n > 0 && n !== GRENIER);
   if (!dessous) return echec(faute ?? RAISONS_ETAGE.halle, contoursMonde(m).flat());
   const ids = numeros(etat);
   const bois = n === GRENIER;

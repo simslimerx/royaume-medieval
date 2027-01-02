@@ -214,6 +214,20 @@ function plancherDuGrenier(etat: EtatJeu, vue: EtatJeu): { etat: EtatJeu; vue: E
   const { dallages: _d, ...reste } = vue;
   return { etat: { ...etat, maisons: etat.maisons.map((h) => neufs.get(h.id) ?? h), compteur: ids.compteur }, vue: { ...reste, maisons: [...vue.maisons, ...[...neufs.values()].map((h) => planDuNiveau(h, GRENIER)!)], compteur: ids.compteur } };
 }
+/** Une zone qui ne touche pas encore l'escalier par où l'on descend reste commencée : on la peint dans l'ordre que l'on veut. */
+function zoneAFinir(avant: EtatJeu, apres: EtatJeu, n: Niveau): EtatJeu {
+  let change = false;
+  const maisons = apres.maisons.map((h) => {
+    const vieux = maisonDe(avant, h.id);
+    const e = etageDe(h, n);
+    if (!vieux || h === vieux || !e?.pieces.length || e.commence || !etageDe(vieux, n)?.commence) return h;
+    const mene = (vieux.liaisons ?? []).filter((x) => niveauxDeLiaison(vieux, x).includes(n));
+    if (!mene.length || mene.some((x) => arrive(h, x, n))) return h;
+    change = true;
+    return avecEtage(h, n, { ...e, commence: 'soussol' });
+  });
+  return change ? { ...apres, maisons } : apres;
+}
 /** Rend à la partie ce que les outils ont fait à ce niveau ; les escaliers suivent. */
 export function rendreOutils(recu: EtatJeu, n: Niveau, vu: EtatJeu): ResultatDetaille {
   const p = n === GRENIER ? plancherDuGrenier(recu, vu) : avecPoteaux(recu, n, vu) ?? { etat: recu, vue: vu };
@@ -224,8 +238,9 @@ export function rendreOutils(recu: EtatJeu, n: Niveau, vu: EtatJeu): ResultatDet
   const { vue } = zone;
   const rendu = rendreNiveau(etat, n, vue, undefined, (x, y) => suivreBalcons(etat, x, y));
   const poser = 'poser' in p ? (p.poser as ((e: EtatJeu) => EtatJeu) | undefined) : undefined;
-  const r: Resultat = rendu.ok && poser ? { ...rendu, etat: poser(rendu.etat) } : rendu;
-  if (!r.ok) return r;
+  const fini: Resultat = rendu.ok && poser ? { ...rendu, etat: poser(rendu.etat) } : rendu;
+  if (!fini.ok) return fini;
+  const r = n < 0 ? { ...fini, etat: zoneAFinir(etat, fini.etat, n) } : fini;
   const refus = refusDuSousSol(etat, r.etat, n);
   if (refus) return echec(refus.raison, refus.zone);
   // Un mur ne ferme pas l'étage en laissant l'escalier dehors : on ne pourrait plus y monter.

@@ -58,12 +58,18 @@ function presDeLEau(carte: Carte, canaux: ReadonlySet<number>, combles: Readonly
   }
   return false;
 }
+const eauxVues = new WeakMap<object, readonly [ReadonlySet<number>, ReadonlySet<number>]>();
+/** Les canaux creusés, et l'eau comblée. */
+function eauxDe(t: { canaux: readonly Vec[]; remblais: readonly Vec[] }, cote: number): readonly [ReadonlySet<number>, ReadonlySet<number>] {
+  let r = eauxVues.get(t);
+  if (!r) { const cle = (c: Vec): number => c.y * cote + c.x; eauxVues.set(t, (r = [new Set(t.canaux.map(cle)), new Set(t.remblais.map(cle))])); }
+  return r;
+}
 /** Pourquoi ces cases neuves ne se creusent pas ; null : elles se creusent. `maisonId` : la maison à qui elles sont. */
 export function refusDeCreuser(etat: EtatJeu, n: number, cases: Iterable<number>, maisonId: string): Faute | null {
   const carte = carteDe(etat);
   const t = etat.simulation?.terrassement;
-  const cle = (c: Vec): number => c.y * (carte?.cote ?? 0) + c.x;
-  const [canaux, combles] = [new Set(t?.canaux.map(cle)), new Set(t?.remblais.map(cle))];
+  const [canaux, combles] = t && carte ? eauxDe(t, carte.cote) : [AUCUNE, AUCUNE];
   const autres = etat.maisons.filter((h) => h.id !== maisonId && etageDe(h, n)).map((h) => casesDuSousSol(h, n));
   for (const k of cases) {
     const c = caseDe(k);
@@ -75,6 +81,16 @@ export function refusDeCreuser(etat: EtatJeu, n: number, cases: Iterable<number>
   }
   return null;
 }
+/** A-t-on commencé à creuser sous ces pièces ? Sans les règles du sous-sol (Atelier), ce qui est tracé est fait. */
+export function estEntame(etat: EtatJeu, n: number, plan: PlanMaison): boolean {
+  const trous = etat.simulation?.demeures?.creusements?.trous;
+  if (!trous) return true;
+  const la = trous.find((t) => t.n === n);
+  const cases = casesDuPlan(plan);
+  return !!la && la.plages.some(([y, x, l]) => { for (let i = 0; i < l; i++) if (cases.has(cleCase(x + i, y))) return true; return false; });
+}
+/** Pour le doigt qui choisit la zone : pourquoi ce point ne se creuse pas ; null : il se creuse. */
+export const refusIci = (etat: EtatJeu, n: number, p: Vec, maisonId: string): string | null => refusDeCreuser(etat, n, [cleCase(Math.floor(p.x / COTE_DALLE), Math.floor(p.y / COTE_DALLE))], maisonId)?.raison ?? null;
 /** Ce que ce changement creuserait de neuf, maison par maison, est-il permis ? */
 export function refusDuSousSol(avant: EtatJeu, apres: EtatJeu, n: number): Faute | null {
   if (n >= 0) return null;

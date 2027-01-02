@@ -1,3 +1,4 @@
+import { estFouille } from './libelles';
 import type { IdMetier } from '../donnees/metiers';
 import { ficheExterieur } from '../donnees/exterieur';
 import { MEUBLES } from '../donnees/meubles';
@@ -104,7 +105,8 @@ export function couche(etat: EtatJeu, p: Personne): { x: number; y: number; angl
 }
 
 /** Le geste du bâtisseur, d'après l'étape : on scie d'abord, puis on assemble. */
-function gesteDuChantier(c: Pick<Chantier, 'genre' | 'etape' | 'type' | 'fait' | 'total'>): PoseDessin {
+function gesteDuChantier(c: Pick<Chantier, 'id' | 'genre' | 'etape' | 'type' | 'fait' | 'total'>): PoseDessin {
+  if (estFouille(c)) return 'piocher';
   const debut = c.total > 0 && c.fait / c.total < 0.4;
   switch (c.etape) {
     case 'fondations': case 'sols': return 'becher';

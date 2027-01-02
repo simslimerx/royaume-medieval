@@ -126,8 +126,7 @@ export function barreOutil(s: Session): Action[] | null {
     const { placement: p } = s;
     const tourne = p.main.genre === 'copie' ? seTourne(s.partie.etat, p.main.de) : p.main.genre === 'haut' ? p.main.quoi === 'liaison' : (p.main.genre === 'meuble' || p.main.genre === 'exterieur') && !estMural(p.main);
     const sens = p.main.genre === 'haut' && p.main.quoi === 'liaison' ? [
-      ...ouMene(s, p.main).map((x) => a(`mene-${x.quoi}`, x.nom, x.quoi === 'etage' ? 'mur' : 'toit', () => (x.raison ? s.avis(x.raison) : choisirOu(s, x.quoi)), { actif: x.actif && !x.raison, ...(x.raison && { eteint: true }) })),
-      a('mene-soussol', 'Sous-sol', 'descendre', () => s.avis('Le sous-sol viendra bientôt.'), { actif: false, eteint: true }),
+      ...ouMene(s, p.main).map((x) => a(`mene-${x.quoi}`, x.nom, x.quoi === 'etage' ? 'mur' : x.quoi === 'grenier' ? 'toit' : 'descendre', () => (x.raison ? s.avis(x.raison) : choisirOu(s, x.quoi)), { actif: x.actif && !x.raison, ...(x.raison && { eteint: true }) })),
     ] : [];
     return [annuler, ...sens, ...(tourne ? [a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART))] : []), batir(p.bon, () => s.batirIci())];
   }
@@ -192,8 +191,8 @@ function composer(s: Session): PetitMenu | null {
     if (s.champChoisi) return menuChamp(s, s.champChoisi);
     const neuf = menuCommence(s);
     return neuf && { titre: neuf.titre, sous: neuf.sous, actions: [
-      ...(neuf.copier ? [a('comme-en-bas', 'Comme en bas', 'dupliquer', neuf.copier)] : []),
-      a('commencer-sol', 'Sol', 'sol', neuf.sol), ...(neuf.mur ? [a('commencer-mur', 'Mur', 'mur', neuf.mur)] : []),
+      ...(neuf.copier ? [a('comme-en-bas', neuf.motCopier ?? 'Comme en bas', 'dupliquer', neuf.copier)] : []),
+      a('commencer-sol', neuf.motSol ?? 'Sol', 'sol', neuf.sol), ...(neuf.mur ? [a('commencer-mur', 'Mur', 'mur', neuf.mur)] : []),
       a('supprimer', 'Ôter', 'supprimer', neuf.oter, { danger: true, dit: 'Ôter ce niveau' }),
     ] };
   }
@@ -333,7 +332,7 @@ function menuMaison(s: Session, m: PlanMaison, pieceId: string | undefined, o: C
         s.construire.changer('sol');
       })] : []),
       a('agrandir', 'Retoucher', 'agrandir', () => s.construire.retoucher('agrandir')),
-      a('supprimer', 'Ôter', 'supprimer', () => s.construire.demander({ titre: la === GRENIER ? 'Ôter ce grenier ?' : 'Ôter cet étage ?', texte: MOITIE('le'), faire: () => void oterNiveau(s, id) }), { danger: true, dit: 'Ôter tout ce niveau' }),
+      a('supprimer', 'Ôter', 'supprimer', () => s.construire.demander({ titre: la === GRENIER ? 'Ôter ce grenier ?' : la < 0 ? 'Ôter ce sous-sol ?' : 'Ôter cet étage ?', texte: MOITIE('le'), faire: () => void oterNiveau(s, id) }), { danger: true, dit: 'Ôter tout ce niveau' }),
     ],
   };
   return {

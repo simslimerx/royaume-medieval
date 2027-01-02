@@ -57,6 +57,8 @@ export const METEO_BRANCHEE: boolean = reste('meteo');
 
 /** La mise à jour des maisons : étages, sous-sols, maisons qui vieillissent. ÉTEINTE tant que tous ses lots ne sont pas réunis : `#allume=maisons` pour l'essayer. */
 export const MAISONS_BRANCHEES: boolean = false || allume('maisons');
+/** Creuser sous sa maison, et « chaque réserve à sa place ». À part des autres morceaux des maisons, ÉTEINT tant qu'il n'est pas validé : `#allume=maisons,soussols`. */
+export const SOUS_SOLS_BRANCHES: boolean = MAISONS_BRANCHEES && (false || allume('soussols'));
 
 /** Un rôle pour chaque meuble : `#eteins=roles`. */
 export const ROLES_BRANCHES: boolean = reste('roles');

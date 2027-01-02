@@ -198,7 +198,7 @@ function devisDeLEtage(s: Session): Devis | null {
   const e = partie.entier(s.guides.apercu ?? partie.etat);
   const m = e.ok ? e.etat.maisons.find((x) => { const vieux = maisonDe(partie.monde, x.id); return etageDe(x, n) && vieux !== x && JSON.stringify(vieux && etageDe(vieux, n)) !== JSON.stringify(etageDe(x, n)); }) : undefined;
   const d = e.ok && m && !estCommence(m, n) ? devisDuNiveau(e.etat, m.id, n) : null;
-  return d && { ...d, nom: n === GRENIER ? 'Ce grenier' : 'Cet étage' };
+  return d && { ...d, nom: n === GRENIER ? 'Ce grenier' : n < 0 ? 'Ce sous-sol' : 'Cet étage' };
 }
 /** Le devis de ce que le joueur a en main, de ce qu'il trace, de la maison qu'il vient de fermer, ou du chantier choisi. Null hors d'une partie où l'on bâtit pour de bon. */
 export function devisDuMoment(s: Session): Devis | null {

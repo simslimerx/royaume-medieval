@@ -63,6 +63,9 @@ const FEMININS: ReadonlySet<string> = new Set(('tapisserie perche aiguière aire
   'coutellerie cruche cuisine cuisinière cuve enclume enseigne étagère fontaine fougère galerie grande grille guirlande haie halle harpe horloge huche hure hutte jarre lampe lanterne maie maison mangeoire meule montagne nef palissade ' +
   'paillasse pancarte peau petite pierre plante plaque ramure rangée route ruche salle souche statue table tablette torche torchère écritoire').split(' '));
 const PLURIELS: ReadonlySet<string> = new Set('coquelicots crochets fanions herbes marguerites pichets poteaux roseaux roses sacs tonneaux tournesols tulipes'.split(' '));
+/** Le chantier d'un sous-sol (« maison-1^-1 », `etages-maisons.ts`), et le moment où l'on creuse. */
+export const estSousSol = (id: string): boolean => /\^-[12]$/.test(id);
+export const estFouille = (c: Pick<Chantier, 'id' | 'etape'>): boolean => c.etape === 'fondations' && estSousSol(c.id);
 const petit = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 /** « un bouleau », « une haie », « des roses », « de la lavande ». */
 export function avecUn(nom: string): string {
@@ -76,6 +79,7 @@ export function nomDuChantier(etat: EtatJeu, c: Ouvrage): string {
   switch (c.genre) {
     case 'maison': {
       const h = parIdentifiant(etat.maisons).get(c.id);
+      if (estSousSol(c.id)) return 'Sous-sol';
       return h?.pieces.length && h.pieces.every((p) => estHalle(h, p.id)) ? 'Halle' : 'Maison';
     }
     // Une amélioration porte le nom de ce que l'objet va devenir.
@@ -92,13 +96,13 @@ export const verbeOuvrage = (c: Pick<Chantier, 'genre' | 'type'>): string => VER
 /** « il plante ». */
 export const faitOuvrage = (c: Pick<Chantier, 'genre' | 'type'>): string => VERBES[actionDe(c)][1];
 /** Le nom de l'étape, au tableau des chantiers : « Plantation », et non « Fabrication », pour un arbre. */
-export const nomEtape = (c: Pick<Chantier, 'genre' | 'type' | 'etape'>): string => (c.etape === 'ouvrage' && (c.genre === 'exterieur' || c.genre === 'meuble' || c.genre === 'trace') ? VERBES[actionDe(c)][2] : NOMS_ETAPES[c.etape]);
+export const nomEtape = (c: Pick<Chantier, 'genre' | 'type' | 'etape'> & { id?: string }): string => (c.id !== undefined && estFouille({ id: c.id, etape: c.etape }) ? 'Creuser la terre' : c.etape === 'ouvrage' && (c.genre === 'exterieur' || c.genre === 'meuble' || c.genre === 'trace') ? VERBES[actionDe(c)][2] : NOMS_ETAPES[c.etape]);
 
 /** Ce que fait quelqu'un sur ce chantier : « plante un bouleau », « porte de quoi bâtir une maison », « met en place un lit ». */
 export function phraseOuvrage(etat: EtatJeu, c: Ouvrage, travail: 'batir' | 'apporter_materiaux' | 'poser'): string {
   // « Mur : bois », « Sol : gravier » : la matière est de trop dans une phrase.
   const quoi = avecUn(nomDuChantier(etat, c).split(' : ')[0]!);
-  const [ordre, fait] = VERBES[actionDe(c)];
+  const [ordre, fait] = VERBES[travail === 'batir' && 'etape' in c && estFouille(c as Chantier) ? 'creuser' : actionDe(c)];
   return travail === 'poser' ? `met en place ${quoi}` : travail === 'batir' ? `${fait} ${quoi}` : `porte de quoi ${petit(ordre)} ${quoi}`;
 }
 /** Ce que l'on fait à ce travail, l'ouvrage nommé quand il y en a un. */

@@ -1,5 +1,5 @@
 import { sansToitDeGalerie } from '../../modele/balcon-suivi';
-import { aUnAutreNiveau, cleDesTravaux, montrer, ouvertsAuNiveau, piecesDesEtages } from './niveaux';
+import { aUnAutreNiveau, cleDesTravaux, montrer, nestQuUnTrou, ouvertsAuNiveau, piecesDesEtages } from './niveaux';
 import { jeuneDe } from '../../modele/croissance';
 import { climatPour } from '../../carte/saisons';
 import { COTE_BLOC_SAUVAGES, COTE_CELLULE_BROUILLARD, type AnimalSauvage, type Sauvage } from '../../carte/contrat';
@@ -13,7 +13,7 @@ import type { PortailPlace } from '../../modele/portails';
 import { espaceDe, estHalle } from '../../modele/halles';
 import { type PlanMaison, contoursExterieurs, estEnMurs, placerOuvertures, segmentsMur } from '../../modele/plan';
 import { contourSalle } from '../../modele/segments-graphe';
-import { apercuPourDessin, avecFamilles, pourDessin, charrettesDesFamilles, commeSauvage, portesTenues, type Gens, attelage, gens, groupeDe, lignesTendues, prisesDuGibier, scenesDeChasse, traces } from '../../simulation';
+import { solDuNiveau, apercuPourDessin, avecFamilles, pourDessin, charrettesDesFamilles, commeSauvage, portesTenues, type Gens, attelage, gens, groupeDe, lignesTendues, prisesDuGibier, scenesDeChasse, traces } from '../../simulation';
 import { type Gibier, gibierDe, nombreDe } from '../../carte/gibier';
 import { aspectGibier, positionAnimal } from '../../rendu/nature';
 import type { Couche, Env, Lumiere, Vec } from '../../rendu/contrat';
@@ -264,6 +264,10 @@ const FOND_JOUR = '#2b2420';
 const FOND_NUIT = '#15141f';
 /** Sous la montagne, là où rien n'est encore peint. */
 const FOND_ROCHE = '#0f0b12';
+/** L'étage que l'on vise au sous-sol d'une maison (`sousMaison`). */
+const SOUS_MAISON = -10;
+/** Autour d'un sous-sol : presque noir ; autour du deuxième, tout noir. */
+const FONDS_SOUS_MAISON: Readonly<Record<number, string>> = { [SOUS_MAISON - 1]: '#15100d', [SOUS_MAISON - 2]: '#000000' };
 /** Pendant un geste sur une maison, images plus légères : elles arrivent plus vite derrière le doigt. */
 const PALIER_GESTE = 45;
 /** Sans aucun geste depuis ce temps (ms), le moteur se met au repos. */
@@ -697,6 +701,8 @@ export class MoteurGl implements MoteurJeu {
   /** Les maisons dont on voit un étage : le chantier du bas n'y paraît pas. */
   private hautes: ReadonlySet<string> = new Set();
   private enHaut(id: string): boolean { return this.hautes.has(id); }
+  /** Le sous-sol d'une maison se regarde comme le fond de la mine : plus de pays, ni ciel ni ombres. −11 : le premier, −12 : le deuxième ; 0 : on est ailleurs. */
+  private get sousMaison(): number { const n = this.niveau?.n ?? 0; return n < 0 ? SOUS_MAISON + n : 0; }
 
   rendre(recu: EtatJeu, camera: Camera, voulu: Affichage, tempsS: number): void {
     if (this.detruit || this.perdu) return;
@@ -729,7 +735,7 @@ export class MoteurGl implements MoteurJeu {
     if (this.monde) {
       if (this.fouille.suivre(vu, affichage.toitsOuverts, this.passants.find((g) => g.personne.joueur), affichage.etage, t)) this.aRefaire = true;
       this.monde.pavage.poserFouilles(this.fouille.vue);
-      this.changerEtage(this.fouille.etage ?? 0, t);
+      this.changerEtage(this.sousMaison || (this.fouille.etage ?? 0), t);
     }
     this.ciel.suivre(vu, t, this.monde ? climatPour(joursDe(etat)).neige : 0, affichage.ciel);
     // Il pleut, il neige : l'image se recompose, mais rien du pays n'est repeint. Au repos, vingt fois par seconde ; trente si quelqu'un marche.
@@ -1913,6 +1919,7 @@ export class MoteurGl implements MoteurJeu {
 
   /** Tuiles du sol autour de la vue, de la plus fine qu'on ait à la plus grossière ; rien sous le brouillard. */
   private poserSol(m: Monde, etat: EtatJeu, s: Scene): void {
+    if (this.etageVise < SOUS_MAISON) { s.sol = []; s.trous = []; return; }
     const { decouvert } = etat.carte!;
     const niveau = this.niveauSol();
     const cacher = (r: Boite): boolean => m.pavage.cachee(decouvert, r);
@@ -2164,8 +2171,9 @@ export class MoteurGl implements MoteurJeu {
     if (!monde) ajouter(poseSol(etat.terrain, etat.dallages), this.zone);
     // Au fond, rien du pays : la roche, peinte avec le sol, et les tas de cet étage.
     if (monde && this.etageVise < -1) {
-      for (const q of this.recolte.liste) if (q.etage === this.etageVise && envue(q.pose.x, q.pose.y)) ajouter(sous(q.pose), autour(q.pose, q.rayon));
-      return acteurs;
+      const etage = this.etageVise < SOUS_MAISON ? solDuNiveau(this.etageVise - SOUS_MAISON) : this.etageVise;
+      for (const q of this.recolte.liste) if (q.etage === etage && envue(q.pose.x, q.pose.y)) ajouter(sous(q.pose), autour(q.pose, q.rayon));
+      if (this.etageVise > SOUS_MAISON) return acteurs;
     }
     if (monde && nuit && this.etageVise === -1) {
       const { liste, cle } = this.lueursDeRoche();
@@ -2237,6 +2245,12 @@ export class MoteurGl implements MoteurJeu {
         ajouter(sous(poseChantier(plan, enTravaux.dessin)), autour(plan, portee), { toit: enTravaux.couverte ? toit : TOIT_EN_COURS, interieur: true });
         continue;
       }
+      if (nestQuUnTrou(plan)) {
+        vusToits.add(plan.id);
+        opacites.set(plan.id, 0);
+        for (const q of piecesDesEtages(etat, plan)) ajouter(sous(poseEtage(q, plan)), q.place, q.voile ? { voile: 0.4 } : {});
+        continue;
+      }
       const pose = sous(poseMaison(plan, puissances.get(plan.id) ?? [], etatsOuvertures(etat, plan), this.vie.toits.get(plan.id)));
       const s = this.suivis.get(pose.id);
       const f = s?.courante ? this.fiches.lire(s.courante, this.image) : undefined;
@@ -2296,12 +2310,20 @@ export class MoteurGl implements MoteurJeu {
         if (toit > 0.003) for (const pose of posesCheminee(p, p.maison, rang)) if (pose.sujet.genre !== 'fumee' || (!haut && !this.vie.eteints.has(p.meuble.id))) ajouter(pose, autour(p, 2.5), { toit });
       }
     }
+    if (this.etageVise < SOUS_MAISON) {
+      for (const [id, b] of [...this.battants]) if (b.vu) b.vu = false; else this.battants.delete(id);
+      this.remplaces.clear();
+      scene.animaux = [];
+      return acteurs;
+    }
     for (const plan of enceintes) {
       ajouter(poseMurs(plan, etatsOuvertures(etat, plan)), boiteMaison(plan));
       battants(plan);
     }
     this.remplaces.clear();
     for (const { pose, cache, rayon, suite, etage } of this.recolte.liste) {
+      // Ce qui est posé au sous-sol d'une maison ne se voit que de là (`solDuNiveau`).
+      if (etage !== undefined && etage > 0) continue;
       // Un tas du bas, sous le plancher que l'on regarde.
       if (this.hautes.size && maisons.some((h) => this.enHaut(h.id) && contientBoite(boiteMaison(h), pose))) continue;
       if (this.fouille.allumee && this.fouille.absente({ x: pose.x, y: pose.y, ...(etage !== undefined && { etage }) })) continue;
@@ -3364,7 +3386,7 @@ export class MoteurGl implements MoteurJeu {
     this.passants = this.surLesEchelles(etat, this.surLesChantiers(etat, vus));
     // Null tant que le réglage est éteint : l'âne reste alors celui de la caravane.
     // Tant que l'écran montre l'étage d'avant, ce sont ses gens que l'on voit.
-    const vu = this.fouille.etage === null && !this.changement ? null : this.etageMontre;
+    const vu = this.sousMaison || (this.fouille.etage === null && !this.changement) ? null : this.etageMontre;
     const train = etat.simulation.attelage ? attelage(etat, lus as unknown as Gens[]) : null;
     if ((train !== null) !== this.betes) [this.betes, this.aRefaire] = [train !== null, true];
     const caravane = etat.simulation.caravane;
@@ -3373,9 +3395,10 @@ export class MoteurGl implements MoteurJeu {
     this.foule ??= new Foule(this.outils);
     const avant = this.foule.tenus;
     const zone = zoneVisible(camera, this.largeur, this.hauteur);
+    if (this.sousMaison) figures.length = 0;
     this.foule.suivre(monde.loin >= 1 ? [] : this.passants, zone, camera.echelle, this.ratio, tempsS, this.etageMontre < -1 ? 0 : envDuJeu(etat.horloge.heure).nuit, monde.dominante.climat.neige, this.changement?.soleil ?? this.soleil,
       // Sous leur toile, on ne les voit pas.
-      (g) => !!g.abri?.startsWith('famille-') || aUnAutreNiveau(this.vuAvant ?? etat, g, this.niveau) || (g.lieu !== 'dehors' && g.maisonId !== undefined && (this.toits.get(g.maisonId)?.t ?? 1) >= 0.997) || ((g.lieu === 'dehors' || this.etageMontre < 0) && this.fouille.cache(g, vu)),
+      (g) => !!g.abri?.startsWith('famille-') || aUnAutreNiveau(this.vuAvant ?? etat, g, this.niveau) || (!this.sousMaison && g.lieu !== 'dehors' && g.maisonId !== undefined && (this.toits.get(g.maisonId)?.t ?? 1) >= 0.997) || ((g.lieu === 'dehors' || this.etageMontre < 0) && this.fouille.cache(g, vu)),
       (g) => Math.max(monde.foret.couverture(g.x, g.y), this.sousFeuillage(g)), (g) => this.ombrageVu(g),
       monde.loin >= 1 ? [] : figures, figures.length ? envDuJeu(12, { climat: monde.dominante.climat }) : null);
     // Caché par un toit fermé, le joueur y laisse un fanion : on sait dans quelle maison il est, pas où.
@@ -4498,7 +4521,7 @@ export class MoteurGl implements MoteurJeu {
       }
     };
     const vue = { x0: zone.x0 - 1 / reelle, y0: zone.y0 - 1 / reelle, x1: zone.x1 + 1 / reelle, y1: zone.y1 + 1 / reelle };
-    const fond = this.etageMontre < 0 ? versRvb(FOND_ROCHE) : versRvb(melanger(FOND_JOUR, FOND_NUIT, Math.round(env.nuit * 64) / 64));
+    const fond = this.etageMontre < SOUS_MAISON ? versRvb(FONDS_SOUS_MAISON[this.etageMontre]!) : this.etageMontre < 0 ? versRvb(FOND_ROCHE) : versRvb(melanger(FOND_JOUR, FOND_NUIT, Math.round(env.nuit * 64) / 64));
     const [vr, vv, vb] = versRvb(VOILE_NUIT);
     /** Dessine les lots préparés, puis repart d'une liste vide. `part` : opacité, par-dessus ce qui est déjà là. */
     const dessiner = (part = 1): void => {

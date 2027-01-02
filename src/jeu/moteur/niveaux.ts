@@ -16,6 +16,8 @@ import { batiMaisonDe } from '../../simulation/bati';
 import { modeleBalustrade } from '../../modele/balustrade';
 import { balustradeDebout, lireNom, niveauxBatis, nomDuNiveauBati, origineDe, posesDesBalcons, voleeFaite } from '../../simulation/etages-maisons';
 import { venantDe } from '../../simulation/monde';
+import { etaisDe, sousSolVu } from './sous-sols';
+import { type TrouVu, creerAutour, creerTrou } from '../../rendu/maison/sous-sol';
 
 /**
  * Regarder le pays à un niveau : chaque maison qui a ce niveau y montre ses murs et ses meubles de là-haut, et le reste du moteur n'en sait rien. Une
@@ -61,24 +63,39 @@ function commenceSur(h: PlanMaison, n: number): PlanMaison {
   if (!r || entiers.get(r)?.n !== n) {
     const a = appuiDe(h, n);
     const p = { ...planDuNiveau(h, a)!, id: h.id };
-    commences.set(h, (r = a ? enHauteur(p) : p));
+    commences.set(h, (r = n < 0 ? { ...p, ouvertures: [] } : a ? enHauteur(p) : p));
     entiers.set(r, { plan: h, n });
   }
   return r;
 }
+const creuses = new WeakMap<PlanMaison, PlanMaison>();
+const sansRien = new WeakSet<PlanMaison>();
+/** Un sous-sol où rien ne tient encore debout : il n'a que son trou (`piecesDesEtages`). */
+function creuseSous(h: PlanMaison, n: number): PlanMaison {
+  const p = planDuNiveau(h, n)!;
+  let r = creuses.get(p);
+  if (!r) { creuses.set(p, (r = { ...p, id: h.id, ouvertures: [] })); entiers.set(r, { plan: h, n }); sansRien.add(r); }
+  return r;
+}
+/** Ce plan n'est-il encore qu'un trou ? Ni murs, ni portes à peindre. */
+export const nestQuUnTrou = (p: PlanMaison): boolean => sansRien.has(p);
 /** Dans Construire, à l'étage : chaque maison telle qu'on la veut, et non telle qu'elle tient pendant que l'on change son bas. */
 let voulues: EtatJeu['maisons'] | null = null;
 function calculer(etat: EtatJeu, v: NiveauVu): NonNullable<typeof vue> {
   const cle = [etat.maisons, etat.meubles, etat.exterieurs, etat.simulation?.batis, etat.simulation?.faits, v.n, v.voulu, v.voulu && v.n ? voulues : null];
   if (vue && vue.cle.every((x, i) => x === cle[i])) return vue;
   const montres = new Set<string>();
-  const maisons = etat.maisons.map((h0) => {
+  // Sous la terre, on ne voit rien du pays : que les sous-sols, et l'on y est dans le noir.
+  const dessous = (v.n ?? 0) < 0;
+  const maisons = etat.maisons.flatMap((h0): PlanMaison[] => { const r = montrerUne(h0); return dessous && !montres.has(h0.id) ? [] : [r]; });
+  function montrerUne(h0: PlanMaison): PlanMaison {
     const h = (v.voulu && v.n && voulues?.find((x) => x.id === h0.id)) || h0;
+    if (!v.voulu && dessous && !niveauPret(etat, h, v.n) && sousSolVu(etat, h, v.n)) { montres.add(h.id); return creuseSous(h, v.n); }
     if (!v.n || !etageDe(h, v.n) || (!v.voulu && !niveauPret(etat, h, v.n))) return leBas(etat, h0, !!v.voulu);
     montres.add(h.id);
     if (estCommence(h, v.n)) return commenceSur(h, v.n);
     return auNiveau(h, v.n, v.voulu ? undefined : batiMaisonDe(etat, nomDuNiveauBati(h.id, v.n))?.debout);
-  });
+  }
   const meubles = etat.meubles.flatMap((m) => {
     const n = niveauDuMeuble(m);
     return m.maisonId !== null && montres.has(m.maisonId) ? (n === v.n ? [sansNiveau(m)] : []) : n ? [] : [m];
@@ -86,7 +103,7 @@ function calculer(etat: EtatJeu, v: NiveauVu): NonNullable<typeof vue> {
   // Là-haut : ce qui est sur les balcons, et non ce qui est dessous.
   const balcons = v.n ? posesDesBalcons(etat.maisons).filter((x) => x.auNiveau === v.n && montres.has(maisonDuBalcon(etat.maisons, v.n, x) ?? '') && (v.voulu || estFait(etat, x.id))) : [];
   const dessus = montres.size ? etat.exterieurs.filter((x) => !maisonDuBalcon(etat.maisons, v.n, x)) : etat.exterieurs;
-  const exterieurs = balcons.length || dessus.length !== etat.exterieurs.length ? [...dessus, ...balcons] : etat.exterieurs;
+  const exterieurs = dessous ? [] : balcons.length || dessus.length !== etat.exterieurs.length ? [...dessus, ...balcons] : etat.exterieurs;
   return (vue = { cle, exterieurs, maisons: montres.size || maisons.some((h, i) => h !== etat.maisons[i]) ? maisons : etat.maisons, meubles: meubles.length === etat.meubles.length && !montres.size ? etat.meubles : meubles, ouverts: [...montres] });
 }
 /** La maison dont un balcon de ce niveau est sous ce point du monde. */
@@ -100,7 +117,9 @@ export function montrer(etat: EtatJeu, v: NiveauVu | undefined, voulu: EtatJeu =
   if (c.maisons === etat.maisons && c.meubles === etat.meubles && c.exterieurs === etat.exterieurs) return etat;
   const d = derniers.get(etat);
   if (d?.v === c) return d.r;
-  const r = venantDe({ ...etat, maisons: c.maisons as EtatJeu['maisons'], meubles: c.meubles, exterieurs: c.exterieurs }, etat);
+  const { enceintes, ponts, dallages, ...sansRien_ } = etat;
+  const pays = (v?.n ?? 0) < 0 ? { ...sansRien_, traces: [] } : etat;
+  const r = venantDe({ ...pays, maisons: c.maisons as EtatJeu['maisons'], meubles: c.meubles, exterieurs: c.exterieurs } as EtatJeu, etat);
   derniers.set(etat, { v: c, r });
   return r;
 }
@@ -111,6 +130,7 @@ export const aUnAutreNiveau = (vu: EtatJeu, g: { auNiveau?: number; maisonId?: s
   const n = g.auNiveau ?? 0;
   if (!v?.n) return n !== 0;
   if (n === v.n) return false;
+  if (v.n < 0) return true;
   return n !== 0 || (g.maisonId !== undefined && vu.maisons.some((h) => h.id === g.maisonId && entiers.has(h))) || vu.maisons.some((h) => entiers.has(h) && surBalcon(entier(h).plan, v.n, versLocal(h, g)));
 };
 
@@ -147,12 +167,12 @@ const cran = (v: number): number => Math.round(v * 16) / 16;
 /** Change dès qu'un étage avance : la scène est alors à refaire. */
 export function cleDesTravaux(etat: EtatJeu): string {
   const l = etat.simulation?.chantiers?.filter((c) => c.genre === 'maison' && lireNom(c.id));
-  return l?.length ? l.map((c) => { const e = etapeMaison(etat, c.id); return `${c.id}${e ? Object.values(e.dessin).map(cran).join() : ''}`; }).join('|') : '';
+  return l?.length ? l.map((c) => { const e = etapeMaison(etat, c.id); return `${c.id}${e ? Object.values(e.dessin).map(cran).join() : ''}${lireNom(c.id)!.n < 0 ? Math.ceil((c.fait / (c.total || 1)) * 400) : ''}`; }).join('|') : '';
 }
 
 // ───────────── Ce qu'il y a de plus à peindre ─────────────
 
-export type SujetEtage = { genre: 'etage'; plan: PlanMaison; morceau: MorceauEtage | 'chantier'; n: number; dessin?: DessinChantier };
+export type SujetEtage = { genre: 'etage'; plan: PlanMaison; morceau: MorceauEtage | 'chantier' | 'trou' | 'autour'; n: number; dessin?: DessinChantier; /** Sous la terre. */ trou?: TrouVu; etais?: readonly Vec[] };
 export interface PieceEtage { id: string; cle: string; sujet: SujetEtage; place: Boite; /** S'efface avec le toit. */ avecToit?: true; /** Seulement quand on voit dedans. */ dedans?: true; /** Pas encore bâti : on devine sa place. */ voile?: true }
 const cles = new WeakMap<PlanMaison, string>();
 function cleDe(p: PlanMaison): string {
@@ -188,6 +208,18 @@ export function piecesDesEtages(etat: EtatJeu, plan: PlanMaison, voulu = false):
   // Le bas que l'on agrandit se montre tel qu'il tient : les poteaux d'un balcon, pas encore plantés, se devinent.
   if (voulu && attendu && attendu.pieces.length !== h.pieces.length) ajouter(attendu, 'poteaux', { dedans: true, voile: true });
   const ici = voulu ? h : debout;
+  if (n < 0) {
+    // Le trou, puis les murs et le plancher qui se montent ; et, autour de ce qui tient debout, la terre et les poteaux.
+    const trou = voulu ? null : sousSolVu(etat, h, n);
+    const nu = (p: PlanMaison): PlanMaison => ({ ...p, x: 0, y: 0 });
+    const v = niveauxBatis(h).find((x) => origineDe(x)!.n === n);
+    if (trou && v) {
+      const neuf = nu(trou.neuf);
+      if (!trou.dessin) res.push({ id: `E:${h.id}/trou`, cle: `E|trou|${n}|${trou.cle}`, sujet: { genre: 'etage', plan: neuf, morceau: 'trou', n, trou: trou.vu }, place });
+      else { const dessin = Object.fromEntries(Object.entries(trou.dessin).map(([k, x]) => [k, cran(x)])) as unknown as DessinChantier; res.push({ id: `E:${h.id}/trou`, cle: `E|batir|${n}|${Object.values(dessin).join()}|${trou.cle}`, sujet: { genre: 'etage', plan: neuf, morceau: 'chantier', n, dessin }, place }); }
+    }
+    if (!nestQuUnTrou(plan)) { const p = nu(plan); const etais = etaisDe(etat, h, plan); res.push({ id: `E:${h.id}/autour`, cle: `E|autour|${n}|${cleDe(p)}|${etais.map((e) => `${e.x},${e.y}`).join()}`, sujet: { genre: 'etage', plan: p, morceau: 'autour', n, etais }, place }); }
+  }
   if (!n) ajouter(ici, 'toit', { avecToit: true });
   if (n) ajouter(ici, 'dessous');
   ajouter(debout, 'dedans', { dedans: true });
@@ -218,6 +250,9 @@ export function boiteDuSujet(s: SujetEtage): Boite {
 }
 /** Les objets d'un de ces sujets, autour de l'origine. */
 export function objetsDuSujet(s: SujetEtage): ObjetScene[] {
+  if (s.morceau === 'trou') return creerTrou(s.plan, s.trou!);
+  if (s.morceau === 'autour') return creerAutour(s.plan, s.n, s.etais ?? []);
+  if (s.morceau === 'chantier' && s.n < 0) return creerMaisonEnChantier(s.plan, s.dessin!, { abords: false, opaciteToit: 0 });
   if (s.morceau !== 'chantier') return creerMorceauEtage(s.plan, s.morceau, s.n);
   return creerMaisonEnChantier({ ...s.plan, pieces: s.plan.pieces }, s.dessin!, { tas: false, opaciteToit: 1 }).map(({ dessinerOmbre: _o, ...o }): ObjetScene => ({ ...o, couche: 'toit' }));
 }

@@ -108,11 +108,22 @@ describe('creuser', () => {
   });
 });
 
+describe('choisir la zone en plusieurs traits', () => {
+  it('tant que rien n’est creusé, un trait de plus agrandit la même pièce ; ensuite, c’est une pièce de plus', () => {
+    let L = zone(descendre(allume(logis())), -1, 0, 0, 4, 3);
+    L = zone(L, -1, 0, 3, 4, 2);
+    expect(M.planDuNiveau(L.e.maisons.find((h) => h.id === L.id)!, -1)!.pieces).toHaveLength(1);
+    expect(casesDuSousSol(L.e.maisons.find((h) => h.id === L.id)!, -1).size).toBe(80);
+    L = zone(fini(L), -1, 4, 0, 3, 5);
+    const p = M.planDuNiveau(L.e.maisons.find((h) => h.id === L.id)!, -1)!;
+    expect([p.pieces.length, p.ouvertures.length]).toEqual([2, 1]);
+  });
+});
 describe('la pierre qui sort', () => {
   const sortir = (L: Logis): EtatJeu => {
     let compte = ecarts(L.e);
     let i = 0;
-    return jusqua(L.e, (x) => creusees(x) === 64 && !x.simulation!.stocks.some((s) => s.etage === 9) && !x.simulation!.personnes.some((p) => p.porte.pierre || p.auNiveau), 20000, (x) => { if (++i % 20 === 0) compte = comparer(compte, x, `minute ${i}`); });
+    return jusqua(L.e, (x) => creusees(x) === 64 && !x.simulation!.stocks.some((s) => s.etage === 9) && !x.simulation!.personnes.some((p) => p.porte.pierre || p.porte.argile || p.porte.sable), 20000, (x) => { if (++i % 20 === 0) compte = comparer(compte, x, `minute ${i}`); });
   };
   const transporteur = (L: Logis): Logis => ({ ...L, e: avecSim(L.e, { personnes: [...L.e.simulation!.personnes, nouvellePersonne({ id: 'porteur', nom: 'Porteur', statut: 'solde', vocation: 'transporteur', metiers: {}, x: L.o.x + 3, y: L.o.y + 9 })] }) });
   it('sans entrepôt : en tas devant la maison, tout y est, et le chantier n’a pas attendu', { timeout: 120_000 }, () => {
@@ -128,7 +139,7 @@ describe('la pierre qui sort', () => {
   it('avec un entrepôt qui en veut : elle y va', { timeout: 120_000 }, () => {
     let L = garnirChantier(zone(descendre(allume(logis({ mur: 'bois' }))), -1, 0, 0, 4, 4), { outils: 12 });
     L = transporteur(fini({ ...L, e: ok(M.poserExterieur(L.e, { type: 'aire_depot', point: { x: L.o.x + 14, y: L.o.y + 4 } })).etat }));
-    L = { ...L, e: avecSim(L.e, { demeures: { ...L.e.simulation!.demeures!, creusements: { trous: [] } }, batis: L.e.simulation!.batis!.filter((b) => b.id !== id1(L)) }) };
+    L = { ...L, e: avecSim(L.e, { demeures: { ...L.e.simulation!.demeures!, creusements: { trous: [] } }, batis: L.e.simulation!.batis!.filter((b) => b.id !== id1(L)), importances: { ...L.e.simulation!.importances, apporter_materiaux: 0 } }) };
     const e = sortir(L);
     const attendu = sortieDesCases(e, casesDuSousSol(e.maisons.find((h) => h.id === L.id)!, -1), -1).pierre!;
     expect(pierre(e)).toBeCloseTo(attendu, 6);

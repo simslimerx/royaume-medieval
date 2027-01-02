@@ -31,7 +31,7 @@ describe('ajouter un niveau', () => {
     const e = maison();
     expect(non(C.ajouterNiveau(e, id(e), 2))).toBe(C.RAISONS_ETAGE.dabord);
     expect(non(C.ajouterNiveau(etage(e), id(e), 1))).toBe(C.RAISONS_ETAGE.deja);
-    expect(non(C.ajouterNiveau(e, id(e), -1))).toContain('sous-sol');
+    expect(non(C.ajouterNiveau(e, id(e), -2))).toBe(C.RAISONS_ETAGE.dabordSous);
   });
   it('l’enregistrement garde tout, et la relecture ne répare rien', () => {
     let e = etage(etage(maison()), M.GRENIER);

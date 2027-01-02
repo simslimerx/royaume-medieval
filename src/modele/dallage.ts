@@ -210,7 +210,8 @@ const remplacer = (etat: EtatJeu, m: PlanMaison): EtatJeu => ({ ...etat, maisons
 /** Peint, ou gomme si `sol` est null : dehors sur le terrain, dedans par-dessus le sol de la pièce. */
 function donner(etat: EtatJeu, cases: Iterable<Case>, sol: string | null, options: OptionsPeinture = {}): Coup {
   const { largeur, hauteur } = grilleDe(etat);
-  const eau = sol !== null && options.trait?.length ? traversees(etat, options.trait) : null;
+  // Sous la terre, pas de pont : l'eau est au-dessus.
+  const eau = sol !== null && options.trait?.length && !etat.carte?.sousTerre ? traversees(etat, options.trait) : null;
   const { neufs, raccords } = repartir(etat, eau?.ponts ?? [], options.largeur ?? 1);
   const liaisons = raccords.flatMap((r) => casesPinceauSol(etat, [r.a, r.b], options.largeur ?? 1)).filter((c) => !c.lieu);
   const toutes = [...cases, ...liaisons].map((c) => ({ ...c, x: Math.floor(c.x), y: Math.floor(c.y) })).filter((c) => c.x >= 0 && c.y >= 0 && c.x < largeur && c.y < hauteur);

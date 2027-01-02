@@ -358,7 +358,7 @@ export class Traceur {
       const [a, b] = [nombreSalles(avant, r.maisonId), nombreSalles(s.partie.etat, r.maisonId)];
       const neuve = !avant.maisons.some((m) => m.id === r.maisonId);
       const halles = nombreHalles(s.partie.etat, r.maisonId) - nombreHalles(avant, r.maisonId);
-      const forme = s.partie.niveau && neuve ? (s.partie.reel.maisons.some((h) => etageDe(h, s.partie.niveau)?.commence && etageDe(h, s.partie.niveau)!.pieces.length) ? 'Le grenier doit tenir dessus : agrandis encore ces murs.' : 'L’étage est fermé : son toit se refait.') : halles > 0 ? (neuve ? 'Ta halle est couverte.' : 'Cet abri est couvert.') : neuve ? (s.vit ? 'Ta maison est tracée : touche Bâtir pour la commander.' : 'Ta maison est fermée : son toit est posé.') : 'Une pièce de plus.';
+      const forme = s.partie.niveau < 0 && neuve ? 'La zone est choisie : on creuse, puis viennent les murs et le plancher.' : s.partie.niveau && neuve ? (s.partie.reel.maisons.some((h) => etageDe(h, s.partie.niveau)?.commence && etageDe(h, s.partie.niveau)!.pieces.length) ? 'Le grenier doit tenir dessus : agrandis encore ces murs.' : 'L’étage est fermé : son toit se refait.') : halles > 0 ? (neuve ? 'Ta halle est couverte.' : 'Cet abri est couvert.') : neuve ? (s.vit ? 'Ta maison est tracée : touche Bâtir pour la commander.' : 'Ta maison est fermée : son toit est posé.') : 'Une pièce de plus.';
       s.avis(r.avis ?? (b > a ? forme : r.finie && v.trait.ferme && s.hauteur === 'muret' ? 'Ton enclos est fermé.' : ''));
       this.montrerQuestion();
       return;

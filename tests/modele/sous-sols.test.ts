@@ -5,6 +5,7 @@ import * as M from '../../src/modele';
 import { rendreOutils } from '../../src/modele/balcon-pose';
 import * as C from '../../src/modele/chantier-etages';
 import { RAISONS_TERRAIN, casesDuSousSol } from '../../src/modele/sous-sol-terrain';
+import { activerSousSols } from '../../src/simulation';
 import { brancher } from '../simulation/joueur';
 
 brancher();
@@ -32,6 +33,25 @@ describe('choisir la zone d’un sous-sol', () => {
     expect(casesDuSousSol(maison(r.etat, L.id), -1).size).toBe(80);
     expect(new Set(s.murs!.map((m) => m.materiau))).toEqual(new Set(['pierre']));
   });
+  it('au pinceau, en plusieurs traits et dans l’ordre que l’on veut : une seule pièce, aux coins nets', () => {
+    const L = logis();
+    const r0 = activerSousSols(monter(L, { point: { x: L.o.x + 2, y: L.o.y + 4 }, mene: 'soussol' }).e);
+    if (!r0.ok) throw new Error(r0.raison);
+    let e = r0.etat;
+    const vus = [1, 2.9, 4.8].map((y) => {
+      const r = peindre(e, -1, M.casesPinceauSol(C.vueOutils(e, -1), [{ x: L.o.x + 1, y: L.o.y + y }, { x: L.o.x + 6, y: L.o.y + y }], 2));
+      if (!r.ok) throw new Error(r.raison);
+      e = r.etat;
+      const h = maison(e, L.id);
+      expect(h.liaisons).toHaveLength(1);
+      const s = M.planDuNiveau(h, -1)!;
+      return [!!h.etages![0]!.commence, s.salles!.length, s.murs!.length, casesDuSousSol(h, -1).size];
+    });
+    // Tant que la zone ne va pas jusqu'à l'échelle, elle reste à finir.
+    expect(vus).toEqual([[true, 1, 4, 56], [true, 1, 4, 112], [false, 1, 4, 168]]);
+    const lu = M.deserialiser(M.serialiser(e));
+    expect(lu.ok && lu.etat.maisons).toEqual(e.maisons);
+  });
   it('une deuxième zone contre la première : une pièce de plus, avec sa porte', () => {
     const L = descendre();
     const e = aNiveau(aNiveau(L.e, -1, (v) => M.peindreSol(v, cases(L.o, 0, 0, 5, 4), 'bois')), -1, (v) => M.peindreSol(v, cases(L.o, 5, 0, 6, 4), 'terre_battue'));
@@ -47,9 +67,17 @@ describe('choisir la zone d’un sous-sol', () => {
     coins.forEach((a, i) => { e = aNiveau(e, -1, (v) => M.poserMur(v, a, coins[(i + 1) % 4]!, { mur: 'pierre' })); });
     expect(casesDuSousSol(maison(e, L.id), -1).size).toBe(14 * 6 * 4);
   });
-  it('l’escalier doit arriver dans la pièce', () => {
+  it('l’escalier doit arriver dans la pièce : sinon la zone reste à finir, et rien ne se creuse', () => {
     const L = descendre();
-    expect(peindre(L.e, -1, cases(L.o, 4, 3, 4, 3))).toMatchObject({ ok: false, raison: C.RAISONS_ETAGE.arrivee });
+    const e = aNiveau(L.e, -1, (v) => M.peindreSol(v, cases(L.o, 4, 3, 4, 3), 'bois'));
+    expect(maison(e, L.id).etages).toMatchObject([{ n: -1, commence: 'soussol' }]);
+    expect(maison(e, L.id).liaisons).toHaveLength(1);
+  });
+  it('un bord tremblé se redresse, un vrai décrochement reste', () => {
+    const L = descendre();
+    const murs = (c: P[]): number => M.planDuNiveau(maison(aNiveau(L.e, -1, (v) => M.peindreSol(v, c, 'bois')), L.id), -1)!.murs!.length;
+    expect(murs([...cases(L.o, 0, 0, 5, 2), ...cases(L.o, 0, 2, 5.5, 2)])).toBe(4);
+    expect(murs([...cases(L.o, 0, 0, 5, 2), ...cases(L.o, 0, 2, 6, 2)])).toBe(6);
   });
   it('une fenêtre est refusée, et l’on dit pourquoi', () => {
     const L = descendre();

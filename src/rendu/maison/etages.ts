@@ -1,4 +1,4 @@
-import { arriveeDehors, formeLiaison, lucarnesVues, niveauxDeLiaison, partCouverte, piecesFermees } from '../../modele/chantier-etages';
+import { arriveeDehors, estTrappe, formeLiaison, lucarnesVues, niveauxDeLiaison, partCouverte, piecesFermees } from '../../modele/chantier-etages';
 import { GRENIER, appuiDe, estCommence, etageDe, niveauxFaits, planDuNiveau } from '../../modele/etages-maison';
 import { type Liaison, type PlanMaison, contoursExterieurs, segmentsMur } from '../../modele/plan';
 import type { Env, ObjetScene, Vec } from '../contrat';
@@ -16,6 +16,7 @@ import { dessinerBalcon, ombreSousBalcon, ombrer } from './balcon';
 import { dessinerArrivee, dessinerEchelle, dessinerEscalier } from './escaliers';
 import { creerMaison } from './index';
 import { dessinerLucarne } from './lucarnes';
+import { dessinerTrappe } from './sous-sol';
 import { creerExterieur } from '../exterieur';
 
 /**
@@ -44,6 +45,7 @@ const toitDe = (p: PlanMaison): ObjetScene[] => creerMaison(nu(p), { opaciteToit
 
 function escaliersDehors(plan: PlanMaison): ObjetScene[] {
   return (plan.liaisons ?? []).filter((x) => x.dehors && arriveeDehors(plan, x)).map((x) => objet('exterieurBas', (c, env) => dansLiaison(c, x, () => {
+    if (estTrappe(x)) { const f = formeLiaison(x); return dessinerTrappe(c, f.l, f.h); }
     const [l, h] = x.forme === 'droit' ? [x.double ? 1.8 : 1, 2.9] : [x.double ? 3 : 2.2, x.double ? 3 : 2.2];
     ombrer(c, rectangle(0, -0.3, l, h - 0.6), 1.1, tourne(env, x.angle));
     dessinerEscalier(c, 0, 0, { forme: x.forme as 'droit', double: !!x.double, niveau: x.richesse });
@@ -118,7 +120,7 @@ function aLInterieur(plan: PlanMaison, n: number): ObjetScene[] {
     c.restore();
   }));
   for (const x of plan.liaisons ?? []) {
-    if (x.dehors) continue;
+    if (x.dehors && !(estTrappe(x) && n < 0)) continue;
     const l = niveauxDeLiaison(plan, x);
     const i = l.indexOf(n);
     if (i < 0) continue;
@@ -188,11 +190,11 @@ const avecFleche = (plan: PlanMaison, n: number): readonly Liaison[] => (plan.li
 /** Un morceau, dans le repère du monde de `plan`. Le même plan rend toujours le même dessin. */
 export function creerMorceauEtage(plan: PlanMaison, morceau: MorceauEtage, n = 0): ObjetScene[] {
   const sous = (): ObjetScene[] => niveauxFaits(plan).flatMap((k) => { const b = k > 0 && k !== GRENIER ? balconDe(plan, k) : null; return b ? [objet('tapis', (c) => ombreSousBalcon(c, b))] : []; });
-  const l = morceau === 'poteaux' ? [objet('mur', (c) => poteauxAttendus(plan).forEach((p, i) => dessinerPoteau(c, p, 0, 0.3, PALETTE.bois, i)))] : morceau === 'commence' ? enCommencant(plan, n) : morceau === 'fleches' ? avecFleche(plan, n).map((x) => objet('toit', (c) => dansLiaison(c, x, () => fleche(c, montee(x))))) : morceau === 'toit' ? parDessusLeToit(plan) : morceau === 'dessous' ? enContrebas(plan, n) : morceau === 'dedans' ? [...(n === 0 ? sous() : []), ...aLInterieur(plan, n)] : escaliersDehors(plan);
+  const l = morceau === 'poteaux' ? [objet('mur', (c) => poteauxAttendus(plan).forEach((p, i) => dessinerPoteau(c, p, 0, 0.3, PALETTE.bois, i)))] : morceau === 'commence' ? enCommencant(plan, n) : morceau === 'fleches' ? avecFleche(plan, n).map((x) => objet('toit', (c) => dansLiaison(c, x, () => fleche(c, montee(x))))) : morceau === 'toit' ? parDessusLeToit(plan) : morceau === 'dessous' ? enContrebas(plan, n) : morceau === 'dedans' ? [...(n === 0 ? sous() : []), ...aLInterieur(plan, n)] : n < 0 ? [] : escaliersDehors(plan);
   return l.map((o) => placer(o, plan.x, plan.y, plan.angle));
 }
 /** Cette maison a-t-elle quelque chose à montrer là ? Pour ne rien demander au moteur sinon. */
 export const aCeMorceau = (plan: PlanMaison, morceau: MorceauEtage, n = 0): boolean =>
-  morceau === 'poteaux' ? poteauxAttendus(plan).length > 0 : morceau === 'commence' ? estCommence(plan, n) : morceau === 'fleches' ? avecFleche(plan, n).length > 0 : morceau === 'toit' ? niveauxFaits(plan).some((k) => k > 0) : morceau === 'dehors' ? !!plan.liaisons?.some((x) => x.dehors) : morceau === 'dessous' ? n > 0 && !!etageDe(plan, n) && !estCommence(plan, n) : n === GRENIER || !!plan.liaisons?.length || (n === 0 && niveauxFaits(plan).some((k) => k > 0 && !!balconDe(plan, k)));
+  morceau === 'poteaux' ? poteauxAttendus(plan).length > 0 : morceau === 'commence' ? estCommence(plan, n) : morceau === 'fleches' ? avecFleche(plan, n).length > 0 : morceau === 'toit' ? niveauxFaits(plan).some((k) => k > 0) : morceau === 'dehors' ? n >= 0 && !!plan.liaisons?.some((x) => x.dehors) : morceau === 'dessous' ? n > 0 && !!etageDe(plan, n) && !estCommence(plan, n) : n === GRENIER || !!plan.liaisons?.length || (n === 0 && niveauxFaits(plan).some((k) => k > 0 && !!balconDe(plan, k)));
 /** Ce que le dessin peut prendre de place autour de la maison (m). */
 export const MARGE_ETAGES = 4;

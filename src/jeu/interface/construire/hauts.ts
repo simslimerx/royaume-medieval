@@ -19,7 +19,8 @@ import { dessinerEchelle, dessinerEscalier } from '../../../rendu/maison/escalie
 import { dessinerLucarne } from '../../../rendu/maison/lucarnes';
 import { PALETTE } from '../../../rendu/palette';
 import { planches, tuiles } from '../../../rendu/textures';
-import { recetteLiaison } from '../../../simulation';
+import { recetteLiaison, sousSolsActifs } from '../../../simulation';
+import { refusDuSousSol } from '../../../modele/sous-sol-terrain';
 import { BALUSTRADES, HAUSSE, NIVEAU_ETAGE, NOMS_ECHELLES, NOMS_ESCALIERS, NOMS_FORMES, RECETTE_LUCARNE } from '../../../simulation/donnees/etages-maisons';
 import type { EtatJeu } from '../../contrat';
 import { type Devis, devisDeMaison, devisDuNiveau } from '../devis';
@@ -112,12 +113,14 @@ export function prixDIci(s: Session): Morceau[] | null {
   const l = e.etat.maisons.filter((m) => etageDe(m, n) && JSON.stringify(etageDe(m, n)) !== avant.get(m.id));
   if (!l.length) return null;
   return l.flatMap((m): Morceau[] => {
-    if (estCommence(m, n)) return [...enMorceaux(enLignes(e.etat, sommeCommencee(m, n))), { texte: etageDe(m, n)!.pieces.length ? 'Trop petit pour porter le grenier' : 'Ferme les murs, et le toit se refera' }];
+    if (estCommence(m, n)) return [...enMorceaux(enLignes(e.etat, sommeCommencee(m, n))), { texte: n < 0 ? (etageDe(m, n)!.pieces.length ? 'Peins aussi là où l’on descend' : 'Ferme les murs : on creusera dedans') : etageDe(m, n)!.pieces.length ? 'Trop petit pour porter le grenier' : 'Ferme les murs, et le toit se refera' }];
     const vieux = partie.monde.maisons.find((x) => x.id === m.id);
-    const perdu = n !== GRENIER && partCouverte(m, appuiDe(m, n)) > (vieux ? partCouverte(vieux, appuiDe(m, n)) : 0) + 0.01;
+    const perdu = n > 0 && n !== GRENIER && partCouverte(m, appuiDe(m, n)) > (vieux ? partCouverte(vieux, appuiDe(m, n)) : 0) + 0.01;
     // Les poteaux d'un balcon se plantent au niveau du dessous : ils se paient avec son plancher, et l'on dit le temps du tout.
     const a = appuiDe(m, n);
     const dessous = vieux && JSON.stringify(planDuNiveau(vieux, a)!.murs) !== JSON.stringify(planDuNiveau(m, a)!.murs) ? (a ? devisDuNiveau(e.etat, m.id, a) : devisDeMaison(e.etat, m)) : null;
+    const d = n < 0 ? devisDuNiveau(e.etat, m.id, n) : null;
+    if (d) return [...enMorceaux(d.lignes), { texte: d.duree }];
     if (dessous) return [...enMorceaux(ensemble(devisDuNiveau(e.etat, m.id, n)?.lignes ?? [], dessous.lignes)), { texte: 'Poteaux compris' }];
     return [...enMorceaux(devisDuNiveau(e.etat, m.id, n)?.lignes ?? []), ...(perdu ? [{ texte: etageDe(m, GRENIER) ? 'Le grenier monte, le toit d’avant est perdu' : 'Le toit d’avant est perdu' }] : [])];
   });
@@ -152,12 +155,13 @@ export function commenceIci(s: Session): { maison: PlanMaison; n: Niveau; commen
 }
 /** « Il mène où ? », pendant que l'on place un escalier : les deux réponses, celle qui vaut ici, et pourquoi l'autre ne se peut pas. */
 export function ouMene(s: Session, m: Extract<MainHaut, { quoi: 'liaison' }>): { quoi: Destination; nom: string; actif: boolean; raison: string | null }[] {
+  const creuse = sousSolsActifs(s.partie.reel);
   const { guides, partie } = s;
   const id = guides.cible && 'maisonId' in guides.cible ? guides.cible.maisonId : pieceSous(partie.reel, s.placement?.ou ?? { x: NaN, y: NaN })?.maison.id;
   const h0 = partie.reel.maisons.find((x) => x.id === id) ?? s.niveaux.regardee();
-  const d = h0 ? destinations(h0, etageDe(h0, partie.niveau) ? partie.niveau : 0) : { etage: null, grenier: null };
+  const d = h0 ? destinations(h0, etageDe(h0, partie.niveau) ? partie.niveau : 0) : { etage: null, grenier: null, soussol: null };
   const la = m.mene ?? (d.etage && !d.grenier ? 'grenier' : 'etage');
-  return [{ quoi: 'etage', nom: 'Étage', actif: la === 'etage', raison: d.etage }, { quoi: 'grenier', nom: 'Grenier', actif: la === 'grenier', raison: d.grenier }];
+  return [{ quoi: 'etage', nom: 'Étage', actif: la === 'etage', raison: d.etage }, { quoi: 'grenier', nom: 'Grenier', actif: la === 'grenier', raison: d.grenier }, { quoi: 'soussol', nom: 'Sous-sol', actif: creuse && la === 'soussol', raison: creuse ? d.soussol : 'Le sous-sol viendra bientôt.' }];
 }
 /** La réponse : ce que l'on place se refait aussitôt, au même endroit. */
 export function choisirOu(s: Session, mene: Destination): void {
@@ -173,24 +177,37 @@ export const grenierSouleve = (s: Session): boolean => {
   return enTrace && reel.maisons.some((h) => etageDe(h, GRENIER) && h.etages!.some((e) => e.n > 0 && e.n < GRENIER && !e.commence && !!monde.maisons.find((x) => x.id === h.id)?.etages?.find((x) => x.n === e.n)?.commence));
 };
 /** Ce que l'on peut faire d'un étage ou d'un grenier commencé, tant que l'on ne tient rien. */
-export function menuCommence(s: Session): { titre: string; sous: string; copier?: () => void; sol: () => void; mur?: () => void; oter: () => void } | null {
+export function menuCommence(s: Session): { titre: string; sous: string; copier?: () => void; motCopier?: string; sol: () => void; motSol?: string; mur?: () => void; oter: () => void } | null {
   const c = commenceIci(s);
   if (!c) return null;
   const { maison: { id }, n } = c;
   const sol = (): void => s.prendreSol('bois');
   const oter = (): void => void oterNiveau(s, id);
+  const murDEnBas = (): void => {
+    const bas = planDuNiveau(c.maison, appuiDe(c.maison, n))!;
+    const metres = new Map<string, number>();
+    for (const g of segmentsMur(bas)) if (g.type === 'exterieur' && !g.genre) metres.set(g.mur, (metres.get(g.mur) ?? 0) + Math.hypot(g.b.x - g.a.x, g.b.y - g.a.y));
+    const mur = [...metres].sort((a, b) => b[1] - a[1])[0]?.[0];
+    if (mur) s.materiaux = { ...s.materiaux, mur };
+  };
   if (c.commence === 'grenier') return { titre: 'Grenier', sous: 'Pose le sol, c’est tout : le toit reste en place. L’escalier attend aussi.', sol, oter };
+  const copier = (titre: string, texte: string): void => {
+    const r = commeEnBas(s.partie.reel, id, n);
+    const refus = r.ok ? refusDuSousSol(s.partie.reel, r.etat, n) : null;
+    if (!r.ok || refus) return s.avis(refus?.raison ?? (r.ok ? '' : r.raison), 'limite');
+    const d = s.vit ? devisDuNiveau(r.etat, id, n) : null;
+    const prix = d?.lignes.map((l) => `${l.voulu}\u00a0${RESSOURCES[l.ressource].nom.toLowerCase()}`).join(', ');
+    s.construire.demander({ titre, texte: `${texte}${d ? ` Il faut ${prix ? `${prix} ; ` : ''}${d.duree}.` : ''}`, faire: () => void s.appliquer(s.partie.surLeTout((e) => commeEnBas(e, id, n)), false) });
+  };
+  if (c.commence === 'soussol') return {
+    titre: nomDuNiveau(n), sous: etageDe(c.maison, n)!.pieces.length ? 'La zone ne va pas encore jusqu’à l’escalier ou l’échelle : peins aussi là où l’on descend.' : 'Peins la zone à creuser : les murs se dressent autour. On doit y arriver en descendant.', oter, motSol: 'Zone', motCopier: n === -1 ? 'Toute la maison' : 'Comme au-dessus',
+    sol: () => { s.brosse.largeur = Math.max(2, s.brosse.largeur) as typeof s.brosse.largeur; sol(); }, mur: () => { murDEnBas(); s.prendreMur(); },
+    copier: () => copier(n === -1 ? 'Sous toute la maison ?' : 'Comme au-dessus ?', 'On creuse une pièce sous chaque pièce.'),
+  };
   return {
     titre: nomDuNiveau(n), sous: etageDe(c.maison, GRENIER) ? 'Il doit porter tout le grenier : ferme des murs aussi grands que lui. L’escalier attend aussi.' : 'Ferme les murs, et le toit se refera. L’escalier attend aussi.', sol, oter,
     // Les mêmes murs qu'en bas, tant que le joueur n'en a pas pris d'autres dans la liste.
-    mur: () => {
-      const bas = planDuNiveau(c.maison, appuiDe(c.maison, n))!;
-      const metres = new Map<string, number>();
-      for (const g of segmentsMur(bas)) if (g.type === 'exterieur' && !g.genre) metres.set(g.mur, (metres.get(g.mur) ?? 0) + Math.hypot(g.b.x - g.a.x, g.b.y - g.a.y));
-      const mur = [...metres].sort((a, b) => b[1] - a[1])[0]?.[0];
-      if (mur) s.materiaux = { ...s.materiaux, mur };
-      s.prendreMur();
-    },
+    mur: () => { murDEnBas(); s.prendreMur(); },
     copier: () => {
       const r = commeEnBas(s.partie.reel, id, n);
       if (!r.ok) return s.avis(r.raison, 'limite');
@@ -211,7 +228,7 @@ export function essaiHaut(s: Session, base: EtatJeu, m: MainHaut, p: Vec): Essai
     const r = poserLiaison(reel, n, { forme: m.forme, richesse: m.richesse, ...(m.double && { double: true as const }), ...(m.mene && { mene: m.mene }), point: p, ...(m.angle !== undefined && { angle: m.angle }) });
     // Il n'y avait rien au-dessus : c'est un niveau de plus, et cela vient avec le rang.
     const neuf = r.ok && r.etat.maisons.some((h) => (h.etages?.length ?? 0) > (reel.maisons.find((x) => x.id === h.id)?.etages?.length ?? 0));
-    return neuf && dispoDe(reel, NIVEAU_ETAGE).acquis ? { ok: false as const, raison: `Il faut être au niveau ${NIVEAU_ETAGE} pour bâtir au-dessus.` } : r;
+    return neuf && dispoDe(reel, NIVEAU_ETAGE).acquis ? { ok: false as const, raison: `Il faut être au niveau ${NIVEAU_ETAGE} pour bâtir ${m.mene === 'soussol' ? 'au-dessous' : 'au-dessus'}.` } : r;
   }, base) };
 }
 /** Les endroits à proposer d'abord, les plus près de ce point devant. */

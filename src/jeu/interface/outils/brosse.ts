@@ -1,5 +1,6 @@
 import { RAISONS_ETAGE, casesDuBalcon, peutPorterUnSol } from '../../../modele/chantier-etages';
-import { estCommence } from '../../../modele/etages-maison';
+import { estCommence, etageDe } from '../../../modele/etages-maison';
+import { refusIci } from '../../../modele/sous-sol-terrain';
 import { pourraitPorter } from '../../../modele/balcon-pose';
 import { SOLS } from '../../../donnees/materiaux';
 import { type Case, type DevisSol, PINCEAUX_SOL, RAISONS_PONT, RAISONS_SOL, type ResultatDetaille, casesPinceauSol, devisSol, gommerSol, peindreSol, remplirSol, solPeintEn } from '../../../modele';
@@ -71,9 +72,12 @@ export class Brosse {
   get dansLeVide(): boolean {
     return !!this.porte && this.mode === 'peindre' && this.trait.length > 0 && !this.cases.size;
   }
+  /** Sous la terre : pourquoi une partie du trait ne se creuse pas. */
+  limite: string | null = null;
   commencer(base: EtatJeu, porte: ((p: Vec) => boolean) | null = null): void {
     this.base = base;
     this.porte = porte;
+    this.limite = null;
     this.trait = [];
     this.cases.clear();
     this.devis = null;
@@ -104,7 +108,7 @@ export class Brosse {
   resultat(): ResultatDetaille | null {
     const { base } = this;
     if (!base) return null;
-    const pont = this.mode === 'peindre' && this.trait.length > 1 ? ponter(base, this.trait[0]!, this.trait.at(-1)!, this.sol, this.largeur) : null;
+    const pont = this.mode === 'peindre' && this.trait.length > 1 && !base.carte?.sousTerre ? ponter(base, this.trait[0]!, this.trait.at(-1)!, this.sol, this.largeur) : null;
     if (pont && !pont.ok) return pont;
     return this.mode === 'gommer' ? gommerSol(base, this.cases.values()) : peindreSol(pont?.etat ?? base, this.cases.values(), this.sol, this.options);
   }
@@ -181,8 +185,14 @@ export function direPris(s: Session): void {
   if (pris) s.avis(`${nombre(pris)}\u00a0m² de ton champ passent sous ce sol. Annuler les rend.`, 'limite', true);
 }
 
+/** Sous la terre, le sol que l'on peint est la zone que l'on creusera : elle s'arrête à son terrain, et loin de l'eau. */
+function creusable(s: Session, n: number): (p: Vec) => boolean {
+  const { reel } = s.partie;
+  const h = (reel.maisons.find((x) => x.id === s.niveaux.maison?.id && etageDe(x, n)) ?? reel.maisons.find((x) => etageDe(x, n)))?.id;
+  return (p) => { const non = h === undefined ? RAISONS_ETAGE.dabordSous : refusIci(reel, n, p, h); s.brosse.limite ??= non; return !non; };
+}
 /** À un étage, où un sol tiendrait. */
-const porteur = (s: Session): ((p: Vec) => boolean) | null => { const { niveau: n, reel } = s.partie; const la = s.niveaux.regardee(); const commence = !!la && estCommence(la, n); return n ? (p) => peutPorterUnSol(reel, n, p) || (!commence && pourraitPorter(reel, n, p)) : null; };
+const porteur = (s: Session): ((p: Vec) => boolean) | null => { const { niveau: n, reel } = s.partie; const la = s.niveaux.regardee(); if (n < 0) return creusable(s, n); const commence = !!la && estCommence(la, n); return n ? (p) => peutPorterUnSol(reel, n, p) || (!commence && pourraitPorter(reel, n, p)) : null; };
 /** Un trait complet : du début au pas d'annulation. */
 function peindreTrait(s: Session, passer: () => void): void {
   s.brosse.commencer(s.partie.etat, porteur(s));
@@ -193,7 +203,7 @@ function conclure(s: Session, base: EtatJeu): void {
   const { brosse: b } = s;
   b.suivre();
   const cases = b.devis?.acceptees ?? [];
-  const r: ResultatDetaille | null = b.dansLeVide ? { ok: false, raison: RAISONS_ETAGE.poteaux } : b.resultat();
+  const r: ResultatDetaille | null = b.dansLeVide ? { ok: false, raison: b.limite ?? RAISONS_ETAGE.poteaux } : b.resultat();
   b.oublier();
   // Au doigt, le rond ne reste pas sur la carte.
   if (!s.souris) b.ici = null;
@@ -203,6 +213,7 @@ function conclure(s: Session, base: EtatJeu): void {
     if (r.ok && r.etat !== base) {
       b.laisser(s.partie.etat, cases, performance.now());
       direPris(s);
+      if (b.limite) s.avis(b.limite, 'limite', true);
     }
   }
 }

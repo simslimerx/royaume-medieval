@@ -30,7 +30,8 @@ function contoursDe(h: PlanMaison, n: number): readonly (readonly Vec[])[] {
 /** Null : on est en bas, ou l'on ne tient pas un sol. */
 export function zoneDuNiveau(s: Session): ZoneDuNiveau | null {
   const { niveau: n, reel } = s.partie;
-  if (!n || s.visite || s.main?.genre !== 'sol') return null;
+  // Sous la terre, la zone peut dépasser la maison : c'est le pinceau qui dit où l'on s'arrête (`brosse.ts`).
+  if (!n || n < 0 || s.visite || s.main?.genre !== 'sol') return null;
   const { camera } = s;
   const z = camera.zone;
   const [a, b] = [camera.versMonde({ x: z.x0, y: z.y0 }), camera.versMonde({ x: z.x1, y: z.y1 })];
