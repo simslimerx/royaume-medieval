@@ -316,6 +316,7 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - « jaime bien le visuel de la maison 2 », « on voi la maison avec la chaleur » : le plan coloré par la chaleur reste au centre de la fiche, pour toutes les maisons, petites comprises.
 - « caché ou non la temperature et zoomer sur la carte de la maison aussi » : sur le plan de la fiche, un bouton flamme montre ou cache la chaleur ; + et −, ou deux doigts, grossissent le plan, un doigt le glisse.
 - « mettre les icones de chaleur et le + et - beaucoup plus petit » : 24 pixels à l'œil, la zone du doigt reste de 44 pixels de haut.
+- « Accepter la fiche » : J’accepte La fiche d’une maison. LE CHAPITRE 10 EST FINI. Encore à revoir : Sept meubles neufs ; Fondre un lingot d’or ; Quatre présentoirs.
 
 ## Pas décidé
 

@@ -255,9 +255,7 @@
     {
      "id": "gerer",
      "nom": "La fiche d’une maison",
-     "dit": "Touche « Gérer » à côté de Maison 1. Sur le plan, essaie la flamme, puis + et −, ou deux doigts.",
-     "avant": "« Caché ou non la température et zoomer sur la carte de la maison aussi. »",
-     "fait": "La petite flamme, en bas à gauche du plan, montre ou cache la chaleur. Les boutons + et −, ou deux doigts, grossissent le plan ; un doigt le fait glisser."
+     "dit": "Touche « Gérer » à côté de Maison 1. Sur le plan, essaie la flamme, puis + et −, ou deux doigts."
     }
    ]
   }
