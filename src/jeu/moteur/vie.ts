@@ -1,3 +1,4 @@
+import { estUneLanterne } from '../../donnees/richesses-meubles';
 import { COULEURS as COULEURS_FAMILLES } from '../../simulation/donnees/familles';
 import { TEINTES } from '../../simulation/donnees/lignee';
 import { estCouverte } from '../../simulation/bati';
@@ -280,7 +281,7 @@ export class Vie {
     // Une lanterne vide, ou que quelqu'un tient à la main.
     for (const id of lanternesEteintes(etat)) {
       const m = parIdentifiant(etat.meubles).get(id);
-      eteints.set(id, m?.type === 'lanterne' ? 'vide' : 'tenu');
+      eteints.set(id, estUneLanterne(m?.type) ? 'vide' : 'tenu');
       const h = m && m.maisonId !== null ? parIdentifiant(etat.maisons).get(m.maisonId) : undefined;
       if (m) places.set(`f:${id}`, { cle: 'vide', zone: carre(h ?? m, h ? 12 : 3) });
     }

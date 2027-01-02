@@ -59,10 +59,10 @@ export function actionDe({ genre, type = '' }: Pick<Chantier, 'genre' | 'type'>)
 }
 
 /** Noms féminins, par leur premier mot. Un essai vérifie que chaque chose du jeu a le sien, ici ou parmi les masculins de l'essai. */
-const FEMININS: ReadonlySet<string> = new Set(('tapisserie barre perche aiguière aire ardoise armoire armure baignoire banderole bassine bibliothèque bordure bougie bourse bûche cage caisse carrière cassette cave chaise charrette cheminée clôture commode couronne ' +
+const FEMININS: ReadonlySet<string> = new Set(('tapisserie barre bonne belle malle poulie perche aiguière aire ardoise armoire armure baignoire banderole bassine bibliothèque bordure bougie bourse bûche cage caisse carrière cassette cave chaise charrette cheminée clôture commode couronne ' +
   'coutellerie cruche cuisine cuisinière cuve enclume enseigne étagère fontaine fougère galerie grande grille guirlande haie halle harpe horloge huche hure hutte jarre lampe lanterne maie maison mangeoire meule montagne nef palissade ' +
   'paillasse pancarte peau petite pierre plante plaque ramure rangée route ruche salle souche statue table tablette torche torchère écritoire').split(' '));
-const PLURIELS: ReadonlySet<string> = new Set('coquelicots cordes crochets fanions herbes marguerites pichets poteaux roseaux roses sacs tonneaux tournesols tulipes'.split(' '));
+const PLURIELS: ReadonlySet<string> = new Set('beaux bons coquelicots cordes crochets fanions herbes lits marguerites pichets poteaux roseaux roses sacs superbes tonneaux tournesols tulipes'.split(' '));
 const petit = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 /** « un bouleau », « une haie », « des roses », « de la lavande ». */
 export function avecUn(nom: string): string {

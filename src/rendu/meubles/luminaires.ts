@@ -1,3 +1,4 @@
+import { sorteRiche } from '../../donnees/richesses-meubles';
 import { bruit1, hacher } from '../alea';
 import type { Env, Vec } from '../contrat';
 import { TRAIT, contourEncre, polyligneEncre, remplir } from '../encre';
@@ -106,6 +107,8 @@ export function lanterne(p: Plan) {
   const { graine, modele } = p;
   const R = p.l / 2;
   const cotes = modele ? 8 : 4;
+  // Bonne : de l'acier poli ; belle : du laiton et quatre boules ; superbe : de l'or et des rubis.
+  const riche = sorteRiche(p.fiche.id)?.richesse ?? 0;
   const base = modele ? polygoneRegulier(0, 0, R * 0.93, 8, 0.39) : rectangleArrondi(0, 0, R * 1.72, R * 1.72, 0.02);
   return [
     objetMeuble(
@@ -114,7 +117,7 @@ export function lanterne(p: Plan) {
       (ctx, env) => {
         const L = versLumiere(ctx);
         const feu = allumage(env);
-        const metal = p.nuance(p.teinte ?? (modele ? PALETTE.cuivre : PALETTE.fer), 1);
+        const metal = p.nuance(p.teinte ?? (riche ? ['', '#8a8d9a', '#c9973f', '#e8b94a'][riche]! : modele ? PALETTE.cuivre : PALETTE.fer), 1);
         remplir(ctx, base, metal);
         biseau(ctx, base, 0.02, 1);
         contourEncre(ctx, base, { ep: 0.024, graine });
@@ -149,6 +152,8 @@ export function lanterne(p: Plan) {
         polyligneEncre(ctx, anse, { ep: 0.026, graine });
         polyligneEncre(ctx, anse, { ep: TRAIT.detail, graine, couleur: eclaircir(metal, 0.4), tremblement: 0 });
         rivet(ctx, 0, 0, 0.014, PALETTE.or);
+        if (riche) filet(ctx, polygoneRegulier(0, 0, R * (modele ? 0.86 : 1.12), cotes, tour), riche > 1 ? '#fff0c0' : '#e3e6ee', 0.007, true);
+        if (riche > 1) for (let i = 0; i < 4; i++) { const a = Math.PI / 4 + (i * Math.PI) / 2; const d = R * (modele ? 0.9 : 1.12); boule(ctx, Math.cos(a) * d, Math.sin(a) * d, 0.021, '#ecc25a', i); if (riche === 3) remplir(ctx, ovale(Math.cos(a) * d, Math.sin(a) * d, 0.011, 0.011, 1, 0, 0, 10), '#bf2440'); }
       },
       () => [eclairage(p, 0, 0)],
     ),

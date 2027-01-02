@@ -1,6 +1,7 @@
 import { FINITIONS, type IdFinition } from '../../donnees/finitions';
 import { type FicheMeuble, type IdMeuble, MEUBLES } from '../../donnees/meubles';
 import { hacher } from '../alea';
+import { estUneLanterne } from '../../donnees/richesses-meubles';
 import type { ObjetScene } from '../contrat';
 import { varierDe } from '../palette';
 import { placer } from '../volume';
@@ -255,6 +256,7 @@ const DESSINS: Record<IdMeuble, Dessinateur> = {
   paravent: paravent, paravent_bon: paravent, paravent_beau: paravent, paravent_superbe: paravent,
   panier_chat: panierDuChat, panier_chat_bon: panierDuChat, panier_chat_beau: panierDuChat, panier_chat_superbe: panierDuChat,
   poulie: poulie, poulie_bon: poulie, poulie_beau: poulie, poulie_superbe: poulie,
+  lanterne_bon: lanterne, lanterne_beau: lanterne, lanterne_superbe: lanterne,
   presentoir_outils: presentoirOutils, presentoir_armurier: presentoirArmurier, presentoir_table: presentoirTable, presentoir_ratelier: presentoirRatelier,
 };
 /** Ceux du jeu qui montrent leur contenu à l'unité près, dès qu'on le leur dit (`stock`) : seulement quand les maisons sont allumées (`reservesVues`, `simulation/tresors.ts`). Sinon, leur dessin d'avant. */
@@ -336,6 +338,6 @@ export function creerMeuble(type: string, x: number, y: number, angle: number, o
   const objets = garnir(((p.stock && PLEINS[type as IdMeuble]) || DESSINS[type as IdMeuble])(p), p);
   if (p.feu) for (const o of objets) delete o.lumieres;
   // Une lanterne vide, ou une lumière que quelqu'un tient : ni flamme, ni lumière. Torches et bougies, elles, ne sont jamais vides.
-  if (fiche.categorie === 'lumiere' && (options.feu === 'tenu' || (type === 'lanterne' && options.feu))) return objets.map((o) => placer({ ...o, lumieres: undefined, dessiner: (ctx, env) => o.dessiner(ctx, { ...env, eteint: true }) }, x, y, angle));
+  if (fiche.categorie === 'lumiere' && (options.feu === 'tenu' || (estUneLanterne(type) && options.feu))) return objets.map((o) => placer({ ...o, lumieres: undefined, dessiner: (ctx, env) => o.dessiner(ctx, { ...env, eteint: true }) }, x, y, angle));
   return objets.map((o) => placer(o, x, y, angle));
 }

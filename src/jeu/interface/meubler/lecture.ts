@@ -14,6 +14,9 @@ import { ATELIERS, type IdAtelier, RECETTES_FOUR, type RecetteFour } from '../..
 import { FORGE, MEULE_AFFUTER, REPARER_OUTIL } from '../../../simulation/donnees/outils';
 import { FOURNEES, PLAT_AU_GARDE_MANGER, RANGEMENT, SALE, lieuDuType } from '../../../simulation/donnees/rangement';
 import { BAIN, BAINS, BEAUTE, BOIS_SEC, ETUDE, LITS, SAISIE, SEL, TABLE, TRIES, VEILLEE } from '../../../simulation/donnees/roles';
+import { BOIS_DU_POELE, MIEUX, MONTEE_POULIE, RAYON_DU_CHAT, sorteRiche } from '../../../donnees/richesses-meubles';
+import { placesDuLit, sommeilRiche } from '../../../simulation/meubles-riches';
+import { LANTERNES } from '../../../simulation/donnees/lanternes';
 import { LIT_POUR_DEUX } from '../../../simulation/donnees/lignee';
 import { EPOUVANTAIL } from '../../../simulation/donnees/travaux';
 import { accepteIci, capaciteIci, minerauxRanges } from '../../../simulation/stocks';
@@ -147,7 +150,7 @@ function direRole(etat: EtatJeu, type: string, dehors: boolean): string[] {
   const [bain, musique] = [BAINS[type], VEILLEE.instruments[type]];
   const tresor = f.capacite && 'or' in f.capacite ? lireTresor(etat) : null;
   return [
-    ...(f.categorie === 'lit' ? [((s, r) => `${s === 1 ? 'On y dort bien' : `On y récupère ${pourCent(s - 1)} plus vite que dans un lit de planches`}${r ? `, et l’on se lève avec ${signe(r)} d’entrain` : ''}.`)(LITS.sommeil[f.niveau - 1]!, LITS.reveil[f.niveau - 1]!)] : []),
+    ...(f.categorie === 'lit' && !sorteRiche(type) ? [((s, r) => `${s === 1 ? 'On y dort bien' : `On y récupère ${pourCent(s - 1)} plus vite que dans un lit de planches`}${r ? `, et l’on se lève avec ${signe(r)} d’entrain` : ''}.`)(LITS.sommeil[f.niveau - 1]!, LITS.reveil[f.niveau - 1]!)] : []),
     ...(f.categorie === 'table' ? [`Manger assis devant donne ${signe(TABLE.entrain + TABLE.parNiveau * (f.niveau - 1))} d’entrain à chaque repas. Il faut un siège contre elle.`, ((n) => `${n} personne${n > 1 ? 's' : ''} au plus autour.${n >= TABLE.noces ? ` Assez grande pour des noces : ${signe(TABLE.fete)} d’entrain pour tous.` : ''}`)(Math.max(1, Math.floor((2 * (f.l + f.h)) / TABLE.couvert)))] : []),
     ...(f.categorie === 'siege' ? [((n) => `${n > 1 ? `${n} personnes s’y assoient` : 'On s’y assoit'} pour manger, s’il touche une table. On s’y repose en même temps.`)(Math.max(1, Math.floor(Math.max(f.l, f.h) / TABLE.assise)))] : []),
     ...(bain ? [`Tous les ${BAIN.tous} jours, le soir, on s’y lave de soi-même : ${signe(bain.entrain)} d’entrain, et l’on tient ${pourCent(bain.sain - 1)} plus longtemps au froid avant un rhume.`, `Il faut de l’eau à moins de ${BAIN.eau} m, et une bûche au feu de la maison. Froid, il fait moitié moins de bien, et l’hiver on s’en passe.`] : []),
@@ -161,7 +164,22 @@ function direRole(etat: EtatJeu, type: string, dehors: boolean): string[] {
   ];
 }
 /** Ce que ce lit repose, par rapport à un lit de planches : pareil pour tous dans un pays sans le rôle des meubles. */
-const reposDuLit = (etat: EtatJeu, niveau: number): number => (vit(etat) && !etat.simulation?.roles ? 1 : LITS.sommeil[niveau - 1]!);
+const reposDuLit = (etat: EtatJeu, type: string, niveau: number): number => (vit(etat) && !etat.simulation?.roles ? 1 : sommeilRiche(type) ?? LITS.sommeil[niveau - 1]!);
+/** Ce que fait l'un des sept meubles neufs, avec les chiffres des règles ; et comment en avoir un plus riche. */
+function direRiche(type: string): string[] {
+  const s = sorteRiche(type);
+  if (!s) return [];
+  const plus = MIEUX[s.richesse];
+  return [
+    ...(s.famille === 'lits_superposes' && plus ? [`On y récupère ${pourCent(plus)} plus vite que dans les simples.`] : []),
+    ...(s.famille === 'poele' ? [`Brûle ${pourCent(1 - BOIS_DU_POELE)} de bois en moins qu’un autre feu.`] : []),
+    ...((s.famille === 'malle_basse' || s.famille === 'banc_coffre') && plus ? [`${pourCent(plus)} de place en plus que le simple.`] : []),
+    ...(s.famille === 'panier_chat' ? [`Le chat garde le grain à ${nombre(Math.round(RAYON_DU_CHAT * (1 + plus) * 10) / 10)} m autour de lui, dans la même maison.`] : []),
+    ...(s.famille === 'poulie' ? [`Les charges montent au grenier ${nombre(Math.round(MONTEE_POULIE * (1 + plus) * 10) / 10)} fois plus vite.`] : []),
+    ...(s.famille === 'lanterne' ? [`Brûle ${LANTERNES[s.richesse]!.nuits} nuits, ${s.richesse === 1 ? 'deux' : s.richesse === 2 ? 'quatre' : 'sept'} fois plus qu’une simple.`] : []),
+    ...(s.richesse < 3 ? ['Ne s’améliore pas : pour plus riche, on en fabrique un autre, tout neuf.'] : []),
+  ];
+}
 function lireEffets(etat: EtatJeu, type: string, dehors: boolean): string[] {
   const f = dehors ? undefined : MEUBLES[type];
   const ext = dehors ? ficheExterieur(type) : undefined;
@@ -172,8 +190,9 @@ function lireEffets(etat: EtatJeu, type: string, dehors: boolean): string[] {
   const ruche = dehors ? RUCHES[type] : undefined;
   const miel = (c: Readonly<Partial<Record<IdRessource, number>>>): string => enumerer((Object.entries(c) as [IdRessource, number][]).map(([r, q]) => quantiteEnClair(r, q)));
   return [
-    ...(f?.categorie === 'lit' ? [`Sous un toit, on y récupère ${pourCent((SOMMEIL.lit * reposDuLit(etat, f.niveau)) / SOMMEIL.toit - 1)} plus vite que couché par terre.`, f.l >= LIT_POUR_DEUX ? 'Assez large pour un couple.' : 'Il en faut un par personne à loger.', ...(vit(etat) && !etat.simulation?.roles ? ['Tous les lits reposent autant : un plus riche est seulement plus beau.'] : [])] : []),
+    ...(f?.categorie === 'lit' ? [`Sous un toit, on y récupère ${pourCent((SOMMEIL.lit * reposDuLit(etat, type, f.niveau)) / SOMMEIL.toit - 1)} plus vite que couché par terre.`, placesDuLit(type) > 1 ? 'Loge deux personnes, chacune dans son lit.' : f.l >= LIT_POUR_DEUX ? 'Assez large pour un couple.' : 'Il en faut un par personne à loger.', ...(vit(etat) && !etat.simulation?.roles ? ['Tous les lits reposent autant : un plus riche est seulement plus beau.'] : [])] : []),
     ...direRole(etat, type, dehors),
+    ...(dehors ? [] : direRiche(type)),
     ...(f?.categorie === 'cuisson' ? direFeu(etat, type) : []),
     ...(f?.effets ?? []).flatMap((e) => (cuisine || !DE_CUISINE.has(e.genre) ? DITS[e.genre]?.(e) ?? [] : [])),
     ...(type === 'garde_feu' ? ['Arrête presque toutes les étincelles qui mettraient le feu au toit.'] : []),

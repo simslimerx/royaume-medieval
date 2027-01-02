@@ -1,4 +1,6 @@
 import { MEUBLES } from '../donnees/meubles';
+import { estUneLanterne } from '../donnees/richesses-meubles';
+import { richesseDuMeuble } from './meubles-riches';
 import type { EtatJeu, MeublePose } from '../jeu/contrat';
 import { contoursMonde, poseMonde } from '../modele/etat';
 import { niveauDuMeuble, planDuNiveau, vueDuNiveau } from '../modele/etages-maison';
@@ -22,9 +24,9 @@ import { DT, type Monde, mettre, noter, parEtat, quantite } from './monde';
  * doit servir, s'il y en a en réserve. Celles des familles, et celles du jardin, ne s'épuisent pas.
  */
 type Lumineux = Pick<MeublePose, 'type' | 'richesse'>;
-const estLanterne = (m: Lumineux): boolean => m.type === 'lanterne';
+const estLanterne = (m: Lumineux): boolean => estUneLanterne(m.type);
 const sePorte = (m: Lumineux): boolean => estLanterne(m) || m.type === 'torche';
-export const qualiteLanterne = (m: Pick<MeublePose, 'richesse'>): (typeof LANTERNES)[number] => LANTERNES[Math.max(0, Math.min(3, m.richesse ?? 0))]!;
+export const qualiteLanterne = (m: Lumineux): (typeof LANTERNES)[number] => LANTERNES[richesseDuMeuble(m)]!;
 /** Combien d'heures elle brûle, pleine. */
 export const dureeDe = (m: Lumineux): number => (estLanterne(m) ? qualiteLanterne(m).nuits : TORCHE.nuits) * HEURES_NUIT;
 /** Jusqu'où elle éclaire dans la main (m). */

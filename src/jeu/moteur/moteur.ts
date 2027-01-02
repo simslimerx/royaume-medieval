@@ -47,6 +47,7 @@ import { HEURES_ECHELLE } from '../../simulation/donnees/montagne';
 import { PORTEE_LAMPE, lumieresRoche } from '../../rendu/terrain';
 import { Ciel, assombrir } from './ciel';
 import { type Murs, couper, voir } from './murs-lumiere';
+import { ecransDesMeubles } from './ecrans';
 import { Foule, OMBRE_MAX, type PartGens, type Passant, lueurAura } from './foule';
 import { envDuFond, envDuJeu } from './heure';
 import { Chronometre, type Diagnostic, Finesse, PERIODE_VISEE, heureImage } from './diagnostic';
@@ -1977,7 +1978,7 @@ export class MoteurGl implements MoteurJeu {
     const ouverte = (m: string, porte: string): number => { const v = this.battants.get(`${m}/${porte}`)?.v ?? lire(m)[porte]?.ouverture ?? 0; return Math.round(v * CRANS_BATTANT) / CRANS_BATTANT; };
     if (this.noir) s.lumieres = dansLeNoir(s.lumieres);
     if (this.braises) s.cleLumieres += `N${this.noir}`;
-    this.murs = { plans, ouverte, toit: (m) => this.toits.get(m)?.t ?? 0, egouts: (m) => (this.toits.has(m.id) ? this.toitMonde(m) : []) };
+    this.murs = { plans, ouverte, toit: (m) => this.toits.get(m)?.t ?? 0, egouts: (m) => (this.toits.has(m.id) ? this.toitMonde(m) : []), ecrans: ecransDesMeubles(etat, s.zone) };
     if (this.foule) this.foule.murer = (p, r) => voir(p, r, this.murs);
     if (!s.lumieres.length) return;
     s.lumieres = s.lumieres.flatMap((q) => {
@@ -2159,7 +2160,7 @@ export class MoteurGl implements MoteurJeu {
           continue;
         }
         // Une flamme du dedans : les murs la coupent plus loin, et elle passe par les portes ouvertes.
-        const libre = this.braises && !l.decoupe && !!salles;
+        const libre = this.braises && !!salles && (!l.decoupe || (!!l.scintille && !l.remplit));
         const decoupes = l.decoupe ? [l.decoupe.map(poser)] : libre ? [undefined] : (salles ?? [undefined]);
         for (const decoupe of decoupes) scene.lumieres.push({ l: { ...l, ...poser(l), decoupe }, part, ...(libre && { piece: true as const }) });
       }

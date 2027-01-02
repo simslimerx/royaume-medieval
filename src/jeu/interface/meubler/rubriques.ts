@@ -38,6 +38,7 @@ export interface Rubrique {
 export const RUBRIQUES: readonly Rubrique[] = [
   { id: 'dormir', nom: 'Dormir', sortes: [
     { id: 'lit', nom: 'Lit', types: ['paillasse', 'grande_paillasse', 'lit_planches', 'lit_bois', 'lit_sculpte', 'lit_colonnes', 'lit_rideaux', 'lit_courtines', 'baldaquin', 'baldaquin_dore'] },
+    { id: 'lits_superposes', nom: 'Lits superposés', types: ['lits_superposes', 'lits_superposes_bon', 'lits_superposes_beau', 'lits_superposes_superbe'] },
     { id: 'berceau', nom: 'Berceau', types: ['berceau'] },
     // Le bain se prend dans la chambre : c'est là que l'on se prépare pour la nuit.
     { id: 'baignoire', nom: 'Baignoire', types: ['seau', 'bassine', 'baquet', 'baignoire_bois', 'cuve_drap', 'baignoire_cuivre', 'baignoire_etain', 'bain_pierre', 'bassin_marbre'] },
@@ -49,6 +50,8 @@ export const RUBRIQUES: readonly Rubrique[] = [
   ] },
   { id: 'ranger', nom: 'Ranger', sortes: [
     { id: 'coffre', nom: 'Coffre', types: ['panier', 'caisse', 'coffre', 'tonneau'] },
+    { id: 'malle_basse', nom: 'Malle basse', types: ['malle_basse', 'malle_basse_bon', 'malle_basse_beau', 'malle_basse_superbe'] },
+    { id: 'banc_coffre', nom: 'Banc-coffre', types: ['banc_coffre', 'banc_coffre_bon', 'banc_coffre_beau', 'banc_coffre_superbe'] },
     { id: 'casiers', nom: 'Casier', types: ['casier_bois', 'casier_pierre', 'casier_marbre'] },
     { id: 'rangees', nom: 'Casiers', types: ['rangee_bois', 'rangee_pierre', 'rangee_marbre'] },
     { id: 'peaux', nom: 'Peaux', types: ['perche_peaux', 'armoire_peaux', 'armoire_etoffes', 'armoire_apparat'] },
@@ -57,9 +60,12 @@ export const RUBRIQUES: readonly Rubrique[] = [
     { id: 'tresor', nom: 'Trésor', types: ['pot_cache', 'bourse_cuir', 'cassette', 'coffre_serrure', 'coffre_cloute', 'coffre_fort', 'coffre_fort_scelle', 'armoire_forte', 'tresor_royal', 'sac_pieces', 'tas_or'] },
     { id: 'mineraux', nom: 'Minéraux', types: ['ratelier_barres', 'ecrin_gemmes'], melange: true },
     { id: 'outils', nom: 'Râtelier à outils', types: ['ratelier_outils'] },
+    { id: 'presentoirs', nom: 'Présentoirs', types: ['presentoir_outils', 'presentoir_table', 'presentoir_ratelier', 'presentoir_armurier'], melange: true },
+    { id: 'poulie', nom: 'Poulie', types: ['poulie', 'poulie_bon', 'poulie_beau', 'poulie_superbe'] },
   ] },
   { id: 'cuisiner', nom: 'Cuisiner', sortes: [
     { id: 'foyer', nom: 'Foyer', types: ['foyer', 'atre_pierre', 'cheminee_calcaire', 'cheminee_tournebroche', 'grande_cheminee'] },
+    { id: 'poele', nom: 'Poêle', types: ['poele', 'poele_bon', 'poele_beau', 'poele_superbe'] },
     { id: 'four', nom: 'Four', types: ['four_pain', 'four_double', 'fourneau_brique', 'cuisiniere_pierre', 'cuisine_marbre'] },
     { id: 'plan', nom: 'Plan de travail', types: ['billot', 'table_cuisine', 'etabli_cuisine', 'comptoir_cuisine', 'plan_carrele', 'evier_gres', 'pierre_eau', 'comptoir_patissier', 'comptoir_marbre', 'office_royal'] },
     { id: 'ustensiles', nom: 'Ustensiles', types: ['garde_feu', 'chaudron_cuivre', 'mortier_bronze', 'coutellerie_acier'], melange: true },
@@ -75,10 +81,12 @@ export const RUBRIQUES: readonly Rubrique[] = [
   { id: 'betes', nom: 'Animaux', sortes: [
     { id: 'ratelier_foin', nom: 'Râtelier à foin', types: ['ratelier_foin'] },
     { id: 'animaux', nom: 'Familiers', types: ['chat', 'chien', 'cage_oiseau'], melange: true },
+    { id: 'panier_chat', nom: 'Panier du chat', types: ['panier_chat', 'panier_chat_bon', 'panier_chat_beau', 'panier_chat_superbe'] },
   ] },
   { id: 'decorer', nom: 'Décorer', sortes: [
-    { id: 'eclairer', nom: 'Éclairer', types: ['bougie', 'torche', 'lanterne', 'chandelier', 'lampe_huile', 'candelabre', 'torchere', 'lustre', 'lustre_diamants'] },
+    { id: 'eclairer', nom: 'Éclairer', types: ['bougie', 'torche', 'lanterne', 'lanterne_bon', 'lanterne_beau', 'lanterne_superbe', 'chandelier', 'lampe_huile', 'candelabre', 'torchere', 'lustre', 'lustre_diamants'] },
     { id: 'tapis', nom: 'Tapis', types: ['peau_bete', 'peau_loup', 'peau_ours', 'tapis', 'tapis_noue', 'tapis_haute_laine', 'tapis_apparat'], melange: true },
+    { id: 'paravent', nom: 'Paravent', types: ['paravent', 'paravent_bon', 'paravent_beau', 'paravent_superbe'] },
     { id: 'fleurs', nom: 'Fleurs', types: ['plante_pot', 'vase_fleurs'], melange: true },
     { id: 'murs', nom: 'Au mur', types: ['trophee_chasse', 'bois_cerf', 'hure_sanglier', 'miroir', 'miroir_argent', 'portrait', 'tapisserie'], melange: true },
     { id: 'musique', nom: 'Musique', types: ['instrument', 'harpe'], melange: true },

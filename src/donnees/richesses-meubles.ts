@@ -1,3 +1,4 @@
+import { LANTERNES } from '../simulation/donnees/lanternes';
 import type { IdFinition } from './finitions';
 import type { CategorieMeuble, CapaciteReserve, EffetMeuble, FicheMeuble } from './meubles';
 import type { RecetteMeuble } from './recettes';
@@ -18,17 +19,23 @@ const PRESTIGE = [0, 0.01, 0.02, 0.03] as const;
 
 export const FAMILLES_RICHES = ['lits_superposes', 'malle_basse', 'banc_coffre', 'poele', 'paravent', 'panier_chat', 'poulie'] as const;
 export type FamilleRiche = (typeof FAMILLES_RICHES)[number];
-export type IdMeubleRiche = FamilleRiche | `${FamilleRiche}_${'bon' | 'beau' | 'superbe'}`;
+type Rang = 'bon' | 'beau' | 'superbe';
+export type IdMeubleRiche = FamilleRiche | `${FamilleRiche}_${Rang}`;
+/** Les lanternes d'une meilleure qualité : même façon. La lanterne d'avant est la simple, et rien n'y change. */
+export type IdLanterneRiche = `lanterne_${Rang}`;
+type Famille = FamilleRiche | 'lanterne';
 /** Le niveau demandé à chaque richesse (« tous différents pour les sept meubles »). */
 export const NIVEAUX_RICHES: Readonly<Record<FamilleRiche, readonly [number, number, number, number]>> = {
   panier_chat: [3, 6, 10, 14], lits_superposes: [4, 7, 11, 15], malle_basse: [5, 8, 12, 16], banc_coffre: [6, 9, 13, 17], poulie: [7, 10, 14, 18], paravent: [8, 11, 15, 19], poele: [9, 12, 16, 20],
 };
 export const idRiche = (f: FamilleRiche, r: Richesse): IdMeubleRiche => (r ? `${f}_${RICHESSES[r] as 'bon' | 'beau' | 'superbe'}` : f);
 const SORTES: ReadonlyMap<string, { famille: FamilleRiche; richesse: Richesse }> = new Map(FAMILLES_RICHES.flatMap((famille) => ([0, 1, 2, 3] as const).map((richesse) => [idRiche(famille, richesse), { famille, richesse }] as const)));
+const LANTERNES_RICHES: ReadonlyMap<string, Richesse> = new Map([['lanterne_bon', 1], ['lanterne_beau', 2], ['lanterne_superbe', 3]]);
+export const estUneLanterne = (type: string | undefined): boolean => type === 'lanterne' || LANTERNES_RICHES.has(type ?? '');
 /** De quel meuble neuf il s'agit, et de quelle richesse ; absent : ce n'en est pas un. */
-export const sorteRiche = (type: string | undefined): { famille: FamilleRiche; richesse: Richesse } | undefined => SORTES.get(type ?? '');
+export const sorteRiche = (type: string | undefined): { famille: Famille; richesse: Richesse } | undefined => { const l = LANTERNES_RICHES.get(type ?? ''); return l ? { famille: 'lanterne', richesse: l } : SORTES.get(type ?? ''); };
 /** Les quatre richesses d'un même meuble sont une seule sorte, pour ce qui compte les sortes ; les autres meubles, eux-mêmes. */
-export const familleDe = (type: string): string => SORTES.get(type)?.famille ?? type;
+export const familleDe = (type: string): string => sorteRiche(type)?.famille ?? type;
 
 interface Base {
   nom: readonly [string, string, string, string];
@@ -98,12 +105,27 @@ function ficheRiche(f: FamilleRiche, r: Richesse): Fiche {
     ...(b.capacite && { capacite: { ...b.capacite, quantite: Math.round(b.capacite.quantite * (1 + MIEUX[r])) } }), ...(effets.length && { effets }),
   };
 }
-const recetteRiche = (f: FamilleRiche, r: Richesse): RecetteMeuble => {
-  const { materiaux, jours, metier } = BASES[f].recette;
-  return { materiaux: Object.fromEntries(Object.entries(materiaux).map(([k, q]) => [k, q * FOIS[r]])), jours: jours * FOIS[r], metier };
-};
+const multiplier = ({ materiaux, jours, metier }: RecetteMeuble, r: Richesse): RecetteMeuble => ({ materiaux: Object.fromEntries(Object.entries(materiaux).map(([k, q]) => [k, q * FOIS[r]])), jours: jours * FOIS[r], metier });
+const recetteRiche = (f: FamilleRiche, r: Richesse): RecetteMeuble => multiplier(BASES[f].recette, r);
 const toutes = <T>(dire: (f: FamilleRiche, r: Richesse) => T): Record<IdMeubleRiche, T> => Object.fromEntries([...SORTES].map(([id, { famille, richesse }]) => [id, dire(famille, richesse)])) as Record<IdMeubleRiche, T>;
 export const MEUBLES_RICHES = toutes(ficheRiche);
+
+// ───────────── Les lanternes ─────────────
+
+const NOMS_LANTERNES = ['', 'Bonne lanterne', 'Belle lanterne', 'Lanterne superbe'] as const;
+/** PROPOSÉ : le même écart que les sept meubles, à partir du niveau 8 de la simple. */
+const NIVEAUX_LANTERNES = [8, 11, 15, 19] as const;
+const lanternes = <T>(dire: (r: Richesse) => T): Record<IdLanterneRiche, T> => Object.fromEntries([...LANTERNES_RICHES].map(([id, r]) => [id, dire(r)])) as Record<IdLanterneRiche, T>;
+export const MEUBLES_LANTERNES = lanternes((r): Fiche => {
+  const finition = FINITIONS_RICHES[r];
+  return {
+    nom: NOMS_LANTERNES[r], categorie: 'lumiere', niveau: DE_FICHE[r], ...(finition && { finition }), l: 0.3 + 0.02 * r, h: 0.3 + 0.02 * r, hauteur: 0.35, modeles: ['Carrée', 'Octogonale'], finitionVisible: false,
+    lumiere: true, eclairage: { rayon: Math.round((300 * LANTERNES[r]!.portee) / LANTERNES[0]!.portee) / 100, intensite: 0.9 },
+    utilite: 'Éclaire la maison et le jardin ; au sous-sol, on la prend avec soi. Vide, on y remet une bougie.', ...(r && { effets: [{ genre: 'prestige', valeur: PRESTIGE[r] }] }),
+  };
+});
+/** La recette de la simple (`RECETTES_MEUBLES.lanterne`), deux, quatre et huit fois. */
+const LANTERNE_SIMPLE: RecetteMeuble = { materiaux: { fer: 1, verre: 1, bougies: 1 }, jours: 0.75, metier: 'forgeron' };
 
 // ───────────── Les présentoirs ─────────────
 
@@ -120,7 +142,7 @@ export type IdPresentoir = keyof typeof PRESENTOIRS;
 const NIVEAUX_PRESENTOIRS: Readonly<Record<IdPresentoir, number>> = { presentoir_outils: 8, presentoir_table: 9, presentoir_ratelier: 12, presentoir_armurier: 13 };
 
 export const RECETTES_RICHES: Readonly<Record<string, RecetteMeuble>> = {
-  ...toutes(recetteRiche),
+  ...toutes(recetteRiche), ...lanternes((r) => multiplier(LANTERNE_SIMPLE, r)),
   presentoir_outils: { materiaux: { planches: 14, clous: 3, fer: 1 }, jours: 2.5, metier: 'menuisier' },
   presentoir_armurier: { materiaux: { planches: 18, clous: 4, tissu: 3, fer: 2 }, jours: 4, metier: 'menuisier' },
   presentoir_table: { materiaux: { planches: 12, clous: 3, cuivre: 1 }, jours: 2.5, metier: 'menuisier' },
@@ -129,9 +151,10 @@ export const RECETTES_RICHES: Readonly<Record<string, RecetteMeuble>> = {
 /** Le niveau de chacun, pour `NIVEAUX_OBJETS` : proposés seulement quand les maisons sont allumées. */
 export const NIVEAUX_DES_RICHES: Readonly<Record<string, { nom: string; niveau: number; maisons: true }>> = {
   ...toutes((f, r) => ({ nom: BASES[f].nom[r], niveau: NIVEAUX_RICHES[f][r], maisons: true as const })),
+  ...lanternes((r) => ({ nom: NOMS_LANTERNES[r], niveau: NIVEAUX_LANTERNES[r], maisons: true as const })),
   ...Object.fromEntries(Object.entries(PRESENTOIRS).map(([id, f]) => [id, { nom: f.nom, niveau: NIVEAUX_PRESENTOIRS[id as IdPresentoir], maisons: true as const }])),
 };
-export const IDS_DU_LOT: readonly string[] = [...SORTES.keys(), ...Object.keys(PRESENTOIRS)];
+export const IDS_DU_LOT: readonly string[] = [...SORTES.keys(), ...LANTERNES_RICHES.keys(), ...Object.keys(PRESENTOIRS)];
 
 // ───────────── Ce qu'ils font ─────────────
 

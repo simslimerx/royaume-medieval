@@ -36,6 +36,7 @@ const PAR_SORTE: Readonly<Record<string, number>> = { parc_minerai: 60, appentis
 /** Ceux qui ne se remplissent qu'avec les cultures et la cuisine. */
 const AVEC_CULTURES: ReadonlySet<string> = new Set(['fumoir']);
 /** Crans d'usure d'un outil pendu ; clous d'un râtelier, serrés. */
+const PRESENTOIRS_A_OUTILS: ReadonlySet<string> = new Set(['presentoir_outils', 'presentoir_ratelier']);
 const [CRANS_USURE, OUTILS_PAR_RATELIER] = [4, 12] as const;
 
 export interface Recoltee {
@@ -236,6 +237,16 @@ export class Recolte {
     if (libres) rateliers.forEach((m, i) => gardes.set(m.id, { outils: libres.slice(i * OUTILS_PAR_RATELIER, (i + 1) * OUTILS_PAR_RATELIER).map((o) => ({ type: o.outil, qualite: o.qualite, usure: cran(1 - o.etat, CRANS_USURE) })) }));
     // Maisons allumées : ces meubles-là montrent ce qu'ils gardent à l'unité près, et les coffres leur or.
     for (const [id, stock] of reservesVues(etat)) gardes.set(id, { stock });
+    // Un présentoir à outils montre ceux qu'il garde, puis ceux qui ne pendent à aucun râtelier et que personne ne tient.
+    const presentoirs = s.demeures ? etat.meubles.filter((m) => PRESENTOIRS_A_OUTILS.has(m.type) && gardes.has(m.id)) : [];
+    if (presentoirs.length) {
+      const reste = (outils(etat)?.familles.flatMap((f) => f.outils.filter((o) => o.tenuPar === undefined)) ?? []).slice(rateliers.length * OUTILS_PAR_RATELIER);
+      for (const m of presentoirs) {
+        const stock = { ...gardes.get(m.id)!.stock };
+        for (const o of reste.splice(0, Math.max(0, (m.type === 'presentoir_outils' ? 12 : 16) - (stock['outils'] ?? 0)))) { const k = `${o.outil}/${o.qualite}`; stock[k] = (stock[k] ?? 0) + 1; }
+        gardes.set(m.id, { stock });
+      }
+    }
     this.gardes = gardes;
     this.sortes = sortes;
     this.designes = designes;

@@ -1,6 +1,6 @@
 import { TAPIS, TAPIS_MIN } from '../simulation/donnees/roles';
 import { RESSOURCES_DE_CASE } from './cases';
-import { IDS_DU_LOT, MEUBLES_RICHES, PRESENTOIRS } from './richesses-meubles';
+import { IDS_DU_LOT, MEUBLES_LANTERNES, MEUBLES_RICHES, PRESENTOIRS } from './richesses-meubles';
 import type { IdFinition } from './finitions';
 import type { GroupeRessource, IdRessource } from './ressources';
 
@@ -321,7 +321,7 @@ const FICHES = {
   tas_or: { nom: 'Tas d’or', categorie: 'decor', niveau: 1, l: 2.7, h: 1.78, hauteur: 0.4, modeles: ['Grand sommet à gauche', 'Grand sommet à droite'], finitionVisible: false, utilite: 'Montre les pièces qui ne tiennent pas dans tes coffres : plus tu en as, plus il grossit. Il n’est pas à l’abri du prêteur.' },
   sac_pieces: { nom: 'Sac de pièces', categorie: 'decor', niveau: 2, l: 0.42, h: 0.42, hauteur: 0.3, modeles: ['Cuir brun', 'Cuir rouge', 'Cuir fauve'], finitionVisible: false, utilite: 'Garde 1 500 pièces, posé sur une table ou un autre meuble plat. Il se remplit après les coffres, et n’est pas à l’abri du prêteur.' },
   // Les sept meubles neufs, en quatre richesses, et les quatre présentoirs (`richesses-meubles.ts`).
-  ...MEUBLES_RICHES, ...PRESENTOIRS,
+  ...MEUBLES_RICHES, ...MEUBLES_LANTERNES, ...PRESENTOIRS,
   // La forge du joueur : l'une et l'autre à moins de 4 m d'un foyer (`FORGE`, dans `src/simulation/donnees/outils.ts`).
   enclume: { nom: 'Enclume', categorie: 'decor', niveau: 2, l: 0.6, h: 0.4, hauteur: 0.75, modeles: ['À une corne, billot brut', 'À deux cornes, billot cerclé'], finitionVisible: false, utilite: 'Avec un foyer, on y forge des clous ; avec un soufflet en plus, tu peux forger tes outils.' },
   soufflet_forge: { nom: 'Soufflet de forge', categorie: 'decor', niveau: 2, l: 0.6, h: 1.2, hauteur: 0.9, modeles: ['Cuir brun, clous de fer', 'Cuir rouge, clous de laiton'], finitionVisible: false, utilite: 'Avec un foyer et une enclume, permet de forger tes outils.' },
