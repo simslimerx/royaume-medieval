@@ -192,8 +192,8 @@
      "id": "annees",
      "nom": "Les années passent",
      "dit": "Essaie les trois entretiens : personne, tes gens, et sans matériaux. Puis fais passer les années.",
-     "avant": "« Les végétaux plus entre les craques de la pierre. » « Même chose pour le marbre. » « Le lierre, on dirait qu’il est étalé. »",
-     "fait": "La mousse et l’herbe sortent des joints et des fentes, dans la pierre comme dans le marbre. Le lierre grimpe sur la face du mur : d’en haut, on n’en voit qu’une bande étroite, et quelques tiges qui passent dessus."
+     "avant": "« Me refaire la terre. » « Dans colombage aussi. » « Les végétaux plus entre les craques. »",
+     "fait": "La terre des murs s’éboule en coulées épaisses, avec des mottes et de la paille, pour le torchis et le colombage. La mousse et l’herbe sortent des joints et des fentes. Essaie aussi les trois entretiens."
     },
     {
      "id": "usure",

@@ -13,7 +13,7 @@ import { herbe, planches, terreBattue } from './rendu/textures';
 import { ombreContact } from './rendu/volume';
 import { MEUBLES } from './donnees/meubles';
 import { ageMeuble, dessinerVieux } from './meubles-vieux';
-import { type Sol, lierreMur, plaie, rosette, ternirMur, vieillirSol, vivres } from './decrepit-dessin';
+import { type Sol, lierreMur, motte, plaie, rosette, ternirMur, vieillirSol, vivres } from './decrepit-dessin';
 
 /** MAQUETTE SEULEMENT. Une petite maison qui vieillit, de neuve à ruine, selon la matière de ses murs. Les durées sont des propositions. */
 type Ctx = CanvasRenderingContext2D;
@@ -44,7 +44,7 @@ function debris(c: Ctx, m: Matiere, x: number, y: number, r: number, g: number):
   c.fillStyle = alpha('#1a1030', 0.3); c.beginPath(); c.ellipse(x + 0.05, y + 0.06, r * 1.15, r * 0.8, a, 0, 7); c.fill();
   if (boisson) { const q = rectangle(x, y, r * 3.6, r * 0.62, a); planches(c, q, { angle: a, teinte: m === 'bois' ? assombrir(teinte, 0.1) : PALETTE.bois, largeur: 0.2, longueur: 3, graine: g, usure: 0.7 }); contourEncre(c, q, { ep: TRAIT.fin, graine: g }); return; }
   if (m === 'pierre' || m === 'marbre') { polygoneEncre(c, rectangle(x, y, r * 1.9, r * 1.3, a), eclaircir(teinte, 0.16 * hacher(g, 2)), { ep: TRAIT.moyen, graine: g }); polygoneEncre(c, rectangle(x - 0.015, y - 0.02, r * 1.3, r * 0.75, a), eclaircir(teinte, 0.3), { ep: TRAIT.detail, graine: g }); return; }
-  polygoneEncre(c, ovale(x, y, r, r * 0.75, g, 0.24, 0, 14), m === 'torchis' ? '#b08a5c' : '#d3bd92', { ep: TRAIT.fin, graine: g });
+  motte(c, x, y, r * 0.8, g, m === 'colombages');
 }
 const touffe = (c: Ctx, x: number, y: number, r: number, g: number): void => rosette(c, x, y, r * 0.8, g, g % 7 === 0);
 

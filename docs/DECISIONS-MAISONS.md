@@ -260,6 +260,7 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - « et les ruines epouse quand meme les formes du batiment » : une ruine garde le tracé des murs de sa maison, quelle que soit sa forme, même après dix ans de friche.
 - « pas besoin d'Avoir ceci devant le robinet » (le seau) : enlevé.
 - « pour les 3 petits, fait en sorte qu'il soit plus petit et que cest plus remplir comme les pommes », « je crois que comme meuble, nous avons un seul tonneau, donc represente le comme sa » : le petit tonneau est UN meuble de 18 places, qu'on pose autant de fois qu'on veut ; rempli serré.
+- « me refaire la terre », « dans colombage aussi » : la terre tombée des murs de torchis et de colombage est refaite en éboulis épais, avec mottes, paille et craquelures.
 
 ## Pas décidé
 

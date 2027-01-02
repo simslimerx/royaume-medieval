@@ -124,12 +124,40 @@ export function vieillirSol(c: Ctx, sol: Sol, age: number, x0: number, y0: numbe
   c.restore();
 }
 
+/** Une motte de terre à bâtir : anguleuse, une face au jour, un brin de paille pris dedans. */
+export function motte(c: Ctx, x: number, y: number, r: number, g: number, enduit = false): void {
+  const n = 7; const q = Array.from({ length: n }, (_, i) => { const a = (i / n) * 6.283 + hacher(g, i) * 0.5; const k = r * (0.72 + 0.4 * hacher(g, i, 2)); return { x: x + Math.cos(a) * k, y: y + Math.sin(a) * k * 0.82 }; });
+  const t = [TERRE, '#96723f', '#b18c58'][g % 3]!; ombreContact(c, q, 0.045, 0.55); remplir(c, q, t);
+  const face = q.map((p) => ({ x: x + (p.x - x) * 0.66 - r * 0.1, y: y + (p.y - y) * 0.62 - r * 0.13 })); remplir(c, face, enduit && g % 2 ? '#e2d3b0' : eclaircir(t, 0.16));
+  if (r > 0.05) { const a = hacher(g, 9) * 3.14; for (const d of [-0.2, 0.25]) filet(c, [{ x: x - Math.cos(a) * r * 0.5 + d * r, y: y - Math.sin(a) * r * 0.5 }, { x: x + Math.cos(a) * r * 0.55 + d * r, y: y + Math.sin(a) * r * 0.45 }], '#dcbf7a', 0.008); }
+  contourEncre(c, q, { ep: 0.016, graine: g });
+}
+const TERRE = '#a37d4b';
+/** La terre du mur, délavée par la pluie et tombée à son pied : une seule coulée, haute contre le mur et mince au bord, avec ses mottes, sa paille et ses craquelures. */
+function eboulis(c: Ctx, l: number, degre: number, s: number, g: number, enduit: boolean): void {
+  const E = degre === 3 ? 0.1 : 0.17; const N = Math.max(8, Math.round(l * 11)); const large = 0.07 + 0.085 * degre;
+  const bout = (u: number): number => Math.sqrt(Math.max(0, 1 - Math.abs(2 * u - 1) ** 3.2));
+  const ligne = (k: number, gr: number): Vec[] => Array.from({ length: N + 1 }, (_, i) => { const u = i / N; const w = large * k * bout(u) * (0.66 + 0.34 * Math.sin(u * 9 + g * 1.7 + s) * Math.sin(u * 4.3 + g) + 0.36 * hacher(g, i, gr + s)); return { x: (u - 0.5) * (l + 0.2), y: s * (E + w) }; });
+  const q = [...ligne(1, 21), { x: l / 2 + 0.06, y: s * E }, { x: -l / 2 - 0.06, y: s * E }];
+  ombreContact(c, q, 0.08, 0.5); terreBattue(c, q, { teinte: TERRE, graine: g + 3 });
+  c.save(); c.beginPath(); q.forEach((p) => c.lineTo(p.x, p.y)); c.closePath(); c.clip();
+  // Trois paliers, de plus en plus hauts vers le mur : c'est ce qui donne l'épaisseur.
+  for (const [k, t, f] of [[0.68, eclaircir(TERRE, 0.1), 0.55], [0.38, eclaircir(TERRE, 0.2), 0.5]] as const) { const z = [...ligne(k, 27), { x: l / 2, y: s * (E - 0.05) }, { x: -l / 2, y: s * (E - 0.05) }]; c.save(); c.translate(0.012, 0.02); remplir(c, z, alpha('#4a3018', 0.3)); c.restore(); remplir(c, z, alpha(t, f)); }
+  const d = c.createLinearGradient(0, s * E, 0, s * (E + large * 1.5)); d.addColorStop(0, alpha('#3a2412', 0.34)); d.addColorStop(0.22, alpha('#3a2412', 0)); d.addColorStop(0.65, alpha('#3a2412', 0)); d.addColorStop(1, alpha('#3a2412', 0.42)); c.fillStyle = d; c.fillRect(-l, -1, 2 * l, 2);
+  for (let i = 0; i < l * 16; i++) { const [x, y] = [(hacher(g, i, 31) - 0.5) * l, s * (E + large * hacher(g, i, 32 + s))]; const a = hacher(g, i, 33) * 3.14; const k = 0.025 + 0.03 * hacher(g, i, 34); filet(c, [{ x: x - Math.cos(a) * k, y: y - Math.sin(a) * k }, { x: x + Math.cos(a) * k, y: y + Math.sin(a) * k }], i % 3 ? alpha('#e0c582', 0.85) : alpha('#5a3c1e', 0.6), 0.008); }
+  for (let i = 0; i < l * 3; i++) fente(c, (hacher(g, i, 35) - 0.5) * l, s * E, 0.16, s * 1.57, i + g, 0.011, alpha('#3a2412', 0.8));
+  c.restore();
+  contourEncre(c, q.slice(0, N + 1), { ep: 0.018, graine: g });
+  // Les mottes : les grosses dans la coulée, les petites qui ont roulé plus loin.
+  for (let i = 0; i < l * (2 + degre * 2.5); i++) { const loin = hacher(g, i, 36 + s); motte(c, (hacher(g, i, 37 + s) - 0.5) * (l + 0.1), s * (E + large * (0.25 + 1.25 * loin)), (0.062 - 0.034 * loin) * (0.75 + 0.6 * hacher(g, i, 38)), g * 7 + i, enduit); }
+}
+
 /** Une plaie du mur, vue d'en haut, dans son propre repère : `l` le long du mur, l'épaisseur en travers. `degre` : 1 la peau tombe, 2 le cœur se voit, 3 il n'y a plus rien. */
 export function plaie(c: Ctx, m: Matiere, l: number, degre: number, g: number, teinte: string): void {
   const E = 0.2; const bord = (s: number): Vec[] => Array.from({ length: 6 }, (_, i) => ({ x: s * (l / 2 - 0.14 * hacher(g, i, s + 3)), y: -E + (i * 2 * E) / 5 }));
   const q = [...bord(-1), ...bord(1).reverse()];
   c.save(); c.beginPath(); q.forEach((p) => c.lineTo(p.x, p.y)); c.closePath(); c.save(); c.clip();
-  if (degre === 3) { terreBattue(c, rectangle(0, 0, l + 0.2, 0.6), { teinte: '#7d6a3f', graine: g }); }
+  if (degre === 3) { terreBattue(c, rectangle(0, 0, l + 0.2, 0.6), { teinte: m === 'torchis' || m === 'colombages' ? '#8a683c' : '#7d6a3f', graine: g }); }
   else if (m === 'bois') { remplir(c, q, '#1f140e'); }
   else if (m === 'pierre' || m === 'marbre') { remplir(c, q, '#4a4038'); }
   else remplir(c, q, '#5c452b');
@@ -151,8 +179,7 @@ export function plaie(c: Ctx, m: Matiere, l: number, degre: number, g: number, t
     if (degre > 1 && m === 'pierre' && i % 3 === 0) mousse(c, x, y, 0.045, i);
   }
   c.restore(); contourEncre(c, q, { ep: TRAIT.fin, graine: g }); c.restore();
-  // Au pied : ce qui est tombé. Le torchis fond en coulées de terre ; le reste fait des débris.
-  if (m === 'torchis' || (m === 'colombages' && degre > 1)) for (const s of [-1, 1]) for (let i = 0; i < 2 + degre * 2; i++) { const x = (hacher(g, i, s + 21) - 0.5) * l; const r = 0.07 + 0.05 * degre * hacher(g, i, s + 23); remplir(c, ovale(x, s * (E + 0.03 + 0.1 * hacher(g, i, s + 25)), r * 1.5, r, i, 0.22, 0, 16), alpha(assombrir(teinte, 0.12 * (i % 3)), 0.85)); }
+  if (m === 'torchis' || (m === 'colombages' && degre > 1)) for (const s of [-1, 1]) eboulis(c, l, degre, s, g, m === 'colombages');
 }
 /** Le dessus du mur, avant qu'il perce : taches d'eau, joints creux, lichen, croûtes noires. `tour` : un point du mur, `u` de 0 à 1. */
 export function ternirMur(c: Ctx, m: Matiere, age: number, tour: (u: number, d?: number) => Vec & { h: boolean; n: Vec }): void {
