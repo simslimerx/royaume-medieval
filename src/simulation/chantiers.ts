@@ -39,7 +39,7 @@ import { clePortail, clesPont, ouvrageDe } from './troncons';
 import { accorderCaravane, couvert, litDeCaravane, monter, pieceDe, prendrait, reprendreLit, reste as resteDeCaravane } from './caravane';
 import { LIT_CARAVANE, MONTAGE } from './donnees/caravane';
 import { accorderRanges, faitDuRange, remettreEnReserve } from './mobilier';
-import { avecNiveaux, estToitPerdu, hausseDe, hausseDuNom, lireNom, niveauDuNom, niveauPret, origineDe, peutCommencer, postesHauts, quantiteReelle, recetteHaute, solsDesBalcons } from './etages-maisons';
+import { avecNiveaux, estToitPerdu, exterieursPartout, hausseDe, hausseDuNom, lireNom, niveauDuNom, niveauPret, origineDe, peutCommencer, postesHauts, quantiteReelle, recetteHaute, solsDesBalcons } from './etages-maisons';
 import { auSol } from './niveaux-grille';
 import { besoinAuMetre, estAuMetre, inscrireTraces, ouvrerAuMetre, placeAuMetre, totalAuMetre } from './ouvrages';
 
@@ -209,7 +209,7 @@ function trouver<T extends { id: string }>(liste: readonly T[], id: string): T |
 function objetDe(etat: EtatJeu, c: Pick<Chantier, 'id' | 'genre'>): Objet | null {
   const de = <G extends Fait['genre']>(genre: G, o: unknown): Objet | null => (o ? ({ genre, o } as Objet) : null);
   // Une amélioration : d'une finition, celle d'un meuble ; d'un palier, dehors aussi.
-  return c.genre === 'exterieur' || (c.genre === 'amelioration' && !trouver(etat.meubles, c.id)) ? de('exterieur', trouver(etat.exterieurs, c.id)) : c.genre === 'trace' ? de('trace', trouver(etat.traces, c.id)) : de('meuble', trouver(etat.meubles, c.id));
+  return c.genre === 'exterieur' || (c.genre === 'amelioration' && !trouver(etat.meubles, c.id)) ? de('exterieur', trouver(exterieursPartout(etat), c.id)) : c.genre === 'trace' ? de('trace', trouver(etat.traces, c.id)) : de('meuble', trouver(etat.meubles, c.id));
 }
 /** Passer d'un palier au suivant : tout l'ouvrage du nouveau, moins la moitié de ce dont l'ancien est fait, que l'on reprend. */
 export function besoinPalier(genre: Fait['genre'], de: string, vers: string, tarif?: 2): Besoin | null {
@@ -421,7 +421,7 @@ export const nouveauChantier = (id: string, genre: Chantier['genre'], etape: IdE
 function toutesLesChoses(etat: EtatJeu): Objet[] {
   return [
     ...etat.meubles.map((o): Objet => ({ genre: 'meuble', o })),
-    ...etat.exterieurs.map((o): Objet => ({ genre: 'exterieur', o })),
+    ...exterieursPartout(etat).map((o): Objet => ({ genre: 'exterieur', o })),
     // Au mètre, les tracés ont leur propre registre (`ouvrages.ts`).
     ...(etat.simulation?.ouvrages ? [] : etat.traces.map((o): Objet => ({ genre: 'trace', o }))),
   ];

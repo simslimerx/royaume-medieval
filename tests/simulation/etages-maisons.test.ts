@@ -176,3 +176,23 @@ it('une cloison de plus à un étage fini : on y vit pendant les travaux, et seu
   e = S.avancer(e, 2);
   expect(niveauPret(e, maison({ ...L, e }), 1)).toBe(true);
 });
+
+it('un pot de fleurs sur un balcon est un ouvrage : il se paie, se bâtit, se relit, et redevient matériaux quand on l’ôte', { timeout: 60_000 }, () => {
+  let L = ajouter(logis({ mur: 'pierre', galerie: true }), 1);
+  const cases = Array.from({ length: 96 }, (_, i) => ({ x: L.o.x * 2 + (i % 16), y: (L.o.y + 6) * 2 + Math.floor(i / 16) }));
+  L = garnirChantier(fini(monter({ ...L, e: aNiveau(L.e, 1, (v) => M.peindreSol(v, cases, 'bois')) }, { forme: 'droit', richesse: 3, point: { x: L.o.x + 4, y: L.o.y + 10.6 } })));
+  let e = aNiveau(L.e, 1, (v) => M.poserExterieur(v, { type: 'banc_jardin', modele: 0, point: { x: L.o.x + 2, y: L.o.y + 7.5 }, angle: 0 }));
+  const { id } = maison({ ...L, e }).etages![0]!.dehors![0]!;
+  expect(e.exterieurs.some((x) => x.id === id)).toBe(false);
+  e = S.avancer(e, 0.1);
+  expect(e.simulation!.chantiers.map((c) => c.id)).toContain(id);
+  let compte = ecarts(e);
+  for (let j = 0; j < 40 && !S.estFait(e, id); j++) { const r = S.ordonner(e, ID_JOUEUR, { genre: 'chantier', chantierId: id }); if (r.ok) e = r.etat; e = S.avancer(e, 3); compte = comparer(compte, e, `banc ${j}`); }
+  expect(S.estFait(e, id)).toBe(true);
+  const relu = M.deserialiser(M.serialiser(e));
+  expect(relu.ok && maison({ ...L, e: relu.etat }).etages![0]!.dehors).toEqual(maison({ ...L, e }).etages![0]!.dehors);
+  e = aNiveau(e, 1, (v) => M.supprimerExterieur(v, id));
+  e = S.avancer(e, 8);
+  expect(S.estFait(e, id)).toBe(false);
+  expect(comparer(compte, e, 'banc ôté')).toBeDefined();
+});

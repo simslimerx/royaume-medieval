@@ -13,6 +13,7 @@ import { type FormeBalcon, dessinerBalcon, formeDuBalcon, ombreSousBalcon, ombre
 import { dessinerArrivee, dessinerEchelle, dessinerEscalier } from './escaliers';
 import { creerMaison } from './index';
 import { dessinerLucarne } from './lucarnes';
+import { creerExterieur } from '../exterieur';
 
 /**
  * Ce qu'une maison à étages a de plus à montrer, en quatre morceaux que le moteur pose au bon moment :
@@ -67,6 +68,8 @@ function parDessusLeToit(plan: PlanMaison): ObjetScene[] {
     if (n <= 0 || n === GRENIER) continue;
     const b = balconDe(plan, n);
     if (b) res.push(objet('toit', (c, env) => dessinerBalcon(c, env, b, 77)));
+    // Banc, fleurs et linge du balcon : à plat sur le toit, ils n'ont pas d'ombre au sol.
+    for (const x of etageDe(plan, n)!.dehors ?? []) res.push(...creerExterieur(x.type, x.x, x.y, x.angle, x).map(({ dessinerOmbre: _o, ...o }): ObjetScene => ({ ...o, couche: 'toit' })));
     const ici = planDuNiveau(plan, n)!;
     // Aussi grand que le dessous : son toit est au même endroit, on ne le repeint pas.
     if (partCouverte(plan, appuiDe(plan, n)) > 0.985 && !b) continue;

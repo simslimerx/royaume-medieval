@@ -77,7 +77,7 @@
 .titre-k > p { flex: 1; min-width: 0; display: grid; gap: 1px; line-height: 1.18; }
 .titre-k b { font-size: 14.5px; }
 .titre-k span:not(.varie-k) { font-size: 12.5px; }
-.looks-k { flex: 0 1 auto; display: flex; gap: 2px; max-width: 56%; overflow: auto hidden; scrollbar-width: none; touch-action: pan-x; }
+.looks-k { flex: 0 1 auto; display: flex; gap: 2px; max-width: max(56%, 138px); overflow: auto hidden; scrollbar-width: none; touch-action: pan-x; }
 .look-k { flex: none; display: grid; place-items: center; width: 44px; height: 44px; touch-action: pan-x; }
 .look-k > :is(.vignette, .varie-k) { width: 36px; height: 36px; margin: 0; border-radius: 9px; overflow: hidden; outline: 1px solid var(--trait); }
 .look-k[aria-pressed='true'] > * { outline: 2.5px solid var(--encre); outline-offset: 0; }

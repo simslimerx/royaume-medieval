@@ -1,11 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
-import { type Logis, ajouter, fini, logis, monter } from '../../src/jeu/banc/etages';
+import { type Logis, aNiveau, ajouter, fini, logis, monter } from '../../src/jeu/banc/etages';
 import { contexte } from '../../src/jeu/interface/actions';
 import { lireLigne } from '../../src/jeu/interface/construire/ligne';
 import { detailDe, modelesDe, signeDe } from '../../src/jeu/interface/construire/modeles';
 import { caseDe, sectionsDe } from '../../src/jeu/interface/construire/sections';
-import { GRENIER, niveauDuMeuble, niveauxDe, pieceSous } from '../../src/modele';
+import { GRENIER, niveauDuMeuble, niveauxDe, peindreSol, pieceSous } from '../../src/modele';
 import * as S from '../../src/simulation';
 import { ID_JOUEUR } from '../../src/simulation/donnees/depart';
 import { brancher } from '../simulation/joueur';
@@ -127,6 +127,21 @@ describe('bâtir au doigt', () => {
     expect(t.maison().liaisons![0]!.richesse).toBe(4);
     contexte(t.s).actions.at(-1)!.faire();
     expect(t.maison().liaisons ?? []).toEqual([]);
+  });
+  it('un banc se pose sur un balcon ; à côté, dans le vide, il se refuse', () => {
+    let L = ajouter(logis({ mur: 'pierre', galerie: true }), 1);
+    const cases = Array.from({ length: 96 }, (_, i) => ({ x: L.o.x * 2 + (i % 16), y: (L.o.y + 6) * 2 + Math.floor(i / 16) }));
+    L = fini({ ...L, e: aNiveau(L.e, 1, (v) => peindreSol(v, cases, 'bois')) });
+    const t = devant(L);
+    t.s.ouvrirConstruire('village');
+    t.r.choisir(1);
+    t.s.placer({ genre: 'exterieur', type: 'banc_jardin', modele: 0 });
+    t.s.placement!.viser({ x: L.o.x + 2, y: L.o.y + 11.5 });
+    expect(t.s.placement!.bon).toBe(false);
+    t.batir(L.o.x + 2, L.o.y + 7.5);
+    expect(t.maison().etages![0]!.dehors?.map((x) => x.type)).toEqual(['banc_jardin']);
+    t.s.annuler();
+    expect(t.maison().etages![0]!.dehors ?? []).toEqual([]);
   });
   it('ôter un étage se demande ; meublé, il se refuse', () => {
     const t = devant(haute);

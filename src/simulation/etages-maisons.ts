@@ -1,6 +1,7 @@
 import { estAcheve } from './etages-acheve';
 import type { Recette } from '../donnees/recettes';
-import type { EtatJeu } from '../jeu/contrat';
+import type { EtatJeu, ExterieurPose } from '../jeu/contrat';
+import { versMonde } from '../modele/geometrie';
 import { GRENIER, NIVEAUX, appuiDe, niveauxDe, planDuNiveau } from '../modele/etages-maison';
 import { balconsDe, niveauxDeLiaison, partCouverte } from '../modele/chantier-etages';
 import type { Liaison, PlanMaison } from '../modele/plan';
@@ -131,4 +132,26 @@ export function voleeFaite(etat: EtatJeu, maison: PlanMaison, x: Liaison, n: num
   if (!etat.simulation?.batis) return true;
   const memes = voleesDe(maison, n).filter((y) => modeleDe(y) === modeleDe(x));
   return (batiMaisonDe(etat, nomDuNiveauBati(maison.id, n))?.postes[`${CLE_LIAISON}${modeleDe(x)}`] ?? 0) > memes.indexOf(x) + 0.5;
+}
+
+// ───────────── Ce qui est posé sur les balcons ─────────────
+
+type SurBalcon = ExterieurPose & { auNiveau: number };
+const posesVues = new WeakMap<readonly PlanMaison[], readonly SurBalcon[]>();
+/** Bancs, fleurs et linge des balcons, dans le monde. */
+export function posesDesBalcons(maisons: readonly PlanMaison[]): readonly SurBalcon[] {
+  let r = posesVues.get(maisons);
+  if (!r) posesVues.set(maisons, (r = maisons.flatMap((h) => (h.etages ?? []).flatMap((e) => (e.dehors ?? []).map((x): SurBalcon => ({ ...x, ...versMonde(h, x), angle: x.angle + h.angle, auNiveau: e.n }))))));
+  return r;
+}
+const partout = new WeakMap<object, { balcons: unknown; r: EtatJeu['exterieurs'] }>();
+/** Tous les objets du dehors qui se bâtissent, ceux des balcons compris ; la liste même de la partie s'il n'y en a pas là-haut. */
+export function exterieursPartout({ maisons, exterieurs }: Pick<EtatJeu, 'maisons' | 'exterieurs'>): EtatJeu['exterieurs'] {
+  const balcons = posesDesBalcons(maisons);
+  if (!balcons.length) return exterieurs;
+  const vu = partout.get(exterieurs);
+  if (vu?.balcons === balcons) return vu.r;
+  const r = [...exterieurs, ...balcons];
+  partout.set(exterieurs, { balcons, r });
+  return r;
 }

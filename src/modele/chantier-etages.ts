@@ -412,25 +412,9 @@ export function casesDuBalcon(etat: EtatJeu, n: number, p: Vec): { x: number; y:
 /** Le balcon ou la pièce d'une maison, à cet endroit du monde et à ce niveau. */
 const maisonDuBalcon = (etat: EtatJeu, n: number, p: Vec): PlanMaison | undefined =>
   etat.maisons.find((h) => { const d = etageDe(h, n) && planDuNiveau(h, appuiDe(h, n)); return !!d && d.pieces.some((q) => estHalle(d, q.id) && contient(q.contour, versLocal(h, p), 0.05)); });
+/** Rend à la partie ce que les outils ont fait à ce niveau ; les escaliers suivent. */
 export function rendreOutils(etat: EtatJeu, n: Niveau, vue: EtatJeu): ResultatDetaille {
-  const planchers = new Map<string, Map<number, string>>();
-  for (const { sol, cases } of vue.dallages ?? []) for (const k of lireCarreaux([{ sol, x: 0, y: 0, cases }]).keys()) {
-    const c = caseDe(k);
-    const q = centreCase(c.x, c.y);
-    const h = maisonDuBalcon(etat, n, q);
-    if (!h) return echec(RAISONS_ETAGE.poteaux, [q]);
-    planchers.set(h.id, (planchers.get(h.id) ?? new Map()).set(k, sol));
-  }
-  const siens = (id: string): Map<number, string> | undefined => planchers.get(id);
-  const maisons = vue.maisons.map((h) => { const l = siens(h.id); return l ? { ...h, dalles: ecrireCarreaux(new Map([...transposer(l, MONDE, h), ...lireCarreaux(h.dalles)])) } : h; });
-  const meubles: MeublePose[] = [];
-  for (const m of vue.meubles) {
-    if (m.maisonId !== null) { meubles.push(m); continue; }
-    const h = maisons.find((x) => balconsDe(maisonDuBalcon(etat, n, m) ?? x, n).length + (siens(x.id)?.size ?? 0) > 0 && maisonDuBalcon(etat, n, m)?.id === x.id);
-    if (!h) return echec('Ce meuble serait dans le vide : pose-le sur le plancher.');
-    meubles.push(rattacherA(m, h, m));
-  }
-  const r = rendreNiveau(etat, n, { ...vue, maisons, meubles });
+  const r = rendreNiveau(etat, n, vue);
   if (!r.ok) return r;
   const suite = r.etat.maisons.map((h, i) => (h === etat.maisons[i] ? h : accorderLiaisons(h)));
   return { ok: true, etat: suite.every((h, i) => h === r.etat.maisons[i]) ? r.etat : { ...r.etat, maisons: suite } };
