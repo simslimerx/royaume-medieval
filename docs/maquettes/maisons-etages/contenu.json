@@ -160,8 +160,8 @@
      "id": "tonneaux",
      "nom": "Trois tonneaux",
      "dit": "Touche une version, choisis ce qu’il y a dedans, puis vide-le ou remplis-le.",
-     "avant": "« Plus petit, et plus rempli, comme les pommes. » « Comme meuble, nous avons un seul tonneau. »",
-     "fait": "Le petit est seul, plus petit, et bien rempli : 18 places. Le gros en a 40. Le robinet est pour le vin et la bière, sans seau devant."
+     "avant": "« C’est la même chose ? »",
+     "fait": "Oui : le petit est le tonneau du jeu, à sa vraie taille, avec des pommes de la même grosseur. Le gros est un peu plus grand et garde 40 places. Le robinet est pour le vin et la bière."
     },
     {
      "id": "places",

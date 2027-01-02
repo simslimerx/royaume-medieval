@@ -66,14 +66,14 @@ function interieur(c: Ctx, R: number, quoi: Dedans, n: number, places: number): 
       c.restore(); contourEncre(c, eau, { ep: 0.012, graine: 2 });
     }
   } else {
-    // Dix par couche dans un gros, six dans un petit. Chaque couche couvre celle d'avant et monte vers le bord.
-    const par = places > 20 ? 10 : 6; const couches = Math.ceil(places / par); const k = R / (places > 20 ? 0.27 : 0.235);
+    // Dix par couche dans un gros, neuf dans un petit. Chaque couche couvre celle d'avant et monte vers le bord.
+    const par = places > 20 ? 10 : 9; const couches = Math.ceil(places / par); const k = R / (places > 20 ? 0.27 : 0.235);
     const sel = quoi !== 'pommes';
     if (sel && n) remplir(c, rond(FOND + 0.05), '#d8d2c2'); else if (n) paille(c, rond(FOND), { graine: 3, teinte: '#c9a65a', desordre: 0.9 });
     for (let e = 0; e * par < n; e++) {
-      const haut = e / Math.max(1, couches - 1); const etend = places > 20 ? 0.5 + 0.26 * haut : 0.48 + 0.2 * haut; const gros = (places > 20 ? 1 : quoi === 'pommes' ? 1.5 : 1.22) * (quoi === 'viande' ? 1.2 : quoi === 'poisson' ? 1.12 : 1);
+      const haut = e / Math.max(1, couches - 1); const etend = places > 20 ? 0.5 + 0.26 * haut : 0.56 + 0.14 * haut; const gros = (places > 20 ? 1 : 1.06) * (quoi === 'viande' ? 1.2 : quoi === 'poisson' ? 1.12 : 1);
       if (e) { remplir(c, rond(FOND + 0.34 * haut), alpha(sel ? (quoi === 'viande' ? '#4a211a' : '#3d4a52') : '#160c08', sel ? 0.34 : 0.22)); if (sel) for (let i = 0; i < 26; i++) { const a = hacher(e, i, 81) * 6.283; const d = R * (0.6 + 0.3 * haut) * Math.sqrt(hacher(e, i, 82)); remplir(c, ovale(Math.cos(a) * d, Math.sin(a) * d, 0.009, 0.008, 1, 0, 0, 6), alpha('#f6f1e4', 0.75)); } }
-      for (let j = 0; j < par && e * par + j < n; j++) { const i = e * par + j; const coeur = places > 20 ? 3 : 1; const tour = par - coeur; const dehors = j < tour; const a = dehors ? (j / tour) * 6.283 + e * (places > 20 ? 0.47 : 0.63) : ((j - tour) / 3) * 6.283 + e * 0.9; const d = R * etend * (dehors ? 1 : coeur > 1 ? 0.34 : 0.04); morceau(c, quoi, Math.cos(a) * d, Math.sin(a) * d, a + 1.35 + (hacher(i, 83) - 0.5) * 0.9, k * gros * (0.86 + 0.2 * haut), i); }
+      for (let j = 0; j < par && e * par + j < n; j++) { const i = e * par + j; const coeur = 3; const tour = par - coeur; const dehors = j < tour; const a = dehors ? (j / tour) * 6.283 + e * (places > 20 ? 0.47 : 0.63) : ((j - tour) / 3) * 6.283 + e * 0.9; const d = R * etend * (dehors ? 1 : coeur > 1 ? 0.34 : 0.04); morceau(c, quoi, Math.cos(a) * d, Math.sin(a) * d, a + 1.35 + (hacher(i, 83) - 0.5) * 0.9, k * gros * (0.86 + 0.2 * haut), i); }
     }
   }
   ombreInterne(c, bord, 0.06 + 0.07 * (1 - part), 0.6);

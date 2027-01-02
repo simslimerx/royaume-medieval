@@ -261,6 +261,7 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - « pas besoin d'Avoir ceci devant le robinet » (le seau) : enlevé.
 - « pour les 3 petits, fait en sorte qu'il soit plus petit et que cest plus remplir comme les pommes », « je crois que comme meuble, nous avons un seul tonneau, donc represente le comme sa » : le petit tonneau est UN meuble de 18 places, qu'on pose autant de fois qu'on veut ; rempli serré.
 - « me refaire la terre », « dans colombage aussi » : la terre tombée des murs de torchis et de colombage est refaite en éboulis épais, avec mottes, paille et craquelures.
+- « cest la meme chose ? » (le petit tonneau et ceux du jeu) : oui, même meuble ; redessiné à la taille exacte du tonneau du jeu (70 cm), 18 places au lieu de 16. Le gros : environ un mètre, 40 places.
 
 ## Pas décidé
 
