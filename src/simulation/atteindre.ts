@@ -90,6 +90,24 @@ export function horsDAtteinte(m: Monde, but: But, de: Passant): Ferme | null {
   const autre = dernierRecours({ besoins: de.besoins }, motif, gues);
   return autre ? selon(m, g, but, de, ici, autre.gues === true) : motif;
 }
+/**
+ * Il est enfermé, et ce but est dehors : même en enjambant ce qui s'enjambe, il n'en sort pas. `horsDAtteinte` regarde depuis le but ; quand le but est au large et que c'est LUI qui est
+ * enfermé, elle n'en sait rien et le laisse essayer.
+ */
+export function enfermeLoinDe(m: Monde, but: But, p: Personne): boolean {
+  if (but.etage !== undefined || p.etage !== undefined) return false;
+  const g = grille(m);
+  const ici = departDe(g, p);
+  if (ici === null || arrive(g, p, but)) return false;
+  const gues = guesOuverts(m.climat);
+  const cle = `${ici}/${p.id}/${gues}/${barrees(m) && Math.floor(m.heure)}/${barrees(m)}`;
+  let par = clos.get(g);
+  if (!par) clos.set(g, (par = new Map()));
+  let la = par.get(cle);
+  if (la === undefined) par.set(cle, (la = lieuClos(g, ici, (x) => !!x.libre || portes().peutPasser(vue(m), p.id, x, m.heure), { gues: gues || aBout(p), enjambe: true })));
+  return !!la && !casesDuBut(g, but).some((k) => la.has(k));
+}
+const clos = new WeakMap<Grille, Map<string, ReadonlySet<number> | null>>();
 /** La même question, les gués ouverts ou non. */
 function selon(m: Monde, g: Grille, but: But, de: Passant, ici: number, gues: boolean): Ferme | null {
   const fermees = de.statut === undefined ? '' : barrees(m);
@@ -212,11 +230,19 @@ export function lieuFerme(m: Monde, t: Travail, sauf?: string): string | null {
   return motif && direFerme(nomDuLieu(m, t), motif);
 }
 
-/** Pourquoi personne n'ira à cet atelier ; null : quelqu'un y va. */
+/**
+ * Pourquoi personne n'ira à cet atelier ; null : quelqu'un y va. Une pièce sans issue est fermée même si l'artisan est resté dedans : rien ne lui parvient. Une cour close, elle,
+ * peut tenir toute la ferme : ceux qui y sont y travaillent.
+ */
 export function atelierFerme(m: Monde, e: Pose): string | null {
-  let motif: Ferme | null = null;
-  for (const p of m.sim.personnes) if (p.statut !== 'libre' && !(motif = horsDAtteinte(m, poste(e), p))) return null;
-  return motif && direFerme(nomDuType(e.type), motif);
+  let [motif, dedans]: [Ferme | null, boolean] = [null, false];
+  for (const p of m.sim.personnes) {
+    if (p.statut === 'libre') continue;
+    const x = horsDAtteinte(m, poste(e), p);
+    if (e.maisonId && (x === 'murs' || x === 'porte')) return direFerme(nomDuType(e.type), x);
+    if (x) motif ??= x; else dedans = true;
+  }
+  return motif && !dedans ? direFerme(nomDuType(e.type), motif) : null;
 }
 
 interface Nom { nom: string; feminin?: boolean; pluriel?: boolean }

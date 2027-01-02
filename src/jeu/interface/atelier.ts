@@ -65,6 +65,16 @@ export function ceuxQuiPeuvent(etat: EtatJeu, metiers: readonly IdMetier[], obli
 /** Celui qui ira, si le joueur n'en dit rien ; null : personne ne saurait. */
 export const quiFera = (etat: EtatJeu, metiers: readonly IdMetier[], oblige: boolean): QuiVue | null => ceuxQuiPeuvent(etat, metiers, oblige)[0] ?? null;
 
+/** Celui du métier qui s'occupe déjà de cet ouvrage, même s'il en est encore à porter la matière ; le joueur, seulement une fois à l'ouvrage. Null : personne encore. */
+function quiYEst(etat: EtatJeu, q: VueFournee | null | undefined, ceux: readonly QuiVue[]): QuiVue | null {
+  if (!q) return null;
+  const aLui = (c: QuiVue): boolean => {
+    const a = etat.simulation!.personnes.find((p) => p.id === c.id)?.activite;
+    return !c.toi && c.sait && (a?.vers === q.id || a?.cle === `d:four/${q.id}`);
+  };
+  return ceux.find((c) => c.id === q.personneId) ?? ceux.find((c) => c.id === q.pour) ?? ceux.find(aLui) ?? null;
+}
+
 // ───────────── Les choses à faire ─────────────
 
 export interface MatiereVue { ressource: IdRessource; nom: string; /** Pour une seule. */ faut: number; a: number }
@@ -287,7 +297,10 @@ export function lireAtelier(etat: EtatJeu, id: string): VueAtelier | null {
   const metiers = [...new Set(recettes.flatMap((r) => r.metiers))];
   const metier = metiers[0]!;
   const oblige = recettes.every((r) => r.metierObligatoire);
-  const qui = quiFera(etat, metiers, oblige);
+  const ceux = ceuxQuiPeuvent(etat, metiers, oblige);
+  const qui = ceux[0] ?? null;
+  // En haut, celui qui s'y est mis ; sinon celui qui ira.
+  const la = quiYEst(etat, f.fournee, ceux) ?? qui;
   const choses = l.map(({ o, r }) => choseDe(etat, f, o, r));
   const rangees = new Map<string, ChoseVue[]>();
   for (const c of choses) { const titre = sectionDe(c.recette, c.sort.ressource); rangees.set(titre, [...(rangees.get(titre) ?? []), c]); }
@@ -297,7 +310,7 @@ export function lireAtelier(etat: EtatJeu, id: string): VueAtelier | null {
   const { fournee: q } = f;
   return {
     objetId: f.objetId, type: f.type, titre: TITRES[f.type]!, nom: f.nom, ou: { x: f.x, y: f.y }, qui,
-    dit: !qui ? 'Personne' : qui.toi ? (qui.sait ? `Toi, ${qui.titre}` : `Toi, à défaut d’${un(metier)}`) : `${qui.nom}, ${qui.titre}`,
+    dit: !la ? 'Personne' : !la.toi ? `${la.nom}, ${la.titre}` : la.sait ? `Toi, ${la.titre}` : qui!.sait ? 'Toi' : `Toi, à défaut d’${un(metier)}`,
     sans: qui?.sait ? null : sansLui(etat, f, metier, oblige),
     probleme: f.mal ?? null, note: f.attend ?? (f.fournee && attendVendange(f.fournee) ? f.fournee.raison! : null),
     ouvrage: q && recetteDe(q.recette) ? ouvrageDe(etat, f, q) : null,

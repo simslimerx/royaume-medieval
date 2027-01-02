@@ -200,7 +200,7 @@ export function travailPermanent(m: Monde, p: Personne): Travail | null {
 }
 const travailDAvis = (m: Monde, p: Personne, a: Avis): Travail | null => {
   const c = consigneDe(m, a);
-  return lePlusUtile(m, p, (x) => repondA(x, c), true) ?? choisirDansLaZone(m, p, c);
+  return lePlusUtile(m, p, (x) => repondA(x, c), true) ?? choisirDansLaZone(m, p, c) ?? ramasserDansSaZone(m, p, c);
 };
 /** Pour ses gens qui n'ont plus d'ordre à suivre : l'avis qu'ils ont pris, sinon aller en lire un au babillard le plus proche. */
 export function travailAffiche(m: Monde, p: Personne): Travail | null {

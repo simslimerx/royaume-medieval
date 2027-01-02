@@ -54,6 +54,8 @@
   .fleche-res { right: 4px; }
   .case-res { font-size: 12px; }
 }
+/* Petit téléphone couché : chaque case prend la place de son nombre ; « 113 j » ne tient pas dans un quart. */
+@media (orientation: landscape) and (max-width: 640px) { .case-res { flex: 1 1 auto; letter-spacing: -0.02em; } }
 @media (min-width: 641px) { .mode-clavier .haut.avec-bande > .heure + .vitesse.longue { flex-basis: 108px; } }
 
 /* ── Page ──────────────────────────────────────────────── */

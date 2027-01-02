@@ -271,12 +271,17 @@ describe('hors d’atteinte à pied', () => {
     const a = e.exterieurs.find((x) => x.id === 'a0')!;
     const clos = (x: EtatJeu): EtatJeu => clore(x, a.x - 3, a.y - 3, a.x + 15, a.y + 11);
     const r = jour(clos(e));
-    // Enfermé avec eux, il ne le sait qu'en essayant : au plus quelques minutes par heure.
+    // Enfermé avec eux, sans eau : il le sait d'avance, et n'essaie pas toutes les heures.
     const dedans = jour(clos(chez(e, 2)));
     if (process.env['MESURE']) console.log(`MESURE arbres clos : ${JSON.stringify(r)}, enfermé avec eux ${JSON.stringify(dedans)}`);
     expect(r).toEqual({ minutes: 0, seaux: 0, arroses: 0 });
-    expect(dedans).toMatchObject({ seaux: 0, arroses: 0 });
-    expect(dedans.minutes).toBeLessThan(60);
+    expect(dedans).toEqual({ minutes: 0, seaux: 0, arroses: 0 });
+    // Le personnage enfermé de même : l'ordre est refusé d'avance, avec sa raison.
+    const ordre = S.ordonner(clos(chez(e, 2)), S.ID_JOUEUR, { genre: 'arroser_arbre', exterieurId: 'a0' });
+    expect(ordre.ok ? '' : ordre.raison).toBe('L’eau est hors d’atteinte : ouvre un passage jusqu’à elle.');
+    // Enfermé avec un puits, il arrose.
+    const p0 = puits(e);
+    expect(jour(clore(chez(e, 2), p0.x - 3, a.y - 3, a.x + 15, a.y + 11)).arroses).toBe(12);
   });
   it('un seul arbre enfermé, le premier de tous : les autres s’arrosent quand même', { timeout: 60_000 }, () => {
     const e = chez(verger(6, { gens: 1 }), -8);

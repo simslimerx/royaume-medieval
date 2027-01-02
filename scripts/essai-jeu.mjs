@@ -6812,6 +6812,31 @@ async function secours(vue) {
   // La sauvegarde elle-même est redevenue saine.
   await o.recharger();
   verifier((await huttes()) === 1, 'il s’ouvre aussi après un rechargement');
+  // Les deux ennuis à la fois : le jeu tombe en panne en jouant, et la sauvegarde ordinaire ne se lit plus. Le bouton rend le pays, à côté de celui qui est abîmé.
+  gardee = false;
+  for (let i = 0; i < 90 && !(gardee = await copieAvecHutte()); i++) await o.attendre(1000);
+  verifier(gardee, 'la copie de secours garde toujours la hutte');
+  await casser().catch(() => {});
+  await page.locator('.incident button', { hasText: 'dernière version saine' }).waitFor({ timeout: 30000 });
+  await o.attendre(300);
+  const abimes = await lire(async () => {
+    const attendre = (q) => new Promise((oui, non) => { q.onsuccess = () => oui(q.result); q.onerror = () => non(q.error); });
+    const base = await attendre(indexedDB.open('royaume-medieval', 1));
+    try {
+      const q = base.transaction('sauvegardes', 'readwrite').objectStore('sauvegardes');
+      const cles = (await attendre(q.getAllKeys())).map(String).filter((k) => /^pays-(?!liste)/.test(k));
+      for (const k of cles) await attendre(q.put('abîmé exprès', k));
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && /pays-(?!liste)/.test(k)) localStorage.setItem(k, 'abîmé exprès'); }
+      return cles;
+    } finally {
+      base.close();
+    }
+  });
+  verifier(abimes.length > 0, `la sauvegarde ordinaire est illisible (${abimes})`);
+  await page.locator('.incident button', { hasText: 'dernière version saine' }).click();
+  await page.waitForFunction(() => window.jeu?.session?.partie.etat.exterieurs?.some((e) => e.type === 'hutte_branches') && window.jeu.boucle.sante().images > 5, null, { timeout: 60000 });
+  await photo('deux-ennuis');
+  verifier((await huttes()) === 1 && !(await page.locator('.incident').count()), 'les deux ennuis à la fois : le pays revient quand même');
   // Les gens seuls sont illisibles : on garde au moins ce qui est bâti.
   // Le temps doit courir : sans lui, les règles ne tournent pas et rien ne tombe en panne.
   await lire(() => { const { partie } = window.jeu.session; partie.reglerVitesse(1); const e = partie.etat; Object.defineProperty(e.simulation, 'pas', { get() { throw new Error('essai : règles en panne'); } }); }).catch(() => {});
@@ -11385,8 +11410,8 @@ async function montures(vue) {
   const x = A.unAtelier('etabli_orfevre', { garni: false });
   const garni = Object.entries({ or: 12, argent: 6, cuivre: 4, lapis_brut: 12, emeraude: 9, diamant: 1, monture_cercle_argent: 1 }).reduce((e, [r, q], i) => F.donner(e, r, q, { x: x.p.x + 3.4 + (i % 3), y: x.p.y + 3 + i }), x.e);
   await v.close();
-  // Du pain pour moins de cent jours : à 568 pixels, la barre du haut serre trois chiffres.
-  const e = { ...garni, simulation: { ...garni.simulation, stocks: garni.simulation.stocks.map((s) => (s.contenu.pain > 200 ? { ...s, contenu: { ...s.contenu, pain: 200 } } : s)) } };
+  // Du pain pour plus de cent jours : à 568 pixels, trois chiffres tiennent dans la barre du haut.
+  const e = garni;
   const texte = JSON.stringify({ nom: 'L’orfèvre', partie: M.serialiser(e) });
   const net = (s) => s.replace(/[\u00a0\u202f]/g, ' ').replace(/\s+/g, ' ');
   const tailles = { portrait: [[360, 780], [320, 568]], paysage: [[844, 390], [568, 320]], ordinateur: [[1366, 768]] }[vue];

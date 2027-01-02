@@ -7,12 +7,19 @@ Jeu de gestion médiéval vu du dessus, en français, jouable au téléphone. On
 
 ## Où en est le projet
 
-| Étape | État |
+Le jeu est en ligne : <https://simslimerx.github.io/royaume-medieval/>
+
+| Chapitre | État |
 |---|---|
-| Planche de référence (style de jour et de nuit) | approuvée |
-| Catalogue de tout ce qui est construit | en place, s'enrichit à chaque ajout |
-| 1. Prototype de construction de maison | en cours |
-| 2 à 7. Carte, économie, familles, vie du village, trône | à venir |
+| 1. Construire une maison | terminé |
+| 2. La carte | terminé |
+| 3. L'économie de base | terminé |
+| 4. La richesse, les rangs et la montagne | terminé |
+| 5. Les familles | terminé |
+| 6. La vie du village | tout est en ligne, derniers réglages |
+| 7 et 8. Vers le trône, puis plus tard | à venir |
+
+Le détail, chapitre par chapitre : [docs/CHAPITRES.md](docs/CHAPITRES.md). Ce que l'on sait ne pas aller : [docs/DEFAUTS-CONNUS.md](docs/DEFAUTS-CONNUS.md).
 
 ## La planche de référence
 
@@ -46,7 +53,9 @@ La clarté d'une pièce vient des objets lumineux qu'elle contient : âtre, foye
 ```
 npm install
 npm run dev         # ouvre le site en local
+npm run build       # construit le site
 npm test            # tests automatiques
+npm run essai       # joue au jeu dans un vrai navigateur
 npm run planche     # refait les captures de la planche
 npm run catalogue   # refait les captures du catalogue
 ```

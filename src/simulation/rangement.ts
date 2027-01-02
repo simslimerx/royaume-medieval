@@ -24,7 +24,8 @@ import { plusAuSel } from './roles';
 import type { Conserve, OrdreConserve } from './cuisine-etat';
 import { type Monde, changer, entrees, estVide, memoire, noter, quantite, remplacer, retirer, total, version } from './monde';
 import { prendAutour } from './terres';
-import { accepte, capaciteDe, casesDe, conteneursDe, deposer, prendre } from './stocks';
+import { accepte, capaciteDe, casesDe, conteneursDe, deposer, horsDesFeux, prendre } from './stocks';
+import { commandeDe } from './fours';
 
 /**
  * Ranger, c'est garder. Rien n'oblige à le faire : le sac et la caravane du départ tiennent tout au sec, et un tas se mange d'abord. Mais par
@@ -69,6 +70,13 @@ export function perteDe(m: Monde, s: Stock, r: IdRessource): number {
   const tenue = r === 'ble' || r === 'legumes' ? tenues(m, r).reduce((n, x) => n + x.part / x.tenue, 0) || 1 : 1;
   return Math.min(1, (force * tenue) / j);
 }
+/** Le tissu d'un ouvrage commandé ne s'use pas en l'attendant : sinon le dernier habit resterait bloqué pour un rien. La part des coupons qui s'use, le reste : 1 sans commande. */
+function partQuiSUse(m: Monde): number {
+  const promis = commandeDe(m, 'tissu');
+  if (!promis) return 1;
+  const la = horsDesFeux(m, 'tissu');
+  return la > promis ? 1 - promis / la : 0;
+}
 /** Une fois par jour, à la place de `gater` : ce qui est mal rangé se perd plus vite. */
 export function conserver(m: Monde): void {
   // Un fumoir démoli emporte ce qu'on y avait commandé.
@@ -77,7 +85,8 @@ export function conserver(m: Monde): void {
   compterGarde(m);
   const communes: Record<Commune, number> = { ble: 0, legumes: 0 };
   // Les parts se lisent avant de rien ôter : l'ordre des tas ne change pas le résultat.
-  const pertes = m.sim.stocks.filter((s) => s.genre !== 'foyer').map((s) => ({ id: s.id, l: entrees(s.contenu).flatMap(([r, q]) => ((p) => (p > 0 ? [[r, q < MIETTES ? q : q * p] as const] : []))(perteDe(m, s, r))) }));
+  const use = partQuiSUse(m);
+  const pertes = m.sim.stocks.filter((s) => s.genre !== 'foyer').map((s) => ({ id: s.id, l: entrees(s.contenu).flatMap(([r, q]) => ((p) => (p > 0 ? [[r, (q < MIETTES ? q : q * p) * (r === 'tissu' ? use : 1)] as const] : []))(use || r !== 'tissu' ? perteDe(m, s, r) : 0)) }));
   const parts = { ble: tenues(m, 'ble'), legumes: tenues(m, 'legumes') };
   for (const { id, l } of pertes) {
     if (!l.length) continue;
