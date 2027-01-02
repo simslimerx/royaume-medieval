@@ -565,20 +565,23 @@ const SITUATIONS: Record<string, { n: number | null; large: number; dx?: number;
 /** La fiche s'ouvre dans Royaume, Domaine, Maisons : la vraie page du jeu, où « Voir » devient « Gérer ». */
 const fiche = creerFiche({
   temps, changer: (x) => { if (x.hiver !== undefined) hiver = x.hiver; if (x.feu !== undefined) { gout = { ...gout, feu: x.feu }; rebatir(); } },
-  carte: (id) => { fiche.fermer(); laisser = true; [...racine.querySelectorAll<HTMLElement>('button[data-cle^="logement/"]')].find((b) => b.dataset['cle'] === `logement/${id}`)?.click(); laisser = false; },
+  carte: (id) => {
+    fiche.fermer(); toucher('Retour'); const h = app.session.partie.etat.maisons.find((m) => m.id === id)!; const q = h.pieces.flatMap((p) => p.contour); const [x, y] = [h.x + Math.max(...q.map((p) => p.x)) / 2, h.y + Math.max(...q.map((p) => p.y)) / 2];
+    setTimeout(() => app.session.camera.recadrer({ x0: x - 6, x1: x + 6, y0: y - 6.6, y1: y + 6.6 }, { marge: 0, anime: false }), 150);
+  },
 });
-let laisser = false;
 const toucher = (mot: string): void => [...racine.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.getClientRects().length > 0 && b.textContent!.trim().startsWith(mot))?.click();
 racine.addEventListener('click', (ev) => {
-  const q = ev.target as Element; if (!nouveau || regle !== 'gerer' || laisser || fiche.boite.contains(q)) return;
+  const q = ev.target as Element; if (!nouveau || regle !== 'gerer' || fiche.boite.contains(q)) return;
   const ligne = q.closest('.ligne-r'); const voir = q.closest<HTMLElement>('button'); const cleLa = (voir?.dataset['cle'] ? voir : ligne?.querySelector<HTMLElement>('button[data-cle]'))?.dataset['cle'] ?? '';
   const id = /^logement\/(.+)$/.exec(cleLa)?.[1] ?? (voir ? undefined : /^meubler\/(.+)$/.exec(cleLa)?.[1]);
   const h = id && app.session.partie.etat.maisons.find((m) => m.id === id);
   if (!h) { fiche.fermer(); return; }
   ev.preventDefault(); ev.stopImmediatePropagation();
   const a = maisons.find((m) => m.id === id); const grande = a?.type === 'maison_artisan';
-  const vues = new Map<number, { c: HTMLCanvasElement; x: number; y: number }>(grande ? a!.vues : []);
-  fiche.ouvrir({ id: h.id, nom: ligne?.querySelector('b')?.textContent ?? 'Maison', x: h.x, y: h.y, vues, grande } satisfies MaisonFiche);
+  const vues = new Map<number, { c: HTMLCanvasElement; x: number; y: number }>(a?.vues ?? []);
+  if (a && !vues.has(0)) vues.set(0, a.ferme);
+  fiche.ouvrir({ id: h.id, nom: ligne?.querySelector('b')?.textContent ?? 'Maison', x: h.x, y: h.y, vues, grande, pieces: h.pieces.map((p) => p.contour), lit: !!ligne?.querySelector('[data-cle^="logement/"]') } satisfies MaisonFiche);
 }, true);
 setInterval(() => { if (!nouveau || regle !== 'gerer') return; for (const b of racine.querySelectorAll<HTMLElement>('.maisons-r button[data-cle^="logement/"]')) if (b.textContent === 'Voir') { b.textContent = 'Gérer'; b.setAttribute('aria-label', b.getAttribute('aria-label')!.replace('Voir sur la carte', 'Gérer')); } }, 120);
 async function montrer(id: string): Promise<void> {

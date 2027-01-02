@@ -255,9 +255,9 @@
     {
      "id": "gerer",
      "nom": "La fiche d’une maison",
-     "dit": "Touche « Gérer » à côté de Maison 1, puis change d’étage. Essaie aussi l’hiver et l’été.",
-     "avant": "« Pour la fiche de la maison, es-tu en mesure de la simplifier ? »",
-     "fait": "Tout tient sur un seul écran. En haut, ce qu’il faut réparer. Ensuite les étages, le plan avec la chaleur, une ligne sur l’étage choisi, et qui l’entretient."
+     "dit": "Touche « Gérer » à côté de Maison 1, puis ouvre chaque rangée. Essaie « Son nom » : il faut d’abord une pancarte.",
+     "avant": "« On peut donner un nom mais cela prend une pancarte. » Qui habite ici, agrandir, ce qui est rangé ici. « Un bouton aussi pour voir où se trouve cette maison. »",
+     "fait": "Toutes les maisons montrent leur plan avec la chaleur, même les petites. Cinq rangées fermées, que tu ouvres au besoin : qui habite ici, rangé ici, agrandir, son nom, entretien. « Voir sur la carte » est en haut, à côté du nom. La pancarte suit la règle du jeu : 3 bûches, et sans elle, pas de nom."
     }
    ]
   }

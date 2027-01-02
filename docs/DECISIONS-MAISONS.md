@@ -311,6 +311,9 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - « s'assurer de prendre les standards du jeux regarde le tout » : la fiche est bâtie avec les vraies pièces des pages de Royaume (`royaume/standard.ts`) : « À faire », cases, lignes, jauges, petits boutons, rangées qui se replient. Les panneaux du bas des autres pages de la maquette servent seulement à essayer ; ils n'iront pas dans le jeu.
 - Avec quoi fait-on un lingot ? « Pièces et pépites » : les deux recettes, 1 000 pièces ou huit pépites de la mine, avec 2 paniers de charbon. Décidé.
 - « pour la fiche de la maison est-tu en mesure de la simplifier » : ramenée à un écran : le toit à réparer s'il presse, les quatre étages en une rangée, le plan avec la chaleur, une ligne sur l'étage choisi, l'entretien. Enlevés : « À faire » en double, jauges, conseils, valeur, bouton Cacher.
+- « que peut on rajouter aussi » ; il choisit : « on peux donner un nom mais cela prend une pancarte », qui habite ici, agrandir la maison, ce qui est rangé ici. Le nom suit la règle du jeu (pas de pancarte, pas de nom ; 3 bûches). Le tout en rangées fermées.
+- « un bouton aussi pour voir ou se trouve cette maison » : « Voir sur la carte », en haut, à côté du nom.
+- « jaime bien le visuel de la maison 2 », « on voi la maison avec la chaleur » : le plan coloré par la chaleur reste au centre de la fiche, pour toutes les maisons, petites comprises.
 
 ## Pas décidé
 

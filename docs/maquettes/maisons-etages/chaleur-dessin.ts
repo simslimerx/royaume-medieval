@@ -34,6 +34,10 @@ export function conseil(t: Temps, n: number): string {
   if (n === 2) return 'Un peu de chaleur monte du feu d’en bas.';
   return t.foin ? 'Le foin du grenier garde la chaleur en dessous.' : 'Du foin au grenier garderait mieux la chaleur.';
 }
+function etiquette(c: CanvasRenderingContext2D, x: number, y: number, texte: string, px: number): void {
+  c.save(); c.translate(x, y); c.scale(1 / px, 1 / px); c.font = '700 15px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const l = c.measureText(texte).width + 18; c.fillStyle = '#f5ecd2'; c.strokeStyle = '#2a1a16'; c.lineWidth = 1.5; c.beginPath(); c.roundRect(-l / 2, -13, l, 26, 13); c.fill(); c.stroke(); c.fillStyle = '#2a1a16'; c.fillText(texte, 0, 1); c.restore();
+}
 /** `c` est en mètres, dans le repère de la maison. `px` : pixels par mètre, pour garder un texte lisible. */
 export function colorier(c: CanvasRenderingContext2D, n: number, t: Temps, px: number, enDegres: boolean): void {
   const moyenne = degres(n, t);
@@ -45,7 +49,16 @@ export function colorier(c: CanvasRenderingContext2D, n: number, t: Temps, px: n
     if (t.feu && n >= 0 && z.p[0]![0] === 0 && z.p[0]![1] === 0) { const r = n === 0 ? 3.6 : 2.6; const g = c.createRadialGradient(feu.x, feu.y, 0.2, feu.x, feu.y, r); g.addColorStop(0, couleur(d + (n === 0 ? 11 : 6))); g.addColorStop(1, 'rgba(220,96,36,0)'); c.globalAlpha = 0.6; c.fillStyle = g; c.fillRect(-1, -1, 8, 8); }
     c.restore();
     const texte = enDegres ? `${Math.round(d)}°` : mot(d);
-    c.save(); c.translate(z.x, z.y); c.scale(1 / px, 1 / px); c.font = '700 15px system-ui,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    const l = c.measureText(texte).width + 18; c.fillStyle = '#f5ecd2'; c.strokeStyle = '#2a1a16'; c.lineWidth = 1.5; c.beginPath(); c.roundRect(-l / 2, -13, l, 26, 13); c.fill(); c.stroke(); c.fillStyle = '#2a1a16'; c.fillText(texte, 0, 1); c.restore();
+    etiquette(c, z.x, z.y, texte, px);
   }
+}
+/** Une petite maison : ses pièces telles que le jeu les connaît, sans cheminée à part. Repère : la maison, en mètres. */
+export function colorierPieces(c: CanvasRenderingContext2D, pieces: readonly (readonly Vec[])[], t: Temps, px: number): void {
+  const moyenne = degres(0, t);
+  pieces.forEach((p, i) => {
+    const d = moyenne + (t.hiver && t.feu && i ? -3 : 0);
+    c.save(); c.beginPath(); p.forEach((q, j) => (j ? c.lineTo(q.x, q.y) : c.moveTo(q.x, q.y))); c.closePath(); c.globalAlpha = 0.42; c.fillStyle = couleur(d); c.fill(); c.restore();
+    const [X, Y] = [p.reduce((a, q) => a + q.x, 0) / p.length, p.reduce((a, q) => a + q.y, 0) / p.length];
+    etiquette(c, X, Y, mot(d), px);
+  });
 }
