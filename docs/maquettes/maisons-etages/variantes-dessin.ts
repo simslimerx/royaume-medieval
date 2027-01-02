@@ -69,16 +69,16 @@ const pepite = (c: Ctx, x: number, y: number, r: number, g: number): void => {
 };
 /** La recette, en quatre étapes : ce qu'on apporte, le four chauffe, l'or coule, le lingot est froid. */
 export const ETAPES_FONTE = [
-  { nom: '1. Réunir', atelier: 'charger', dit: 'Huit pépites d’or et deux paniers de charbon. Il faut un fondeur.' },
+  { nom: '1. Réunir', atelier: 'charger', dit: '1 000 pièces et deux paniers de charbon. Il faut un fondeur.', pepites: 'Huit pépites d’or de la mine et deux paniers de charbon. Il faut un fondeur.' },
   { nom: '2. Fondre', atelier: 'cuire', dit: 'Le fondeur travaille une heure et demie, puis le four chauffe douze heures.' },
   { nom: '3. Couler', atelier: 'coulee', dit: 'L’or liquide sort du four et coule dans le moule.' },
-  { nom: '4. Le lingot', atelier: 'vide', dit: 'Un lingot d’or, valant 1 000 pièces. Il se pose par terre et s’empile.' },
+  { nom: '4. Le lingot', atelier: 'vide', dit: 'Un lingot de 1 000 pièces. Pour ravoir l’argent, vends-le à un marchand.' },
 ] as const;
-export function dessinerFonte(c: Ctx, etape: number): void {
+export function dessinerFonte(c: Ctx, etape: number, avec: 'pieces' | 'pepites'): void {
   const e = ETAPES_FONTE[etape]!; const vif = { ...env, temps: performance.now() / 1000 };
   ici(c, MILIEU.x - 0.35, MILIEU.y - 0.28, 1.15, () => { for (const o of creerMobilier('four_fondeur', 0, 0, 0, { graine: 5, modele: 0, atelier: e.atelier, contenu: 'or' })) o.dessiner(c, vif); });
   if (!etape) {
-    for (let i = 0; i < 8; i++) pepite(c, 1.35 + (i % 4) * 0.24, 2.86 + Math.floor(i / 4) * 0.23, 0.105, 11 + i);
+    if (avec === 'pieces') ici(c, 1.6, 2.92, 0.62, () => tasDOr(c, 1000, 0, 0)); else for (let i = 0; i < 8; i++) pepite(c, 1.35 + (i % 4) * 0.24, 2.86 + Math.floor(i / 4) * 0.23, 0.105, 11 + i);
     for (const x of [2.5, 2.9]) ici(c, x, 2.98, 1, () => { for (const o of creerTasAuSol('charbon', 1, Math.round(x * 10))) o.dessiner(c, env); });
   }
   if (etape === 3) barre(c, 2.3, 2.9, 0.8, -0.08, 8, 0.08);

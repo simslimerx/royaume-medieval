@@ -32,11 +32,6 @@ function epee(c: Ctx, L: number, g: number, garde = '#d9a93f', cuir = CUIR): voi
   const t = [...courbe(v([m + 0.02, -W * 1.9], [m, -W * 0.8], [m, W * 0.8], [m + 0.02, W * 1.9]), 5), ...courbe(v([m - 0.006, W * 1.9], [m - 0.024, W * 0.8], [m - 0.024, -W * 0.8], [m - 0.006, -W * 1.9]), 5)]; ombreContact(c, t, 0.02, 0.5); polygoneEncre(c, t, garde, { ep: 0.01, graine: g });
   boule(c, p, 0, W * 0.5, garde, g);
 }
-function lance(c: Ctx, L: number, g: number, ruban_ = '#7a2f3a'): void {
-  const e = L / 2 - 0.25; latte(c, (-L / 2 + e) / 2, 0, e + L / 2, 0.034, '#8a5a34', { graine: g, ep: 0.011, arrondi: 0.016 });
-  const f = [...courbe(v([e, -0.016], [e + 0.07, -0.046], [e + 0.16, -0.024], [e + 0.26, 0]), 5), ...courbe(v([e + 0.26, 0], [e + 0.16, 0.024], [e + 0.07, 0.046], [e, 0.016]), 5)]; ombreContact(c, f, 0.03, 0.55); remplir(c, f, '#8b94a2'); remplir(c, [...courbe(v([e, -0.016], [e + 0.07, -0.046], [e + 0.16, -0.024], [e + 0.26, 0]), 5), { x: e, y: 0 }], '#e8edf3'); contourEncre(c, f, { ep: 0.012, graine: g });
-  for (let i = 0; i < 3; i++) filet(c, v([e - 0.03 - i * 0.018, -0.018], [e - 0.022 - i * 0.018, 0.018]), ruban_, 0.012);
-}
 function arc(c: Ctx, L: number, g: number, bois = '#9a5a30'): void {
   const d = L * 0.16; const q = courbe(v([-L / 2, -d * 0.35], [-L * 0.44, -d * 0.1], [-L * 0.25, d * 0.8], [0, d * 0.62], [L * 0.25, d * 0.8], [L * 0.44, -d * 0.1], [L / 2, -d * 0.35]), 8);
   filet(c, v([-L * 0.47, -d * 0.16], [L * 0.47, -d * 0.16]), alpha('#1a1030', 0.3), 0.014); filet(c, v([-L * 0.47, -d * 0.2], [L * 0.47, -d * 0.2]), '#efe4c8', 0.007);
@@ -54,10 +49,6 @@ function arbalete(c: Ctx, L: number, g: number): void {
 function fleches(c: Ctx, L: number, g: number): void {
   for (let i = 0; i < 7; i++) { const y = (i - 3) * 0.015 + 0.004 * hacher(g, i); const d = 0.02 * hacher(g, i, 2); filet(c, v([-L / 2 + d, y], [L / 2 - 0.04, y]), PALETTE.encre, 0.014); filet(c, v([-L / 2 + d, y], [L / 2 - 0.04, y]), '#c99a5c', 0.008); polygoneEncre(c, v([L / 2 - 0.05 + d, y - 0.011], [L / 2 + d, y], [L / 2 - 0.05 + d, y + 0.011]), ACIER, { ep: 0.006 }); const p = v([-L / 2 + d, y - 0.016], [-L / 2 + d + 0.08, y - 0.005], [-L / 2 + d + 0.08, y + 0.005], [-L / 2 + d, y + 0.016]); polygoneEncre(c, p, i % 2 ? '#b8432f' : '#f0e8d4', { ep: 0.006 }); }
   const q = rectangleArrondi(0.02, 0, 0.05, 0.13, 0.012); ombreContact(c, q, 0.02, 0.5); polygoneEncre(c, q, CUIR, { ep: 0.01, graine: g });
-}
-function masse(c: Ctx, L: number, g: number): void {
-  latte(c, -0.04, 0, L - 0.1, 0.034, '#7a4a2a', { graine: g, ep: 0.011, arrondi: 0.016 }); const x = L / 2 - 0.07;
-  for (let i = 0; i < 8; i++) { const a = i * 0.785; polygoneEncre(c, v([x + Math.cos(a - 0.3) * 0.05, Math.sin(a - 0.3) * 0.05], [x + Math.cos(a) * 0.092, Math.sin(a) * 0.092], [x + Math.cos(a + 0.3) * 0.05, Math.sin(a + 0.3) * 0.05]), '#8b94a2', { ep: 0.009 }); } boule(c, x, 0, 0.056, ACIER, g);
 }
 function bouclier(c: Ctx, r: number, g: number): void {
   const t = ['#7a2f3a', '#2f5a86', '#4c6b3a', '#8a5a24'][g % 4]!; const q = ovale(0, 0, r, r, 1, 0, 0, 40); ombreContact(c, q, 0.05, 0.6); remplir(c, q, t);
@@ -113,26 +104,39 @@ function armurier(c: Ctx, n: number): void {
     poser(c, 0, -0.09, 0, 1, () => { if (k > 1) plastron(c, m); if (k > 2) bras(c, m); boule(c, 0, 0, 0.05, '#c08a52', 3); if (k > 3) poser(c, 0, -0.004, 0, 1, () => casque(c, m, 3 + m)); });
   });
 }
-/** Le râtelier double, en chevalet : une poutre en haut, les armes penchées des deux côtés. */
+/** Une longueur qui descend vers le sol : vue du dessus elle est très courte, claire en haut, sombre en bas. */
+const descend = (c: Ctx, x: number, y0: number, y1: number, l0: number, l1: number, t: string, g: number, pointe = false): void => {
+  const q = pointe ? v([x - l0 / 2, y0], [x + l0 / 2, y0], [x + l1 / 2, y1 - 0.03 * Math.sign(y1 - y0)], [x, y1], [x - l1 / 2, y1 - 0.03 * Math.sign(y1 - y0)]) : v([x - l0 / 2, y0], [x + l0 / 2, y0], [x + l1 / 2, y1], [x - l1 / 2, y1]);
+  ombreContact(c, q, 0.03, 0.5); const d = c.createLinearGradient(0, y0, 0, y1); d.addColorStop(0, eclaircir(t, 0.12)); d.addColorStop(0.35, t); d.addColorStop(1, assombrir(t, 0.62)); remplir(c, q, d); contourEncre(c, q, { ep: 0.011, graine: g });
+};
+/** Le dessus d'une arme ou d'un outil dressé : sa tête, vue par la tranche. `s` : de quel côté de la poutre. */
+function dessus(c: Ctx, genre: string, x: number, s: number, g: number): void {
+  const y = s * 0.088; const fer = [ACIER, '#8b94a2', '#d09a48'][g % 3]!;
+  const plat = (q: Vec[], t = fer): void => { ombreContact(c, q, 0.035, 0.6); metal(c, q, t, g, { ep: 0.011, relief: 0.006 }); };
+  if (genre === 'epee') { const or = g % 3 ? '#d9a93f' : '#8b94a2'; const q = rectangleArrondi(x, s * 0.135, 0.15, 0.026, 0.01); ombreContact(c, q, 0.03, 0.6); polygoneEncre(c, q, or, { ep: 0.01, graine: g }); for (const e of [-1, 1]) boule(c, x + e * 0.073, s * 0.135, 0.015, or, g); const m = rectangleArrondi(x, s * 0.108, 0.03, 0.05, 0.01); polygoneEncre(c, m, ['#27549a', CUIR, '#7a2f3a'][g % 3]!, { ep: 0.009 }); boule(c, x, s * 0.082, 0.027, or, g); boule(c, x, s * 0.082, 0.012, '#b3242f', g); }
+  else if (genre === 'lance') { const q = v([x, y - 0.045], [x + 0.022, y], [x, y + 0.045], [x - 0.022, y]); ombreContact(c, q, 0.04, 0.6); remplir(c, q, '#7f8896'); remplir(c, v([x, y - 0.045], [x, y + 0.045], [x - 0.022, y]), '#f2f5f9'); filet(c, v([x, y - 0.045], [x, y + 0.045]), '#5f6775', 0.006); contourEncre(c, q, { ep: 0.011, graine: g }); }
+  else if (genre === 'masse') { for (let i = 0; i < 8; i++) { const a = i * 0.785; polygoneEncre(c, v([x + Math.cos(a - 0.3) * 0.042, y + Math.sin(a - 0.3) * 0.042], [x + Math.cos(a) * 0.078, y + Math.sin(a) * 0.078], [x + Math.cos(a + 0.3) * 0.042, y + Math.sin(a + 0.3) * 0.042]), '#8b94a2', { ep: 0.008 }); } boule(c, x, y, 0.048, ACIER, g); }
+  else if (genre === 'hache') { plat(v([x - 0.04, y - 0.022], [x + 0.03, y - 0.022], [x + 0.115, y - 0.004], [x + 0.115, y + 0.004], [x + 0.03, y + 0.022], [x - 0.04, y + 0.022])); filet(c, v([x + 0.1, y - 0.004], [x + 0.116, y]), '#ffffff', 0.007); polygoneEncre(c, ovale(x - 0.004, y, 0.018, 0.014, 1, 0, 0, 14), '#c99a5c', { ep: 0.008 }); }
+  else if (genre === 'pioche') { const q = v([x - 0.14, y + s * 0.016], [x - 0.04, y - 0.022], [x + 0.04, y - 0.022], [x + 0.14, y + s * 0.016], [x + 0.04, y + 0.022], [x - 0.04, y + 0.022]); plat(q); polygoneEncre(c, ovale(x, y, 0.02, 0.016, 1, 0, 0, 14), '#c99a5c', { ep: 0.008 }); }
+  else if (genre === 'marteau') { plat(rectangleArrondi(x, y, 0.15, 0.058, 0.008)); for (const e of [-1, 1]) polygoneEncre(c, rectangleArrondi(x + e * 0.065, y, 0.03, 0.07, 0.006), fer, { ep: 0.009 }); polygoneEncre(c, ovale(x, y, 0.02, 0.016, 1, 0, 0, 14), '#c99a5c', { ep: 0.008 }); }
+  else { const q = ruban(courbe(v([x - 0.075, y + s * 0.022], [x, y - s * 0.008], [x + 0.075, y + s * 0.022]), 6), 0.024); plat(q); boule(c, x, y + s * 0.012, 0.018, '#c99a5c', g); }
+}
+/** Le râtelier double, en chevalet, vu du dessus : la poutre cache presque tout, les armes descendent de chaque côté, et l'ombre dit la hauteur. */
 function ratelier(c: Ctx, n: number, quoi: string): void {
-  for (const s of [-1, 1]) { const q = rectangle(0, s * 0.4, 2.1, 0.07); ombreContact(c, q, 0.1, 0.55); latte(c, 0, s * 0.4, 2.1, 0.075, '#b07a44', { graine: 4 + s, ep: 0.017, relief: 1 }); }
-  const ARMES = ['epee', 'epee', 'hache', 'lance', 'lance', 'masse', 'epee', 'hache'] as const; const COUTEAUX: readonly TypeOutil[] = ['pelle', 'hache', 'pioche', 'pelle', 'hache', 'marteau', 'pioche', 'marteau'];
-  // Chaque arme penche : vue d'en haut, sa longueur est presque coupée en deux.
+  const ARMES = ['epee', 'epee', 'hache', 'lance', 'lance', 'masse', 'epee', 'hache']; const OUTILS = ['pelle', 'hache', 'pelle', 'marteau', 'pioche', 'pelle', 'hache', 'marteau']; const de = (j: number): number => ((j % 4) - 1.5) * 0.225 + (j < 4 ? -0.5 : 0.5);
+  // L'ombre portée du chevalet et des armes, loin sur le sol : il est haut d'un mètre.
+  c.save(); c.filter = 'blur(3px)'; c.fillStyle = alpha('#1a1030', 0.34); tracer(c, v([-1.04, 0.05], [1.04, 0.05], [1.3, 0.56], [-0.78, 0.56])); c.fill(); c.restore();
+  for (const s of [-1, 1]) { latte(c, 0, s * 0.27, 2.02, 0.05, '#6f4a2a', { graine: 4 + s, ep: 0.014 }); filet(c, v([-1, s * 0.27], [1, s * 0.27]), alpha('#1a0f14', 0.35), 0.05); }
+  for (const x of [-1, 0, 1]) for (const s of [-1, 1]) descend(c, x, s * 0.05, s * 0.33, 0.115, 0.095, '#c89552', 3);
   for (let i = 0; i < n; i++) {
-    const s = i % 2 ? -1 : 1; const j = Math.floor(i / 2); const x = ((j % 4) - 1.5) * 0.218 + (j < 4 ? -0.5 : 0.5); const g = 7 + i; const genre = ARMES[(j + (s < 0 ? 3 : 0)) % 8]!;
-    const bas = 0.24;
-    filet(c, v([x + 0.03, s * 0.08], [x + 0.06, s * 0.42]), alpha('#1a1030', 0.28), 0.05);
-    if (quoi === 'outils') { const t = COUTEAUX[(j + (s < 0 ? 3 : 0)) % 8]!; poser(c, x, s * (bas + 0.02), (s * Math.PI) / 2, t === 'marteau' ? 0.9 : 0.52, () => outil(c, t, (['fer', 'acier', 'bronze'] as const)[i % 3]!, g), 0.72); }
-    else if (genre === 'epee') poser(c, x, s * bas, (s * Math.PI) / 2, 0.52, () => epee(c, 0.98, g, i % 3 ? '#d9a93f' : '#8b94a2', ['#27549a', CUIR, '#7a2f3a'][i % 3]!), 1.05);
-    else if (genre === 'lance') poser(c, x, -s * 0.07, (-s * Math.PI) / 2, 0.52, () => lance(c, 1.75, g, i % 2 ? '#4c6b3a' : '#7a2f3a'), 1.05);
-    else if (genre === 'masse') poser(c, x, s * bas, (s * Math.PI) / 2, 0.66, () => masse(c, 0.7, g), 0.95);
-    else poser(c, x, s * bas, (s * Math.PI) / 2, 0.58, () => outil(c, 'hache', i % 4 ? 'acier' : 'fer', g), 0.8);
+    const s = i % 2 ? -1 : 1; const j = Math.floor(i / 2); const x = de(j); const genre = (quoi === 'outils' ? OUTILS : ARMES)[(j + (s < 0 ? 3 : 0)) % 8]!;
+    if (genre === 'epee') { descend(c, x, s * 0.13, s * 0.285, 0.046, 0.03, '#aab2be', 5 + i, true); filet(c, v([x, s * 0.14], [x, s * 0.25]), '#5f6775', 0.007); } else descend(c, x, s * 0.09, s * (genre === 'marteau' ? 0.19 : 0.29), 0.032, 0.024, ['#a5703f', '#8a5a34', '#b07a44'][i % 3]!, 5 + i);
   }
-  // Les pieds, puis la poutre du haut, qui passe par-dessus les manches.
-  for (const x of [-1, 0, 1]) { for (const s of [-1, 1]) { latte(c, x, s * 0.25, 0.46, 0.1, '#c89552', { angle: Math.PI / 2, graine: 8 + x + s, ep: 0.018, relief: 1 }); ferrure(c, x, s * 0.4, 0.07, 0.11, { angle: Math.PI / 2, couleur: FER, graine: 3 }); } }
-  const p = rectangle(0, 0, 2.16, 0.1); ombreContact(c, p, 0.09, 0.6); latte(c, 0, 0, 2.16, 0.105, '#c89552', { graine: 5, ep: 0.02, relief: 1, usure: 0.3 });
-  for (let j = 0; j < 8; j++) for (const s of [-1, 1]) { const x = ((j % 4) - 1.5) * 0.218 + (j < 4 ? -0.5 : 0.5); const e = ovale(x, s * 0.045, 0.026, 0.017, 1, 0, 0, 16); remplir(c, e, '#3a2012'); filet(c, e, PALETTE.encre, 0.008, true); }
-  for (const x of [-1, 0, 1]) { const q = rectangleArrondi(x, 0, 0.13, 0.15, 0.015); ombreContact(c, q, 0.03, 0.5); polygoneEncre(c, q, '#dcae66', { ep: 0.015, graine: 4 }); rivet(c, x, 0, 0.022, '#5f8f9a'); }
+  const p = rectangle(0, 0, 2.16, 0.12); ombreContact(c, p, 0.11, 0.65); latte(c, 0, 0, 2.16, 0.125, '#d0a058', { graine: 5, ep: 0.022, relief: 1, usure: 0.3 });
+  // Les encoches de la poutre, vides ou prises.
+  for (let j = 0; j < 8; j++) for (const s of [-1, 1]) { const q = ovale(de(j), s * 0.055, 0.03, 0.017, 1, 0, 0, 16); remplir(c, q, '#3a2012'); filet(c, q, PALETTE.encre, 0.008, true); }
+  for (let i = 0; i < n; i++) { const s = i % 2 ? -1 : 1; const j = Math.floor(i / 2); dessus(c, (quoi === 'outils' ? OUTILS : ARMES)[(j + (s < 0 ? 3 : 0)) % 8]!, de(j), s, 7 + i); }
+  for (const x of [-1, 0, 1]) { const q = rectangleArrondi(x, 0, 0.14, 0.17, 0.015); ombreContact(c, q, 0.05, 0.6); polygoneEncre(c, q, '#e0b670', { ep: 0.016, graine: 4 }); filet(c, rectangleArrondi(x, 0, 0.1, 0.13, 0.01), alpha('#8a5630', 0.5), 0.007, true); rivet(c, x, 0, 0.022, '#5f8f9a'); }
 }
 /** La table de présentation. Dix objets, des armes ou des marchandises. */
 function table(c: Ctx, n: number, quoi: string): void {
@@ -162,7 +166,7 @@ function presentoir(c: Ctx, n: number): void {
   const q = rectangle(0, 0, 2.1, 1.04); ombreContact(c, q, 0.15, 0.6); plateau(c, 0, -0.14, 2.1, 0.76, 5, '#8a5630', { graine: 5, usure: 0.3 }); const g0 = c.createLinearGradient(0, -0.52, 0, 0.24); g0.addColorStop(0, alpha('#ffe9b8', 0.2)); g0.addColorStop(1, alpha('#1a0f14', 0.3)); remplir(c, rectangle(0, -0.14, 2.1, 0.76), g0);
   const bac = rectangle(0, 0.36, 2.1, 0.3); plateau(c, 0, 0.36, 2.1, 0.3, 2, '#6f4426', { graine: 8 }); ombreInterne(c, bac, 0.06, 0.55);
   const GRANDS: readonly (readonly [TypeOutil, QualiteOutil, number])[] = [['hache', 'fer', 0.72], ['pelle', 'fer', 0.56], ['pioche', 'acier', 0.64], ['hache', 'bronze', 0.72], ['pelle', 'acier', 0.56], ['faux', 'fer', 0.47]];
-  for (let i = 0; i < 6; i++) { const x = (i - 2.5) * 0.335 - (i === 5 ? 0.09 : 0); for (const s of [-1, 1]) { const y = -0.3; boule(c, x + s * 0.035, y, 0.014, '#dcae66', i); } if (i < n) { const [t, k, e] = GRANDS[i]!; poser(c, x + 0.03, -0.14, HAUT, e, () => { c.globalAlpha = 0.25; c.filter = 'brightness(0)'; outil(c, t, k, i); }); poser(c, x, -0.16, HAUT, e, () => outil(c, t, k, i)); } }
+  for (let i = 0; i < 6; i++) { const x = (i - 2.5) * 0.335 - (i === 5 ? 0.09 : 0); if (i < n) { const [t, k, e] = GRANDS[i]!; poser(c, x + 0.03, -0.14, HAUT, e, () => { c.globalAlpha = 0.25; c.filter = 'brightness(0)'; outil(c, t, k, i); }); poser(c, x, -0.16, HAUT, e, () => outil(c, t, k, i)); } }
   latte(c, 0, -0.5, 2.1, 0.08, '#c89552', { graine: 3, ep: 0.018, relief: 1 }); latte(c, 0, 0.22, 2.1, 0.05, '#c89552', { graine: 4, ep: 0.015, relief: 1 });
   for (let i = 6; i < n; i++) { const x = (i - 8.5) * 0.335; poser(c, x, 0.36, (i % 2 ? 0 : Math.PI) + 0.06 * (i % 3), i % 3 === 2 ? 0.46 : 0.66, () => outil(c, i % 3 === 2 ? 'collet' : 'marteau', i % 3 ? 'acier' : 'fer', i)); }
   latte(c, 0, 0.5, 2.1, 0.07, '#c89552', { graine: 6, ep: 0.018, relief: 1 }); for (const s of [-1, 1]) { latte(c, s * 1.02, 0, 1.04, 0.08, '#b07a44', { angle: Math.PI / 2, graine: 7 + s, ep: 0.018, relief: 1 }); for (const y of [-0.47, 0.22, 0.47]) ferrure(c, s * 1.02, y, 0.09, 0.08, { couleur: FER, graine: 4 }); } contourEncre(c, q, { ep: 0.024, graine: 3 });
@@ -223,8 +227,8 @@ export const RANGES: readonly Garni[] = [
   { nom: 'Fromages', places: 30, de: 'meules', dit: 'Une table à claies de 1,60 m, trois étages de meules.', dessiner: (c, n) => fromages(c, n) },
 ];
 export const PRESENTOIRS: readonly Garni[] = [
-  { nom: 'Outils', places: 12, de: 'outils', dit: 'Un panneau en pente de 2,10 m, et un rebord pour les petits.', dessiner: (c, n) => presentoir(c, n) },
+  { nom: 'Outils', places: 12, de: 'outils', dit: 'Un comptoir de 2,10 m : les outils y sont couchés, les petits devant.', dessiner: (c, n) => presentoir(c, n) },
   { nom: 'Armurier', places: 12, de: 'pièces', dit: 'Trois mannequins : cuir, acier et doré. Bottes, plastron, bras, casque.', dessiner: (c, n) => armurier(c, n) },
   { nom: 'Table', places: 10, de: 'objets', dit: 'Une table de 2 m pour tout poser à plat.', choix: [['armes', 'Armes'], ['marchandises', 'Marchandises']], dessiner: table },
-  { nom: 'Râtelier', places: 16, de: 'places prises', dit: 'Un chevalet de 2,10 m, garni des deux côtés.', choix: [['armes', 'Armes'], ['outils', 'Outils']], dessiner: ratelier },
+  { nom: 'Râtelier', places: 16, de: 'places prises', dit: 'Un chevalet de 2,10 m, garni des deux côtés, vu du dessus.', choix: [['armes', 'Armes'], ['outils', 'Outils']], dessiner: ratelier },
 ];

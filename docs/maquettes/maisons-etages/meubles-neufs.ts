@@ -1,6 +1,6 @@
 import type { Vec } from './rendu/contrat';
 import { contourEncre, ligneEncre, polygoneEncre, polyligneEncre, TRAIT, tracer } from './rendu/encre';
-import { ovale, rectangle, rectangleArrondi } from './rendu/formes';
+import { courbe, ovale, rectangle, rectangleArrondi } from './rendu/formes';
 import { envPourHeure } from './rendu/env';
 import { creerMeuble } from './rendu/meubles';
 import { PALETTE, alpha, assombrir, eclaircir } from './rendu/palette';
@@ -105,8 +105,14 @@ const DESSINS: readonly ((c: Ctx, richesse: number) => void)[] = [
     /** Les quatre faces du corps : le milieu du bord, l'angle qui met le dehors vers +y, et la profondeur de l'ouverture. */
     const FACES = [[0, 0.48, 0, 0.17], [0.6, -0.06, -CH, 0.15], [0, -0.6, Math.PI, 0.115], [-0.6, -0.06, CH, 0.15]] as const;
     const face = (f: (d: number) => void): void => { for (const [x, y, a, d] of FACES) { c.save(); c.translate(x, y); c.rotate(a); f(d); c.restore(); } };
-    // Le feu éclaire la dalle et la pièce, devant chaque ouverture.
-    face(() => { const g = c.createRadialGradient(0, 0, 0, 0, 0.1, 0.66); g.addColorStop(0, alpha('#ffd27a', 0.9)); g.addColorStop(0.35, alpha('#ff9a3a', 0.45)); g.addColorStop(1, alpha('#ff8a2a', 0)); c.fillStyle = g; c.fillRect(-0.7, -0.1, 1.4, 0.95); });
+    // Le feu brûle sous le bord : d'en haut, on ne voit que sa lumière, qui s'étale en éventail sur la dalle et le plancher, coupée par les barreaux.
+    face(() => {
+      for (let i = 0; i < 7; i++) { const w = 0.2 + i * 0.018; const W = 0.4 + i * 0.07; const D = 0.95 - i * 0.03; const g = c.createLinearGradient(0, -0.02, 0, D); g.addColorStop(0, alpha('#ffdf8e', 0.3)); g.addColorStop(0.3, alpha('#ffab45', 0.17)); g.addColorStop(0.7, alpha('#ff8a2a', 0.06)); g.addColorStop(1, alpha('#ff8a2a', 0)); c.fillStyle = g; tracer(c, courbe([{ x: -w, y: -0.03 }, { x: -W, y: D * 0.75 }, { x: 0, y: D }, { x: W, y: D * 0.75 }, { x: w, y: -0.03 }], 8)); c.fill(); }
+      for (const u of [-0.6, 0, 0.6]) { const g = c.createLinearGradient(0, 0, 0, 0.5); g.addColorStop(0, alpha('#4a1f0c', 0.2)); g.addColorStop(1, alpha('#4a1f0c', 0)); c.fillStyle = g; tracer(c, [{ x: u * 0.2 - 0.008, y: 0 }, { x: u * 0.2 + 0.008, y: 0 }, { x: u * 0.52 + 0.03, y: 0.5 }, { x: u * 0.52 - 0.03, y: 0.5 }]); c.fill(); }
+    });
+    /** Une braise tombée, avec sa petite lueur. */
+    const braise = (x: number, y: number, s: number, g: number): void => { const h = c.createRadialGradient(x, y, 0, x, y, s * 3); h.addColorStop(0, alpha('#ffb04a', 0.7)); h.addColorStop(1, alpha('#ff7a26', 0)); c.fillStyle = h; c.fillRect(x - s * 3, y - s * 3, s * 6, s * 6); polygoneEncre(c, ovale(x, y, s, s * 0.78, g, 0.2, g, 10), '#7a2a12', { ep: 0.005 }); polygoneEncre(c, ovale(x - s * 0.15, y - s * 0.15, s * 0.5, s * 0.36, g, 0.2, g, 8), '#ffc35a', { ep: 0.001 }); };
+    const cendres = (x: number, y: number, l: number, h: number, g: number): void => { for (let i = 0; i < 4; i++) { c.fillStyle = alpha(i % 2 ? '#d8d0c6' : '#8f877f', 0.38); tracer(c, ovale(x + (i - 1.5) * l * 0.16, y + (i % 2 ? 0.006 : -0.004), l * (0.34 - i * 0.04), h * (0.8 - i * 0.1), g + i, 0.18, 0, 20)); c.fill(); } };
     /** Un étage carrelé : chaque carreau a son motif bleu, ses joints et son reflet. */
     const carrelage = (x: number, y: number, l: number, h: number, n: number, m: number, g: number): void => {
       if (!r) { const q = rectangleArrondi(x, y, l, h, 0.04); blocsPierre(c, q, { teinte: '#b0603e', largeur: 0.2, hauteur: 0.1, graine: g }); contourEncre(c, q, { ep: TRAIT.moyen, graine: g }); return; }
@@ -127,23 +133,16 @@ const DESSINS: readonly ((c: Ctx, richesse: number) => void)[] = [
     // La couronne, un étage plus haut, bordée d'une moulure blanche.
     const moulure = rectangleArrondi(0, -0.1, 0.84, 0.74, 0.06); ombreContact(c, moulure, 0.14, 0.65); polygoneEncre(c, moulure, ['#8f4a30', '#3f6a3c', '#f4eedf', '#eebf4c'][r]!, { ep: TRAIT.moyen, graine: 3 }); biseau(c, moulure, 0.03, 1); carrelage(0, -0.1, 0.7, 0.6, 5, 4, 2);
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) { const z = ovale(sx * 0.38, -0.1 + sy * 0.33, 0.05, 0.05, 1, 0, 0, 20); ombreContact(c, z, 0.05, 0.6); polygoneEncre(c, z, or, { ep: 0.014 }); polygoneEncre(c, ovale(sx * 0.38 - 0.012, -0.1 + sy * 0.33 - 0.014, 0.018, 0.016, 1, 0, 0, 10), '#fbe7ab', { ep: 0.002 }); }
-    // Le milieu de chaque face s'ouvre sur le feu : une arche bordée, les braises, les flammes qui sortent vers la pièce, une grille.
+    // Le linteau de chaque ouverture : une pierre dans l'épaisseur du mur, chauffée par-dessous, et un mince fil de feu au ras du bord.
     face((d) => {
-      const arche = (w: number, h: number, e: number): { x: number; y: number }[] => [{ x: w, y: e }, ...Array.from({ length: 21 }, (_, i) => { const a = (i / 20) * Math.PI; return { x: w * Math.sign(Math.cos(a)) * Math.abs(Math.cos(a)) ** 0.55, y: -h * Math.sin(a) ** 0.55 }; }), { x: -w, y: e }];
-      const rebord = arche(0.3, d + 0.028, 0.02); ombreContact(c, rebord, 0.03, 0.5); polygoneEncre(c, rebord, ['#8f4a30', '#3f6a3c', '#f4eedf', or][r]!, { ep: 0.014, graine: 3 }); biseau(c, rebord, 0.012, 1);
-      // L'âtre dépasse un peu sur la dalle, pour les cendres.
-      const atre = rectangleArrondi(0, 0.045, 0.58, 0.1, 0.02); ombreContact(c, atre, 0.05, 0.55); polygoneEncre(c, atre, '#3b3942', { ep: 0.014, graine: 2 }); biseau(c, atre, 0.01, 0.9);
-      const feu = arche(0.245, d, 0.03); polygoneEncre(c, feu, '#2a120a', { ep: 0.014, graine: 2 }); c.save(); tracer(c, feu); c.clip();
-      const g = c.createRadialGradient(0, -d * 0.45, 0, 0, -d * 0.45, 0.27); g.addColorStop(0, '#fff3b4'); g.addColorStop(0.32, '#ffc14a'); g.addColorStop(0.68, '#f0701e'); g.addColorStop(1, '#7a2208'); c.fillStyle = g; c.fillRect(-0.3, -d, 0.6, d + 0.05);
-      for (const [x, a] of [[-0.09, 0.2], [0.08, -0.25]] as const) { const b = rectangleArrondi(x, -d * 0.55, 0.2, 0.038, 0.014, a); polygoneEncre(c, b, '#5a2a16', { ep: 0.008, graine: 2 }); ligneEncre(c, { x: x - 0.07, y: -d * 0.55 }, { x: x + 0.06, y: -d * 0.55 }, { ep: 0.009, graine: 3, couleur: '#ffb648' }); }
-      for (let i = 0; i < 9; i++) { const x = (i - 4) * 0.05; const k = 0.07 + 0.03 * ((i * 2) % 3); const y = -d * 0.5; polygoneEncre(c, [{ x: x - 0.026, y }, { x: x - 0.012, y: y + k * 0.5 }, { x: x + 0.008 * (i % 2 ? 1 : -1), y: y + k }, { x: x + 0.014, y: y + k * 0.5 }, { x: x + 0.026, y }, { x, y: y - 0.02 }], i % 2 ? '#ffe07a' : '#ff9a30', { ep: 0.002 }); }
-      for (let i = 0; i < 8; i++) polygoneEncre(c, ovale((i - 3.5) * 0.062, -d * 0.8 + 0.014 * (i % 3), 0.021, 0.016, i, 0.2, 0, 9), i % 2 ? '#ff7a26' : '#8a2c10', { ep: 0.005 });
-      c.restore();
-      // La grille, devant : une barre, et quatre barreaux vus par le haut.
-      ligneEncre(c, { x: -0.25, y: 0.03 }, { x: 0.25, y: 0.03 }, { ep: 0.03, graine: 2, couleur: '#1f1c22' }); ligneEncre(c, { x: -0.24, y: 0.026 }, { x: 0.24, y: 0.026 }, { ep: 0.011, graine: 2, couleur: '#8d8b97' });
-      for (const x of [-0.15, -0.05, 0.05, 0.15]) polygoneEncre(c, ovale(x, 0.03, 0.017, 0.017, 1, 0, 0, 12), or, { ep: 0.006 });
-      for (const s of [-1, 1]) { const z = ovale(s * 0.272, 0.03, 0.036, 0.036, 1, 0, 0, 18); ombreContact(c, z, 0.03, 0.55); polygoneEncre(c, z, or, { ep: 0.01 }); polygoneEncre(c, ovale(s * 0.272 - 0.009, 0.021, 0.012, 0.01, 1, 0, 0, 10), '#fff0c0', { ep: 0.001 }); }
+      const z = rectangleArrondi(0, -d * 0.36, 0.52, d * 0.68, 0.02); ombreContact(c, z, 0.025, 0.45); blocsPierre(c, z, { teinte: ['#9a7a64', '#a89d8c', '#d9d0bf', '#ece6da'][r]!, largeur: 0.18, hauteur: 0.3, graine: 4 }); const g = c.createLinearGradient(0, -d * 0.7, 0, 0); g.addColorStop(0, alpha('#3a1a0c', 0.05)); g.addColorStop(0.6, alpha('#3a1a0c', 0.3)); g.addColorStop(1, alpha('#1c0c08', 0.6)); c.fillStyle = g; tracer(c, z); c.fill(); biseau(c, z, 0.01, 0.9); contourEncre(c, z, { ep: 0.014, graine: 3 });
+      ligneEncre(c, { x: -0.215, y: 0.006 }, { x: 0.215, y: 0.006 }, { ep: 0.032, graine: 2, couleur: alpha('#ff8a2a', 0.75) }); ligneEncre(c, { x: -0.19, y: 0.008 }, { x: 0.19, y: 0.008 }, { ep: 0.012, graine: 3, couleur: '#ffe9a6' });
     });
+    // Chaque foyer a sa vie : des cendres, des braises tombées, une bûche qui dépasse, un cendrier de fer.
+    { const q = rectangleArrondi(0, 0.545, 0.46, 0.14, 0.02); ombreContact(c, q, 0.04, 0.55); polygoneEncre(c, q, '#4a4852', { ep: 0.014, graine: 3 }); const d = rectangleArrondi(0, 0.55, 0.39, 0.09, 0.015); polygoneEncre(c, d, '#2a2428', { ep: 0.008, graine: 2 }); cendres(0, 0.55, 0.36, 0.05, 3); for (const [x, y] of [[-0.11, 0.545], [0.03, 0.56], [0.13, 0.54]] as const) braise(x, y, 0.016, 4); polygoneEncre(c, rectangleArrondi(0, 0.635, 0.13, 0.035, 0.012), or, { ep: 0.01, graine: 2 }); }
+    cendres(-0.66, -0.02, 0.1, 0.16, 7); for (const [x, y, s] of [[-0.655, -0.12, 0.02], [-0.7, 0.03, 0.015], [-0.645, 0.08, 0.018]] as const) braise(x, y, s, 5);
+    { c.save(); c.translate(0.745, -0.1); c.rotate(0.22); const z = rectangleArrondi(0.02, 0, 0.3, 0.09, 0.025); ombreContact(c, z, 0.05, 0.6); planches(c, z, { angle: FO, teinte: '#7a4e2e', largeur: 0.09, longueur: 1, graine: 4 }); const g = c.createLinearGradient(-0.12, 0, 0.08, 0); g.addColorStop(0, '#ff9a30'); g.addColorStop(0.35, alpha('#5a1f0a', 0.9)); g.addColorStop(1, alpha('#2a120a', 0)); c.fillStyle = g; tracer(c, z); c.fill(); contourEncre(c, z, { ep: 0.013, graine: 3 }); polygoneEncre(c, ovale(0.165, 0, 0.018, 0.042, 1, 0, 0, 16), '#d3a26a', { ep: 0.008 }); c.restore(); cendres(0.66, 0.06, 0.1, 0.07, 9); braise(0.68, 0.07, 0.015, 6); }
+    cendres(0.04, -0.655, 0.3, 0.045, 11); for (const [x, y] of [[-0.09, -0.65], [0.12, -0.665]] as const) braise(x, y, 0.014, 8);
     // La sortie de cheminée, vue d'en haut : un collier, un rebord rond, et le noir du conduit.
     const collier = ovale(0, -0.1, 0.235, 0.235, 1, 0, 0, 44); ombreContact(c, collier, 0.12, 0.62); polygoneEncre(c, collier, '#57555f', { ep: TRAIT.fin, graine: 2 }); biseau(c, collier, 0.02, 1); for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.39; polygoneEncre(c, ovale(Math.cos(a) * 0.207, -0.1 + Math.sin(a) * 0.207, 0.014, 0.014, 1, 0, 0, 10), '#c9c7d2', { ep: 0.004 }); }
     const bordRond = ovale(0, -0.1, 0.175, 0.175, 1, 0, 0, 40); ombreContact(c, bordRond, 0.07, 0.6); polygoneEncre(c, bordRond, '#3d3b44', { ep: TRAIT.fin, graine: 2 }); c.strokeStyle = alpha('#d8d6e2', 0.6); c.lineWidth = 0.016; c.beginPath(); c.arc(0, -0.1, 0.155, 2.9, 4.9); c.stroke(); if (r > 1) { c.strokeStyle = or; c.lineWidth = 0.014; c.beginPath(); c.arc(0, -0.1, 0.172, 0, 7); c.stroke(); }

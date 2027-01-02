@@ -291,6 +291,23 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - « pour la page cinq autres rangement, aller voir ce que nous avons fait pour les tonneaux, represente moi les en dimension reelle, plus de contenu et plis de detail dans chaque. et vue de haut. vetement enleve. Le ratelier, on dirait un presentoir, mais garde le et refait le en detail, nous en aurons de besoin pour toute sorte de presentation, tel que les outils, mais les produits que les commercant voudront vendre, ce qui sera dans le prochain chapitre. produit le quand meme et fait un ratelier dans ce genre, tu as un armurier, une table, celle que tu vient de faire et un ratelir. fais le vue de haut avec quantité » : trois rangements refaits (maie 80, caisse 40, table à fromages 30), vêtements abandonnés ; quatre présentoirs (panneau à outils 12, armurier 12, table 10, râtelier double 16). Son image n'a donné que l'idée des meubles ; les dessins sont les nôtres. La vente par les commerçants : prochain chapitre.
 - « pour le poele, je veux que le centre de chaque cote soit le cote qui soit ouvert pas les coté, reprend lancienne version et corriger les 4 face » : REMPLACE les quatre coins ouverts. Le feu se voit au milieu de chacune des quatre faces.
 - « me refaire les niveaux d'acces pour les 7 meuble. Compris entre 3 et 20 », « tous different en terme de niveau pour les 7 meuble » : REMPLACE les niveaux proposés avant. Simple, bon, beau, superbe : panier du chat 3/6/10/14 ; lits superposés 4/7/11/15 ; malle 5/8/12/16 ; banc-coffre 6/9/13/17 ; poulie 7/10/14/18 ; paravent 8/11/15/19 ; poêle 9/12/16/20.
+- « on dirait que tu as juste copier la meme face chaque coté refait le et la lumiere va quand meme nous indique la presente d'un ouverture » : le feu ne se voit plus de face ; sa lumière sort en éventail des quatre côtés, et chaque côté a ses détails (cendrier, braises, bûche, cendres).
+- « au lieu de pepitte qui peut se trouver dans la mine, nous pouvons aussi fondre des pieces » : deuxième recette proposée, 1 000 pièces et 2 paniers de charbon pour 1 lingot de 1 000 pièces. À trancher : garder aussi les pépites (conseillé), ou seulement les pièces.
+- « met le en mode nuit aussi dans la maquette » : bouton « La nuit » pour les meubles neufs ; la lumière du poêle sort par ses quatre ouvertures et s'arrête aux murs.
+- « le ratelier est vue de face » : refait vu du dessus (poutre, têtes des armes et des outils vues par la tranche, lames raccourcies, ombre au sol).
+
+## Ses choix, tour 15 (« voici toutes ce que nous avons repondu »)
+
+- J’accepte : Les coffres qui se remplissent ; Le tas, les lingots et les sacs ; Trois rangements.
+- On change : La fiche d’une maison (cette fiche sera ou, dans royaume sur nos maison ? Mettre aussi le visuel du chapitre 6 sur la temperature.)
+- Passer d’une richesse à l’autre ? Il faut en fabriquer un neuf.
+- Un meuble plus riche fait-il mieux ? Oui, un peu : plus de repos, de place ou de chaleur, et il embellit la pièce.
+- Les bijoux et les diamants qu’on voit dans le coffre ? Ce sont mes vrais bijoux et mes vraies pierres, rangés dedans. (REMPLACE « c’est pour la beauté ».)
+- Et si j’ai besoin de l’argent d’un lingot ? Je dois d’abord le vendre à un marchand.
+- Quels présentoirs garder ? Les quatre.
+- Comment ouvrir cette fiche ? Dans Royaume, Domaine, comme aujourd’hui. (REMPLACE « En touchant la maison, puis « Gérer » ».)
+- Encore à revoir : Sept meubles neufs ; Fondre un lingot d’or ; Quatre présentoirs.
+- « me corriger ce que je demande si modification il y a mettre a voir » : la fiche est refaite dans la vraie page Maisons, version 2 (étage par étage), avec le plan coloré et les flammes du chapitre 6.
 
 ## Pas décidé
 

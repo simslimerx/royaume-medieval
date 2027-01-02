@@ -12,12 +12,13 @@ import { rendreTuile } from './tuiles-construire';
 import { TOTAL, dessinerChantier, dessinerDehors, etapeDe } from './chantier-soussol';
 import { type Temps, colorier, conseil, couleur, degres, mot as motChaleur } from './chaleur-dessin';
 import { type Incident, INCIDENTS, dessinerIncident } from './incidents-dessin';
-import { LANTERNES, type Source, assombrirSousSol, nuitSalle, porteeDe } from './sombre-dessin';
+import { LANTERNES, type Source, assombrirSousSol, nuitPoele, nuitSalle, porteeDe } from './sombre-dessin';
 import { SOLS, type Sol, VIVRES } from './decrepit-dessin';
 import { AGES, JOURS_REPARER, type Matiere, VIES, peindreAgee, soinDe } from './vieillir-dessin';
 import { CASIERS, dessinerCasier } from './casier-dessin';
 import type { Dedans } from './pendu-dessin';
 import { PRESENTOIRS, RANGES, type Garni } from './presentoirs-dessin';
+import { type Maison as MaisonFiche, creerFiche } from './fiche-maison';
 import { ETAPES_FONTE, ORS, TONNEAUX, VIANDE, dessinerFonte } from './variantes-dessin';
 import { dessinerCoffres, repartir } from './coffres-dessin';
 import { ETATS, MEUBLES_VIEUX, SIGNES, ageMeuble, dessinerUsure } from './meubles-vieux';
@@ -77,8 +78,6 @@ let ans = 0;
 let soin: 'personne' | 'gens' | 'manque' = 'personne';
 /** Ce que l'on a fait de la ruine. */
 let ruine: 'debout' | 'ramassee' | 'deblayee' | 'laissee' = 'debout';
-/** La fiche de la maison : trois présentations. */
-let fiche = 2;
 /** La ruine d'une maison qui avait des étages. */
 let hauts = false;
 /** La ruine laissée à la nature : deux, cinq ou dix ans. */
@@ -217,7 +216,7 @@ function habiller(): void {
   racine.classList.toggle('echelles', regle === 'echelles' || regle === 'grenier' || regle === 'fuite' || regle === 'vin');
   racine.classList.toggle('sans-etages', regle === 'vieillir' || regle === 'annees' || regle === 'ruine' || regle === 'neufs' || regle === 'coffres' || regle === 'casier' || regle === 'versions' || regle === 'fondre' || regle === 'usure' || regle === 'gerer' || regle === 'gout' || regle === 'escaliers' || regle === 'creuser' || regle === 'lucarnes' || regle === 'modeles' || regle === 'cout' || regle === 'ajout');
   touche.hidden = !(nouveau && regle === 'lucarnes');
-  colonne.classList.toggle('la', colonneLa); colonne.inert = !colonneLa; panneau.hidden = !(nouveau && !!regle); titre.hidden = !nouveau || n === null || regle === 'coffres' || regle === 'casier' || regle === 'versions' || regle === 'fondre' || regle === 'usure' || regle === 'neufs' || regle === 'vieillir' || regle === 'annees' || regle === 'ruine';
+  colonne.classList.toggle('la', colonneLa); colonne.inert = !colonneLa; panneau.hidden = !(nouveau && !!regle && regle !== 'gerer'); titre.hidden = !nouveau || n === null || regle === 'coffres' || regle === 'casier' || regle === 'versions' || regle === 'fondre' || regle === 'usure' || regle === 'neufs' || regle === 'vieillir' || regle === 'annees' || regle === 'ruine';
   if (n !== null) titre.textContent = NOMS[n]! + (regle === 'chaleur' ? ` · ${enDegres ? `${degres(n, temps())}°` : motChaleur(degres(n, temps()))}` : '');
   const bouton = (mot: string, nom: string, actif: boolean, f: () => void, classe = 'niveau'): HTMLButtonElement => { const b = document.createElement('button'); b.type = 'button'; b.className = classe; b.textContent = mot; b.setAttribute('aria-label', nom); b.setAttribute('aria-pressed', String(actif)); b.onclick = f; return b; };
   const etages = [2, 1, 0, -1, -2].filter((x) => maisons.some((m) => m.vues.has(x)));
@@ -271,7 +270,7 @@ function habiller(): void {
       const quoi = ([['vin', 'Vin'], ['biere', 'Bière'], ['viande', 'Viande'], ['poisson', 'Poisson'], ['pommes', 'Pommes']] as const).filter((_, i) => f.nom !== 'Robinet' || i < 2).map(([x, m]) => bouton(m, m, dedans === x, () => { dedans = x; habiller(); }, ''));
       return [dit(`${f.dit} ${q.n ? `${beau(q.n)} ${famille === 'tonneaux' && dedans !== 'vin' && dedans !== 'biere' ? 'morceaux' : f.de ?? q.de} sur ${beau(f.places)}.` : 'Vide.'}`), ...(b.length === 4 ? [rangee(b.slice(0, 2)), rangee(b.slice(2))] : [rangee(b.slice(0, 3)), ...(b.length > 3 ? [rangee(b.slice(3))] : [])]), ...(famille === 'tonneaux' ? [rangee(quoi)] : []), ...(f.choix ? [rangee(f.choix.map(([x, m]) => bouton(m, m, garniDe(f) === x, () => { garni[f.nom] = x; habiller(); }, '')))] : []), rangee([moins, plus]), rangee([['Vide', 0], ['À moitié', f.places / 2], ['Plein', f.places]].map(([m, x]) => bouton(String(m), String(m), q.n === x, mettre(Number(x)), '')))];
     },
-    fondre: () => { const d = document.createElement('div'); const b = ETAPES_FONTE.map((x, i) => bouton(x.nom, x.nom, fonte === i, () => { fonte = i; habiller(); }, '')); d.append(...b.slice(0, 2)); const e = document.createElement('div'); e.append(...b.slice(2)); return [dit(ETAPES_FONTE[fonte]!.dit), d, e]; },
+    fondre: () => { const d = document.createElement('div'); const b = ETAPES_FONTE.map((x, i) => bouton(x.nom, x.nom, fonte === i, () => { fonte = i; habiller(); }, '')); d.append(...b.slice(0, 2)); const e = document.createElement('div'); e.append(...b.slice(2)); const o = document.createElement('div'); o.append(...([['pieces', 'Avec des pièces'], ['pepites', 'Avec des pépites']] as const).map(([x, m]) => bouton(m, m, avecQuoi === x, () => { avecQuoi = x; fonte = 0; habiller(); }, ''))); return [dit(!fonte && avecQuoi === 'pepites' ? ETAPES_FONTE[0].pepites : ETAPES_FONTE[fonte]!.dit), o, d, e]; },
     coffres: () => {
       const regler = (g: Partial<Gout>, seul = false) => () => { if (!seul) verse = false; gout = { ...gout, ...g }; habiller(); };
       const plus = (x: number) => regler({ or: Math.max(0, Math.min(30000, gout.or + x)) });
@@ -297,31 +296,10 @@ function habiller(): void {
       const m = NEUFS[gout.modele]; const q = m?.rangs[richesse];
       const mot = !m ? `Les sept meubles, ${['simples', 'bons', 'beaux', 'superbes'][richesse]}. Touche un nom pour le voir de près.` : gout.modele === PARAVENT && lampe ? 'La lanterne n’éclaire que son côté : derrière le paravent, il fait noir.' : `${m.nom}, niveau ${q![0]}. ${q![1]}`;
       return [dit(mot), l(RICHESSES.map((x, i) => { const il = ilFaut(i); const ferme = il > niveauJoueur; const z = bouton(`${x}\n${ferme ? 'Dès le niveau' : 'Niveau'} ${il}`, `Richesse : ${x}`, richesse === i, () => { richesse = i; habiller(); }, ''); z.disabled = ferme; z.style.cssText = 'white-space:pre-line;line-height:1.15;font-size:12px;padding-inline:2px'; return z; })), l([Object.assign(document.createElement('span'), { textContent: 'Ton niveau' }), ...[3, 6, 10, 15, 20].map((x) => bouton(String(x), `Ton niveau : ${x}`, niveauJoueur === x, () => { niveauJoueur = x; while (richesse > 0 && ilFaut(richesse) > x) richesse--; habiller(); }, ''))]), l(b.slice(0, 3)), l(b.slice(3, 6)), l([...b.slice(6), bouton('Voir les sept', 'Voir les sept', gout.modele < 0, voir(-1), '')]),
+        ...(gout.modele !== PARAVENT ? [l([bouton('Le jour', 'Le jour', !nuitNeufs, () => { nuitNeufs = false; cle = ''; habiller(); }, ''), bouton('La nuit', 'La nuit', nuitNeufs, () => { nuitNeufs = true; cle = ''; habiller(); }, '')])] : []),
         ...(gout.modele === PARAVENT ? [l(([['', 'Le jour'], ['dessus', 'Lanterne derrière'], ['dessous', 'Devant']] as const).map(([x, mot2]) => bouton(mot2, mot2, lampe === x, () => { lampe = x; cle = ''; habiller(); }, '')))] : [])];
     },
-    gerer: () => {
-      const l = (nom: string, b: HTMLElement[]): HTMLElement => { const d = document.createElement('div'); if (nom) { const s = document.createElement('span'); s.textContent = nom; d.append(s); } d.append(...b); return d; };
-      const table = (...r2: readonly (readonly [string, string, boolean?])[]): HTMLElement => { const t2 = document.createElement('table'); for (const [a, b, mal] of r2) { const q = t2.insertRow(); q.insertCell().textContent = a; const c2 = q.insertCell(); c2.textContent = b; if (mal) c2.className = 'mal'; } return t2; };
-      const versions = l('Version', [1, 2, 3].map((v) => bouton(String(v), `Version ${v}`, v === fiche, () => { fiche = v; habiller(); }, '')));
-      const entretien = l('Entretien', [bouton('Mes gens', 'Entretien : mes gens', soin === 'gens', () => { soin = 'gens'; habiller(); }, ''), bouton('Moi', 'Entretien : moi', soin === 'personne', () => { soin = 'personne'; habiller(); }, '')]);
-      const PAR: Record<number, readonly (readonly [string, string, boolean?])[]> = {
-        2: [['État', 'Toit usé, à réparer', true], ['Chaleur', 'Froid', true], ['On y trouve', '5 lots de sacs, herbes']],
-        1: [['État', 'Bon'], ['Chaleur', 'Frais'], ['Dorment ici', '3 personnes, 3 lits']],
-        0: [['État', 'Bon'], ['Chaleur', 'Bon, l’âtre brûle'], ['Dorment ici', '1 personne, 1 lit']],
-        [-1]: [['État', 'Bon'], ['Chaleur', 'Frais, comme il faut'], ['On y trouve', 'Vin, légumes, 5 tonneaux']],
-      };
-      const t1 = document.createElement('p'); t1.textContent = 'La grande maison';
-      if (fiche === 1) return [t1, table(['État', 'Toit usé, à réparer', true], ['Chaleur', 'Bon en bas, froid en haut'], ['Dorment ici', '4 personnes, 4 lits'], ['Réserves', 'Grain au sec, vin au frais'], ['Valeur', '2 140 pièces']), entretien, versions];
-      if (fiche === 2) return [t1, l('', ([[2, 'Grenier'], [1, 'Étage'], [0, 'Bas'], [-1, 'Sous-sol']] as const).map(([x, mot]) => bouton(mot, mot, n === x, () => aller(x), ''))), table(...(PAR[n ?? 0] ?? PAR[0]!)), entretien, versions];
-      const a = maisons.find((m) => m.type === 'maison_artisan')!;
-      const liste = document.createElement('section'); liste.className = 'tranches';
-      for (const [x, nom, mot, mal] of [[2, 'Grenier', 'Toit usé, à réparer', true], [1, 'Étage', '3 dorment ici', false], [0, 'Bas', 'L’âtre brûle', false], [-1, 'Sous-sol', 'Vin et légumes au frais', false]] as const) {
-        const b = bouton('', nom, n === x, () => aller(x), ''); const i = a.vues.get(x)!; const v = document.createElement('canvas'); v.width = 168; v.height = 84;
-        const k = 168 / (10 * 56); const g = v.getContext('2d')!; g.fillStyle = x < 0 ? '#17110f' : '#5f9a30'; g.fillRect(0, 0, 168, 84); const h = app.session.partie.etat.maisons.find((m) => m.id === a.id)!; g.drawImage(i.c, 84 - (h.x + 4.5 - i.x) * 56 * k, 42 - (h.y + 2.3 - i.y) * 56 * k, i.c.width * k, i.c.height * k);
-        const s = document.createElement('strong'); s.textContent = nom; const p = document.createElement('em'); p.textContent = mot; if (mal) p.className = 'mal'; b.append(v, s, p); liste.append(b);
-      }
-      return [t1, liste, versions];
-    },
+    gerer: () => [],
     vieillir: () => {
       const l = (nom: string, b: HTMLElement[]): HTMLElement => { const d = document.createElement('div'); if (nom) { const s = document.createElement('span'); s.textContent = nom; d.append(s); } d.append(...b); return d; };
       const f = VIES[matiere];
@@ -446,11 +424,14 @@ const garni: Record<string, string> = {};
 const garniDe = (f: { nom: string; choix?: Garni['choix'] }): string => garni[f.nom] ?? f.choix?.[0]![0] ?? '';
 /** Où en est la fonte du lingot. */
 let fonte = 0;
+let avecQuoi: 'pieces' | 'pepites' = 'pieces';
 /** Le banc-coffre, du plus simple au plus riche ; et la lanterne, d'un côté ou de l'autre du paravent. */
 let richesse = 1;
 /** Le niveau du joueur, pour voir ce qui se débloque. */
 let niveauJoueur = 20;
 let lampe: '' | 'dessus' | 'dessous' = '';
+/** La page des meubles neufs, la nuit. */
+let nuitNeufs = false;
 /** Le meuble que l'on regarde vieillir ; -1 : les huit. */
 let meubleVu = -1;
 /** L'argent qui tombe petit à petit : une image à chaque poignée de pièces. */
@@ -474,6 +455,8 @@ let posees = true;
 let qualite = 0;
 
 let cle = '';
+const peints = document.createElement('canvas');
+let peintsCle = '';
 function peindre(): void {
   requestAnimationFrame(peindre);
   if (!app) return;
@@ -487,11 +470,11 @@ function peindre(): void {
     const la2 = visee()?.id ?? ''; if (la2 !== regardee) { regardee = la2; habiller(); }
   }
   const w = camera.vue;
-  const k = JSON.stringify([garni, fonte, regle === 'fondre' && (fonte === 1 || fonte === 2) ? Math.floor(performance.now() / 90) : 0, richesse, lampe, casier, meubleVu, age, dedans, famille, FAMILLES[famille]!.i, FAMILLES[famille]!.n, w.cx, w.cy, w.echelle, camera.largeur, camera.hauteur, n, nouveau, gout]);
+  const k = JSON.stringify([avecQuoi, garni, fonte, regle === 'fondre' && (fonte === 1 || fonte === 2) ? Math.floor(performance.now() / 90) : 0, richesse, lampe, casier, meubleVu, age, dedans, famille, FAMILLES[famille]!.i, FAMILLES[famille]!.n, w.cx, w.cy, w.echelle, camera.largeur, camera.hauteur, n, nouveau, gout]);
   const joue = nouveau && regle === 'chantier' && (n === -1 || n === 0);
   const bouge = nouveau && regle === 'incidents' && n === INCIDENTS[incident].n;
   const noir = nouveau && regle === 'sombre' && n === -1;
-  const veille = nouveau && regle === 'neufs' && n === 0 && gout.modele === PARAVENT && !!lampe;
+  const veille = nouveau && regle === 'neufs' && n === 0 && (gout.modele === PARAVENT ? !!lampe : nuitNeufs);
   if (k === cle && !joue && !bouge && !noir && !veille) return;
   cle = k;
   const r = Math.min(2, devicePixelRatio || 1);
@@ -535,14 +518,24 @@ function peindre(): void {
     c.save(); c.translate(o.x, o.y); c.scale(w.echelle, w.echelle);
     if (regle === 'coffres') dessinerCoffres(c, 0, 0, gout.or, gout.ouvert, gout.parTerre);
     else if (regle === 'neufs') {
-      dessinerNeufs(c, gout.modele, richesse);
+      if (veille) {
+        // La nuit bouge à chaque image, pas les meubles : on les garde peints.
+        if (peintsCle !== k) { peintsCle = k; peints.width = toile.width; peints.height = toile.height; const d = peints.getContext('2d')!; d.setTransform(c.getTransform()); dessinerNeufs(d, gout.modele, richesse); }
+        c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(peints, 0, 0); c.restore();
+      } else dessinerNeufs(c, gout.modele, richesse);
       if (gout.modele === PARAVENT && lampe) {
         const feu = { x: 2.75, y: lampe === 'dessus' ? 1.05 : 3.55 }; for (const q of creerMeuble('lanterne', feu.x, feu.y, 0, { graine: 3 })) q.dessiner(c, { ...envPourHeure(13), pxParM: 110 });
-        const plis = PLIS.map((p) => ({ x: 2.75 + p.x * 1.45, y: 2.3 + p.y * 1.45 })); nuitSalle(c, feu, plis.slice(1).map((p, i) => [plis[i]!, p] as const), performance.now() / 1000);
+        const plis = PLIS.map((p) => ({ x: 2.75 + p.x * 1.45, y: 2.3 + p.y * 1.45 })); nuitSalle(c, [feu], plis.slice(1).map((p, i) => [plis[i]!, p] as const), performance.now() / 1000);
+      }
+      else if (nuitNeufs && gout.modele !== PARAVENT) {
+        const s = performance.now() / 1000;
+        if (gout.modele === 3) nuitPoele(c, 2.75, 2.3, 1.6, s);
+        else if (gout.modele < 0) nuitPoele(c, 4.6, 1.35, 0.68, s);
+        else { const feu = { x: 1.1, y: 3.6 }; for (const q of creerMeuble('lanterne', feu.x, feu.y, 0, { graine: 3 })) q.dessiner(c, { ...envPourHeure(13), pxParM: 110 }); nuitSalle(c, [feu], [], s); }
       }
     }
     else if (regle === 'usure') dessinerUsure(c, 0, 0, meubleVu, ageMeuble(age));
-    else if (regle === 'fondre') dessinerFonte(c, fonte);
+    else if (regle === 'fondre') dessinerFonte(c, fonte, avecQuoi);
     else if (regle === 'versions') { const q = FAMILLES[famille]!; const f = q.v[q.i]!; if (f.de) { c.save(); c.translate(2.1, 1.72); } f.dessiner(c, q.n, (f.de ? garniDe(f) : dedans) as never); if (f.de) c.restore(); }
     else dessinerCasier(c, casier === 4 ? 1.94 : 2.05, casier === 3 ? 0.62 : casier === 4 ? 0.2 : 0.14, casier, gout.bouteilles, 1.32);
     c.restore();
@@ -565,9 +558,30 @@ const SITUATIONS: Record<string, { n: number | null; large: number; dx?: number;
   balcon: { n: 1, large: 11.5, dx: 1.4, dy: 1.5 }, dessous: { n: 0, large: 11.5, dx: 1.4, dy: 1.5 }, gout: { n: 1, large: 13, dx: 0.3, dy: 3.2, regle: 'gout' },
   echelles: { n: 1, large: 5.6, dx: 0.35, dy: -1.1, regle: 'echelles' }, modeles: { n: 0, large: 6.2, dx: -1.75, dy: 0.1, gout: { essai: 'echelles' }, regle: 'modeles' }, escaliers: { n: 0, large: 6.6, dx: -1.75, dy: 0.2, gout: { essai: true }, regle: 'escaliers' }, dehors: { n: 1, large: 11, dx: 3.4, dy: 3.2, gout: { dehors: 'droit', niveau: 4 }, regle: 'dehors' }, 'places-escaliers': { n: 0, large: 11, dx: 0.5, dy: 0.5, gout: { monte: 'escalier', niveau: 4 } },
 };
+/** La fiche s'ouvre dans Royaume, Domaine, Maisons : la vraie page du jeu, où « Voir » devient « Gérer ». */
+const fiche = creerFiche({
+  temps, changer: (x) => { if (x.hiver !== undefined) hiver = x.hiver; if (x.feu !== undefined) { gout = { ...gout, feu: x.feu }; rebatir(); } },
+  carte: (id) => { fiche.fermer(); laisser = true; [...racine.querySelectorAll<HTMLElement>('button[data-cle^="logement/"]')].find((b) => b.dataset['cle'] === `logement/${id}`)?.click(); laisser = false; },
+});
+let laisser = false;
+const toucher = (mot: string): void => [...racine.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.getClientRects().length > 0 && b.textContent!.trim().startsWith(mot))?.click();
+racine.addEventListener('click', (ev) => {
+  const q = ev.target as Element; if (!nouveau || regle !== 'gerer' || laisser || fiche.boite.contains(q)) return;
+  const ligne = q.closest('.ligne-r'); const voir = q.closest<HTMLElement>('button'); const cleLa = (voir?.dataset['cle'] ? voir : ligne?.querySelector<HTMLElement>('button[data-cle]'))?.dataset['cle'] ?? '';
+  const id = /^logement\/(.+)$/.exec(cleLa)?.[1] ?? (voir ? undefined : /^meubler\/(.+)$/.exec(cleLa)?.[1]);
+  const h = id && app.session.partie.etat.maisons.find((m) => m.id === id);
+  if (!h) { fiche.fermer(); return; }
+  ev.preventDefault(); ev.stopImmediatePropagation();
+  const a = maisons.find((m) => m.id === id); const grande = a?.type === 'maison_artisan';
+  const vues = new Map<number, { c: HTMLCanvasElement; x: number; y: number }>(grande ? a!.vues : []);
+  fiche.ouvrir({ id: h.id, nom: ligne?.querySelector('b')?.textContent ?? 'Maison', x: h.x, y: h.y, vues, grande } satisfies MaisonFiche);
+}, true);
+setInterval(() => { if (!nouveau || regle !== 'gerer') return; for (const b of racine.querySelectorAll<HTMLElement>('.maisons-r button[data-cle^="logement/"]')) if (b.textContent === 'Voir') { b.textContent = 'Gérer'; b.setAttribute('aria-label', b.getAttribute('aria-label')!.replace('Voir sur la carte', 'Gérer')); } }, 120);
 async function montrer(id: string): Promise<void> {
   const s = SITUATIONS[id];
   if (!s) return;
+  fiche.fermer();
+  if (racine.querySelector('.royaume')?.getClientRects().length) { toucher('Retour'); await attendre(200); }
   const { session } = app;
   const a = maisons.find((m) => m.type === 'maison_artisan');
   if (!a) return;
@@ -584,7 +598,7 @@ async function montrer(id: string): Promise<void> {
   denree = 'legumes'; ici = 'maison_artisanfalse';
   if (id === 'chaleur') { couleurs = true; enDegres = false; }
   incident = 'toit'; regleA = null; hauts = id === 'ruine'; meubleVu = -1;
-  matiere = 'torchis'; age = id === 'usure' ? 3 : id === 'annees' ? 0 : id === 'ruine' ? 4 : 2; ans = 0; soin = id === 'gerer' ? 'gens' : 'personne'; ruine = 'debout'; fiche = 2;
+  matiere = 'torchis'; age = id === 'usure' ? 3 : id === 'annees' ? 0 : id === 'ruine' ? 4 : 2; ans = 0; soin = id === 'gerer' ? 'gens' : 'personne'; ruine = 'debout';
   saison(nouveau && (id === 'chaleur' || id === 'incidents'));
   const c = { x: a.centre.x + (s.dx ?? 0.6), y: a.centre.y + (s.dy ?? 0.5) };
   session.camera.recadrer({ x0: c.x - s.large / 2, x1: c.x + s.large / 2, y0: c.y - s.large * 0.55, y1: c.y + s.large * 0.55 }, { marge: 0, anime: false });
@@ -594,6 +608,7 @@ async function montrer(id: string): Promise<void> {
   const debut = performance.now();
   await attendre(500);
   while (!app.moteur.pret() && performance.now() - debut < 20000) await attendre(100);
+  if (id === 'gerer') { hiver = true; for (const q of ['Royaume', 'Domaine', 'Maisons']) { toucher(q); await attendre(250); } }
   parent.postMessage({ maquette: 'pret', id }, '*');
 }
 addEventListener('message', (ev: MessageEvent<{ situation?: string; cote?: string }>) => {
@@ -609,7 +624,7 @@ void (async () => {
   p.nom = 'Pays d’exemple';
   document.querySelector('#attente')?.remove();
   app = creerApplication(racine, p, (x) => console.error(x), { nom: p.nom, cle: 'maquette', accueil: () => {} });
-  racine.querySelector('canvas.scene')!.after(toile, touche, titre, colonne, panneau);
+  racine.querySelector('canvas.scene')!.after(toile, touche, titre, colonne, panneau); racine.append(fiche.boite);
   rebatir();
   habiller();
   Object.assign(window, { jeu: app, montrer, avancer: (s: number) => { parti = performance.now() - s * 1000; }, regler: (x: boolean) => { nouveau = x; } });

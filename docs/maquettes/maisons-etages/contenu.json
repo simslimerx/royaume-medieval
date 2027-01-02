@@ -1,6 +1,6 @@
 {
  "titre": "La mise à jour des maisons",
- "cle": "maquette-maisons-14",
+ "cle": "maquette-maisons-15",
  "recherche": "Maquette interactive d’un jeu de village médiéval vu de dessus : deux téléphones côte à côte, le jeu d’aujourd’hui et la proposition. On y essaie les étages, le grenier, le sous-sol et le balcon des maisons, puis on copie ses choix.",
  "chapitres": [
   {
@@ -214,44 +214,38 @@
     {
      "id": "neufs",
      "nom": "Sept meubles neufs",
-     "dit": "Change la richesse, puis baisse « Ton niveau » pour voir ce qui se bloque.",
-     "avant": "« Je veux que le centre de chaque côté soit ouvert, pas les coins. » « Refaire les niveaux d’accès, compris entre 3 et 20, tous différents pour les 7 meubles. »",
-     "fait": "Le poêle est ouvert sur le feu au milieu de ses quatre faces, et ses coins sont refermés. Pour une même richesse, deux meubles ne demandent jamais le même niveau."
+     "dit": "Touche « La nuit » pour voir le poêle éclairer. Change la richesse, et « Ton niveau » pour voir ce qui se bloque.",
+     "avant": "« On dirait que tu as juste copié la même face chaque côté, refais-le, et la lumière va quand même nous indiquer la présence d’une ouverture. » « Les niveaux d’accès compris entre 3 et 20, tous différents. »",
+     "fait": "Le feu du poêle brûle sous le bord : d’en haut, on voit sa lumière sortir des quatre côtés. Chaque côté est différent : un cendrier, des braises, une bûche qui dépasse, des cendres. Pour une même richesse, deux meubles ne demandent jamais le même niveau. La nuit, sa lumière sort par les quatre ouvertures et s’arrête aux murs. Pour une richesse plus haute, on fabrique un meuble neuf."
     },
     {
      "id": "coffres",
      "nom": "Les coffres qui se remplissent",
-     "dit": "Touche « Remplir » et regarde l’or monter. Ajoute ou enlève aussi un peu à la fois.",
-     "avant": "« Le tas d’or pourrait être plus varié : deux tas qui fusionnent, avec des reliefs comme des montagnes. »",
-     "fait": "L’or par terre fait deux montagnes, avec leurs sommets et leurs crêtes. En grossissant, elles se rejoignent en une seule. Les coffres se remplissent toujours petit à petit, et montrent des bijoux quand ils sont riches."
+     "dit": "Touche « Remplir » et regarde l’or monter. Ajoute ou enlève aussi un peu à la fois."
     },
     {
      "id": "ors",
      "nom": "Le tas, les lingots et les sacs",
-     "dit": "Touche une version, puis ajoute ou prends des pièces.",
-     "avant": "« On garde seulement le tas et les lingots. » « Les sacs peuvent être déposés sur un meuble, valant 1 500 pièces. » « Refaire les lingots. »",
-     "fait": "Les piles et le tapis sont enlevés. Les lingots sont refaits, avec leurs côtés inclinés et une couronne frappée dessus. Les sacs se posent sur un meuble, comme ici une table."
+     "dit": "Touche une version, puis ajoute ou prends des pièces."
     },
     {
      "id": "fondre",
      "nom": "Fondre un lingot d’or",
-     "dit": "Touche les quatre étapes, de gauche à droite.",
-     "avant": "« Ce serait une recette à faire dans le fourneau à lingots. »",
-     "fait": "Huit pépites d’or et deux paniers de charbon donnent un lingot valant 1 000 pièces. C’est le four de fondeur du jeu : il fond déjà l’or et il lui faut un fondeur."
+     "dit": "Choisis les pièces ou les pépites, puis touche les quatre étapes.",
+     "avant": "« Au lieu de pépites qui peuvent se trouver dans la mine, nous pouvons aussi fondre des pièces. »",
+     "fait": "Deux façons de faire un lingot de 1 000 pièces, au four de fondeur : 1 000 pièces, ou huit pépites d’or. Il faut aussi deux paniers de charbon. Pour ravoir l’argent, il faut vendre le lingot à un marchand."
     },
     {
      "id": "rangements",
      "nom": "Trois rangements",
-     "dit": "Touche un rangement, choisis ce qu’on met dedans, puis vide-le ou remplis-le.",
-     "avant": "« Aller voir ce que nous avons fait pour les tonneaux, en dimension réelle, plus de contenu et plus de détail, vue de haut, vêtement enlevé. »",
-     "fait": "La maie, la caisse et la table à fromages sont refaites à leur vraie taille. Elles tiennent plus de choses et se vident couche par couche. Les vêtements sont enlevés."
+     "dit": "Touche un rangement, choisis ce qu’on met dedans, puis vide-le ou remplis-le."
     },
     {
      "id": "presentoirs",
      "nom": "Quatre présentoirs",
      "dit": "Touche un présentoir, puis enlève ou remets les objets un par un.",
-     "avant": "« Le râtelier, on dirait un présentoir, garde-le et refais-le en détail. » « Un armurier, une table, celle que tu viens de faire et un râtelier. »",
-     "fait": "Le panneau à outils, l’armurier, la table et le râtelier double. Ils serviront chez toi, et aux commerçants dans le prochain chapitre."
+     "avant": "« Le râtelier est vu de face. »",
+     "fait": "Le râtelier est refait vu du dessus : la poutre, le haut des armes, et les lames qui descendent vers le sol. Les trois autres sont le comptoir à outils, l’armurier et la table. Ils serviront chez toi, et aux commerçants dans le prochain chapitre."
     }
    ]
   },
@@ -261,9 +255,9 @@
     {
      "id": "gerer",
      "nom": "La fiche d’une maison",
-     "dit": "Trois versions, à choisir en bas. Essaie les boutons de chacune.",
-     "avant": "Un chapitre sur la gestion d’une maison.",
-     "fait": "Version 1, une seule fiche. Version 2, étage par étage. Version 3, la maison en tranches, avec une petite image par étage."
+     "dit": "Touche « Gérer » à côté de Maison 1, puis change d’étage. Essaie aussi l’hiver et l’été.",
+     "avant": "« Cette fiche sera où, dans Royaume sur nos maisons ? Mettre aussi le visuel du chapitre 6 sur la température. »",
+     "fait": "Elle s’ouvre dans Royaume, Domaine, Maisons. On y voit le plan de chaque étage avec les couleurs de la chaleur, et la petite flamme sur chaque bouton. « Voir » montre encore la maison sur la carte."
     }
    ]
   }
@@ -1013,7 +1007,8 @@
    "reponses": [
     "On améliore le meuble sur place, en payant la différence",
     "Il faut en fabriquer un neuf"
-   ]
+   ],
+   "choisie": 1
   },
   {
    "chapitre": 9,
@@ -1022,7 +1017,8 @@
    "reponses": [
     "Oui, un peu : plus de repos, de place ou de chaleur, et il embellit la pièce",
     "Non, il embellit seulement la pièce"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 9,
@@ -1072,7 +1068,7 @@
     "C’est pour la beauté : plus il y a d’argent, plus on en voit",
     "Ce sont mes vrais bijoux et mes vraies pierres, rangés dedans"
    ],
-   "choisie": 0
+   "choisie": 1
   },
   {
    "chapitre": 9,
@@ -1095,12 +1091,22 @@
   },
   {
    "chapitre": 9,
+   "cle": "lingot-avec",
+   "texte": "Avec quoi fait-on un lingot ?",
+   "reponses": [
+    "Les deux : 1 000 pièces, ou huit pépites de la mine",
+    "Seulement des pièces"
+   ]
+  },
+  {
+   "chapitre": 9,
    "cle": "lingot-retour",
    "texte": "Et si j’ai besoin de l’argent d’un lingot ?",
    "reponses": [
     "Je le dépense comme mes pièces : il compte dans ma bourse",
     "Je dois d’abord le vendre à un marchand"
-   ]
+   ],
+   "choisie": 1
   },
   {
    "chapitre": 9,
@@ -1109,7 +1115,8 @@
    "reponses": [
     "Les quatre",
     "J’écris lesquels dans la case du haut"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 10,
@@ -1131,7 +1138,7 @@
     "Dans Royaume, Domaine, comme aujourd’hui",
     "Les deux"
    ],
-   "choisie": 0
+   "choisie": 1
   }
  ]
 }

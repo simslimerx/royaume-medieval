@@ -88,14 +88,26 @@ export function assombrirSousSol(c: Ctx, o: Vec, source: Source, qualite: number
   c.restore();
 }
 
-/** La grande salle, la nuit, avec une seule lanterne : les murs et le paravent arrêtent sa lumière. */
-export function nuitSalle(c: Ctx, feu: Vec, ecran: readonly (readonly [Vec, Vec])[], temps: number): void {
+/** La grande salle, la nuit : chaque feu n'éclaire que ce qu'il voit ; les murs, le paravent et le corps du poêle arrêtent sa lumière. `halos` : ce qu'on devine dans le noir. */
+export function nuitSalle(c: Ctx, points: readonly Vec[], ecran: readonly (readonly [Vec, Vec])[], temps: number, { r = 4.6, vif = 0.35, clair = 1, halos = [] as readonly (Vec & { r: number; clair: number })[], cache = null as readonly Vec[] | null } = {}): void {
   const coins: readonly Vec[] = [{ x: 0.08, y: 0.18 }, { x: 5.4, y: 0.18 }, { x: 5.4, y: 4.4 }, { x: 0.08, y: 4.4 }];
-  const murs = [...ecran, ...coins.map((p, i) => [p, coins[(i + 1) % 4]!] as const)]; const f: Feu = { ...feu, r: 4.6, clair: 1, vif: 0.35, graine: 2 };
-  const vu = eclaire(feu, 6, { murs, portes: [] }, 0.05);
+  const murs = [...ecran, ...coins.map((p, i) => [p, coins[(i + 1) % 4]!] as const)];
+  const feux = points.map((p, i): Feu & { vu: Path2D } => ({ ...p, r, clair, vif, graine: 2 + i * 1.7, vu: eclaire(p, 6, { murs, portes: [] }, 0.05) }));
   nuit ??= document.createElement('canvas'); nuit.width = c.canvas.width; nuit.height = c.canvas.height;
-  const k = nuit.getContext('2d')!; k.fillStyle = '#0a0714e0'; k.fillRect(0, 0, nuit.width, nuit.height); k.setTransform(c.getTransform()); k.globalCompositeOperation = 'destination-out'; k.save(); k.clip(vu);
-  for (const q of langues(f, temps)) { const g = k.createRadialGradient(q.x, q.y, 0, q.x, q.y, q.r); g.addColorStop(0, alpha('#000000', q.clair)); g.addColorStop(0.6, alpha('#000000', q.clair * 0.8)); g.addColorStop(1, alpha('#000000', 0)); k.fillStyle = g; k.fillRect(q.x - q.r, q.y - q.r, q.r * 2, q.r * 2); } k.restore();
+  const k = nuit.getContext('2d')!; k.fillStyle = '#0a0714e0'; k.fillRect(0, 0, nuit.width, nuit.height); k.setTransform(c.getTransform()); k.globalCompositeOperation = 'destination-out';
+  const percer = (q: Vec & { r: number; clair: number }): void => { const g = k.createRadialGradient(q.x, q.y, 0, q.x, q.y, q.r); g.addColorStop(0, alpha('#000000', q.clair)); g.addColorStop(0.6, alpha('#000000', q.clair * 0.8)); g.addColorStop(1, alpha('#000000', 0)); k.fillStyle = g; k.fillRect(q.x - q.r, q.y - q.r, q.r * 2, q.r * 2); };
+  // Le dessus d'un poêle ne reçoit pas la lumière de son propre feu.
+  const hors = (d: Ctx): void => { if (!cache) return; const p = new Path2D(); p.rect(-50, -50, 100, 100); cache.forEach((q, i) => (i ? p.lineTo(q.x, q.y) : p.moveTo(q.x, q.y))); p.closePath(); d.clip(p, 'evenodd'); };
+  for (const q of halos) percer(q);
+  for (const f of feux) { k.save(); hors(k); k.clip(f.vu); for (const q of langues(f, temps)) percer(q); k.restore(); }
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(nuit, 0, 0); c.restore();
-  c.save(); c.clip(vu); const e = eclat(f, temps); for (const [mode, force] of [['soft-light', 0.7], ['multiply', 0.35]] as const) { c.globalCompositeOperation = mode; const g = c.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r); g.addColorStop(0, alpha('#ffe0a0', force * e)); g.addColorStop(0.5, alpha('#ffa548', force * e * 0.8)); g.addColorStop(1, alpha('#d0601c', 0)); c.fillStyle = g; c.fillRect(f.x - f.r, f.y - f.r, 2 * f.r, 2 * f.r); } c.restore();
+  for (const f of feux) { c.save(); hors(c); c.clip(f.vu); const e = eclat(f, temps); for (const [mode, force] of [['soft-light', 0.7], ['multiply', 0.35]] as const) { c.globalCompositeOperation = mode; const g = c.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r); g.addColorStop(0, alpha('#ffe0a0', force * e * clair)); g.addColorStop(0.5, alpha('#ffa548', force * e * 0.8 * clair)); g.addColorStop(1, alpha('#d0601c', 0)); c.fillStyle = g; c.fillRect(f.x - f.r, f.y - f.r, 2 * f.r, 2 * f.r); } c.restore(); }
+}
+/** Le poêle la nuit : le feu est dedans, et sa lumière ne sort que par les quatre ouvertures. `x`, `y`, `k` : sa place et son échelle. */
+export function nuitPoele(c: Ctx, x: number, y: number, k: number, temps: number): void {
+  const de = (u: number, w: number): Vec => ({ x: x + u * k, y: y + (w - 0.06) * k }); const [L, H, o] = [0.6, 0.54, 0.23];
+  const corps = [...[-1, 1].flatMap((s) => [-1, 1].flatMap((t) => [[de(t * o, s * H), de(t * L, s * H)], [de(s * L, t * o), de(s * L, t * H)]] as [Vec, Vec][]))];
+  // Trois points par ouverture : l'ombre des coins s'adoucit au lieu de se couper net.
+  const points = [-0.16, 0, 0.16].flatMap((u) => [de(u, H - 0.07), de(L - 0.07, u), de(u, 0.07 - H), de(0.07 - L, u)]);
+  nuitSalle(c, points, corps, temps, { r: 3 * Math.min(1, k * 0.9), vif: 1, clair: 0.5, halos: [{ ...de(0, 0), r: 2.1 * k, clair: 0.42 }], cache: [de(-L, -H), de(L, -H), de(L, H), de(-L, H)] });
 }
