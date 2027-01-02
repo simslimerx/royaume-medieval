@@ -329,6 +329,8 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - Ses vrais bijoux dans les coffres d’argent : des places à part. Chaque coffre garde autant de pièces qu’avant, et gagne quelques places pour les bijoux et les pierres.
 - « Mettre 45 ans » : la pierre de taille dure 45 ans (REMPLACE 20). La brique garde 15.
 - « Rajoute aussi dans les travail dans la fiche employé entretenir maison » : un travail de plus à donner à un employé, « Entretenir les maisons », dans la liste de ses travaux. Proposé : celui qui l’a dans sa liste fait les visites de l’année et les réparations demandées ; si personne ne l’a, ceux qui sont libres s’en chargent, comme décidé avant.
+- Où vont ses pièces, entre le coffre et le tas par terre ? « Le coffre d’abord » : les coffres se remplissent en premier ; le tas prend ce qui déborde, et baisse en premier quand on dépense.
+- Le casier à vin et la caisse, plus grands dans la maquette que dans le jeu : « La taille du jeu » ; même dessin, mêmes places, plus serré.
 
 Dans ce cahier, quand deux lignes se contredisent, la plus récente (la plus basse) l’emporte.
 
