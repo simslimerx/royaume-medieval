@@ -44,14 +44,14 @@ export function troisRangees(): { e: EtatJeu; rangees: Rangee[][]; pre: { x: num
   return { e, rangees, pre: d.pre };
 }
 /** Six coffres ouverts et leurs bijoux, deux sacs et un tas d'or, avec tant de pièces. */
-export function tresor(pieces: number, ouvert = true): { e: EtatJeu; coffres: Rangee[]; sacs: Rangee[]; tas: Rangee } {
+export function tresor(pieces: number, ouvert = true, melange = false): { e: EtatJeu; coffres: Rangee[]; sacs: Rangee[]; tas: Rangee } {
   const d = domaine(); let e = allumer(d.e); let x = d.pre.x + 2;
   const contenus = new Map<string, Partial<Record<IdRessource, number>>>();
   const poser = (type: string, ou: P, quoi = {}): Rangee => { e = bon(M.poserMeuble(e, { type, point: ou, angle: 0 })).etat; const id = e.meubles.at(-1)!.id; contenus.set(id, quoi); return { type, quoi, id, ou }; };
   const coffres = COFFRES.map((type) => { const f = MEUBLES[type]!; x += f.l / 2; const r = poser(type, { x, y: d.pre.y + 3 }, Object.fromEntries(BIJOUX.slice(0, CAPACITES_MAISONS[type]!.quantite).map((b) => [b, 1]))); x += f.l / 2 + 0.6; return r; });
-  // Une caisse de barres et un coffre où tout se mêle : chaque chose s'y reconnaît.
-  poser('caisse', { x: d.pre.x + 11, y: d.pre.y + 5 }, { fer: 8, cuivre: 8, bronze: 8 });
-  poser('coffre', { x: d.pre.x + 11, y: d.pre.y + 6.5 }, { tissu: 5, livres: 4, bougies: 4, diamant: 3, bijoux_couronne: 2, or: 3 });
+  // `melange`, pour les captures : une caisse de barres et un coffre où tout se mêle, chaque chose s'y reconnaît.
+  if (melange) poser('caisse', { x: d.pre.x + 11, y: d.pre.y + 5 }, { fer: 8, cuivre: 8, bronze: 8 });
+  if (melange) poser('coffre', { x: d.pre.x + 11, y: d.pre.y + 6.5 }, { tissu: 5, livres: 4, bougies: 4, diamant: 3, bijoux_couronne: 2, or: 3 });
   poser('table_bois', { x: d.pre.x + 4, y: d.pre.y + 5.5 });
   const sacs = [-0.35, 0.35].map((k) => poser('sac_pieces', { x: d.pre.x + 4 + k, y: d.pre.y + 5.5 }));
   const tas = poser('tas_or', { x: d.pre.x + 8, y: d.pre.y + 6 });

@@ -10852,7 +10852,7 @@ async function preparerPleines() {
   M.brancherCarte(c.generateur, c.climatPour);
   const texte = (nom, e) => JSON.stringify({ nom, partie: M.serialiser(e) });
   const { e, rangees, pre } = R.troisRangees();
-  const coffres = Object.fromEntries([500, 5000, 46050].map((n) => { const t = R.tresor(n); return [n, { texte: texte(`Or ${n}`, t.e), coffres: t.coffres, tas: t.tas, sacs: t.sacs }]; }));
+  const coffres = Object.fromEntries([500, 5000, 46050].map((n) => { const t = R.tresor(n, true, true); return [n, { texte: texte(`Or ${n}`, t.e), coffres: t.coffres, tas: t.tas, sacs: t.sacs }]; }));
   const tas = [500, 5000, 30000].map((n) => { const t = R.tasSeul(n); return { n, ou: t.ou, texte: texte(`Tas ${n}`, t.e) }; });
   const r = { rangees: texte('Trois rangées', e), lieux: rangees, pre, coffres, tas };
   await v.close();
