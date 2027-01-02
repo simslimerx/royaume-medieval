@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>La vue en biais</title>
+<meta name="claude:search" content="Maquette interactive d’un jeu médiéval : à gauche la vue du dessus actuelle, à droite la même scène vue en biais, en trois vues et trois styles. On promène, on zoome, on ouvre les toits, on passe à la nuit, on coche ses choix et on les copie.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{color-scheme:light;--bg:#e7e4df;--ink:#171513;--doux:#5d5750;--trait:#c9c4bb;--rouge:#b5321b;--vert:#2f6b35;margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;overflow-x:clip}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+button,textarea{font:inherit;color:inherit}button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--trait);background:#fff;padding:6px 12px}
+:focus-visible{outline:3px solid var(--rouge);outline-offset:2px}
+main{max-width:1000px;margin:auto;padding:14px 12px 40px}h1{font-size:26px;line-height:1.1;margin:4px 0}h2{font-size:20px;margin:0 0 8px}p{margin:4px 0 12px}.doux{color:var(--doux)}
+#versions{display:grid;gap:8px;margin-bottom:12px}#versions button{text-align:left;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px 8px}
+@media(min-width:760px){#versions{grid-template-columns:repeat(3,minmax(0,1fr))}}
+[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:650}
+#deux{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));max-width:820px;margin:auto}
+figure{margin:0}figcaption{font-weight:700;text-align:center;padding:4px}.n figcaption{color:var(--rouge)}
+.tel{position:relative;overflow:hidden;border-radius:14px;border:3px solid var(--ink);background:#2b2420;aspect-ratio:9/17}.tel canvas{position:absolute;inset:0;touch-action:none;display:block}
+.loupe{position:absolute;bottom:8px;left:8px;right:8px;background:#171513d9;color:#fff;border:0;font-size:14px}
+#voile{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:#2b2420;color:#fff;padding:10px;font-weight:600}
+#commandes{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0}#commandes button{flex:1 1 130px;max-width:220px}
+.plein{overflow:hidden}.grand{position:fixed;inset:0;z-index:20;background:var(--ink)}.grand .tel{position:absolute;inset:52px 0 0;border:0;border-radius:0;aspect-ratio:auto}.grand figcaption{color:#fff;text-align:left;padding:13px 14px}.grand .loupe{display:none}
+#styles{display:flex;gap:6px;flex:1 1 100%}#styles button{flex:1 1 0!important;max-width:none!important;padding:4px;line-height:1.15;font-size:15px}
+#retour{position:fixed;z-index:22;top:4px;right:8px;background:var(--rouge);border:0;color:#fff;font-weight:650}
+#commandes.dessus{position:fixed;z-index:21;left:8px;right:8px;bottom:8px;margin:0}
+.carte{background:#fff;border-radius:14px;padding:16px;margin-top:16px}
+fieldset{border:0;border-top:1px solid var(--trait);margin:0;padding:14px 0}legend{font-weight:650;float:left;width:100%;margin-bottom:6px}
+label{display:flex;gap:10px;clear:both;padding:9px 0;align-items:flex-start}label input{width:22px;height:22px;flex:none;accent-color:var(--rouge)}
+.rec{background:var(--vert);color:#fff;border-radius:6px;padding:1px 8px;font-size:13px;font-weight:650;white-space:nowrap}
+textarea{width:100%;min-height:72px;border:1px solid var(--trait);border-radius:10px;padding:10px;font-size:16px;background:#fff}#liste{padding-left:20px;margin:0 0 12px}
+#copier{width:100%;background:var(--rouge);color:#fff;border:0;font-weight:700;font-size:18px;min-height:54px;margin-top:12px}
+</style></head><body><main>
+<h1>La vue en biais</h1>
+<p>Choisis une vue ici, puis un style sous les téléphones. Promène un côté avec ton doigt : l’autre suit.</p>
+<div id="versions" role="group" aria-label="Les trois vues"></div>
+<div id="deux">
+<figure class="a"><figcaption>Aujourd’hui</figcaption><div class="tel"><canvas id="gauche" aria-label="Le jeu d’aujourd’hui, vu du dessus"></canvas><button class="loupe">Agrandir</button></div></figure>
+<figure class="n"><figcaption>Nouveau</figcaption><div class="tel"><canvas id="droite" aria-label="Le jeu vu en biais"></canvas><button class="loupe">Agrandir</button><div id="voile">Je monte les murs…</div></div></figure>
+</div>
+<div id="commandes"><div id="styles" role="group" aria-label="Le style du dessin"></div><button id="toits">Fermer les toits</button><button id="nuit">Voir la nuit</button><button class="tourner" data-sens="-1">Tourner à gauche</button><button class="tourner" data-sens="1">Tourner à droite</button></div>
+<button id="retour" hidden>Revenir aux deux</button>
+<section class="carte" id="questions"><h2>Mes questions</h2></section>
+<section class="carte"><h2>Mes choix</h2><ul id="liste"></ul><textarea id="note" aria-label="Une remarque" placeholder="Une remarque (facultatif)"></textarea><button id="copier">Copier mes choix</button><textarea id="texte" readonly hidden aria-label="Le texte à copier"></textarea></section>
+<p class="doux" style="margin-top:16px">C’est un essai, sur un terrain d’exemple. Il n’y a ni gens, ni bêtes, ni menus. Ta partie n’est pas touchée.</p>
+</main><script type="module" src="./page.ts"></script></body></html>
