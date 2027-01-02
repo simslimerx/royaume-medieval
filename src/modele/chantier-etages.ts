@@ -153,7 +153,7 @@ export function commeEnBas(etat: EtatJeu, maisonId: string, n: Niveau): Resultat
   const neuf = maisonDe(r.etat, maisonId)!;
   const suite = avecEtage({ ...neuf, ...(m.liaisons && { liaisons: m.liaisons }) }, n, { ...etageDe(neuf, n)!, ...(e.dalles && { dalles: e.dalles }) });
   const la = planDuNiveau(suite, n)!;
-  const dalles = ecrireCarreaux(new Map([...lireCarreaux(e.dalles)].filter(([k]) => { const c = caseDe(k); return !!lieuEn(la, centreCase(c.x, c.y)); })));
+  const dalles = ecrireCarreaux(new Map([...lireCarreaux(e.dalles)].filter(([k, sol]) => { const c = caseDe(k); const l = lieuEn(la, centreCase(c.x, c.y)); return !!l && l.sol !== sol; })));
   const { dalles: _d, ...nu } = etageDe(suite, n)!;
   return { ...r, etat: { ...r.etat, maisons: remplacerMaison(r.etat, accorderLiaisons(avecEtage(suite, n, { ...nu, ...(dalles.length && { dalles }) }))) } };
 }

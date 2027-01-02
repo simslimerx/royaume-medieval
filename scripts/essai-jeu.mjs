@@ -11639,6 +11639,8 @@ async function etagesMaison(vue) {
     // Le balcon : sur les poteaux, le sol suffit. Sa balustrade se pose toute seule.
     await o.t.main.ouvrir();
     await o.lire(() => window.jeu.session.quitterConstruire());
+    // Le tiroir rend sa place à la carte en glissant : on ne la cadre qu'après.
+    await o.attendre(800);
     await o.autour(d.balcon, 4.5);
     await o.attendre(500);
     await niveau(o, 1);
@@ -11661,6 +11663,20 @@ async function etagesMaison(vue) {
     await photo(o, 'balcon-deborde');
     await batir(o);
     verifier(await o.lire((x) => !!window.jeu.session.partie.reel.maisons.find((h) => h.id === x).etages[0].dalles, d.ids.balcon), 'le plancher du balcon est à la maison');
+    // Ses poteaux se tirent d'en haut : le plancher suit.
+    await o.lire(() => { window.jeu.session.ouvrir(null); window.jeu.session.niveaux.montrer(1); });
+    await o.attendre(500);
+    await o.autour({ x: d.balcon.x, y: d.balcon.y + 2.5 }, 5);
+    const cases = () => o.lire((x) => window.jeu.session.partie.reel.maisons.find((h) => h.id === x).etages[0].dalles.reduce((n, q) => n + q.cases.lignes.reduce((m, l) => m + l.reduce((s, v, i) => s + (i % 2 ? v : -v), 0), 0), 0), d.ids.balcon);
+    const avantTirer = await cases();
+    await o.t.poser(await o.m(d.balcon.x - 2, d.balcon.y + 5.5));
+    await photo(o, 'balustrade');
+    await o.t.glisser([await o.m(d.balcon.x, d.balcon.y + 5.5), await o.m(d.balcon.x, d.balcon.y + 6.6)]);
+    await o.attendre(300);
+    verifier(await cases() > avantTirer, `le balcon a grandi (${avantTirer}, ${await cases()})`);
+    await photo(o, 'poteaux-tires');
+    await o.lire(() => window.jeu.session.annuler());
+    verifier(await cases() === avantTirer, 'un seul Annuler reprend les poteaux et le plancher');
     await o.lire(() => { window.jeu.session.quitterConstruire(); window.jeu.session.niveaux.montrer(null); });
     // Le toit se referme en fondu.
     await o.attendre(1800);

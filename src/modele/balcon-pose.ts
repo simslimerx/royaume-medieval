@@ -2,13 +2,13 @@ import type { EtatJeu, Resultat } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { casesDans, suivreBalcons } from './balcon-suivi';
 import { contoursMonde, maisonDe, numeros, remplacerMaison } from './etat';
-import { RAISONS_ETAGE, accorderLiaisons, arrive, avecGrenier, empriseLiaison, enDallages, moule, niveauxDeLiaison, vueOutils } from './chantier-etages';
+import { RAISONS_ETAGE, accorderLiaisons, arrive, avecGrenier, balconsDe, empriseLiaison, enDallages, moule, niveauxDeLiaison, vueOutils } from './chantier-etages';
 import { GRENIER, appuiDe, avecEtage, estCommence, etageDe, planDuNiveau, porteUnPlancher, rendreNiveau, surLeBas, surPoteaux } from './etages-maison';
 import { contient, distance, intersection, aire, rectangle, versLocal, versMonde } from './geometrie';
 import { estHalle } from './halles';
-import { type Niveau, type PlanMaison, type PlanMurs, contoursExterieurs, segmentsMur } from './plan';
-import { poserMur, supprimerMur } from './murs';
-import { deplacerPan } from './retouches';
+import { type Mur, type Niveau, type PlanMaison, type PlanMurs, contoursExterieurs, segmentsMur } from './plan';
+import { type ResultatMur, poserMur, supprimerMur } from './murs';
+import { deplacerCoin, deplacerPan } from './retouches';
 import { type ResultatDetaille, echec } from './resultat';
 import { type Carreaux, MONDE, caseDe, centreCase, cleCase, ecrireCarreaux, lieuEn, lireCarreaux, transposer } from './sols-dedans';
 
@@ -148,6 +148,41 @@ export const pourraitPorter = (etat: EtatJeu, n: number, p: Vec): boolean => n >
   const q = versLocal(h, p);
   return !surLeBas(h, n, q) && facades(planDuNiveau(h, appuiDe(h, n))!).some((f) => { const { s, d } = sur(f, q); return d > 0 && d < 8 && s > -0.3 && s < f.l + 0.3; });
 });
+
+/** Ce coin de poteaux porte-t-il un balcon ? On le tire alors avec ses deux rangées : le balcon reste droit. */
+export const coinDeBalcon = (etat: EtatJeu, maisonId: string, coinId: string): boolean => {
+  const m = maisonDe(etat, maisonId);
+  const c = m?.coins?.find((x) => x.id === coinId);
+  return !!m && !!c && rangeesDuCoin(m, coinId).length === 2 && !!m.etages?.some((e) => e.n > 0 && balconsDe(m, e.n).some((b) => b.pieces.some((p) => p.contour.some((q) => distance(q, c) < 0.05))));
+};
+const rangeesDuCoin = (m: PlanMaison, coinId: string): Mur[] => { const l = m.murs?.filter((x) => x.a === coinId || x.b === coinId) ?? []; return l.every((x) => x.genre === 'poteaux') ? l : []; };
+/** Tire un coin de balcon jusqu'à ce point du monde : ses deux rangées bougent, chacune tout droit. `pas` : le balcon garde des mesures rondes (m). */
+export function tirerCoinDroit(etat: EtatJeu, maisonId: string, coinId: string, vers: Vec, pas = 0): ResultatMur {
+  const m = maisonDe(etat, maisonId);
+  const c = m?.coins?.find((x) => x.id === coinId);
+  const [r1, r2] = m ? rangeesDuCoin(m, coinId) : [];
+  if (!m || !c || !r1 || !r2) return echec(RAISONS_ETAGE.poteaux);
+  const bout = (r: Mur): Vec => { const q = m.coins!.find((x) => x.id === (r.a === coinId ? r.b : r.a))!; const l = distance(c, q); return { x: (q.x - c.x) / l, y: (q.y - c.y) / l }; };
+  const [u1, u2] = [bout(r1), bout(r2)];
+  const det = u1.x * u2.y - u1.y * u2.x;
+  if (Math.abs(det) < 0.2) return deplacerCoin(etat, maisonId, coinId, vers);
+  const but = versLocal(m, vers);
+  const [dx, dy] = [but.x - c.x, but.y - c.y];
+  const rond = (v: number): number => (pas ? Math.round(v / pas) * pas : v);
+  const [k1, k2] = [rond((dx * u2.y - dy * u2.x) / det), rond((u1.x * dy - u1.y * dx) / det)];
+  let r: ResultatMur = { ok: true, etat, maisonId } as ResultatMur;
+  // La première rangée glisse le long de la seconde, puis l'inverse.
+  for (const [mur, u, k] of [[r1, u2, k2], [r2, u1, k1]] as const) {
+    if (!r.ok || Math.abs(k) < 1e-6) continue;
+    const ici = maisonDe(r.etat, maisonId)!;
+    const x = ici.murs!.find((y) => y.id === mur.id);
+    const [a, b] = x ? [x.a, x.b].map((id) => ici.coins!.find((y) => y.id === id)!) : [];
+    if (!a || !b) return echec(RAISONS_ETAGE.poteaux);
+    const s = deplacerPan(r.etat, maisonId, mur.id, (k * (u.x * (b.y - a.y) - u.y * (b.x - a.x))) / distance(a, b));
+    r = s;
+  }
+  return r;
+}
 
 /** Le même trait, avec ses poteaux ; ou pourquoi ils ne se plantent pas ; null : il n'en demande pas. */
 function avecPoteaux(etat: EtatJeu, n: Niveau, vue: EtatJeu): { etat: EtatJeu; vue: EtatJeu; poser?: (e: EtatJeu) => EtatJeu } | { raison: string; zone?: Vec[] } | null {

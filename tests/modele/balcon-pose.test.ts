@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
-import { RAISONS_BALCON, rendreOutils } from '../../src/modele/balcon-pose';
+import { RAISONS_BALCON, coinDeBalcon, rendreOutils, tirerCoinDroit } from '../../src/modele/balcon-pose';
 import { BALCON_OCCUPE } from '../../src/modele/balcon-suivi';
 import * as C from '../../src/modele/chantier-etages';
 import { longueurBalustrade } from '../../src/modele/balustrade';
@@ -97,5 +97,16 @@ describe('les poteaux se tirent, et le balcon suit', () => {
     expect(essais.filter((r) => !r.ok).map((r) => !r.ok && r.raison)).toContain(BALCON_OCCUPE);
     // Le même geste, au doigt : il s'arrête avant le banc.
     for (const d of [1.5, -1.5]) { const r = M.deplacerPan(e, m.id, rangee(e), d); if (r.ok) expect(M.etageDe(plan(r.etat), 1)!.dehors).toHaveLength(1); }
+  });
+  it('un coin emmène ses deux rangées : le balcon reste un rectangle', () => {
+    const e = fait(peindre(maison(), 5, 9, 9, 11));
+    const m = plan(e);
+    const c = m.coins!.find((x) => { const q = M.versMonde(m, x); return Math.abs(q.x - 9) < 0.01 && Math.abs(q.y - 11) < 0.01; })!;
+    expect(coinDeBalcon(e, m.id, c.id)).toBe(true);
+    const grand = fait(tirerCoinDroit(e, m.id, c.id, p(10.1, 12.4), 0.5) as ResultatDetaille);
+    expect([surface(grand), poteaux(grand)]).toEqual([17.5, 12]);
+    const petit = fait(tirerCoinDroit(e, m.id, c.id, p(8, 10), 0.5) as ResultatDetaille);
+    expect(surface(petit)).toBe(3);
+    rendu(grand);
   });
 });

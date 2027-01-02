@@ -248,7 +248,7 @@ export function rendreNiveau(etat: EtatJeu, n: Niveau, vue: EtatJeu, maisonId?: 
     // On l'avait commencé, et une pièce vient de s'y fermer : le sol peint d'avance est le sien. Ce qui en dépasse s'en va, il n'y a pas de terrasse.
     const ferme = !!avant?.commence && !estCommence(suite, n);
     if (e && peints.size) {
-      const sols: Carreaux = new Map([...transposer(peints, MONDE, m)].filter(([k]) => { const c = caseDe(k); const q = centreCase(c.x, c.y); const dans = !!lieuEn(planDuNiveau(suite, n)!, q); return dans ? ferme : porteUnPlancher(suite, n, q); }));
+      const sols: Carreaux = new Map([...transposer(peints, MONDE, m)].filter(([k, sol]) => { const c = caseDe(k); const q = centreCase(c.x, c.y); const dans = lieuEn(planDuNiveau(suite, n)!, q); return dans ? ferme && dans.sol !== sol : porteUnPlancher(suite, n, q); }));
       if (sols.size) suite = avecEtage(suite, n, (e = { ...e, dalles: ecrireCarreaux(new Map([...lireCarreaux(e.dalles), ...sols])) }));
     }
     // Ce qu'on règle pour toute la maison, d'où qu'on le fasse.
