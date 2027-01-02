@@ -63,3 +63,4 @@ On voit baisser le vin bouteille par bouteille et monter l’or dans le coffre, 
 - Laissé au lot 8 : la ressource du lingot et la fiche du meuble. Son dessin est prêt : `lingotsEnCroix`, trente places (`src/rendu/meubles/or-par-terre.ts`).
 - À la réunion (lot 10) : ôter le drapeau `maisons` de `niveaux-objets.ts`, pour que ces meubles soient annoncés à leur niveau. Lire l’or et les réserves sur l’état entier, jamais sur la vue d’un étage.
 - Essais : `tests/simulation/tresors.test.ts`, `tests/dessins/reserves-pleines.test.ts`, vue `reservespleines`.
+- Interrupteur éteint, le catalogue public est le même qu’en ligne, groupes et rappels compris (`catalogueEnLigne`, essai dans `tests/catalogue.test.ts`).

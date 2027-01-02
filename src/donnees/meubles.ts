@@ -334,6 +334,8 @@ const joyaux = (quantite: number): CapaciteReserve => ({ quantite, ressources: J
 export const CAPACITES_MAISONS: Readonly<Record<string, CapaciteReserve>> = {
   tonneau: { quantite: 18, ressources: [...FICHES.tonneau.capacite.ressources, 'fruits'] },
   caisse: { quantite: 40, ressources: [...FICHES.caisse.capacite.ressources, 'pain'] },
+  // Décidé par le créateur : les bougies vont aussi dans la commode.
+  commode: { quantite: FICHES.commode.capacite.quantite, ressources: [...FICHES.commode.capacite.ressources, 'bougies'] },
   pot_cache: joyaux(1), bourse_cuir: joyaux(2), cassette: joyaux(3), coffre_serrure: joyaux(4), coffre_cloute: joyaux(8), coffre_fort: joyaux(13), coffre_fort_scelle: joyaux(16), armoire_forte: joyaux(20), tresor_royal: joyaux(30),
 };
 
