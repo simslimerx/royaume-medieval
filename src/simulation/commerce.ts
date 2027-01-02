@@ -26,6 +26,7 @@ import { type Monde, MINUTES_JOUR, changer, entrees, grille, nouvelId, noter, qu
 import { devantLEtal } from './ordres';
 import { misDeCote, prendreLibre } from './cote';
 import { direNonAVendre } from './fours';
+import { LINGOT, prixDesLingots } from './lingots';
 import { estNourriture, poserASol, rationsDe } from './stocks';
 import { type ResultatTache, commander } from './taches';
 import { NIVEAUX_RICHESSE } from './donnees/richesse';
@@ -51,10 +52,12 @@ export function prochainPassage(jour: number, reputation?: number): { jour: numb
 export const prixAchat = (r: IdRessource): number => coutRessource(r) * MARCHAND.achat;
 export const prixVente = (r: IdRessource): number => coutRessource(r) * (ATTENDUES.has(r) ? MARCHAND.cher : MARCHAND.vente);
 /** `vin` : le pays s'est mis au vin (`Simulation.vin`) ; il en achète alors, au prix de son âge. */
-export const ilAchete = (r: IdRessource, vin = false): boolean => (r === 'vin' || r === 'vin_bouteille' ? vin : RESSOURCES[r].niveau <= MARCHAND.niveau && RESSOURCES[r].groupe !== 'importee') || MARCHAND.prix.includes(r);
+export const ilAchete = (r: IdRessource, vin = false): boolean => (r === 'vin' || r === 'vin_bouteille' ? vin : r === LINGOT || RESSOURCES[r].niveau <= MARCHAND.niveau && RESSOURCES[r].groupe !== 'importee') || MARCHAND.prix.includes(r);
 const jusqua = (n: number): number => Math.min(n, MARCHAND.abondance) + Math.max(0, n - MARCHAND.abondance) * MARCHAND.part;
 /** Ce qu'il donne pour `n` unités de plus, quand il en a déjà acheté `deja` à ce passage. */
-export const recette = (r: IdRessource, n: number, deja = 0): number => prixAchat(r) * (jusqua(deja + n) - jusqua(deja));
+export const recette = (r: IdRessource, n: number, deja = 0): number => (r === LINGOT ? prixDesLingots(n) : prixAchat(r) * (jusqua(deja + n) - jusqua(deja)));
+/** Un lingot est de l'argent fondu : mille pièces, ni plus ni moins. Ni la réputation, ni le nombre, ni les trois quarts du marchand n'y changent rien ; sinon fondre ses pièces puis les revendre en ferait naître. */
+const faveurPour = (r: IdRessource, f: Faveur): number => (r === LINGOT ? 1 : enPlus(r, f) * f.vente);
 /** Aimé chez soi et bien vu au loin, on vend un peu mieux et l'on paie un peu moins : un dixième au plus (`attraitsDe`). */
 export interface Faveur { achat: number; vente: number; /** Combien de fois sa valeur ordinaire il paie le vin qui a vieilli. Absent : une. */ vin?: number; /** De même, ses bouteilles. */ bouteilles?: number }
 const SANS_FAVEUR: Faveur = { achat: 1, vente: 1 };
@@ -62,17 +65,19 @@ const faveurDe = (m: Pick<Monde, 'sim'>): Faveur => { const v = m.sim.familles?.
 const enPlus = (r: IdRessource, f: Faveur): number => (r === 'vin' ? (f.vin ?? 1) : r === 'vin_bouteille' ? (f.bouteilles ?? 1) : 1);
 /** Le compte d'un échange, en pièces entières : ce qu'on reçoit s'arrondit en dessous, ce qu'on paie au-dessus. */
 export function compter(vendre: Contenu, acheter: Contenu, deja: Contenu = {}, faveur: Faveur = SANS_FAVEUR): { recu: number; paye: number } {
-  const recu = entrees(vendre).reduce((s, [r, n]) => s + recette(r, n, quantite(deja, r)) * enPlus(r, faveur), 0) * faveur.vente;
+  const recu = entrees(vendre).reduce((s, [r, n]) => s + (r === LINGOT ? 0 : recette(r, n, quantite(deja, r)) * enPlus(r, faveur)), 0) * faveur.vente + prixDesLingots(quantite(vendre, LINGOT));
   const paye = entrees(acheter).reduce((s, [r, n]) => s + prixVente(r) * n, 0) * faveur.achat;
   return { recu: Math.floor(recu + 1e-6), paye: Math.max(0, Math.ceil(paye - 1e-6)) };
 }
 /**
  * Ce qu'il peut payer pour ce panier. Sa bourse est la même pour tous, quoi que l'on possède ; mais une fois par passage, UN bijou plus cher qu'elle, que l'on met vraiment
  * en vente, il le paie à part : il le revendra à la ville. Ce qu'on lui a vendu d'autre avant ou avec n'y change rien.
+ * Les lingots aussi, tous : il porte de quoi les changer, hors de sa bourse.
  */
 export function peutPayer(bourse: number, vendre: Contenu, deja: Contenu = {}, faveur: Faveur = SANS_FAVEUR): number {
   const aPart = (c: Contenu): number => Math.max(0, ...IDS_BIJOUX.filter((r) => quantite(c, r) > 0).map((r) => Math.floor(recette(r, 1) * faveur.vente + 1e-6)).filter((n) => n > MARCHAND.bourse));
-  return aPart(deja) > 0 ? bourse : bourse + aPart(vendre);
+  const change = prixDesLingots(quantite(vendre, LINGOT));
+  return (aPart(deja) > 0 ? bourse : bourse + aPart(vendre)) + change;
 }
 /** Ce qu'il peut devoir pour ce panier : l'habit le plus cher qu'on y met en vente, un seul, comme un chef-d'œuvre. Tout le reste tient dans sa bourse. */
 const enCredit = (vendre: Contenu, faveur: Faveur): number => Math.max(0, ...IDS_HABITS.filter((r) => quantite(vendre, r) > 0).map((r) => Math.floor(recette(r, 1) * faveur.vente + 1e-6)));
@@ -313,7 +318,7 @@ export function lireCommerce(etat: EtatJeu): VueMarchand | null {
   const c = saisonLe(la ? m.jour : jour);
   const achetes = la?.etal!.achetes ?? {};
   const faveur = faveurDe(m);
-  const vendre = entrees(aVendre(m)).filter(([, q]) => q >= 1).map(([ressource, q]) => ({ ressource, prix: recette(ressource, 1, quantite(achetes, ressource)) * enPlus(ressource, faveur) * faveur.vente, quantite: Math.floor(q + 1e-6) })).sort((a, b) => b.prix * b.quantite - a.prix * a.quantite);
+  const vendre = entrees(aVendre(m)).filter(([, q]) => q >= 1).map(([ressource, q]) => ({ ressource, prix: recette(ressource, 1, quantite(achetes, ressource)) * faveurPour(ressource, faveur), quantite: Math.floor(q + 1e-6) })).sort((a, b) => b.prix * b.quantite - a.prix * a.quantite);
   const gardes = [...new Set(m.sim.stocks.flatMap((s) => (s.genre === 'foyer' ? [] : entrees(s.contenu).map(([r]) => r))))].filter((r) => ilAchete(r, !!m.sim.vin)).flatMap((r) => direNonAVendre(m, r) ?? []);
   return {
     ...(gardes.length && { gardes }), date: `${SAISONS[c.saison]}, jour ${c.jourDeSaison}`, dans: la ? 0 : dans, la: !!la, ...(la && { jusqua: fermeture(m, la.etal!) }), ...(la && !devantLEtal(m, la) && { raison: TROP_LOIN }),

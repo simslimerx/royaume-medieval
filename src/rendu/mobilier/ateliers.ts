@@ -1,3 +1,4 @@
+import { barre } from '../meubles/or-par-terre';
 import { MOBILIER } from '../../donnees/mobilier';
 import { hacher } from '../alea';
 import type { Env, Lumiere, ObjetScene, Vec } from '../contrat';
@@ -454,6 +455,8 @@ export const meuleBriques: DessinPose = (d) => {
 
 // ───────────── Bas fourneau ─────────────
 
+/** À la place d'une teinte de barres : il n'en sort qu'un seul lingot, le même que partout ailleurs. */
+const LINGOT = 'lingot';
 /** Rigole de sable qui part de la gueule vers une petite fosse. `chaud` 0..1 : noire et froide, ou pleine de métal en fusion. */
 function coulee(ctx: Ctx, x: number, y0: number, y1: number, w: number, r: number, chaud: boolean, graine: number, barres?: string): void {
   const levre = [...v([x - w, y0], [x + w, y0], [x + w * 0.9, y1 - r]), ...ovale(x, y1, r * 1.35, r * 1.2, graine, 0.05, 0, 18).filter((p) => p.y > y1 - r * 0.7), { x: x - w * 0.9, y: y1 - r }];
@@ -474,6 +477,7 @@ function coulee(ctx: Ctx, x: number, y0: number, y1: number, w: number, r: numbe
     contourEncre(ctx, lit, { ep: 0.018, graine });
     // Une croûte de scories.
     if (!barres) remplir(ctx, ovale(x, y1, r * 0.55, r * 0.4, graine, 0.2, 0, 9), '#5b5057');
+    else if (barres === LINGOT) barre(ctx, x, y1, r * 2.3, 1.5, graine, 0.05);
     // Les barres, démoulées, côte à côte.
     else for (const [k, a] of [[-1, -0.12], [0, 0.05], [1, 0.14]] as const) {
       const f = rectangleArrondi(x + k * r * 0.72, y1, r * 0.6, r * 1.9, 0.015, a);
@@ -486,7 +490,7 @@ function coulee(ctx: Ctx, x: number, y0: number, y1: number, w: number, r: numbe
 }
 
 /** Teintes des barres, celles des images de ressources. `contenu` : ce que l'on a fondu. */
-const BARRES: Readonly<Record<string, string>> = { fer: '#7b7a86', cuivre: '#cb7440', etain: '#b3ada0', plomb: '#5f6c8a', argent: '#d3dbe6', or: PALETTE.or, bronze: '#b98235', acier: '#9aa9bd' };
+const BARRES: Readonly<Record<string, string>> = { fer: '#7b7a86', cuivre: '#cb7440', etain: '#b3ada0', plomb: '#5f6c8a', argent: '#d3dbe6', or: PALETTE.or, lingot_or: LINGOT, bronze: '#b98235', acier: '#9aa9bd' };
 const metalDe = (d: DemandePose): string => BARRES[d.contenu ?? 'fer'] ?? BARRES.fer!;
 /** Ce que l'on enfourne : lit de charbon et de minerai dans la bouche, et deux tas qui baissent à côté. */
 function charge(ctx: Ctx, x: number, y: number, r: number, tas: readonly Vec[], part: number, graine: number): void {

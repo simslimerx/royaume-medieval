@@ -50,7 +50,7 @@ import { armoireApparat, armoirePeaux, perchePeaux } from './peaux';
 import { baquet, tonneau } from './tonnellerie';
 import { panier } from './vannerie';
 import { coffrePlein } from './coffres-pleins';
-import { sacPieces, tasOr } from './or-par-terre';
+import { pileLingots, sacPieces, tasOr } from './or-par-terre';
 import { barreViande, caissePleine, casierPlein, coffreOuvert, cordesViande, couronneViande, maiePleine, panierPlein, tableFromages } from './reserves-pleines';
 import { grosTonneau, petitTonneau, tonneauRobinet } from './tonneaux';
 
@@ -244,6 +244,7 @@ const DESSINS: Record<IdMeuble, Dessinateur> = {
   table_fromages: tableFromages,
   tas_or: tasOr,
   sac_pieces: sacPieces,
+  pile_lingots: pileLingots,
 };
 /** Ceux du jeu qui montrent leur contenu à l'unité près, dès qu'on le leur dit (`stock`) : seulement quand les maisons sont allumées (`reservesVues`, `simulation/tresors.ts`). Sinon, leur dessin d'avant. */
 const PLEINS: Partial<Record<IdMeuble, Dessinateur>> = {

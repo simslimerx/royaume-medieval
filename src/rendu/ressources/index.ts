@@ -3,13 +3,14 @@ import { creerCanevas } from '../canevas';
 import { echelleCtx } from '../encre';
 import { PALETTE, alpha } from '../palette';
 import { BIENS } from './biens';
+import { lingot_or } from './lingot';
 import { MATIERES } from './matieres';
 import { MINERAIS } from './minerais';
 import { type Dessin, creerToile } from './outils';
 import { type IdSoif, SOIF } from './soif';
 import { VIVRES } from './vivres';
 
-const DESSINEES = { ...MATIERES, ...MINERAIS, ...VIVRES, ...BIENS };
+const DESSINEES = { ...MATIERES, ...MINERAIS, ...VIVRES, ...BIENS, lingot_or };
 /** En attendant son dessin, une ressource neuve prend ici l'image d'une autre (`nouvelle: 'fer'`). Une image faite : on retire sa ligne. */
 export const IMAGES_PROVISOIRES: Readonly<Partial<Record<IdRessource, keyof typeof DESSINEES>>> = {};
 /** Une image par ressource. Le compilateur refuse une ressource oubliée. */

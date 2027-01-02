@@ -319,6 +319,7 @@ const FICHES = {
   table_fromages: { nom: 'Table à fromages', categorie: 'reserve', niveau: 4, l: 1.65, h: 0.75, hauteur: 0.9, modeles: ['Claies claires', 'Claies brunes'], finitionVisible: false, capacite: { quantite: 30, ressources: ['fromage'] }, utilite: 'Trente meules sur trois étages, chacune à sa place.' },
   tas_or: { nom: 'Tas d’or', categorie: 'decor', niveau: 1, l: 2.7, h: 1.78, hauteur: 0.4, modeles: ['Grand sommet à gauche', 'Grand sommet à droite'], finitionVisible: false, utilite: 'Montre les pièces qui ne tiennent pas dans tes coffres : plus tu en as, plus il grossit. Il n’est pas à l’abri du prêteur.' },
   sac_pieces: { nom: 'Sac de pièces', categorie: 'decor', niveau: 2, l: 0.42, h: 0.42, hauteur: 0.3, modeles: ['Cuir brun', 'Cuir rouge', 'Cuir fauve'], finitionVisible: false, utilite: 'Garde 1 500 pièces, posé sur une table ou un autre meuble plat. Il se remplit après les coffres, et n’est pas à l’abri du prêteur.' },
+  pile_lingots: { nom: 'Pile de lingots', categorie: 'decor', niveau: 4, l: 2.6, h: 1.9, hauteur: 0.35, modeles: ['En croix'], finitionVisible: false, capacite: { quantite: 30, ressources: ['lingot_or'] }, utilite: 'Trente lingots d’or par terre, empilés en croix. Elle n’est pas à l’abri du prêteur.' },
   // La forge du joueur : l'une et l'autre à moins de 4 m d'un foyer (`FORGE`, dans `src/simulation/donnees/outils.ts`).
   enclume: { nom: 'Enclume', categorie: 'decor', niveau: 2, l: 0.6, h: 0.4, hauteur: 0.75, modeles: ['À une corne, billot brut', 'À deux cornes, billot cerclé'], finitionVisible: false, utilite: 'Avec un foyer, on y forge des clous ; avec un soufflet en plus, tu peux forger tes outils.' },
   soufflet_forge: { nom: 'Soufflet de forge', categorie: 'decor', niveau: 2, l: 0.6, h: 1.2, hauteur: 0.9, modeles: ['Cuir brun, clous de fer', 'Cuir rouge, clous de laiton'], finitionVisible: false, utilite: 'Avec un foyer et une enclume, permet de forger tes outils.' },
@@ -326,8 +327,8 @@ const FICHES = {
 
 export type IdMeuble = keyof typeof FICHES;
 /** Ceux que la mise à jour des maisons apporte : ni montrés, ni proposés, ni conseillés tant qu'elle est éteinte (`simulation.demeures` absent). */
-export const MEUBLES_MAISONS: ReadonlySet<string> = new Set<IdMeuble>(['tonneau_gros', 'tonneau_robinet', 'barre_viande', 'couronne_viande', 'cordes_viande', 'table_fromages', 'tas_or', 'sac_pieces']);
-const JOYAUX: readonly IdRessource[] = [...BIJOUX_GARDES, ...MONTURES_GARDEES, 'lapis_lazuli', 'emeraude', 'diamant'];
+export const MEUBLES_MAISONS: ReadonlySet<string> = new Set<IdMeuble>(['tonneau_gros', 'tonneau_robinet', 'barre_viande', 'couronne_viande', 'cordes_viande', 'table_fromages', 'tas_or', 'sac_pieces', 'pile_lingots']);
+const JOYAUX: readonly IdRessource[] = [...BIJOUX_GARDES, ...MONTURES_GARDEES, 'lapis_lazuli', 'emeraude', 'diamant', 'lingot_or'];
 const joyaux = (quantite: number): CapaciteReserve => ({ quantite, ressources: JOYAUX });
 /** Ce que ces meubles gardent une fois les maisons allumées (`capaciteIci`, `stocks.ts`) ; éteintes, leur fiche seule compte. Aux coffres d'argent : des places À PART, pour les bijoux et les pierres ; ils gardent autant de pièces qu'avant. */
 export const CAPACITES_MAISONS: Readonly<Record<string, CapaciteReserve>> = {

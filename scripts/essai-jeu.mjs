@@ -3260,7 +3260,7 @@ async function recolte(vue) {
 
 /** Un petit pays tout neuf, sur l'un des trois écrans, et de quoi y jouer. */
 /** Le morceau que chaque essai allume, tant qu'il est éteint dans le jeu. */
-const ALLUME = { reservespleines: 'maisons', cultures: 'cultures', entretien: 'cultures,peche,outils,usure', terre: 'cultures,peche,outils,usure,terre,attelage,montagne', 'batir-niveaux': 'niveaux', rangs: 'niveaux,metiers', etages: 'etages,fours' };
+const ALLUME = { reservespleines: 'maisons', lingot: 'maisons', cultures: 'cultures', entretien: 'cultures,peche,outils,usure', terre: 'cultures,peche,outils,usure,terre,attelage,montagne', 'batir-niveaux': 'niveaux', rangs: 'niveaux,metiers', etages: 'etages,fours' };
 /** Place le joueur à ce niveau de richesse : l'essai porte sur autre chose que ce qu'il faut pour y monter. */
 const auNiveau = (lire, n) => lire((k) => { const { session: s } = window.jeu; const e = s.partie.etat; s.partie.vivre({ ...e, simulation: { ...e.simulation, richesse: { ...e.simulation.richesse, niveau: k, rang: Math.ceil(k / 5) } } }); s.version++; }, n);
 async function paysNeuf(vue, prefixe, recit, texte) {
@@ -10941,6 +10941,111 @@ async function reservesPleines(vue) {
   }
   console.log(`Réserves pleines (${vue}).`);
 }
+let fontes = null;
+async function preparerLingots() {
+  if (fontes) return fontes;
+  const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  const [M, c, L] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/jeu/banc/lingots.ts'].map((x) => v.ssrLoadModule(x)));
+  M.brancherCarte(c.generateur, c.climatPour);
+  const { d, ...etats } = L.scenesDuLingot();
+  const texte = (e) => JSON.stringify({ nom: 'Le lingot', partie: M.serialiser({ ...e, horloge: { ...e.horloge, vitesse: 0 } }) });
+  const r = { d: { ...d, e: null }, depart: texte(d.e), ...Object.fromEntries(Object.entries(etats).map(([k, e]) => [k, texte(e)])) };
+  await v.close();
+  return (fontes = r);
+}
+/** Le lingot d'or : les deux recettes, la question et ce que l'on retrouvera, y renoncer, l'or qui coule, la pile et le coffre, puis la vente au marchand pour mille pièces. */
+async function lingots(vue) {
+  const f = await preparerLingots();
+  const TAILLES = { portrait: [['390', 390, 844], ['320', 320, 568]], paysage: [['844', 844, 390], ['568', 568, 320]], ordinateur: [['1366', 1366, 768]] }[vue].filter(([t]) => !options.taille || t === options.taille);
+  const net = (x) => x.replace(/[\s\u00a0\u202f]+/g, ' ');
+  for (const [taille, width, height] of TAILLES) {
+    const ouvrir = async (partie) => { const o = await paysNeuf(vue, 'lingot', undefined, partie); await o.page.setViewportSize({ width, height }); await o.lire(() => window.jeu.session.partie.reglerVitesse(0)); await o.attendre(400); return o; };
+    const photo = async (o, nom) => { await o.t.net(`lingot ${taille}, ${nom}`); await o.attendre(300); await o.page.screenshot({ path: join(sortie, `lingot-${taille}-${nom}.png`) }); };
+    const bourse = (o) => o.lire(() => Math.round(window.jeu.session.partie.etat.simulation.pieces));
+    /** Chaque bouton au doigt, aucun mot coupé. */
+    const tient = async (o, ou, quoi) => {
+      const mal = await o.lire((q) => { const e = document.querySelector(q); return [...[...e.querySelectorAll('button')].filter((b) => { const r = b.getBoundingClientRect(); return b.offsetParent && (r.width < 43.5 || r.height < 43.5 || r.left < 0 || r.right > innerWidth + 0.5); }), ...[...e.querySelectorAll('p, b, span, small, button')].filter((x) => x.clientWidth && getComputedStyle(x).display !== 'inline' && x.scrollWidth > x.clientWidth + 1)].map((x) => x.textContent); }, ou);
+      verifier(!mal.length, `${quoi} (${taille}) : tout tient et se touche (${mal.join(' ; ')})`);
+    };
+    let o = await ouvrir(f.depart);
+    const montrer = (cle) => o.page.locator(`.atelier [data-cle="${cle}"]`).evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    await o.t.bouton('Agir', '.outils');
+    await o.autour(f.d.four, 4);
+    await ouvrirAtelier(o, f.d.four);
+    await montrer('chose/lingot_pieces');
+    await tient(o, '.atelier', 'les deux recettes');
+    await photo(o, 'recettes');
+    await toucherAtelier(o, 'chose/lingot_pieces');
+    await photo(o, 'pieces-depliee');
+    await tient(o, '.atelier', 'le lingot de pièces déplié');
+    await toucherAtelier(o, 'commander-n/lingot_pieces');
+    verifier(/Pour 1 000 pièces\. Prises dans ta bourse tout de suite\. Le marchand te le rachètera 1 000 pièces/.test(net(await o.carte())), `on sait le prix et ce que l’on retrouvera (${net(await o.carte())})`);
+    await montrer('oui/commander-n/lingot_pieces');
+    await tient(o, '.atelier', 'la question');
+    await photo(o, 'question-pieces');
+    verifier((await bourse(o)) === 3200, 'rien n’est payé avant « Oui »');
+    await toucherAtelier(o, 'oui/commander-n/lingot_pieces');
+    await o.attendre(600);
+    verifier((await bourse(o)) === 2200, `le prix dit est le prix pris (${await bourse(o)})`);
+    await toucherAtelier(o, 'ouvrage/cours');
+    await photo(o, 'en-cours');
+    await tient(o, '.atelier', 'le lingot en cours');
+    await toucherAtelier(o, 'cours/annuler');
+    await o.attendre(300);
+    verifier((await bourse(o)) === 3200, `y renoncer rend tout (${await bourse(o)})`);
+    await photo(o, 'renonce');
+    await toucherAtelier(o, 'chose/lingot_pepites');
+    await toucherAtelier(o, 'commander-n/lingot_pepites');
+    verifier(/pièces de matières\. Le marchand te le rachètera 1 000 pièces/.test(net(await o.carte())), `les pépites : ce qu’elles valent, ce que l’on retrouvera (${net(await o.carte())})`);
+    await montrer('oui/commander-n/lingot_pepites');
+    await photo(o, 'question-pepites');
+    // Construire, Trésor : la pile.
+    await o.lire(() => window.jeu.session.ouvrir(null));
+    await auNiveau(o.lire, 12);
+    await o.t.main.section('ranger');
+    await o.attendre(400);
+    await o.t.main.clic('.case-k', 'Trésor');
+    await o.attendre(900);
+    verifier((await o.lire(() => document.querySelector('.liste-k').innerText)).includes('Pile de lingots'), '« Pile de lingots » dans Trésor');
+    await o.lire(() => [...document.querySelectorAll('.ligne-k')].find((x) => x.textContent.includes('Pile de lingots'))?.scrollIntoView({ block: 'center' }));
+    await o.attendre(600);
+    await photo(o, 'construire');
+    await o.contexte.close();
+    for (const [nom, ou, large] of [['coulee', f.d.four, 2.4], ['pret', f.d.four, 2.4], ['ranges', { x: f.d.pile.ou.x - 1, y: f.d.pile.ou.y + 0.4 }, 3.6]]) {
+      o = await ouvrir(f[nom]);
+      await o.autour(ou, large);
+      await photo(o, nom);
+      if (nom === 'ranges') {
+        await o.t.bouton('Agir', '.outils');
+        for (const [quoi, ici] of [['pile', f.d.pile.ou], ['coffre', f.d.coffre.ou]]) {
+          await o.autour(ici, 2.4);
+          await photo(o, `${quoi}-de-pres`);
+          await o.t.derouler(await o.m(ici.x, ici.y));
+          await photo(o, `${quoi}-menu`);
+          await o.page.keyboard.press('Escape');
+          await o.attendre(300);
+        }
+      }
+      await o.contexte.close();
+    }
+    o = await ouvrir(f.vente);
+    const avant = await bourse(o);
+    await o.lire(() => window.jeu.session.ouvrirRoyaume('Commerce'));
+    await o.attendre(700);
+    const clic = async (cle) => { const b = o.page.locator(`.royaume [data-cle="${cle}"]`); await b.evaluate((e) => e.scrollIntoView({ block: 'center' })); await o.attendre(150); await b.click(); await o.attendre(300); };
+    await clic('offre/vendre/lingot_or');
+    await clic('vendre/lingot_or/plus');
+    verifier(/Tu reçois 1 000 pièces/.test(net(await o.lire(() => document.querySelector('.royaume').innerText))), 'le marchand en donne mille pièces');
+    await tient(o, '.royaume .contenu', 'la vente');
+    await photo(o, 'vente');
+    await clic('conclure');
+    await o.attendre(400);
+    verifier((await bourse(o)) === avant + 1000, `vendu : mille pièces de plus, pas une de plus (${avant}, ${await bourse(o)})`);
+    await photo(o, 'vendu');
+    await o.contexte.close();
+  }
+  console.log(`Le lingot d’or (${vue}).`);
+}
 /** Le vin en bouteilles : au pressoir, à côté de la cuve ; la fiche du casier ; puis le vin d'une fête et des noces, choisi sur une ligne, à toutes les tailles d'écran. */
 async function vinAuChoix(vue) {
   const d = await preparerVin();
@@ -11604,7 +11709,7 @@ async function reserve(vue) {
   console.log(`Un meuble en réserve : la pastille, « Rien à payer », posé, annulé, reposé ; « Voir » depuis la page Réserves (${vue}).`);
 }
 
-const SPECIALES = ['reservespleines', 'vendreterre', 'montures', 'espace', 'rebatir', 'barreordi', 'equipement', 'productions', 'vin', 'touches', 'vitesse', 'champsdujour', 'fichemoi', 'defilantes', 'doigtleve', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'pendant', 'glisser', 'sols', 'personnage', 'recolte', 'chantier', 'ouvertures', 'longe', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'atelier', 'reserve', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots', 'lieux'];
+const SPECIALES = ['reservespleines', 'lingot', 'vendreterre', 'montures', 'espace', 'rebatir', 'barreordi', 'equipement', 'productions', 'vin', 'touches', 'vitesse', 'champsdujour', 'fichemoi', 'defilantes', 'doigtleve', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'pendant', 'glisser', 'sols', 'personnage', 'recolte', 'chantier', 'ouvertures', 'longe', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'atelier', 'reserve', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots', 'lieux'];
 let echec = null;
 try {
   for (const vue of SPECIALES.includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
@@ -11629,7 +11734,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) { await debutant(v); await personnage(v); }
   if (!options.vue || options.vue === 'recolte') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['equipement', equipement], ['productions', productions], ['vin', vinAuChoix], ['reservespleines', reservesPleines], ['mafamille', maFamille], ['pendant', pendant], ['barreordi', barreOrdi], ['touches', touchesOrdi], ['vitesse', vitesseTenue], ['champsdujour', champsDuJour], ['fichemoi', ficheMoi], ['defilantes', defilantes], ['doigtleve', doigtLeve], ['installer', installer], ['vendreterre', vendreTerre], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['longe', longe], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['atelier', atelier], ['atelier', gabarit], ['atelier', montures], ['reserve', reserve], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['rebatir', rebatir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo], ['lieux', lieux]]) if (!options.vue || options.vue === nom || (options.vue === 'montures' && jouer === montures) || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur', ...(nom === 'lieux' ? ['petit'] : [])]) await jouer(v);
+  for (const [nom, jouer] of [['equipement', equipement], ['productions', productions], ['vin', vinAuChoix], ['reservespleines', reservesPleines], ['lingot', lingots], ['mafamille', maFamille], ['pendant', pendant], ['barreordi', barreOrdi], ['touches', touchesOrdi], ['vitesse', vitesseTenue], ['champsdujour', champsDuJour], ['fichemoi', ficheMoi], ['defilantes', defilantes], ['doigtleve', doigtLeve], ['installer', installer], ['vendreterre', vendreTerre], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['longe', longe], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['atelier', atelier], ['atelier', gabarit], ['atelier', montures], ['reserve', reserve], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['rebatir', rebatir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo], ['lieux', lieux]]) if (!options.vue || options.vue === nom || (options.vue === 'montures' && jouer === montures) || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur', ...(nom === 'lieux' ? ['petit'] : [])]) await jouer(v);
   if (!options.vue || options.vue === 'espace') await espace();
   if (!options.vue || options.vue === 'cartes') await cartesGens();
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();

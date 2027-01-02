@@ -16,6 +16,7 @@ import { FOURNEES, PLAT_AU_GARDE_MANGER, RANGEMENT, SALE, lieuDuType } from '../
 import { BAIN, BAINS, BEAUTE, BOIS_SEC, ETUDE, LITS, SAISIE, SEL, TABLE, TRIES, VEILLEE } from '../../../simulation/donnees/roles';
 import { LIT_POUR_DEUX } from '../../../simulation/donnees/lignee';
 import { EPOUVANTAIL } from '../../../simulation/donnees/travaux';
+import { ressourcesDuPays } from '../../../simulation/lingots';
 import { accepteIci, capaciteIci, minerauxRanges } from '../../../simulation/stocks';
 import type { EtatJeu } from '../../contrat';
 import { devisObjet, etatCarte } from '../devis';
@@ -65,7 +66,7 @@ export function ressourceConnue(etat: EtatJeu, r: IdRessource): boolean {
 }
 /** Les ressources que ce meuble accepte dans ce pays, et que le joueur connaît. */
 export const ressourcesDe = (etat: EtatJeu, type: string): IdRessource[] =>
-  (capaciteIci(etat, type) ? (Object.keys(RESSOURCES) as IdRessource[]).filter((r) => accepteIci(etat, type, r) && ressourceConnue(etat, r)) : []);
+  (capaciteIci(etat, type) ? ressourcesDuPays(etat).filter((r) => accepteIci(etat, type, r) && ressourceConnue(etat, r)) : []);
 
 function lireRangement(etat: EtatJeu, type: string): LectureMeuble['rangement'] {
   const c = capaciteIci(etat, type);
@@ -74,7 +75,7 @@ function lireRangement(etat: EtatJeu, type: string): LectureMeuble['rangement'] 
   if (tresor && 'or' in tresor) {
     const pieces = `Garde ${nombre(tresor.or)} pièces à l’abri, sans rien à y porter.`;
     // Maisons allumées : ses places à part, pour de vrais bijoux.
-    return c ? { phrase: `${pieces} À part : ${c.quantite > 1 ? `${nombre(c.quantite)} places` : 'une place'} pour tes bijoux et tes pierres fines.`, lignes: [] } : { phrase: pieces, lignes: [] };
+    return c ? { phrase: `${pieces} À part : ${c.quantite > 1 ? `${nombre(c.quantite)} places` : 'une place'} pour tes bijoux, tes pierres fines et tes lingots.`, lignes: [] } : { phrase: pieces, lignes: [] };
   }
   const l = ressourcesDe(etat, type);
   if (!c || !l.length) return { phrase: 'On n’y range rien.', lignes: [] };

@@ -125,9 +125,10 @@ function reserves(etat: EtatJeu, d: DetailAvoir): VueDetail {
   };
 }
 function pieces(etat: EtatJeu, d: DetailAvoir): VueDetail {
-  const { bourse, dette, du = 0 } = d.pieces;
-  const marchand = du ? [{ titre: 'Le marchand te doit', valeur: du }] : [];
+  const { bourse, dette, du = 0, four = 0 } = d.pieces;
+  const marchand = [...(du ? [{ titre: 'Le marchand te doit', valeur: du }] : []), ...(four ? [{ titre: 'À fondre en lingots', sous: 'Données au four', valeur: four }] : [])];
   if (!dette && du) return { lignes: arrondir([{ titre: 'Ta bourse', valeur: bourse }, ...marchand], avoirDe(etat).familles.pieces), phrase: 'Il te rend sa dette peu à peu, à chaque passage.' };
+  if (!dette && four) return { lignes: arrondir([{ titre: 'Ta bourse', valeur: bourse }, ...marchand], avoirDe(etat).familles.pieces), phrase: 'Elles sont toujours à toi : y renoncer te les rend.' };
   if (!dette) return { lignes: [], phrase: 'Les pièces de ta bourse, une par une.' };
   const jours = lirePrets(etat)?.prets.filter((p) => !p.attend).map((p) => p.jours) ?? [];
   return {

@@ -54,7 +54,7 @@ export const RUBRIQUES: readonly Rubrique[] = [
     { id: 'peaux', nom: 'Peaux', types: ['perche_peaux', 'armoire_peaux', 'armoire_etoffes', 'armoire_apparat'] },
     { id: 'armoire', nom: 'Armoire', types: ['etagere', 'armoire', 'buffet', 'vaisselier_etain', 'commode', 'cabinet_tiroirs', 'armoire_marquetee', 'armoire_joyaux', 'bibliotheque'] },
     { id: 'provisions', nom: 'Provisions', types: ['jarre', 'sacs_grain', 'huche_pain', 'saloir', 'casier_vin', 'garde_manger', 'coffre_grain', 'cellier', 'sechoir_herbes', 'crochets_cheminee', 'cave_voutee', 'tonneau_gros', 'tonneau_robinet', 'barre_viande', 'couronne_viande', 'cordes_viande', 'table_fromages'] },
-    { id: 'tresor', nom: 'Trésor', types: ['pot_cache', 'bourse_cuir', 'cassette', 'coffre_serrure', 'coffre_cloute', 'coffre_fort', 'coffre_fort_scelle', 'armoire_forte', 'tresor_royal', 'sac_pieces', 'tas_or'] },
+    { id: 'tresor', nom: 'Trésor', types: ['pot_cache', 'bourse_cuir', 'cassette', 'coffre_serrure', 'coffre_cloute', 'coffre_fort', 'coffre_fort_scelle', 'armoire_forte', 'tresor_royal', 'sac_pieces', 'tas_or', 'pile_lingots'] },
     { id: 'mineraux', nom: 'Minéraux', types: ['ratelier_barres', 'ecrin_gemmes'], melange: true },
     { id: 'outils', nom: 'Râtelier à outils', types: ['ratelier_outils'] },
   ] },

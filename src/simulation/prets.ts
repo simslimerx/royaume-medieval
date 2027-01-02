@@ -24,6 +24,7 @@ import { oterMeuble, valeur as valeurMeuble } from './mobilier';
 import { MINUTES_JOUR, type Monde, entrees, memoire, mettre, noter, nouvelId, parEtat, quantite } from './monde';
 import { devantLEtal } from './ordres';
 import { type EtatPrets, type Gage, type Pret, type Rect, SANS_PRET, detteDe, detteTotale, sorteDuGage } from './prets-etat';
+import { reprendrePieces } from './fours';
 import { piecesALAbri, saisissable } from './roles';
 import { estNourriture, prendre } from './stocks';
 import { type ResultatTache, commander } from './taches';
@@ -221,8 +222,11 @@ export function tenirPrets(m: Monde): void {
   if (Math.floor(m.heure) !== PRET.heure) return;
   for (const p of etat(m).liste) if (Math.floor(p.fin / MINUTES_JOUR) <= Math.floor(pas / MINUTES_JOUR)) {
     const du = Math.ceil(detteDe(p, pas) - 1e-9);
+    // Les pièces promises à des lingots que l'on n'a pas encore fondus sont à lui d'abord : commander n'est pas cacher.
+    const fondues = m.sim.pieces < du && reprendrePieces(m, du);
+    const lingots = fondues ? ' Tu les avais promises à des lingots : cette commande est oubliée.' : '';
     // De quoi rendre : il le prend dans la bourse, et rien d'autre.
-    if (m.sim.pieces >= du) { payer(m, p, du); ecrire(m, { dit: { pas, quoi: `C’était le jour de rendre ta dette : ${enPieces(du)} sont parties de ta bourse.` } }); }
+    if (m.sim.pieces >= du) { payer(m, p, du); ecrire(m, { dit: { pas, quoi: `C’était le jour de rendre ta dette : ${enPieces(du)} sont parties de ta bourse.${lingots}` } }); }
     else saisir(m, p);
   }
 }

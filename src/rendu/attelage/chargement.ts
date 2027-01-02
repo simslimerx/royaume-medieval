@@ -216,7 +216,7 @@ const divers: Empilage = (ctx, env, z, rang, g) => ranger(z, 0.52, 0.46, rang ==
 
 const PROPRES: Readonly<Record<string, Empilage>> = {
   bois: buches, planches: lattes(BOIS_NEUF, 0.19, 1.6), bois_precieux: lattes('#8a4a2e', 0.19, 1.6),
-  fer: lattes('#77757c', 0.11, 0.8), acier: lattes('#8f97a3', 0.11, 0.8), cuivre: lattes('#b56a3c', 0.11, 0.8), bronze: lattes('#a5803f', 0.11, 0.8), plomb: lattes('#6b6d78', 0.13, 0.5), etain: lattes('#a9adb3', 0.13, 0.5),
+  lingot_or: lattes('#e2ae3a', 0.17, 0.45), fer: lattes('#77757c', 0.11, 0.8), acier: lattes('#8f97a3', 0.11, 0.8), cuivre: lattes('#b56a3c', 0.11, 0.8), bronze: lattes('#a5803f', 0.11, 0.8), plomb: lattes('#6b6d78', 0.13, 0.5), etain: lattes('#a9adb3', 0.13, 0.5),
   pierre: roches(PALETTE.pierreClaire, PALETTE.pierreGrise, 0.14), gres: roches('#c99a6a', '#a87a50', 0.14), calcaire: roches('#e6ddc4', '#c4b898', 0.14), charbon: roches('#4a484f', '#26242a', 0.105),
   pierre_taillee: blocs(PALETTE.pierreClaire), marbre: blocs('#e4e0da'), marbre_poli: blocs('#f0ece6'),
   paille, fourrage: foin, osier, biere: tonneaux, vin: tonneaux, miel: tonneaux, poisson_fume: tonneaux,

@@ -1,4 +1,5 @@
 import type { IdRessource } from '../../donnees/ressources';
+import { chargeDeLingots } from '../ressources/lingot';
 import { hacher } from '../alea';
 import type { ObjetScene, Vec } from '../contrat';
 import { contourEncre, remplir, tracer } from '../encre';
@@ -124,10 +125,11 @@ export function creerCrouteDeSel(graine: number, rayon: number): ObjetScene[] {
 // ───────────── Petits tas à terre ─────────────
 
 /** Allures d'un tas que `creerTas` ne connaît pas. `divers` : tout le reste. */
-export const SORTES_TAS = ['fruits', 'raisins', 'legumes', 'gerbes', 'paille', 'foin', 'sacs', 'raves', 'choux', 'pois', 'oignons', 'herbes', 'lin', 'poissons', 'viandes', 'mineraux', 'divers'] as const;
+export const SORTES_TAS = ['fruits', 'raisins', 'legumes', 'gerbes', 'paille', 'foin', 'sacs', 'raves', 'choux', 'pois', 'oignons', 'herbes', 'lin', 'poissons', 'viandes', 'mineraux', 'lingots', 'divers'] as const;
 export type SorteTas = (typeof SORTES_TAS)[number];
 
 const SORTE_DE: Partial<Record<IdRessource | CultureDessinee, SorteTas>> = {
+  lingot_or: 'lingots',
   fruits: 'fruits', raisin: 'raisins', legumes: 'legumes', legumes_serre: 'legumes', ble: 'gerbes', seigle: 'gerbes', orge: 'gerbes', avoine: 'gerbes', raves: 'raves', choux: 'choux', pois: 'pois', oignons: 'oignons', herbes: 'herbes', lin: 'lin', paille: 'paille', fourrage: 'foin',
   riz: 'sacs', farine: 'sacs', sel: 'sacs', graines_plants: 'sacs', pain: 'sacs', fromage: 'sacs', viande: 'viandes', poisson: 'poissons', poisson_fume: 'poissons', plumes: 'sacs', oeufs: 'sacs', chaux: 'sacs', laine: 'sacs', fil: 'sacs',
 };
@@ -421,6 +423,7 @@ const RECOLTES: Record<SorteTas, (ressource: string, graine: number) => Charge> 
     else if (ressource === 'charbon_bois' || !estBrut(ressource)) buchettes(ctx, g, n);
     else cailloux(ctx, ressource, g, n);
   } }),
+  lingots: () => ({ range: { rond: 0.62 }, pied: [0.3, 0.22], haut: 0.1, nb: 3, tour: 0.5, dessiner: (ctx, g, _, n) => chargeDeLingots(ctx, g, n) }),
   divers: () => ({ demi: (i) => DIVERS[i % 5]!, range: { rond: 0.52 }, pied: [0.21, 0.18], haut: 0.3, tour: 0.35, dessiner(ctx, g, i) {
     const k = i % 5;
     if (k === 0 || k === 3) caisse(ctx, 0, 0, 0.44, 0.35, 0, varierDe('#a9793f', hacher(g, 1), hacher(g, 2), 0.12), g);

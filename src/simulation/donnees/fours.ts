@@ -1,7 +1,7 @@
 import { COFFRE_ATTENDU } from './commerce';
 import type { IdMetier } from '../../donnees/metiers';
 import { BIJOUX, IDS_BIJOUX, IDS_MONTURES, type IdBijou, type IdMonture, MONTURES, type Quantites, RECETTES_MEUBLES } from '../../donnees/recettes';
-import type { IdRessource } from '../../donnees/ressources';
+import { type IdRessource, PIECES_DU_LINGOT } from '../../donnees/ressources';
 import type { IdCulture } from '../contrat';
 
 /**
@@ -146,6 +146,12 @@ export interface RecetteFour {
   ensemble?: true;
   /** Elle se fait à côté de l'atelier, pas dedans : elle n'attend pas l'ouvrage qui l'occupe, et ne le fait pas attendre. Un seul à la fois de chaque côté. Ce qu'il reste à faire une fois tout apporté : « il reste à remplir les bouteilles ». */
   aCote?: string;
+  /** Ce qu'elle prend dans la bourse, à la commande. Gardées pour elle jusqu'au bout de la cuisson : y renoncer, ou perdre le four, les rend (`lingots.ts`). */
+  pieces?: number;
+  /** Si le four disparaît pendant la cuisson, sa matière se retrouve à terre ; seul le charbon est perdu. */
+  rendue?: true;
+  /** Apportée par la mise à jour des maisons : elle n'existe que si elles sont allumées (`simulation.demeures`). */
+  maisons?: true;
   /** Elle donne un meuble tout fait, mis en réserve sous le toit, et non une matière. */
   meuble?: string;
 }
@@ -225,6 +231,10 @@ export const RECETTES_FOUR = {
   // Deux fois les recettes des prix, où un charbon de la mine compte pour deux.
   bronze: grand('Bronze', { cuivre: 8, etain: 2 }, 4, 'bronze', 10),
   acier: grand('Acier', { fer: 6 }, 16, 'acier', 6, { cuisson: 24, visites: 2, metiers: ['fondeur', 'forgeron'] }),
+
+  // Le lingot d'or : mille pièces, ou huit pépites. Jamais sans un ordre : personne ne fond la bourse du joueur de lui-même.
+  lingot_pieces: grand('Lingot de pièces', {}, 2, 'lingot_or', 1, { pieces: PIECES_DU_LINGOT, surOrdre: true, rendue: true, maisons: true }),
+  lingot_pepites: grand('Lingot de pépites', { or: 8 }, 2, 'lingot_or', 1, { surOrdre: true, rendue: true, maisons: true }),
 
   // Chapitre 5. Les heures d'ouvrage en tout : 5 pour les cuirs, 6 pour le fil, 3 pour le fromage, 1,5 pour les chandelles. Les prix ne lisent rien ici.
   cuir: { atelier: 'cuve_tanneur', nom: 'Cuir', materiaux: { peaux: 4, bois: 2 }, chaleur: 0, ouvrage: 3.5, cuisson: 96, visites: 2, visite: 0.5, sortir: 0.5, produit: { ressource: 'cuir', quantite: 4 }, metiers: ['tanneur'], casse: 0.25 },

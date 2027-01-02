@@ -111,10 +111,23 @@ export const tasOr = (p: Plan): ObjetScene[] => {
     },
   }];
 };
-/** `n` lingots, trente au plus : quinze, puis dix en travers, puis cinq. Dans son repère : 2,60 m sur 1,90 m. Le lot du lingot en fait un meuble. */
+/** `n` lingots, trente au plus : quinze, puis dix en travers, puis cinq. Dans son repère : 2,60 m sur 1,90 m. */
 export function lingotsEnCroix(c: Ctx, n: number): void {
   PLACES_LINGOTS.slice(0, n).forEach((p, i) => barre(c, p.x - p.h * 0.03, p.y - p.h * 0.05, 0.8 + 0.01 * hacher(i, 3), p.a + (hacher(i, 7) - 0.5) * 0.05, 5 + i, 0.07 + p.h * 0.03));
 }
+/** La pile posée : autant de lingots qu'elle en garde vraiment (`stock`). Vide : deux traverses de bois et sa place en pointillé. Sans `stock`, l'image du catalogue : pleine. */
+export const pileLingots = (p: Plan): ObjetScene[] => {
+  const n = Math.max(0, Math.min(PLACES_LINGOTS.length, Math.floor(p.stock ? p.stock['lingot_or'] ?? 0 : PLACES_LINGOTS.length)));
+  return [{
+    couche: 'meuble',
+    dessiner(c) {
+      if (n) return lingotsEnCroix(c, n);
+      const q = rectangle(0, 0, 2.3, 1.55); remplir(c, q, alpha('#5a4630', 0.18));
+      for (const y of [-0.5, 0.5]) { const b = rectangle(0, y, 2.2, 0.13); ombreContact(c, b, 0.03, 0.5); polygoneEncre(c, b, '#a8763f', { ep: 0.02, graine: p.graine + y }); filet(c, [{ x: -1, y: y - 0.02 }, { x: 1, y: y - 0.025 }], alpha('#e9c48c', 0.6), 0.014); }
+      c.save(); c.setLineDash([0.07, 0.06]); filet(c, q, alpha(OR, 0.9), 0.02, true); c.restore();
+    },
+  }];
+};
 /** Le sac : rebondi quand il est plein, plat et froissé quand il est vide. */
 export const sacPieces = (p: Plan): ObjetScene[] => {
   const part = p.stock ? Math.min(1, (p.stock['pieces'] ?? 0) / SAC_PLEIN) : 1;

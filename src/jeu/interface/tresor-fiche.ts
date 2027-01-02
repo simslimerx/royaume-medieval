@@ -18,7 +18,7 @@ function ligneOuvrir(id: string, v: VueTresor): LigneFiche {
     sous: v.ouvert ? 'On ne verra plus dedans' : 'On verra ce qu’il garde', sorte: 'proposee', ordre: (e) => ouvrirCoffre(e, id, !v.ouvert), dit: () => (v.ouvert ? 'Il est fermé.' : 'Il est ouvert.'),
   };
 }
-const estJoyau = (r: string): boolean => estBijou(r) || ['lapis_lazuli', 'emeraude', 'diamant'].includes(r);
+const estJoyau = (r: string): boolean => estBijou(r) || ['lapis_lazuli', 'emeraude', 'diamant', 'lingot_or'].includes(r);
 /** Les plus beaux bijoux gardés ailleurs que dans un coffre d'argent, tant qu'il reste une place : on les y porte un par un. */
 function lignesBijoux(etat: EtatJeu, id: string, v: VueTresor, proposer: Proposer): LigneFiche[] {
   if (!v.abri || (v.prises ?? 0) >= (v.places ?? 0)) return [];
@@ -40,7 +40,7 @@ export function avecTresor(etat: EtatJeu, id: string, nom: string, fiche: Fiche 
     ...(v.abri ? [{ texte: 'À l’abri du prêteur', ton: 'bon' as const }] : [{ texte: 'Pas à l’abri du prêteur', ton: 'attente' as const }]),
     ...siens.slice(0, 5).map(([ressource, q]) => ({ ressource, texte: quantiteEnClair(ressource, Math.floor(q)) })),
     ...(siens.length > 5 ? [{ texte: siens.length === 6 ? 'Et une autre sorte' : `Et ${nombre(siens.length - 5)} autres sortes` }] : []),
-    ...(v.places ? [{ texte: 'Bijoux et pierres', etat: `${nombre(v.prises ?? 0)} sur ${nombre(v.places)}` }] : []),
+    ...(v.places ? [{ texte: 'Bijoux, pierres et lingots', etat: `${nombre(v.prises ?? 0)} sur ${nombre(v.places)}` }] : []),
     ...(!v.abri && !v.pieces ? [{ texte: lireOr(etat).par.size > 1 ? 'Ton or va d’abord dans tes coffres.' : 'Tu n’as pas de pièces.' }] : []),
   ];
   return {

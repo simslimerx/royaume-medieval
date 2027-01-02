@@ -35,7 +35,7 @@ const PARTICULIERS: ReadonlyMap<string, ActionOuvrage> = new Map(([
   ['peindre', liste('portrait')],
   ['monter', liste('etal meule_foin meule_charbon meule_briques')],
   ['amenager', liste('route_terre route_gravier route_pavee tas_pierres tas_sable parc_minerai aire_depot')],
-  ['poser', liste('statue lampadaire rocher tas_or')],
+  ['poser', liste('statue lampadaire rocher tas_or pile_lingots')],
 ] as const).flatMap(([action, ids]) => ids.map((id) => [id, action] as const)));
 
 /** Ce que fait le jardinier se plante, ce que garde l'éleveur s'accueille ; le reste se lit ci-dessus. */

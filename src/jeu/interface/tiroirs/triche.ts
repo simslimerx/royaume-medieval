@@ -1,3 +1,4 @@
+import { LINGOT } from '../../../simulation/lingots';
 import type { Peintre } from '../../../catalogue/peintre';
 import { type GroupeRessource, GROUPES, type IdRessource, RESSOURCES } from '../../../donnees/ressources';
 import { bouton, h, presser } from '../dom';
@@ -15,18 +16,18 @@ const DABORD: readonly Choix[] = ['bois', 'pierre', 'pain', 'pieces', 'planches'
 const nomDe = (c: Choix): string => (c === 'pieces' ? 'Pièces' : RESSOURCES[c].nom);
 const simple = (s: string): string => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 /** Les ressources à proposer, par famille ; `cherche` : seulement celles dont le nom, ou la famille, contient ce mot. Une ressource que ce pays ne connaît pas n'y est pas. */
-export function ressourcesADonner(cherche = '', legendes = false): { titre: string; choix: Choix[] }[] {
+export function ressourcesADonner(cherche = '', legendes = false, maisons = false): { titre: string; choix: Choix[] }[] {
   const mot = simple(cherche.trim());
-  const ids = (Object.keys(RESSOURCES) as IdRessource[]).filter((id) => !DABORD.includes(id) && (legendes || !/mithril|runite/.test(id)));
+  const ids = [...(Object.keys(RESSOURCES) as IdRessource[]), ...(maisons ? [LINGOT] : [])].filter((id) => !DABORD.includes(id) && (legendes || !/mithril|runite/.test(id)));
   const familles = [{ titre: 'D’abord', choix: [...DABORD] }, ...(Object.keys(GROUPES) as GroupeRessource[]).map((g) => ({ titre: GROUPES[g], choix: ids.filter((id) => RESSOURCES[id].groupe === g) as Choix[] }))];
   return familles.map((f) => ({ ...f, choix: mot && !simple(f.titre).includes(mot) ? f.choix.filter((c) => simple(nomDe(c)).includes(mot)) : f.choix })).filter((f) => f.choix.length);
 }
 
 const REPONSES = 8;
 /** Au plus huit réponses, celles dont le nom commence par ce mot en premier. */
-export function trouverADonner(cherche: string, legendes = false): Choix[] {
+export function trouverADonner(cherche: string, legendes = false, maisons = false): Choix[] {
   const mot = simple(cherche.trim());
-  const tous = ressourcesADonner(cherche, legendes).flatMap((f) => f.choix);
+  const tous = ressourcesADonner(cherche, legendes, maisons).flatMap((f) => f.choix);
   const debut = (c: Choix): number => (simple(nomDe(c)).startsWith(mot) ? 0 : simple(nomDe(c)).includes(mot) ? 1 : 2);
   return [...tous].sort((a, b) => debut(a) - debut(b)).slice(0, REPONSES);
 }
@@ -78,7 +79,7 @@ export function sectionTriche(s: Session, peintre: Peintre): { element: HTMLElem
   nombre.addEventListener('change', () => { nombre.value = String(quantite); });
   const montrer = (): void => {
     const cherche = champ.value.trim();
-    const trouves = cherche ? trouverADonner(cherche, !!s.partie.etat.simulation?.legendes) : [...DABORD];
+    const trouves = cherche ? trouverADonner(cherche, !!s.partie.etat.simulation?.legendes, !!s.partie.etat.simulation?.demeures) : [...DABORD];
     // « Donner 10 » ne dit pas de quoi : ce que l'on donne est toujours parmi les boutons que l'on voit.
     if (cherche && trouves.length && !trouves.includes(choix)) choix = trouves[0]!;
     if (!cherche && !trouves.includes(choix)) trouves.push(choix);

@@ -10,6 +10,7 @@ import { armoireForte, bourseCuir, coffre, coffreDeBois, coffreFort, monceau, po
 import { boiseries, metalBati, metalDe } from './finir';
 import { dorure, galonner, gemme, perles, velours } from './ornements';
 import { type Ctx, type Plan, filet, objetMeuble, onduler } from './outils';
+import { barre } from './or-par-terre';
 import { uneParUne } from './reserves-pleines';
 
 /**
@@ -24,6 +25,7 @@ const metalDu = (r: string): string => { if (r.startsWith('monture')) return r.e
 const pierreDu = (r: string): string | undefined => { if (r === 'lapis_lazuli') return PIERRES.lapis; if (r === 'emeraude') return PIERRES.emeraude; if (r === 'diamant') return PIERRES.diamant; const m = estBijou(r) ? BIJOUX[r].materiaux : {}; return 'lapis_lazuli' in m ? PIERRES.lapis : 'emeraude' in m ? PIERRES.emeraude : 'diamant' in m ? PIERRES.diamant : undefined; };
 /** Un vrai bijou ou une vraie pierre, vu d'en haut, posé à plat. `k` : 1 pour un grand coffre. */
 export function joyau(c: Ctx, r: string, x: number, y: number, k: number, i: number): void {
+  if (r === 'lingot_or') return void (c.save(), c.translate(x, y), c.scale(k, k), barre(c, 0, 0, 0.16, (hacher(i, 17) - 0.5) * 0.8, 5 + i, 0.025), c.restore());
   const [m, pierre] = [metalDu(r), pierreDu(r)];
   const forme = estBijou(r) ? BIJOUX[r].forme : r === 'monture_chaine' ? 'collier' : r.startsWith('monture') ? 'anneau' : 'pierre';
   c.save(); c.translate(x, y); c.rotate((hacher(i, 17) - 0.5) * 0.8); c.scale(k, k); c.lineJoin = c.lineCap = 'round';

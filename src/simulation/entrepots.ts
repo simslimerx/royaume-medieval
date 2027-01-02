@@ -26,6 +26,7 @@ import { partLibre, partitif, promesses } from './ramassage';
 import { attraitDuRangement, nomDuRangement } from './rangement';
 import { logementDe } from './roche';
 import { repartirCases } from './cases';
+import { ressourcesDuPays } from './lingots';
 import { type Conteneur, abordStock, capaciteIci, casesDe, chargeDe, conteneursDe, contenancePour, estNourriture, faitPourGarder, minerauxRanges, placePour, poidsDe, reserveConseillee, sansCouper, stockDe, stocksAvec, tientDansLeSac } from './stocks';
 import { direFerme, horsDAtteinte, nomDuStock, stockHorsDAtteinte } from './atteindre';
 import { tasAtteignable } from './tas';
@@ -826,7 +827,7 @@ export function ficheEntrepot(m: Monde, cle: string): FicheEntrepot | null {
     const attente = raison?.cause === 'temps' || raison?.cause === 'occupes' || raison?.cause === 'fabrique' || (trop > 0 && phrase !== undefined && !phrase.includes('nulle part'));
     return { ressource: r, nom: RESSOURCES[r].nom, quantite: la, garder, ...(max !== undefined && { max }), auPlus: gardeAuPlus(m, l, r, g), plafond: gardeAuPlus(m, l, r, []), tenue: bonCompte(la, x), ...(phrase && { phrase }), ...(route?.qui && { enRoute: true as const }), ...(attente && { attente: true as const }), ...(comment && { fabrique: comment }) };
   });
-  const autres = (Object.keys(RESSOURCES) as IdRessource[]).flatMap((r) => (e?.regles[r] || !l.meubles.some((k) => accepteLa(m, k, r)) ? [] : [{ ressource: r, nom: RESSOURCES[r].nom, quantite: enStock(m, l, r), auPlus: gardeAuPlus(m, l, r, g) }])).sort((a, b) => b.quantite - a.quantite);
+  const autres = ressourcesDuPays(m.etat).flatMap((r) => (e?.regles[r] || !l.meubles.some((k) => accepteLa(m, k, r)) ? [] : [{ ressource: r, nom: RESSOURCES[r].nom, quantite: enStock(m, l, r), auPlus: gardeAuPlus(m, l, r, g) }])).sort((a, b) => b.quantite - a.quantite);
   return { ...vueLieu(m, l), lignes, autres };
 }
 

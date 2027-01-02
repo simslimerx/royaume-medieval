@@ -2,7 +2,7 @@ import type { Peintre } from '../../../catalogue/peintre';
 import { METIERS } from '../../../donnees/metiers';
 import { type IdRessource, RESSOURCES } from '../../../donnees/ressources';
 import { nombre, quantiteEnClair } from '../../../economie';
-import { type ChoseVue, type DabordVu, type MatiereVue, type OuvrageVue, type QuiVue, type SansVu, type SuiteVue, type VueAtelier, assezPour, majuscule, commander, commanderLesDeux, dOuVient, dUnCoup, dabordVu, direCommande, direSortie, encorePossible, lireAtelier, lireGarde, mener, derniere, oublier, petit, plusTot, presser as prioriser, reglerGarde, renoncer } from '../atelier';
+import { type ChoseVue, type DabordVu, type MatiereVue, type OuvrageVue, type QuiVue, type SansVu, type SuiteVue, type VueAtelier, assezPour, majuscule, commander, commanderLesDeux, direMatieres, dOuVient, dUnCoup, dabordVu, direCommande, direSortie, encorePossible, lireAtelier, lireGarde, mener, derniere, oublier, petit, plusTot, presser as prioriser, reglerGarde, renoncer } from '../atelier';
 import { fautDemander } from '../demander';
 import { creerChampNom } from '../champNom';
 import { estConserve, renonce } from '../conserves';
@@ -51,7 +51,7 @@ export function tiroirAtelier(s: Session, peintre: Peintre, { ranger, babillard 
   let [id, vu, teteVue, prochain, appui] = ['', '', '', 0, false];
   let combien = 1;
   let hauteur = 0;
-  let parle: IdRessource | null = null;
+  let parle: MatiereVue['ressource'] | null = null;
   /** Qui le fera ; null : celui que le jeu propose. */
   let choisi: string | null = null;
   element.addEventListener('pointerdown', () => { appui = true; });
@@ -83,6 +83,8 @@ export function tiroirAtelier(s: Session, peintre: Peintre, { ranger, babillard 
   const images = new Map<string, HTMLElement>();
   const image = (cle: string, faire: () => HTMLElement): HTMLElement => { let e = images.get(cle); if (!e) images.set(cle, (e = faire())); return e; };
   const dessin = (ou: string, r: IdRessource): HTMLElement => image(`${ou}/${r}`, () => imageRessource(peintre, r));
+  /** Ce qui y entre : une matière, ou des pièces, comme en haut de l'écran. */
+  const entre = (ou: string, r: MatiereVue['ressource']): HTMLElement => (r === 'pieces' ? h('span', 'image-res piece-or') : dessin(ou, r));
   /** Ce qui sort de l'atelier : une matière, ou un meuble tel qu'on le verra. */
   const produit = (ou: string, x: { ressource: IdRessource; meuble?: string }): HTMLElement => { const e = x.meuble === undefined ? undefined : entreeMeuble(x.meuble); return e ? image(`${ou}/${x.meuble}`, () => vignette(peintre, e)) : dessin(ou, x.ressource); };
   /** « image ×4 » : ce qui en sort, sous son image. Le nom entier se lit dans la ligne dépliée, et se dit à la voix. Le toucher déplie la ligne, comme son nom. */
@@ -138,10 +140,14 @@ export function tiroirAtelier(s: Session, peintre: Peintre, { ranger, babillard 
   const demande = (c: ChoseVue, n: number, cle: string, ouvert: boolean): { bouton: HTMLButtonElement; question: HTMLElement[] } => {
     const valeur = c.valeur * n;
     const plein = encorePossible(vue!, c.recette) < n;
+    // Avant de fondre, on sait ce que l'on retrouvera.
+    const rend = c.rend ? `Le marchand te ${n > 1 ? 'les' : 'le'} rachètera ${nombre(c.rend * n)} pièces` : '';
     const b: BoutonStandard = {
       texte: ouvert && n > 1 ? `Commander ${n}` : 'Commander', cle, dit: `Commander${n > 1 ? ` ${n} fois` : ''} : ${c.nom}${c.empeche ? `. ${c.empeche}` : ''}`, clair: !assezPour(c, n), inactif: !!c.empeche || plein, faire: () => lancer(c, n),
     };
-    return std.demanderOui({ bouton: b, question: n > 1 ? `Commander ${n} fois ?` : 'Commander ?', sous: `Pour ${nombre(valeur)} pièces de matières`, sansRetour: fautDemander({ cout: valeur }) });
+    const question = n > 1 ? `Commander ${n} fois ?` : 'Commander ?';
+    if (c.pieces) return std.demanderOui({ bouton: b, question, cout: c.pieces * n, sous: `Prises dans ta bourse tout de suite. ${rend}` });
+    return std.demanderOui({ bouton: b, question, sous: `Pour ${nombre(valeur)} pièces de matières${rend && `. ${rend}`}`, sansRetour: fautDemander({ cout: valeur }) });
   };
   const compteur = (cle: string, nom: string, texte: string, moins: (() => void) | null, plus: (() => void) | null): HTMLElement => {
     const b = (signe: string, dit: string, f: (() => void) | null): HTMLButtonElement => {
@@ -155,18 +161,18 @@ export function tiroirAtelier(s: Session, peintre: Peintre, { ranger, babillard 
   };
 
   // ───────────── Les morceaux ─────────────
-  const direMatiere = (m: MatiereVue, n: number): string => `${quantiteEnClair(m.ressource, m.faut * n)}, tu en as ${nombre(m.a)}`;
+  const direMatiere = (m: MatiereVue, n: number): string => `${direMatieres(m.ressource, m.faut * n)}, tu en as ${nombre(m.a)}`;
   /** À côté de son image : « ×2 » en vert ; « 1 / 2 » en pâle, quand il en manque. */
   const compte = (m: MatiereVue, n: number): (Node | string)[] => (m.a >= m.faut * n ? [`×${nombre(m.faut * n)}`] : [nombre(m.a), h('small', '', `\u00a0/\u00a0${nombre(m.faut * n)}`)]);
   const matieres = (ou: string, l: readonly MatiereVue[]): HTMLElement => h('span', 'mats-atelier', ...l.map((m) => {
-    const e = h('span', m.a >= m.faut ? 'oui' : 'non', dessin(ou, m.ressource), ...compte(m, 1));
+    const e = h('span', m.a >= m.faut ? 'oui' : 'non', entre(ou, m.ressource), ...compte(m, 1));
     e.setAttribute('role', 'img');
     e.setAttribute('aria-label', direMatiere(m, 1));
     return e;
   }));
   const cases = (c: ChoseVue): HTMLElement => h('div', 'cases-atelier', ...c.matieres.map((m) => {
     const assez = m.a >= m.faut * combien;
-    const e = bouton(assez ? '' : 'non', () => { parle = m.ressource; peindre(true); }, dessin(`cases/${c.recette}`, m.ressource), h('span', '', h('b', '', ...compte(m, combien)), nouer(`${m.nom}${assez ? `, tu en as ${nombre(m.a)}` : ''}`)));
+    const e = bouton(assez ? '' : 'non', () => { parle = m.ressource; peindre(true); }, entre(`cases/${c.recette}`, m.ressource), h('span', '', h('b', '', ...compte(m, combien)), nouer(`${m.nom}${assez ? `, tu en as ${nombre(m.a)}` : ''}`)));
     e.dataset.cle = `matiere/${m.ressource}`;
     e.setAttribute('aria-label', `${m.nom} : il en faut ${nombre(m.faut * combien)}, tu en as ${nombre(m.a)}`);
     return e;
@@ -237,7 +243,7 @@ export function tiroirAtelier(s: Session, peintre: Peintre, { ranger, babillard 
       petits({ texte: 'M’en occuper', cle: 'cours/mener', dit: 'M’en occuper maintenant', clair: true, inactif: !o.mener, faire: () => void faire(mener(etat(), f), 'Tu t’en occupes.') },
         { texte: o.presse ? 'Prioritaire' : 'Priorité', cle: 'cours/priorite', dit: o.presse ? 'Retirer la priorité' : 'Mettre en priorité, avant ses autres travaux', clair: true, faire: () => void faire(prioriser(etat(), o), o.presse ? 'Ce n’est plus une priorité.' : 'Ce sera fait avant les autres travaux.') },
         !o.annulable && o.fois > 1 ? { texte: 'La dernière', cle: 'cours/derniere', dit: 'Celle-ci sera la dernière', clair: true, faire: () => void faire(derniere(etat(), o), 'Celle-ci sera la dernière.') }
-          : { texte: 'Y renoncer', cle: 'cours/annuler', dit: o.annulable ? `Y renoncer${o.fois > 1 ? `, ${o.fois} fois` : ''}${estConserve(o.recette) ? '' : ' : ce qui est dedans revient à terre'}` : 'Trop tard pour y renoncer', clair: true, inactif: !o.annulable, faire: () => void faire(renoncer(etat(), f), estConserve(o.recette) ? renonce(vue!) : 'C’est arrêté : les matières sont à terre, à côté.') }),
+          : { texte: 'Y renoncer', cle: 'cours/annuler', dit: o.annulable ? `Y renoncer${o.fois > 1 ? `, ${o.fois} fois` : ''}${estConserve(o.recette) ? '' : ` : ce qui est dedans revient à terre${o.pieces ? `, et ${nombre(o.pieces)} pièces dans ta bourse` : ''}`}` : 'Trop tard pour y renoncer', clair: true, inactif: !o.annulable, faire: () => void faire(renoncer(etat(), f), estConserve(o.recette) ? renonce(vue!) : o.pieces ? `C’est arrêté : tes ${nombre(o.pieces)} pièces sont revenues dans ta bourse.` : 'C’est arrêté : les matières sont à terre, à côté.') }),
     ] : [])];
   }
   function suivant(x: SuiteVue, rang: number): HTMLElement[] {
@@ -246,7 +252,7 @@ export function tiroirAtelier(s: Session, peintre: Peintre, { ranger, babillard 
     const nom = bouton('nom-atelier', () => { plis.choisir('ouvrage', cle); peindre(true); }, h('b', '', nouer(`${x.nom}${x.fois > 1 ? `, ${x.fois} fois` : ''}`)), h('span', 'doux', nouer(`${x.etat}${x.par ? `, par ${x.par}` : ''}${x.afin ? `, pour : ${petit(x.afin)}` : ''}`)));
     nom.dataset.cle = cle;
     nom.setAttribute('aria-expanded', String(la));
-    return [h('div', 'ligne-r', donne(cle, x.sort, nom), nom), ...(la ? [petits({ texte: 'Plus tôt', cle: `${cle}/tot`, dit: `Faire plus tôt : ${x.nom}`, clair: true, inactif: rang < 1, faire: () => void faire(plusTot(etat(), x), 'Ce sera fait plus tôt.') }, { texte: 'Oublier', cle: `${cle}/oublier`, dit: `Oublier : ${x.nom}`, clair: true, faire: () => void faire(oublier(etat(), x), 'C’est oublié.') })] : [])];
+    return [h('div', 'ligne-r', donne(cle, x.sort, nom), nom), ...(la ? [petits({ texte: 'Plus tôt', cle: `${cle}/tot`, dit: `Faire plus tôt : ${x.nom}`, clair: true, inactif: rang < 1, faire: () => void faire(plusTot(etat(), x), 'Ce sera fait plus tôt.') }, { texte: 'Oublier', cle: `${cle}/oublier`, dit: `Oublier : ${x.nom}`, clair: true, faire: () => void faire(oublier(etat(), x), x.pieces ? `C’est oublié : tes ${nombre(x.pieces)} pièces sont revenues dans ta bourse.` : 'C’est oublié.') })] : [])];
   }
   /** Faire venir quelqu'un du métier. */
   function appeler(v: VueAtelier, x: SansVu): HTMLElement | null {

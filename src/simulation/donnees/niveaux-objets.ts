@@ -25,7 +25,7 @@ export const NIVEAUX_OBJETS: Readonly<Record<FamilleObjet, Readonly<Record<strin
     // Elle sort du métier à tapisser : jamais proposée à la commande.
     tapisserie: { nom: 'Tapisserie', niveau: 18, attend: true },
     // La mise à jour des maisons : proposés seulement quand elle est allumée (`estOffert`).
-    tas_or: { nom: 'Tas d’or', niveau: 3, libre: true, maisons: true }, sac_pieces: { nom: 'Sac de pièces', niveau: 4, libre: true, maisons: true }, cordes_viande: { nom: 'Cordes à viande', niveau: 4, libre: true, maisons: true }, barre_viande: { nom: 'Barre à viande', niveau: 6, libre: true, maisons: true },
+    pile_lingots: { nom: 'Pile de lingots', niveau: 11, libre: true, maisons: true }, tas_or: { nom: 'Tas d’or', niveau: 3, libre: true, maisons: true }, sac_pieces: { nom: 'Sac de pièces', niveau: 4, libre: true, maisons: true }, cordes_viande: { nom: 'Cordes à viande', niveau: 4, libre: true, maisons: true }, barre_viande: { nom: 'Barre à viande', niveau: 6, libre: true, maisons: true },
     couronne_viande: { nom: 'Couronne à viande', niveau: 8, maisons: true }, tonneau_gros: { nom: 'Gros tonneau ouvert', niveau: 9, maisons: true }, tonneau_robinet: { nom: 'Tonneau à robinet', niveau: 11, maisons: true }, table_fromages: { nom: 'Table à fromages', niveau: 10, maisons: true },
     souche: libre('Souche', 1), billot: libre('Billot de cuisine', 1), foyer: libre('Foyer', 1), paillasse: libre('Paillasse', 1), grande_paillasse: libre('Grande paillasse', 1), berceau: libre('Berceau', 1),
     buche: libre('Bûche', 2), bougie: libre('Bougie', 2), chat: libre('Chat', 2), tablette: libre('Tablette', 2), sechoir_herbes: libre('Séchoir à herbes', 2), panier: libre('Panier', 2),

@@ -215,7 +215,9 @@ export type IdImportee = keyof typeof IMPORTEES;
 /** Ce qui a un prix de marché propre, au bout de toutes les chaînes. */
 export type IdDeBase = IdPrimaire | IdImportee;
 export type IdFabriquee = keyof typeof CONSTRUCTION | keyof typeof NOURRITURE | keyof typeof BIENS;
-export type IdRessource = IdDeBase | IdFabriquee | IdLegende;
+/** Le lingot d'or (mise à jour des maisons) : ce qu'il vaut, en pièces, à la fonte comme à la vente. LE seul endroit où ce nombre s'écrit. */
+export const PIECES_DU_LINGOT = 1000;
+export type IdRessource = IdDeBase | IdFabriquee | IdLegende | 'lingot_or';
 
 const ranger = (groupe: GroupeRessource, fiches: Record<string, Recoltee | Importee | Produite | Fabriquee>): [string, FicheRessource][] =>
   Object.entries(fiches).map(([id, f]) => [id, { ...f, id, groupe }]);
@@ -231,3 +233,6 @@ export const RESSOURCES = Object.fromEntries([
 ]) as Readonly<Record<IdRessource, FicheRessource>>;
 // Métaux de légende : on peut les lire par leur identifiant, mais aucune liste ne les montre.
 for (const [id, f] of Object.entries(FICHES_LEGENDE)) Object.defineProperty(RESSOURCES, id, { value: { ...f, id }, enumerable: false });
+// Le lingot d'or de même : maisons éteintes, aucune liste ne le connaît. Allumées : `ressourcesDuPays` (`simulation/lingots.ts`).
+const LINGOT: FicheRessource = { id: 'lingot_or', nom: 'Lingots d’or', groupe: 'bien', unite: 'lingot', compte: ['lingot d’or', 'lingots d’or'], niveau: 7, valeur: PIECES_DU_LINGOT };
+Object.defineProperty(RESSOURCES, LINGOT.id, { value: LINGOT, enumerable: false });

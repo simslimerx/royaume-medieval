@@ -37,6 +37,8 @@ export interface Fournee {
   readonly acquis?: Contenu;
   /** Pas où l'on a mis cela de côté pour la dernière fois : au-delà de `GARDE_AU_PLUS`, on le rend à tous. */
   readonly depuis?: number;
+  /** Pièces sorties de la bourse pour elle (`RecetteFour.pieces`), gardées jusqu'à ce que le lingot soit cuit. Absent : aucune. */
+  readonly pieces?: number;
 }
 /** Un ouvrage commandé, qui attend son tour. Rien n'y est encore apporté : l'oublier ne rend rien, et il ne retient aucune matière. */
 export interface OuvrageEnFile {
@@ -60,6 +62,8 @@ export interface OuvrageEnFile {
   readonly tenu?: number;
   /** On lui avait mis de côté, il n'avançait pas, on a tout rendu : le peu qu'il y avait alors, et depuis, de chaque matière qui lui manque. On ne lui remet de côté que lorsqu'il en arrive. */
   readonly manquait?: Contenu;
+  /** Pièces déjà sorties de la bourse, pour tous les tours qui restent. L'oublier les rend. */
+  readonly pieces?: number;
 }
 export interface EtatFours {
   readonly fournees: readonly Fournee[];
@@ -90,7 +94,7 @@ export function relireFours(v: unknown): EtatFours | undefined {
   const file = (Array.isArray(v['file']) ? v['file'] : []).flatMap((b): OuvrageEnFile[] => {
     if (!estObjet(b) || !texte(b['id']) || vues.has(b['id']) || !texte(b['objetId']) || !texte(b['recette']) || positif(b['combien']) < 1) return [];
     vues.add(b['id']);
-    return [{ id: b['id'], objetId: b['objetId'], recette: b['recette'], combien: Math.floor(positif(b['combien'])), ...(texte(b['pour']) && { pour: b['pour'] }), ...(texte(b['afin']) && { afin: b['afin'] }), ...(estNombre(b['voulu']) && { voulu: b['voulu'] }), ...(estNombre(b['tenu']) && { tenu: b['tenu'] }), ...((c) => Object.keys(c).length > 0 && { acquis: c, ...(estNombre(b['depuis']) && { depuis: b['depuis'] }), ...(b['ancien'] === true && { ancien: true as const }) })(contenu(b['acquis'])), ...(estObjet(b['manquait']) && { manquait: quantites(b['manquait']) }) }];
+    return [{ id: b['id'], objetId: b['objetId'], recette: b['recette'], combien: Math.floor(positif(b['combien'])), ...(texte(b['pour']) && { pour: b['pour'] }), ...(texte(b['afin']) && { afin: b['afin'] }), ...(estNombre(b['voulu']) && { voulu: b['voulu'] }), ...(estNombre(b['tenu']) && { tenu: b['tenu'] }), ...((c) => Object.keys(c).length > 0 && { acquis: c, ...(estNombre(b['depuis']) && { depuis: b['depuis'] }), ...(b['ancien'] === true && { ancien: true as const }) })(contenu(b['acquis'])), ...(estObjet(b['manquait']) && { manquait: quantites(b['manquait']) }), ...(positif(b['pieces']) > 0 && { pieces: positif(b['pieces']) }) }];
   });
   const arretees = Array.isArray(arretes) ? [...new Set(arretes.filter(texte))] : [];
   return {
@@ -100,7 +104,7 @@ export function relireFours(v: unknown): EtatFours | undefined {
       const { etape, priorite } = b;
       return [{
         id: b['id'], objetId: b['objetId'], recette: b['recette'], etape: etape === 'cuire' || etape === 'prete' ? etape : 'charger', priorite: priorite === 1 || priorite === 3 ? priorite : 2, apporte: contenu(b['apporte']), fait: positif(b['fait']),
-        ...(estNombre(b['allume']) && { allume: b['allume'] }), ...(estNombre(b['main']) && { main: b['main'] }), ...(positif(b['encore']) > 0 && { encore: Math.floor(positif(b['encore'])) }), ...(b['auto'] === true && { auto: true as const }), ...(b['seule'] === true && { seule: true as const }), ...(texte(b['pour']) && { pour: b['pour'] }), ...(texte(b['commande']) && { commande: b['commande'] }), ...((c) => Object.keys(c).length > 0 && { acquis: c, ...(estNombre(b['depuis']) && { depuis: b['depuis'] }) })(contenu(b['acquis'])), ...(texte(b['afin']) && { afin: b['afin'] }),
+        ...(estNombre(b['allume']) && { allume: b['allume'] }), ...(estNombre(b['main']) && { main: b['main'] }), ...(positif(b['encore']) > 0 && { encore: Math.floor(positif(b['encore'])) }), ...(b['auto'] === true && { auto: true as const }), ...(b['seule'] === true && { seule: true as const }), ...(texte(b['pour']) && { pour: b['pour'] }), ...(texte(b['commande']) && { commande: b['commande'] }), ...((c) => Object.keys(c).length > 0 && { acquis: c, ...(estNombre(b['depuis']) && { depuis: b['depuis'] }) })(contenu(b['acquis'])), ...(texte(b['afin']) && { afin: b['afin'] }), ...(positif(b['pieces']) > 0 && { pieces: positif(b['pieces']) }),
       }];
     }),
     ...(arretees.length && { arretes: arretees }), ...(file.length && { file }),

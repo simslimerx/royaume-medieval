@@ -319,6 +319,9 @@ export function parRubrique(reserves: readonly LigneStock[], tout: boolean, mine
     const dou = (mineraux ? origineMinerale(r.id) : undefined) ?? [r.origine, r.metier].filter(Boolean).join(' · ');
     return tout ? [{ id: r.id, nom: r.nom, quantite: 0, ...(dou && { ou: dou }) }] : [];
   }) }));
+  // Le lingot d'or n'est dans aucune liste (maisons éteintes, il n'existe pas) : on le montre dès que l'on en a.
+  const lingot = la.get('lingot_or');
+  if (lingot) groupes.find((g) => g.titre === GROUPES.bien)?.lignes.unshift(lingot);
   // Les montures de l'orfèvre ont leur famille, après les matériaux.
   return groupes.flatMap((g) => [{ ...g, lignes: g.lignes.filter((l) => !estMonture(l)) }, ...(g.titre === GROUPES.construction ? [{ titre: 'Montures', lignes: groupes.flatMap((x) => x.lignes.filter(estMonture)) }] : [])]).filter((g) => g.lignes.length);
 }
