@@ -1,0 +1,304 @@
+/* Le standard des pages de Royaume (`standard.ts`, `GUIDE.md`), et la bulle des boutons du bas (`bulle.ts`). Tout est sous `.std-r` : une page qui n'est pas encore au standard ne change pas. */
+
+/* `.hors-r` : les mêmes lignes et les mêmes boutons hors de Royaume (le Menu, l'Aide, la fiche du temps). */
+
+/* ── Titres et cadres ──────────────────────────────────── */
+:is(.royaume .std-r, .hors-r) h2 { margin: 10px 0 4px; padding: 0; font-size: 16px; }
+.std-r .cadre-r { padding: 0 10px; }
+.std-r > .rangees-r:first-child, .std-r > .cases-std:first-child { margin-top: 0; }
+.std-r .suite-r { margin-top: 7px; }
+.std-r .vide-r { padding: 0 0 6px; font-size: 13.5px; }
+/* Lu, jamais vu. */
+.voix-r { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ── Une ligne ─────────────────────────────────────────── */
+.std-r .ligne-r { position: relative; gap: 8px; min-height: 44px; padding: 4px 0; line-height: 1.25; }
+.std-r .ligne-r p { font-size: 14px; line-height: 1.25; }
+.std-r .ligne-r :is(.doux, .manque-r) { font-size: 12.5px; line-height: 1.25; }
+.std-r .ligne-r > :is(.icone, canvas, img) { flex: none; width: 28px; height: 28px; }
+.std-r .ligne-r > .portrait { border-radius: 7px; }
+.std-r .ligne-r .jauge-r { margin: 3px 0 2px; }
+.question-std { scroll-margin-block: 12px; }
+.std-r .mal-r > .icone, .std-r .mal-r .doux { color: var(--accent); }
+.std-r .jauge-r.fait i { background: var(--encre-douce); }
+
+/* ── Le petit bouton : 76 sur 32 à l'œil, 44 de haut pour le doigt ── */
+:is(.royaume, .hors-r) .geste-r { position: relative; z-index: 0; flex: none; width: 76px; height: 44px; margin-block: -6px; padding: 0 2px; color: #fff6e0; font-size: 13px; font-weight: 600; line-height: 1.1; text-align: center; }
+:is(.royaume, .hors-r) .geste-r::before { content: ''; position: absolute; z-index: -1; inset: 6px 0; border: 1px solid transparent; border-radius: 8px; background: var(--accent); }
+:root[data-moment='nuit'] :is(.royaume, .hors-r) .geste-r { color: #1c1410; }
+:is(.royaume, .hors-r) .geste-r.clair, :root[data-moment='nuit'] :is(.royaume, .hors-r) .geste-r.clair { color: var(--encre); }
+:is(.royaume, .hors-r) .geste-r.clair::before { border-color: var(--trait); background: var(--fond); }
+:is(.royaume, .hors-r) .geste-r:disabled, :root[data-moment='nuit'] :is(.royaume, .hors-r) .geste-r:disabled { opacity: 0.7; color: var(--encre-douce); }
+:is(.royaume, .hors-r) .geste-r:disabled::before { border-color: var(--trait); background: none; }
+:is(.royaume, .hors-r) .geste-r:active:not(:disabled)::before { filter: brightness(0.9); }
+/* Ce qu'il a ouvert est dessous. */
+:is(.royaume, .hors-r) .geste-r[aria-expanded='true']::before { box-shadow: inset 0 0 0 2px var(--encre); }
+.std-r .ligne-r > .geste-r + .geste-r { margin-left: -3px; }
+/* Ce que prend un bouton, écrit dessous. */
+.std-r .cout-std { flex: none; display: flex; flex-direction: column; align-items: center; width: 76px; padding-bottom: 3px; }
+.std-r .cout-std > small { color: var(--encre-douce); font-size: 11.5px; line-height: 1.1; text-align: center; }
+/* « Vin : aucun, ordinaire, le meilleur », sous une fête ou des noces. */
+.std-r .vin-fete { padding-bottom: 7px; }
+.std-r .vin-fete .puces-r { align-items: center; gap: 0 6px; }
+.std-r .vin-fete .puces-r > b { margin-right: 2px; font-size: 14px; }
+.std-r .vin-fete .puce-r { position: relative; z-index: 0; padding: 0 10px; border: 0; background: none; font-size: 13px; }
+.std-r .vin-fete .puce-r::before { content: ''; position: absolute; z-index: -1; inset: 5px 0; border: 1px solid var(--trait); border-radius: 17px; background: var(--carte); }
+.std-r .vin-fete .puce-r[aria-pressed='true']::before { border-color: var(--actif-bord); background: var(--actif); }
+.std-r .vin-fete p { font-size: 12.5px; line-height: 1.25; }
+/* Un choix de page, sous une section : plus large, de la largeur de son texte. */
+:is(.royaume, .hors-r) .geste-r.large { width: auto; min-width: 76px; margin-block: 0; padding: 0 14px; }
+
+/* ── Des rangées qui se replient ───────────────────────── */
+.rangee-r { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; text-align: left; font-size: 14px; }
+/* Jusqu'au bord du cadre : toute la largeur répond. */
+.rangees-r > .rangee-r { width: calc(100% + 20px); margin-inline: -10px; padding-inline: 10px; border-radius: 11px; }
+.rangee-r > b { flex: none; }
+/* Rien à droite : une phrase entière a toute la largeur, sur deux lignes s'il le faut. */
+.rangee-r > b:has(+ span:empty) { flex: 1; min-width: 0; padding-block: 5px; line-height: 1.25; }
+.rangee-r > b + span:empty { flex: none; }
+.rangee-r > :is(.icone, canvas) { flex: none; width: 28px; height: 28px; color: var(--encre-douce); }
+.rangee-r > span { flex: 1; min-width: 0; overflow: hidden; text-align: right; white-space: nowrap; text-overflow: ellipsis; color: var(--encre-douce); font-size: 13px; }
+@media (max-width: 345px) { .rangee-r > span { line-height: 1.2; white-space: normal; } }
+.rangee-r::after { content: ''; flex: none; width: 8px; height: 8px; margin: 0 4px; border: solid var(--accent); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+.rangee-r[aria-expanded='true']::after { transform: translateY(2px) rotate(225deg); }
+.rangees-r > .rangee-r:not(:first-child) { border-radius: 0 0 11px 11px; box-shadow: 0 -1px color-mix(in srgb, var(--trait) 60%, transparent); }
+.dedans-std { padding-bottom: 6px; }
+.dedans-std .cadre-r { padding: 0; border: 0; }
+.a-faire-r { border-color: var(--accent); }
+.a-faire-r > .rangee-r > :is(b, span) { color: var(--accent); font-weight: 700; }
+
+/* ── De petites cases ──────────────────────────────────── */
+.cases-std { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: dense; gap: 6px; }
+.case-std { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 48px; padding: 3px 6px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); text-align: left; }
+.case-std > :is(.icone, canvas, img) { flex: none; width: 28px; height: 28px; }
+.case-std > .icone { color: var(--encre-douce); }
+.case-std > span { flex: 1; min-width: 0; }
+.case-std b { display: block; font-size: 16px; line-height: 1.1; }
+.case-std em { display: block; font-style: normal; font-size: 11.5px; line-height: 1.1; color: var(--encre-douce); overflow-wrap: break-word; }
+.case-std.mal-r { border-color: var(--accent); }
+.case-std.mal-r em { color: var(--accent); }
+.case-std.pale-r > :is(.icone, canvas, img) { opacity: 0.5; filter: grayscale(0.8); }
+.case-std.pale-r b { color: var(--encre-douce); }
+.case-std[aria-expanded='true'] { box-shadow: inset 0 0 0 2px var(--encre); }
+.cases-std > .detail-std { grid-column: 1 / -1; }
+/* Ce qui manque : « 9 / 21 », et une barre rouge dessous. */
+.compte-std { white-space: nowrap; }
+.compte-std small { font-size: 13px; font-weight: 700; letter-spacing: -0.02em; color: var(--accent); }
+.case-std.manque-std { padding-right: 3px; border-color: var(--accent); }
+.manque-std b { font-size: 15px; }
+.manque-std .jauge-r { margin: 3px 0 0; }
+/* À quatre chiffres, « 41 / 1 200 » : la case garde sa taille, le texte rapetisse. */
+.case-std.manque-std.serre-std { gap: 4px; padding-left: 4px; }
+.manque-std.serre-std > :is(canvas, .icone) { width: 24px; height: 24px; }
+.manque-std.serre-std b { font-size: 12.5px; letter-spacing: -0.02em; }
+.manque-std.serre-std .compte-std small { font-size: 11px; }
+.quantite-std { flex: none; min-width: 60px; text-align: right; font-size: 14px; font-variant-numeric: tabular-nums; }
+.quantite-std b { display: block; }
+.quantite-std .compte-std small { font-size: 12.5px; }
+@media (max-width: 345px) {
+  .case-std { gap: 4px; padding-inline: 4px 3px; }
+  .case-std em { font-size: 11px; letter-spacing: -0.02em; }
+  .case-std.manque-std { gap: 4px; padding-left: 4px; }
+  .manque-std > :is(canvas, .icone) { width: 24px; height: 24px; }
+  .manque-std b { font-size: 13px; }
+  .manque-std .compte-std small { font-size: 11.5px; }
+  .manque-std.serre-std > :is(canvas, .icone) { width: 20px; height: 20px; }
+  .manque-std.serre-std b { font-size: 11px; }
+  .manque-std.serre-std .compte-std small { font-size: 10px; }
+}
+@media (min-width: 700px) { .cases-std { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+/* ── Deux colonnes quand il y a la place ───────────────── */
+@media (orientation: landscape) and (min-width: 640px) {
+  .deux-std { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 22px; align-items: start; }
+  .deux-std .cases-std { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* ── Le nom de la page ─────────────────────────────────── */
+.nom-page-r { display: flex; align-items: center; gap: 6px; min-height: 44px; margin: -10px 0 2px; padding-right: 12px; color: var(--accent); }
+.nom-page-r > b { font: 700 17px var(--serif); color: var(--titre); }
+.nom-page-r > .icone { width: 18px; height: 18px; transform: rotate(-90deg); }
+
+/* ── La bulle ──────────────────────────────────────────── */
+/* La barre reste au-dessus du voile : un autre de ses boutons passe à sa bulle. */
+.royaume > .onglets { position: relative; z-index: 3; }
+.voile-bulle { position: absolute; inset: 0; z-index: 2; touch-action: none; }
+.bulle-r { position: absolute; z-index: 4; display: grid; width: max-content; min-width: 136px; padding: 4px; border: 1px solid var(--trait); border-radius: 14px; background: var(--carte); box-shadow: 0 6px 22px #0008; }
+.bulle-r button { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; border-radius: 10px; font-size: 14.5px; font-weight: 600; text-align: left; white-space: nowrap; }
+.bulle-r button + button { border-top: 1px solid color-mix(in srgb, var(--trait) 45%, transparent); }
+.bulle-r .icone { width: 22px; height: 22px; color: var(--encre-douce); }
+.bulle-r [aria-current] { background: var(--actif); color: var(--actif-texte); }
+.bulle-r [aria-current] .icone { color: inherit; }
+.royaume .bulle-r button:disabled { opacity: 1; color: color-mix(in srgb, var(--encre-douce) 62%, var(--carte)); font-weight: 500; }
+.royaume .bulle-r button:disabled .icone { color: inherit; }
+.pointe-bulle { position: absolute; width: 14px; height: 14px; border: solid var(--trait); border-width: 0 1px 1px 0; background: var(--carte); transform: rotate(45deg); }
+@media (orientation: landscape) { .pointe-bulle { transform: rotate(-45deg); } }
+.point-r { position: absolute; top: 8px; left: 27px; box-sizing: content-box; width: 9px; height: 9px; border: 2px solid var(--carte); border-radius: 50%; background: var(--accent); }
+@media (hover: hover) { .mode-clavier :is(.bulle-r button:not(:disabled, [aria-current]), .rangee-r, button.case-std):hover { background: color-mix(in srgb, var(--trait) 30%, var(--carte)); } }
+
+/* ── Aujourd'hui ───────────────────────────────────────── */
+.ciel-r + .deux-std > div > .rangees-r:first-child, .ciel-r + .deux-std > div > .cadre-r:first-child { margin-top: 8px; }
+.ciel-r > .rangee-r > b { flex: 0 1 auto; }
+.ciel-r > .rangee-r > span { padding-block: 4px; line-height: 1.2; white-space: normal; }
+.std-r .file-r { padding: 0; overflow: hidden; }
+.std-r .file-r :is(.moment-bulle, .ligne-bulle) { min-height: 48px; padding-left: 12px; padding-right: 12px; }
+
+/* ── Réserves ──────────────────────────────────────────── */
+.total-std { flex: none; font-size: 14px; font-variant-numeric: tabular-nums; }
+
+/* ── Régler un lieu : quantités et cases ───────────────── */
+.tete-lieu { display: flex; align-items: center; gap: 4px; margin: -10px 0 0; }
+.royaume .std-r .tete-lieu h2 { flex: 1; min-width: 0; margin: 0; font-size: 17px; }
+.retour-lieu { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin-left: -14px; color: var(--accent); }
+.retour-lieu > .icone { width: 20px; height: 20px; }
+.place-lieu { font-size: 13px; }
+.place-lieu + .jauge-r { margin: 4px 0 2px; }
+.nom-lieu { flex: 1; min-width: 0; min-height: 44px; display: grid; align-content: center; justify-items: start; text-align: left; font-size: 14px; line-height: 1.25; }
+.nom-lieu > b { max-width: 100%; }
+.nom-lieu > b::after { content: ''; display: inline-block; width: 6px; height: 6px; margin: 0 3px 0 7px; border: solid var(--accent); border-width: 0 1.5px 1.5px 0; transform: translateY(-3px) rotate(45deg); }
+.nom-lieu[aria-expanded='true'] > b::after { transform: translateY(0) rotate(225deg); }
+.nom-lieu .quantite-std { width: 100%; max-width: 110px; text-align: left; font-size: 13px; }
+.nom-lieu .quantite-std > b { font-weight: 500; }
+.nom-lieu .compte-std { font-weight: 600; }
+/* 32 à l'œil, 44 pour le doigt, comme le petit bouton. Tout est ici : il ne prend rien à `.compteur-r`, que d'autres pages habillent à leur façon. */
+.compteur-std { position: relative; z-index: 0; flex: none; display: flex; align-items: center; width: max-content; margin-block: -6px; }
+.compteur-std::before { content: ''; position: absolute; z-index: -1; inset: 6px 0; border: 1px solid var(--trait); border-radius: 9px; background: var(--fond); }
+.compteur-std button { flex: none; width: 44px; height: 44px; font-size: 17px; font-weight: 700; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.compteur-std :is(input, b) { flex: none; display: block; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 0; background: linear-gradient(var(--trait), var(--trait)) left / 1px 32px no-repeat, linear-gradient(var(--trait), var(--trait)) right / 1px 32px no-repeat; font: 700 14px/44px system-ui, sans-serif; font-variant-numeric: tabular-nums; text-align: center; user-select: text; -webkit-user-select: text; }
+.garder-lieu > .details-lieu { padding: 0 0 6px 36px; border-top: 0; }
+.raison-lieu { padding: 2px 0 4px; font-size: 12.5px; line-height: 1.3; }
+/* Sous la ligne, à la hauteur du nom : rien ne les sépare. */
+.garder-lieu > .sous-lieu { padding: 0 0 6px 36px; border-top: 0; }
+.garder-lieu > :is(.sous-lieu, .details-lieu) + .ligne-r { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
+/* Le plus petit écran : « Au plus », son compteur et « Libre » prennent toute la largeur. */
+@media (max-width: 345px) { .garder-lieu > .details-lieu { padding-left: 0; } }
+.rien-lieu { padding: 8px 0; font-size: 13px; }
+.puces-lieu { display: flex; flex-wrap: wrap; gap: 0 6px; }
+.puce-lieu { position: relative; z-index: 0; display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 10px 0 6px; font-size: 13px; }
+.puce-lieu::before { content: ''; position: absolute; z-index: -1; inset: 4px 0; border: 1px solid var(--trait); border-radius: 9px; background: var(--fond); }
+.puce-lieu > .image-res { width: 24px; height: 24px; }
+.puce-lieu:disabled { opacity: 0.45; }
+.deux-lieu { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin: 4px 0; }
+.large-lieu { position: relative; z-index: 0; min-height: 44px; padding: 0 6px; color: #fff6e0; font-size: 13.5px; font-weight: 600; }
+.large-lieu::before { content: ''; position: absolute; z-index: -1; inset: 3px 0; border: 1px solid transparent; border-radius: 9px; background: var(--accent); }
+:root[data-moment='nuit'] .large-lieu { color: #1c1410; }
+.large-lieu.clair, :root[data-moment='nuit'] .large-lieu.clair { color: var(--encre); }
+.large-lieu.clair::before { border-color: var(--trait); background: var(--fond); }
+.entrepot-r .suite-r { margin-top: 0; }
+.entrepot-r .transit-lieu { margin: 10px 0; }
+.comment-lieu { padding: 0 0 5px; font-size: 13px; line-height: 1.35; }
+/* Les cases, à regarder : dix par ligne, le fond monte avec ce qu'elles gardent. */
+.petites-cases { display: grid; grid-template-columns: repeat(10, minmax(0, 28px)); gap: 4px; padding: 8px 0 4px; }
+.petites-cases > span { display: grid; place-items: center; aspect-ratio: 1; border: 1px solid var(--trait); border-radius: 6px; background: linear-gradient(to top, color-mix(in srgb, #6f9a3b 45%, var(--carte)) var(--plein, 0%), var(--fond) var(--plein, 0%)); }
+.petites-cases > .libre-lieu { border-style: dashed; background: none; }
+.petites-cases > span > .image-res { width: 82%; height: 82%; }
+
+/* ── Chasse ────────────────────────────────────────────── */
+.armes-r, .deux-std .armes-r { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0; }
+.armes-r > .case-std { flex-direction: column; justify-content: center; gap: 1px; min-height: 62px; padding: 6px 1px; border-radius: 0; border-left-width: 0; text-align: center; }
+.armes-r > .case-std:first-child { border-left-width: 1px; border-radius: 12px 0 0 12px; }
+.armes-r > .case-std:nth-of-type(7) { border-radius: 0 12px 12px 0; }
+.armes-r > .case-std > span { flex: none; }
+.armes-r > .case-std b { font-size: 11px; font-weight: 600; white-space: nowrap; letter-spacing: -0.01em; }
+.armes-r > .case-std > .icone { color: inherit; }
+.armes-r > .pale-r { background: none; }
+.armes-r > .pale-r > .icone { opacity: 0.55; filter: none; }
+.armes-r > .pale-r[aria-expanded='true'] > .icone { opacity: 1; }
+@media (max-width: 345px) { .armes-r { margin-inline: -7px; } .armes-r > .case-std b { font-size: 10.5px; letter-spacing: -0.03em; } }
+.armes-r > .case-std[aria-expanded='true'] { background: color-mix(in srgb, var(--accent) 16%, var(--carte)); box-shadow: inset 0 -3px var(--accent); }
+.armes-r > .detail-std { margin-top: 6px; }
+.bete-std { gap: 5px; min-height: 50px; padding: 4px; }
+.bete-std > canvas { border-radius: 6px; background: #a9bd77; }
+.bete-std b { font-size: 12px; line-height: 1.15; letter-spacing: -0.01em; }
+@media (max-width: 345px) { .bete-std { gap: 4px; padding: 4px 3px; } .bete-std > canvas { width: 24px; height: 24px; } .bete-std b { font-size: 11px; letter-spacing: -0.02em; } .outil-std b { letter-spacing: -0.03em; } }
+.bete-std.rare-r em { color: var(--accent); }
+
+/* ── Outils ────────────────────────────────────────────── */
+.outil-std b { font-size: 13.5px; }
+.outil-std .jauge-r { margin: 3px 0 2px; }
+/* « Commander » tient dans le petit bouton de 76 pixels. */
+.outils-r .geste-r[data-cle^='commander/'] { padding: 0; font-size: 12px; letter-spacing: -0.02em; }
+/* ── Rang ──────────────────────────────────────────────── */
+.reponses-std { display: flex; justify-content: flex-end; gap: 5px; padding: 0 0 6px; }
+.rang-offert-std + .ligne-r, .ligne-r + .rang-offert-std { border-top: 1px solid color-mix(in srgb, var(--trait) 60%, transparent); }
+.std-r .note-vaut { padding: 6px 0 8px; font-size: 12.5px; line-height: 1.3; }
+.std-r .vaut-r { flex: none; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.std-r .marches-r { display: block; width: 100%; padding: 9px 10px; text-align: left; }
+.std-r > .marches-r, .rangees-r + .deux-std .marches-r { margin-top: 8px; }
+.niveau-std { display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 10px; align-items: center; }
+.niveau-std > .portrait { grid-row: span 2; width: 44px; height: 44px; border-radius: 10px; }
+.niveau-std > b { align-self: end; font-size: 16px; }
+.niveau-std > em { align-self: start; font-style: normal; }
+.niveau-std > em, .bas-r { font-size: 12.5px; line-height: 1.25; color: var(--encre-douce); }
+.bas-r { display: block; margin-top: 5px; }
+.escalier-r { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; align-items: end; margin-top: 8px; }
+.escalier-r > span { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.escalier-r i { width: 100%; border-radius: 4px 4px 0 0; background: #a9823f; }
+.escalier-r small { font-size: 11.5px; line-height: 1.3; letter-spacing: -0.01em; white-space: nowrap; color: var(--encre-douce); }
+@media (max-width: 345px) { .escalier-r small { font-size: 10px; } }
+.escalier-r .toi-m i { background: var(--accent); }
+.escalier-r .toi-m small { color: var(--accent); font-weight: 700; }
+.escalier-r .apres-m i { border: 1px dashed var(--trait); border-bottom: 0; background: none; }
+.part-maisons { --part: #8f3423; }
+.part-meubles { --part: #c08a3c; }
+.part-terres { --part: #6f8f3a; }
+.part-betes { --part: #6b4a2c; }
+.part-reserves { --part: #4a6f8f; }
+.part-pieces { --part: #d9ae3e; }
+.fortune-r { display: flex; gap: 2px; height: 14px; margin: 4px 0 7px; overflow: hidden; border-radius: 7px; }
+.fortune-r > i { flex: 1 1 0; background: var(--part); }
+.avoir-r .case-std b { font-size: 14.5px; }
+.avoir-r > .part-r { box-shadow: inset 0 -3px var(--part); overflow: hidden; }
+.avoir-r > .part-r > .icone { width: 24px; height: 24px; }
+.avoir-r > .part-r[aria-expanded='true'] { box-shadow: inset 0 0 0 2px var(--encre), inset 0 -5px var(--part); }
+.avoir-r .detail-std .ligne-r { min-height: 36px; padding: 3px 0; }
+
+/* ── Niveaux ───────────────────────────────────────────── */
+.niveaux-std > .cadre-r { margin-top: 8px; }
+.escalier-std { --rang: #7d5a33; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
+.escalier-std.rang-2 { --rang: #4b7a2f; }
+.escalier-std.rang-3 { --rang: #a05520; }
+.escalier-std.rang-4 { --rang: #35608f; }
+.escalier-std.rang-5 { --rang: #6b3f78; }
+.escalier-std.rang-6 { --rang: #8f3423; }
+.escalier-std > div { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 10px; border-radius: 7px 0 0 7px; background: color-mix(in srgb, var(--rang) 26%, var(--carte)); font-size: 13.5px; }
+.escalier-std > div > span { min-width: 17px; color: var(--encre-douce); font-weight: 700; }
+.escalier-std > div > b { flex: 1; min-width: 0; line-height: 1.15; }
+.escalier-std em { font-style: normal; font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.escalier-std > .apres-marche { border: 1.5px dashed var(--trait); border-right: 0; background: none; }
+.apres-marche > b { font-weight: 500; }
+.escalier-std > .toi-marche { flex-wrap: wrap; padding-block: 8px 5px; background: var(--accent); color: #fff6e0; }
+:root[data-moment='nuit'] .escalier-std > .toi-marche { color: #1c1410; }
+.escalier-std > .toi-marche > span { color: inherit; }
+.toi-marche > p { display: flex; flex-basis: 100%; align-items: center; gap: 8px; padding-top: 5px; border-top: 1px solid color-mix(in srgb, currentColor 33%, transparent); font-size: 13px; font-weight: 600; }
+.toi-marche .portrait { width: 28px; height: 28px; border-radius: 7px; }
+
+/* ── Réputation ────────────────────────────────────────── */
+.note-std > strong { flex: none; font: 700 24px/1 var(--serif); color: var(--titre); }
+.bande-std { position: relative; display: block; height: 9px; margin: 2px 0 7px; border-radius: 5px; background: linear-gradient(90deg, #a8322a, #c08a3c 45%, #6f8f3a 65%, #3f8a45); }
+.bande-std > i { position: absolute; top: -4px; width: 5px; height: 17px; margin-left: -2px; border-radius: 3px; background: var(--encre); }
+.estime-std .bande-std + .ligne-r { border-top: 0; }
+.std-r .bien-std :is(.doux, .icone) { color: #3f6d2c; }
+:root[data-moment='nuit'] .std-r .bien-std :is(.doux, .icone) { color: #a9c97e; }
+
+/* Mauvaise : ce que l'on dit de toi, sous la barre. */
+.std-r .mauvaise-std { padding: 0 0 6px; font-size: 12.5px; line-height: 1.3; color: var(--accent); }
+.mauvaise-std + .ligne-r { border-top: 0; }
+
+/* ── Chronique ─────────────────────────────────────────── */
+.chronique-std > .choix-r { margin-top: 8px; }
+.chronique-std .ligne-r { min-height: 36px; }
+.chronique-std .ligne-r > .icone { color: var(--encre-douce); }
+.chronique-std .geste-r.large { display: block; width: 100%; margin-top: 4px; }
+@media not ((orientation: landscape) and (min-width: 640px)) {
+  .chronique-std .deux-std:has(> div + div > .rangees-r) > div:first-child > .rangees-r { border-bottom: 0; border-radius: 12px 12px 0 0; }
+  .chronique-std .deux-std > div + div > .rangees-r { border-top: 0; border-radius: 0 0 12px 12px; }
+  .chronique-std .deux-std > div + div > .rangees-r > .rangee-r:first-child { border-radius: 0; box-shadow: 0 -1px color-mix(in srgb, var(--trait) 60%, transparent); }
+}
+
+/* ── Les fenêtres qui défilent (la règle est dans `GUIDE.md`) ── */
+/* Le petit trait au bord : où l'on est, et combien il reste. Il ne se touche pas. */
+.fil-suite { position: absolute; z-index: 1; right: 2px; width: 3px; border-radius: 2px; background: var(--trait); pointer-events: none; }
+.fil-suite[hidden] { display: none; }
+/* Un total qui reste au pied de la page ne s'efface pas avec elle. */
+.contenu.suite-apres:has(.total-r) { --fondu-apres: 0px; }

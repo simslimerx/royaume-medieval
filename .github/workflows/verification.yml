@@ -1,0 +1,116 @@
+# Les grandes vérifications, sur les machines de GitHub : une machine par vue d'écran et par banc de mesure.
+# Ne met rien en ligne. Se lance à chaque envoi sur une branche d'essai, ou à la main.
+name: Vérification complète
+
+on:
+  push:
+    branches: ['claude/essai-**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  socle:
+    # En quatre parts : sur une machine deux fois plus lente que d'habitude, la suite entière dépassait l'heure (2 janvier).
+    name: Construction et tests ${{ matrix.part }}/4
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test -- --shard=${{ matrix.part }}/4
+
+  bancs:
+    name: Banc ${{ matrix.banc }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        banc: [chapitre3, chapitre4, interieur]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node src/jeu/banc/essai-${{ matrix.banc }}.mjs
+
+  # Le site installé : hors ligne, mises à jour, et le jeu qui ne démarre pas.
+  site:
+    name: Site ${{ matrix.essai }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        essai: [demarrage, application]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: npm run ${{ matrix.essai }}:essai
+
+  vues:
+    name: Vue ${{ matrix.vue }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      # Dix machines au plus par passage : il en reste pour la mise en ligne et pour les autres branches.
+      max-parallel: 10
+      matrix:
+        vue: [espace, portrait, paysage, ordinateur, village, murs, pendant, glisser, personnage, chantier, ouvertures, longe, lettre, commerce, caravane, familles, emporter, entretien, chercher, batir, rebatir, etages, alertes, tailles, dispositions, sols, recolte, champ, gens, secours, apparence, carte, cultures, terre, foyer, rangs, soif, elevage, troupeaux, chasse, collets, meteo, ateliers, atelier, reserve, entrepots, equipement, productions, vin, mafamille, installer, impots, marche, prets, cartes, barreordi, touches, vitesse, champsdujour, fichemoi, defilantes, lieux, doigtleve]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      # La police de référence des essais : sans elle, cette machine écrit en DejaVu, bien plus large que celle d'un téléphone.
+      - run: |
+          sudo apt-get install -y fonts-inter
+          sudo cp scripts/polices-essai.conf /etc/fonts/conf.d/56-prefer-inter.conf
+          fc-cache -f
+          fc-match system-ui | grep Inter
+          fc-match sans-serif | grep Inter
+      - run: npm run essai -- --vue=${{ matrix.vue }} --sortie=captures-essai
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: echec-${{ matrix.vue }}
+          path: captures-essai
+          if-no-files-found: ignore

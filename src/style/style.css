@@ -1,0 +1,83 @@
+@import '../catalogue/base.css';
+
+html { scroll-behavior: smooth; }
+.debut { padding-top: 18px; }
+.debut p, .corps > p { padding-top: 6px; max-width: 70ch; }
+.partie { padding-top: 14px; scroll-margin-top: 100px; }
+.partie[open] { padding-bottom: 20px; }
+summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 52px; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary svg { color: var(--accent); transition: transform 0.15s; }
+details[open] > summary svg { transform: rotate(90deg); }
+.partie > summary { border-bottom: 2px solid var(--accent); }
+.partie h2 { font-size: 22px; }
+.famille { margin-top: 10px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); }
+.famille > summary { padding: 0 12px; }
+.famille > .corps { padding: 0 8px 10px; }
+.famille h3 { font-size: 18px; }
+.famille h3 small { margin-left: 8px; font: 13px system-ui, sans-serif; color: var(--encre-douce); }
+.famille .cartes { padding-top: 0; }
+.famille .carte { background: var(--fond); }
+.sommaire { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0 20px; margin-top: 12px; }
+.sommaire a { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; border-bottom: 1px solid var(--trait); color: var(--accent); }
+figcaption { display: flex; flex-direction: column; gap: 1px; padding-top: 6px; line-height: 1.25; text-align: center; }
+figcaption b { font: 700 15px/1.2 var(--serif); overflow-wrap: break-word; hyphens: auto; }
+
+/* Le terrain : d'abord au moment choisi, puis à l'autre. */
+.terrains { display: grid; gap: 14px; padding-top: 12px; }
+.terrains canvas { aspect-ratio: 1; border-radius: 10px; }
+:root[data-moment='nuit'] .terrains .de-nuit { order: -1; }
+.terrains figcaption b { font-size: 17px; }
+
+.carte { margin-top: 12px; padding: 10px; border: 1px solid var(--trait); border-radius: 10px; background: var(--carte); min-width: 0; }
+/* Loin de l'écran, le navigateur ne met plus la carte en page ; sa hauteur est réservée par `page.ts`. */
+.carte.de-cote { content-visibility: auto; }
+.capture .carte.de-cote { content-visibility: visible; }
+.carte h3 { padding-bottom: 8px; font-size: 17px; }
+.carte h3 small { margin-left: 6px; font: 13px system-ui, sans-serif; color: var(--encre-douce); }
+.cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; padding-top: 12px; }
+.cartes .carte { margin-top: 0; }
+
+/* Une montée de niveaux : elle défile de côté dans sa carte quand elle est trop large. */
+.montee { position: relative; display: flex; overflow-x: auto; overscroll-behavior-x: contain; margin: 0 -10px; padding: 1px 10px 6px; scrollbar-width: thin; scrollbar-color: var(--trait) transparent; }
+.montee { --cote: 128px; }
+/* Les détails d'une finition demandent un dessin plus grand. */
+.montee.finitions { --cote: 200px; }
+.montee figure { flex: none; min-width: var(--cote); }
+.montee figure > canvas { width: var(--cote); height: var(--cote); margin: 0 auto; }
+.montee figcaption { width: 0; min-width: 100%; }
+.montee > * + figure { margin-left: 10px; }
+.montee .fleche { flex: none; align-self: flex-start; display: grid; place-items: center; width: 26px; height: var(--cote); margin-left: 5px; color: var(--accent); }
+.montee .fleche + figure { margin-left: 5px; }
+.reel { display: flex; align-items: flex-end; justify-content: center; gap: 6px; padding-top: 8px; }
+.reel canvas { flex: none; width: auto; border-radius: 3px; }
+
+.maisons { display: grid; grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr); gap: 0 5px; align-items: center; }
+.maisons figure { align-self: start; }
+.maisons canvas + canvas { margin-top: 6px; }
+.maisons .fleche { display: grid; place-items: center; color: var(--accent); }
+
+.modeles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.modeles canvas { aspect-ratio: 1; }
+.modeles figcaption { font-size: 13px; }
+
+.images { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 12px 8px; }
+.images canvas { aspect-ratio: 1; border-radius: 0; background: none; box-shadow: none; }
+.images figcaption { padding-top: 2px; font-size: 13px; }
+
+.saisons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.saisons canvas { aspect-ratio: 1; }
+.saisons figcaption { padding-top: 4px; font-size: 12px; }
+
+.pieces { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 45%), 1fr)); gap: 8px; padding-top: 12px; }
+.pied { padding: 34px 0 8px; text-align: center; font-size: 14px; color: var(--encre-douce); }
+.pied a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 22px; background: var(--actif); color: var(--actif-texte); }
+
+/* Le nom de la page passe alors sous celui du jeu. */
+@media (max-width: 480px) { .rang-titre:has(.action) .marque-nom span::before { content: none; } }
+@media (min-width: 700px) {
+  .terrains { grid-template-columns: 1fr 1fr; }
+  .montee { --cote: 150px; }
+  .montee.finitions { --cote: 220px; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
