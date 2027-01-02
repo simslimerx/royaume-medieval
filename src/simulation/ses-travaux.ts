@@ -120,7 +120,7 @@ function sansOutil(m: Monde, p: Personne, t: Travail): string {
   const g = m.sim.outils && raisonOutil(m, t, p.id) ? outilDuTravail(m, t) : null;
   return g ? `Se taille d’abord ${OUTILS_VRAIS[g.outil].feminin ? 'une' : 'un'} ${OUTILS_VRAIS[g.outil].nom.toLowerCase()}` : '';
 }
-const PAUSES: Readonly<Partial<Record<Personne['activite']['genre'], string>>> = { travailler: 'Finit d’abord son ouvrage', porter: 'Finit d’abord son ouvrage', dormir: 'Reprend à son réveil', manger: 'Reprend après son repas', boire: 'Reprend après avoir bu', se_laver: 'Reprend après son bain', se_chauffer: 'Se chauffe d’abord', souffler: 'Reprend après son repos', s_abriter: 'Reprend après le gros temps' };
+const PAUSES: Readonly<Partial<Record<Personne['activite']['genre'], string>>> = { travailler: 'Finit d’abord son ouvrage', porter: 'Finit d’abord son ouvrage', dormir: 'Reprend à son réveil', manger: 'Reprend après son repas', boire: 'Reprend après avoir bu', se_laver: 'Reprend après son bain', se_chauffer: 'Se chauffe d’abord', souffler: 'Reprend après son repos', garnir: 'Va d’abord chercher des bougies', s_abriter: 'Reprend après le gros temps' };
 function pastilles(m: Monde, p: Personne): Pastille[] {
   if (!p.consignes.length) return [];
   const tous = tousLesTravaux(m);

@@ -2,6 +2,7 @@ import { IDS_BIJOUX, estBijou } from '../donnees/recettes';
 import { de } from '../economie/elision';
 import type { EtatJeu } from '../jeu/contrat';
 import { gardeEnGage } from './bijoux';
+import { rendreSesBougies } from './bougies';
 import { meubleDe } from './bati';
 import { ESTIME_HABITS_MAX, HABITS, type IdHabit, type IdPorte, IDS_HABITS, PLACES, PORTABLES, type Place } from './donnees/habits';
 import type { Personne } from './contrat';
@@ -135,6 +136,7 @@ export function parerDOffice(m: Monde, id: string): number {
 const surLui = (m: Sim, id: string): IdPorte[] => (Object.keys(PLACES) as Place[]).flatMap((place) => porte(m, id, place) ?? []);
 /** Qui s'éteint, est renvoyé ou s'en va laisse tout ce qu'il portait, habit, manteau, coiffe et bijoux : en réserve, ou à terre près de `ou` si rien n'a de place. */
 export function toutRendre(m: Monde, id: string, ou: Pick<Personne, 'x' | 'y' | 'etage'>): void {
+  rendreSesBougies(m, id, ou);
   for (const o of surLui(m, id)) {
     noter(m, 'rendu', o, 1);
     const s = reservePour(m, o, 1, ou);
@@ -142,8 +144,10 @@ export function toutRendre(m: Monde, id: string, ou: Pick<Personne, 'x' | 'y' | 
     vetir(m, id, placeDe(o), null);
   }
 }
-/** Un enfant qui fonde sa famille garde ce qu'il porte : cela sort de chez toi avec lui, et reste compté comme `utilise`. Rend ce qu'il emporte. */
+/** Un enfant qui fonde sa famille garde ce qu'il porte, sauf ses bougies : cela sort de chez toi avec lui, et reste compté comme `utilise`. Rend ce qu'il emporte. */
 export function toutEmporter(m: Monde, id: string): readonly IdPorte[] {
+  const p = m.sim.personnes.find((x) => x.id === id);
+  if (p) rendreSesBougies(m, id, p);
   const l = surLui(m, id);
   for (const o of l) vetir(m, id, placeDe(o), null);
   return l;

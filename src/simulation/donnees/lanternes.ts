@@ -16,5 +16,7 @@ export const TORCHE = { nuits: 0.5, portee: 2.4 } as const;
 export const HEURES_NUIT = 24 - COUCHER + LEVER;
 /** Ce qu'il faut pour que chacune reparte. */
 export const REGARNIR = { lanterne: { bougies: 1 }, torche: { paille: 1 } } as const;
+/** Les bougies que l'on porte sur soi pour sa lanterne ; on retourne en chercher quand il n'en reste que `retour`. */
+export const BOUGIES_SUR_SOI = { plein: 5, retour: 1 } as const;
 /** Sous terre et sans lumière : on voit à ses pieds (m), et l'on marche et travaille à cette part de son allure. Jamais zéro : un manque ralentit, ne bloque pas. */
 export const DANS_LE_NOIR = { portee: 0.9, marche: 0.5, ouvrage: 0.5 } as const;

@@ -34,7 +34,7 @@ import { trouverOu } from './lieux';
 import { GLANAGE } from './donnees/travaux';
 import { aBout, dernierRecours, destination, stockHorsDAtteinte } from './atteindre';
 import { avecLui, issue, murOuvert, prison } from './evasion';
-import { ouvrageDansLeNoir, pasDansLeNoir } from './lanternes';
+import { ouvrageDansLeNoir, pasDansLeNoir, pleinAFaire } from './lanternes';
 import { ardeurAuVin, vinATable } from './vin';
 import { apresRepas, atoutsDe, boire, boisDuFeuIci, estPlat, goutDeLaTable, feuDeCuisine, mangerAuPlat, platPour } from './cuisine';
 import { arroseDesArbres, arroserLesArbres } from './arbres-eau';
@@ -80,6 +80,7 @@ import { aideDuMetier, noterOuvrage } from './metiers';
 import { fouler } from './sentiers';
 import { abordDuSiege, allerAuBain, clarteDuMatin, etudeDe, feuSousVitres, froidSousVitres, passerATable, reveilDuLit, sAttabler, sommeilDuLit, sortirDuBain, tapisDe } from './roles';
 import { BAIN } from './donnees/roles';
+import { faireLePlein } from './bougies';
 import { abriDeLHabit, abriDehors, boisDesHabits } from './habits';
 import { aFaireDedans, attendreDedans, coutBoueux, effetsDuTemps, effetsVus, froidMouille, fuirLOrage, ouvrageDehors } from './meteo';
 import { allerBoire, boireATable, abreuver, boireAuPlusPres, boireLEau, eauPourUnAutre, puiserPourUnAutre, estCruche, geneDeSoif, monterLaSoif, puitsAuPlusVite, remplirLaCruche, santeDeLaSoif, vaPuiser, versLaBoisson } from './soif';
@@ -812,7 +813,7 @@ export function tenirPorte(m: Monde, p: Personne): Personne {
 function ouSeServir(m: Monde, p: Personne): But | null {
   const { genre, etape, de, vers } = p.activite;
   if (genre === 'boire') return p.activite.lieu ?? null;
-  if (genre !== 'manger' && genre !== 'porter') return null;
+  if (genre !== 'manger' && genre !== 'porter' && genre !== 'garnir') return null;
   if (p.activite.siege !== undefined) return abordDuSiege(m, p.activite.siege);
   const s = stockDe(m, etape === 'livrer' ? vers : de);
   if (s) return genre === 'manger' && etape === 'livrer' ? { x: s.x, y: s.y, portee: 1.8 } : abordStock(m.etat, s);
@@ -836,7 +837,7 @@ function sePlacer(m: Monde, p: Personne, i: number): Personne {
   const g = saGrille(m, p);
   // Il vient prendre ou poser quelque chose : il reste à portée, sans quoi il reviendrait sans fin ; pas de place à côté, il se sert d'où il est.
   // Un transport de chantier, lui, se tient près de l'ouvrage (`travailDe`).
-  const sert = p.activite.etape !== 'faire' && (p.activite.genre === 'manger' || p.activite.genre === 'boire' || (p.activite.genre === 'porter' && !p.activite.cle && !(porteUnSac(p.activite) && p.activite.etape === 'livrer')) || p.activite.cle?.[0] === 'w' || (p.activite.cle !== undefined && estCruche(p.activite.cle)));
+  const sert = p.activite.etape !== 'faire' && (p.activite.genre === 'manger' || p.activite.genre === 'boire' || p.activite.genre === 'garnir' || (p.activite.genre === 'porter' && !p.activite.cle && !(porteUnSac(p.activite) && p.activite.etape === 'livrer')) || p.activite.cle?.[0] === 'w' || (p.activite.cle !== undefined && estCruche(p.activite.cle)));
   const but = sert ? ouSeServir(m, p) : p.activite.cle ? travailDe(m, p.activite.cle) : p.activite.lieu;
   if (sert && !but) return p;
   for (let k = 0; k < 16; k++) {
@@ -1409,6 +1410,9 @@ function chercher(m: Monde, p: Personne): Personne {
   if (reste) return { ...p, activite: reste };
   // Ses gens se lèvent dans la minute qui vient : le personnage du joueur les laisse choisir d'abord.
   if (!repos && p.statut === 'joueur' && m.sim.personnes.some((q) => q.statut === 'solde' && seLeve(m, q))) return { ...p, activite: { ...OISIF, reste: 2 * DT } };
+  // Plus qu'une bougie sur lui : il en reprend avant de se remettre à l'ouvrage.
+  const plein = repos || p.mene ? null : pleinAFaire(m, p);
+  if (plein) return { ...p, activite: plein };
   const t = repos ? null : prochainTravail(m, p);
   // Une brouette n'a pas de piquet : elle attend là, devant le rangement.
   if (!t && p.mene?.avec === 'brouette') p = detacher(m, p);
@@ -1593,6 +1597,11 @@ export function vivre(m: Monde, i: number): boolean {
       break;
     }
     case 'boire': p = boireLEau(m, p, rejoindre); break;
+    case 'garnir': {
+      const r = faireLePlein(m, p, rejoindre);
+      p = 'motif' in r ? renoncer(m, p, a.de!, r.motif) : r;
+      break;
+    }
     case 'se_frayer': p = passerAuTravers(m, p); break;
     case 'veiller': p = veiller(m, p); break;
     case 'se_laver':

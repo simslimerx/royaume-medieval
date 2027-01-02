@@ -53,7 +53,7 @@ export interface Besoins {
 }
 export type Besoin = keyof Besoins;
 
-export type GenreActivite = 'oisif' | 'travailler' | 'porter' | 'manger' | 'dormir' | 'se_chauffer' | 'souffler' | 'se_deplacer' | 'vaquer' | 'conduire' | 'boire' | 's_abriter' | 'se_laver' | 'se_frayer' | 'veiller';
+export type GenreActivite = 'oisif' | 'travailler' | 'porter' | 'manger' | 'dormir' | 'se_chauffer' | 'souffler' | 'se_deplacer' | 'vaquer' | 'conduire' | 'boire' | 's_abriter' | 'se_laver' | 'se_frayer' | 'veiller' | 'garnir';
 /** Mener la charrette quelque part, la charger des tas d'un endroit, ou la décharger. Seulement sur ordre du joueur. */
 export type Conduite = 'conduire' | 'charger' | 'decharger';
 export interface Activite {
@@ -414,6 +414,8 @@ export interface Personne {
   auNiveau?: number;
   /** Sa place « Lumière » : la lanterne ou la torche, toujours inscrite dans `ranges`, qui s'allume quand il descend (`lanternes.ts`). */
   lumiere?: string;
+  /** Les bougies qu'il a sur lui pour sa lanterne, sans celle qui brûle : cinq au plus (`bougies.ts`). */
+  bougies?: number;
   /** Elle est allumée en ce moment : au sous-sol, ou dehors la nuit. */
   eclaire?: true;
   /** « Au sous-sol seulement » : elle reste éteinte dehors, la nuit. Choisi par le joueur, ou par ses gens quand ils l'ont prise seuls. */

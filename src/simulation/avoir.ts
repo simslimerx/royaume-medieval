@@ -245,6 +245,7 @@ function tas(etat: EtatJeu, sim: Simulation): { contenu: Contenu; ou?: string }[
     ...sim.personnes.flatMap((p) => (p.statut === 'libre' ? [] : [{ contenu: p.porte }])),
     // Un bijou, un habit que l'on porte reste à soi : le mettre ne fait pas baisser la fortune.
     ...portes(sim),
+    ...sim.personnes.flatMap((p) => (p.bougies && p.statut !== 'libre' ? [{ contenu: { bougies: p.bougies } }] : [])),
     ...sim.chantiers.map((c) => ({ contenu: c.apporte })),
     ...(sim.fours?.fournees ?? []).map((f) => ({ contenu: f.apporte })),
   ];

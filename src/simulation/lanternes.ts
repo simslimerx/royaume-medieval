@@ -8,17 +8,20 @@ import { PROPRIETAIRE_JOUEUR, faitNuit, proprietaireDe } from '../modele/portes'
 import { COUCHER, LEVER } from '../rendu/env';
 import type { IdFinition } from '../donnees/finitions';
 import type { Alerte } from './alertes';
-import type { MeubleRange, Personne, Stock } from './contrat';
+import type { Activite, MeubleRange, Personne, Stock } from './contrat';
 import { estFait } from './bati';
+import { allerAuPlein, bougiesPour, rendreSesBougies } from './bougies';
 import { libreLa, prendreLibre } from './cote';
 import type { IdRessource } from '../donnees/ressources';
 import type { EtatDemeures } from './demeures-etat';
 import type { ResteLanterne } from './lanternes-etat';
-import { DANS_LE_NOIR, HEURES_NUIT, LANTERNES, REGARNIR, TORCHE } from './donnees/lanternes';
-import { DT, type Monde, mettre, noter, parEtat, quantite, vue } from './monde';
+import { BOUGIES_SUR_SOI, DANS_LE_NOIR, HEURES_NUIT, LANTERNES, REGARNIR, TORCHE } from './donnees/lanternes';
+import { DT, type Monde, mettre, noter, parEtat, quantite, remplacer, vue } from './monde';
 import { finitionDe } from './chantiers';
 import { maisonOu } from './gens';
 import { creuseEn } from './roche';
+import { estFemme } from './embauche';
+import { nomDuStock } from './atteindre';
 import { meubleDeFamille } from './familles-union';
 import { enGage, rangerMeuble } from './mobilier';
 import { type ResultatTache, commander } from './taches';
@@ -86,10 +89,18 @@ function ecrire(m: Monde, l: Lampe, reste: number): void {
   m.sim.demeures = suite;
 }
 /**
- * Y remettre de quoi brûler, pris en réserve. Faux : il n'y en a plus, elle reste éteinte. `p` : qui la tient, et il ne prend que là où il a
- * le droit ; personne : c'est celle du joueur, posée chez lui, et ses réserves à lui servent, jamais celles d'une famille.
+ * Y remettre de quoi brûler. Faux : il n'y en a plus, elle reste éteinte. `p` : qui la tient ; pour sa lanterne, une des bougies qu'il a sur lui,
+ * pour sa torche, une paille de là où il a le droit ; personne : c'est celle du joueur, posée chez lui, et ses réserves à lui servent, jamais celles d'une famille.
  */
 function regarnie(m: Monde, l: Lampe, p?: Personne): boolean {
+  if (p && estLanterne(l)) {
+    // La sienne : une bougie qu'il a sur lui, déjà comptée quand il l'a prise.
+    if (!p.bougies) return false;
+    const { bougies, ...sans } = p;
+    remplacer(m.sim.personnes, { ...sans, ...(bougies > 1 && { bougies: bougies - 1 }) });
+    ecrire(m, l, dureeDe(l));
+    return true;
+  }
   const [[r, q]] = Object.entries(estLanterne(l) ? REGARNIR.lanterne : REGARNIR.torche) as [[IdRessource, number]];
   // Ce qui est mis de côté pour un atelier n'est pas à nous.
   const la = (s: Stock): boolean => (p ? peutSeServir(m, p, s, r) : !estPrise(m, s));
@@ -130,9 +141,19 @@ export function tenirLumieres(m: Monde): void {
   }
   if (m.sim.pas % 60 === 0) brulerPosees(m);
 }
-function ecrireSur(m: Monde, i: number, p: Personne, { lumiere, enBas, noir, eclaire }: { lumiere: string | undefined; enBas?: boolean; noir?: boolean; eclaire?: boolean }): void {
-  const { lumiere: _l, lumiereEnBas: _b, noir: _n, eclaire: _e, ...libre } = p;
+function ecrireSur(m: Monde, i: number, qui: Personne, { lumiere, enBas, noir, eclaire }: { lumiere: string | undefined; enBas?: boolean; noir?: boolean; eclaire?: boolean }): void {
+  // Une bougie vient peut-être de quitter sa poche : on repart de ce qu'il est maintenant.
+  const { lumiere: _l, lumiereEnBas: _b, noir: _n, eclaire: _e, ...libre } = m.sim.personnes[i]!;
   mettre(m.sim.personnes, i, { ...libre, ...(lumiere !== undefined && { lumiere, ...(enBas && { lumiereEnBas: true as const }) }), ...(noir && { noir: true as const }), ...(eclaire && lumiere !== undefined && { eclaire: true as const }) });
+  // Sans lanterne, il ne garde pas de bougies.
+  const l = equipee(m, { lumiere });
+  if (!l || !estLanterne(l)) rendreSesBougies(m, qui.id, qui);
+}
+/** Entre deux ouvrages : plus qu'une bougie pour sa lanterne, il va faire le plein. Null : rien à faire. */
+export function pleinAFaire(m: Monde, p: Personne): Activite | null {
+  if (!m.sim.demeures || p.lumiere === undefined || p.statut === 'libre') return null;
+  const l = equipee(m, p);
+  return l && estLanterne(l) ? allerAuPlein(m, p) : null;
 }
 const meilleure = (a: Lampe, b: Lampe): number => porteeDeLumiere(b) - porteeDeLumiere(a) || (a.id < b.id ? -1 : 1);
 /** En réserve, que personne n'a et que l'on n'a ni ressorties ni mises en gage. */
@@ -150,6 +171,14 @@ export interface VueLumiere {
   porte?: LumiereVue;
   /** « Au sous-sol seulement » ; sinon, dehors la nuit aussi. */
   enBas: boolean;
+  /** Les bougies qu'il a sur lui ; absent : il n'a pas de lanterne. */
+  surLui?: { n: number; plein: number };
+  /** Pour dire « Sur elle ». */
+  elle: boolean;
+  /** Ce qu'il peut prendre en réserve, et où cela se trouve. */
+  bougies: { n: number; ou: readonly { nom: string; n: number }[] };
+  /** Avec une torche : la paille qu'il peut prendre. */
+  paille?: number;
   /** Libres, en réserve, la meilleure d'abord ; `la` : combien de pareilles. */
   offres: readonly (LumiereVue & { la: number })[];
   /** Posées dans ses maisons ou dehors, jamais chez une famille : le joueur peut en prendre une (`prendrePosee`). */
@@ -169,7 +198,11 @@ export function placeLumiere(etat: EtatJeu, id: string): VueLumiere | null {
     if (x) x.la++; else la.set(cle, { ...v, la: 1 });
   }
   const sienne = equipee(m, p);
-  return { id, enBas: !!sienne && !!p.lumiereEnBas, ...(sienne && { porte: voir(sienne) }), offres: [...la.values()], posees: posees(m).sort(meilleure).map((l) => voir({ ...l, finition: finitionDe(etat, l) })) };
+  const ou = sim.stocks.flatMap((s) => { const n = s.genre === 'foyer' || !peutSeServir(m as Monde, p, s, 'bougies') ? 0 : Math.floor(quantite(s.contenu, 'bougies') + 1e-6); return n ? [{ nom: s.genre === 'sol' ? 'un tas à terre' : nomDuStock(m as Monde, s).nom, n }] : []; }).sort((a, b) => b.n - a.n);
+  return {
+    ...(sienne && (estLanterne(sienne) ? { surLui: { n: p.bougies ?? 0, plein: BOUGIES_SUR_SOI.plein } } : { paille: Math.floor(libreLa(m, 'paille', (s) => peutSeServir(m as Monde, p, s, 'paille')) + 1e-6) })), elle: p.statut !== 'joueur' && estFemme(p), bougies: { n: bougiesPour(m, p), ou },
+    id, enBas: !!sienne && !!p.lumiereEnBas, ...(sienne && { porte: voir(sienne) }), offres: [...la.values()], posees: posees(m).sort(meilleure).map((l) => voir({ ...l, finition: finitionDe(etat, l) })),
+  };
 }
 /** Une lumière bâtie, à toi : ni chez une famille, ni en garantie chez le prêteur. */
 const posees = (m: Lu): MeublePose[] => m.etat.meubles.filter((l) => sePorte(l) && faite(m, l) && !enGage(m, l.id) && aMoi(m.etat, l));
@@ -221,7 +254,9 @@ export function alertesLumiere(m: Monde): Alerte[] {
     const vide = [...posees(m), ...portees].some((l) => estLanterne(l) && resteDe(m, l) <= 0) && libreLa(m, 'bougies', (s) => !estPrise(m, s)) < REGARNIR.lanterne.bougies;
     return vide ? [{ id: 'lanterne_vide', niveau: 'info', phrase: 'Une lanterne s’est éteinte : tu n’as plus de bougies. Le marchand en vend, ou fais-en dans un moule à chandelles.' }] : [];
   }
-  return [{ id: 'noir', niveau: 'info', personneId: p.id, cause: equipee(m, p) ? 'vide' : 'rien', phrase: equipee(m, p) ? `Ta lumière est vide : tu n’as plus de ${estLanterne(equipee(m, p)!) ? 'bougies' : 'paille'}. Tu avances lentement dans le noir.` : 'Tu es dans le noir et tu avances lentement. Mets-toi une lumière dans Royaume, Équipement.' }];
+  const l = equipee(m, p);
+  const manque = l && estLanterne(l) ? (bougiesPour(m, p) ? 'bougies sur toi. Il y en a en réserve' : 'bougies') : 'paille';
+  return [{ id: 'noir', niveau: 'info', personneId: p.id, cause: l ? 'vide' : 'rien', phrase: l ? `Ta lumière est vide : tu n’as plus de ${manque}. Tu avances lentement dans le noir.` : 'Tu es dans le noir et tu avances lentement. Mets-toi une lumière dans Royaume, Équipement.' }];
 }
 /** Une lumière posée éclaire-t-elle la pièce où il est ? */
 function eclaireeIci(m: Monde, p: Personne): boolean {
