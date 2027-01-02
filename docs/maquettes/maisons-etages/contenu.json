@@ -153,10 +153,8 @@
     },
     {
      "id": "viande",
-     "nom": "Cinq façons de pendre la viande",
-     "dit": "Touche une version, puis prends ou ajoute un quartier.",
-     "avant": "« Le séchoir à viande, on dirait vu de face. »",
-     "fait": "Le séchoir est refait : une table à claire-voie vue du dessus, la viande pendue dessous, et son ombre au sol. Cinq versions, 12 crochets."
+     "nom": "Trois façons de pendre la viande",
+     "dit": "La barre, la couronne ou les cordes : prends ou ajoute un quartier."
     },
     {
      "id": "tonneaux",
@@ -733,13 +731,10 @@
    "cle": "viande-modele",
    "texte": "Comment pendre la viande ?",
    "reponses": [
-    "2. Le séchoir, au milieu de la cave",
-    "1. La barre, le long du mur",
-    "3. La couronne, au plafond",
-    "4. Les cordes, d’un mur à l’autre",
-    "5. La perche de coin",
-    "Les cinq, du plus simple au plus riche"
-   ]
+    "Les trois : la barre, la couronne et les cordes",
+    "Seulement la barre"
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 5,

@@ -244,7 +244,7 @@ function habiller(): void {
       const moins = bouton(pas > 1 ? `Prendre ${beau(pas)}` : 'En prendre', 'Prendre', false, mettre(q.n - pas), ''); moins.disabled = q.n <= 0;
       const plus = bouton(pas > 1 ? `Ajouter ${beau(pas)}` : 'En ajouter', 'Ajouter', false, mettre(q.n + pas), ''); plus.disabled = q.n >= f.places;
       const quoi = ([['vin', 'Vin'], ['biere', 'Bière'], ['viande', 'Viande'], ['poisson', 'Poisson']] as const).map(([x, m]) => bouton(m, m, dedans === x, () => { dedans = x; habiller(); }, ''));
-      return [dit(`${f.dit} ${q.n ? `${beau(q.n)} ${q.de} sur ${beau(f.places)}.` : 'Vide.'}`), rangee(b.slice(0, 3)), rangee(b.slice(3)), ...(famille === 'tonneaux' ? [rangee(quoi)] : []), rangee([moins, plus]), rangee([['Vide', 0], ['À moitié', f.places / 2], ['Plein', f.places]].map(([m, x]) => bouton(String(m), String(m), q.n === x, mettre(Number(x)), '')))];
+      return [dit(`${f.dit} ${q.n ? `${beau(q.n)} ${q.de} sur ${beau(f.places)}.` : 'Vide.'}`), rangee(b.slice(0, 3)), ...(b.length > 3 ? [rangee(b.slice(3))] : []), ...(famille === 'tonneaux' ? [rangee(quoi)] : []), rangee([moins, plus]), rangee([['Vide', 0], ['À moitié', f.places / 2], ['Plein', f.places]].map(([m, x]) => bouton(String(m), String(m), q.n === x, mettre(Number(x)), '')))];
     },
     coffres: () => {
       const regler = (g: Partial<Gout>, seul = false) => () => { if (!seul) verse = false; gout = { ...gout, ...g }; habiller(); };
