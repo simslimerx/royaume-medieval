@@ -107,15 +107,15 @@
      "id": "grenier-usage",
      "nom": "À quoi il sert",
      "dit": "Trois exemples : du grain, des lits ou du foin. Tu mélanges comme tu veux.",
-     "avant": "Reviens à l’ancienne version : je veux que tout soit libre.",
-     "fait": "C’est remis. Aucune pièce n’a de rôle : tu poses ce que tu veux, où tu veux dans le grenier."
+     "avant": "Annule tout, et reviens à l’ancienne formule.",
+     "fait": "C’est l’ancienne formule, avec le bonus convenu."
     },
     {
      "id": "fuite",
      "nom": "Quand le toit est troué",
      "dit": "Essaie les trois états. Touche G encore une fois pour voir le toit du dehors.",
-     "avant": "Ce qui est au grenier s’abîme lentement, et le jeu m’avertit avant.",
-     "fait": "Une tache d’abord, avec l’avertissement. Ensuite l’eau tombe, et seulement ce qui est dessous s’abîme."
+     "avant": "Peu importe où on met les choses, cela n’a pas d’incidence.",
+     "fait": "Corrigé : sous un toit troué, tout le grenier est humide pareil. Tu n’as pas à déplacer tes affaires d’un coin à l’autre."
     }
    ]
   },
@@ -166,8 +166,20 @@
      "id": "chaleur",
      "nom": "La température",
      "dit": "La petite flamme de chaque bouton dit s’il y fait chaud ou froid. Essaie l’hiver et l’été, l’âtre et le foin, puis G, 1, 0 et −1.",
-     "avant": "Une page pour la température, dans la maison et à chaque étage.",
-     "fait": "Trois façons ensemble : la flamme sur les boutons, le mot en haut, et les couleurs sur le plancher. « Couleurs » les allume ou les éteint. Les nombres sont des exemples."
+     "avant": "Refais le visuel de la neige.",
+     "fait": "La neige est refaite : les toits, les lucarnes et le balcon en ont aussi, avec ses ombres bleues. La flamme est sur les boutons, le mot en haut, et les couleurs sur le plancher."
+    }
+   ]
+  },
+  {
+   "nom": "Les incidents",
+   "ecrans": [
+    {
+     "id": "incidents",
+     "nom": "Cinq petits incidents",
+     "dit": "Touche un incident pour le voir, puis le bouton du bas pour le régler.",
+     "avant": "Avons-nous d’autres incidents du genre à gérer ?",
+     "fait": "J’en propose cinq : les souris, l’eau au sous-sol, la neige lourde, la cheminée bouchée et la vitre cassée. Rien n’est détruit d’un coup, et le jeu t’avertit."
     }
    ]
   }
@@ -534,6 +546,35 @@
    "reponses": [
     "Un peu : on dort moins bien au grenier",
     "Non, seul le froid compte"
+   ]
+  },
+  {
+   "chapitre": 7,
+   "cle": "lesquels",
+   "texte": "Quels incidents garder ?",
+   "reponses": [
+    "Les cinq",
+    "Seulement ceux du temps : eau, neige et vitre",
+    "Seulement les souris et la cheminée",
+    "Aucun, le toit troué suffit"
+   ]
+  },
+  {
+   "chapitre": 7,
+   "cle": "souvent",
+   "texte": "À quelle fréquence ?",
+   "reponses": [
+    "Rares : un ou deux par année",
+    "Plus souvent : un par saison"
+   ]
+  },
+  {
+   "chapitre": 7,
+   "cle": "qui",
+   "texte": "Qui les règle ?",
+   "reponses": [
+    "Mes gens tout seuls s’ils sont libres, sinon moi",
+    "Toujours moi"
    ]
   }
  ]

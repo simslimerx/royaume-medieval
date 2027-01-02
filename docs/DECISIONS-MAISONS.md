@@ -139,7 +139,11 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - Encore à revoir au chapitre 4 : À quoi il sert ; Quand le toit est troué.
 - Les réponses collées en même temps sur le sous-sol (5) et la chaleur (6) ne sont pas prises.
 
-- « Pour la page a quoi il sert. Nous pourrions une meilleur gestion de plusieurs cas ? » : proposé, chaque pièce du grenier a son usage et les effets s'additionnent ; dans le jeu, rien à régler, ce sont les meubles posés qui comptent. Refusé : « POUR La section a quoi il sert, revient a lancienne version, car je veux que tout soit libre. Peu importe ou on met les choses, ceci n'a pas dincident. » À éclaircir : est-ce seulement dans le grenier, ou aussi pour le bonus du grenier au sec et du sous-sol au frais ?
+- « Pour la page a quoi il sert. Nous pourrions une meilleur gestion de plusieurs cas ? » : proposé, chaque pièce du grenier a son usage et les effets s'additionnent ; dans le jeu, rien à régler, ce sont les meubles posés qui comptent. Refusé : « POUR La section a quoi il sert, revient a lancienne version, car je veux que tout soit libre. Peu importe ou on met les choses, ceci n'a pas dincident. » Puis : « je parlais plutot de la page quand le toit est troué », « oui c'est sa on garde sa », « non on garde ce qui etait convenu », « annule tout ce que jai dit sur la page a quoi sa sert et revient a lancienne formule ». Donc : le bonus du grenier au sec et du sous-sol au frais reste, la page « Chaque réserve à sa place » reste, « À quoi il sert » garde l'ancienne formule. Sous un toit troué, peu importe où l'on a posé les choses dans le grenier : aucune place n'est meilleure qu'une autre.
+- « Avons nous dautres incident du genre que nous pourrons géré ? » : proposé, cinq incidents (souris, eau au sous-sol, neige lourde, cheminée bouchée, vitre cassée), à trancher.
+- « Refait le visuel de la neige que tu as fait » : les toits et le balcon de la maquette prennent la neige du jeu.
+
+- « et les etage garde leur specifité ? » : oui, chaque étage garde la sienne, comme convenu (sec en haut, frais en bas, rien ne change au bas ni à l'étage).
 
 ## Pas décidé
 

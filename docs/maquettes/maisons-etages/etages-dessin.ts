@@ -1,9 +1,11 @@
 import type { Ouverture, Piece, PlanMaison } from './modele/plan';
 import { contoursExterieurs, segmentsMur } from './modele/plan';
 import { PLANS } from './donnees/plans';
-import type { ObjetScene, Vec } from './rendu/contrat';
+import { climatPour } from './carte/saisons';
+import type { Env, ObjetScene, Vec } from './rendu/contrat';
 import { contourEncre, ligneEncre, polygoneEncre, TRAIT } from './rendu/encre';
 import { envPourHeure } from './rendu/env';
+import { hacher } from './rendu/alea';
 import { aire, boite, decaler, ovale, rectangle } from './rendu/formes';
 import { creerMaison } from './rendu/maison';
 import { dessinerPoteau } from './rendu/maison/murs';
@@ -21,11 +23,14 @@ import { biseau, bomber, eclairerPan, ombreContact, ombreInterne, ombreVolume } 
 type Ctx = CanvasRenderingContext2D;
 export const PX = 56;
 const MARGE = 2.6;
-export const env = { ...envPourHeure(13), pxParM: PX };
+const ETE = { ...envPourHeure(13), pxParM: PX };
+const HIVER = { ...envPourHeure(13, { climat: climatPour(43) }), pxParM: PX };
+/** La saison de ce que l'on peint : `batir` la choisit. */
+export let env: Env = ETE;
 const [HAUT, GAUCHE, BAS] = [0, -Math.PI / 2, Math.PI];
 type Pose = [type: string, x: number, y: number, angle: number, plus?: { modele?: number; l?: number; h?: number }];
-export interface Gout { taille: 'petit' | 'grand' | 'sans'; mur: string; sol: string; monte: 'echelle' | 'escalier'; echelle: number; /** La trappe rabattue sur le trou du plancher. */ trappe: boolean; /** La grande salle vidée, avec un seul escalier au milieu. */ essai: boolean | 'echelles'; /** Celui des cinq modèles que l'on regarde de près ; -1 : les cinq. */ modele: number; forme: Forme; double: boolean; niveau: number; /** Ce que l'on met au grenier. */ usage: 'grain' | 'dormir' | 'foin'; tuiles: 'bon' | 'vieilli' | 'troue'; /** Le sous-sol : jusqu'où, ses murs, ce qu'on y met. */ fosse: 'maison' | 'chantier' | 'jardin' | 'terre'; fini: 'mixte' | 'terre' | 'bois' | 'pierre'; reserve: 'vin' | 'vivres' | 'tresor'; /** Posées par le joueur, le long du toit ; aucune : le jeu met les siennes. */ lucarnes: readonly { x: number; nord: boolean }[]; /** Hausse du premier étage et du grenier (%) ; le double au deuxième. */ hausse: number; /** La chaumière a son grenier, sans étage. */ /** L'âtre du bas brûle. */ feu: boolean; chaumiere: boolean; /** L'escalier du jardin au balcon. */ dehors: 'non' | 'droit' | 'tournant' }
-export const GOUT: Gout = { taille: 'petit', mur: 'colombages', sol: 'bois', monte: 'echelle', echelle: 2, trappe: false, essai: false, modele: -1, forme: 'droit', double: false, niveau: 3, usage: 'grain', tuiles: 'bon', fosse: 'jardin', fini: 'mixte', reserve: 'vin', lucarnes: [], hausse: 10, feu: true, chaumiere: false, dehors: 'non' };
+export interface Gout { taille: 'petit' | 'grand' | 'sans'; mur: string; sol: string; monte: 'echelle' | 'escalier'; echelle: number; /** La trappe rabattue sur le trou du plancher. */ trappe: boolean; /** La grande salle vidée, avec un seul escalier au milieu. */ essai: boolean | 'echelles'; /** Celui des cinq modèles que l'on regarde de près ; -1 : les cinq. */ modele: number; forme: Forme; double: boolean; niveau: number; /** Ce que l'on met au grenier. */ usage: 'grain' | 'dormir' | 'foin'; tuiles: 'bon' | 'vieilli' | 'troue'; /** Le sous-sol : jusqu'où, ses murs, ce qu'on y met. */ fosse: 'maison' | 'chantier' | 'jardin' | 'terre'; fini: 'mixte' | 'terre' | 'bois' | 'pierre'; reserve: 'vin' | 'vivres' | 'tresor'; /** Posées par le joueur, le long du toit ; aucune : le jeu met les siennes. */ lucarnes: readonly { x: number; nord: boolean }[]; /** Hausse du premier étage et du grenier (%) ; le double au deuxième. */ hausse: number; /** La chaumière a son grenier, sans étage. */ /** Le pays est sous la neige. */ hiver: boolean; /** L'âtre du bas brûle. */ feu: boolean; chaumiere: boolean; /** L'escalier du jardin au balcon. */ dehors: 'non' | 'droit' | 'tournant' }
+export const GOUT: Gout = { taille: 'petit', mur: 'colombages', sol: 'bois', monte: 'echelle', echelle: 2, trappe: false, essai: false, modele: -1, forme: 'droit', double: false, niveau: 3, usage: 'grain', tuiles: 'bon', fosse: 'jardin', fini: 'mixte', reserve: 'vin', lucarnes: [], hausse: 10, hiver: false, feu: true, chaumiere: false, dehors: 'non' };
 export const LUCARNES_DU_JEU: Gout['lucarnes'] = [{ x: 5.1, nord: false }, { x: 7.2, nord: false }, { x: 4.6, nord: true }];
 export interface Image { c: HTMLCanvasElement; x: number; y: number; l: number; h: number }
 export interface Batie { id: string; type: string; centre: Vec; /** Ce que l'on voit à chaque étage ; absent : elle n'a pas cet étage. */ vues: Map<number, Image>; /** Toit fermé : lucarnes, étage plus petit, balcon. */ ferme: Image; /** Le toit entier, pour qui n'a pas l'étage regardé. */ toit: Image }
@@ -57,7 +62,7 @@ function scene(c: Ctx, objets: readonly ObjetScene[], bord: readonly Vec[]): voi
 /** L'ombre portée du jeu, qui se mélange à la scène : ici elle se pose d'un seul voile. */
 function ombre(c: Ctx, poly: readonly Vec[], hauteur: number): void {
   const t = document.createElement('canvas'); t.width = c.canvas.width; t.height = c.canvas.height;
-  const k = t.getContext('2d')!; k.setTransform(c.getTransform()); k.fillStyle = '#1a1030';
+  const k = t.getContext('2d')!; k.setTransform(c.getTransform()); k.fillStyle = env === HIVER ? '#4a5a96' : '#1a1030';
   ombreVolume(k, poly, hauteur, env);
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 0.45; c.drawImage(t, 0, 0); c.restore();
 }
@@ -102,6 +107,13 @@ export function lucarne(c: Ctx, x: number, y: number, nord: boolean, toit: strin
   for (const [p, a] of [[q([0, -0.95], [0, 0.5], [-0.62, 0.5], [-0.62, -0.35]), Math.PI], [q([0, -0.95], [0.62, -0.35], [0.62, 0.5], [0, 0.5]), 0]] as const) {
     pan(c, p, { angle: a, teinte: m.teinte, graine: graine + Math.round(a), rang: 0.17, largeur: 0.16, usure: m.usure });
     eclairerPan(c, p, a, 0.5);
+    if (env === HIVER) {
+      // La neige tient en haut du pan et laisse voir les tuiles au bord, comme sur le grand toit.
+      c.save(); c.beginPath(); chemin(c, p); c.clip();
+      const cote = a ? -1 : 1;
+      for (const [d, teinte] of [[0.03, '#8fa3cd'], [0, a ? '#f6f9fe' : '#cfdbf1']] as const) { c.fillStyle = teinte; c.beginPath(); for (let u = 0; u < 9; u++) { const q = ovale(cote * (0.1 + 0.28 * hacher(graine, u, 1)) + d, (-0.72 + u * 0.14 + 0.05 * hacher(graine, u, 2)) * s + d, 0.2 + 0.09 * hacher(graine, u, 3), 0.15, graine + u, 0.25, 0, 16); q.forEach((z, w) => (w ? c.lineTo(z.x, z.y) : c.moveTo(z.x, z.y))); c.closePath(); } c.fill(); }
+      c.restore();
+    }
     contourEncre(c, p, { ep: TRAIT.moyen, graine: graine + 2 });
   }
   const faite = rectangle(0, -0.2 * s, 0.13, 1.45);
@@ -130,11 +142,23 @@ function escalierDehors(c: Ctx, o: Vec, g: Gout): void {
   ombre(c, droit ? rectangle(x, y - 0.5, 1, 1.9) : rectangle(x, y - 0.6, 2.1, 0.95), 1.1);
   dessinerEscalier(c, x, y, { forme: g.dehors, double: false, niveau: g.niveau, miroir: !droit });
 }
+/** La neige posée à plat : épaisse au bord, balayée au milieu, là où l'on passe. */
+function neigeAPlat(c: Ctx, z: readonly Vec[]): void {
+  const b = boite(z);
+  const t = document.createElement('canvas'); t.width = c.canvas.width; t.height = c.canvas.height;
+  const k = t.getContext('2d')!; k.setTransform(c.getTransform()); k.beginPath(); chemin(k, z); k.clip();
+  k.fillStyle = '#eff4fc'; k.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+  for (let i = 0; i < 40; i++) { const [x, y] = [b.x0 + hacher(i, 3) * (b.x1 - b.x0), b.y0 + hacher(i, 7) * (b.y1 - b.y0)]; const g = k.createRadialGradient(x, y, 0, x, y, 0.5); g.addColorStop(0, i % 2 ? '#ffffffcc' : '#b9c9e888'); g.addColorStop(1, '#ffffff00'); k.fillStyle = g; k.fillRect(x - 0.5, y - 0.5, 1, 1); }
+  k.globalCompositeOperation = 'destination-out'; k.fillStyle = '#000';
+  for (let i = 0; i < 11; i++) { const u = i / 10; const q = ovale(b.x0 + 0.5 + u * (b.x1 - b.x0 - 1), (b.y0 + b.y1) / 2 + Math.sin(i * 2.1) * 0.22, 0.46, 0.34 + 0.16 * hacher(i, 2), i, 0.22, 0, 20); k.beginPath(); chemin(k, q); k.fill(); }
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 0.95; c.drawImage(t, 0, 0); c.restore();
+}
 function balcon(c: Ctx, o: Vec, g: Gout): void {
   const { x0, y0, x1, y1 } = BALCON;
   const sol = v([x0, y0], [x1, y0], [x1, y1], [x0, y1]).map((p) => ({ x: p.x + o.x, y: p.y + o.y }));
   ombre(c, sol, 2.4);
   dessinerSol(c, { id: 'balcon', contour: sol, sol: 'bois', mur: '' } as Piece, sol, 77, env);
+  if (g.hiver) neigeAPlat(c, sol);
   contourEncre(c, sol, { ep: TRAIT.moyen, graine: 5 });
   const [e, f] = [{ x: sol[1]!.x, y: sol[1]!.y }, sol[2]!];
   if (g.dehors === 'tournant') { balustrade(c, e, { x: e.x, y: o.y + 5.2 }, 11); balustrade(c, { x: e.x, y: o.y + 6.3 }, f, 12); } else balustrade(c, e, f, 11);
@@ -159,6 +183,7 @@ const ECHELLE = { x: 4.75, y: 1.15 };
 const VOLEES: Record<number, [x: number, y: number, angle: number]> = { [-1]: [3.2, 3.85, 0], 0: [4.85, 1.55, -Math.PI / 2], 1: [1.5, 3.85, Math.PI] };
 
 export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
+  env = g.hiver ? HIVER : ETE;
   const artisan = type === 'maison_artisan';
   const tour = type === 'tour_octogonale';
   const o = { x: plan.x, y: plan.y };
