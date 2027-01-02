@@ -1,48 +1,94 @@
 {
  "titre": "Essai de la lumière",
- "cle": "essai-lumiere-2",
- "recherche": "Page d'essai d'un jeu de village médiéval : deux téléphones côte à côte, le jeu d'aujourd'hui et le même avec une place pour porter une lanterne, qui s'allume toute seule la nuit dehors et au sous-sol. On essaie, puis on accepte ou on demande un changement.",
+ "cle": "essai-lumiere-3",
+ "recherche": "Page d'essai d'un jeu de village médiéval : deux téléphones côte à côte. Une place pour porter une lanterne, le nombre de bougies sur soi et en réserve, et trois réglages pour les lanternes posées dans la maison. On essaie, puis on accepte ou on demande un changement.",
  "chapitres": [
   {
-   "nom": "La place Lumière",
+   "nom": "Ta lanterne et tes bougies",
    "ecrans": [
-    {
-     "id": "place",
-     "nom": "Mettre une lanterne",
-     "dit": "Dans Royaume, Domaine, Équipement : une place « Lumière » de plus. Touche une lanterne ou une torche de ta réserve, ou une lanterne posée chez toi, pour la mettre."
-    },
     {
      "id": "mise",
      "nom": "Ta lanterne est mise",
-     "dit": "Une barre montre ce qu’il lui reste à brûler. Tu choisis quand elle s’allume : la nuit et au sous-sol, ou au sous-sol seulement. Chacun de tes gens a la même place dans sa fiche."
+     "dit": "La tuile « Sur toi » montre le nombre de bougies que tu portes. « En réserve » : tes lanternes, puis la tuile « Bougies » avec son nombre.",
+     "avant": "Pas besoin d’avoir l’option sous-sol ou non : c’est automatique. Une tuile Bougies avec son nombre, juste le nombre.",
+     "fait": "Le réglage est retiré. Les tuiles sont là, avec le nombre seul. On porte cinq bougies au plus ; quand il n’en reste qu’une, on va faire le plein."
+    },
+    {
+     "id": "place",
+     "nom": "Mettre une lanterne",
+     "dit": "Dans Royaume, Domaine, Équipement : touche une lanterne ou une torche de ta réserve pour la mettre.",
+     "avant": "Encore à revoir.",
+     "fait": "Les mêmes tuiles qu’une fois la lanterne mise."
+    },
+    {
+     "id": "ou",
+     "nom": "Toucher la tuile Bougies",
+     "dit": "Elle dit où sont tes bougies, et comment en avoir d’autres.",
+     "avant": "Une tuile Bougies avec son nombre.",
+     "fait": "Ajouté : en la touchant, on sait où elles sont."
+    },
+    {
+     "id": "vides",
+     "nom": "Plus de bougies",
+     "dit": "Le zéro se montre en rouge, et la lanterne ne s’allume plus.",
+     "avant": "Une tuile Bougies avec son nombre.",
+     "fait": "Ajouté : le nombre devient rouge quand il n’y en a plus."
+    },
+    {
+     "id": "aubin",
+     "nom": "Un de tes gens",
+     "dit": "La même place dans sa fiche, avec ses propres bougies.",
+     "avant": "Pour moi et mes gens.",
+     "fait": "Lui aussi en porte cinq au plus et va faire le plein tout seul."
     }
    ]
   },
   {
-   "nom": "La nuit dehors",
+   "nom": "Les lanternes de la maison",
    "ecrans": [
     {
-     "id": "lampes",
-     "nom": "Avec vos lampes",
-     "dit": "Toi, une lanterne ; ton employé, une torche. Elles s’allument toutes seules dehors, la nuit."
+     "id": "choix",
+     "nom": "Trois choix",
+     "dit": "Tu tiens le doigt sur la lanterne : Automatique, Toute la nuit, Éteinte. Automatique : elle s’allume seulement quand quelqu’un est éveillé dans la pièce.",
+     "avant": "Les laisser allumées la nuit ou non, ou de façon automatique. Par défaut, automatique. Dans la rue, toujours allumées.",
+     "fait": "Les trois choix sont là, et Automatique est coché au départ. Dans la rue, pas de choix : toujours allumées la nuit."
     },
     {
-     "id": "sanslampe",
-     "nom": "Sans lampe",
-     "dit": "Rien ne change par rapport à aujourd’hui : ni plus noir, ni plus lent."
+     "id": "eteinte",
+     "nom": "Une lanterne éteinte",
+     "dit": "Elle reste à sa place, n’éclaire plus et n’use plus de bougies.",
+     "avant": "Dans les maisons, on laisse le choix de décider.",
+     "fait": "Éteinte, sa pièce redevient sombre."
     }
    ]
   }
  ],
  "questions": [
   {
-   "chapitre": 2,
-   "cle": "posees",
-   "texte": "Une lanterne posée brûle toute la nuit : une bougie par nuit, 48 par année pour chacune. Que veux-tu ?",
+   "chapitre": 1,
+   "cle": "paille",
+   "texte": "Une torche brûle de la paille. Quand une torche est mise, montrer aussi une tuile « Paille » avec son nombre ?",
    "reponses": [
-    "Elle brûle seulement quand quelqu’un est éveillé dans la pièce : bien moins de bougies",
-    "Elle brûle toute la nuit, 48 bougies par année",
-    "Les lanternes posées n’usent pas de bougies, seulement celles que l’on porte"
+    "Oui, comme pour les bougies",
+    "Non, seulement les bougies"
+   ]
+  },
+  {
+   "chapitre": 2,
+   "cle": "soussolnuit",
+   "texte": "Au sous-sol, il fait toujours noir. Que veut dire « Toute la nuit » pour une lanterne posée en bas ?",
+   "reponses": [
+    "Allumée de 20 h à 6 h ; le jour, elle est automatique",
+    "Allumée jour et nuit, et elle use bien plus de bougies"
+   ]
+  },
+  {
+   "chapitre": 2,
+   "cle": "alerte",
+   "texte": "Une lanterne que tu as éteinte toi-même, et qui n’a plus de bougies ?",
+   "reponses": [
+    "Le jeu ne dit rien : c’est toi qui l’as éteinte",
+    "Le jeu t’avertit quand même"
    ]
   }
  ]
