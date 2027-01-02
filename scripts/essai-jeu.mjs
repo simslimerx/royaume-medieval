@@ -10882,6 +10882,21 @@ async function reservesPleines(vue) {
     await o.page.waitForTimeout(700);
     verifier((await montrees()) === 23, `une bouteille de moins se voit (${await montrees()})`);
     await photo(o, 'casier-23');
+    // Construire montre les meubles neufs : leurs noms entiers, leurs images garnies.
+    await auNiveau(o.lire, 12);
+    await o.t.main.section('ranger');
+    await o.attendre(400);
+    for (const [caseK, noms] of [['Provisions', ['Gros tonneau ouvert', 'Tonneau à robinet', 'Barre à viande', 'Couronne à viande', 'Cordes à viande', 'Table à fromages']], ['Trésor', ['Sac de pièces', 'Tas d’or']]]) {
+      await o.t.main.clic('.case-k', caseK);
+      await o.attendre(900);
+      const liste = await o.lire(() => document.querySelector('.liste-k').innerText);
+      for (const n of noms) verifier(liste.includes(n), `« ${n} » dans ${caseK}`);
+      await o.lire((n) => [...document.querySelectorAll('.ligne-k')].find((x) => x.textContent.includes(n))?.scrollIntoView({ block: 'start' }), noms[0]);
+      await o.attendre(600);
+      await photo(o, `construire-${caseK === 'Trésor' ? 'tresor' : 'provisions'}`);
+      await o.t.main.clic('.retour-k');
+      await o.attendre(300);
+    }
     await o.contexte.close();
     for (const { n, ou, texte } of d.tas) { o = await ouvrir(texte); await o.autour(ou, 1.9); await photo(o, `tas-${n}`); await o.contexte.close(); }
     for (const [n, t] of Object.entries(d.coffres)) {
@@ -10912,6 +10927,7 @@ async function reservesPleines(vue) {
           await o.autour(cible.ou, 3);
           await o.t.derouler(await o.m(cible.ou.x, cible.ou.y));
           if (mot === 'Fermer le coffre') await photo(o, 'menu-coffre');
+          if (mot === 'Ouvrir le coffre') { await o.t.cran('Détails'); await o.attendre(500); await photo(o, 'details-coffre'); await o.page.keyboard.press('Escape'); await o.attendre(400); await o.t.derouler(await o.m(cible.ou.x, cible.ou.y)); }
           const carte = await o.t.crans();
           verifier(carte.includes(mot), `« ${mot} » est proposé (${carte})`);
           await o.t.cran(mot);
