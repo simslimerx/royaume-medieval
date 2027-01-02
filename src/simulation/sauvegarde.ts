@@ -95,7 +95,8 @@ function postesLus(v: unknown): Record<string, number> {
     const [etape, genre, materiau] = cle.split('/');
     if (etape === 'ouvertures') res[`${genre === 'porte' ? 'portes' : 'fenetres'}/${genre}/${materiau}`] = q;
     const debut = PREMIERE_MOITIE[etape!];
-    if (debut) res[`${debut}/${genre}/${materiau}`] ??= q;
+    // Creuser un sous-sol n'a pas deux moitiés.
+    if (debut && genre !== 'creuser') res[`${debut}/${genre}/${materiau}`] ??= q;
   }
   return res;
 }

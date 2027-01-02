@@ -73,7 +73,7 @@ export function hameauSouterrain(): { e: EtatJeu; debut: EtatJeu; moitie: EtatJe
     const [a, b] = [Math.floor(o.x) - 6, Math.floor(o.x) + 11];
     return l.flatMap((x0, i) => { if (i % 2) return []; const x1 = l[i + 1]!; return [[x0, Math.min(x1, a)], [Math.max(x0, b), x1]].flatMap(([u, v]) => (u! < v! ? [u!, v!] : [])); });
   }) };
-  const canaux = Array.from({ length: 24 }, (_, i) => ({ x: Math.floor(o.x) - 5, y: Math.floor(o.y) - 2 + i }));
+  const canaux = Array.from({ length: 24 }, (_, i) => ({ x: Math.floor(o.x) - 5, y: Math.floor(o.y) - 2 + i, depuis: 0 }));
   e = { ...avecSim(e, { terrassement: { ...(e.simulation!.terrassement ?? { fosses: [], remblais: [], projets: [], deblais: 0 }), canaux } as never }), carte: { ...e.carte!, possede } };
   return { e, debut, moitie, murs, chez: { x: o.x + 3.5, y: o.y + 3 }, cave: { x: V.o.x + 6, y: V.o.y + 3 }, chantier: { x: T.o.x + 3, y: T.o.y + 2.5 }, ids: { chez: H.ids.chez, cave: V.id, chantier: T.id } };
 }
