@@ -248,6 +248,7 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - « pour tes images, tous sont vue de face », « genre la nourriture » : viande pendue, sacs et piles d'or, herbes redessinés vus d'en haut ; les vivres laissés sur la table se gâtent aussi.
 - Encore à revoir : Cinq façons de pendre la viande ; Cinq tonneaux ; Les années passent ; Ce qu’on fait d’une ruine ; Huit meubles neufs ; Les coffres qui se remplissent ; Cinq façons de poser l’or ; Cinq autres rangements ; La fiche d’une maison.
 - « si une maison est en ruine et contiennent des etages alors tout s'effondrent et on recommence a reconstruire » : tous les étages s'effondrent avec la maison ; on rebâtit en partant du bas, puis étage par étage. À trancher au chapitre 8 : le sous-sol, et les affaires d'en haut.
+- « le sechoir a viande, on dirait vue de face » : redessiné, cadre fermé posé à plat, pieds écartés, viande dessous.
 
 ## Pas décidé
 

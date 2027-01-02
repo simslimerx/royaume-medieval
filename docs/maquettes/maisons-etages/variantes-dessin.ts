@@ -22,16 +22,23 @@ const OR = '#e2ae3a';
 const ici = (c: Ctx, x: number, y: number, k: number, f: () => void, a = 0): void => { c.save(); c.translate(x, y); c.rotate(a); c.scale(k, k); c.lineJoin = c.lineCap = 'round'; f(); c.restore(); };
 const poutre = (c: Ctx, a: Vec, b: Vec, ep: number, g: number): void => { const L = Math.hypot(b.x - a.x, b.y - a.y); const q = rectangle((a.x + b.x) / 2, (a.y + b.y) / 2, L, ep, Math.atan2(b.y - a.y, b.x - a.x)); ombreContact(c, q, 0.07, 0.5); planches(c, q, { teinte: '#8a5230', largeur: ep, longueur: 3, graine: g, angle: Math.atan2(b.y - a.y, b.x - a.x) }); biseau(c, q, 0.014, 1); contourEncre(c, q, { ep: 0.022, graine: g }); };
 const corde = (c: Ctx, q: readonly Vec[]): void => { filet(c, q, PALETTE.encre, 0.034); filet(c, q, '#c9a873', 0.018); };
-const poteau = (c: Ctx, x: number, y: number): void => { const q = rectangle(x, y, 0.15, 0.15); ombreContact(c, q, 0.08, 0.6); planches(c, q, { teinte: '#6a3d24', largeur: 0.15, longueur: 1, graine: 3 }); biseau(c, q, 0.02, 1); contourEncre(c, q, { ep: 0.024, graine: 2 }); };
+const voileDe = (c: Ctx, x: number, y: number, r: number): void => { const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, alpha('#1a1030', 0.45)); g.addColorStop(1, alpha('#1a1030', 0)); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); };
 
 export const VIANDE: readonly Version[] = [
   { nom: 'Barre', places: 12, dit: 'Une barre le long du mur, un crochet par quartier.', dessiner: (c, n) => dessinerCrochets(c, 2.1, 0.46, n, 1.4) },
-  { nom: 'Séchoir', places: 12, dit: 'Un cadre de bois au milieu de la cave, trois barres de quatre.', dessiner: (c, n) => ici(c, MILIEU.x, MILIEU.y - 0.05, 1.2, () => {
-    const barres = [0, 1, 2].map((b) => -0.52 + b * 0.5);
-    barres.forEach((y, b) => { for (let j = 0; j < 4; j++) if (b * 4 + j < n) pendu(c, (j - 1.5) * 0.4, y, b * 4 + j, 1.35); });
-    for (const s of [-1, 1]) poutre(c, { x: s * 0.88, y: -0.74 }, { x: s * 0.88, y: 0.7 }, 0.08, 4);
-    barres.forEach((y, b) => { poutre(c, { x: -0.88, y }, { x: 0.88, y }, 0.05, b + 6); for (let j = 0; j < 4; j++) anneauCrochet(c, (j - 1.5) * 0.4, y, 0); });
-    for (const s of [-1, 1]) for (const v of [-0.74, 0.7]) poteau(c, s * 0.88, v);
+  { nom: 'Séchoir', places: 12, dit: 'Une table à claire-voie sur quatre pieds : la viande pend dessous.', dessiner: (c, n) => ici(c, MILIEU.x - 0.25, MILIEU.y - 0.15, 1.08, () => {
+    const [X, Y] = [0.92, 0.72]; const barres = [-0.55, 0, 0.55]; const places = [-0.51, -0.17, 0.17, 0.51];
+    const coins = [[-X, -Y], [X, -Y], [X, Y], [-X, Y]] as const;
+    const cadre = (): void => { coins.forEach(([x, y], i) => { const [u, v] = coins[(i + 1) % 4]!; filet(c, [{ x, y }, { x: u, y: v }], alpha('#1a1030', 0.3), 0.1); }); for (const x of barres) filet(c, [{ x, y: -Y }, { x, y: Y }], alpha('#1a1030', 0.3), 0.06); };
+    // Son ombre, loin dessous : il est plus haut que nos têtes.
+    c.save(); c.translate(0.17, 0.25); c.filter = 'blur(3px)'; cadre(); c.restore();
+    // Les pieds, écartés vers le dehors ; on ne voit que leur épaisseur qui descend.
+    for (const [x, y] of coins) { const [sx, sy] = [Math.sign(x), Math.sign(y)]; poutre(c, { x: x - sx * 0.03, y: y - sy * 0.03 }, { x: x + sx * 0.2, y: y + sy * 0.18 }, 0.1, 9); voileDe(c, x + sx * 0.2, y + sy * 0.18, 0.14); }
+    barres.forEach((x, b) => places.forEach((y, j) => { if (b * 4 + j < n) pendu(c, x, y, b * 4 + j, 1.3); }));
+    barres.forEach((x, b) => { poutre(c, { x, y: -Y }, { x, y: Y }, 0.05, b + 6); places.forEach((y) => anneauCrochet(c, x, y, Math.PI / 2)); });
+    for (const s of [-1, 1]) poutre(c, { x: s * X, y: -Y - 0.05 }, { x: s * X, y: Y + 0.05 }, 0.09, 4);
+    for (const s of [-1, 1]) poutre(c, { x: -X - 0.05, y: s * Y }, { x: X + 0.05, y: s * Y }, 0.09, 5);
+    for (const [x, y] of coins) { polygoneEncre(c, ovale(x, y, 0.028, 0.028, 1, 0, 0, 14), '#a9a7b0', { ep: 0.012 }); }
   }) },
   { nom: 'Couronne', places: 12, dit: 'Un cercle de fer au plafond, la viande tout autour.', dessiner: (c, n) => ici(c, MILIEU.x, MILIEU.y, 1.3, () => {
     const R = 0.66; const q = ovale(0, 0, R, R, 1, 0, 0, 48); const de = (i: number, r = R): Vec => ({ x: Math.cos((i / 12) * Math.PI * 2) * r, y: Math.sin((i / 12) * Math.PI * 2) * r });
