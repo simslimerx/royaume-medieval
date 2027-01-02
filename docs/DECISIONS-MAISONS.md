@@ -139,6 +139,8 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - Encore à revoir au chapitre 4 : À quoi il sert ; Quand le toit est troué.
 - Les réponses collées en même temps sur le sous-sol (5) et la chaleur (6) ne sont pas prises.
 
+- « Pour la page a quoi il sert. Nous pourrions une meilleur gestion de plusieurs cas ? » : proposé, chaque pièce du grenier a son usage et les effets s'additionnent ; dans le jeu, rien à régler, ce sont les meubles posés qui comptent. À confirmer.
+
 ## Pas décidé
 
 Qui entretient, et avec quoi ; ce que changent les états ; comment il est prévenu ; ce qu'on fait d'une ruine ; le coût d'un étage ; combien d'étages au plus.

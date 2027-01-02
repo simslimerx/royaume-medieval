@@ -106,9 +106,9 @@
     {
      "id": "grenier-usage",
      "nom": "À quoi il sert",
-     "dit": "Essaie les trois : le grain, des lits ou du foin. On peut aussi mélanger.",
-     "avant": "Garder au sec, y dormir, et tenir la maison plus chaude.",
-     "fait": "Chaque usage a son effet, écrit en bas."
+     "dit": "Choisis un usage pour chaque pièce et mélange-les. Le tableau additionne tout.",
+     "avant": "Mieux gérer plusieurs cas.",
+     "fait": "Chaque pièce du grenier a son usage. Dans le jeu, tu n’auras rien à régler : tu poses des sacs, des lits ou du foin où tu veux, et le jeu compte."
     },
     {
      "id": "fuite",
@@ -415,6 +415,15 @@
     "Non, c’est à moi de le dire"
    ],
    "choisie": 0
+  },
+  {
+   "chapitre": 4,
+   "cle": "melange",
+   "texte": "Comment on décide de l’usage du grenier ?",
+   "reponses": [
+    "Par les meubles que je pose, et tout s’additionne",
+    "Je donne un rôle à chaque pièce, et les gens la remplissent"
+   ]
   },
   {
    "chapitre": 5,
