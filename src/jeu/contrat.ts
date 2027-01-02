@@ -186,6 +186,8 @@ export interface PartieCarte {
   /** Cellules découvertes du brouillard (COTE_CELLULE_BROUILLARD m de côté). */
   decouvert: Masque;
   sauvages: readonly SauvageChange[];
+  /** Une vue du sous-sol (`vueDuNiveau`) : ni arbre ni rocher n'y gêne. Jamais dans une vraie partie, ni enregistré. */
+  sousTerre?: true;
 }
 
 /** Ce qu'on a fait d'une porte : laissée ouverte, ou barrée (débarrée) à la main. */

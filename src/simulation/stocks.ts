@@ -112,7 +112,7 @@ const memeEtage = (s: Pick<Stock, 'etage'>, etage: number | undefined): boolean 
 export function poserASol(m: Monde, r: IdRessource, q: number, x: number, y: number, etage?: number): void {
   if (q <= RIEN) return;
   // Sans étage dit : là où l'on a creusé sous la roche, s'il n'y a que de la roche au-dessus.
-  etage = etage === undefined ? etageSous(m.etat, x, y) : etage < -1 ? etage : undefined;
+  etage = etage === undefined ? etageSous(m.etat, x, y) : etage < -1 || etage > 0 ? etage : undefined;
   // Jamais là où un mur va se lever, ni dans une maison en chantier : on ne pourrait plus le reprendre.
   ({ x, y } = placeDuTas(m, { x, y }, etage));
   let reste = q;

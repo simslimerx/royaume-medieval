@@ -7,6 +7,8 @@ import type { Vec } from '../rendu/contrat';
 import { detacher } from './attelage';
 import { type But, type Motif, toutDroit } from './chemin';
 import type { Personne } from './contrat';
+import { enTravaux } from './sous-sols';
+import { creusementsDe } from './trous';
 import { HEURES_MONTEE } from './donnees/etages-maisons';
 import { allerAEtage, changerDEtage, etageVise } from './etages';
 import { niveauPret, voleeFaite } from './etages-maisons';
@@ -29,22 +31,25 @@ export const lieuVise = (a: { vers?: string | undefined }): number | undefined =
 
 /** Une volée : d'un niveau au suivant. */
 export interface Volee { maisonId: string; liaison: Liaison; bas: number; haut: number; /** Où l'on met le pied, dans le monde. */ pied: Vec; tete: Vec }
-let connues: { maisons: unknown; batis: unknown; l: readonly Volee[] } | null = null;
+let connues: { maisons: unknown; batis: unknown; creusements: unknown; l: readonly Volee[] } | null = null;
 const AUCUNE: readonly Volee[] = [];
 /** Toutes celles que l'on peut prendre : bâties, entre deux niveaux bâtis. */
 export function volees(etat: EtatJeu): readonly Volee[] {
   const batis = etat.simulation?.batis;
-  if (connues?.maisons === etat.maisons && connues.batis === batis) return connues.l;
+  const creusements = creusementsDe(etat);
+  if (connues?.maisons === etat.maisons && connues.batis === batis && connues.creusements === creusements) return connues.l;
   const l = etat.maisons.flatMap((h) => (h.liaisons ?? []).flatMap((x) => {
     const n = niveauxDeLiaison(h, x);
     return n.slice(1).flatMap((haut, i): Volee[] => {
       const bas = n[i]!;
-      if (!niveauPret(etat, h, bas) || !niveauPret(etat, h, haut) || !voleeFaite(etat, h, x, haut > 0 ? haut : bas)) return [];
+      // On descend dans un trou que l'on creuse par une échelle de chantier, avant même que la vraie soit faite.
+      const creuse = bas < 0 && enTravaux(etat, h, bas);
+      if ((!creuse && !niveauPret(etat, h, bas)) || !niveauPret(etat, h, haut) || (!creuse && !voleeFaite(etat, h, x, haut > 0 ? haut : bas))) return [];
       const tete = x.dehors ? arriveeDehors(h, x) : boutLiaison(x, 'tete');
       return tete ? [{ maisonId: h.id, liaison: x, bas, haut, pied: versMonde(h, boutLiaison(x, 'pied')), tete: versMonde(h, tete) }] : [];
     });
   }));
-  connues = { maisons: etat.maisons, batis, l: l.length ? l : AUCUNE };
+  connues = { maisons: etat.maisons, batis, creusements, l: l.length ? l : AUCUNE };
   return connues.l;
 }
 

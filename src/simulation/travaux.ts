@@ -1,3 +1,5 @@
+import { enFouille, sansDescente, sousSolDuChantier, versDehors } from './sous-sols';
+import { CREUSER } from './donnees/sous-sols';
 import { ARBRE_INCONNU, estCoupe, replanter, travailReplanter } from './replante';
 import { estPrise, estPrive, peutSeServir } from './terres';
 import type { IdRessource } from '../donnees/ressources';
@@ -92,6 +94,8 @@ export interface Travail {
   fait: number;
   /** La suite immédiate d'un ouvrage commencé : la seconde moitié d'un mur. On la préfère à un nouvel ouvrage. */
   entame?: true;
+  /** Jamais plus de tant de gens à la fois, même sur ordre : il n'y a pas la place dans le trou (`sous-sols.ts`). */
+  auPlus?: number;
   /** Transport : ressource, stock de départ, destination (stock, ou parcelle). Absent : rien à porter, ou nulle part où aller. */
   /** Métier et niveau de l'ouvrage, quand ils viennent d'une recette. */
   metier?: IdMetier;
@@ -285,6 +289,9 @@ function rangement(m: Monde, s: Stock): Travail | null {
     t = { ressource: r, de: s.id, vers: vers.id };
     break;
   }
+  // Au sous-sol, ce dont aucune réserve ne veut se porte en tas devant la maison.
+  const dehors = t ? null : versDehors(m, s);
+  if (dehors) t = { ressource: entrees(s.contenu)[0]![0], de: s.id, vers: dehors };
   return { ...transport(`g:${s.id}`, 'ranger', s, Math.ceil(chargeDe(s.contenu) / CAPACITE_PORTAGE), t), ...(s.etage !== undefined && { etage: s.etage }) };
 }
 const tasARangerVus = memoire<ReadonlyMap<string, Travail>>();
@@ -408,9 +415,11 @@ function dUnChantier(m: Monde, id: string): Travail | null {
   const base = { cle: `c:${id}`, priorite: c.priorite, ...posteDeTravail(m.etat, c, b), ...(m.sim.montagne?.filons && etageDuChantier(m, c)), ...(peutAttendre(m, c) && { confort: true as const }) };
   if (c.etape === 'pose') return { ...base, genre: 'poser', heures: 0, fait: 0, ensemble: 1, ...(estUnLit(c) && litsManquants(m) > 0 && { couche: true as const }), ...(estUnFeu(c) && { foyer: true as const }) };
   if (heuresPossibles(c, b) <= RIEN && c.fait < b.heures) return null;
+  const dessous = c.genre === 'maison' ? sousSolDuChantier(c.id, m.etat.maisons) : null;
+  if (dessous && sansDescente(dessous.v)) return null;
   if (c.genre === 'roche') return { ...base, genre: 'creuser', heures: b.heures, fait: c.fait, ensemble: TRAVAUX.creuser.ensemble, metier: b.metier, niveau: b.niveau };
   const montage = c.genre === 'maison' && !entrees(b.materiaux).length && !c.transforme && !!m.sim.caravane?.maisons.some((h) => h.id === c.id && h.pris.toit);
-  return { ...base, ...(montage && { montage: true as const }), genre: 'batir', heures: b.heures, fait: c.fait, ...(phaseEntamee(c) && { entame: true as const }), ensemble: TRAVAUX.batir.ensemble, metier: b.metier, niveau: b.niveau, ...(estUnLit(c) && litsAttendus(m).has(c.id) && { litEnCours: true as const }), ...(estUnFeu(c) && { foyer: true as const }) };
+  return { ...base, ...(montage && { montage: true as const }), genre: 'batir', heures: b.heures, fait: c.fait, ...(dessous && enFouille(c, dessous.v) && { auPlus: CREUSER.ensemble }), ...(phaseEntamee(c) && { entame: true as const }), ensemble: TRAVAUX.batir.ensemble, metier: b.metier, niveau: b.niveau, ...(estUnLit(c) && litsAttendus(m).has(c.id) && { litEnCours: true as const }), ...(estUnFeu(c) && { foyer: true as const }) };
 }
 const estUnLit = (c: Chantier): boolean => c.genre === 'meuble' && MEUBLES[c.type ?? '']?.categorie === 'lit';
 /** Combien des siens dorment encore par terre, faute de lit en place. */

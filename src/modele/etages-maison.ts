@@ -127,7 +127,16 @@ export function vueDuNiveau(etat: EtatJeu, n: number, maisonId?: string): EtatJe
   const maisons = tous.every((m) => m.pieces.length) ? tous : tous.filter((m) => m.pieces.length);
   const libres = tous.filter((m) => !m.pieces.length && m.murs?.length);
   const la = new Set(maisons.map((m) => m.id));
-  return { ...reste, maisons, ...(libres.length && { enceintes: libres }), meubles: etat.meubles.filter((m) => niveauDuMeuble(m) === n && m.maisonId !== null && la.has(m.maisonId)), exterieurs: dehorsDe(ici, n), traces: RIEN, compteur: compteurDe(etat) };
+  return { ...reste, ...(n < 0 && sousTerre(etat)), maisons, ...(libres.length && { enceintes: libres }), meubles: etat.meubles.filter((m) => niveauDuMeuble(m) === n && m.maisonId !== null && la.has(m.maisonId)), exterieurs: dehorsDe(ici, n), traces: RIEN, compteur: compteurDe(etat) };
+}
+
+const dessous = new WeakMap<NonNullable<EtatJeu['carte']>, NonNullable<EtatJeu['carte']>>();
+/** La carte vue de sous la terre : les arbres et les rochers du dessus n'y gênent pas. */
+export function sousTerre({ carte }: Pick<EtatJeu, 'carte'>): Pick<EtatJeu, 'carte'> {
+  if (!carte) return {};
+  let r = dessous.get(carte);
+  if (!r) dessous.set(carte, (r = { ...carte, sousTerre: true }));
+  return { carte: r };
 }
 
 /** Un plan ramené dans le repère d'un autre ; lui-même s'il y est déjà. */
@@ -217,6 +226,12 @@ function hoteDe(etat: EtatJeu, m: PlanMurs): PlanMaison | undefined {
   for (const p of [{ x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }, ...m.coins.map((c) => versMonde(m, c))]) { const s = pieceSous(etat, p); if (s) return s.maison; }
   return etat.maisons.find((h) => contoursMonde(h).some((c) => c.some((p) => contoursMonde(m).some((d) => contient(d, p)))));
 }
+/** Sous la terre, un mur peut se tracer loin des murs du bas : il est à la maison la plus proche qui a ce sous-sol. */
+function voisineDe(etat: EtatJeu, m: PlanMurs, n: number): PlanMaison | undefined {
+  const milieu = (h: PlanMurs | PlanMaison): Vec => { const b = boiteMaison(h); return { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }; };
+  const ici = milieu(m);
+  return etat.maisons.filter((h) => etageDe(h, n)).map((h) => ({ h, d: distance(milieu(h), ici) })).sort((a, b) => a.d - b.d)[0]?.h;
+}
 /** L'état d'une table (portes, volets), `ids` pris dans `vue` et le reste dans `etat`. */
 function reporter<T>(etat: Readonly<Record<string, T>> | undefined, vue: Readonly<Record<string, T>> | undefined, ids: ReadonlySet<string>): Readonly<Record<string, T>> | undefined {
   if (etat === vue || ![...ids].some((id) => etat?.[id] !== vue?.[id])) return etat;
@@ -232,7 +247,7 @@ export function rendreNiveau(etat: EtatJeu, n: Niveau, vue: EtatJeu, maisonId?: 
   const neufs = new Map<string, PlanMurs[]>();
   const hotes = new Map<string, string>();
   for (const m of [...vue.maisons, ...(vue.enceintes ?? [])]) {
-    const hote = maisonDe(etat, m.id) ?? (maisonId !== undefined ? maisonDe(etat, maisonId) : estEnMurs(m) ? hoteDe(etat, m) : undefined);
+    const hote = maisonDe(etat, m.id) ?? (maisonId !== undefined ? maisonDe(etat, maisonId) : estEnMurs(m) ? hoteDe(etat, m) ?? (n < 0 ? voisineDe(etat, m, n) : undefined) : undefined);
     if (!hote) return { ok: false, raison: SANS_APPUI, zone: contoursMonde(m).flat() };
     if (!estEnMurs(m) || !estEnMurs(hote)) return { ok: false, raison: 'Cette maison ne peut pas avoir d’étage.' };
     if (n < 0 && m.ouvertures.some((o) => o.type === 'fenetre')) return { ok: false, raison: 'Il n’y a pas de fenêtre sous la terre.' };

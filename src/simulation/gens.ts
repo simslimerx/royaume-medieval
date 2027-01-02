@@ -1,3 +1,5 @@
+import { estDehors } from './sous-sols';
+import { SOMMEIL_SOUS_TERRE } from './donnees/sous-sols';
 import { peutSeServir } from './terres';
 import type { IdRessource } from '../donnees/ressources';
 import type { EtatJeu, MeublePose } from '../jeu/contrat';
@@ -1136,6 +1138,8 @@ function travailler(m: Monde, p: Personne): Personne {
   }
   if (r.ou === 'impossible' && !surPlace) return renoncer(m, p, t.cle, r.motif);
   if (r.ou === 'route' && !surPlace) return { ...r.p, activite: { ...a, etape: 'aller' } };
+  // Le trou est plein de monde : il attend son tour, sa pioche à la main.
+  if (t.auPlus !== undefined && m.sim.personnes.filter((q) => q.id !== p.id && q.activite.cle === t.cle && q.activite.etape === 'faire').length >= t.auPlus) return { ...r.p, activite: { ...a, etape: 'aller' } };
   // Arrivé à la case d'à côté, un dernier pas : la bûche est sur le chevalet, pas dans l'herbe.
   if (t.chevalet && loin > 0.1) return { ...r.p, chemin: [{ x: t.x, y: t.y }], activite: { ...a, etape: 'aller' } };
   // Le temps de se placer là-haut, l'ouvrage n'avance pas ; à l'échelle, si : il monte ses pièces.
@@ -1187,6 +1191,7 @@ function travailler(m: Monde, p: Personne): Personne {
 function placeVers(m: Monde, vers: string, r: IdRessource, passeOutre = false): number {
   const s = stockDe(m, vers);
   if (s) return m.sim.entrepots && !passeOutre ? placeOuverte(m, s, r) : placePour(m.etat, s, r);
+  if (estDehors(vers)) return Infinity;
   const k = m.sim.chantiers.find((x) => x.id === vers);
   if (k) return Math.max(0, quantite(materiauxAttendus(m.etat, k), r) - quantite(k.apporte, r));
   const c = m.sim.parcelles.find((x) => x.id === vers);
@@ -1247,7 +1252,7 @@ function porter(m: Monde, p: Personne): Personne {
     for (const [res, q0] of [[a.ressource!, quantite(s.contenu, a.ressource!)] as const, ...entrees(s.contenu).filter(([x]) => x !== a.ressource && !(s.baluchon && tientDansLeSac(x) && stockDe(m, a.vers)))]) {
       const place = placeVers(m, a.vers!, res, ordonne) - (stockDe(m, a.vers) ? total(porte) : quantite(porte, res));
       // Pour un chantier ou un autre atelier : pas ce qui est mis de côté pour un ouvrage.
-      const q = sansCouper(res, Math.min(stockDe(m, a.vers) ? Infinity : laissePour(m, res, a.vers), seule ? horsDeLaGarde(m, stockDe(m, s.id)!, res) : q0, libre / poidsDe(res), place));
+      const q = sansCouper(res, Math.min(stockDe(m, a.vers) || estDehors(a.vers) ? Infinity : laissePour(m, res, a.vers), seule ? horsDeLaGarde(m, stockDe(m, s.id)!, res) : q0, libre / poidsDe(res), place));
       if (q <= RIEN || !prendSorte(p, porte, res)) continue;
       prendre(m, stockDe(m, s.id)!, res, q);
       porte = changer(porte, res, q);
@@ -1267,6 +1272,16 @@ function porter(m: Monde, p: Personne): Personne {
       return { ...p, porte, chemin: [], activite: autre ? { ...a, de: autre.x.id, ressource: autre.r, vers: autre.vers, reste, ...(a.cle?.startsWith('g:') && { cle: `g:${autre.x.id}` }) } : { ...a, etape: 'livrer', reste } };
     }
     return { ...p, porte, chemin: [], activite: { ...a, etape: 'livrer' } };
+  }
+  if (estDehors(a.vers)) {
+    const la = destination(m, a.vers);
+    if (!la || estVide(p.porte)) return vide();
+    const r = rejoindre(m, p, la);
+    if (r.ou === 'impossible') return renoncer(m, p, a.cle!, r.motif);
+    if (r.ou === 'route') return r.p;
+    let { porte } = p;
+    for (const [res, q] of entrees(porte)) { if (p.vivres && estNourriture(res)) continue; poserASol(m, res, q, la.x, la.y); porte = changer(porte, res, -q); }
+    return { ...p, porte, chemin: [], activite: OISIF };
   }
   const s = stockDe(m, a.vers);
   const k = s ? undefined : m.sim.chantiers.find((x) => x.id === a.vers);
@@ -1536,7 +1551,7 @@ export function vivre(m: Monde, i: number): boolean {
   const alite = p.alite !== undefined && p.etage === undefined && !p.perche ? garderLeLit(m, p) : undefined;
   const voulu = attend ? null : seFrayer(m, p) ?? (alite !== undefined ? alite : decider(m, p)) ?? (m.sim.meteo && alite === undefined && !vaPuiser(m, p) ? fuirLOrage(m, p, dedans(m, p)) : null);
   // Le matin, un regard au miroir met de bonne humeur.
-  if (voulu && p.activite.genre === 'dormir' && p.activite.etape === 'faire' && voulu.genre !== 'dormir' && m.heure < 12 && p.besoins.sommeil < SEUILS.reveil + 0.05 && p.etage === undefined) p = { ...p, moral: borner(p.moral + reveilDuLit(m, p.activite.meubleId) + clarteDuMatin(m, maisonOu(m, p)?.id) + effetIci(m.etat, 'entrain_reveil', p, maisonOu(m, p)?.id ?? demeureEn(m.etat, p)?.id ?? null)) };
+  if (voulu && p.activite.genre === 'dormir' && p.activite.etape === 'faire' && voulu.genre !== 'dormir' && m.heure < 12 && p.besoins.sommeil < SEUILS.reveil + 0.05 && p.etage === undefined) p = { ...p, moral: borner(p.moral + reveilDuLit(m, p.activite.meubleId) - ((p.auNiveau ?? 0) < 0 ? SOMMEIL_SOUS_TERRE : 0) + clarteDuMatin(m, maisonOu(m, p)?.id) + effetIci(m.etat, 'entrain_reveil', p, maisonOu(m, p)?.id ?? demeureEn(m.etat, p)?.id ?? null)) };
   if (voulu) p = { ...couper(m, p), ...retenir(m, p), ...garderCheval(m, p), activite: voulu };
   // Le joueur l'a envoyé quelque part : ses ordres attendent.
   else if (alite !== undefined) { /* il garde le lit, ou se traîne : ses ordres attendent */ }

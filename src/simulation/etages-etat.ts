@@ -57,8 +57,8 @@ const estCase = (b: Brut): b is Brut & { x: number; y: number } => estEntier(b['
 const liste = (v: unknown): Brut[] => (Array.isArray(v) ? v.filter(estObjet) : []);
 const estBloc = (v: unknown): v is string => typeof v === 'string' && /^\d+,\d+$/.test(v);
 
-/** L'étage d'une case, d'un projet ou d'un tas : −2 à −5. Tout le reste est « comme avant », et rien ne s'écrit. */
-export const etageLu = (v: unknown): { etage?: number } => (estEntier(v) && v <= -2 && v >= ETAGE_FOND ? { etage: v } : {});
+/** L'étage d'une case, d'un projet ou d'un tas : −2 à −5. Tout le reste est « comme avant », et rien ne s'écrit. `tas` : au sous-sol d'une maison aussi (`solDuNiveau`, 8 et 9). */
+export const etageLu = (v: unknown, tas = false): { etage?: number } => (estEntier(v) && ((v <= -2 && v >= ETAGE_FOND) || (tas && (v === 8 || v === 9))) ? { etage: v } : {});
 /** Celui de quelqu'un : −1 aussi, et l'échelle où il est. */
 export function etageDePersonne(b: Brut): { etage?: number; echelle?: AEchelle } {
   const { etage, echelle } = b;

@@ -1,3 +1,4 @@
+import { CLE_CREUSER } from './sous-sols';
 import { JOURS_ANNEE } from '../carte/contrat';
 import { METIERS } from '../donnees/metiers';
 import type { Recette } from '../donnees/recettes';
@@ -78,7 +79,7 @@ const partsDe = garder((h: PlanMaison): PartBatie[] => {
   return plan.map((p) => {
     const [poste, materiau] = de(p.cle).split('/') as [string, string];
     const tout = plan.reduce((s, q) => s + (de(q.cle) === de(p.cle) ? poids(q) : 0), 0);
-    return { cle: p.cle, quantite: p.quantite, prix: (recetteHaute(p.cle) ? poids(p) : prixPoste(poste, materiau) * hausseDe(h)) * (tout > 0 ? poids(p) / tout : 0), toit: poste === 'toit' };
+    return { cle: p.cle, quantite: p.quantite, prix: (recetteHaute(p.cle) || p.cle === CLE_CREUSER ? poids(p) : prixPoste(poste, materiau) * hausseDe(h)) * (tout > 0 ? poids(p) / tout : 0), toit: poste === 'toit' };
   });
 });
 /** Ce que le joueur a vendu à des familles n'est plus dans son avoir : maisons, leurs meubles, et la part de sa terre. Vendu à crédit : seulement ce qui est déjà payé. */

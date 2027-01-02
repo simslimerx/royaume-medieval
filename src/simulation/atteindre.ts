@@ -1,3 +1,5 @@
+import { tourDe } from './chantiers';
+import { estDehors, lieuDehors } from './sous-sols';
 import { MEUBLES } from '../donnees/meubles';
 import { pieceSous } from '../modele';
 import type { Vec } from '../rendu/contrat';
@@ -178,6 +180,7 @@ export function destination(m: Monde, vers: string | undefined): But | null {
   if (s) return abordStock(m.etat, s);
   const k = m.sim.chantiers.find((x) => x.id === vers);
   if (k) return { x: k.x, y: k.y, portee: 2, ...(m.sim.montagne?.filons && etageDuChantier(m, k)) };
+  if (estDehors(vers)) return lieuDehors(m.etat, vers, (h) => tourDe(m.etat, h));
   const c = m.sim.parcelles.find((x) => x.id === vers);
   if (c) return { x: c.x, y: c.y, portee: Math.max(1.5, Math.sqrt(c.surface) / 2 + 1) };
   return m.sim.fours ? abordDuFour(m, vers) : null;

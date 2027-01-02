@@ -216,7 +216,7 @@ const PIED_MAX = 3;
 
 /** Sauvages dont le pied peut toucher une boîte (monde). */
 export function sauvagesPres(etat: EtatJeu, b: { x0: number; y0: number; x1: number; y1: number }, marge = PIED_MAX): Sauvage[] {
-  if (!etat.carte) return [];
+  if (!etat.carte || etat.carte.sousTerre) return [];
   const res: Sauvage[] = [];
   const bloc = (v: number): number => Math.floor(v / COTE_BLOC_SAUVAGES);
   for (let by = bloc(b.y0 - marge); by <= bloc(b.y1 + marge); by++) {

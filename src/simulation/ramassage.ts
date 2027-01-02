@@ -1,3 +1,4 @@
+import { estDehors, versDehors } from './sous-sols';
 import type { IdRessource } from '../donnees/ressources';
 import type { Vec } from '../rendu/contrat';
 import { longueurAPied, portage, prendSorte } from './attelage';
@@ -149,9 +150,14 @@ export function tasAPrendre(m: Monde, p: Personne, loin = Infinity): { t: Travai
   // Sans place ici, il n'y en a nulle part : on ne le redemande pas pour chaque tas.
   const refuses = new Set<IdRessource>();
   for (const { s, r, q, presse } of liste) {
-    if (refuses.has(r) || !tasAtteignable(m, s)) continue;
+    if ((refuses.has(r) && !versDehors(m, s)) || !tasAtteignable(m, s)) continue;
     const vers = arrivee(m, r, q, s, p.id);
-    if (!vers) { if (q >= 0.5) refuses.add(r); continue; }
+    if (!vers) {
+      const dehors = versDehors(m, s);
+      if (dehors) return { presse, t: { cle: `g:${s.id}`, genre: 'ranger', priorite: 2, x: s.x, y: s.y, portee: 1.25, heures: 0, fait: 0, ensemble: 99, transport: { ressource: r, de: s.id, vers: dehors }, etage: s.etage! } };
+      if (q >= 0.5) refuses.add(r);
+      continue;
+    }
     if (vers.id === s.id || Math.hypot(vers.x - s.x, vers.y - s.y) > ENTREPOTS.loin) continue;
     return { presse, t: { cle: `g:${s.id}`, genre: 'ranger', priorite: 2, x: s.x, y: s.y, portee: 1.25, heures: 0, fait: 0, ensemble: 99, transport: { ressource: r, de: s.id, vers: vers.id }, ...(s.etage !== undefined && { etage: s.etage }) } };
   }
@@ -161,6 +167,7 @@ export function tasAPrendre(m: Monde, p: Personne, loin = Infinity): { t: Travai
 function aUnePlace(m: Monde, p: Personne): boolean {
   const vues = new Set<IdRessource>();
   for (const s of tasEtFeux(m)) if (s.genre === 'sol' && !s.charrette) for (const [r, q] of entrees(s.contenu)) {
+    if (versDehors(m, s)) return true;
     if (vues.has(r) || (s.baluchon && tientDansLeSac(r))) continue;
     if (arrivee(m, r, q, p, p.id)) return true;
     if (q >= 0.5) vues.add(r);
@@ -192,7 +199,8 @@ export function travailDuPorteur(m: Monde, p: Personne): Travail | null {
 
 /** Fait-il une tournée ? Il remplit un entrepôt, c'est son métier de ranger, ou c'est le personnage du joueur qui n'a rien d'autre à faire. Un ordre « Tout ranger » reste comme il est. */
 export const enTournee = (m: Pick<Monde, 'sim'>, p: Personne): boolean => {
-  const { cle, ordre } = p.activite;
+  const { cle, ordre, vers } = p.activite;
+  if (estDehors(vers)) return false;
   return !!cle?.startsWith('m:') || (!!cle?.startsWith('g:') && ordre === undefined && (estPorteur(m, p) || rangeDeLuiMeme(p)));
 };
 /** Ce qui a décidé du voyage : la ressource de l'entrepôt, ou ce qu'il est venu ranger. */

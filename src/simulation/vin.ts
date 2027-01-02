@@ -11,6 +11,7 @@ import { peutSeServir } from './terres';
 import { maisonDe } from './cuisine';
 import { CUISINE } from './donnees/besoins';
 import { LIEUX_DU_VIN, VIN } from './donnees/vin';
+import { vinIci } from './place-de-garde';
 import { meublesActifs } from './effets';
 import { gardeEnTout } from './entrepots';
 import { MINUTES_JOUR, type Monde, RIEN, mettre, noter, quantite, vue } from './monde';
@@ -56,7 +57,7 @@ export function qualiteDuVin(v: EtatVin | undefined, x: IdVin = 'vin'): number {
 const toutLeVin = (m: Monde, x: IdVin = 'vin'): number => enTout(m, x) + m.sim.personnes.reduce((s, p) => s + (p.statut === 'libre' ? 0 : quantite(p.porte, x)), 0)
   + (m.sim.fours?.fournees ?? []).reduce((s, f) => s + (f.etape === 'charger' ? quantite(f.apporte, x) : 0), 0);
 /** À quelle vitesse se bonifie le vin de ce rangement ; 0 : il n'y gagne rien. */
-export const gardeDuVin = (m: Pick<Monde, 'etat'>, s: Pick<Stock, 'id'>): number => LIEUX_DU_VIN[conteneursDe(m.etat).get(s.id)?.type ?? ''] ?? 0;
+export const gardeDuVin = (m: Pick<Monde, 'etat'>, s: Pick<Stock, 'id'>): number => (LIEUX_DU_VIN[conteneursDe(m.etat).get(s.id)?.type ?? ''] ?? 0) * vinIci(m, s);
 /** On en ôte tant, le plus jeune d'abord. */
 function boireLesJeunes(l: readonly Millesime[], q: number): Millesime[] {
   const res = [...l];

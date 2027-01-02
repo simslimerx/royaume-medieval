@@ -41,6 +41,7 @@ import { LIT_CARAVANE, MONTAGE } from './donnees/caravane';
 import { accorderRanges, faitDuRange, remettreEnReserve } from './mobilier';
 import { avecNiveaux, estToitPerdu, exterieursPartout, hausseDe, hausseDuNom, lireNom, niveauDuNom, niveauPret, origineDe, peutCommencer, postesHauts, quantiteReelle, recetteHaute, solsDesBalcons } from './etages-maisons';
 import { auSol } from './niveaux-grille';
+import { CLE_CREUSER, accorderFouilles, creuserDAvance, enFouille, piocher, posteAuSousSol, posteCreuser } from './sous-sols';
 import { besoinAuMetre, estAuMetre, inscrireTraces, ouvrerAuMetre, placeAuMetre, totalAuMetre } from './ouvrages';
 
 /**
@@ -117,12 +118,14 @@ export function planDe(maison: PlanMaison): ReadonlyMap<string, Poste> {
     const voulue = quantiteReelle(maison, d.poste, d.quantite);
     if (!(voulue > MINI)) continue;
     const r = recetteDe(d.poste, d.materiau);
-    for (const { etape, materiaux, part } of repartir(d.poste, d.materiau, r.materiaux, k !== 1)) {
+    for (const { etape, materiaux, part } of repartir(d.poste, d.materiau, r.materiaux, !!origineDe(maison))) {
       const cle = `${etape}/${d.poste}/${d.materiau}`;
       const quantite = voulue + (balcons.size ? (p.get(cle)?.quantite ?? 0) : 0);
       p.set(cle, { cle, etape, quantite, materiaux: k === 1 ? materiaux : fois(materiaux, k), heures: r.jours * HEURES_JOURNEE * RYTHME_MAISON * part * k, metier: r.metier, niveau: niveauDe(d.poste, d.materiau) });
     }
   }
+  const trou = posteCreuser(maison);
+  if (trou) p.set(trou.cle, { ...trou, etape: 'fondations', materiaux: {}, metier: 'paysan', niveau: 1 });
   for (const { cle, quantite, recette, niveau } of postesHauts(maison)) p.set(cle, { cle, etape: cle.slice(0, cle.indexOf('/')) as IdEtape, quantite, materiaux: fois(recette.materiaux, k), heures: recette.jours * HEURES_JOURNEE * RYTHME_MAISON * k, metier: recette.metier, niveau });
   plans.set(maison, p);
   return p;
@@ -229,7 +232,7 @@ const besoins = memoireDe<Chantier, Besoin | null>();
  * `simulation` elle-même : celle d'un plan de travail (`vue`, `monde.ts`) garde sa référence quand ses morceaux changent.
  */
 const bati = ({ maisons, enceintes, meubles, exterieurs, traces, dallages, ponts, simulation: s }: EtatJeu): readonly unknown[] =>
-  [maisons, enceintes, meubles, exterieurs, traces, dallages, ponts, s?.batis, s?.faits, s?.caravane, s?.ouvrages, s?.montagne, s?.legendes, s?.ranges, s?.fours];
+  [maisons, enceintes, meubles, exterieurs, traces, dallages, ponts, s?.batis, s?.faits, s?.caravane, s?.ouvrages, s?.montagne, s?.legendes, s?.ranges, s?.fours, s?.demeures?.creusements];
 function calculerBesoin(etat: EtatJeu, c: Chantier): Besoin | null {
   if (c.genre === 'maison') {
     const h = maisonDe(etat, c.id);
@@ -342,6 +345,8 @@ export function posteDeTravail(etat: EtatJeu, c: Chantier, b: Besoin): { x: numb
   const part = b.heures > 0 ? Math.min(0.999, c.fait / b.heures) : 0;
   if (c.genre === 'maison') {
     const h = maisonDe(etat, c.id)!;
+    const dessous = (origineDe(h)?.n ?? 0) < 0 && posteAuSousSol(etat, c, h, part);
+    if (dessous) return dessous;
     const i = Math.floor(part * h.pieces.length);
     if (c.etape === 'sols' && !origineDe(h) && sallesOuvertes(h).has(h.pieces[i]!.salle ?? h.pieces[i]!.id)) return { ...centreDeGravite([contoursMonde(h)[i]!]), portee: 1.2 };
     return { ...autour(etat, h, part), portee: 1.3 };
@@ -443,6 +448,7 @@ const batiEntier = (h: PlanMaison, offert: boolean): BatiMaison => {
 /** Tout ce qui est posé existe : au début d'une partie, et pour une partie d'avant les chantiers. `offert` : ce fut gratuit, et ne rendra donc rien. */
 export function toutEstFait(m: Monde, offert = false): void {
   m.sim.faits = toutesLesChoses(m.etat).map((x) => ({ ...enregistrer(m.etat, x, 1), ...(offert && { offert: true as const }) }));
+  creuserDAvance(m, m.etat.maisons);
   m.sim.batis = avecNiveaux(m.etat.maisons).map((h) => batiEntier(h, offert));
   for (const c of [...m.sim.chantiers]) abandonner(m, c);
   rangsTousFaits(m);
@@ -450,6 +456,7 @@ export function toutEstFait(m: Monde, offert = false): void {
 }
 /** Une maison déjà debout devient au joueur, avec ses meubles, son jardin et sa clôture : tout y est fait, et tout y vaut son prix. À appeler une fois l'état complété. */
 export function inscrireBati(m: Monde, l: { maison: PlanMaison; meubles: EtatJeu['meubles']; exterieurs: EtatJeu['exterieurs']; traces: EtatJeu['traces'] }): void {
+  creuserDAvance(m, [l.maison]);
   if (m.sim.batis) m.sim.batis = [...m.sim.batis, ...avecNiveaux([l.maison]).map((h) => batiEntier(h, false))];
   if (m.sim.faits) m.sim.faits = [...m.sim.faits, ...toutesLesChoses({ ...m.etat, meubles: l.meubles, exterieurs: l.exterieurs, traces: l.traces }).map((x) => enregistrer(m.etat, x, 1))];
   inscrireTraces(m, l.traces);
@@ -484,6 +491,8 @@ export function accorderChantiers(m: Monde, demolir = true): void {
   if (!demolir && intactes && regleesSansRien?.every((x, i) => x === recues[i])) return;
   const avant = demolir ? 0 : cachetDe(m);
   convertirPassages(m);
+  accorderFouilles(m, (h) => ({ id: h.id, pieces: h.pieces.map((p) => p.id), ...centreDeGravite(contoursMonde(h)), reperes: reperesDe(h), postes: {} }));
+  if (m.etat.simulation!.batis !== m.sim.batis) publier(m);
   if (demolir) accorderMaisons(m);
   accorderSoins(m.sim, m.etat.maisons);
   accorderCaravane(m);
@@ -798,10 +807,11 @@ export function suspendre(m: Monde, c: Chantier, la: boolean): void {
 function materiauxDe(cle: string, id: string): Contenu {
   const k = hausseDuNom(id);
   const haut = recetteHaute(cle);
+  if (cle === CLE_CREUSER) return {};
   if (haut) return fois(haut.materiaux, k);
   const [etape, poste, materiau] = cle.split('/') as [IdEtape, GenrePoste, string];
   try {
-    const r = repartir(poste, materiau, recetteDe(poste, materiau).materiaux, k !== 1).find((x) => x.etape === etape)?.materiaux ?? {};
+    const r = repartir(poste, materiau, recetteDe(poste, materiau).materiaux, niveauDuNom(id) !== 0).find((x) => x.etape === etape)?.materiaux ?? {};
     return k === 1 ? r : fois(r, k);
   } catch {
     return {}; // un matériau que le jeu ne connaît plus
@@ -950,6 +960,20 @@ export function ouvrerChantier(m: Monde, id: string, heures: number, habilete: n
   const b = c && besoinDe(m.etat, c);
   if (!c || !b) return true;
   if (auMetre(m.etat, c)) return ouvrerAuMetre(m, id, heures, habilete);
+  const v = c.genre === 'maison' ? maisonDe(m.etat, c.id) : undefined;
+  if (v && enFouille(c, v)) {
+    // La terre s'ouvre carré par carré : ce qui est fait l'est pour de bon, et `fait` n'est que la part du carré entamé.
+    const reste = Math.min(b.heures, c.fait + heures);
+    const fait_ = piocher(m, v, reste, (r, q, p, etage) => poserASol(m, r, q, p.x, p.y, etage));
+    remplacer(m.sim.chantiers, { ...c, fait: fait_, total: b.heures, soin: c.soin + heures * habilete, heures: c.heures + heures });
+    accorderFouilles(m, () => batiMaisonDe(m.etat, c.id) ?? { id: v.id, pieces: v.pieces.map((p) => p.id), ...centreDeGravite(contoursMonde(v)), reperes: reperesDe(v), postes: {} });
+    publier(m);
+    const suite = m.sim.chantiers.find((x) => x.id === id)!;
+    if (reste < b.heures - RIEN) return false;
+    remplacer(m.sim.chantiers, { ...suite, fait: 0 });
+    situerEtape(m, { ...suite, fait: 0 });
+    return true;
+  }
   const fait = Math.min(b.heures, c.fait + Math.min(heures, heuresPossibles(c, b)));
   const suivant: Chantier = { ...c, fait, total: b.heures, soin: c.soin + (fait - c.fait) * habilete, heures: c.heures + fait - c.fait };
   remplacer(m.sim.chantiers, suivant);

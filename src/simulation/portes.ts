@@ -28,7 +28,9 @@ export function passantDe(etat: EtatJeu, id: string, porte: Pick<Porte, 'maisonI
   if (p?.statut !== 'solde') return id;
   return !etat.portes?.[porte.ouvertureId]?.barree || (p.lit !== undefined && meubleDe(etat, p.lit)?.maisonId === porte.maisonId) ? PROPRIETAIRE_JOUEUR : id;
 }
-const DU_JEU: ReglesPortes = { ...REGLES_PORTES, peutPasser: (etat, id, porte, heure) => REGLES_PORTES.peutPasser(etat, id, porte, heure) || REGLES_PORTES.peutPasser(etat, passantDe(etat, id, porte), porte, heure) };
+/** Un mur percé le temps d'un chantier, sous la terre (`sous-sols.ts`) : il n'est dans aucun plan, et personne ne le barre. */
+export const PASSAGE_DE_CHANTIER = 'passage/';
+const DU_JEU: ReglesPortes = { ...REGLES_PORTES, peutPasser: (etat, id, porte, heure) => porte.ouvertureId.startsWith(PASSAGE_DE_CHANTIER) || REGLES_PORTES.peutPasser(etat, id, porte, heure) || REGLES_PORTES.peutPasser(etat, passantDe(etat, id, porte), porte, heure) };
 let regles: ReglesPortes = DU_JEU;
 /** Pour les essais ; `null` revient aux règles du modèle. */
 export const brancherPortes = (r: ReglesPortes | null): void => void (regles = r ?? DU_JEU);

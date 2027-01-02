@@ -13,6 +13,7 @@ import { CARAVANE } from './donnees/caravane';
 import { PLAT_SE_GARDE } from './donnees/cuisine';
 import { TOUTES_CULTURES } from './donnees/cultures';
 import { gardeDuVin } from './vin';
+import { fraicheurDe } from './place-de-garde';
 import { ATTRAIT_CASES, AU_FRAIS, A_DECOUVERT, FOURNEE, FOURNEES, type FicheRangement, GEL_GARDE, type LieuGarde, MIETTES, NOMS_LIEUX, PERTE_A_DIRE, PLAT_AU_GARDE_MANGER, RANGEMENT, RANGEMENTS_NEUFS, SALE, TENUE, lieuDuType } from './donnees/rangement';
 import { RANGEMENTS_MINERAUX } from './donnees/fours';
 import { AVEC_ARTICLE, RESERVES_ARTICLE } from './donnees/ressources';
@@ -63,7 +64,7 @@ export function perteDe(m: Monde, s: Stock, r: IdRessource): number {
   if (r === 'vin' && m.sim.vin && (gardeDuVin(m, s) || s.genre === 'sol')) return 0;
   const [lieu, type] = [lieuDuStock(m, s), typeDe(m, s)];
   // Sans sel, le saloir garde comme il a toujours gardé ; avec, mieux.
-  const j = dureeDe(r, lieu, type) * plusAuSel(m, s, type, r) * gardeAuSel(m, r, type);
+  const j = dureeDe(r, lieu, type) * plusAuSel(m, s, type, r) * gardeAuSel(m, r, type) * fraicheurDe(m, s, r);
   if (!Number.isFinite(j)) return 0;
   const force = m.climat.gel > GEL_GARDE.gel && GEL_GARDE.quoi.includes(r) ? GEL_GARDE.part : 1;
   const tenue = r === 'ble' || r === 'legumes' ? tenues(m, r).reduce((n, x) => n + x.part / x.tenue, 0) || 1 : 1;
@@ -109,7 +110,7 @@ export function attraitDuRangement(m: Pick<Monde, 'etat' | 'sim'>, s: Stock, r: 
   // Le séchoir n'est que pour les herbes, et le fumoir demande du feu : on ne les remplit pas en rangeant.
   if (FOURNEES[typeDe(m, s) ?? '']) return Infinity;
   const lieu = lieuDuStock(m, s);
-  const j = lieu === 'depart' ? f.durees.abri : dureeDe(r, lieu, typeDe(m, s));
+  const j = (lieu === 'depart' ? f.durees.abri : dureeDe(r, lieu, typeDe(m, s))) * fraicheurDe(m, s, r);
   return gout * Math.max(0.4, Math.min(3, f.durees.meuble / j));
 }
 /**
@@ -118,8 +119,8 @@ export function attraitDuRangement(m: Pick<Monde, 'etat' | 'sim'>, s: Stock, r: 
  */
 export function detourne(m: Pick<Monde, 'etat' | 'sim'>, s: Stock, l: readonly Stock[], r: IdRessource): boolean {
   if (!m.sim.cuisine || !RANGEMENT[r] || !RANGEMENTS_NEUFS.includes(typeDe(m, s) ?? '')) return false;
-  const ici = dureeDe(r, lieuDuStock(m, s), typeDe(m, s));
-  return l.some((x) => !FOURNEES[typeDe(m, x) ?? ''] && dureeDe(r, lieuDuStock(m, x), typeDe(m, x)) > ici);
+  const ici = dureeDe(r, lieuDuStock(m, s), typeDe(m, s)) * fraicheurDe(m, s, r);
+  return l.some((x) => !FOURNEES[typeDe(m, x) ?? ''] && dureeDe(r, lieuDuStock(m, x), typeDe(m, x)) * fraicheurDe(m, x, r) > ici);
 }
 /** Heures où ce plat se garde : plus longtemps s'il y a un garde-manger à côté du feu. */
 export const heuresDuPlat = (m: Monde, p: Vec): number =>

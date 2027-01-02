@@ -12,6 +12,8 @@ import { conclure, prendre } from './murs';
 import { type Niveau, type PlanMaison, type PlanMurs, contoursExterieurs, segmentsMur } from './plan';
 import { type ResultatDetaille, echec } from './resultat';
 import { type Carreaux, MONDE, caseDe, centreCase, ecrireCarreaux, lieuEn, lireCarreaux, transposer } from './sols-dedans';
+import { refusDuSousSol } from './sous-sol-terrain';
+import { zoneEnPieces, zoneRefusee } from './zone-soussol';
 
 /**
  * Rendre à la partie ce que les outils ont fait à un étage (`rendreOutils`). Un sol peint hors des murs et contre la maison y devient un balcon :
@@ -216,11 +218,16 @@ function plancherDuGrenier(etat: EtatJeu, vue: EtatJeu): { etat: EtatJeu; vue: E
 export function rendreOutils(recu: EtatJeu, n: Niveau, vu: EtatJeu): ResultatDetaille {
   const p = n === GRENIER ? plancherDuGrenier(recu, vu) : avecPoteaux(recu, n, vu) ?? { etat: recu, vue: vu };
   if ('raison' in p) return echec(p.raison, p.zone);
-  const { etat, vue } = p;
+  const { etat } = p;
+  const zone = zoneEnPieces(etat, n, p.vue);
+  if ('raison' in zone) return zoneRefusee(zone);
+  const { vue } = zone;
   const rendu = rendreNiveau(etat, n, vue, undefined, (x, y) => suivreBalcons(etat, x, y));
   const poser = 'poser' in p ? (p.poser as ((e: EtatJeu) => EtatJeu) | undefined) : undefined;
   const r: Resultat = rendu.ok && poser ? { ...rendu, etat: poser(rendu.etat) } : rendu;
   if (!r.ok) return r;
+  const refus = refusDuSousSol(etat, r.etat, n);
+  if (refus) return echec(refus.raison, refus.zone);
   // Un mur ne ferme pas l'étage en laissant l'escalier dehors : on ne pourrait plus y monter.
   for (const h of r.etat.maisons) {
     const avant = maisonDe(etat, h.id);

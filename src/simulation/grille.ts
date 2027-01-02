@@ -19,7 +19,7 @@ import type { Parcelle } from './contrat';
 import { CLOTURES_BASSES, DETOUR, GEL_PORTEUR, MARCHE } from './donnees/travaux';
 import type { Porte } from './portes';
 import { avecObstacles, estDeFamille } from './familles-union';
-import { etatDuNiveau, placesDesVolees, plancherDehors } from './niveaux-grille';
+import { carresOuverts, etatDuNiveau, placesDesVolees, plancherDehors } from './niveaux-grille';
 import { MARCHE_ROCHE } from './donnees/montagne';
 import { MARCHE_SENTIER } from './donnees/sentiers';
 import { creuseDe, creuseesA, cleRoche, estRoche, facadesDe, voisines } from './roche';
@@ -515,7 +515,7 @@ function tuileProfonde(g: Grille, tx: number, ty: number, avant: Tuile | undefin
 }
 function tuileHaute(g: Grille, tx: number, ty: number, avant: Tuile | undefined): Tuile {
   const v = voisinage(g, { x0: tx * T, y0: ty * T, x1: tx * T + T, y1: ty * T + T });
-  const de = [v.batis.length, ...v.batis, v.leves.length, ...v.leves, ...v.meubles];
+  const de = [v.batis.length, ...v.batis, v.leves.length, ...v.leves, ...v.meubles, ...carresOuverts(g.etat).filter((c) => c.x >> 5 === tx && c.y >> 5 === ty)];
   return avant && avant.de.length === de.length && avant.de.every((x, i) => x === de[i]) ? avant : fabriquer(g, tx, ty, v, de, undefined);
 }
 /** La tuile est-elle restée la même ? */
@@ -578,6 +578,7 @@ function fabriquer(g: Grille, tx: number, ty: number, v: Voisinage, de: readonly
     });
     if (haute) for (const c of plancherDehors(m)) if (c.x >= x0 && c.y >= y0 && c.x < x0 + T && c.y < y0 + T) couts[(c.y - y0) * T + c.x - x0] = octet(MARCHE.dedans);
   }
+  if (haute) for (const c of carresOuverts(etat)) if (c.x >> 5 === tx && c.y >> 5 === ty) couts[(c.y - y0) * T + c.x - x0] = octet(MARCHE.dedans);
   // Ce qui prend toute une case.
   for (const s of haute ? [] : rochersPres(g, b)) {
     const r = rayonSauvage(s);

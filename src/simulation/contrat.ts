@@ -438,7 +438,7 @@ export interface Stock {
   place?: number;
   /** Le chargement de cette charrette dételée : il l'attend dessus, bâché. Attelée, il est dans `porte` de celui qui la mène. */
   charrette?: string;
-  /** −2 à −5. Absent : à la surface, ou au premier étage de la mine. */
+  /** −2 à −5 ; 9 et 8 : ce qu'on a creusé au premier et au deuxième sous-sol d'une maison (`solDuNiveau`). Absent : à la surface, ou au premier étage de la mine. */
   etage?: number;
   /** Un tas posé à l'étage ou au sous-sol d'une maison. Absent : en bas, ou dehors. La réserve d'un meuble suit le niveau de son meuble. */
   auNiveau?: number;

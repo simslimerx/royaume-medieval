@@ -120,7 +120,7 @@ export interface EtageMaison {
    *  là, il le reste tant qu'il ne le porte pas tout entier. Absent : un niveau ordinaire. */
   readonly commence?: Commence;
 }
-export const COMMENCES = ['etage', 'grenier'] as const;
+export const COMMENCES = ['etage', 'grenier', 'soussol'] as const;
 export type Commence = (typeof COMMENCES)[number];
 export const MODELES_BALUSTRADE = ['sculpte', 'pierre', 'fer'] as const;
 export type ModeleBalustrade = (typeof MODELES_BALUSTRADE)[number];
