@@ -4,7 +4,7 @@ import { estFait } from './bati';
 import { AUSSI_OUVRABLES, CRANS_OR, MODELES_OUVERTS, MODELE_FERME, OR_A_DECOUVERT, SE_VOIENT } from './donnees/tresors';
 import { maisonsPrises } from './familles-union';
 import { type Monde, entrees, memoire, parEtat, total } from './monde';
-import { type ResultatTache, commander } from './taches';
+import type { ResultatTache } from './taches';
 
 /**
  * L'or que l'on voit, et les coffres que l'on ouvre (mise à jour des maisons).
@@ -44,18 +44,16 @@ export const lireOr = parEtat((etat: EtatJeu): OrMontre => {
 /** Un bijou ou une pierre dans un coffre d'argent : le prêteur n'y touche pas. */
 export const auCoffre = (m: Pick<Monde, 'etat'>, objetId: string | undefined): boolean => { const x = objetId === undefined ? undefined : m.etat.meubles.find((f) => f.id === objetId); return !!x && estCoffreDArgent(x.type); };
 
-/** « Ouvrir » et « Fermer » : il reste comme on l'a laissé. C'est pour l'œil : ni l'argent ni ce qu'il garde n'y changent rien. */
-export const ouvrirCoffre = (etat: EtatJeu, id: string, ouvert = true): ResultatTache =>
-  commander(etat, (m) => {
-    const x = m.etat.meubles.find((f) => f.id === id);
-    if (!allume(m.etat) || !x || !sOuvre(x.type)) return { raison: 'Cela ne s’ouvre pas.' };
-    if (!estFait(m.etat, id)) return { raison: 'Il n’est pas encore fini.' };
-    if (estOuvert(x) === ouvert) return undefined;
-    const { ouvert: _o, ...nu } = x;
-    const ferme: MeublePose = MODELES_OUVERTS[x.type]?.includes(x.modele) ? { ...nu, modele: MODELE_FERME[x.type] ?? 0 } : nu;
-    m.etat = { ...m.etat, meubles: m.etat.meubles.map((f) => (f === x ? (ouvert ? { ...ferme, ouvert: true as const } : ferme) : f)) };
-    return undefined;
-  });
+/** « Ouvrir » et « Fermer » : il reste comme on l'a laissé. C'est pour l'œil : ni l'argent ni ce qu'il garde n'y changent rien. Seul le meuble change, jamais la simulation : le geste vaut aussi sur la vue d'un étage, qui n'a pas tous les meubles. */
+export function ouvrirCoffre(etat: EtatJeu, id: string, ouvert = true): ResultatTache {
+  const x = allume(etat) ? etat.meubles.find((f) => f.id === id) : undefined;
+  if (!x || !sOuvre(x.type)) return { ok: false, raison: 'Cela ne s’ouvre pas.' };
+  if (!estFait(etat, id)) return { ok: false, raison: 'Il n’est pas encore fini.' };
+  if (estOuvert(x) === ouvert) return { ok: true, etat };
+  const { ouvert: _o, ...nu } = x;
+  const ferme: MeublePose = MODELES_OUVERTS[x.type]?.includes(x.modele) ? { ...nu, modele: MODELE_FERME[x.type] ?? 0 } : nu;
+  return { ok: true, etat: { ...etat, meubles: etat.meubles.map((f) => (f === x ? (ouvert ? { ...ferme, ouvert: true as const } : ferme) : f)) } };
+}
 
 /** Un nombre de pièces ramené au cran que l'œil distingue ; jamais zéro tant qu'il y en a, jamais plein tant qu'il en manque. */
 export function auCran(n: number, garde: number, crans: number): number {
