@@ -17,6 +17,13 @@
      "dit": "Les boutons apparaissent tout seuls près des maisons. Touche G, 1, 0 ou −1. Recule : tout se referme."
     },
     {
+     "id": "boutons",
+     "nom": "Les boutons selon la maison",
+     "dit": "Touche les quatre maisons du bas : les boutons changent avec celle que tu regardes.",
+     "avant": "Le bouton est grisé quand la maison n’a pas cet étage, et rien n’apparaît si elle n’en a aucun.",
+     "fait": "C’est fait partout. La maison regardée est celle au milieu de ton écran. Si un étage est déjà ouvert, son bouton reste pour que tu puisses le refermer."
+    },
+    {
      "id": "tuiles",
      "nom": "Les tuiles dans Construire",
      "dit": "Dans Construire, Maison : glisse la rangée vers la gauche pour voir les quatre tuiles neuves. Touche « Étage » : tu choisis un étage, un grenier ou un sous-sol."
@@ -89,16 +96,12 @@
     {
      "id": "grenier",
      "nom": "Les greniers",
-     "dit": "Le grain au sec, des paillasses pour dormir. La tour n’a pas de grenier : on voit son toit.",
-     "avant": "Garder au sec, y dormir, et tenir la maison plus chaude.",
-     "fait": "Les bords sont bas et sombres, sous la pente du toit, avec ses chevrons."
+     "dit": "Le grain au sec, des paillasses pour dormir. La tour n’a pas de grenier : on voit son toit."
     },
     {
      "id": "grenier-seul",
      "nom": "Un grenier sans étage",
-     "dit": "La petite chaumière a son grenier, mais pas d’étage. Touche 0 pour voir le bas, puis encore 0 pour fermer le toit et voir sa lucarne.",
-     "avant": "Peut-on mettre un grenier sans étage ?",
-     "fait": "Oui. L’échelle monte directement du bas au grenier."
+     "dit": "La petite chaumière a son grenier, mais pas d’étage. Touche 0 pour voir le bas, puis encore 0 pour fermer le toit et voir sa lucarne."
     },
     {
      "id": "grenier-usage",
@@ -370,7 +373,8 @@
    "reponses": [
     "Oui, même une petite chaumière",
     "Non, il faut un étage d’abord"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 4,
@@ -379,7 +383,8 @@
    "reponses": [
     "C’est froid, sauf si un feu brûle en dessous",
     "Aussi chaud qu’en bas"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 4,
@@ -388,7 +393,8 @@
    "reponses": [
     "Les gens, comme vers n’importe quel rangement",
     "Moi seulement"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 4,
@@ -397,7 +403,8 @@
    "reponses": [
     "Oui, un nouvel objet à bâtir",
     "Non, pas besoin"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 4,
@@ -406,7 +413,8 @@
    "reponses": [
     "Oui, s’il y a de la place au sec ailleurs",
     "Non, c’est à moi de le dire"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 5,

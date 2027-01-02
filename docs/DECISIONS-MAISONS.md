@@ -127,6 +127,18 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 
 - La chaleur : « Comment on peux presenter la chaleur dans la maison et dans chaque etage ? », puis « peut tu me faire une page dans la maquette pour la temperature ? » : un chapitre de maquette « La chaleur », à juger. Les nombres y sont des exemples.
 
+## Ses choix, tour 8, « Pour chapitre 1-4 » (mot à mot)
+
+- J’accepte : Les toits fermés ; Quand tu zoomes ; Les tuiles dans Construire ; Poser tes lucarnes ; Les échelles ; L’escalier du dehors ; Combien ça coûte ; Les greniers ; Un grenier sans étage
+- Remarque, Un grenier sans étage : « letage 1 serait grisée lorsque nous avons une vue sur la maison en question. Et si une maison na pas detage le menu apparait pas. Donc grisée lorsque la maison na pas l'étage en question et ne pas le presenter si aucune etage »
+- Une maison sans étage peut-elle avoir un grenier ? Oui, même une petite chaumière.
+- Dormir au grenier l’hiver ? C’est froid, sauf si un feu brûle en dessous.
+- Qui monte le grain au grenier ? Les gens, comme vers n’importe quel rangement.
+- Une poulie dehors, pour monter de grosses charges ? Oui, un nouvel objet à bâtir.
+- Si le toit est troué, les gens déplacent ce qui est mouillé ? Oui, s’il y a de la place au sec ailleurs.
+- Encore à revoir au chapitre 4 : À quoi il sert ; Quand le toit est troué.
+- Les réponses collées en même temps sur le sous-sol (5) et la chaleur (6) ne sont pas prises.
+
 ## Pas décidé
 
 Qui entretient, et avec quoi ; ce que changent les états ; comment il est prévenu ; ce qu'on fait d'une ruine ; le coût d'un étage ; combien d'étages au plus.
