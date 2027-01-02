@@ -240,11 +240,11 @@ function habiller(): void {
       const beau = (x: number): string => x.toLocaleString('fr-CA');
       const mettre = (x: number) => () => { q.n = Math.max(0, Math.min(f.places, x)); habiller(); };
       const rangee = (b: HTMLButtonElement[]): HTMLElement => { const d = document.createElement('div'); d.append(...b); return d; };
-      const b = q.v.map((x, i) => bouton(`${i + 1}. ${x.nom}`, x.nom, q.i === i, () => { q.n = Math.round((q.n / f.places) * x.places); q.i = i; habiller(); }, ''));
+      const b = q.v.map((x, i) => bouton(`${i + 1}. ${x.nom}`, x.nom, q.i === i, () => { q.n = Math.round((q.n / f.places) * x.places); q.i = i; if (x.nom === 'Robinet' && dedans !== 'biere') dedans = 'vin'; habiller(); }, ''));
       const moins = bouton(pas > 1 ? `Prendre ${beau(pas)}` : 'En prendre', 'Prendre', false, mettre(q.n - pas), ''); moins.disabled = q.n <= 0;
       const plus = bouton(pas > 1 ? `Ajouter ${beau(pas)}` : 'En ajouter', 'Ajouter', false, mettre(q.n + pas), ''); plus.disabled = q.n >= f.places;
-      const quoi = ([['vin', 'Vin'], ['biere', 'Bière'], ['viande', 'Viande'], ['poisson', 'Poisson']] as const).map(([x, m]) => bouton(m, m, dedans === x, () => { dedans = x; habiller(); }, ''));
-      return [dit(`${f.dit} ${q.n ? `${beau(q.n)} ${q.de} sur ${beau(f.places)}.` : 'Vide.'}`), rangee(b.slice(0, 3)), ...(b.length > 3 ? [rangee(b.slice(3))] : []), ...(famille === 'tonneaux' ? [rangee(quoi)] : []), rangee([moins, plus]), rangee([['Vide', 0], ['À moitié', f.places / 2], ['Plein', f.places]].map(([m, x]) => bouton(String(m), String(m), q.n === x, mettre(Number(x)), '')))];
+      const quoi = ([['vin', 'Vin'], ['biere', 'Bière'], ['viande', 'Viande'], ['poisson', 'Poisson'], ['pommes', 'Pommes']] as const).filter((_, i) => f.nom !== 'Robinet' || i < 2).map(([x, m]) => bouton(m, m, dedans === x, () => { dedans = x; habiller(); }, ''));
+      return [dit(`${f.dit} ${q.n ? `${beau(q.n)} ${famille === 'tonneaux' && dedans !== 'vin' && dedans !== 'biere' ? 'morceaux' : q.de} sur ${beau(f.places)}.` : 'Vide.'}`), rangee(b.slice(0, 3)), ...(b.length > 3 ? [rangee(b.slice(3))] : []), ...(famille === 'tonneaux' ? [rangee(quoi)] : []), rangee([moins, plus]), rangee([['Vide', 0], ['À moitié', f.places / 2], ['Plein', f.places]].map(([m, x]) => bouton(String(m), String(m), q.n === x, mettre(Number(x)), '')))];
     },
     coffres: () => {
       const regler = (g: Partial<Gout>, seul = false) => () => { if (!seul) verse = false; gout = { ...gout, ...g }; habiller(); };
@@ -402,7 +402,7 @@ let casier = 1;
 /** Les pages à cinq versions : celle que l'on regarde, et combien il en reste. */
 let dedans: Dedans = 'vin';
 const FAMILLES: Record<string, { v: typeof VIANDE; i: number; n: number; de: string }> = {
-  viande: { v: VIANDE, i: 0, n: 9, de: 'quartiers' }, tonneaux: { v: TONNEAUX, i: 0, n: 11, de: 'mesures' }, ors: { v: ORS, i: 0, n: 12000, de: 'pièces' }, rangements: { v: RANGEMENTS, i: 0, n: 15, de: 'places prises' },
+  viande: { v: VIANDE, i: 0, n: 9, de: 'quartiers' }, tonneaux: { v: TONNEAUX, i: 0, n: 27, de: 'mesures' }, ors: { v: ORS, i: 0, n: 12000, de: 'pièces' }, rangements: { v: RANGEMENTS, i: 0, n: 15, de: 'places prises' },
 };
 let famille = 'viande';
 /** L'argent qui tombe petit à petit : une image à chaque poignée de pièces. */

@@ -1,6 +1,6 @@
 import { METAUX, PIERRES } from './donnees/finitions';
 import { anneau, calice, collier, couronne, pierre, tasDOr } from './coffres-dessin';
-import { type Dedans, anneauCrochet, dessinerCrochets, dessinerCuve, dessinerTonneau, pendu } from './pendu-dessin';
+import { type Dedans, anneauCrochet, dessinerCrochets, dessinerRobinet, dessinerTonneau, pendu } from './pendu-dessin';
 import { hacher } from './rendu/alea';
 import type { Vec } from './rendu/contrat';
 import { contourEncre, polygoneEncre, remplir, TRAIT } from './rendu/encre';
@@ -37,17 +37,9 @@ export const VIANDE: readonly Version[] = [
   } },
 ];
 export const TONNEAUX: readonly Version[] = [
-  { nom: 'Ouvert', places: 16, dit: 'Le couvercle posé à côté : on voit le niveau baisser.', dessiner: (c, n, q) => dessinerTonneau(c, MILIEU.x, MILIEU.y - 0.1, q, n, 2.3) },
-  { nom: 'Robinet', places: 16, dit: 'Couché, avec une fente vitrée sur le dessus pour le niveau.', dessiner: (c, n, q) => ici(c, MILIEU.x, MILIEU.y - 0.2, 2.7, () => {
-    for (const o of creerMeuble('tonneau', 0, 0, 0, { modele: 2, graine: 4 })) o.dessiner(c, env);
-    const f = rectangleArrondi(0, -0.06, 0.07, 0.34, 0.03); ombreContact(c, f, 0.02, 0.4); remplir(c, f, '#2a1a16');
-    const h = 0.32 * (n / 16); if (n) { const t = { vin: '#8e2540', biere: '#d2922f', viande: '#b4543c', poisson: '#8fa3ad' }[q]; remplir(c, rectangleArrondi(0, -0.06 + 0.16 - h / 2, 0.055, h, Math.min(0.02, h / 2)), t); }
-    for (let i = 1; i < 4; i++) filet(c, [{ x: -0.035, y: -0.22 + i * 0.08 }, { x: -0.012, y: -0.22 + i * 0.08 }], alpha('#fff3d2', 0.8), 0.006);
-    filet(c, [{ x: -0.018, y: -0.2 }, { x: -0.018, y: 0.07 }], alpha('#ffffff', 0.5), 0.008); contourEncre(c, f, { ep: 0.018, graine: 2 });
-  }) },
-  { nom: 'Trois petits', places: 18, dit: 'Ils se vident l’un après l’autre : six mesures chacun.', dessiner: (c, n, q) => { for (let i = 0; i < 3; i++) dessinerTonneau(c, MILIEU.x + (i - 1) * 1.05, MILIEU.y - 0.1 + (i === 1 ? 0.25 : 0), q, Math.max(0, Math.min(6, n - i * 6)), 1.5, { rx: 0.3, ry: 0.3, couvercle: false, places: 6 }); } },
-  { nom: 'Foudre', places: 16, dit: 'Une très grande cuve de bois, pour un grand domaine.', dessiner: (c, n, q) => dessinerTonneau(c, MILIEU.x, MILIEU.y - 0.05, q, n, 1.75, { rx: 0.84, ry: 0.56, couvercle: false }) },
-  { nom: 'Cuve de pierre', places: 16, dit: 'Scellée au sol de la cave : elle garde bien le frais.', dessiner: (c, n, q) => dessinerCuve(c, MILIEU.x, MILIEU.y - 0.1, q, n, 1.9) },
+  { nom: 'Ouvert', places: 40, dit: 'Un gros tonneau pour tout : la nourriture s’empile en quatre couches.', dessiner: (c, n, q) => dessinerTonneau(c, MILIEU.x, MILIEU.y - 0.05, q, n, 2.5) },
+  { nom: 'Robinet', places: 40, dit: 'Pour le vin et la bière : une trappe vitrée, une jauge et un seau.', dessiner: (c, n, q) => dessinerRobinet(c, MILIEU.x, MILIEU.y - 0.28, q, n, 1.95) },
+  { nom: 'Trois petits', places: 54, dit: 'Dix-huit dans chacun, en trois couches. Ils se vident l’un après l’autre.', dessiner: (c, n, q) => { for (let i = 0; i < 3; i++) dessinerTonneau(c, MILIEU.x + (i - 1) * 1.18, MILIEU.y - 0.1 + (i === 1 ? 0.3 : 0), q, Math.max(0, Math.min(18, n - i * 18)), 1.75, { R: 0.315, couvercle: false, places: 18 }); } },
 ];
 /** Une bourse vue d'en haut : le cuir rebondi, les plis qui montent vers le nœud. */
 const sacDessus = (c: Ctx, x: number, y: number, r: number, t: string, g: number): void => ici(c, x, y, r, () => {

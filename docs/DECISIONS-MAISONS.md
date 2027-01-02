@@ -250,6 +250,7 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - « si une maison est en ruine et contiennent des etages alors tout s'effondrent et on recommence a reconstruire » : tous les étages s'effondrent avec la maison ; on rebâtit en partant du bas, puis étage par étage. À trancher au chapitre 8 : le sous-sol, et les affaires d'en haut.
 - « le sechoir a viande, on dirait vue de face » : redessiné, cadre fermé posé à plat, pieds écartés, viande dessous.
 - « jaurais tendance plus a prendre la barre, la courronne et la corde. Le sechoir est toujours mal fait, donc enleve le sechoir et de coin » : viande pendue = la barre, la couronne et les cordes, les trois. Séchoir et perche de coin abandonnés.
+- « possible de me refaire mieux les tonnaux robinet et plus de detail dedans. enleve la foudre et la cuve de pierre. Le robinet concerne seulement le vin et la biere sil existe. Les tonneaux pour tous. Tu peux rajouter plus de quantité pour les tonneaux et voir la nourriture et poissons se superposé. J'avais pensee a 40 comme quantité pour les plus gros. Pour les petits, 18 quantité chaque et superposé la nourriture genre » : foudre et cuve abandonnés ; robinet pour le vin et la bière (elle existe dans le jeu) ; gros tonneau 40 (16 dans le jeu aujourd'hui), petit 18 ; nourriture en couches. Les pommes sont ajoutées à l'essai : le jeu les dessine dans un tonneau, mais ne les y range pas encore.
 
 ## Pas décidé
 

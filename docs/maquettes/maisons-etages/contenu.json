@@ -158,10 +158,10 @@
     },
     {
      "id": "tonneaux",
-     "nom": "Cinq tonneaux",
-     "dit": "Touche une version, choisis ce qu’il y a dedans, puis vide-le.",
-     "avant": "« As-tu d’autres présentations de visuel ? »",
-     "fait": "Cinq versions qui se vident à mesure, avec du vin, de la bière, de la viande ou du poisson."
+     "nom": "Trois tonneaux",
+     "dit": "Touche une version, choisis ce qu’il y a dedans, puis vide-le ou remplis-le.",
+     "avant": "« Refaire mieux le tonneau à robinet, plus de détail dedans. 40 pour les plus gros, 18 pour les petits, et la nourriture superposée. »",
+     "fait": "Le robinet est refait, seulement pour le vin et la bière. Les deux autres prennent tout, et la nourriture s’empile couche par couche. Le foudre et la cuve de pierre sont enlevés."
     },
     {
      "id": "places",
@@ -738,15 +738,13 @@
   },
   {
    "chapitre": 5,
-   "cle": "tonneau-modele",
+   "cle": "tonneau-trois",
    "texte": "Quel tonneau ?",
    "reponses": [
+    "Les trois",
     "1. Ouvert, le couvercle à côté",
     "2. Couché, avec un robinet",
-    "3. Trois petits tonneaux",
-    "4. Le grand foudre",
-    "5. La cuve de pierre",
-    "Les cinq, du plus simple au plus riche"
+    "3. Trois petits tonneaux"
    ]
   },
   {
