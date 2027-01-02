@@ -335,6 +335,7 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - Essai des étages sur son téléphone (2 janvier), « Je crois quil ne marche pas » : peindre le plancher du balcon était refusé en entier dès que le doigt dépassait. À corriger : on garde ce qui est sur le balcon, le reste tombe sans refus.
 - La balustrade du balcon, « Cest bien ce que je veux » : elle se pose toute seule autour du plancher ; on la touche pour choisir son modèle (bois simple, bois sculpté, pierre, fer) ou pour en enlever un bout, et le remettre. COMPLÈTE « balustrade toute seule ». Les quatre dessins lui sont montrés dans la page d’essai avant d’être gardés.
 - « Fais aussi en sorte que si on pose le sol les poteaux se mwt automatiquement » : poser un plancher à l’étage, hors des murs et contre la maison, met tout seul les poteaux dessous ; ils se voient avant de bâtir, et leurs matériaux et leur temps sont dans le prix. REMPLACE « poteaux, puis sol » : on peut encore commencer par les poteaux, mais ce n’est plus obligé.
+- « Et que nous pourrions corriger apres en les déplaçant » : les poteaux mis tout seuls se déplacent ensuite au doigt ; le plancher et la balustrade du balcon suivent.
 
 Dans ce cahier, quand deux lignes se contredisent, la plus récente (la plus basse) l’emporte.
 
