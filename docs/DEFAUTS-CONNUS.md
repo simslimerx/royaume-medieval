@@ -27,6 +27,7 @@ Ce sont les défauts que l'on connaît et que l'on n'a pas encore corrigés. Cha
 | 12 | Un artisan enfermé dans son atelier n'est pas signalé aussitôt | Petit | Oui, lecture |
 | 13 | On peut gagner des pièces en renvoyant une famille | Petit | **Corrigé**, essai |
 | 14 | La page d'accueil du projet est périmée | Petit | Oui, lecture |
+| 15 | Un avis du babillard avec une zone « Ramasser » ne fait rien | Petit | Oui, essai |
 
 ## Le détail
 
@@ -112,6 +113,12 @@ Ce sont les défauts que l'on connaît et que l'on n'a pas encore corrigés. Cha
 
 - **Ce qui se passe :** `README.md` dit encore que le jeu en est à l'étape 1. Le joueur ne la voit pas.
 - **Vérifié par lecture.**
+
+### 15. « Ramasser » sur un avis du babillard
+
+- **Ce qui se passe :** un avis cloué avec « Ramasser » et une zone reste au babillard. Personne n'y va.
+- **Vérifié par un essai** du vérificateur, le 2 janvier. C'était déjà ainsi avant la correction de « Ramasser ».
+- **En attendant :** passer par la liste de l'employé, dans Gens, Travaux.
 
 ## Ce qui n'est pas un défaut
 
