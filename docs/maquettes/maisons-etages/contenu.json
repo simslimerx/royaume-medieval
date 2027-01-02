@@ -109,9 +109,7 @@
     {
      "id": "incidents",
      "nom": "Le toit troué et les autres incidents",
-     "dit": "Touche un incident, choisis l’hiver ou l’été, puis le bouton du bas pour le régler.",
-     "avant": "Refais-moi les souris avec nos graphiques.",
-     "fait": "Elles sont refaites avec le même pinceau que les lapins du jeu : le pelage, les oreilles rondes et les moustaches. Le reste n’a pas bougé."
+     "dit": "Touche un incident, choisis l’hiver ou l’été, puis le bouton du bas pour le régler."
     }
    ]
   },
@@ -126,44 +124,34 @@
     {
      "id": "sombre",
      "nom": "Le noir du sous-sol",
-     "dit": "Prends la lanterne et change sa qualité, puis allume un foyer.",
-     "avant": "« Nous pouvons aussi mettre des foyers au sous-sol. Plus la lanterne est de meilleure qualité, plus elle dure et éclaire mieux. »",
-     "fait": "Quatre qualités de lanterne, et un foyer qui éclaire sa pièce. Les murs arrêtent toujours la lumière. Sur les autres pages du chapitre, la pièce reste éclairée pour que tu voies bien les meubles."
+     "dit": "Prends la lanterne et change sa qualité, puis allume un foyer."
     },
     {
      "id": "chantier",
      "nom": "Le chantier du sous-sol",
-     "dit": "Lance le chantier, puis touche 0 : on voit la pierre arriver dehors.",
-     "avant": "Accepté, avec ta note : les personnages transportent ce qu’ils sortent dehors, ou dans l’entrepôt. Et seule la pierre en ressort.",
-     "fait": "Un porteur monte la pierre par l’échelle, voyage après voyage, et la range. La terre ne compte pas : rien à garder, rien à transporter."
+     "dit": "Lance le chantier, puis touche 0 : on voit la pierre arriver dehors."
     },
     {
      "id": "deux-soussols",
      "nom": "Deux sous-sols",
      "dit": "Touche −1, puis −2. Le deuxième est sous le premier, encore plus frais.",
-     "avant": "Deux sous-sols, l’un sous l’autre.",
-     "fait": "Un bouton −2 s’ajoute, seulement pour une maison qui en a un. L’échelle descend tout droit jusqu’en bas."
+     "avant": "« On voit le fond tout noir, plus que le −1. Donc noir noir. »",
+     "fait": "Au −2, le fond est complètement noir : on ne devine plus rien du dehors. Au −1, on le devine encore un peu."
     },
     {
      "id": "creuser",
      "nom": "Creuser plus loin",
-     "dit": "Essaie les trois grandeurs et les trois sortes de murs. Tu creuses sous ta terre, jamais sous celle d’une famille.",
-     "avant": "Aussi grand qu’on veut, tant que c’est dans sa zone.",
-     "fait": "Des poteaux tiennent le plafond des grandes pièces. La ligne rouge montre où tu dois t’arrêter."
+     "dit": "Essaie les trois grandeurs et les trois sortes de murs. Tu creuses sous ta terre, jamais sous celle d’une famille."
     },
     {
      "id": "vin",
      "nom": "La cave à vin",
-     "dit": "Essaie les trois usages : le vin, les vivres, ou ton trésor.",
-     "avant": "La cave à vin va avec le sous-sol.",
-     "fait": "Des casiers, des tonneaux, et une petite table pour goûter."
+     "dit": "Essaie les trois usages : le vin, les vivres, ou ton trésor."
     },
     {
      "id": "places",
      "nom": "Chaque réserve à sa place",
-     "dit": "Touche une denrée : le tableau dit combien de temps elle se garde au grenier, en bas et au sous-sol.",
-     "avant": "Les meubles de rangement ont-ils un bonus à la bonne place ?",
-     "fait": "Oui, c’est ce que je propose. Ils fonctionnent partout, et rien ne change en bas. À la bonne place, tout se garde plus longtemps."
+     "dit": "Touche une denrée : le tableau dit combien de temps elle se garde au grenier, en bas et au sous-sol."
     }
    ]
   },
@@ -587,7 +575,8 @@
    "reponses": [
     "Non, seulement la lumière que je porte",
     "Oui, tant qu’elle est allumée"
-   ]
+   ],
+   "choisie": 1
   },
   {
    "chapitre": 5,
@@ -596,7 +585,8 @@
    "reponses": [
     "Oui, mais on voit à peine et on avance lentement",
     "Non, il faut une torche ou une lanterne"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 5,
@@ -605,7 +595,8 @@
    "reponses": [
     "Ils prennent une lumière tout seuls s’il y en a une ; sinon, ils y travaillent plus lentement",
     "Ils voient toujours bien, seul toi as besoin de lumière"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 5,
@@ -614,7 +605,8 @@
    "reponses": [
     "Oui, elle monte tout droit à travers la maison ; sans elle, la fumée reste en bas",
     "Non, on le pose comme n’importe quel meuble"
-   ]
+   ],
+   "choisie": 1
   },
   {
    "chapitre": 5,
@@ -624,7 +616,8 @@
     "Oui, mais seulement dans la pièce du foyer",
     "Oui, dans tout le sous-sol",
     "Non, il éclaire sans rien changer"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 5,
@@ -633,7 +626,8 @@
    "reponses": [
     "Simple 1 nuit, bonne 2, belle 4, superbe 7",
     "Deux fois plus longtemps : 2, 4, 8 et 14 nuits"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 5,
@@ -642,7 +636,8 @@
    "reponses": [
     "On y remet des bougies, et elle repart",
     "Elle est finie, il faut en fabriquer une autre"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 5,
@@ -652,7 +647,8 @@
     "De la pierre à coup sûr, parfois un peu d’argile ou de sable, très rarement un peu de charbon ou de minerai de fer",
     "De la pierre, et parfois un peu d’argile ou de sable",
     "Seulement de la pierre"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 5,
@@ -661,7 +657,8 @@
    "reponses": [
     "Dans l’entrepôt le plus proche qui l’accepte ; s’il n’y en a pas, en tas dehors",
     "Toujours en tas dehors, et je m’en occupe"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 5,
@@ -670,7 +667,8 @@
    "reponses": [
     "Le chantier continue, le tas dehors grossit",
     "Le chantier s’arrête jusqu’à ce qu’il y ait de la place"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 5,
@@ -679,7 +677,8 @@
    "reponses": [
     "Deux fois plus long, parce qu’on remonte tout de plus loin",
     "Aussi vite que le premier"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 6,

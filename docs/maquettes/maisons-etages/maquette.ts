@@ -359,7 +359,7 @@ const depuis = (): number | null => (parti === null ? null : Math.min(TOTAL, (pe
 
 /** La lumière que l'on porte au sous-sol, et les lanternes posées. */
 let source: Source = 'torche';
-let posees = false;
+let posees = true;
 let qualite = 0;
 
 let cle = '';
@@ -388,7 +388,7 @@ function peindre(): void {
   const c = toile.getContext('2d')!;
   c.setTransform(r, 0, 0, r, 0, 0);
   const poser = (i: Image): void => { const p = camera.versEcran(i); c.drawImage(i.c, p.x, p.y, i.l * w.echelle, i.h * w.echelle); };
-  if (n !== null && n < 0) { c.fillStyle = '#0b0708e0'; c.fillRect(0, 0, camera.largeur, camera.hauteur); }
+  if (n !== null && n < 0) { c.fillStyle = n < -1 ? '#000000' : '#0b0708e0'; c.fillRect(0, 0, camera.largeur, camera.hauteur); }
   if (joue && n === 0) {
     const s = depuis();
     for (const m of maisons) poser(m.vues.get(0) ?? m.ferme);

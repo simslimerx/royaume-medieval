@@ -201,6 +201,23 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - Quand corriger les lumières du dehors qui traversent les murs ? « Avec les maisons ».
 - Pages encore à revoir : Le noir du sous-sol ; Le chantier (la pierre qui sort) ; Deux sous-sols ; Le toit troué et les autres incidents (souris refaites) ; Creuser plus loin ; La cave à vin ; Chaque réserve à sa place ; La température ; Chaque matériau à sa façon ; Les années passent ; Ce qu’on fait d’une ruine ; Huit meubles neufs ; La fiche d’une maison.
 
+## Ses choix, tour 11 (« Voila pour le chapitre 5 »)
+
+- J’accepte : Le toit troué et les autres incidents ; Le noir du sous-sol ; Le chantier du sous-sol ; Creuser plus loin ; La cave à vin ; Chaque réserve à sa place
+- On change : Deux sous-sols (« on voit le back ground tout noir plus que le -1. Donc noir noir ») : au −2, le fond est complètement noir.
+- Une lanterne posée dans une pièce du sous-sol l’éclaire-t-elle ? Oui, tant qu’elle est allumée.
+- Descendre sans lumière ? Oui, mais on voit à peine et on avance lentement.
+- Et tes gens, quand ils descendent ? Ils prennent une lumière tout seuls s’il y en a une ; sinon, ils y travaillent plus lentement.
+- Un foyer au sous-sol, a-t-il besoin d’une cheminée ? Non, on le pose comme n’importe quel meuble.
+- Un foyer allumé réchauffe-t-il les réserves au frais ? Oui, mais seulement dans la pièce du foyer.
+- Combien dure une lanterne ? Simple 1 nuit, bonne 2, belle 4, superbe 7.
+- Quand la lanterne est vide ? On y remet des bougies, et elle repart.
+- En creusant, trouver autre chose que de la pierre ? De la pierre à coup sûr, parfois un peu d’argile ou de sable, très rarement un peu de charbon ou de minerai de fer.
+- Où va la pierre qu’on sort ? Dans l’entrepôt le plus proche qui l’accepte ; s’il n’y en a pas, en tas dehors.
+- S’il n’y a plus de place pour la pierre ? Le chantier continue, le tas dehors grossit.
+- Creuser le deuxième sous-sol ? Deux fois plus long, parce qu’on remonte tout de plus loin.
+- Encore à revoir : Deux sous-sols (fond noir) ; La température ; Chaque matériau à sa façon ; Les années passent ; Ce qu’on fait d’une ruine ; Huit meubles neufs ; La fiche d’une maison.
+
 ## Pas décidé
 
 Qui entretient, et avec quoi ; ce que changent les états ; comment il est prévenu ; ce qu'on fait d'une ruine ; le coût d'un étage ; combien d'étages au plus.
