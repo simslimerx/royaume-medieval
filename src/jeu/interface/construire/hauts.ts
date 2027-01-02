@@ -173,9 +173,9 @@ export function menuCommence(s: Session): { titre: string; sous: string; copier?
   const { maison: { id }, n } = c;
   const sol = (): void => s.prendreSol('bois');
   const oter = (): void => void oterNiveau(s, id);
-  if (c.commence === 'grenier') return { titre: 'Grenier', sous: 'Pose le sol, c’est tout : le toit reste en place.', sol, oter };
+  if (c.commence === 'grenier') return { titre: 'Grenier', sous: 'Pose le sol, c’est tout : le toit reste en place. L’escalier attend aussi.', sol, oter };
   return {
-    titre: nomDuNiveau(n), sous: 'Ferme les murs, et le toit se refera.', sol, oter,
+    titre: nomDuNiveau(n), sous: 'Ferme les murs, et le toit se refera. L’escalier attend aussi.', sol, oter,
     // Les mêmes murs qu'en bas, tant que le joueur n'en a pas pris d'autres dans la liste.
     mur: () => {
       const bas = planDuNiveau(c.maison, appuiDe(c.maison, n))!;
