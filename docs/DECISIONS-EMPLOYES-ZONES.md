@@ -195,3 +195,5 @@ Troisième tour : « J'accepte : La page Travaux ; Un employé est parti ; Chang
 **Un enfant et « Ramasser » (2 janvier)** : « Un enfant peut-il aller ramasser tout seul dans une zone ? » Réponse : « non garder ainsi ». C'est donc sa décision : un enfant ne part pas ramasser tout seul, avec ou sans zone.
 
 **« Ramasser » au babillard (2 janvier)** : « vas y corrige ». Construit : un avis « Ramasser » envoie le premier employé libre dans la zone peinte, et seulement là ; sans zone peinte, autour du panneau, comme les autres avis. La feuille s'en va quand il y en a assez, ou reste si elle vaut chaque jour. S'il en manque encore mais que tout est ramassé, elle attend que ça revienne (`feuilleRamassee`, `oublierLaFeuille`, `collecte.ts`).
+
+**Relu trois fois par un vérificateur indépendant (2 janvier), sans opposition à la fin** : un endroit fermé est retenu une heure environ (`ramasse/<pied>` dans `inaccessibles`), puis réessayé, comme un arbre à couper ; rien ne reste au nom d'un employé une fois la feuille rendue, retirée, ou lui parti. À savoir : une feuille « Ramasser » pour des pierres attend tant qu'aucun dépôt ne dit combien en garder.
