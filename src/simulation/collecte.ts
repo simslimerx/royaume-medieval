@@ -1,6 +1,7 @@
 import type { EtatJeu } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
 import { petitAide } from './ages';
+import { consigneDe } from './avis';
 import { pailleDesBetes } from './attelage';
 import type { Consigne, Personne, Tache, ZoneDeTravail } from './contrat';
 import { FROIDEUR_FEU } from './donnees/besoins';
@@ -14,7 +15,6 @@ import { type Monde, froideur, quantite, raccourcir, retirer, vue } from './mond
 import { promesses } from './ramassage';
 import { horsDesFeux } from './stocks';
 import { type ResultatTache, commander } from './taches';
-import { consigneDe } from './avis';
 import { type Travail, estInaccessible, lePlusUtile, raisonBlocage, travailDe } from './travaux';
 import { chezUneFamille } from './familles-union';
 import { dansLaZone } from './zone-peinte';
@@ -56,8 +56,11 @@ const dejaLa = (m: Monde, r: IdGlanage): number =>
 const manqueEncore = (m: Monde, r: IdGlanage): number => { const n = manque(m, r); return n < 1 ? n : manque(m, r, dejaLa(m, r)); };
 /** Et une fois revenus ceux qui sont partis en chercher. */
 const aAllerChercher = (m: Monde, r: IdGlanage): number => manqueEncore(m, r) - partis(m, r);
-/** Sa liste, ou l'avis qu'il a pris au babillard, dit « Ramasser » dans une zone : il ne ramasse que là (décision du créateur). */
-const sesZones = (m: Monde, p: Pick<Personne, 'id' | 'consignes'>): ZoneDeTravail[] => [...p.consignes, ...(m.sim.avis ?? []).flatMap((a) => (a.etat === 'affiche' && a.pris.includes(p.id) ? [consigneDe(m, a)] : []))].flatMap((c) => (c.zone && c.travaux.includes('glaner') ? [c.zone] : []));
+/** Sa liste dit « Ramasser » dans une zone peinte : il ne ramasse que là (décision du créateur). */
+const zoneARamasser = (c: Consigne): ZoneDeTravail[] => (c.zone && c.travaux.includes('glaner') ? [c.zone] : []);
+/** Celles de sa liste, et celles des avis qu'il a pris au babillard. */
+const sesZones = (m: Pick<Monde, 'etat' | 'sim'>, p: Pick<Personne, 'id' | 'consignes'>): ZoneDeTravail[] =>
+  [...p.consignes.flatMap(zoneARamasser), ...(m.sim.avis ?? []).flatMap((a) => (a.etat === 'affiche' && a.pris.includes(p.id) && a.travail.travaux.includes('glaner') ? zoneARamasser(consigneDe(m, a)) : []))];
 /** Ce qu'il s'est noté de lui-même, et non ce que le joueur a désigné. */
 const deSonChef = (p: Pick<Personne, 'id'>, t: Tache): boolean => t.genre === 'glaner' && t.pour === p.id && t.priorite === 1;
 const ressourceDe = (t: Tache): IdGlanage => Object.keys(t.produit)[0] as IdGlanage;
@@ -66,6 +69,26 @@ export const endroitFerme = (m: Monde, p: Personne, cle: string): boolean => { c
 /** Il s'en va, ou sa liste change : ce qu'il s'était noté dans sa zone n'est à personne d'autre. Sans zone, rien ne change. */
 export function oublierSaZone(m: Monde, p: Personne): void {
   if (sesZones(m, p).length) for (const t of [...m.sim.taches]) if (deSonChef(p, t)) retirer(m.sim.taches, t.id);
+}
+/** Un endroit à ramasser que l'on n'a pas pu rejoindre (`inaccessibles`) ; cela s'oublie tout seul. */
+const FERME = 'ramasse/';
+const fermes = (m: Monde): string[] => Object.keys(m.sim.inaccessibles).flatMap((k) => (k.startsWith(FERME) && estInaccessible(m, k) ? [k.slice(FERME.length)] : []));
+/** Il rend une feuille du babillard : ce qu'il s'était noté là ne l'attend plus, sauf si sa liste l'y envoie aussi. Rien ne reste à son nom : c'est l'endroit fermé que l'on retient, le même temps, sans quoi la feuille serait relue aussitôt. */
+export function oublierLaFeuille(m: Monde, personneId: string, c: Consigne): void {
+  const p = m.sim.personnes.find((x) => x.id === personneId);
+  const [zone] = zoneARamasser(c);
+  if (!p || !zone) return;
+  const liste = p.consignes.flatMap(zoneARamasser);
+  for (const t of [...m.sim.taches]) {
+    if (!deSonChef(p, t) || !dansLaZone(zone, t) || liste.some((z) => dansLaZone(z, t))) continue;
+    if (estInaccessible(m, `t:${t.id}`)) m.sim.inaccessibles = { ...m.sim.inaccessibles, [`${FERME}${piedDeLaTache(t)}`]: m.sim.inaccessibles[`t:${t.id}`]! };
+    retirer(m.sim.taches, t.id);
+  }
+}
+/** Une feuille « Ramasser » est-elle faite ? Pas tant qu'il en manque : ce qui est ramassé reviendra, et la feuille attend. */
+export function feuilleRamassee(m: Monde, p: Personne, c: Consigne): boolean {
+  const [zone] = zoneARamasser(c);
+  return !zone || ['assez', 'par_terre', 'rien'].includes(etatDuRamassage(m, p, zone).etat);
 }
 /** Avant de choisir : ce qui est hors de ses zones, ou dont on n'a plus besoin, ne l'attend plus. */
 export function relireSaZone(m: Monde, p: Personne): void {
@@ -100,7 +123,7 @@ export function ramasserDansSaZone(m: Monde, p: Personne, c: Consigne): Travail 
   if (!zone || !c.travaux.includes('glaner') || m.sim.importances.glaner === 0 || petitAide(m, p)) return null;
   const rentre = lePlusUtile(m, p, (t) => rentreSaCollecte(c, t));
   if (rentre) return rentre;
-  const pris = new Set(m.sim.taches.flatMap((t) => (t.genre === 'glaner' ? [piedDeLaTache(t)] : [])));
+  const pris = new Set([...m.sim.taches.flatMap((t) => (t.genre === 'glaner' ? [piedDeLaTache(t)] : [])), ...fermes(m)]);
   for (const r of PAR_TERRE) {
     if (aAllerChercher(m, r) < 1) continue;
     const ou = ouDansLaZone(m, p, zone, r, pris);
@@ -122,15 +145,19 @@ export type Ramassage = { etat: 'va' | 'assez' | 'revient' | 'rien' | 'saison' |
 export function etatDuRamassage(m: Monde, p: Personne, zone: ZoneDeTravail): Ramassage {
   if (m.sim.importances.glaner === 0) return { etat: 'arrete', phrase: '« Ramasser » est arrêté : remonte son importance' };
   if (petitAide(m, p)) return { etat: 'petit' };
-  const fermes = m.sim.taches.filter((t) => dansLaZone(zone, t) && endroitFerme(m, p, `t:${t.id}`));
-  const pris = new Set(fermes.map(piedDeLaTache));
+  const notes = m.sim.taches.filter((t) => dansLaZone(zone, t) && endroitFerme(m, p, `t:${t.id}`));
+  const oublies = fermes(m);
+  const pris = new Set([...notes.map(piedDeLaTache), ...oublies]);
   const la = PAR_TERRE.map((r) => ({ r, ou: ouDansLaZone(m, p, zone, r, pris), manque: manqueEncore(m, r) >= 1 })).filter((x) => x.ou);
   const utiles = la.filter((x) => x.manque && x.ou !== 'epuise');
   if (utiles.length) return { etat: utiles.some((x) => aAllerChercher(m, x.r) >= 1) ? 'va' : 'autre' };
   if (la.some((x) => x.manque)) return { etat: 'revient' };
-  const ferme = fermes.find((t) => manqueEncore(m, ressourceDe(t)) >= 1);
+  const ferme = notes.find((t) => manqueEncore(m, ressourceDe(t)) >= 1);
   if (ferme) { const t = travailDe(m, `t:${ferme.id}`); return { etat: 'ferme', phrase: (t && raisonBlocage(m, t, p.id)) ?? 'Aucun chemin jusque-là' }; }
-  if (!la.length) return { etat: fermes.length ? 'assez' : m.climat.saison === 'hiver' ? 'saison' : 'rien' };
+  // Ce qu'elle donnerait sans les endroits fermés : ceux d'une autre zone ne comptent pas ici.
+  const fermeIci = la.length || !oublies.length ? [] : PAR_TERRE.filter((r) => ouDansLaZone(m, p, zone, r, new Set()));
+  if (fermeIci.some((r) => manqueEncore(m, r) >= 1)) return { etat: 'ferme', phrase: 'Aucun chemin jusque-là' };
+  if (!la.length) return { etat: notes.length || fermeIci.length ? 'assez' : m.climat.saison === 'hiver' ? 'saison' : 'rien' };
   // Le bois a toujours ses dix bûches ; la pierre et la paille, seulement ce qu'un dépôt demande.
   const regle = (r: IdGlanage): boolean => r === 'bois' || !!m.sim.entrepots?.some((e) => e.regles[r]?.garder) || (r === 'paille' && !!m.sim.attelage?.betes.length);
   if (la.some((x) => manque(m, x.r) >= 1)) return { etat: 'par_terre' };

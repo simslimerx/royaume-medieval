@@ -27,7 +27,7 @@
 | 12 | Un artisan enfermé dans son atelier n'est pas signalé aussitôt | Petit | **Corrigé** (essai : « atelier sans issue ») |
 | 13 | On peut gagner des pièces en renvoyant une famille | Petit | **Corrigé**, déjà en ligne ; rejoué par chaque voie (essai) |
 | 14 | La page d'accueil du projet est périmée | Petit | **Corrigé** |
-| 15 | Un avis du babillard avec une zone « Ramasser » ne fait rien | Petit | **Corrigé** (essai : « un avis du babillard ») |
+| 15 | Un avis du babillard avec une zone « Ramasser » ne fait rien | Petit | **Corrigé**, déjà en ligne (essai : `babillard-ramasser.test.ts`) |
 | 16 | La nuit, une ligne de sa liste dit encore « Attend son tour » | Petit | **Corrigé** (essai : `ramasser-zone.test.ts`) |
 
 ## Le détail
@@ -142,7 +142,7 @@
 
 - **Ce qui se passe :** un avis cloué avec « Ramasser » et une zone reste au babillard. Personne n'y va.
 - **Vérifié par un essai** du vérificateur, le 2 janvier. C'était déjà ainsi avant la correction de « Ramasser ».
-- **Corrigé le 2 janvier :** un employé sans autre travail prend l'avis, ramasse dans la zone, seulement là, et rentre ce qu'il a ramassé.
+- **Corrigé** le 2 janvier, à la demande du créateur : le premier employé libre lit la feuille et ramasse dans cette zone, avec les mêmes règles que dans sa liste.
 
 ### 16. « Attend son tour », la nuit
 

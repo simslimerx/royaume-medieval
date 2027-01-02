@@ -2,11 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import { paysDAteliers, unAtelier } from '../../src/jeu/banc/ateliers';
 import { domaine as village, familles, jusqua, quandIlsAttendent } from '../../src/jeu/banc/domaine';
-import { domaine, engagerA, sansSouci, vider } from '../../src/jeu/banc/entrepots';
 import { avecSim, donner, engager } from '../../src/jeu/banc/ferme';
 import { regler } from '../../src/jeu/banc/village';
 import { lireAtelier } from '../../src/jeu/interface/atelier';
-import * as M from '../../src/modele';
 import * as S from '../../src/simulation';
 import { RELIRE_LA_FILE } from '../../src/simulation/fours';
 import { brancher, ok } from './joueur';
@@ -122,42 +120,5 @@ describe('13. faire partir une famille, puis racheter et revendre sa maison : pa
     for (const z of S.lesZones(fin) ?? []) { const r = S.effacerTerre(fin, z.id); if (r.ok) fin = r.etat; }
     // Ce qu'il a en main, et ce que vaut ce coin à la revente, contre ce qu'il avait avant eux.
     expect(recu + fin.simulation!.pieces - 50_000 + conseil(fin)).toBeLessThanOrEqual(nue);
-  });
-});
-
-describe('15. un avis du babillard : « Ramasser » dans sa zone', () => {
-  const D = domaine();
-  const LUI = 'ouvrier-0';
-  const p = (x: number, y: number): { x: number; y: number } => ({ x: D.o.x + x, y: D.o.y + y });
-  function avecAvis(zonee: boolean): { e: EtatJeu; c: { x: number; y: number } } {
-    let e = sansSouci(vider({ ...D.e, horloge: { ...D.e.horloge, jour: 60, heure: 7, vitesse: 1 } }));
-    e = engagerA(donner(e, 'outils', 8, p(10, 13)), 'paysan', p(18, 16), 0);
-    e = avecSim(e, { collecte: undefined, stocks: e.simulation!.stocks.map((s) => ({ ...s, contenu: Object.fromEntries(Object.entries(s.contenu).filter(([r]) => r !== 'bois')) })) });
-    const o = p(18, 20);
-    const la = [0, 2, 4, 6, 8].flatMap((k) => [M.poserExterieur(e, { type: 'babillard', point: { x: o.x + k, y: o.y } })]).find((r) => r.ok)!;
-    e = ok(la).etat as EtatJeu;
-    const b = e.exterieurs.at(-1)!;
-    e = avecSim(e, { faits: [...(e.simulation!.faits ?? []), { id: b.id, genre: 'exterieur', type: b.type, x: b.x, y: b.y, qualite: 1 }] } as never);
-    const arbres = M.blocsVisibles(e, { x0: b.x - 60, y0: b.y - 60, x1: b.x + 60, y1: b.y + 60 }).flatMap(({ bx, by }) => M.sauvagesDuBloc(e, bx, by)).filter((s) => s.sorte === 'arbre' && M.estDecouvert(e, s.x, s.y) && M.constructible(M.carteDe(e)!, Math.floor(s.x), Math.floor(s.y)));
-    const c = arbres.sort((x, y) => Math.hypot(x.x - b.x, x.y - b.y) - Math.hypot(y.x - b.x, y.y - b.y))[3]!;
-    e = avecSim(e, { avis: [{ id: 'avis-900', babillardId: b.id, etat: 'affiche', travail: { travaux: ['glaner'], ...(zonee && { zone: { x: c.x, y: c.y, rayon: 12 } }) }, permanent: true, priorite: 2, bras: 1, pris: [] }] as never });
-    return { e, c };
-  }
-  it('quelqu’un le prend, et ramasse là, seulement là', () => {
-    const { e, c } = avecAvis(true);
-    const la = new Map<string, { x: number; y: number }>();
-    let x = e;
-    let pris = false;
-    for (let i = 0; i < 48; i++) {
-      x = S.avancer(x, 1 / 4);
-      const q = x.simulation!.personnes.find((y) => y.id === LUI)!;
-      pris ||= x.simulation!.avis![0]!.pris.includes(LUI);
-      const t = x.simulation!.taches.find((y) => q.activite.cle === `t:${y.id}`);
-      if (t?.genre === 'glaner') la.set(t.id, t);
-    }
-    expect(pris).toBe(true);
-    expect(la.size).toBeGreaterThan(0);
-    for (const t of la.values()) expect(Math.hypot(t.x - c.x, t.y - c.y)).toBeLessThanOrEqual(13);
-    verifierComptes(x);
   });
 });
