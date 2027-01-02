@@ -1,4 +1,4 @@
-import { RAISONS_TERRAIN, sousSolDessous } from '../modele/sous-sol-terrain';
+import { RAISONS_TERRAIN, metresDuSousSol, sousSolDessous } from '../modele/sous-sol-terrain';
 import { JOURS_ANNEE } from '../carte/contrat';
 import { guesOuverts } from '../carte/gues';
 import { type IdMetier, METIERS } from '../donnees/metiers';
@@ -661,6 +661,9 @@ export const logerFamille = (recu: EtatJeu, id: string, maisonId: string, vendre
   commander(recu, (m) => {
     const f = trouver(m, id);
     if (!pretAEntendre(f)) return { raison: PARTIS };
+    // Ici la maison se vend sans terre : son sous-sol ne peut donc pas dépasser.
+    const h = vendre ? m.etat.maisons.find((x) => x.id === maisonId) : undefined;
+    if (h && metresDuSousSol(m.etat, maisonId).some((c) => !contoursMonde(h).some((l) => contient(l, { x: c.x + 0.5, y: c.y + 0.5 }, 0.02)))) return { raison: RAISONS_TERRAIN.vendreSeule };
     return loger(m, f, maisonId, vendre, { prix: vendre ? prixDeMaison(m.etat, maisonId) : 0 });
   });
 /** Le marché conclu, dans cette maison. `loyer` : celui convenu pour une zone peinte. */

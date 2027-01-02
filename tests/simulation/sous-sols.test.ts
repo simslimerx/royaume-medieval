@@ -204,6 +204,23 @@ describe('la maison change, le trou reste', () => {
     expect(batiMaisonDe(e, `${h.id}^-1`)?.postes['fondations/creuser/terre']).toBe(16);
     expect(creusees(e)).toBe(64);
   });
+  it('une maison coupée en deux : le sous-sol reste à la moitié qui est dessus', () => {
+    const L = finie();
+    const h0 = L.e.maisons.find((h) => h.id === L.id)!;
+    const droite = Math.max(...h0.pieces.flatMap((p) => p.contour.map((c) => c.x + h0.x)));
+    const mur = (e: EtatJeu, l: [number, number][]): EtatJeu => { for (let i = 1; i < l.length; i++) { const r = M.poserMur(e, { x: droite + l[i - 1]![0], y: L.o.y + l[i - 1]![1] }, { x: droite + l[i]![0], y: L.o.y + l[i]![1] }, { mur: 'bois', sol: 'bois' }); if (!r.ok) throw new Error(r.raison); e = r.etat; } return e; };
+    let e = mur(mur(L.e, [[0, 1], [4, 1], [4, 3], [0, 3]]), [[4, 1], [4, 0], [8, 0], [8, 4], [4, 4], [4, 3]]);
+    expect(e.maisons.filter((h) => h.id === L.id)[0]!.salles).toHaveLength(3);
+    // Les deux murs du milieu s'en vont : il reste deux maisons.
+    for (const y of [1, 3]) { const h = e.maisons.find((x) => x.etages)!; const m = h.murs!.find((w) => { const [a, b] = [w.a, w.b].map((c) => h.coins!.find((q) => q.id === c)!); return Math.abs((a!.x + b!.x) / 2 + h.x - droite - 2) < 0.1 && Math.abs(a!.y + h.y - L.o.y - y) < 0.1; })!; const r = M.supprimerMur(e, h.id, m.id); if (!r.ok) throw new Error(r.raison); e = r.etat; }
+    const dessus = e.maisons.filter((h) => h.etages);
+    expect(e.maisons.length).toBe(L.e.maisons.length + 1);
+    expect(dessus).toHaveLength(1);
+    e = S.avancer(e, 1 / 60);
+    expect(casesDuSousSol(dessus[0]!, -1).size).toBe(64);
+    expect(batiMaisonDe(e, `${dessus[0]!.id}^-1`)?.postes['fondations/creuser/terre']).toBe(16);
+    expect(creusees(e)).toBe(64);
+  });
   it('une échelle plus riche vers le sous-sol : l’ancienne sert jusqu’à ce que la neuve soit bâtie', () => {
     const L = finie();
     const h0 = L.e.maisons.find((h) => h.id === L.id)!;

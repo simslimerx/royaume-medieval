@@ -23,6 +23,8 @@ export const RAISONS_TERRAIN = {
   voisin: 'Le sous-sol d’une autre maison passe déjà ici.',
   rendre: 'Ton sous-sol passe sous cette terre : garde-la.',
   donner: 'Ton sous-sol passe sous cette terre : elle reste à toi.',
+  vendre: 'Son sous-sol passe sous ta terre : vends aussi cette terre.',
+  vendreSeule: 'Son sous-sol passe sous ta terre : tu ne peux que la louer.',
   puits: 'Un sous-sol passe ici, dessous : le puits le percerait.',
   canal: 'Un sous-sol est trop près : reste à trois mètres.',
 } as const;
@@ -124,4 +126,11 @@ export function sousSolDessous(etat: Pick<EtatJeu, 'maisons'>, x: number, y: num
   if (!la) return false;
   for (let j = -loin; j <= loin; j++) for (let i = -loin; i <= loin; i++) if (la.has(`${x + i},${y + j}`) && Math.hypot(Math.max(0, Math.abs(i) - 1), Math.max(0, Math.abs(j) - 1)) < Math.max(loin, 0.5)) return true;
   return false;
+}
+/** Les mètres carrés du pays sous lesquels passe le sous-sol de cette maison, creusé ou commandé. */
+export function metresDuSousSol(etat: Pick<EtatJeu, 'maisons'>, maisonId: string): Vec[] {
+  const h = etat.maisons.find((x) => x.id === maisonId);
+  const l = new Map<string, Vec>();
+  if (h?.etages) for (const n of [-1, -2]) for (const k of casesDuSousSol(h, n)) { const c = caseDe(k); l.set(`${c.x >> 1},${c.y >> 1}`, { x: c.x >> 1, y: c.y >> 1 }); }
+  return [...l.values()];
 }

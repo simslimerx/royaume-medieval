@@ -5,6 +5,7 @@ import { boiteMaison, contoursMonde } from '../modele/etat';
 import { contient } from '../modele/geometrie';
 import { casesDes, contientCase, masqueVide, nombreCases } from '../modele/masque';
 import { rayonGenant, segmentsTrace } from '../modele/regles';
+import { RAISONS_TERRAIN, metresDuSousSol } from '../modele/sous-sol-terrain';
 import type { Vec } from '../rendu/contrat';
 import { valeurDeLaMaison } from './avoir';
 import { estFait } from './bati';
@@ -75,7 +76,7 @@ function maisonsDans(etat: EtatJeu, masque: Masque): { maison: PlanMaison; entie
 }
 /** Ce qu'une famille y trouverait : une maison toute faite, ou le rectangle où bâtir ; `raison` : pourquoi personne ne la prendra. */
 export type Accueil = { maisonId: string } | { parcelle: Parcelle } | { raison: string };
-function examinerZone(etat: EtatJeu, masque: Masque): Accueil {
+function examinerZone(etat: EtatJeu, masque: Masque, sorte: SorteZone): Accueil {
   const sim = etat.simulation!;
   const dans = (p: Vec): boolean => contientCase(masque, Math.floor(p.x), Math.floor(p.y));
   const maisons = maisonsDans(etat, masque);
@@ -84,10 +85,16 @@ function examinerZone(etat: EtatJeu, masque: Masque): Accueil {
   const maisonId = maisons[0]?.maison.id;
   const refus = maisonId === undefined ? null : refusLogement(etat, maisonId);
   if (refus) return { raison: refus };
+  // Vendue, la maison part avec son sous-sol ; et personne n'a son sous-sol sous la terre d'une famille.
+  if (sorte === 'vendre' && maisonId !== undefined && metresDuSousSol(etat, maisonId).some((c) => !contientCase(masque, c.x, c.y))) return { raison: RAISONS_TERRAIN.vendre };
+  if (etat.maisons.some((h) => h.id !== maisonId && metresDuSousSol(etat, h.id).some((c) => contientCase(masque, c.x, c.y)))) return { raison: RAISONS_TERRAIN.donner };
   // Il arriverait chez eux, et le joueur ne pourrait plus le reprendre.
   if (maisonId !== undefined && etat.meubles.some((x) => x.maisonId === maisonId && !estFait(etat, x.id))) return { raison: 'Un meuble n’y est pas encore posé : attends, ou enlève-le.' };
-  // Ce qui est à toi ne se donne pas avec la terre : tu n'y aurais plus accès.
-  if (sim.stocks.some((s) => s.genre !== 'foyer' && s.etage === undefined && dans(s) && entrees(s.contenu).some(([r, q]) => q > 0.01 && !estATous(s, r)))) return { raison: 'Tes affaires y sont encore : fais-les ranger ailleurs d’abord.' };
+  // Ce qui est à toi ne se donne pas avec la terre : tu n'y aurais plus accès. Son sous-sol compte, même là où il dépasse.
+  const auSousSol = new Set(maisonId === undefined ? [] : etat.meubles.filter((x) => x.maisonId === maisonId && (x.auNiveau ?? 0) < 0).map((x) => x.id));
+  const dessous = new Set(maisonId === undefined ? [] : metresDuSousSol(etat, maisonId).map((c) => `${c.x},${c.y}`));
+  const aEux = (s: (typeof sim.stocks)[number]): boolean => (s.objetId !== undefined && auSousSol.has(s.objetId)) || ((s.etage ?? 0) > 0 ? dessous.has(`${Math.floor(s.x)},${Math.floor(s.y)}`) : s.etage === undefined && dans(s));
+  if (sim.stocks.some((s) => s.genre !== 'foyer' && aEux(s) && entrees(s.contenu).some(([r, q]) => q > 0.01 && !estATous(s, r)))) return { raison: 'Tes affaires y sont encore : fais-les ranger ailleurs d’abord.' };
   if ([...(sim.parcelles ?? []), ...(sim.elevage?.pres ?? [])].some((p) => p.cases.some((c) => contientCase(masque, c.x, c.y)))) return { raison: 'Un de tes champs ou de tes prés est dedans : peins à côté.' };
   if (maisonId !== undefined) return { maisonId };
   const cases = [...casesDu(masque)];
@@ -108,7 +115,7 @@ export function accueilDe(etat: EtatJeu, z: Zone): Accueil {
   const de = [Math.floor(sim.pas / 60), etat.maisons, etat.exterieurs, etat.traces, etat.dallages, etat.carte, sim.parcelles, sim.elevage?.pres, sim.familles?.familles.length, sim.familles?.laissees, sim.chantiers.length, etat.meubles, sim.faits];
   const vu = vus.get(z);
   if (vu && vu.de.every((x, i) => x === de[i])) return vu.r;
-  const r = examinerZone(etat, z.masque);
+  const r = examinerZone(etat, z.masque, z.sorte);
   vus.set(z, { de, r });
   return r;
 }
@@ -118,7 +125,7 @@ export function essayerZone(etat: EtatJeu, sorte: ALouer, cases: readonly { x: n
   const lignes: number[][] = masqueVide(possede.largeur, possede.hauteur).lignes.map(() => []);
   for (const c of [...cases].sort((p, q) => p.y - q.y || p.x - q.x)) { const l = lignes[c.y]!; if (l.at(-1) === c.x) l[l.length - 1] = c.x + 1; else l.push(c.x, c.x + 1); }
   const masque = { ...possede, lignes };
-  const a = examinerZone(etat, masque);
+  const a = examinerZone(etat, masque, sorte);
   return { ...conseilPrix(etat, sorte, masque), ...('raison' in a && { raison: a.raison }) };
 }
 /** La terre où bâtir, pas plus grande que ce qu'ils peuvent tenir : le reste de la zone est leur jardin. */

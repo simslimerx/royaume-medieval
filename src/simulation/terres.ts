@@ -1,4 +1,3 @@
-import { RAISONS_TERRAIN, sousSolDessous } from '../modele/sous-sol-terrain';
 import type { Alerte } from './alertes';
 import type { EtatJeu, Masque } from '../jeu/contrat';
 import { contoursMonde } from '../modele';
@@ -135,8 +134,6 @@ export const peindreTerre = (etat: EtatJeu, d: DemandeDeTerre): ResultatTache =>
     // Une maison où vit une famille sans zone, d'avant les zones, ne se peint pas davantage.
     const prises = [...maisonsPrises(m.etat)].filter((id) => m.etat.maisons.some((h) => h.id === id)).map((id) => casesDe(m, id));
     const bonnes = d.cases.filter((c) => contientCase(possede, c.x, c.y) && !dues.some((q) => c.x >= q.x && c.x < q.x + q.l && c.y >= q.y && c.y < q.y + q.h) && !prises.some((q) => contientCase(q, c.x, c.y)));
-    // Ni à louer, ni à vendre : on ne donne pas ce qui est au-dessus de son sous-sol.
-    if (d.sorte === 'louer' || d.sorte === 'vendre') { const libres = bonnes.filter((c) => !sousSolDessous(m.etat, c.x, c.y)); if (bonnes.length && !libres.length) return { raison: RAISONS_TERRAIN.donner }; bonnes.splice(0, bonnes.length, ...libres); }
     if (!bonnes.length) return { raison: d.cases.length ? 'Cette terre n’est pas à toi.' : 'Peins au moins une case.' };
     if (d.a !== undefined && !m.sim.personnes.some((p) => p.id === d.a && p.statut !== 'libre')) return { raison: 'Cette personne ne travaille pas pour toi.' };
     const par = new Map<number, number[]>();
