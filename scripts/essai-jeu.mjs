@@ -11811,6 +11811,21 @@ async function sousSols(vue) {
     await photo(o, 'zone-commandee');
     await o.contexte.close();
 
+    // Sous une maison à étage, l'échelle traverse tout : la ligne du prix dit combien de niveaux.
+    o = await ouvrir(d.texte);
+    await o.autour(d.chantier, 5);
+    await o.attendre(400);
+    await o.t.main.laCase('maison', 'h-echelle');
+    await o.t.main.clic('.ligne-k', 'Planches clouées');
+    await o.t.main.clic('.fort-k');
+    await o.attendre(700);
+    await o.t.main.clic('.outils [data-commande="mene-soussol"]');
+    await o.attendre(300);
+    const franchis = await o.lire(() => document.body.innerText.replace(/\s+/g, ' '));
+    verifier(/2 niveaux/.test(franchis), 'l’échelle dit qu’elle franchit deux niveaux');
+    await photo(o, 'echelle-deux-niveaux');
+    await o.contexte.close();
+
     // Le chantier, à trois moments ; et la pierre dehors.
     for (const [nom, texte] of d.moments) {
       o = await ouvrir(texte);
