@@ -362,6 +362,7 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - « Lorsque il fait nuit dehors, la personne peut utiliser sa lampe pour s'éclairer » : la lampe équipée s’allume « Toute seule » la nuit dehors, et s’éteint en rentrant ou au jour ; ses gens, « Oui, eux aussi ». Un réglage « Au sous-sol seulement » pour épargner les bougies.
 - L’essai des étages est FINI : J’accepte : Un balcon de n’importe quelle forme ; À toi de peindre ; Tirer les poteaux ; La zone à peindre. On change : rien. Encore à revoir : rien.
 - L’essai des meubles neufs est FINI : les seize écrans acceptés, « On change : rien ». Niveaux des présentoirs : table 8, comptoir 9, râtelier double 12, armurier 13. Niveaux des lanternes : simple 8, bonne 11, belle 15, superbe 19. Le poêle ne se range pas et ne se vend pas ; on n’y cuisine pas.
+- « On peut mettre plusieurs lanterne ? Ou une seule et avons nous une réserve de bougie pour la remplir ? Une jauge de consommation visible ? » : « Une seule » par personne, qui se remplit toute seule d’une bougie de la réserve ; la consommation se voit « Dans Équipement seulement », avec la barre et le nombre de bougies en réserve.
 
 Dans ce cahier, quand deux lignes se contredisent, la plus récente (la plus basse) l’emporte.
 
