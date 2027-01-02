@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'vitest';
+import type { EtatJeu } from '../../src/jeu/contrat';
+import { avecSim, donner } from '../../src/jeu/banc/ferme';
+import { domaine, engagerA, epandre, sansSouci, vider } from '../../src/jeu/banc/entrepots';
+import * as M from '../../src/modele';
+import * as S from '../../src/simulation';
+import { avec, brancher, ok, pret } from './joueur';
+
+/** « Ramasser » dans une zone peinte (décision du créateur, 2 janvier) : il ramasse dans sa zone, et seulement là ; il s'arrête quand il y en a assez. */
+brancher();
+const D = domaine();
+const HALLE = `maison/${D.halle}`;
+const LUI = 'ouvrier-0';
+const p = (x: number, y: number): { x: number; y: number } => ({ x: D.o.x + x, y: D.o.y + y });
+const sans = (e: EtatJeu, ...rs: string[]): EtatJeu => avecSim(e, { stocks: e.simulation!.stocks.map((s) => ({ ...s, contenu: Object.fromEntries(Object.entries(s.contenu).filter(([r]) => !rs.includes(r))) })) });
+function depart(): EtatJeu {
+  let e = sansSouci(vider({ ...D.e, horloge: { ...D.e.horloge, jour: 60, heure: 7, vitesse: 1 } }));
+  e = engagerA(donner(e, 'outils', 8, p(10, 13)), 'paysan', p(18, 16), 0);
+  e = avecSim(e, { collecte: undefined, personnes: e.simulation!.personnes.map((q) => (q.contrat ? { ...q, contrat: { ...q.contrat, abrite: 1e9 } } : q)) });
+  return sans(e, 'bois');
+}
+const garder = (e: EtatJeu, r: 'bois' | 'pierre' | 'paille', n: number): EtatJeu => ok(S.reglerEntrepot(e, HALLE, r, n)).etat;
+/** Les arbres ou les rochers découverts autour, du plus près au plus loin. */
+function autour(e: EtatJeu, sorte: 'arbre' | 'rocher'): { id: string; x: number; y: number }[] {
+  const c = p(24, 22);
+  const loin = (s: { x: number; y: number }): number => Math.hypot(s.x - c.x, s.y - c.y);
+  return M.blocsVisibles(e, { x0: c.x - 70, y0: c.y - 70, x1: c.x + 70, y1: c.y + 70 }).flatMap(({ bx, by }) => M.sauvagesDuBloc(e, bx, by))
+    .filter((s) => s.sorte === sorte && M.constructible(M.carteDe(e)!, Math.floor(s.x), Math.floor(s.y)) && M.estDecouvert(e, s.x, s.y)).sort((a, b) => loin(a) - loin(b));
+}
+const zone = (a: { x: number; y: number }, l = 9): S.ZoneDeTravail => S.zonePeinte(Array.from({ length: l * l }, (_, i) => ({ x: Math.floor(a.x) - (l >> 1) + (i % l), y: Math.floor(a.y) - (l >> 1) + Math.floor(i / l) })))!;
+const confier = (e: EtatJeu, z?: S.ZoneDeTravail): EtatJeu => ok(S.donnerConsignes(e, LUI, [{ travaux: ['glaner'], ...(z && { zone: z }) }])).etat;
+/** Où il est allé ramasser, et quoi. */
+function suivre(e: EtatJeu, heures: number): { e: EtatJeu; la: { x: number; y: number; r: string }[] } {
+  const la = new Map<string, { x: number; y: number; r: string }>();
+  for (let i = 0; i < heures * 4; i++) {
+    e = S.avancer(e, 1 / 4);
+    const q = e.simulation!.personnes.find((x) => x.id === LUI)!;
+    const t = e.simulation!.taches.find((x) => q.activite.cle === `t:${x.id}`);
+    if (t?.genre === 'glaner') la.set(t.id, { x: t.x, y: t.y, r: Object.keys(t.produit)[0]! });
+  }
+  return { e, la: [...la.values()] };
+}
+/** Un arbre assez loin pour que le plus proche de la maison n'y soit pas. */
+const loinDeChezSoi = (e: EtatJeu): { id: string; x: number; y: number } => { const l = autour(e, 'arbre'); return l.find((a) => Math.hypot(a.x - l[0]!.x, a.y - l[0]!.y) > 15)!; };
+const pastille = (e: EtatJeu): S.Pastille => S.sesTravaux(e, LUI)[0]!;
+
+describe('ramasser dans sa zone', () => {
+  it('il y va de lui-même, et nulle part ailleurs', () => {
+    const e = depart();
+    const z = zone(loinDeChezSoi(e));
+    const r = suivre(confier(garder(e, 'bois', 12), z), 48);
+    expect(r.la.length).toBeGreaterThan(0);
+    for (const q of r.la) expect(S.dansLaZone(z, q)).toBe(true);
+  });
+  it('même sans aucune quantité à garder, et « collecter tout seul » décoché', () => {
+    const e = ok(S.reglerCollecte(depart(), LUI, false)).etat;
+    const z = zone(loinDeChezSoi(e));
+    const r = suivre(confier(e, z), 48);
+    expect(r.la.length).toBeGreaterThan(0);
+    for (const q of r.la) expect(S.dansLaZone(z, q)).toBe(true);
+  });
+  it('assez de bois : il n’y va pas, et sa liste le dit', () => {
+    const e = confier(epandre(depart(), 'bois', 40, p(16, 14), 24), zone(loinDeChezSoi(depart())));
+    expect(pastille(e)).toEqual({ couleur: 'gris', phrase: 'Il y en a assez' });
+    expect(suivre(e, 24).la).toEqual([]);
+  });
+  it('plus rien dans sa zone : il attend que ça revienne, sans en sortir', () => {
+    const e = garder(depart(), 'bois', 12);
+    const a = loinDeChezSoi(e);
+    const z = zone(a);
+    const vide = avecSim(confier(e, z), { ramasses: autour(e, 'arbre').filter((s) => S.dansLaZone(z, s)).map((s, i) => ({ id: `pris-${i}`, ressource: 'bois' as const, x: s.x, y: s.y, sauvageId: s.id, pris: 99, depuis: e.simulation!.pas })) });
+    expect(pastille(vide)).toEqual({ couleur: 'jaune', phrase: 'Tout est ramassé dans sa zone : ça revient en quelques jours' });
+    expect(suivre(vide, 24).la).toEqual([]);
+  });
+  it('ce qu’il était parti chercher dehors est oublié dès qu’il a sa zone', () => {
+    let e = garder(depart(), 'bois', 12);
+    for (let i = 0; i < 48 && !e.simulation!.taches.some((t) => t.genre === 'glaner' && t.pour === LUI); i++) e = S.avancer(e, 1 / 4);
+    expect(e.simulation!.taches.some((t) => t.genre === 'glaner' && t.pour === LUI)).toBe(true);
+    const z = zone(loinDeChezSoi(e));
+    const r = suivre(confier(e, z), 48);
+    for (const q of r.la) expect(S.dansLaZone(z, q)).toBe(true);
+    expect(r.la.length).toBeGreaterThan(0);
+  });
+  it('sans zone, rien ne change : il part au plus près de la maison', () => {
+    const e = garder(depart(), 'bois', 12);
+    expect(suivre(confier(e), 30).la).toEqual(suivre(e, 30).la);
+  });
+  it('un endroit que le joueur lui montre dans la zone passe toujours', () => {
+    const e = depart();
+    const a = loinDeChezSoi(e);
+    const d = ok(S.designer(confier(epandre(e, 'bois', 40, p(16, 14), 24), zone(a)), { genre: 'glaner', ressource: 'bois', point: { x: a.x, y: a.y }, sauvageId: a.id, quantite: 4 })).etat;
+    expect(suivre(d, 24).la).toHaveLength(1);
+  });
+  it('des rochers, et aucune quantité de pierre à garder : le jeu dit quoi régler', () => {
+    const e = depart();
+    const r = autour(e, 'rocher').find((x) => !autour(e, 'arbre').some((a) => S.dansLaZone(zone(x, 3), a)));
+    if (!r) throw new Error('Pas de rocher seul : changer le banc.');
+    const seul = confier(sans(e, 'pierre'), zone(r, 3));
+    expect(pastille(seul)).toEqual({ couleur: 'rouge', phrase: 'Dis d’abord combien garder de pierre dans un dépôt' });
+    const q = suivre(garder(seul, 'pierre', 6), 48);
+    expect(q.la.map((x) => x.r)).toContain('pierre');
+    for (const x of q.la) expect(S.dansLaZone(zone(r, 3), x)).toBe(true);
+  });
+  it('la sauvegarde garde tout', () => {
+    const r = suivre(confier(garder(depart(), 'bois', 12), zone(loinDeChezSoi(depart()))), 6);
+    const lu = M.deserialiser(M.serialiser(r.e));
+    expect(lu.ok && lu.etat.simulation!.taches).toEqual(r.e.simulation!.taches);
+  });
+});
+
+describe('les phrases', () => {
+  const phraseSi = (e: EtatJeu, activite: object): string => S.gens(avecSim(e, { personnes: e.simulation!.personnes.map((q) => (q.id === LUI ? { ...q, activite: activite as never } : q)) })).find((g) => g.id === LUI)!.phrase;
+  it('sans liste, il attend une liste, quoi qu’il fasse de ses mains', () => {
+    for (const genre of ['vaquer', 'oisif', 'travailler']) expect(phraseSi(depart(), { genre, etape: 'faire' })).toBe('Attend une liste de travaux');
+    for (const genre of ['vaquer', 'oisif', 'travailler']) expect(phraseSi(confier(depart()), { genre, etape: 'faire' })).toBe('Attend du travail');
+  });
+  it('des miettes sans place ne l’arrêtent pas ; un vrai pain, si', () => {
+    // Un pays neuf, sans bûcher.
+    const nu = pret(avec().e);
+    const range = (n: number): S.Pastille => S.sesTravaux(ok(S.donnerConsignes(epandre(avecSim(nu, { stocks: [] }), 'bois', n, M.carteDe(nu)!.depart, 24), S.ID_JOUEUR, [{ travaux: ['ranger'] }])).etat, S.ID_JOUEUR)[0]!;
+    expect(range(3)).toEqual({ couleur: 'rouge', phrase: expect.stringContaining('Pas de réserve pour le bois : pose un bûcher') });
+    expect(range(0.09).couleur).toBe('gris');
+  });
+  it('la nuit ou à table, sa liste dit ce qui l’arrête, sous le premier travail qui l’attend', () => {
+    const e = ok(S.donnerConsignes(depart(), LUI, [{ travaux: ['glaner'], zone: zone(loinDeChezSoi(depart())) }, { travaux: ['glaner'], zone: zone(autour(depart(), 'arbre')[0]!) }])).etat;
+    const pendant = (genre: string): string[] => S.sesTravaux(avecSim(e, { personnes: e.simulation!.personnes.map((q) => (q.id === LUI ? { ...q, activite: { genre, etape: 'faire' } as never } : q)) }), LUI).map((x) => x.phrase);
+    expect(pendant('dormir')).toEqual(['Reprend à son réveil', 'Attend son tour']);
+    expect(pendant('manger')).toEqual(['Reprend après son repas', 'Attend son tour']);
+    expect(pendant('oisif')).toEqual(['Attend son tour', 'Attend son tour']);
+  });
+});

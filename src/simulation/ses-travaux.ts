@@ -6,9 +6,10 @@ import { ID_JOUEUR } from './donnees/depart';
 import { OUTILS_VRAIS } from './donnees/outils';
 import { SCIAGE } from './donnees/chantiers';
 import { TRAVAUX } from './donnees/travaux';
-import { horsDesFeux } from './stocks';
+import { horsDesFeux, stockDe } from './stocks';
+import { etatDuRamassage } from './collecte';
 import { lire } from './lecture';
-import type { Monde } from './monde';
+import { type Monde, entrees } from './monde';
 import { aPrendreIci } from './ordres';
 import { outilDuTravail, raisonOutil } from './outils';
 import { faisable } from './outils-a-soi';
@@ -32,10 +33,12 @@ const D_ATELIER: ReadonlySet<GenreTravail> = new Set(['ouvrager', 'fondre', 'tri
 const peutCouper = (m: Monde, q: Personne): boolean => assezDeBois(m) || tousLesTravaux(m).some((t) => t.genre === 'abattre' && (t.pour === undefined || t.pour === q.id) && q.consignes.some((c) => repondA(t, c))) || q.consignes.some((c) => aPrendreIci(m, q, c, 'abattre').length > 0);
 const possible = (phrase = ''): Fait => ({ phrase, possible: true });
 const repos = (phrase: string): Fait => ({ phrase, possible: false, repos: true });
+/** Moins d'un de chaque : un reste par terre, sans place où le ranger, ne vaut ni une alerte ni un meuble de plus. */
+const miettes = (m: Monde, t: Travail): boolean => { const s = t.genre === 'ranger' ? stockDe(m, t.cle.slice(2)) : undefined; return !!s && entrees(s.contenu).every(([, q]) => q < 1); };
 function faitDe(m: Monde, p: Personne, c: Consigne, tous: readonly Travail[]): Fait {
   const metier = c.travaux.every((g) => !saitLeMetier(p, g)) ? METIER_VOULU[c.travaux[0]!]?.[0] : undefined;
   if (metier) return { phrase: `Il faut être ${METIERS[metier].nom}`, possible: false };
-  const tout = tous.filter((t) => repondA(t, c) && (t.pour === undefined || t.pour === p.id));
+  const tout = tous.filter((t) => repondA(t, c) && (t.pour === undefined || t.pour === p.id) && !(miettes(m, t) && !faisable(m, p, t)));
   // « Ranger » accompagne un bouquet : un tas sans place n'arrête pas « Tenir les champs ».
   const ouverts = c.travaux.length > 1 && !tout.some((t) => faisable(m, p, t)) ? tout.filter((t) => t.genre !== 'ranger') : tout;
   // Toutes les places y sont prises : ce n'est pas son tour qu'il attend. Une seule bûche par terre, et un autre la porte.
@@ -78,6 +81,18 @@ function faitDe(m: Monde, p: Personne, c: Consigne, tous: readonly Travail[]): F
     if (c.zone && fruitiersIci(m, c.zone)) return { phrase: 'Il n’y a que des arbres fruitiers dans sa zone : il n’y touche pas', possible: false };
     return { phrase: c.zone ? 'Plus un arbre à couper dans sa zone' : 'Aucun arbre à couper : montre-lui où', possible: false };
   }
+  if (c.zone && c.travaux.includes('glaner')) {
+    const r = etatDuRamassage(m, p, c.zone);
+    switch (r.etat) {
+      case 'va': return possible();
+      case 'assez': return repos('Il y en a assez');
+      case 'revient': return { phrase: 'Tout est ramassé dans sa zone : ça revient en quelques jours', possible: false, viendra: true };
+      case 'saison': return repos('Rien à ramasser là en hiver');
+      case 'regler': return { phrase: `Dis d’abord combien garder ${r.r === 'paille' ? 'de paille' : 'de pierre'} dans un dépôt`, possible: false };
+      // Un bouquet de travaux a mieux à dire que celui-là.
+      case 'rien': if (c.travaux.length === 1) return { phrase: 'Rien à ramasser dans sa zone', possible: false };
+    }
+  }
   if (c.travaux.includes('chasser')) return repos(m.climat.saison === 'printemps' ? 'Au printemps, on laisse les bêtes' : 'Souffle entre deux parties de chasse');
   if (c.travaux.includes('pecher') && !c.zone) return { phrase: 'Peins-lui où pêcher, au bord de l’eau', possible: false };
   if (c.travaux.includes('pecher') && !travauxIci(m.etat, c.zone!).includes('pecher')) return { phrase: 'Pas d’eau où pêcher dans sa zone', possible: false };
@@ -97,12 +112,17 @@ function sansOutil(m: Monde, p: Personne, t: Travail): string {
   const g = m.sim.outils && raisonOutil(m, t, p.id) ? outilDuTravail(m, t) : null;
   return g ? `Se taille d’abord ${OUTILS_VRAIS[g.outil].feminin ? 'une' : 'un'} ${OUTILS_VRAIS[g.outil].nom.toLowerCase()}` : '';
 }
+const PAUSES: Readonly<Partial<Record<Personne['activite']['genre'], string>>> = { dormir: 'Reprend à son réveil', manger: 'Reprend après son repas', boire: 'Reprend après avoir bu', se_laver: 'Reprend après son bain', se_chauffer: 'Se chauffe d’abord', souffler: 'Reprend après son repos', s_abriter: 'Reprend après le gros temps' };
 function pastilles(m: Monde, p: Personne): Pastille[] {
   if (!p.consignes.length) return [];
   const tous = tousLesTravaux(m);
   const t = p.activite.ordre === undefined ? travailDe(m, p.activite.cle) : null;
   const rang = t ? p.consignes.findIndex((c) => repondA(t, c) && (t.genre !== 'approvisionner' || pourCeDepot(m, c, t.cle))) : -1;
-  return couleurs(p.consignes.map((c, i) => (i === rang ? possible(`${TRAVAUX[t!.genre].fait[0]!.toUpperCase()}${TRAVAUX[t!.genre].fait.slice(1)}`) : faitDe(m, p, c, tous))), rang < 0 ? null : rang);
+  const pause = rang < 0 ? PAUSES[p.activite.genre] : undefined;
+  const faits = p.consignes.map((c, i) => (i === rang ? possible(`${TRAVAUX[t!.genre].fait[0]!.toUpperCase()}${TRAVAUX[t!.genre].fait.slice(1)}`) : faitDe(m, p, c, tous)));
+  // Aucun de ses travaux n'est en cours : sous le premier qui l'attend, on dit ce qui l'en tient éloigné.
+  const premier = pause ? faits.findIndex((f) => f.possible && !f.repos && !f.phrase) : -1;
+  return couleurs(faits.map((f, i) => (i === premier ? { ...f, phrase: pause! } : f)), rang < 0 ? null : rang);
 }
 /** Une couleur et une phrase par travail de sa liste, dans l'ordre. */
 export function sesTravaux(etat: EtatJeu, personneId: string): Pastille[] {

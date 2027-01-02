@@ -14,7 +14,9 @@ import { estDeFamille } from './familles-union';
 import { resteARamasser } from './designation';
 import { ID_JOUEUR } from './donnees/depart';
 import { BUISSON_A_BAIES, GLANAGE, type IdGlanage, RECHERCHE, SOLS_TOUCHES, SOURCES, VERGER, aUnAge } from './donnees/travaux';
+import type { ZoneDeTravail } from './contrat';
 import { MINUTES_JOUR } from './monde';
+import { dansLaZone } from './zone-peinte';
 
 /** Où trouver ce qui se ramasse : tout ce que le jeu conseille doit pouvoir se toucher. */
 
@@ -95,6 +97,31 @@ export interface Endroit {
   cible: { sauvageId: string } | { point: Vec };
   x: number;
   y: number;
+}
+/**
+ * Dans une zone peinte : l'endroit le plus proche de `de` où ramasser cette ressource. `epuise` : il y en a, mais tout y est pris pour quelques jours.
+ * Null : cette zone n'en donne pas. Les arbres et rochers posés comptent, sauf chez une famille (`chezElle`).
+ */
+export function trouverDansLaZone(etat: EtatJeu, r: IdGlanage, z: ZoneDeTravail, de: Vec, pris: ReadonlySet<string>, chezElle: (p: Vec) => boolean): (Vec & AuPied) | 'epuise' | null {
+  const carte = carteDe(etat);
+  if (!carte) return null;
+  let mieux: (Vec & AuPied) | null = null;
+  let d = Infinity;
+  let epuise = false;
+  const essayer = (p: Vec, pied: AuPied): void => {
+    if (!dansLaZone(z, p) || !constructible(carte, Math.floor(p.x), Math.floor(p.y)) || !estDecouvert(etat, p.x, p.y) || chezElle(p)) return;
+    const id = idDuPied(pied);
+    if (pris.has(id ?? `${p.x},${p.y}`) || resteARamasser(etat, r, p, id).revient !== undefined) { epuise = true; return; }
+    const e = Math.hypot(p.x - de.x, p.y - de.y);
+    if (e < d) [mieux, d] = [{ x: p.x, y: p.y, ...pied }, e];
+  };
+  for (const s of piedsPres(etat, z, z.rayon)) if (sourcesDe(s).includes(r)) essayer(s, parIdentifiant(etat.exterieurs).has(s.id) ? { exterieurId: s.id } : { sauvageId: s.id });
+  // Dans l'herbe : seulement s'il n'y a pas de touffe à toucher, comme pour `trouverOu`.
+  if (!mieux) for (let y = Math.floor(z.y - z.rayon); y <= z.y + z.rayon; y += RECHERCHE.pas) for (let x = Math.floor(z.x - z.rayon); x <= z.x + z.rayon; x += RECHERCHE.pas) {
+    const p = { x: x + 0.5, y: y + 0.5 };
+    if (dansLaZone(z, p) && duSol(etat, p).includes(r)) essayer(p, {});
+  }
+  return mieux ?? (epuise ? 'epuise' : null);
 }
 let vus: { cle: string; decouvert: unknown; ramasses: unknown; sauvages: unknown; trouves: Map<IdGlanage, Endroit | null> } | null = null;
 /**
