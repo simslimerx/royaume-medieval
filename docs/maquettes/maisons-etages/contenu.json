@@ -123,6 +123,13 @@
      "fait": "Deux grandes pièces creusées plus loin que la maison."
     },
     {
+     "id": "chantier",
+     "nom": "Le chantier du sous-sol",
+     "dit": "Agrandis le téléphone de droite et touche « Lancer le chantier ». Cinq jours passent en quelques secondes.",
+     "avant": "On choisit une zone, on voit le petit bonhomme creuser, puis il installe les murs et le plancher.",
+     "fait": "Il creuse case par case avec sa pelle, sort la terre et la pierre, monte les murs, puis pose le plancher."
+    },
+    {
      "id": "creuser",
      "nom": "Creuser plus loin",
      "dit": "Essaie les trois grandeurs et les trois sortes de murs. Tu creuses sous ta terre, jamais sous celle d’une famille.",
@@ -311,15 +318,6 @@
    ]
   },
   {
-   "chapitre": 3,
-   "cle": "fouille",
-   "texte": "Creuser le sous-sol, combien de temps ?",
-   "reponses": [
-    "Un quart de journée par mètre carré",
-    "Une demi-journée par mètre carré, plus long"
-   ]
-  },
-  {
    "chapitre": 4,
    "cle": "sans",
    "texte": "Une maison sans étage peut-elle avoir un grenier ?",
@@ -380,6 +378,24 @@
    "reponses": [
     "Des jours de travail, et de la terre et de la pierre à garder",
     "Seulement des jours de travail"
+   ]
+  },
+  {
+   "chapitre": 5,
+   "cle": "fouille",
+   "texte": "Creuser le sous-sol, combien de temps ?",
+   "reponses": [
+    "Un quart de journée par mètre carré",
+    "Une demi-journée par mètre carré, plus long"
+   ]
+  },
+  {
+   "chapitre": 5,
+   "cle": "aide",
+   "texte": "À plusieurs, on creuse plus vite ?",
+   "reponses": [
+    "Oui, quatre personnes au plus en même temps",
+    "Non, une seule personne à la fois"
    ]
   },
   {

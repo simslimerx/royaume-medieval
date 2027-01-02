@@ -9,6 +9,7 @@ import type { EtatJeu } from './jeu/contrat';
 import type { Vec } from './rendu/contrat';
 import { MODELES_ECHELLES, NOMS_ECHELLES, NOMS_ESCALIERS } from './escaliers-dessin';
 import { rendreTuile } from './tuiles-construire';
+import { TOTAL, dessinerChantier, etapeDe } from './chantier-soussol';
 import { type Batie, GOUT, type Gout, type Image, batir } from './etages-dessin';
 
 /** MAQUETTE. Le vrai jeu, sur un pays d'exemple ; du côté « nouveau », les étages sont peints par-dessus la carte. Rien n'est enregistré. */
@@ -51,7 +52,7 @@ habit.textContent = `.annonces,.fluidite,.invite,.rangee-vie>:not(:first-child),
 .gout{position:absolute;left:0;right:0;bottom:var(--bas,68px);background:var(--verre);border-top:1px solid var(--trait);padding:8px 10px;display:grid;gap:6px;z-index:3;color:var(--encre)}
 #jeu .etages.maison{opacity:0;transform:translateX(18px) scale(.94);transform-origin:right center;transition:opacity .35s ease,transform .35s cubic-bezier(.2,.9,.3,1.15),visibility 0s .35s;visibility:hidden}#jeu .etages.maison.la{opacity:1;transform:none;visibility:visible;transition-delay:0s}
 .etages.maison .niveau{transition:background .2s,color .2s}@media (prefers-reduced-motion:reduce){#jeu .etages.maison{transition:none}}
-.gout table{border-collapse:collapse;width:100%;font:500 15px/1.2 system-ui,sans-serif}.gout td{padding:6px 2px;border-top:1px solid var(--trait)}.gout td:first-child{font-weight:650}.gout td:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.gout p{margin:0;font:600 16px/1.2 system-ui,sans-serif}.gout div{display:flex;gap:5px;align-items:center}.gout span{flex:0 0 66px;font:600 14px/1.1 system-ui,sans-serif}
+.gout .avance{display:block;position:static;box-sizing:border-box;width:100%;max-width:none;min-width:100%;height:8px;border-radius:5px;background:var(--trait);overflow:hidden}.gout .avance u{display:block;height:100%;width:0;background:#6d9a3c}.gout table{border-collapse:collapse;width:100%;font:500 15px/1.2 system-ui,sans-serif}.gout td{padding:6px 2px;border-top:1px solid var(--trait)}.gout td:first-child{font-weight:650}.gout td:last-child{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.gout p{margin:0;font:600 16px/1.2 system-ui,sans-serif}.gout div{display:flex;gap:5px;align-items:center}.gout span{flex:0 0 66px;font:600 14px/1.1 system-ui,sans-serif}
 .gout button{flex:1 1 auto;min-width:0;min-height:44px;padding:2px;border:1px solid var(--trait);border-radius:10px;font:600 13px/1.1 system-ui,sans-serif;color:var(--encre)}.gout button[aria-pressed=true]{background:var(--actif);color:var(--actif-texte)}
 #jeu.regle .petite-carte,#jeu.regle .moi{display:none!important}#jeu.regle .etages{bottom:300px}#jeu.regle.echelles .etages{bottom:236px}#jeu.regle.sans-etages .etages{display:none!important}`;
 document.head.append(habit);
@@ -59,7 +60,7 @@ document.head.append(habit);
 let n: number | null = null;
 let gout: Gout = { ...GOUT };
 /** Ce que le panneau du bas permet de choisir. */
-let regle: 'gout' | 'echelles' | 'escaliers' | 'grenier' | 'fuite' | 'creuser' | 'vin' | 'lucarnes' | 'modeles' | 'cout' | null = null;
+let regle: 'gout' | 'echelles' | 'escaliers' | 'grenier' | 'fuite' | 'creuser' | 'vin' | 'lucarnes' | 'modeles' | 'cout' | 'chantier' | null = null;
 const NOMS: Record<number, string> = { 2: 'Les greniers', 1: 'Les étages', 0: 'Le bas', [-1]: 'Les sous-sols' };
 const pres = (): boolean => nouveau && app.session.camera.vue.echelle >= PRES;
 function aller(x: number | null): void {
@@ -103,7 +104,7 @@ function habiller(): void {
   proche = pres();
   racine.classList.toggle('regle', nouveau && !!regle);
   racine.classList.toggle('echelles', regle === 'echelles' || regle === 'grenier' || regle === 'fuite' || regle === 'vin');
-  racine.classList.toggle('sans-etages', regle === 'gout' || regle === 'escaliers' || regle === 'creuser' || regle === 'lucarnes' || regle === 'modeles' || regle === 'cout');
+  racine.classList.toggle('sans-etages', regle === 'gout' || regle === 'escaliers' || regle === 'creuser' || regle === 'lucarnes' || regle === 'modeles' || regle === 'cout' || regle === 'chantier');
   touche.hidden = !(nouveau && regle === 'lucarnes');
   colonne.classList.toggle('la', proche); colonne.inert = !proche; panneau.hidden = !(nouveau && !!regle); titre.hidden = !nouveau || n === null;
   if (n !== null) titre.textContent = NOMS[n]!;
@@ -121,6 +122,7 @@ function habiller(): void {
   const FUITES = { bon: 'Le toit est bon : tout reste au sec.', vieilli: 'Le toit vieillit, une tache paraît. Le jeu t’avertit : répare-le.', troue: 'Le toit est troué : le grain mouillé s’abîme peu à peu.' };
   const rangs = {
     grenier: () => [dit(USAGES[gout.usage]), rang('On y met', 'usage', [['grain', 'Le grain'], ['dormir', 'Des lits'], ['foin', 'Du foin']])],
+    chantier: () => { const d = document.createElement('div'); d.append(bouton(parti === null ? 'Lancer le chantier' : 'Recommencer', 'Lancer le chantier', parti !== null, () => { parti = performance.now(); habiller(); }, '')); const p = dit(etapeDe(depuis()).mot); p.className = 'etape'; const b = document.createElement('i'); b.className = 'avance'; b.append(document.createElement('u')); return [p, b, d]; },
     cout: () => {
       // Une pièce de 5 m sur 4 : 18 m de murs de bois (310 pièces) et 20 m² de plancher de bois (277), les prix d'aujourd'hui.
       const [murs, sol, h] = [310, 277, gout.hausse / 100];
@@ -163,6 +165,11 @@ function rebatir(): void {
   cle = '';
 }
 
+/** Le chantier du sous-sol, en accéléré : l'heure du départ, et la maison telle qu'elle sera. */
+let parti: number | null = null;
+let finie: Batie | null = null;
+const depuis = (): number | null => (parti === null ? null : Math.min(TOTAL, (performance.now() - parti) / 1000));
+
 let cle = '';
 function peindre(): void {
   requestAnimationFrame(peindre);
@@ -177,7 +184,8 @@ function peindre(): void {
   }
   const w = camera.vue;
   const k = JSON.stringify([w.cx, w.cy, w.echelle, camera.largeur, camera.hauteur, n, nouveau, gout]);
-  if (k === cle) return;
+  const joue = nouveau && regle === 'chantier' && n === -1;
+  if (k === cle && !joue) return;
   cle = k;
   const r = Math.min(2, devicePixelRatio || 1);
   toile.width = camera.largeur * r; toile.height = camera.hauteur * r;
@@ -186,14 +194,29 @@ function peindre(): void {
   c.setTransform(r, 0, 0, r, 0, 0);
   const poser = (i: Image): void => { const p = camera.versEcran(i); c.drawImage(i.c, p.x, p.y, i.l * w.echelle, i.h * w.echelle); };
   if (n !== null && n < 0) { c.fillStyle = '#0b0708e0'; c.fillRect(0, 0, camera.largeur, camera.hauteur); }
+  if (joue) {
+    const s = depuis();
+    const a = maisons.find((m) => m.type === 'maison_artisan')!;
+    const h = app.session.partie.etat.maisons.find((m) => m.id === a.id)!;
+    finie ??= batir(h, 'maison_artisan', { ...gout, fosse: 'chantier' });
+    poser(a.vues.get(-1)!);
+    const o = camera.versEcran({ x: 0, y: 0 });
+    c.save(); c.translate(o.x, o.y); c.scale(w.echelle, w.echelle);
+    dessinerChantier(c, { x: h.x, y: h.y }, s, finie, performance.now() / 1000);
+    c.restore();
+    const e = panneau.querySelector('.etape'); const mot = etapeDe(s).mot;
+    if (e && e.textContent !== mot) e.textContent = mot;
+    const u = panneau.querySelector<HTMLElement>('.avance u'); if (u) u.style.width = `${(100 * (s ?? 0)) / TOTAL}%`;
+    return;
+  }
   for (const m of maisons) {
     const i = n === null ? null : m.vues.get(n);
     if (i) poser(i); else if (n === null || n > 0) poser(n !== null && m.type === 'maison_artisan' ? m.toit : m.ferme);
   }
 }
 
-const SITUATIONS: Record<string, { n: number | null; large: number; dx?: number; dy?: number; gout?: Partial<Gout>; regle?: 'gout' | 'echelles' | 'escaliers' | 'grenier' | 'fuite' | 'creuser' | 'vin' | 'lucarnes' | 'modeles' | 'cout' }> = {
-  cout: { n: 1, large: 13, dx: 0.3, dy: 4.6, regle: 'cout' }, tuiles: { n: null, large: 19, dx: 3.6, dy: 8 }, carte: { n: null, large: 19, dx: 3.6, dy: 5 }, zoom: { n: null, large: 13 }, lucarnes: { n: null, large: 15, dx: 1.2, dy: 5.2, regle: 'lucarnes' }, etage: { n: 1, large: 17.2, dx: 2.6, dy: 3 }, grenier: { n: 2, large: 17.2, dx: 2.6, dy: 3 }, 'grenier-usage': { n: 2, large: 11, dx: 0.3, dy: 0.5, regle: 'grenier' }, fuite: { n: 2, large: 11, dx: 0.3, dy: 0.5, regle: 'fuite' }, cave: { n: -1, large: 15, dy: 4 }, creuser: { n: -1, large: 17.5, dx: 2.1, dy: 6.2, gout: { fini: 'terre' }, regle: 'creuser' }, vin: { n: -1, large: 10.5, dx: 0.2, dy: 1, gout: { fini: 'pierre' }, regle: 'vin' },
+const SITUATIONS: Record<string, { n: number | null; large: number; dx?: number; dy?: number; gout?: Partial<Gout>; regle?: 'gout' | 'echelles' | 'escaliers' | 'grenier' | 'fuite' | 'creuser' | 'vin' | 'lucarnes' | 'modeles' | 'cout' | 'chantier' }> = {
+  cout: { n: 1, large: 13, dx: 0.3, dy: 4.6, regle: 'cout' }, tuiles: { n: null, large: 19, dx: 3.6, dy: 8 }, carte: { n: null, large: 19, dx: 3.6, dy: 5 }, zoom: { n: null, large: 13 }, lucarnes: { n: null, large: 15, dx: 1.2, dy: 5.2, regle: 'lucarnes' }, etage: { n: 1, large: 17.2, dx: 2.6, dy: 3 }, grenier: { n: 2, large: 17.2, dx: 2.6, dy: 3 }, 'grenier-usage': { n: 2, large: 11, dx: 0.3, dy: 0.5, regle: 'grenier' }, fuite: { n: 2, large: 11, dx: 0.3, dy: 0.5, regle: 'fuite' }, cave: { n: -1, large: 15, dy: 4 }, chantier: { n: -1, large: 12.5, dx: 0.3, dy: 2.6, gout: { fosse: 'maison' }, regle: 'chantier' }, creuser: { n: -1, large: 17.5, dx: 2.1, dy: 6.2, gout: { fini: 'terre' }, regle: 'creuser' }, vin: { n: -1, large: 10.5, dx: 0.2, dy: 1, gout: { fini: 'pierre' }, regle: 'vin' },
   balcon: { n: 1, large: 11.5, dx: 1.4, dy: 1.5 }, dessous: { n: 0, large: 11.5, dx: 1.4, dy: 1.5 }, gout: { n: 1, large: 13, dx: 0.3, dy: 3.2, regle: 'gout' },
   echelles: { n: 1, large: 7.4, dx: 0.3, dy: 0, regle: 'echelles' }, modeles: { n: 0, large: 6.2, dx: -1.75, dy: 0.1, gout: { essai: 'echelles' }, regle: 'modeles' }, escaliers: { n: 0, large: 6.6, dx: -1.75, dy: 0.2, gout: { essai: true }, regle: 'escaliers' }, places: { n: 0, large: 11, dx: 0.5, dy: 0.5, gout: { monte: 'escalier', niveau: 4 } },
 };
@@ -206,7 +229,7 @@ async function montrer(id: string): Promise<void> {
   if (app.session.outil !== 'regarder') { barre('Regarder'); await attendre(250); }
   regle = s.regle ?? null;
   tuiles = nouveau && id === 'tuiles';
-  refus = '';
+  refus = ''; parti = null; finie = null;
   gout = { ...GOUT, ...s.gout };
   rebatir();
   const c = { x: a.centre.x + (s.dx ?? 0.6), y: a.centre.y + (s.dy ?? 0.5) };
@@ -235,7 +258,7 @@ void (async () => {
   racine.querySelector('canvas.scene')!.after(toile, touche, titre, colonne, panneau);
   rebatir();
   habiller();
-  Object.assign(window, { jeu: app, montrer, regler: (x: boolean) => { nouveau = x; } });
+  Object.assign(window, { jeu: app, montrer, avancer: (s: number) => { parti = performance.now() - s * 1000; }, regler: (x: boolean) => { nouveau = x; } });
   peindre();
   parent.postMessage({ maquette: 'ouvert' }, '*');
 })();
