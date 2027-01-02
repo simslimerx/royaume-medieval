@@ -38,7 +38,7 @@ export function creerPetitMenu(s: Session): PetitMenuVue {
     const { partie: p, ici } = s.selection;
     // Un mur ou un coin : là où on l'a touché, sans quoi une grande maison le chasserait au loin.
     const b = !p && s.selection.cible ? s.boiteDe(s.selection.cible) : s.nature ? ((c) => c && boite([...c.points]))(contourNature(s.partie.etat, s.nature)) : null;
-    const point = ici ?? s.solChoisi?.ici ?? s.ouChamp;
+    const point = ici ?? s.solChoisi?.ici ?? s.hautChoisi?.ici ?? s.ouChamp;
     const q = b ? null : point && camera.versEcran(point);
     if (q) return { x0: q.x - DOIGT, y0: q.y - DOIGT, x1: q.x + DOIGT, y1: q.y + DOIGT };
     if (!b) { const z = camera.zone; return { x0: z.x0, y0: z.y0, x1: z.x1, y1: z.y0 }; }

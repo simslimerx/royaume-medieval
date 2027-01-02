@@ -1,3 +1,4 @@
+import { sansSeuil } from '../../rendu/maison/en-hauteur';
 import type { PieceEtage, SujetEtage } from './niveaux';
 import type { Climat, Lieu, Sauvage } from '../../carte/contrat';
 import { type PlanMaison, estEnMurs } from '../../modele/plan';
@@ -232,7 +233,8 @@ export function clePlan(plan: PlanMaison): { cle: string; sansAngle: string } {
   let c = clesPlan.get(plan);
   if (!c) {
     const dalles = (plan.dalles ?? []).map((d) => [d.sol, d.x, d.y, d.cases.lignes]);
-    const sansAngle = `h|${plan.toit}|${plan.graine}|${JSON.stringify([...(dalles.length ? [dalles] : []), plan.pieces.map((p) => [p.id, p.sol, p.mur, p.contour.map((q) => [m3(q.x), m3(q.y)])]), plan.ouvertures.map((o) => [o.id, o.type, o.pieceId, o.cote, m3(o.position), m3(o.largeur), o.style ?? 0, ...(o.murId ? [o.murId, m3(o.surMur ?? 0), o.libre ? 1 : 0] : [])]), ...(estEnMurs(plan) ? [plan.coins.map((q) => [q.id, m3(q.x), m3(q.y)]), plan.murs.map((q) => [q.a, q.b, q.materiau, q.genre ?? 0]), plan.salles.map((q) => [q.id, q.sol, q.cour ? 1 : 0]), (plan.souvenirs ?? []).map((q) => [q.sol, q.contour.map((c) => [m3(c.x), m3(c.y)])])] : [])])}`;
+    let sansAngle = `h|${plan.toit}|${plan.graine}|${JSON.stringify([...(dalles.length ? [dalles] : []), plan.pieces.map((p) => [p.id, p.sol, p.mur, p.contour.map((q) => [m3(q.x), m3(q.y)])]), plan.ouvertures.map((o) => [o.id, o.type, o.pieceId, o.cote, m3(o.position), m3(o.largeur), o.style ?? 0, ...(o.murId ? [o.murId, m3(o.surMur ?? 0), o.libre ? 1 : 0] : [])]), ...(estEnMurs(plan) ? [plan.coins.map((q) => [q.id, m3(q.x), m3(q.y)]), plan.murs.map((q) => [q.a, q.b, q.materiau, q.genre ?? 0]), plan.salles.map((q) => [q.id, q.sol, q.cour ? 1 : 0]), (plan.souvenirs ?? []).map((q) => [q.sol, q.contour.map((c) => [m3(c.x), m3(c.y)])])] : [])])}`;
+    if (sansSeuil(plan)) sansAngle += '|haut';
     c = { sansAngle, cle: `${sansAngle}|${arrondirAngle(plan.angle).toFixed(4)}` };
     clesPlan.set(plan, c);
   }

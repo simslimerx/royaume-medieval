@@ -38,6 +38,7 @@ import { maisonEnPieces } from './caravane';
 import { creerRouleau } from './rouleau';
 import { PART } from './roulette';
 import { creerSelecteur } from './etages';
+import { creerNiveaux } from './niveaux-maison';
 import { ESSAIS } from './ajouts';
 import { creerCarteFile } from './carteFile';
 import { creerCarteFamille } from './carteFamille';
@@ -568,6 +569,8 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
   if (pastille) racine.insertBefore(pastille.element, calque.element.nextSibling);
   const selecteur = s.surLaCarte ? creerSelecteur(s) : null;
   if (selecteur) racine.insertBefore(selecteur.element, bas);
+  const niveaux = s.partie.reel.simulation?.demeures ? creerNiveaux(s) : null;
+  if (niveaux) racine.insertBefore(niveaux.element, bas);
   // Le personnage est sorti de l'écran : un petit bouton, au coin de la carte, y ramène.
   const moi = s.promeneur.present ? marquer(boutonIcone('moi', 'moi', 'Moi', () => commandes['moi']!()), 'moi', 'Retrouver mon personnage') : null;
   if (moi) {
@@ -855,6 +858,7 @@ export function creerApplication(racine: HTMLElement, partie: Partie, enPanne: (
     vie?.suivre(performance.now());
     rouleau.suivre();
     selecteur?.suivre();
+    niveaux?.suivre();
     ficheCiel?.suivre(performance.now());
     fluidite.suivre(performance.now());
     carteFile.suivre(performance.now());

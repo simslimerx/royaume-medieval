@@ -1,4 +1,4 @@
-import { objetsDuSujet } from './niveaux';
+import { boiteDuSujet, objetsDuSujet } from './niveaux';
 import { EXTERIEUR, ficheExterieur } from '../../donnees/exterieur';
 import { SOLS } from '../../donnees/materiaux';
 import { MEUBLES } from '../../donnees/meubles';
@@ -475,7 +475,7 @@ function preparer(cle: string, s: Sujet): Contenu {
       return regrouper(cle, [placer(o, 0, 0, s.angle)], { boite: { x0: -0.85, y0: -0.85, x1: 0.85, y1: 0.85 } });
     }
     case 'etage':
-      return { ...fixer(regrouper(cle, objetsDuSujet(s))), climat: s.climat };
+      return { ...fixer(regrouper(cle, objetsDuSujet(s), { boite: boiteDuSujet(s) })), climat: s.climat };
     case 'feu_toit': {
       const o = creerFeuDeToit(s.plan, { force: s.force });
       if (!o) return regrouper(cle, []);

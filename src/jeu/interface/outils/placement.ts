@@ -2,6 +2,7 @@ import { batis, contourMur, poseMonde } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
 import { boite } from '../../../rendu/formes';
 import type { Session } from '../session';
+import { placesHautes } from '../construire/hauts';
 import { type Posable, poseur } from './poser';
 import type { Suivi } from './suivi';
 import type { GesteOutil } from './types';
@@ -131,6 +132,7 @@ export class Placement {
     const m = this.main;
     const pres = (l: Vec[]): Vec[] => l.sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y));
     if (m.genre === 'ouverture') return pres(batis(etat).flatMap((b) => (b.murs ?? []).flatMap((x) => { const l = contourMur(etat, { genre: 'pan', maisonId: b.id, murId: x.id })?.points; return l && l.length > 1 ? [{ x: (l[0]!.x + l[1]!.x) / 2, y: (l[0]!.y + l[1]!.y) / 2 }] : []; }))).slice(0, 24);
+    if (m.genre === 'haut') return placesHautes(this.s, m, c);
     const autour = [c, ...[1, 2, 3.5, 5, 7].flatMap((r) => Array.from({ length: 8 }, (_, i) => ({ x: c.x + Math.cos((i * Math.PI) / 4) * r, y: c.y + Math.sin((i * Math.PI) / 4) * r })))];
     if (m.genre !== 'meuble') return autour;
     // Un meuble va d'abord dans une pièce : à côté de ceux qui y sont déjà, sinon n'importe où dedans.

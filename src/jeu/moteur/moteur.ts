@@ -1,4 +1,4 @@
-import { aUnAutreNiveau, cleDesTravaux, montrer, ouvertsAuNiveau, piecesDesEtages, travauxDuNiveau } from './niveaux';
+import { aUnAutreNiveau, cleDesTravaux, montrer, ouvertsAuNiveau, piecesDesEtages } from './niveaux';
 import { jeuneDe } from '../../modele/croissance';
 import { climatPour } from '../../carte/saisons';
 import { COTE_BLOC_SAUVAGES, COTE_CELLULE_BROUILLARD, type AnimalSauvage, type Sauvage } from '../../carte/contrat';
@@ -693,6 +693,9 @@ export class MoteurGl implements MoteurJeu {
   /** Le niveau des maisons que l'on regarde, et où en sont les étages que l'on bâtit (`niveaux.ts`). */
   private niveau: Affichage['niveau'];
   private travauxDesEtages = '';
+  /** Les maisons dont on voit un étage : le chantier du bas n'y paraît pas. */
+  private hautes: ReadonlySet<string> = new Set();
+  private enHaut(id: string): boolean { return this.hautes.has(id); }
 
   rendre(recu: EtatJeu, camera: Camera, voulu: Affichage, tempsS: number): void {
     if (this.detruit || this.perdu) return;
@@ -706,6 +709,7 @@ export class MoteurGl implements MoteurJeu {
     const entier = affichage.apercu ?? etat;
     const vu = montrer(entier, voulu.niveau);
     this.niveau = voulu.niveau;
+    if (this.hautes.size || voulu.niveau?.n) this.hautes = new Set(voulu.niveau?.n ? affichage.toitsOuverts : []);
     const travaux = entier.maisons.some((h) => h.etages) ? cleDesTravaux(recu) : '';
     if (travaux !== this.travauxDesEtages) [this.travauxDesEtages, this.aRefaire] = [travaux, true];
     const { heure } = etat.horloge;
@@ -2213,13 +2217,13 @@ export class MoteurGl implements MoteurJeu {
       }
     };
     for (const plan of maisons) {
-      if ((haut && !ouverts.has(plan.id)) || this.vie.maisons.has(plan.id)) continue;
+      if ((haut && !ouverts.has(plan.id)) || (this.vie.maisons.has(plan.id) && !this.enHaut(plan.id))) continue;
       const o = this.toits.get(plan.id);
       if (!o || o.t < 1 || (monde && !ouverts.has(plan.id) && this.memoirePleine)) continue;
       battants(plan, dessous(plan.id));
     }
     for (const plan of maisons) {
-      const enTravaux = this.vie.maisons.get(plan.id) ?? travauxDuNiveau(etat, plan);
+      const enTravaux = this.enHaut(plan.id) ? undefined : this.vie.maisons.get(plan.id);
       if (enTravaux) {
         vusToits.add(plan.id);
         let toit = 0;
@@ -2294,6 +2298,8 @@ export class MoteurGl implements MoteurJeu {
     }
     this.remplaces.clear();
     for (const { pose, cache, rayon, suite, etage } of this.recolte.liste) {
+      // Un tas du bas, sous le plancher que l'on regarde.
+      if (this.hautes.size && maisons.some((h) => this.enHaut(h.id) && contientBoite(boiteMaison(h), pose))) continue;
       if (this.fouille.allumee && this.fouille.absente({ x: pose.x, y: pose.y, ...(etage !== undefined && { etage }) })) continue;
       if (!monde || !envue(pose.x, pose.y) || !estDecouvert(etat, pose.x, pose.y)) continue;
       const place = autour(pose, rayon);

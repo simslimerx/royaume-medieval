@@ -273,7 +273,7 @@ export class Recolte {
   private autreSous(p: Vec): ReturnType<typeof gens>[number] | undefined {
     const ouverts = this.s.toitsOuverts();
     const pres = (g: Vec): number => Math.hypot(g.x - p.x, g.y - p.y);
-    return gens(this.etat).filter((g) => g.id !== ID_JOUEUR && !g.famille && !(g.lieu === 'dedans' && g.maisonId && !ouverts.includes(g.maisonId)) && this.touche(g, p)).sort((a, b) => pres(a) - pres(b))[0];
+    return gens(this.etat).filter((g) => g.id !== ID_JOUEUR && !g.famille && !this.s.niveaux.cache(g) && !(g.lieu === 'dedans' && g.maisonId && !ouverts.includes(g.maisonId)) && this.touche(g, p)).sort((a, b) => pres(a) - pres(b))[0];
   }
   /** Le collet dont on touche le repère (px) : il passe avant l'arbre qui le cache, mais pas avant quelqu'un de plus près du doigt. */
   repere(ecran: Vec, partout = false): CibleAgir | null {
@@ -289,7 +289,7 @@ export class Recolte {
     const permis = (c: CibleAgir): CibleAgir | null => (ficheDe(etat, c) ? c : null);
     // Quand on montre un travail à quelqu'un, les gens ne cachent pas ce qu'on désigne.
     const montre = !!s.dictee.qui;
-    const lui = montre ? null : s.promeneur.ou();
+    const lui = montre || s.niveaux.cache({ auNiveau: etat.simulation?.personnes.find((q) => q.id === ID_JOUEUR)?.auNiveau ?? 0 }) ? null : s.promeneur.ou();
     const tas = this.tasSous(p);
     // Il dort : le doigt tenu sur son lit parle du lit.
     if (lui && !(tas && enPlein(tas)) && etat.simulation!.personnes.find((q) => q.id === ID_JOUEUR)?.activite.genre === 'dormir') {

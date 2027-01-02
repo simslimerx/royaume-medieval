@@ -328,6 +328,7 @@ export class Traceur {
     let r = !pont ? v.r : pont.ok ? avancerChaine(pont.etat, this.chaine, v.trait.point) : pont;
     const non = r.ok && m?.genre === 'mur' ? surCreuse(avant, r.etat) : null;
     if (non) r = { ok: false, ...non };
+    if (r.ok && r.etat !== avant) { const e = s.surLePlancher(r); if (!e.ok) r = e; }
     if (r !== v.r) v = { ...v, r };
     this.oublierVisee();
     if (!r.ok) {

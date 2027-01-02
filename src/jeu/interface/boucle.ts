@@ -51,10 +51,10 @@ export function lancerBoucle(s: Session, moteur: MoteurJeu, interfaceAJour: () =
       tenter('calque', calque);
       couts.push(performance.now() - debut);
       if (couts.length > 180) couts.shift();
-      const { etat } = s.partie;
+      const { reel: etat } = s.partie;
       if (affichage) tenter('moteur', () => moteur.rendre(etat, s.camera.vue, affichage!, t / 1000));
       tenter('suites', () => {
-        s.brosse.quitter(s.partie.etat, () => moteur.pret(), performance.now());
+        s.brosse.quitter(s.partie.reel, () => moteur.pret(), performance.now());
         s.attente.suivre(moteur.toitsEnAttente(), performance.now());
       });
       images++;

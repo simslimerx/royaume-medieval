@@ -5,6 +5,7 @@ import { sortesOffertes, versionsOffertes } from '../meubler/donnees';
 import { type IdRubrique, PORTILLON, RUBRIQUES, RUBRIQUES_BATIR, RUBRIQUES_JARDIN, type Rubrique, type Sorte, type SourceBatir, sortesDe } from '../meubler/rubriques';
 import type { Main, NomOutil } from '../outils/types';
 import type { Travail } from '../outils/pinceau';
+import { type QuoiHaut, caseDuHaut, casesHautes } from './hauts';
 
 /** Le tiroir de Construire : dix-sept sections, et dans chacune une case par sorte de chose. Sans DOM. */
 
@@ -24,6 +25,8 @@ export type Quoi =
   /** Une zone à louer ou à vendre : une famille la prendra. */
   | { genre: 'a-prendre'; zone: 'louer' | 'vendre' }
   | { genre: 'pont' }
+  /** Bâtir en hauteur (`hauts.ts`). */
+  | { genre: 'haut'; quoi: QuoiHaut }
   | { genre: 'travail'; travail: Travail };
 export interface Case {
   /** Stable : c'est elle que retient « Récents ». */
@@ -76,7 +79,7 @@ const vit = (etat: EtatJeu): boolean => !!etat.simulation && !etat.simulation.se
 const dehorsDans = (etat: EtatJeu, section: IdSection, ...ids: string[]): Case[] => sortesOffertes(etat, RUBRIQUES_JARDIN.find((r) => r.id === 'abris')!).filter((s) => ids.includes(s.id)).sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)).map((s) => deSorte(section, s));
 function casesDe(etat: EtatJeu, id: IdSection): Case[] {
   if (id === 'recents') return [];
-  if (id === 'maison') return [MAISON, ...dehorsDans(etat, 'maison', 'd-hutte_branches'), ...(['mur', 'sol', 'toit', 'porte', 'fenetre', 'portillon'] as const).map(matiere).filter((c) => 'sorte' in c.quoi && versionsOffertes(etat, c.quoi.sorte).length > 0)];
+  if (id === 'maison') return [MAISON, ...dehorsDans(etat, 'maison', 'd-hutte_branches'), ...(['mur', 'sol', 'toit', 'porte', 'fenetre', 'portillon'] as const).map(matiere).filter((c) => 'sorte' in c.quoi && versionsOffertes(etat, c.quoi.sorte).length > 0), ...casesHautes(etat)];
   if (id === 'zones') return etat.carte ? [MON_TERRAIN, ...(etat.simulation?.familles || etat.simulation?.terres ? [COMMUN] : []), ...(etat.simulation?.terres ? [PERSO, ...(etat.simulation.familles ? [LOUER, VENDRE] : [])] : [])] : [];
   if (id === 'terrain') return !etat.carte ? [] : [
     travail('debroussailler', 'Défricher'), ...(terrassementActif(etat) ? [travail('creuser', 'Creuser'), travail('remblayer', 'Combler')] : []), PONT,
@@ -114,6 +117,7 @@ export function caseDeMain(etat: EtatJeu, m: Main, mur: string, sol: string): Ca
     case 'copie': return null;
     case 'plan': return MAISON;
     case 'pont': return PONT;
+    case 'haut': return caseDuHaut(m);
   }
 }
 export const caseDuTravail = (t: Travail): Case => (t === 'agrandir' || t === 'rendre' ? MON_TERRAIN : t === 'champ' || t === 'pre' ? CHAMP : travail(t, t));

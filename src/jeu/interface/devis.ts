@@ -5,7 +5,8 @@ import { type PlanAChiffrer, coutExterieur, coutMeuble, devisMaison, nombre, qua
 import type { EntreeCatalogue } from '../../catalogue/index';
 import { OUVERTURES } from '../../donnees/ouvertures';
 import { aire } from '../../modele/geometrie';
-import { type PlanTout, maisonDe, mursSous, typeDuStyle } from '../../modele';
+import { nomDuNiveauBati } from '../../simulation/etages-maisons';
+import { NOMS_NIVEAU, type PlanTout, maisonDe, mursSous, typeDuStyle } from '../../modele';
 import { type Chantier, type Ouvrage, type OuvrageAuMetre, avantHiver, besoinsActifs, caravane, chantierDe, devisChantier, disponible, estCouverte, faisable, maisonConseillee, ouTrouver } from './lectures';
 import type { EtatJeu } from '../contrat';
 import { type Compteur, compterMurs, compterPieces, direReste, fourni, litDuDepart, maisonEnPieces, pieceToutePrete } from './caravane';
@@ -119,6 +120,11 @@ export function devisDeMaison(etat: EtatJeu, m: EtatJeu['maisons'][number], nom 
   const sol = problemeSol(etat, m);
   // Un sol impossible se change : c'est ce qu'on dit, et non de choisir une autre maison.
   return { ...dresser(etat, nom, c.lignes, c.jours, sol?.bloque ? undefined : obstacle(etat, m, pieces)), ...(sol && { sol }), ...(hiver && { hiver }), ...(pieces.length && { pieces }) };
+}
+/** Un niveau d'une maison, qu'il soit en chantier ou seulement voulu : ses murs, ses sols, son toit, et ce qui y monte. */
+export function devisDuNiveau(etat: EtatJeu, maisonId: string, n: number): Devis | null {
+  const c = chiffrer(etat, 'maison', nomDuNiveauBati(maisonId, n));
+  return c && dresser(etat, NOMS_NIVEAU[n] ?? '', c.lignes, c.jours);
 }
 /** Une maison déjà tracée : ses boutons agissent sur elle. */
 function surPlace(etat: EtatJeu, m: EtatJeu['maisons'][number]): Devis | null {

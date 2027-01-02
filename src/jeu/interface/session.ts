@@ -39,6 +39,8 @@ import { RecolteMinerale } from './minerai';
 import { batir } from './outils/batir';
 import { type CibleAgir } from './fiches';
 import { RegardEtages } from './etages';
+import { liaisonSous, lucarneSous } from '../../modele/chantier-etages';
+import { ECHELLE_NIVEAUX, RegardNiveaux } from './niveaux-maison';
 import { MA_FAMILLE_BRANCHEE } from './ajouts';
 import { MaFamille } from './maFamille';
 import { creerChamp, nomsReunis, type IdCulture, allerA, envoyerAEtage, acheterTerrain, devisAchat, besoinsActifs, culturesActives, peutDeplacerMaison, caravane, estCouverte, estFait, empieteChezEux, toucheAuGage, maisonsDesFamilles } from './lectures';
@@ -193,6 +195,8 @@ export class Session implements EcouteurGestes {
   readonly familles = new Familles(this);
   readonly maFamille = new MaFamille(this);
   readonly etages = new RegardEtages(this, lieuMine);
+  /** Le niveau des maisons que l'on regarde : le même partout. */
+  readonly niveaux = new RegardNiveaux(this);
   /** Agir : le petit menu qui paraît quand on tient le doigt sur une chose. */
   readonly roulette = new Roulette(this);
   /** Un meuble à la place d'un autre : la page demande que faire de l'ancien. */
@@ -242,6 +246,8 @@ export class Session implements EcouteurGestes {
   }
   /** Bâtir : un sol peint ou un pont que l'on vient de toucher, pour le changer ou l'enlever. */
   solChoisi: { sol: string; ici: Vec; pont?: string } | null = null;
+  /** Une échelle, un escalier ou une lucarne que l'on vient de toucher dans Construire. */
+  hautChoisi: { maisonId: string; liaisonId?: string; lucarneId?: string; ici: Vec } | null = null;
   /** Où l'on a touché le champ choisi. */
   ouChamp: Vec | null = null;
   /** Un champ que l'on vient de toucher dans Construire. */
@@ -496,6 +502,7 @@ export class Session implements EcouteurGestes {
     // On bâtit dehors. Le pinceau du terrain, lui, trace une galerie là où l'on regarde.
     if (o !== 'terrain' && !this.visite) this.etages.fermer();
     this.toitsFermes.clear();
+    this.niveaux.accorder();
     if (o === 'batir') this.partie.suspendre();
     else this.partie.reprendre();
   }
@@ -514,6 +521,7 @@ export class Session implements EcouteurGestes {
     this.dictee.oublier();
     this.solChoisi = null;
     this.champChoisi = null;
+    this.hautChoisi = null;
     this.roulette.fermer();
     this.fileOuverte = false;
     this.main = null;
@@ -558,11 +566,14 @@ export class Session implements EcouteurGestes {
     if (this.main || this.ecriture || this.outil === 'terrain') return false;
     const p = this.camera.versMonde(ecran);
     if (this.etages.sous(p)) return false;
+    // Là-haut, on choisit dans le niveau que l'on voit.
+    const haut = this.visite && !!this.niveaux.n;
+    if (haut) this.partie.niveau = this.niveaux.haut;
     // Une porte se choisit elle-même, y compris sous un toit fermé.
-    const battant = this.visite ? battantEn(this, p) : null;
-    const portail = battant || !this.visite ? null : portailEn(this, p);
+    const battant = this.visite && !haut ? battantEn(this, p) : null;
+    const portail = battant || !this.visite || haut ? null : portailEn(this, p);
     const c: Choisie | null = battant ?? (portail ? { genre: 'trace', traceId: portail.traceId } : this.choseEn(p));
-    if (!c) return this.debroussaillerEn(p);
+    if (!c) { this.niveaux.accorder(); return this.debroussaillerEn(p); }
     const onglet = ongletDe(c);
     this.changerOnglet(onglet);
     // La chose et ses actions, sans tiroir par-dessus.
@@ -599,6 +610,14 @@ export class Session implements EcouteurGestes {
   // ───────────────────────────── Toits, en Regarder ─────────────────────────────
 
   basculerToitDe(id: string): void {
+    // Dans un pays où des maisons ont des étages, elles s'ouvrent toutes ensemble, au même niveau.
+    if (this.niveaux.liste.length && this.partie.reel.maisons.some((m) => m.id === id) && this.camera.vue.echelle >= ECHELLE_NIVEAUX) {
+      const ouvre = this.niveaux.n === null;
+      this.niveaux.montrer(ouvre ? 0 : null);
+      this.toits.delete(id);
+      this.rebasculer = () => this.basculerToitDe(id);
+      return this.toitsChanges(ouvre);
+    }
     const ouvre = !this.toits.delete(id);
     if (ouvre) this.toits.add(id);
     this.rebasculer = () => this.basculerToitDe(id);
@@ -626,6 +645,7 @@ export class Session implements EcouteurGestes {
     return maisons.length > 0 && maisons.every((m) => this.toits.has(m.id));
   }
   basculerTousToits(): void {
+    if (this.niveaux.n !== null) return this.niveaux.montrer(null);
     const { maisons } = this.partie.etat;
     if (!maisons.length) return this.avis('Il n’y a pas encore de maison.');
     const ouvrir = !this.tousOuverts;
@@ -645,7 +665,7 @@ export class Session implements EcouteurGestes {
     this.nature = null;
     if (m) {
       this.selection.choisir(null);
-      this.solChoisi = this.champChoisi = null;
+      this.solChoisi = this.champChoisi = this.hautChoisi = null;
       this.construire.commencer(caseDeMain(this.partie.etat, m, this.materiaux.mur ?? 'bois', this.brosse.sol));
     } else this.construire.finir();
     this.version++;
@@ -657,7 +677,7 @@ export class Session implements EcouteurGestes {
     if (this.outil !== o) this.changerOutil(o);
     this.prendre(m);
     this.tiroir = null;
-    if (m.genre === 'meuble' || m.genre === 'exterieur' || m.genre === 'ouverture' || m.genre === 'plan' || m.genre === 'copie') {
+    if (m.genre === 'meuble' || m.genre === 'exterieur' || m.genre === 'ouverture' || m.genre === 'plan' || m.genre === 'copie' || m.genre === 'haut') {
       this.placement = new Placement(this, m);
       this.placement.attendre(pres);
     }
@@ -843,11 +863,17 @@ export class Session implements EcouteurGestes {
     this.vibrer(22);
     return true;
   }
+  /** À un étage, ce qu'un outil a bâti doit tenir sur ce qui est dessous : sinon, c'est refusé, et l'on dit pourquoi. */
+  surLePlancher<R extends ResultatDetaille>(r: R, base?: EtatJeu): R | Extract<ResultatDetaille, { ok: false }> {
+    if (!r.ok || !this.partie.niveau) return r;
+    const e = this.partie.entier(r.etat, base);
+    return e.ok ? r : e;
+  }
   /** Applique le résultat d'une commande de bouton : un pas d'annulation, une phrase si besoin. */
   appliquer(r0: ResultatDetaille & { maisonId?: string }, choisir = true): boolean {
     this.nouvelleAction();
     const avant = this.partie.etat;
-    const r: ResultatDetaille & { maisonId?: string } = refuserCreux(avant, r0);
+    const r: ResultatDetaille & { maisonId?: string } = this.surLePlancher(refuserCreux(avant, r0));
     if (!r.ok) {
       this.avis(r.raison, 'limite');
       this.vibrer(22);
@@ -1019,7 +1045,7 @@ export class Session implements EcouteurGestes {
     const p = this.camera.versMonde(ecran);
     this.ancre = p;
     if (this.toucherACote(p)) return;
-    if (this.visite && this.toucherEtage(p)) return;
+    if (this.visite && (this.toucherEtage(p) || this.toucherNiveau(p, ecran))) return;
     if (this.visite && (!this.tiroir || this.tiroir === 'recolte') && !this.familles.carte && this.maFamille.carte === null && this.ouvrirRepere(ecran, false)) return;
     if (this.visite && !this.dictee.qui) {
       // Quelqu'un d'une famille, ou sa terre : sa petite carte.
@@ -1065,7 +1091,7 @@ export class Session implements EcouteurGestes {
     }
     // Toucher la carte referme le tiroir ; l'outil peut en rouvrir un.
     this.tiroir = null;
-    this.solChoisi = null;
+    this.solChoisi = this.hautChoisi = null;
     const { visite } = this;
     const agit = this.outil === 'agir';
     // Ce qui répond au toucher se lit avant lui : une maison qui vient de s'ouvrir montre un sol, mais ce toucher n'était pas pour lui.
@@ -1088,12 +1114,21 @@ export class Session implements EcouteurGestes {
     const { construire } = this;
     construire.question = null;
     // Un petit menu est ouvert : toucher à côté ne fait que le refermer.
-    const menu = !this.tiroir && !!(this.selection.cible || this.nature || this.solChoisi || this.champChoisi);
+    const menu = !this.tiroir && !!(this.selection.cible || this.nature || this.solChoisi || this.champChoisi || this.hautChoisi);
     if (construire.retouche) return this.toucherRetouche(p);
     // Un réglage ouvert par-dessus un petit menu : ce toucher ne fait que le refermer.
     if (this.tiroir && this.tiroir !== 'construire') return void (this.tiroir = null);
-    const c = this.batiEn(p);
+    const haut = this.hautEn(p);
+    const c = haut ? null : this.batiEn(p);
     this.nature = this.solChoisi = this.champChoisi = null;
+    this.hautChoisi = haut;
+    if (haut) {
+      this.maisonEntiere = false;
+      this.selection.choisir(null);
+      construire.liste = null;
+      this.tiroir = null;
+      return this.vibrer(8);
+    }
     if (c) return this.choisirBati(c, p);
     // Un collet se relève en Agir : on y passe, et son menu s'ouvre du même toucher.
     if (this.recolte.repere(ecran, true)) {
@@ -1132,6 +1167,15 @@ export class Session implements EcouteurGestes {
       return this.partie.etat.simulation?.elevage?.enclos.find((x) => x.id === enclosId)?.troupes.length ? 'gens' : null;
     }
     return 'sauvageId' in c || 'marqueId' in c || 'tasId' in c || 'sacId' in c || 'charretteId' in c ? 'choses' : null;
+  }
+  /** Une échelle ou un escalier sous le doigt ; une lucarne, quand on voit les toits. */
+  private hautEn(p: Vec): Session['hautChoisi'] {
+    const { reel } = this.partie;
+    if (!this.niveaux.liste.length) return null;
+    const x = liaisonSous(reel, p, this.niveaux.haut, this.camera.metres(6));
+    if (x) return { maisonId: x.maison.id, liaisonId: x.liaison.id, ici: p };
+    const l = lucarneSous(reel, p);
+    return l && !this.toitsOuverts().includes(l.maison.id) ? { maisonId: l.maison.id, lucarneId: l.lucarne.id, ici: p } : null;
   }
   /** Ce qui est bâti sous ce point : ce que le doigt touche vraiment, puis un mur ou une porte tout près, puis la maison. */
   private batiEn(p: Vec): Touchee | { portail: { traceId: string; portailId: string } } | null {
@@ -1213,6 +1257,49 @@ export class Session implements EcouteurGestes {
     if (!qui && this.promeneur.occupe) return this.recolte.sous(p, PORTEE_VISITE) ? void this.promeneur.toucher(p) : this.avis(ROCHE);
     if (this.recolte.appliquer(qui ? envoyerAEtage(this.partie.etat, qui, p, n) : allerA(this.partie.etat, p, n)) && qui && !this.message) this.avis('Il y va.');
   }
+  /** Un autre niveau des maisons va paraître : ce qui était ouvert ou choisi parlait de celui d'avant. */
+  changerNiveau(passer: () => void): void {
+    this.arreterGeste();
+    this.roulette.fermer();
+    if (this.tiroir === 'recolte') this.tiroir = null;
+    this.selection.choisir(null);
+    this.nature = this.solChoisi = this.champChoisi = this.hautChoisi = null;
+    this.guides = { marques: [] };
+    passer();
+    this.construire.garder();
+    this.placement?.revoir();
+    this.memoMarques = null;
+    this.version++;
+  }
+  /** Le doigt touche le plancher de là-haut, en visite. Faux : ce toucher est pour le pays. */
+  private toucherNiveau(p: Vec, ecran: Vec): boolean {
+    const { niveaux: r, recolte } = this;
+    if (!r.n || !this.visite) return false;
+    if (!r.sous(p)) {
+      // Toucher une maison referme tout, comme son toit.
+      const visee = regarder.viser(this, ecran);
+      if (visee?.genre !== 'maison' || this.tiroir) return false;
+      r.montrer(null);
+      return true;
+    }
+    this.nature = this.lue = null;
+    this.rebasculer = null;
+    if (this.tiroir) {
+      this.tiroir = null;
+      return true;
+    }
+    if (this.outil !== 'agir') return true;
+    const chose = this.choseLaHaut(p);
+    if (chose) { if (!this.bureau || !recolte.derouler(chose, p, ecran, false)) recolte.nommer(chose, p); }
+    else if (this.dictee.qui) { if (recolte.appliquer(envoyerAEtage(this.partie.etat, this.dictee.qui, p, r.sol!)) && !this.message) this.avis('Il y va.'); }
+    else this.rebasculer = this.promeneur.toucher(p, r.sol);
+    return true;
+  }
+  /** Quelqu'un, ou un meuble, au niveau montré. */
+  private choseLaHaut(p: Vec): CibleAgir | null {
+    const c = this.recolte.active && !this.deLoin ? this.recolte.sous(p, PORTEE_VISITE) : null;
+    return c && 'personneId' in c ? c : this.recolte.active ? this.niveaux.meuble(p) : null;
+  }
   /** Un autre étage vient de paraître. */
   changerEtage(n: number): void {
     this.pinceau.etage = n < 0 ? n : -1;
@@ -1283,6 +1370,12 @@ export class Session implements EcouteurGestes {
       this.avis(ROCHE);
       return false;
     }
+    if (this.niveaux.sous(p)) {
+      const c = this.choseLaHaut(p);
+      if (c) return this.recolte.derouler(c, p, ecran, false);
+      this.promeneur.aller(p, this.niveaux.sol);
+      return true;
+    }
     if (this.ouvrirRepere(ecran, true)) return true;
     const visee = regarder.viser(this, ecran);
     // La chose sous le doigt, une maison finie, ou le sol nu.
@@ -1329,7 +1422,7 @@ export class Session implements EcouteurGestes {
     if (!choisie) return;
     const onglet = ongletDe(choisie);
     if (onglet !== this.outil) this.entrerDans(onglet);
-    this.nature = this.solChoisi = this.champChoisi = null;
+    this.nature = this.solChoisi = this.champChoisi = this.hautChoisi = null;
     this.construire.liste = null;
     this.tiroir = null;
     this.longue = enMaison(choisie);
@@ -1592,7 +1685,7 @@ export class Session implements EcouteurGestes {
       } else this.changerOutil('regarder');
     } else if (construire.reculer()) return true;
     else if (this.tiroir && this.tiroir !== 'construire' && this.tiroir !== 'menu') this.tiroir = null;
-    else if (this.nature || this.solChoisi || this.champChoisi || this.selection.cible) this.ouvrirConstruire();
+    else if (this.nature || this.solChoisi || this.champChoisi || this.hautChoisi || this.selection.cible) this.ouvrirConstruire();
     else this.quitterConstruire();
     this.version++;
     return true;
@@ -1667,6 +1760,7 @@ export class Session implements EcouteurGestes {
     this.roulette.suivre(dt);
     this.camera.avancer(dt);
     this.etages.avancer(dt);
+    this.niveaux.avancer(dt);
     // La chose rattrape en douceur l'angle qu'il a fallu pour reconnaître le geste.
     const d = this.deuxDoigts;
     if (d?.mode === 'tourner' && d.retard) {
@@ -1705,8 +1799,9 @@ export class Session implements EcouteurGestes {
   /** Maisons dont on voit l'intérieur. */
   toitsOuverts(): string[] {
     const etat = this.guides.apercu ?? this.partie.etat;
-    const toit = this.voitLeToit || (this.main?.genre === 'materiau' && this.main.source === 'toit');
+    const toit = this.voitLeToit || (this.main?.genre === 'materiau' && this.main.source === 'toit') || (this.main?.genre === 'haut' && this.main.quoi === 'lucarne');
     if (toit) return [];
+    if (this.niveaux.n !== null && this.outil !== 'batir' && this.outil !== 'meubler') return [...new Set([...etat.maisons.map((x) => x.id), ...this.toits])];
     // Bâtir et Meubler travaillent dans les maisons : toutes ouvertes. Ailleurs, ce que le joueur a choisi en visitant.
     const dedans = this.outil === 'batir' || this.outil === 'meubler';
     // Au Jardin, une halle seule s'ouvre aussi : on y pose des étals et des bancs.
@@ -1721,7 +1816,9 @@ export class Session implements EcouteurGestes {
   private margesUtiles = { haut: 0, droite: 0, bas: 0, gauche: 0 };
   /** La bulle qu'on écrit se voit à tous les zooms. */
   affichage(): Affichage {
-    const { apercu } = this.guides;
+    // Le moteur peint la partie entière ; les outils, eux, n'ont que le niveau montré.
+    const entier = this.guides.apercu && this.partie.entier(this.guides.apercu);
+    const apercu = entier?.ok ? entier.etat : undefined;
     // Pendant un geste, les gens continuent leur vie.
     const { horloge, simulation, portes } = this.partie.etat;
     const grille = this.outil === 'batir' || (!!this.geste && !this.carteAuDoigt);
@@ -1734,7 +1831,7 @@ export class Session implements EcouteurGestes {
     const etage = this.etages.affichage;
     // Le nom d'un lieu ne se lit qu'en Regarder ; sa pancarte n'a pas de bulle ailleurs.
     const { noms, pancartes } = nomsSurLaCarte(apercu ?? this.partie.etat);
-    return { ...(noms.length && { pancartesDeLieu: pancartes, ...(this.outil === 'regarder' && !this.main && !this.familles.trace && { noms }) }), margesUtiles: this.margesUtiles, ...(etage && { etage }), ...(effetsCiel() !== 'completes' && { ciel: effetsCiel() }), grille, toitsOuverts: this.toitsOuverts(), marques: this.marques(), ...(etiquettes && { etiquettes }), ...((z) => z && { zonesDeTous: z })(this.dictee.zonesDeTous ?? this.familles.zoneDemandee), ...(this.dictee.cases?.acceptees.length ? { zonePeinte: this.dictee.cases } : this.outil === 'terrain' && !this.pinceau.vide && this.pinceau.travail !== 'champ' ? { zonePeinte: this.zonePeinte() } : {}), ...(apercu && { apercu: { ...apercu, horloge, ...(simulation && { simulation }), ...(portes && { portes }), ...(this.vuPendant(apercu) && { carte: this.vuPendant(apercu)! }) } }) };
+    return { ...(this.niveaux.liste.length && { niveau: { n: this.niveaux.haut, ...(!this.visite && this.outil !== 'terrain' && { voulu: true as const }) } }), ...(noms.length && { pancartesDeLieu: pancartes, ...(this.outil === 'regarder' && !this.main && !this.familles.trace && { noms }) }), margesUtiles: this.margesUtiles, ...(etage && { etage }), ...(effetsCiel() !== 'completes' && { ciel: effetsCiel() }), grille, toitsOuverts: this.toitsOuverts(), marques: this.marques(), ...(etiquettes && { etiquettes }), ...((z) => z && { zonesDeTous: z })(this.dictee.zonesDeTous ?? this.familles.zoneDemandee), ...(this.dictee.cases?.acceptees.length ? { zonePeinte: this.dictee.cases } : this.outil === 'terrain' && !this.pinceau.vide && this.pinceau.travail !== 'champ' ? { zonePeinte: this.zonePeinte() } : {}), ...(apercu && { apercu: { ...apercu, horloge, ...(simulation && { simulation }), ...(portes && { portes }), ...(this.vuPendant(apercu) && { carte: this.vuPendant(apercu)! }) } }) };
   }
 
   private memoVu: { apercu: unknown; present: unknown; carte: EtatJeu['carte'] } | null = null;

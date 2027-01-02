@@ -138,7 +138,8 @@ export function avisDuTrait(r: Extract<ResultatDetaille, { ok: true }>, avant: E
 }
 
 /** Applique le résultat d'un trait : un pas d'annulation, une phrase si besoin. */
-function appliquer(s: Session, r: ResultatDetaille, base: EtatJeu): void {
+function appliquer(s: Session, r0: ResultatDetaille, base: EtatJeu): void {
+  const r = s.surLePlancher(r0, base);
   if (!r.ok) {
     s.avis(r.raison, 'limite');
     return s.vibrer(22);

@@ -15,6 +15,7 @@ import { type Changement, type Ouvre, changement } from './changer';
 import { enMainDepuisLaReserve } from './enReserve';
 import type { Modele } from './modeles';
 import { tracerZone } from './zones';
+import { mainHaute } from './hauts';
 import { type Case, type IdSection, type Section, ajouterRecent, caseDuModele, outilDe, sectionsDe } from './sections';
 
 /**
@@ -72,7 +73,7 @@ export class Construire {
   /** On touche une chose, sans rien tenir ni régler : c'est là que son petit menu se montre. */
   get menuOuvert(): boolean {
     const { s } = this;
-    return !s.visite && s.outil !== 'terrain' && !s.main && !s.tiroir && !this.retouche && !s.ecriture && !s.geste && !s.trace.questions.length && !!(s.selection.cible || s.nature || s.solChoisi || s.champChoisi);
+    return !s.visite && s.outil !== 'terrain' && !s.main && !s.tiroir && !this.retouche && !s.ecriture && !s.geste && !s.trace.questions.length && !!(s.selection.cible || s.nature || s.solChoisi || s.champChoisi || s.hautChoisi);
   }
   /** Entrée, au clavier : le bouton rouge de la liste ouverte. Fourni par le tiroir ; faux s'il n'y a rien à presser. */
   presser: () => boolean = () => false;
@@ -119,7 +120,7 @@ export class Construire {
     if (s.main) s.prendre(null);
     s.selection.choisir(null);
     s.nature = null;
-    s.solChoisi = null;
+    s.solChoisi = s.hautChoisi = null;
     s.champChoisi = null;
     s.maisonEntiere = false;
     s.tiroir = 'construire';
@@ -336,6 +337,13 @@ export class Construire {
       case 'sol':
         s.prendreSol(m.entree!.id);
         break;
+      case 'haut': {
+        const main = mainHaute(m, look);
+        // Une lucarne se pose sur le toit : on le voit.
+        if (main.quoi === 'lucarne') s.niveaux.montrer(null);
+        s.placer(main);
+        break;
+      }
       case 'maison':
         s.placer({ genre: 'plan', plan: m.plan! });
         break;

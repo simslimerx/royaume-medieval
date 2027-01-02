@@ -1,3 +1,4 @@
+import { estAcheve } from './etages-acheve';
 import type { Recette } from '../donnees/recettes';
 import type { EtatJeu } from '../jeu/contrat';
 import { GRENIER, NIVEAUX, appuiDe, niveauxDe, planDuNiveau } from '../modele/etages-maison';
@@ -115,11 +116,8 @@ export function niveauPret(etat: EtatJeu, maison: PlanMaison, n: number): boolea
   if (n === 0 || !etat.simulation?.batis) return true;
   const v = niveauxBatis(maison).find((x) => origines.get(x)!.n === n);
   const b = v && batiMaisonDe(etat, v.id);
-  return !!b && (!!b.debout?.pieces.length || acheve(v, b.postes));
+  return !!b && (!!b.debout?.pieces.length || estAcheve(v, b.postes));
 }
-let acheve: (h: PlanMaison, postes: Readonly<Record<string, number>>) => boolean = () => true;
-/** `chantiers.ts` sait compter ce qui manque ; il a besoin de ce fichier, et non l'inverse. */
-export const brancherAcheve = (f: typeof acheve): void => void (acheve = f);
 /** Peut-on commencer ce niveau ? Seulement quand celui qui le porte est fini. */
 export const peutCommencer = (etat: EtatJeu, h: PlanMaison, porteurFini: (porteur: PlanMaison) => boolean): boolean => {
   const o = origines.get(h);

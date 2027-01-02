@@ -94,6 +94,7 @@ export function chercher(liste: readonly Trouvable[], texte: string): Trouvable[
 
 const deOutil = (cle: string, nom: string, rubrique: string, utilite: string, icone: NomIcone, faire: (s: Session) => void): Trouvable => ({ cle: `outil/${cle}`, nom, rubrique, utilite, niveau: 0, prix: 0, quoi: { quoi: 'outil', icone, faire } });
 const deCase = (c: Case, rubrique: string, utilite: string, plus: Partial<Trouvable> = {}): Trouvable => ({ cle: `case/${c.id}`, nom: c.nom, rubrique, utilite, niveau: -1, prix: 0, quoi: { quoi: 'case', case: c }, ...plus });
+const HAUTS = { etage: 'Un étage, un grenier ou un sous-sol sur une maison.', lucarne: 'Une petite fenêtre dans le toit.', echelle: 'Monter à l’étage ou au grenier.', escalier: 'Monter à l’étage, du dedans ou du dehors.' } as const;
 /** Une matière répond aussi au nom de sa famille : « pierre » trouve l'ardoise. */
 const utiliteDeSorte = (s: Sorte, id: string): string => (s.batir ? `${utiliteBatir(s.batir, id)} ${sorteBatir(s.batir, id)?.nom ?? ''}` : s.dehors ? utiliteDehors(id) : utiliteDe(id));
 /** Une case ouvre ses modèles ; un modèle cherché par son nom ouvre la même liste, sur sa ligne. */
@@ -149,6 +150,7 @@ export function aChercher(s: Session): Trouvable[] {
       case 'commun': return [deCase(c, r.nom, 'Un puits, un four ou un moulin pour toutes les familles.')];
       case 'perso': return [deCase(c, r.nom, 'Ce qui est à une seule personne : les autres n’y touchent pas.')];
       case 'a-prendre': return [deCase(c, r.nom, q.zone === 'louer' ? 'Une famille s’y installe et te paie un loyer.' : 'Une famille l’achète, et ce n’est plus à toi.')];
+      case 'haut': return [deCase(c, r.nom, HAUTS[q.quoi])];
       case 'pont': return [deCase(c, r.nom, 'Passer au-dessus de l’eau, d’une rive à l’autre.')];
       case 'travail': return [deCase(c, r.nom, DIT(q.travail), { niveau: -1 + TRAVAUX.findIndex(([t]) => t === q.travail) / 10 })];
       default: return parSorte(etat, c, q.sorte, r.nom);

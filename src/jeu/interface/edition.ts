@@ -34,6 +34,12 @@ export function tournerDe(s: Session, delta: number): boolean {
     s.version++;
     return true;
   }
+  if (main?.genre === 'haut') {
+    if (main.quoi !== 'liaison') return false;
+    s.main = { ...main, angle: (main.angle ?? 0) + delta };
+    s.version++;
+    return true;
+  }
   if (main) {
     if (main.genre !== 'meuble' && main.genre !== 'exterieur') return false;
     const angle = (pose ? angleDe(etat, c) : (main.angle ?? 0)) + delta;

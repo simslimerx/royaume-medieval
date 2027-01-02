@@ -46,7 +46,7 @@ export class Suivi implements GesteOutil {
   }
   bouger(doigt: Vec): void {
     const e = this.calcul(doigt);
-    if (e) this.montrer({ ...e, r: refuserCreux(this.base, e.r) });
+    if (e) this.montrer({ ...e, r: this.s.surLePlancher(refuserCreux(this.base, e.r), this.base) });
   }
 
   montrer(e: Essai): void {

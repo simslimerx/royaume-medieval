@@ -14,6 +14,7 @@ import { vacillement } from '../pipeline';
 import { type MursBatis, ouvrirChantier } from './au-metre';
 import { bordsDe, calculerToit, decalerCotes, retirer } from './geometrie-toit';
 import { type MurTrace, type Poteau, dessinerMur, dessinerPoteau, dessinerSabliere, emprisePoteau, emprisesMur, epaisseurDe, hauteurDe, materiauMur, poteaux, tracerMurs } from './murs';
+import { sansSeuil } from './en-hauteur';
 import { dessinerFenetre, dessinerLueurFenetre, dessinerPerron, dessinerPorte, dessinerVantaux, devant, lueurs } from './ouvertures';
 import { empriseSaillie, lueurDe, modeleFenetre, modelePorte, toitSaillie } from './ouvertures-styles';
 import { murDeNuit } from './murs-riches';
@@ -257,7 +258,7 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
       ombreAuPied(ctx, pieds, 0.32, 0.42);
       enCours?.dessinerReste(ctx, g);
       ouvertures.forEach((o, i) => {
-        if (o.ouverture.type === 'porte' && o.segment.type === 'exterieur') dessinerPerron(ctx, murs[segments.indexOf(o.segment)]!, o, g + i * 3);
+        if (o.ouverture.type === 'porte' && o.segment.type === 'exterieur' && !sansSeuil(plan)) dessinerPerron(ctx, murs[segments.indexOf(o.segment)]!, o, g + i * 3);
       });
       if (toitUse) joncher(ctx, toit!, toitUse, mat, env);
       if (cache) return;

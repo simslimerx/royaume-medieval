@@ -5,6 +5,7 @@ import { boiteMaison } from '../../modele/etat';
 import type { Liaison, Niveau, PlanMaison } from '../../modele/plan';
 import type { Boite } from '../../rendu/formes';
 import type { ObjetScene } from '../../rendu/contrat';
+import { enHauteur } from '../../rendu/maison/en-hauteur';
 import { MARGE_ETAGES, type MorceauEtage, aCeMorceau, creerMorceauEtage } from '../../rendu/maison/etages';
 import { creerMaisonEnChantier } from '../../rendu/chantiers';
 import type { DessinChantier } from './sujets';
@@ -30,7 +31,7 @@ function auNiveau(h: PlanMaison, n: number, debout: PlanMaison | undefined): Pla
   const p = planDuNiveau(h, n)!;
   const vu = plans.get(p);
   if (vu && vu.debout === debout) return vu.r;
-  const r = { ...(debout ?? p), id: h.id };
+  const r = enHauteur({ ...(debout ?? p), id: h.id });
   plans.set(p, { debout, r });
   entiers.set(r, { plan: h, n });
   return r;
@@ -90,13 +91,6 @@ function cequiEstDebout(etat: EtatJeu, h: PlanMaison): { debout: PlanMaison; att
   return r;
 }
 const cran = (v: number): number => Math.round(v * 16) / 16;
-/** Un niveau en travaux, tel que le dessine `creerMaisonEnChantier` ; null : fini, ou pas commencé. */
-export function travauxDuNiveau(etat: EtatJeu, plan: PlanMaison): { dessin: DessinChantier; couverte: boolean } | undefined {
-  const o = entiers.get(plan);
-  if (!o || niveauPret(etat, o.plan, o.n)) return undefined;
-  const e = etapeMaison(etat, nomDuNiveauBati(o.plan.id, o.n));
-  return !e || e.finie ? undefined : { dessin: Object.fromEntries(Object.entries(e.dessin).map(([k, v]) => [k, cran(v)])) as unknown as DessinChantier, couverte: false };
-}
 /** Change dès qu'un étage avance : la scène est alors à refaire. */
 export function cleDesTravaux(etat: EtatJeu): string {
   const l = etat.simulation?.chantiers?.filter((c) => c.genre === 'maison' && lireNom(c.id));
@@ -127,8 +121,8 @@ export function piecesDesEtages(etat: EtatJeu, plan: PlanMaison, voulu = false):
     const cle = `E|${morceau}|${n}|${cleDe(p)}`;
     res.push({ id: `E:${h.id}/${morceau}${plus.voile ? '/voile' : ''}`, cle, sujet: { genre: 'etage', plan: { ...p, x: 0, y: 0 }, morceau, n }, place, ...plus });
   };
-  const ici = voulu && n ? h : debout;
-  if (!n) ajouter(debout, 'toit', { avecToit: true });
+  const ici = voulu ? h : debout;
+  if (!n) ajouter(ici, 'toit', { avecToit: true });
   if (n) ajouter(ici, 'dessous');
   ajouter(debout, 'dedans', { dedans: true });
   ajouter(debout, 'dehors');
@@ -147,6 +141,13 @@ export function piecesDesEtages(etat: EtatJeu, plan: PlanMaison, voulu = false):
     res.push({ id: `E:${h.id}/chantier`, cle: `E|chantier|${Object.values(dessin).join()}|${cleDe(h)}`, sujet: { genre: 'etage', plan: { ...v, x: 0, y: 0 }, morceau: 'chantier', n: o.n, dessin }, place, avecToit: true });
   }
   return res;
+}
+/** La place qu'il prend, autour de l'origine : rien n'en dépasse. */
+export function boiteDuSujet(s: SujetEtage): Boite {
+  const b = boiteMaison({ ...s.plan, x: 0, y: 0 });
+  // Un balcon, un escalier du dehors : ils ne dépassent que là.
+  const d = s.morceau === 'dehors' ? MARGE_ETAGES : 2.2;
+  return { x0: b.x0 - d, y0: b.y0 - d, x1: b.x1 + d, y1: b.y1 + d };
 }
 /** Les objets d'un de ces sujets, autour de l'origine. */
 export function objetsDuSujet(s: SujetEtage): ObjetScene[] {

@@ -1,4 +1,4 @@
-import type { Aimant, PlanTout, ResultatDetaille } from '../../../modele';
+import type { Aimant, Liaison, Niveau, PlanTout, ResultatDetaille } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
 import type { Marque } from '../../contrat';
 import type { Choisie, Touchee } from '../selection';
@@ -32,6 +32,8 @@ export type Main =
   | { genre: 'pont'; sol: string }
   | { genre: 'materiau'; source: 'mur' | 'toit'; id: string }
   | { genre: 'plan'; plan: PlanTout }
+  /** Bâtir en hauteur : un étage ou un grenier, une échelle ou un escalier, une lucarne (`../construire/hauts.ts`). */
+  | ({ genre: 'haut' } & ({ quoi: 'niveau'; n: Niveau } | { quoi: 'lucarne' } | { quoi: 'liaison'; forme: Liaison['forme']; richesse: number; double?: true; angle?: number }))
   /** La copie d'une chose bâtie : elle n'existe pas tant que « Bâtir » ne l'a pas commandée. `angle` : ce qu'on l'a tournée. */
   | { genre: 'copie'; de: Choisie; angle?: number };
 

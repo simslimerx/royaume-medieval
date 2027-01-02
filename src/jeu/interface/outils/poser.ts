@@ -18,6 +18,7 @@ import { decales, deplacer, essaiDeplacer } from './deplacer';
 import { angleDe, appliquerRotation } from './tourner';
 import { type Choisie, enChoisie } from '../selection';
 import { estMural } from './mural';
+import { apresHaut, essaiHaut } from '../construire/hauts';
 import { cadreMeuble } from './poignees';
 import { Suivi } from './suivi';
 import { enChaine } from './tracer';
@@ -92,6 +93,7 @@ function essai(s: Session, base: EtatJeu, m: Posable, p: Vec): Essai | null {
       if (loin) return { r: { ok: false, raison: loin }, fantomes };
       return { r: m.type === 'moulin_eau' && r.ok ? { ...r, avis: eau ? ROUE.oui : ROUE.non } : r, fantomes };
     }
+    case 'haut': return essaiHaut(s, base, m, p);
     case 'ouverture':
       return { r: poserOuvertureAuPoint(base, m.type, p, rayonMur(s), undefined, m.libre ? undefined : m.style, m.libre) };
     case 'plan': {
@@ -155,6 +157,7 @@ export function poseur(s: Session, m: Posable): Suivi {
       if (!r) return;
       // La copie est faite : elle reste choisie.
       if (m.genre === 'copie') return s.prendre(null);
+      if (m.genre === 'haut') return apresHaut(s, m, r.cible && 'maisonId' in r.cible ? r.cible.maisonId : undefined);
       if (m.genre === 'plan') {
         s.prendre(null);
         return s.passerEnMaison();

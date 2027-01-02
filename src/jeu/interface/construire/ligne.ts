@@ -18,6 +18,7 @@ import type { Session } from '../session';
 import { RIEN_A_PAYER } from './enReserve';
 import { nomCulture } from '../vivres';
 import { prixAuMetre, prixEnsemble } from './modeles';
+import { ligneHaute } from './hauts';
 
 /** La ligne au-dessus de la barre, pendant qu'on place, peint, trace ou retouche : le nom, la mesure, le prix. Sans DOM. */
 export interface Ligne {
@@ -96,6 +97,7 @@ export function lireLigne(s: Session): Ligne | null {
   }
   if (main?.genre === 'copie') return { nom: 'Copie', morceaux: s.vit ? prixCopie(s, main.de) : [{ texte: 'Gratuit ici' }] };
   if (main?.genre === 'meuble' && main.reserve !== undefined) return { nom: MEUBLES[main.type]?.nom ?? 'Meuble', morceaux: [{ texte: RIEN_A_PAYER }] };
+  if (main?.genre === 'haut') return ligneHaute(s, main);
   if (s.placement || enSerie(main)) {
     const d = devisDuMoment(s);
     const nom = main?.genre === 'ouverture' && main.libre ? 'Passage' : d?.nom ?? (main?.genre === 'plan' ? main.plan.nom : main && 'type' in main ? ficheExterieur(main.type)?.nom : '') ?? '';

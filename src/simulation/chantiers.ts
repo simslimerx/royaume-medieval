@@ -1,3 +1,4 @@
+import { brancherAcheve } from './etages-acheve';
 import { RANG, arracherLesRangs, cepsEnTrop, plantation, planterLeRang, rangsTousFaits, recenserLesRangs, reprendreDesRangs } from './treilles';
 import { PASSAGE, finitionNeuve, quantiteEnClair, coutAmelioration, coutExterieur, coutMeuble, devisMaison, recettePoste, recetteExterieur, recetteMeuble } from '../economie';
 import { ficheExterieur } from '../donnees/exterieur';
@@ -37,7 +38,7 @@ import { clePortail, clesPont, ouvrageDe } from './troncons';
 import { accorderCaravane, couvert, litDeCaravane, monter, pieceDe, prendrait, reprendreLit, reste as resteDeCaravane } from './caravane';
 import { LIT_CARAVANE, MONTAGE } from './donnees/caravane';
 import { accorderRanges, faitDuRange, remettreEnReserve } from './mobilier';
-import { avecNiveaux, brancherAcheve, estToitPerdu, hausseDe, hausseDuNom, lireNom, niveauDuNom, niveauPret, origineDe, peutCommencer, postesHauts, quantiteReelle, recetteHaute, solsDesBalcons } from './etages-maisons';
+import { avecNiveaux, estToitPerdu, hausseDe, hausseDuNom, lireNom, niveauDuNom, niveauPret, origineDe, peutCommencer, postesHauts, quantiteReelle, recetteHaute, solsDesBalcons } from './etages-maisons';
 import { auSol } from './niveaux-grille';
 import { besoinAuMetre, estAuMetre, inscrireTraces, ouvrerAuMetre, placeAuMetre, totalAuMetre } from './ouvrages';
 

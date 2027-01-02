@@ -3,7 +3,7 @@ import type { IdRessource } from '../../donnees/ressources';
 import type { ResultatDetaille } from '../../modele/resultat';
 import * as M from '../../modele';
 import * as C from '../../modele/chantier-etages';
-import { activerDemeures } from '../../simulation';
+import { ID_JOUEUR, activerDemeures } from '../../simulation';
 import { type P, batiTout, batirPiece, donner } from './ferme';
 import { domaine, sansSouci, vider } from './entrepots';
 
@@ -45,4 +45,38 @@ export function garnirChantier(L: Logis, q: Readonly<Partial<Record<IdRessource,
   let e: EtatJeu = { ...L.e, simulation };
   Object.entries(q).forEach(([r, n], i) => { e = donner(e, r as IdRessource, n, { x: L.o.x + 12 + i * 1.6, y: L.o.y + 2 }); });
   return { ...L, e };
+}
+
+/** Le hameau de la vue `etagesmaison` : la maison du joueur, sans étage ; une voisine finie, avec étage et grenier ; une autre à balcon, avec son escalier du dehors ; et une chaumière basse. */
+export function hameau(): { e: EtatJeu; chez: P; voisine: P; balcon: P; basse: P; ids: Readonly<Record<'chez' | 'voisine' | 'balcon' | 'basse', string>> } {
+  const L = logis({ l: 7, h: 6, lit: true });
+  let { e } = L;
+  // La caravane du départ s'en va plus loin : on ne regarde que les maisons.
+  const c = e.simulation!.caravane;
+  e = { ...e, exterieurs: e.exterieurs.filter((x) => x.id !== c?.objetId) };
+  const maison = (x: number, y: number, l: number, h: number, mur: string, toit: string): { id: string; o: P } => {
+    const o = { x: L.o.x + x, y: L.o.y + y };
+    e = batirPiece(e, o, { x: o.x + l, y: o.y + h });
+    const { id } = M.pieceSous(e, { x: o.x + 1, y: o.y + 1 })!.maison;
+    e = ok(M.changerToit(ok(M.changerMateriauMur(e, id, mur)), id, toit));
+    e = ok(M.poserOuvertureAuPoint(e, 'porte', { x: o.x + l / 2, y: o.y + h }, 1, 1, 'porte_planches'));
+    return { id, o };
+  };
+  const V = maison(10, 0, 6, 5, 'colombages', 'tuiles');
+  const B = maison(0, 10, 7, 5, 'pierre', 'ardoise');
+  const C0 = maison(10, 9, 5, 4, 'torchis', 'chaume');
+  for (const [a, b] of [[[0, 5], [0, 8]], [[0, 8], [7, 8]], [[7, 8], [7, 5]]] as const) e = ok(M.poserMur(e, { x: B.o.x + a[0], y: B.o.y + a[1] }, { x: B.o.x + b[0], y: B.o.y + b[1] }, { genre: 'poteaux' }));
+  for (const [id, n] of [[V.id, 1], [V.id, M.GRENIER], [B.id, 1]] as const) e = ok(C.ajouterNiveau(e, id, n));
+  e = ok(C.poserLiaison(e, 0, { forme: 'echelle', richesse: 3, point: { x: V.o.x + 1, y: V.o.y + 1 } }));
+  e = ok(C.poserLiaison(e, 0, { forme: 'tournant', richesse: 4, point: { x: B.o.x + 5.4, y: B.o.y + 1.4 } }));
+  e = aNiveau(e, 1, (v) => M.peindreSol(v, Array.from({ length: 84 }, (_, i) => ({ x: B.o.x * 2 + (i % 14), y: (B.o.y + 5) * 2 + Math.floor(i / 14) })), 'bois'));
+  e = aNiveau(e, 1, (v) => M.poserOuvertureAuPoint(v, 'porte', { x: B.o.x + 2, y: B.o.y + 5 }, 1, 1, 'porte_planches'));
+  e = aNiveau(e, 1, (v) => M.poserMeuble(v, { type: 'lit_planches', point: { x: V.o.x + 4.6, y: V.o.y + 1.6 }, angle: 0 }));
+  e = aNiveau(e, M.GRENIER, (v) => M.poserMeuble(v, { type: 'coffre', point: { x: V.o.x + 4, y: V.o.y + 3.6 }, angle: 0 }));
+  e = batiTout(e);
+  e = garnirChantier({ ...L, e, o: { x: L.o.x - 16, y: L.o.y } }).e;
+  const s = e.simulation!;
+  e = { ...e, simulation: { ...s, ...(s.richesse && { richesse: { ...s.richesse, rang: 3, niveau: 12 } }), personnes: s.personnes.map((p) => (p.id === ID_JOUEUR ? { ...p, x: L.o.x + 8.5, y: L.o.y + 7.5, chemin: [] } : p)) } };
+  const au = (o: P, l: number, h: number): P => ({ x: o.x + l / 2, y: o.y + h / 2 });
+  return { e, chez: au(L.o, 7, 6), voisine: au(V.o, 6, 5), balcon: au(B.o, 7, 5), basse: au(C0.o, 5, 4), ids: { chez: L.id, voisine: V.id, balcon: B.id, basse: C0.id } };
 }

@@ -4,6 +4,8 @@ import {
   type Historique, type Magasin, type PlanPersonnel, annuler, creerHistorique, deserialiser, deserialiserPlans, enregistrerPlan, etatInitial, mettreEnMurs, passerLeTemps, peutAnnuler, peutRefaire,
   pousser, refaire, reglerHeure, reglerVitesse, serialiser, serialiserPlans, supprimerPlan,
 } from '../../modele';
+import type { Niveau, ResultatDetaille } from '../../modele';
+import { rendreOutils, vueOutils } from '../../modele/chantier-etages';
 import { VITESSES } from '../../modele/horloge';
 import { unir } from '../../modele/masque';
 import { DELAI_DEMOLITION } from '../../simulation/donnees/chantiers';
@@ -61,8 +63,47 @@ export class Partie {
     this.h = creerHistorique(mettreEnMurs(etat));
   }
 
-  get etat(): EtatJeu {
+  /** La partie entière, avec tous les niveaux de ses maisons. */
+  get reel(): EtatJeu {
     return this.h.present;
+  }
+
+  // ───────────── Construire à un étage ─────────────
+
+  /** Le niveau des maisons que les outils de Construire ont sous la main ; 0 : le bas, et la partie telle qu'elle est. */
+  niveau = 0;
+  private vue: { reel: EtatJeu; n: number; etat: EtatJeu } | null = null;
+  /** La partie entière d'où vient, ou que donnerait, chaque état vu d'un étage. */
+  private readonly entiers = new WeakMap<EtatJeu, ResultatDetaille>();
+  /** Ce que lisent et changent les outils : à un étage, chaque maison n'y a que ce niveau-là. */
+  get etat(): EtatJeu {
+    return this.niveau ? this.vuDIci(this.reel) : this.reel;
+  }
+  private vuDIci(reel: EtatJeu): EtatJeu {
+    if (this.vue?.reel !== reel || this.vue.n !== this.niveau) {
+      this.vue = { reel, n: this.niveau, etat: vueOutils(reel, this.niveau) };
+      this.entiers.set(this.vue.etat, { ok: true, etat: reel });
+    }
+    return this.vue.etat;
+  }
+  /** La partie entière que donnerait cet état vu d'un étage, ou pourquoi il ne tient pas ; lui-même, en bas. */
+  entier(vu: EtatJeu, base?: EtatJeu): ResultatDetaille {
+    if (!this.niveau) return { ok: true, etat: vu };
+    let r = this.entiers.get(vu);
+    if (!r) {
+      const de = base && this.entiers.get(base);
+      this.entiers.set(vu, (r = rendreOutils(de?.ok ? de.etat : this.heures.get(vu.horloge) ?? this.reel, this.niveau as Niveau, vu)));
+    }
+    return r;
+  }
+  /** Une commande qui parle de la maison entière (un étage, un escalier), donnée d'ici : son résultat se montre et se valide comme celui des autres outils. */
+  surLeTout<R extends { ok: true; etat: EtatJeu } | { ok: false }>(commande: (reel: EtatJeu, n: number) => R, base: EtatJeu = this.etat): R {
+    const de = this.niveau ? this.entiers.get(base) : null;
+    const r = commande(de?.ok ? de.etat : this.niveau ? this.reel : base, this.niveau);
+    if (!r.ok || !this.niveau) return r;
+    const etat = vueOutils(r.etat, this.niveau);
+    this.entiers.set(etat, { ok: true, etat: r.etat });
+    return { ...r, etat };
   }
   get peutAnnuler(): boolean {
     return peutAnnuler(this.h);
@@ -73,7 +114,7 @@ export class Partie {
     return peutRefaire(this.h) && !(this.enTrace && (this.brouillon!.rendu ? suite : !suite));
   }
   get vide(): boolean {
-    const { maisons, enceintes = [], dallages = [], meubles, exterieurs, traces, simulation } = this.etat;
+    const { maisons, enceintes = [], dallages = [], meubles, exterieurs, traces, simulation } = this.reel;
     // La caravane du départ est arrivée avec le joueur : il n'a encore rien bâti.
     const siens = exterieurs.filter((e) => e.id !== simulation?.caravane?.objetId);
     return !maisons.length && !enceintes.length && !dallages.length && !meubles.length && !siens.length && !traces.length;
@@ -84,11 +125,11 @@ export class Partie {
   /** À partir d'ici, ce qui se trace n'est qu'un aperçu : rien n'est commandé, livré ni payé avant `confirmer`. */
   ouvrirBrouillon(): void {
     this.effacer();
-    this.brouillon = { monde: this.etat, pas: this.pas, passe: this.h.passe, base: this.etat };
+    this.brouillon = { monde: this.reel, pas: this.pas, passe: this.h.passe, base: this.reel };
   }
   /** La partie sans ce que l'on trace : ce que lisent Royaume, les réserves et les alertes, car un tracé n'est pas un travail en cours. */
   get monde(): EtatJeu {
-    return this.brouillon?.monde ?? this.etat;
+    return this.brouillon?.monde ?? this.reel;
   }
   /** Un tracé peut-il commencer, ou est-il commencé ? */
   get enBrouillon(): boolean {
@@ -136,7 +177,7 @@ export class Partie {
   /** Le tracé rendu n'est-il que de la vigne ? Elle a sa propre phrase. */
   get rendUneVigne(): boolean {
     const { brouillon: b } = this;
-    return !!b?.rendu && queDeLaVigne(b.monde, this.etat);
+    return !!b?.rendu && queDeLaVigne(b.monde, this.reel);
   }
   private clePrix(rendu: EtatJeu, sim: NonNullable<EtatJeu['simulation']>): readonly unknown[] {
     return [rendu, sim.faits, sim.batis, sim.treilles?.ceps, Math.floor(sim.pas / 60)];
@@ -158,7 +199,7 @@ export class Partie {
     const { simulation } = b.monde;
     if (simulation && this.enTrace) this.h = { ...h, passe: h.passe.map((e, i) => (i >= du ? { ...e, simulation } : e)) };
     this.brouillon = null;
-    this.h = passerLeTemps(this.h, tenirLesNoms(b.monde, this.etat));
+    this.h = passerLeTemps(this.h, tenirLesNoms(b.monde, this.reel));
     this.changer();
   }
   /** Tout ce qui n'est pas bâti s'en va : la partie est exactement celle que l'on aurait eue sans rien tracer. Refaire rend le tracé, d'un seul pas, toujours à bâtir. Vrai s'il y en avait un. */
@@ -219,9 +260,16 @@ export class Partie {
    * `base` : l'état d'où un geste est parti ; tout ce que la vie du jeu a changé depuis (gens, réserves, arbres, portes) est gardé.
    * Ce qui paie ou acquiert n'est jamais du tracé : fait sur le monde si rien n'est tracé, refusé sinon.
    */
-  valider(nouveau: EtatJeu, base?: EtatJeu): boolean {
+  valider(vu: EtatJeu, vuDe?: EtatJeu): boolean {
     // Un tracé rendu ne se retouche pas : « Bâtir », ou « Effacer le tracé ».
     if (this.brouillon?.rendu) return false;
+    if (this.niveau) {
+      const [r, de] = [this.entier(vu, vuDe), vuDe && this.entier(vuDe)];
+      return r.ok && this.entrer(r.etat, de?.ok ? de.etat : undefined);
+    }
+    return this.entrer(vu, vuDe);
+  }
+  private entrer(nouveau: EtatJeu, base?: EtatJeu): boolean {
     const avant = this.h;
     // Un plan tout fait se pose encore en pièces : tout ce qui est gardé est fait de murs.
     // Le temps a pu courir depuis le début du geste : il s'applique à la partie telle qu'elle est, sans rien défaire de ce qui s'est passé.
@@ -244,7 +292,7 @@ export class Partie {
       if (this.enTrace) return false;
       let fait = false;
       this.effacer();
-      fait = this.valider(nouveau, base);
+      fait = this.entrer(nouveau, base);
       this.ouvrirBrouillon();
       return fait;
     }
@@ -266,9 +314,12 @@ export class Partie {
   /** Gestes de construction validés depuis l'ouverture. */
   gestes = 0;
   /** Applique et sauvegarde ce qui n'est pas de la construction (ouvrir une porte, la barrer) : « Annuler » n'y touche pas. */
-  vivre(etat: EtatJeu): void {
-    if (etat === this.etat) return;
-    this.vraiment(() => { this.h = passerLeTemps(this.h, { ...etat, horloge: this.etat.horloge }); });
+  vivre(vu: EtatJeu): void {
+    const r = this.entier(vu);
+    if (!r.ok) return;
+    const { etat } = r;
+    if (etat === this.reel) return;
+    this.vraiment(() => { this.h = passerLeTemps(this.h, { ...etat, horloge: this.reel.horloge }); });
     this.changer();
   }
   /** Un ordre donné hors de la carte : il porte sur le monde, qui ne sait rien de ce que l'on trace. */
@@ -279,7 +330,7 @@ export class Partie {
     if (b) {
       const de = b.monde;
       b.monde = { ...r.etat, horloge: de.horloge };
-      this.h = passerLeTemps(this.h, this.duMonde(reporter(de, b.monde, this.etat), b.monde));
+      this.h = passerLeTemps(this.h, this.duMonde(reporter(de, b.monde, this.reel), b.monde));
       this.oublierPartis(de);
       this.changer();
     } else this.vivre(r.etat);
@@ -289,13 +340,13 @@ export class Partie {
   private readonly achats = new Map<unknown, { avant: unknown; offerts: number; pieces: number }>();
   /** À appeler juste avant de valider un achat de terrain. */
   noterAchat(apres: EtatJeu): void {
-    const [a, b] = [this.etat, apres];
+    const [a, b] = [this.reel, apres];
     if (!a.simulation || !b.simulation || a.carte?.possede === b.carte?.possede) return;
     const [offerts, pieces] = [a.simulation.terrainOffert - b.simulation.terrainOffert, a.simulation.pieces - b.simulation.pieces];
     if (offerts || pieces) this.achats.set(b.carte?.possede, { avant: a.carte?.possede, offerts, pieces });
   }
   private solder(de: EtatJeu): void {
-    const { etat } = this;
+    const { reel: etat } = this;
     const [p, q] = [de.carte?.possede, etat.carte?.possede];
     const rendu = this.achats.get(p);
     const repris = this.achats.get(q);
@@ -359,7 +410,7 @@ export class Partie {
     this.pas--;
     this.h = annuler(this.h);
     this.aRefaire = [{ base: b.base }, ...this.aRefaire];
-    this.h = passerLeTemps(this.h, this.pas === b.pas ? this.duMonde(b.monde, b.monde) : this.duMonde(reporter(b.base, this.etat, b.monde), b.monde));
+    this.h = passerLeTemps(this.h, this.pas === b.pas ? this.duMonde(b.monde, b.monde) : this.duMonde(reporter(b.base, this.reel, b.monde), b.monde));
     this.changer();
   }
   refaire(): void {
@@ -380,7 +431,7 @@ export class Partie {
 
   /** Le nom d'un lieu suit sa pancarte dans l'historique : il part et revient avec elle. */
   private rendre(de: EtatJeu, cible: EtatJeu | undefined): void {
-    if (cible) this.h = passerLeTemps(this.h, rendreNoms(de, this.etat, cible));
+    if (cible) this.h = passerLeTemps(this.h, rendreNoms(de, this.reel, cible));
   }
 
   /** Remplace toute la partie (chargement, nouveau terrain) ; l’historique repart de zéro. */
@@ -406,7 +457,7 @@ export class Partie {
   }
   private readonly souffle = new Souffle();
   reglerHeure(heure: number): void {
-    const r = reglerHeure(this.etat, heure);
+    const r = reglerHeure(this.reel, heure);
     this.vraiment(() => { if (r.ok) this.h = pousser(this.h, r.etat); });
     this.changer();
   }
@@ -418,7 +469,7 @@ export class Partie {
   }
   suspendre(): void {
     if (this.suspension) return;
-    this.suspension = { avant: this.etat.horloge.vitesse, relancee: false };
+    this.suspension = { avant: this.reel.horloge.vitesse, relancee: false };
     this.poserVitesse(0);
   }
   /** Fin de la construction : le temps reprend comme avant. */
@@ -446,22 +497,22 @@ export class Partie {
   }
   /** Arrête le temps, ou le relance comme avant. */
   basculerPause(): void {
-    const { vitesse } = this.etat.horloge;
+    const { vitesse } = this.reel.horloge;
     this.reglerVitesse(vitesse ? 0 : this.avantPause);
   }
   private poserVitesse(v: number): void {
-    const { vitesse } = this.etat.horloge;
+    const { vitesse } = this.reel.horloge;
     if (!v && vitesse) {
       this.avantPause = vitesse;
       this.pauseRetenue?.(vitesse);
     }
-    const r = reglerVitesse(this.etat, v);
+    const r = reglerVitesse(this.reel, v);
     this.vraiment(() => { if (r.ok) this.h = pousser(this.h, r.etat); });
     this.changer();
   }
 
   enregistrerPlan(maisonId: string, nom: string): string | null {
-    const r = enregistrerPlan(this.plans, this.etat, maisonId, nom);
+    const r = enregistrerPlan(this.plans, this.reel, maisonId, nom);
     if (!r.ok) return r.raison;
     this.changerPlans(r.plans);
     return null;
@@ -506,7 +557,7 @@ export class Partie {
   /** Reprend une partie copiée : un pas d'annulation, et les plans s'ajoutent à ceux du joueur. */
   reprendreCopie(lu: { etat: EtatJeu; plans: readonly PlanPersonnel[] | null }): void {
     this.effacer();
-    const { compteur = 0 } = this.etat;
+    const { compteur = 0 } = this.reel;
     this.valider({ ...lu.etat, compteur: Math.max(compteur, lu.etat.compteur ?? 0) });
     this.reglerHeure(lu.etat.horloge.heure);
     const tous = unirPlans(this.plans, lu.plans ?? []);

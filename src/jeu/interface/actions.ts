@@ -1,3 +1,6 @@
+import { GRENIER } from '../../modele/etages-maison';
+import { nomDuNiveau } from '../../modele/chantier-etages';
+import { menuHaut, oterNiveau } from './construire/hauts';
 import { ficheExterieur } from '../../donnees/exterieur';
 import { MEUBLES } from '../../donnees/meubles';
 import { MURS, SOLS, TOITS } from '../../donnees/materiaux';
@@ -119,7 +122,7 @@ export function barreOutil(s: Session): Action[] | null {
   const batir = (possible: boolean, faire: () => void, mot = 'Bâtir', id = 'batir'): Action => a(id, mot, 'valider', faire, { principal: true, inactif: !possible, ...(id === 'valider-zone' && { commande: 'valider-zone' }) });
   if (s.placement) {
     const { placement: p } = s;
-    const tourne = p.main.genre === 'copie' ? seTourne(s.partie.etat, p.main.de) : (p.main.genre === 'meuble' || p.main.genre === 'exterieur') && !estMural(p.main);
+    const tourne = p.main.genre === 'copie' ? seTourne(s.partie.etat, p.main.de) : p.main.genre === 'haut' ? p.main.quoi === 'liaison' : (p.main.genre === 'meuble' || p.main.genre === 'exterieur') && !estMural(p.main);
     return [annuler, ...(tourne ? [a('tourner', 'Tourner', 'tourner', () => tournerDe(s, QUART))] : []), batir(p.bon, () => s.batirIci())];
   }
   if (s.pont) {
@@ -172,6 +175,11 @@ function composer(s: Session): PetitMenu | null {
     if (q) return { titre: q.pont ? 'Pont' : (SOLS[q.sol]?.nom ?? 'Sol'), ...(q.pont && { sous: SOLS[q.sol]?.nom ?? '' }), actions: [
       a('continuer', 'Continuer', 'pinceau', () => (q.pont ? s.prendrePont(q.sol) : s.prendreSol(q.sol))),
       a('supprimer', 'Enlever', 'supprimer', () => { s.enleverSol(); s.ouvrirConstruire(); }, { danger: true }),
+    ] };
+    const haut = s.hautChoisi && menuHaut(s);
+    if (haut) return { titre: haut.titre, ...(haut.sous && { sous: haut.sous }), actions: [
+      ...(haut.richesse ? [a('ameliorer', 'Améliorer', 'monter', haut.richesse)] : []),
+      a('supprimer', 'Enlever', 'supprimer', haut.enlever, { danger: true }),
     ] };
     return s.champChoisi ? menuChamp(s, s.champChoisi) : null;
   }
@@ -300,6 +308,20 @@ function menuMaison(s: Session, m: PlanMaison, pieceId: string | undefined, o: C
   // Bâtie, elle ne se déplace ni ne tourne : on ne le propose pas.
   const mobile = !s.vit || libres || peutDeplacerMaison(etat, id).possible;
   const surface = m.pieces.reduce((x, p) => x + Math.abs(aire(p.contour)), 0);
+  // Là-haut, on change ce qu'il y a à ce niveau ; la maison, elle, se déplace et se copie d'en bas.
+  const la = s.partie.niveau;
+  if (la) return {
+    titre: nomDuNiveau(la), sous: `${metres(surface)}\u00a0m², ${n > 1 ? `${n} pièces` : 'une pièce'}`,
+    actions: [
+      ...(la === GRENIER ? [] : [o.changer('mur', 'Murs', 'mur')]),
+      ...(dans ? [a('sol', 'Sol', 'sol', () => {
+        if (!pieceId) s.selection.choisir({ genre: 'piece', maisonId: id, pieceId: dans });
+        s.construire.changer('sol');
+      })] : []),
+      a('agrandir', 'Retoucher', 'agrandir', () => s.construire.retoucher('agrandir')),
+      a('supprimer', 'Ôter', 'supprimer', () => s.construire.demander({ titre: la === GRENIER ? 'Ôter ce grenier ?' : 'Ôter cet étage ?', texte: MOITIE('le'), faire: () => void oterNiveau(s, id) }), { danger: true, dit: 'Ôter tout ce niveau' }),
+    ],
+  };
   return {
     titre: libres ? (m.souvenirs?.length ? 'Maison ouverte' : 'Murs libres') : direPieces(n, nombreHalles(etat, id)).replace(/, une? pièce$|, 1 pièce$/, ''),
     ...(!libres && { sous: `${metres(surface)}\u00a0m², ${n > 1 ? `${n} pièces` : 'une pièce'}` }),
@@ -480,5 +502,6 @@ export function consigne(m: Main, coins = 0): string {
     case 'materiau': return m.source === 'toit' ? `${TOITS[m.id]?.nom ?? 'Toit'} : touche une maison.` : `${MURS[m.id]?.nom ?? 'Matériau'} : touche une pièce.`;
     case 'copie': return 'La copie : glisse, ou touche sa place, puis Bâtir.';
     case 'plan': return `${m.plan.nom} : glisse, ou touche sa place, puis Bâtir.`;
+    case 'haut': return m.quoi === 'niveau' ? 'Touche la maison, puis Bâtir.' : m.quoi === 'lucarne' ? 'Lucarne : touche le toit, puis Bâtir.' : `${m.forme === 'echelle' ? 'Échelle' : 'Escalier'} : touche sa place, puis Bâtir.`;
   }
 }

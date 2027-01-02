@@ -21,6 +21,7 @@ import type { Session } from '../session';
 import { type Contenu } from '../tiroirs/contenus';
 import { type Extraire, carte, vignette } from '../tiroirs/etagere';
 import { dessinerPlan } from '../tiroirs/plans';
+import { imageHaute } from './hauts';
 import { lireAFaire } from './aFaire';
 import { dessinTerrain } from './dessins';
 import { compterGardes, enMainDepuisLaReserve } from './enReserve';
@@ -127,6 +128,7 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
   // ───────────── Les cases ─────────────
   function image(m: Modele, c: Case | null, look = m.dessin ?? 0): HTMLElement {
     if (m.finition && m.entree) return imageMeuble(peintre, m.entree, look, m.finition);
+    if (m.haut) return imageHaute(peintre, m, look);
     if (m.entree && c?.quoi.genre !== 'pont') return vignette(peintre, m.entree, look);
     if (m.plan) {
       const { plan } = m;
@@ -378,7 +380,7 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
     }));
     indiquerSuite(zone);
     const looks = m.looks.length > 1 ? h('div', 'looks-k', ...vignettesDe(m, !!k.liste!.change).map((i) => {
-      const b = bouton('look-k', () => { look = i; dessinerListe(); }, ...(i === null ? [h('span', 'varie-k', ...[0, 1, 2, 3].map((j) => vignette(peintre, m.entree!, j % m.looks.length)))] : [vignette(peintre, m.entree!, i)]));
+      const b = bouton('look-k', () => { look = i; dessinerListe(); }, ...(i === null ? [h('span', 'varie-k', ...[0, 1, 2, 3].map((j) => vignette(peintre, m.entree!, j % m.looks.length)))] : [m.haut ? imageHaute(peintre, m, i) : vignette(peintre, m.entree!, i)]));
       b.dataset.cle = `look/${i}`;
       b.setAttribute('aria-label', i === null ? 'Varié : un autre à chaque fois' : m.looks[i]!);
       presser(b, i === look);

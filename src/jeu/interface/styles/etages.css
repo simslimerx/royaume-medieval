@@ -22,3 +22,8 @@
   .etages:not([hidden]) ~ .moi.moi.moi { right: calc(var(--cote, 0px) + 66px); }
   :is(.annonces, .rangee-vie.rangee-vie):has(~ .etages:not([hidden])) { right: calc(var(--cote, 74px) + 60px); }
 }
+/* Les étages des maisons : la colonne glisse du bord quand on s'approche, et s'en va quand on recule. */
+.etages.maison { opacity: 0; transform: translateX(18px) scale(.94); transform-origin: right center; transition: opacity .35s ease, transform .35s cubic-bezier(.2, .9, .3, 1.15); overflow: hidden auto; scrollbar-width: none; }
+.etages.maison.la { opacity: 1; transform: none; }
+.etages.maison .niveau { transition: background .2s, color .2s; }
+@media (prefers-reduced-motion: reduce) { .etages.maison, .etages.maison .niveau { transition: none; } }

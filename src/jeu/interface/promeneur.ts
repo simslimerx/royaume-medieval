@@ -79,16 +79,16 @@ export class Promeneur {
     return !!p?.ordres?.length || (DEMANDES.test(p?.activite?.cle ?? '') && !aSesDebuts(etat));
   }
   /** Un simple toucher du sol. Occupé, il continue, et l'on dit le geste qui l'envoie. */
-  toucher(p: Vec): (() => void) | null {
-    if (!this.occupe) return this.aller(p);
+  toucher(p: Vec, etage?: number): (() => void) | null {
+    if (!this.occupe) return this.aller(p, etage);
     this.s.avis('Il fait ce que tu lui as demandé. Pour l’envoyer ici, tiens le doigt sur le sol.', 'info', true);
     return null;
   }
   /** L'envoie à cet endroit. Rend de quoi l'oublier : le début d'un double toucher n'était pas un ordre. */
-  aller(p: Vec): (() => void) | null {
+  aller(p: Vec, etage?: number): (() => void) | null {
     const { s } = this;
     const avant: (Vec & { etage?: number }) | null = joueur(s.partie.etat)?.voyage ?? this.but();
-    const r = allerA(s.partie.etat, p);
+    const r = allerA(s.partie.etat, p, etage);
     if (!r.ok) {
       s.avis(r.raison, 'limite', true);
       return null;

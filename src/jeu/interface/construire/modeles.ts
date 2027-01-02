@@ -22,6 +22,7 @@ import { nomDeZone } from '../dictee';
 import { TEXTES_ZONES } from './textesZones';
 import { type EnReserve, RIEN_A_PAYER, gardesDe, seulementEnReserve } from './enReserve';
 import { MATIERES, type Quoi } from './sections';
+import { type MainHaut, detailHaut, modelesHauts } from './hauts';
 
 /** Les modèles d'une case : ce que dit chaque ligne, et ce que coûte celle que l'on regarde. Sans DOM. */
 
@@ -39,6 +40,8 @@ export interface Modele {
   /** Un plan gardé par le joueur : il peut le jeter. */
   perso?: boolean;
   culture?: IdCulture;
+  /** Un étage, une échelle, un escalier, une lucarne : ce que l'on prend en main, et son niveau. */
+  haut?: { main: MainHaut; niveau: number };
   /** On le montre, sans en proposer un neuf : trop haut, déjà à soi, ou refusé. */
   acquis?: boolean;
   /** Il attend déjà, tout fait : le placer ne coûte rien. */
@@ -152,6 +155,7 @@ export function modelesDe(s: Session, q: Quoi): Modele[] {
   const { etat } = s.partie;
   switch (q.genre) {
     case 'maison': return plansDe(s);
+    case 'haut': return modelesHauts(s, q.quoi);
     case 'champ': return culturesDe(s);
     case 'mon-terrain': return [simple('travail/agrandir', 'Agrandir', TRAVAIL_DIT('agrandir')), simple('travail/rendre', 'Rendre', TRAVAIL_DIT('rendre'))];
     case 'commun': return [simple(etat.simulation?.terres ? 'zone/commun' : 'commun', 'Zone commune', etat.simulation?.terres ? TEXTES_ZONES.commune.lignes : [['À quoi cela sert', 'Le puits, le four, le moulin et le fumoir qui s’y trouvent servent à toutes les familles.']])];
@@ -193,6 +197,7 @@ export function viseDe(etat: EtatJeu, l: readonly Modele[]): Modele | undefined 
 /** Le prix, au bas de la liste. */
 export function detailDe(s: Session, q: Quoi, m: Modele): Detail {
   const { etat } = s.partie;
+  if (m.haut) return detailHaut(s, m);
   if (q.genre === 'pont') return ((d) => ({ ...d, temps: d.temps === 'Gratuit' ? 'Gratuit' : 'Prix pour un mètre, sur 2 m de large' }))(prixAuMetre(etat, { genre: 'pont', type: m.entree!.id, largeur: 2 }, 1, true));
   if (m.plan) {
     const d = s.vit ? devisDePlan(etat, planComplet(s, m.plan).maison, m.plan.nom) : null;
@@ -230,6 +235,7 @@ export interface Signe {
 export function niveauDuModele(etat: EtatJeu, m: Modele): number | null {
   if (m.perso) return null;
   const riche = auxNiveaux(etat);
+  if (m.haut) return riche ? m.haut.niveau : null;
   if (m.entree && m.cle.startsWith('finition/')) {
     const vers = m.cle.slice(9) as IdFinition;
     const f = MEUBLES[m.entree.id];
@@ -260,7 +266,7 @@ export function signeDe(etat: EtatJeu, m: Modele, d: Detail): Signe {
  */
 export function vignettesDe(m: Modele, change = false): (number | null)[] {
   const l = m.looks.length ? m.looks.map((_, i) => i) : [0];
-  return m.looks.length < 2 || change ? l : m.entree?.source === 'meuble' ? [...l, null] : [null, ...l];
+  return m.looks.length < 2 || change || m.haut ? l : m.entree?.source === 'meuble' ? [...l, null] : [null, ...l];
 }
 /** Ce que fait le bouton rouge. */
 export function motDe(q: Quoi, m?: Modele): 'Placer' | 'Peindre' | 'Tracer' {
