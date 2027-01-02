@@ -418,8 +418,6 @@ export interface Personne {
   bougies?: number;
   /** Elle est allumée en ce moment : au sous-sol, ou dehors la nuit. */
   eclaire?: true;
-  /** « Au sous-sol seulement » : elle reste éteinte dehors, la nuit. Choisi par le joueur, ou par ses gens quand ils l'ont prise seuls. */
-  lumiereEnBas?: true;
   /** Sous terre, sans aucune lumière : il va lentement. */
   noir?: true;
   /** Entre deux étages. */

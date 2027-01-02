@@ -52,6 +52,8 @@ export function maisonNeuve(r: Richesse = 0): Logis {
     poulie: mettre(idRiche('poulie', r), p(33, 14)),
   };
   e = S.avancer(batiTout(e), 0.02);
+  // Tout le monde dort dans la chambre : sans ce réglage, la lanterne s'éteindrait, et le paravent n'aurait pas d'ombre à montrer.
+  e = bon(S.reglerLanterne(e, pose.lanterne, 'nuit')).etat;
   const v: Logis = { e, maison, chambre: p(33, 18), salle: p(27, 18), pose, cle: p };
   logis.set(r, v);
   return v;

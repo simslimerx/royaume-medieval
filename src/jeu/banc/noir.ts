@@ -23,7 +23,7 @@ function sousSol(m: PlanMurs, n: Niveau, dedans: string): EtageMaison {
     ouvertures: m.ouvertures.filter((o) => o.id === dedans).map((o) => ({ ...o, id: id(o.id), pieceId: id(o.pieceId), ...(o.murId !== undefined && { murId: id(o.murId) }) })),
   };
 }
-export interface SceneNoire { e: EtatJeu; maison: string; /** Le milieu de la maison, et de chacune de ses pièces. */ milieu: P; gauche: P; droite: P; lampadaire: P; /** Portes : entre les pièces (en bas, puis à chaque sous-sol), et dehors. */ dedans: string; dehors: string; caves: readonly string[] }
+export interface SceneNoire { e: EtatJeu; maison: string; /** Le milieu de la maison, et de chacune de ses pièces. */ milieu: P; gauche: P; droite: P; lampadaire: P; /** Portes : entre les pièces (en bas, puis à chaque sous-sol), et dehors. */ dedans: string; dehors: string; caves: readonly string[]; /** La lanterne posée dans la pièce de gauche. */ posee: string }
 let base: SceneNoire | null = null;
 export function noir(): SceneNoire {
   if (base) return base;
@@ -41,8 +41,11 @@ export function noir(): SceneNoire {
   e = ok(M.poserExterieur(e, { type: 'torche_jardin', point: p(28, 22) })).etat;
   e = batiTout(e);
   e = ok(S.activerDemeures(e)).etat;
+  // Personne n'est éveillé près d'elle : on la veut allumée quand même, pour voir où va sa lumière.
+  const posee = e.meubles.find((m) => m.type === 'lanterne')!.id;
+  e = ok(S.reglerLanterne(e, posee, 'nuit')).etat;
   e = { ...e, maisons: e.maisons.map((m) => (m.id === id ? { ...m, etages: [sousSol(m as PlanMurs, -2, dedans), sousSol(m as PlanMurs, -1, dedans)] } : m)) };
-  base = { e, maison: id, milieu: p(30, 18.5), gauche: p(27.6, 18.6), droite: p(32, 18.5), lampadaire: p(34.9, 18.5), dedans, dehors, caves: [nom(100_000)(dedans), nom(200_000)(dedans)] };
+  base = { e, maison: id, milieu: p(30, 18.5), gauche: p(27.6, 18.6), droite: p(32, 18.5), lampadaire: p(34.9, 18.5), dedans, dehors, caves: [nom(100_000)(dedans), nom(200_000)(dedans)], posee };
   return base;
 }
 /** Le même pays, à cette heure, en pause ; `portes` ouvertes. */
@@ -57,11 +60,13 @@ export function enBas(s: SceneNoire, n: -1 | -2, o: { porte?: 'torche' | 'lanter
     ...(o.posees ? [meuble(7, 'lanterne', ici(-3.2, 1.6), n), meuble(8, 'lanterne', ici(3.2, -1.6), n)] : []),
   ];
   const garni = batiTout({ ...s.e, meubles: [...s.e.meubles, ...meubles] });
-  const sim = garni.simulation!;
+  // Une au moins n'a personne dans sa pièce : toutes deux « Toute la nuit ».
+  const quand = o.posees ? [7, 8].map((i) => ({ id: `meuble-${900_000 + i}`, reste: 10, quand: 'nuit' as const })) : [];
+  const sim = { ...garni.simulation!, demeures: { ...garni.simulation!.demeures!, lanternes: [...(garni.simulation!.demeures!.lanternes ?? []), ...quand] } };
   const e = aLHeure({
     ...garni,
     simulation: { ...sim, ...(o.porte && { ranges: [...(sim.ranges ?? []), { id: 'meuble-900006', type: o.porte, modele: 0, graine: 6, finition: 'brut' as const, qualite: 1, maisonId: s.maison, depuis: 0, ...(o.richesse && { richesse: o.richesse }) }] }), personnes: sim.personnes.map((q) => (q.statut === 'joueur' ? { ...q, ...s.gauche, chemin: [], auNiveau: n, ...(o.porte ? { lumiere: 'meuble-900006', eclaire: true as const } : { noir: true as const }) } : q)) },
-  }, 11, o.ouverte ? s.caves : []);
+  }, 23, o.ouverte ? s.caves : []);
   // Le moteur ne place que les meubles du bas : ici, ce niveau EST le bas.
   const vue = M.vueDuNiveau(e, n, s.maison);
   return { e, vue: { ...vue, meubles: vue.meubles.map(({ auNiveau: _n, ...m }) => m) } };
@@ -90,4 +95,9 @@ export function bougiesEnReserve(s: SceneNoire, sur: number, n: number): EtatJeu
     ranges: [...sim.ranges!.filter((r) => r.id !== 'meuble-900011'), lampe('meuble-900011', 'lanterne'), lampe('meuble-900012', 'lanterne', 1), lampe('meuble-900013', 'torche')],
     personnes: sim.personnes.map(({ eclaire: _e, ...q }) => (q.lumiere === undefined ? q : { ...q, ...(sur && { bougies: sur }) })),
   } };
+}
+/** La lanterne posée, à portée du doigt : l'âne est au loin. */
+export function lanterneALaMain(s: SceneNoire): EtatJeu {
+  const sim = s.e.simulation!;
+  return aLHeure({ ...s.e, simulation: { ...sim, ...(sim.attelage && { attelage: { ...sim.attelage, betes: sim.attelage.betes.map((b) => ({ ...b, x: s.milieu.x + 25, y: s.milieu.y })) } }) } }, 23);
 }
