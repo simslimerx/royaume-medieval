@@ -218,6 +218,14 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - Creuser le deuxième sous-sol ? Deux fois plus long, parce qu’on remonte tout de plus loin.
 - Encore à revoir : Deux sous-sols (fond noir) ; La température ; Chaque matériau à sa façon ; Les années passent ; Ce qu’on fait d’une ruine ; Huit meubles neufs ; La fiche d’une maison.
 
+- « Pour les coffres, il serait interessant d'avoir un option ouvert fermé et a mesure que le contenu se remplissent, d'avoir different visuel que le coffre se rempli d'argent par exemple, d'avoir l'option de mettre des tas d'or a terre et de le voir grossir aussi » : ajouté au chapitre 9 (coffres du jeu, contenances du jeu), avec quatre questions.
+- « Sur quel equipement on met les bouteilles de vin et la viande ? » : d'après le jeu, les bouteilles de vin vont au casier à vin ; le vin (non embouteillé) au tonneau, casier à vin, garde-manger, cellier ou cave voûtée ; la viande au saloir, tonneau, fumoir, crochets de cheminée, garde-manger, cellier ou cave voûtée.
+- « avec le vrai visuel du jeux aussi » : coffres, pièces et casier sont peints avec les pinceaux du jeu.
+- « mon but etant de voir le casier a vin se remplir ou se vidait en fonction du nombre de bouteille. » : ajouté au chapitre 5. Aujourd'hui, le casier du jeu (24 places) montre déjà son contenu, mais par 7 bouteilles et 2 tonnelets ; proposé : une place par bouteille.
+- « pour les different visuel des coffres, tu peux le varier avec des diamant, des bijoux, etc, plus le coffre est riche et plus nous aurons une variete dans le visuel » : bagues et bourse dans le coffre à serrure ; colliers, calice et pierres dans le clouté ; diamants, lingots et couronne dans le coffre-fort.
+- « Tu peu aussi augmenter le nombre dactualisation dimage dans le coffre » : le contenu change à chaque ajout, sans paliers.
+- « si tu ne tiens pas compte de mon avis sur le casier a vin, comment tu le concevrais, propose moi 5 version » : croisillons (conseillé), mur de bouteilles, étages avec tonnelets, voûte de pierre, présentoir ; une place par bouteille dans chacun.
+
 ## Pas décidé
 
 Qui entretient, et avec quoi ; ce que changent les états ; comment il est prévenu ; ce qu'on fait d'une ruine ; le coût d'un étage ; combien d'étages au plus.

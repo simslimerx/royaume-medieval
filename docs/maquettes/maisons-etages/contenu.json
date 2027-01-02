@@ -149,6 +149,13 @@
      "dit": "Essaie les trois usages : le vin, les vivres, ou ton trésor."
     },
     {
+     "id": "casier",
+     "nom": "Cinq casiers à vin",
+     "dit": "Touche un casier, puis prends ou range des bouteilles.",
+     "avant": "« Voir le casier se remplir ou se vider. » « Propose-moi cinq versions. »",
+     "fait": "Cinq casiers différents. Chaque bouteille a sa place : tu en prends une, il reste un trou."
+    },
+    {
      "id": "places",
      "nom": "Chaque réserve à sa place",
      "dit": "Touche une denrée : le tableau dit combien de temps elle se garde au grenier, en bas et au sous-sol."
@@ -207,6 +214,13 @@
      "dit": "Touche un nom pour voir le meuble de près et lire à quoi il sert.",
      "avant": "Un chapitre pour de nouveaux meubles.",
      "fait": "Huit meubles pour le grenier, l’étage et le sous-sol. Aucun n’existe déjà dans le jeu."
+    },
+    {
+     "id": "coffres",
+     "nom": "Les coffres qui se remplissent",
+     "dit": "Touche « Remplir » et regarde l’or monter. Ajoute ou enlève aussi un peu à la fois.",
+     "avant": "« Plus le coffre est riche, plus il y a de variété : diamants, bijoux. » « Augmente le nombre d’images dans le coffre. »",
+     "fait": "L’or monte à chaque ajout. Le coffre à serrure (1 500 pièces) montre surtout des pièces, le clouté (4 000) des bijoux, le coffre-fort (10 000) des diamants, des lingots et une couronne. Le surplus fait un tas par terre."
     }
    ]
   },
@@ -681,6 +695,19 @@
    "choisie": 0
   },
   {
+   "chapitre": 5,
+   "cle": "casier-modele",
+   "texte": "Quel casier à vin ?",
+   "reponses": [
+    "1. Les croisillons",
+    "2. Le mur de bouteilles",
+    "3. Les étages, avec les tonnelets",
+    "4. La voûte de pierre",
+    "5. Le présentoir",
+    "Les cinq, du plus simple au plus riche"
+   ]
+  },
+  {
    "chapitre": 6,
    "cle": "dire",
    "texte": "La chaleur, dite comment ?",
@@ -835,6 +862,51 @@
     "J’écris lesquels dans la case du haut"
    ],
    "choisie": 0
+  },
+  {
+   "chapitre": 9,
+   "cle": "coffre-ouvrir",
+   "texte": "Comment ouvrir et fermer un coffre ?",
+   "reponses": [
+    "Je touche le coffre, puis « Ouvrir » ou « Fermer », et il reste comme ça",
+    "Il s’ouvre tout seul quand quelqu’un s’en sert, puis se referme"
+   ]
+  },
+  {
+   "chapitre": 9,
+   "cle": "coffre-abri",
+   "texte": "Un coffre ouvert garde-t-il l’argent à l’abri du prêteur ?",
+   "reponses": [
+    "Oui, ouvert ou fermé : c’est pour la beauté",
+    "Non, seulement s’il est fermé"
+   ]
+  },
+  {
+   "chapitre": 9,
+   "cle": "or-terre",
+   "texte": "Et l’or par terre ?",
+   "reponses": [
+    "Il n’est pas à l’abri du prêteur, mais rien ne se perd",
+    "Il est à l’abri comme dans un coffre"
+   ]
+  },
+  {
+   "chapitre": 9,
+   "cle": "autres-coffres",
+   "texte": "Les autres rangements aussi ?",
+   "reponses": [
+    "Oui : coffres à vêtements, maies à grain, caisses et paniers montrent ce qu’ils contiennent",
+    "Non, seulement les coffres d’argent"
+   ]
+  },
+  {
+   "chapitre": 9,
+   "cle": "tresors",
+   "texte": "Les bijoux et les diamants qu’on voit dans le coffre ?",
+   "reponses": [
+    "C’est pour la beauté : plus il y a d’argent, plus on en voit",
+    "Ce sont mes vrais bijoux et mes vraies pierres, rangés dedans"
+   ]
   },
   {
    "chapitre": 10,
