@@ -11,7 +11,7 @@ import type { PortailPlace } from '../../modele/portails';
 import { espaceDe, estHalle } from '../../modele/halles';
 import { type PlanMaison, contoursExterieurs, estEnMurs, placerOuvertures, segmentsMur } from '../../modele/plan';
 import { contourSalle } from '../../modele/segments-graphe';
-import { apercuPourDessin, avecFamilles, pourDessin, charrettesDesFamilles, commeSauvage, portesTenues, type Gens, attelage, gens, groupeDe, lignesTendues, prisesDuGibier, scenesDeChasse, traces } from '../../simulation';
+import { demeuresActives, apercuPourDessin, avecFamilles, pourDessin, charrettesDesFamilles, commeSauvage, portesTenues, type Gens, attelage, gens, groupeDe, lignesTendues, prisesDuGibier, scenesDeChasse, traces } from '../../simulation';
 import { type Gibier, gibierDe, nombreDe } from '../../carte/gibier';
 import { aspectGibier, positionAnimal } from '../../rendu/nature';
 import type { Couche, Env, Lumiere, Vec } from '../../rendu/contrat';
@@ -20,7 +20,7 @@ import { ancreTexteTrace } from '../../rendu/mobilier';
 import { type Boite, aire, boite, decaler, tourner } from '../../rendu/formes';
 import { REFLET_METAL } from '../../rendu/metaux';
 import { PALETTE, lireCouleur, melanger } from '../../rendu/palette';
-import { PALEUR_APRES, PALEUR_AVANT, VOILE_NUIT, estDedans, vacillement } from '../../rendu/pipeline';
+import { PALEUR_APRES, PALEUR_AVANT, estDedans, vacillement } from '../../rendu/pipeline';
 import type { Affichage, Camera, EtatJeu, Marque, Masque, Moteur, TracePose } from '../contrat';
 import { type Fiche, type Livraison, type OmbreFaite, type Partie, type Variante, cleImage } from './atelier';
 import { BLOC, type Bloc, Cadence, Jeu, Reserve, type Soleil, UTILE, autourDesBlocs, retardSoleil, trousSous, unir } from './blocs';
@@ -60,6 +60,7 @@ import { FLAMMES_MAX, type LumierePosee, distanceAuBord, ecrireLumiere, porteeDe
 import { ENCRE_MUR, mursLibres, teinteDeLoin } from './loin';
 import { MiniCarte } from './mini-carte';
 import { ATTENTE_VUE, FONDU_VUE, Monde, PATIENCE, PATIENCE_VUE } from './monde';
+import { type Noir, dansLeNoir, envDuNoir, fondDe, grandeurDe, lueurSousTerre, noirDe, vifDe, voileDe } from './noir';
 import { blocsNature } from './nature';
 import { type TuilePosee, niveauPour } from './pavage';
 import { Recolte } from './recolte';
@@ -717,9 +718,14 @@ export class MoteurGl implements MoteurJeu {
       this.monde.pavage.poserFouilles(this.fouille.vue);
       this.changerEtage(this.fouille.etage ?? 0, t);
     }
+    this.braises = demeuresActives(etat);
+    const noir = this.braises ? noirDe(affichage.etage) : 0;
+    if (noir !== this.noir) this.aRefaire = true;
+    this.noir = noir;
+    this.etatVu = etat;
     this.ciel.suivre(vu, t, this.monde ? climatPour(joursDe(etat)).neige : 0, affichage.ciel);
     // Il pleut, il neige : l'image se recompose, mais rien du pays n'est repeint. Au repos, vingt fois par seconde ; trente si quelqu'un marche.
-    const tombe = this.ciel.bouge && this.etageMontre > -2 && this.monde?.cible !== 'loin';
+    const tombe = this.ciel.bouge && !this.noir && this.etageMontre > -2 && this.monde?.cible !== 'loin';
     // Une image de plus quand cela cesse, pour ne rien laisser à l'écran.
     const pleut = tombe || this.tombait;
     if (tombe) this.ciel.allegement.noter(ecart, this.chrono.periode, t);
@@ -1134,6 +1140,7 @@ export class MoteurGl implements MoteurJeu {
   private voileVu = this.ciel.voile;
   private envDe(heure: number, options?: Parameters<typeof envDuJeu>[1], etage = this.etageVise): Env {
     if (etage < -1 && this.monde?.cible !== 'loin') return envDuFond(options);
+    if (this.noir) return envDuNoir(this.noir, options);
     return assombrir(envDuJeu(heure, options), this.ciel.voile);
   }
 
@@ -1945,17 +1952,34 @@ export class MoteurGl implements MoteurJeu {
 
   /** Les murs debout, et leurs portes comme on les voit : voir `murs-lumiere.ts`. Refaits avec la scène. */
   private murs: Murs = { plans: [], ouverte: () => 0, toit: () => 1 };
+  /** Ce qui brûle danse ; une belle lanterne éclaire plus loin. */
+  private attiser(s: Scene, de: number, a: Acteur): void {
+    const { sujet, id } = a.pose;
+    const type = sujet.genre === 'meuble' || sujet.genre === 'exterieur' ? sujet.type : undefined;
+    const k = type === 'lanterne' ? grandeurDe(this.etatVu?.meubles.find((m) => `m:${m.id}` === id)) : 1;
+    if (k !== 1) s.cleLumieres += `x${k}`;
+    for (let i = de; i < s.lumieres.length; i++) {
+      const q = s.lumieres[i]!;
+      s.lumieres[i] = { ...q, vif: vifDe(type, q.l), ...(k !== 1 && { l: { ...q.l, rayon: q.l.rayon * k } }) };
+    }
+  }
   /** Aucune lumière ne traverse un mur. Celles d'une pièce en ont déjà le contour. */
+  /** La mise à jour des maisons est là : les flammes dansent, passent par les portes du dedans, et les sous-sols sont noirs. */
+  private braises = false;
+  private noir: Noir = 0;
+  private etatVu: EtatJeu | null = null;
   private arreterAuxMurs(s: Scene, etat: EtatJeu): void {
     const plans = this.etageVise < -1 ? [] : maisonsPres(batis(etat), s.zone, 9).filter((m) => (this.vie.maisons.get(m.id)?.dessin.murs ?? 1) >= 1);
     const etats = new Map<string, ReturnType<typeof etatsOuvertures>>();
     const lire = (m: string): ReturnType<typeof etatsOuvertures> => { let e = etats.get(m); if (!e) etats.set(m, (e = etatsOuvertures(etat, plans.find((p) => p.id === m)!))); return e; };
     const ouverte = (m: string, porte: string): number => { const v = this.battants.get(`${m}/${porte}`)?.v ?? lire(m)[porte]?.ouverture ?? 0; return Math.round(v * CRANS_BATTANT) / CRANS_BATTANT; };
+    if (this.noir) s.lumieres = dansLeNoir(s.lumieres);
+    if (this.braises) s.cleLumieres += `N${this.noir}`;
     this.murs = { plans, ouverte, toit: (m) => this.toits.get(m)?.t ?? 0, egouts: (m) => (this.toits.has(m.id) ? this.toitMonde(m) : []) };
     if (this.foule) this.foule.murer = (p, r) => voir(p, r, this.murs);
     if (!s.lumieres.length) return;
     s.lumieres = s.lumieres.flatMap((q) => {
-      if (estDedans(q.l) || this.lueurs.liste.includes(q.l)) return [q];
+      if ((estDedans(q.l) && !q.piece) || this.lueurs.liste.includes(q.l)) return [q];
       const r = couper(q, this.murs);
       if (r[0] !== q) s.cleLumieres += `M${r.map((x) => `${x.part.toFixed(2)}${[...x.l.decoupe!, ...(x.trous?.[0] ?? [])].map((p) => `${p.x.toFixed(2)} ${p.y.toFixed(2)}`).join()}`).join('/')};`;
       return r;
@@ -1963,6 +1987,7 @@ export class MoteurGl implements MoteurJeu {
   }
   /** La lueur de son personnage, arrêtée par les murs elle aussi. */
   private lueursDesGens(): LumierePosee[] {
+    if (this.noir) return (this.foule?.vus ?? []).flatMap((v) => { const q = lueurSousTerre(this.etatVu!, v.aura ? { id: v.id, x: v.aura.x, y: v.aura.y } : v, !!v.aura); return q ? couper(q, this.murs) : []; });
     return (this.foule?.vus ?? []).flatMap((v) => (v.aura ? couper({ l: lueurAura(v.aura), part: 1 }, this.murs) : []));
   }
 
@@ -2118,6 +2143,7 @@ export class MoteurGl implements MoteurJeu {
         return { x: q.x + a.pose.x, y: q.y + a.pose.y };
       };
       if (liste.length) scene.cleLumieres += `${a.f.cle}:${a.pose.x},${a.pose.y},${a.sn},${part},${[...(salles ?? []), ...(trous ?? [])].map((c) => c.map((q) => `${q.x} ${q.y}`).join()).join('/')}${trous ? '!' : ''};`;
+      const de = scene.lumieres.length;
       for (const l of liste) {
         if (trous) {
           // Suspendue sous le toit, elle porte au-delà de l'égout, comme une fenêtre éclaire son perron.
@@ -2130,9 +2156,12 @@ export class MoteurGl implements MoteurJeu {
           scene.lumieres.push({ l: { ...l, ...q, decoupe: undefined, rayon, intensite: Math.min(1.9, Math.max(l.intensite, (0.75 * l.intensite) / reste)) }, part, trous });
           continue;
         }
-        const decoupes = l.decoupe ? [l.decoupe.map(poser)] : (salles ?? [undefined]);
-        for (const decoupe of decoupes) scene.lumieres.push({ l: { ...l, ...poser(l), decoupe }, part });
+        // Une flamme du dedans : les murs la coupent plus loin, et elle passe par les portes ouvertes.
+        const libre = this.braises && !l.decoupe && !!salles;
+        const decoupes = l.decoupe ? [l.decoupe.map(poser)] : libre ? [undefined] : (salles ?? [undefined]);
+        for (const decoupe of decoupes) scene.lumieres.push({ l: { ...l, ...poser(l), decoupe }, part, ...(libre && { piece: true as const }) });
       }
+      if (this.braises) this.attiser(scene, de, a);
     };
     const ajouter = (pose: Pose, attendu: Boite, options: { toit?: number; interieur?: boolean; roles?: Couche[]; dessous?: number; salles?: readonly Vec[][] | null; part?: number; /** Pas encore bâti : on le devine. */ voile?: number; /** Un détail : il vient quand il peut, sans rien retenir. */ detail?: boolean; /** Sous un toit que l'on ouvre : vrai seulement quand toutes ses images sont là. */ peint?: boolean; /** Sous un toit fermé : rien que sa lumière, hors de ces toits. */ toits?: readonly Vec[][] } = {}): boolean => {
       const pont = !!monde && avecLeSol(pose.sujet);
@@ -3486,7 +3515,7 @@ export class MoteurGl implements MoteurJeu {
     if (nuit && !this.carte) return null;
     const brillent = nuit && flammes ? this.eclairee!.portees.filter((_, i) => this.eclairee!.lumieres[i]!.l.scintille) : [];
     const lampes = flammes ? this.lampesVues().map((l) => ({ x0: l.x - LUEUR_LAMPE, y0: l.y - LUEUR_LAMPE, x1: l.x + LUEUR_LAMPE, y1: l.y + LUEUR_LAMPE })) : [];
-    const zones = [...brillent, ...lampes, ...this.zonesMontrees, ...this.signesChanges(camera), ...this.placesChangees(foule?.vus ?? []), ...(nuit ? [...this.carte!.places, ...(foule?.vus ?? []).flatMap((v) => (v.aura ? [porteeDe(lueurAura(v.aura))] : []))] : [])];
+    const zones = [...brillent, ...lampes, ...this.zonesMontrees, ...this.signesChanges(camera), ...this.placesChangees(foule?.vus ?? []), ...(nuit ? [...this.carte!.places, ...this.lueursDesGens().map((q) => porteeDe(q.l))] : [])];
     // Personne n'a bougé d'un point : l'image en place est encore la bonne.
     if (!zones.length) return [];
     const k = camera.echelle * this.ratio;
@@ -4502,8 +4531,8 @@ export class MoteurGl implements MoteurJeu {
       }
     };
     const vue = { x0: zone.x0 - 1 / reelle, y0: zone.y0 - 1 / reelle, x1: zone.x1 + 1 / reelle, y1: zone.y1 + 1 / reelle };
-    const fond = this.etageMontre < 0 ? versRvb(FOND_ROCHE) : versRvb(melanger(FOND_JOUR, FOND_NUIT, Math.round(env.nuit * 64) / 64));
-    const [vr, vv, vb] = versRvb(VOILE_NUIT);
+    const fond = this.noir ? versRvb(fondDe(this.noir)) : this.etageMontre < 0 ? versRvb(FOND_ROCHE) : versRvb(melanger(FOND_JOUR, FOND_NUIT, Math.round(env.nuit * 64) / 64));
+    const [vr, vv, vb] = versRvb(voileDe(this.noir));
     /** Dessine les lots préparés, puis repart d'une liste vide. `part` : opacité, par-dessus ce qui est déjà là. */
     const dessiner = (part = 1): void => {
       this.fluxBlocs.envoyer();
@@ -4709,7 +4738,7 @@ export class MoteurGl implements MoteurJeu {
     } else gl.uniform3f(u.uAmbiance!, ...ambiance);
     if (mode === 'sombre') gl.uniform2f(u.uPale!, PALEUR_AVANT * env.nuit, PALEUR_APRES * env.nuit);
     if (mode !== 'jour') {
-      const [r, v, b] = versRvb(VOILE_NUIT);
+      const [r, v, b] = versRvb(voileDe(this.noir));
       gl.uniform3f(u.uVoile!, r * env.nuit, v * env.nuit, b * env.nuit);
     }
     return u;
@@ -4998,6 +5027,7 @@ export class MoteurGl implements MoteurJeu {
     gl.uniform4f(u.uCamera!, ...camera);
     gl.uniform1f(u.uPx!, px);
     gl.uniform1f(u.uNuit!, nuit);
+    if (this.braises) gl.uniform1f(u.uTemps!, (this.carte?.temps ?? this.temps) % 600);
     gl.uniform4fv(u['uFlammes[0]']!, this.flammes);
     for (const f of [this.fluxLumieres, this.fluxMobiles]) {
       if (!f.n) continue;
@@ -5015,7 +5045,7 @@ export class MoteurGl implements MoteurJeu {
     });
     allumer(this.temps);
     // Tant que le jour l'emporte, le scintillement des lampes ne se voit pas.
-    if (!this.vivant && env.nuit > 0.12) this.vivant = lumieres.some((q, i) => !!q.l.scintille && seTouchent(portees[i]!, this.zone));
+    if (!this.vivant && env.nuit > 0.12) this.vivant = lumieres.some((q, i) => !!q.l.scintille && seTouchent(portees[i]!, this.zone)) || (!!this.noir && places.length > 0);
     const coin = this.coins;
     let px = (this.cam.echelle * this.ratio) / REDUCTION_LUMIERE;
     // Beaucoup de lampes sur un appareil lent : les flammes vacillent un peu moins souvent, la carte glisse avec le monde.

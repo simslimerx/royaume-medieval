@@ -21,6 +21,12 @@ export interface LumierePosee {
   dehors?: true;
   /** Sa découpe se voit tout entière depuis la lampe (`murs-lumiere.ts`) : un éventail suffit à la remplir. */
   etoile?: true;
+  /** Une flamme dans une pièce dont les murs n'ont pas encore coupé la lumière. */
+  piece?: true;
+  /** Une flamme qui danse, 0..1 : son bord ondule, et vire à l'orange (`noir.ts`). Absent : comme avant. */
+  vif?: number;
+  /** Sous terre : claire jusqu'à sa portée, puis plus rien, au lieu de mourir peu à peu comme dans la nuit. */
+  franche?: true;
 }
 
 export interface Plume {
@@ -37,6 +43,8 @@ export function versRvb(c: string): readonly [number, number, number] {
   return v;
 }
 
+/** Dans le même nombre que « dedans » (0 ou 1) : de combien la flamme danse, et 1 de plus si elle est franche. Rien de plus à envoyer, et rien ne change pour les autres. */
+export const PART_VIVE = 0.2;
 /** Vacillements envoyés à la carte graphique : au-delà, les flammes en partagent un. */
 export const FLAMMES_MAX = 128;
 
@@ -46,14 +54,14 @@ export const FLAMMES_MAX = 128;
  *   - sinon la découpe. Convexe : des triangles du centre vers chaque côté, où la distance au côté adoucit le bord. En L, ou
  *     percée de trous : l'intérieur en triangles pleins, et un liseré d'un pixel le long du bord pour l'adoucir.
  */
-export function ecrireLumiere(f: Plume, { l, part, trous, dehors, etoile }: LumierePosee, flamme: number): void {
+export function ecrireLumiere(f: Plume, { l, part, trous, dehors, etoile, piece, vif, franche }: LumierePosee, flamme: number): void {
   const [cr, cv, cb] = versRvb(l.couleur);
   const d = l.decoupe ?? (trous?.length ? carreDe(l, trous) : undefined);
   const remplit = d ? (l.remplit ?? 0) : 0;
   // Une lampe à trous passe toujours par sa découpe.
   const marge = trous?.length ? -1 : d ? distanceAuBord(d, l) : 1e6;
   const p = (x: number, y: number, sx: number, sy: number, bord: number, forme: number): void =>
-    f.ajouter(x, y, sx, sy, bord, forme, l.x, l.y, l.rayon, l.intensite, remplit, !dehors && estDedans(l) ? 1 : 0, l.scintille ? flamme % FLAMMES_MAX : -1, marge, cr, cv, cb, part);
+    f.ajouter(x, y, sx, sy, bord, forme, l.x, l.y, l.rayon, l.intensite, remplit, (!dehors && (piece || estDedans(l)) ? 1 : 0) + (vif ? (vif + (franche ? 1 : 0)) * PART_VIVE : 0), l.scintille ? flamme % FLAMMES_MAX : -1, marge, cr, cv, cb, part);
   if (l.rayon > 0 && !remplit) for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]] as const) p(x, y, 0, 0, 0, 0);
   if (!d) return;
   if (etoile) {

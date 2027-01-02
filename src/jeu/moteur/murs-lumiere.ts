@@ -226,7 +226,7 @@ export function couper(q: LumierePosee, murs: Murs): LumierePosee[] {
   const r = regarder(l, portee, [...obstaclesPres(murs.plans, l, portee), ...(murs.ecrans ?? []), ...(q.trous ? [] : egoutsPres(murs, l, portee))], murs.ouverte, l.decoupe, q.trous);
   if (!r) return [q];
   if (r.trou) return [{ ...q, dehors: true, l: { ...l, decoupe: r.vue }, trous: [r.trou] }];
-  const dehors = !(l.decoupe && l.scintille) && { dehors: true as const };
+  const dehors = !q.piece && !(l.decoupe && l.scintille) && { dehors: true as const };
   return [
     { ...q, ...dehors, l: { ...l, decoupe: r.vue }, etoile: true },
     ...r.passages.flatMap(({ tour, maisons }): LumierePosee[] => {

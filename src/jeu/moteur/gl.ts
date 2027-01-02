@@ -11,7 +11,7 @@ import type { Boite } from '../../rendu/formes';
 
 import { PALEUR_LUEUR } from '../../rendu/pipeline';
 import { BLOC, UTILE } from './mesures';
-import { FLAMMES_MAX } from './lumieres-gl';
+import { FLAMMES_MAX, PART_VIVE } from './lumieres-gl';
 
 type GL = WebGL2RenderingContext;
 
@@ -227,7 +227,7 @@ const PASSES = {
   voileRouge: 'if (rayon <= 0.) return; a = vec2(rayon * .6, force * .1);',
   voileVertBleu: 'if (rayon <= 0.) return; a = vec2(rayon * .6, force * .1);',
   /** Seconde moitié : un cœur brillant, petit et net, peint à pleine finesse. */
-  coeur: 'if (rayon <= 0.) return; a = vec2(min(rayon * .18, .55), force * .42);',
+  coeur: 'if (rayon <= 0.) return; a = vec2(min(rayon * .18, .55), force * .42); if (aNature.y - (dedans ? 1. : 0.) > PART) a.y *= .3;'.replace('PART', (PART_VIVE * 1.01).toFixed(3)),
 } as const;
 export type Passe = keyof typeof PASSES;
 
@@ -241,10 +241,11 @@ layout(location=5) in vec4 aTeinte; // couleur, part qui passe
 uniform vec4 uCamera;
 uniform float uNuit; uniform float uPx;
 uniform vec4 uFlammes[${FLAMMES_MAX / 4}];
-out float vBord; out vec2 vCentre; flat out vec4 vForces; flat out vec2 vPlein; flat out vec3 vCouleur;
+out float vBord; out vec2 vCentre; flat out vec4 vForces; flat out vec2 vPlein; flat out vec3 vCouleur; flat out vec3 vDanse;
 void main() {
   gl_Position = vec4(2., 2., 2., 1.); // hors champ : sommet écarté
   vBord = 0.; vCentre = vec2(0.); vForces = vec4(0.); vPlein = vec2(0.); vCouleur = aTeinte.rgb;
+  vDanse = vec3(0.);
   int n = int(aNature.z);
   float v = n < 0 ? 1. : uFlammes[n / 4][n % 4];
   float rayon = aLampe.z * (.5 + .5 * v);
@@ -258,24 +259,37 @@ void main() {
   if (max(max(a.y, b.y), plein.x) <= .004) return;
   vec2 p = decoupe ? aPos + aSens * (.5 / uPx) : aLampe.xy + aPos * portee;
   vBord = decoupe ? (aBord.x > 0. ? aBord.x * uPx : aBord.x < 0. ? .5 : -.5) : 99.;
+  float vive = (aNature.y - (dedans ? 1. : 0.)) / float(${PART_VIVE});
+  vDanse = vec3(vive > 1.01 ? vive - 1. : vive, aLampe.x * 3.7 + aLampe.y * 5.3, vive > 1.01 ? 1. : 0.);
   vCentre = p - aLampe.xy; vForces = vec4(a, b); vPlein = plein;
   gl_Position = vec4(p * uCamera.xy + uCamera.zw, 0., 1.);
 }`;
 
 /** Même décroissance que la « lampe » du pipeline ; une force au-dessus de 1 la pose deux fois. */
 const FS_LUMIERE = (passe: Passe): string => `${ENTETE}
-in float vBord; in vec2 vCentre; flat in vec4 vForces; flat in vec2 vPlein; flat in vec3 vCouleur;
+in float vBord; in vec2 vCentre; flat in vec4 vForces; flat in vec2 vPlein; flat in vec3 vCouleur; flat in vec3 vDanse;
+uniform float uTemps;
 out vec4 sortie;
+/** Le bord d'une flamme : des langues qui vont et viennent, chacune à son rythme. Jamais plus loin que sa portée. */
+float danse() {
+  float a = atan(vCentre.y, vCentre.x); float g = vDanse.y;
+  float w = sin(a * 3. + uTemps * 2.3 + g) + .8 * sin(a * 5. - uTemps * 3.7 + g * 2.3) + .6 * sin(a * 8. + uTemps * 6.1 + g * 4.1);
+  return 1. - vDanse.x * .13 * (1. - w / 2.4);
+}
 float reste(vec2 lampe, float plein) {
   float t = lampe.x > 0. ? dot(vCentre, vCentre) / (lampe.x * lampe.x) : 1.;
+  if (vDanse.x > .01) { float d = danse(); t /= d * d; }
   float p = t < 1. ? (1. - t) * (1. - t) / (1. + 5. * t) : 0.;
+  if (vDanse.z > .5 && t < 1.) { float u = sqrt(t); p = u < .55 ? 1. - .36 * u : .8 * (1. - u) / .45; }
   return (1. - p * min(1., lampe.y)) * (1. - p * clamp(lampe.y - 1., 0., 1.)) * (1. - plein);
 }
 void main() {
   float bord = clamp(vBord + .5, 0., 1.);
 ${
   passe === 'lumiere'
-    ? '  float a = (1. - reste(vForces.xy, vPlein.x)) * bord; sortie = vec4(vCouleur * a, a);'
+    ? `  float a = (1. - reste(vForces.xy, vPlein.x)) * bord; vec3 c = vCouleur;
+  if (vDanse.x > .01) c = mix(c, vec3(1., .44, .13), smoothstep(.05, .85, length(vCentre) / max(vForces.x, .01)) * (.45 + .3 * vDanse.x + .1 * vDanse.z));
+  sortie = vec4(c * a, a);`
     : passe === 'paleurPlus'
       ? '  sortie = vec4((1. - reste(vForces.xy, 0.)) * bord, 0., 0., 0.);'
       : passe === 'paleurMoins'
