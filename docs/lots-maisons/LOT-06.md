@@ -55,3 +55,10 @@ On voit baisser le vin bouteille par bouteille et monter l’or dans le coffre, 
 - Une décision qui ne va pas avec la façon dont le jeu marche : ne tranche pas seul. Écris la question, avec ta recommandation, à la séance de référence (celle de `claude/essai-maisons-vieillissent`), qui la pose au créateur.
 - Envois intermédiaires avec `[skip ci]` ; un seul envoi final sans, quand ta suite et tes vues passent sur ta machine. Jamais de test sauté ni relancé « pour voir ».
 - Rapport final : le SHA, le passage GitHub, ce qui est vérifié, ce qui ne l’est pas.
+
+## Bâti
+
+- L’or : les pièces restent un seul nombre ; elles se montrent dans les coffres d’abord, puis les sacs, puis le tas, puis sur soi (`src/simulation/tresors.ts`). Décidé par le créateur : « Le coffre d’abord ».
+- Le casier à vin et la caisse gardent la taille du jeu. Places pour les bijoux et les pierres, du pot caché au trésor royal : 1, 2, 3, 4, 8, 13, 16, 20, 30.
+- Laissé au lot 8 : la ressource du lingot et la fiche du meuble. Son dessin est prêt : `lingotsEnCroix`, trente places (`src/rendu/meubles/or-par-terre.ts`).
+- Essais : `tests/simulation/tresors.test.ts`, `tests/dessins/reserves-pleines.test.ts`, vue `reservespleines`.
