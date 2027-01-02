@@ -1,62 +1,33 @@
 {
  "titre": "Essai des étages",
- "cle": "essai-etages-3",
+ "cle": "essai-etages-4",
  "recherche": "Page d'essai d'un jeu de village médiéval : deux téléphones côte à côte, le jeu d'aujourd'hui et le même où l'on bâtit un étage à la main, l'escalier d'abord, puis le sol et les murs, et un balcon avec ses poteaux. On touche, on essaie, puis on accepte ou on demande un changement.",
  "chapitres": [
   {
-   "nom": "Bâtir un étage",
+   "nom": "La forme libre",
    "ecrans": [
     {
-     "id": "escalier",
-     "nom": "L’escalier : il mène où ?",
-     "dit": "Trois boutons : Étage, Grenier, Sous-sol (il viendra plus tard). La flèche montre le sens. Touche Bâtir pour monter."
+     "id": "libre",
+     "nom": "Un balcon de n’importe quelle forme",
+     "dit": "Le doigt a tourné autour du coin de la maison : le sol, les poteaux et la balustrade suivent la forme. Touche Bâtir, ou Retour pour recommencer."
     },
     {
-     "id": "vide",
-     "nom": "En haut, c’est vide",
-     "dit": "Les murs du bas se voient en pâle. Pose ton sol et tes murs à la main, ou touche « Comme en bas ». Quand les murs sont fermés, le toit se refait."
-    },
-    {
-     "id": "combles",
-     "nom": "Un grenier",
-     "dit": "L’escalier mène au grenier : tu poses seulement le sol, et le toit ne bouge pas."
-    }
-   ]
-  },
-  {
-   "nom": "Le balcon",
-   "ecrans": [
-    {
-     "id": "balconneuf",
-     "nom": "Poser le sol, les poteaux suivent",
-     "dit": "Tu as le plancher en main. Glisse ton doigt contre la maison, devant ou à côté : les poteaux se mettent tout seuls dessous. Puis Bâtir : tes gens le montent avec le temps."
+     "id": "toi",
+     "nom": "À toi de peindre",
+     "dit": "Tu as le plancher en main. Glisse ton doigt autour de la maison, dans la forme que tu veux, puis Bâtir."
     },
     {
      "id": "poteaux",
-     "nom": "Déplacer les poteaux",
-     "dit": "Touche la balustrade si elle n’est pas choisie, puis tire un rond : le balcon grandit ou rapetisse, le plancher suit. Le menu change aussi le modèle ou enlève un bout."
+     "nom": "Tirer les poteaux",
+     "dit": "La balustrade est choisie : tire un rond au milieu d’un côté, ou dans un coin pour faire un biais."
+    },
+    {
+     "id": "zone",
+     "nom": "La zone à peindre",
+     "dit": "Le doigt a dépassé la maison exprès. La zone de l’étage est dorée, et le sol s’arrête à son bord : ce qui dépasse n’est ni peint ni payé."
     }
    ]
   }
  ],
- "questions": [
-  {
-   "chapitre": 1,
-   "cle": "facile2",
-   "texte": "Bâtir un étage, est-ce facile à comprendre maintenant ?",
-   "reponses": [
-    "Oui",
-    "Non, je me suis perdu"
-   ]
-  },
-  {
-   "chapitre": 1,
-   "cle": "sousgrenier",
-   "texte": "Ta maison a déjà un grenier et tu veux glisser un étage dessous. Que fait le jeu ?",
-   "reponses": [
-    "Il demande d’ôter le grenier d’abord : rien ne se perd",
-    "Le grenier monte avec le toit, mais on n’y a plus accès pendant les travaux"
-   ]
-  }
- ]
+ "questions": []
 }

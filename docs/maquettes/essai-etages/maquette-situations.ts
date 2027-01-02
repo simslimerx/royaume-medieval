@@ -42,16 +42,39 @@ const escalier = (mene: 'etage' | 'grenier', bati: boolean): Situation => ({
     if (bati) { await toucher(c, '.outils .terminer'); await c.attendre(500); }
   },
 });
-/** Le sol en main, à l'étage de la voisine, qui n'a pas de balcon. */
-const balconNeuf: Situation = {
+/** Un doigt qui glisse par ces points du monde, comme le ferait le joueur. */
+async function glisser(c: Aide, points: readonly P[]): Promise<void> {
+  const ecran = points.map((p) => c.session.camera.versEcran(p));
+  const cible = document.elementFromPoint(ecran[0]!.x, ecran[0]!.y);
+  const dire = (type: string, q: P): void => void cible?.dispatchEvent(new PointerEvent(type, { clientX: q.x, clientY: q.y, pointerId: 9, pointerType: 'touch', isPrimary: true, bubbles: true, cancelable: true, buttons: type === 'pointerup' ? 0 : 1 }));
+  dire('pointerdown', ecran[0]!);
+  for (let i = 1; i < ecran.length; i++) for (let k = 1; k <= 8; k++) { const [a, b] = [ecran[i - 1]!, ecran[i]!]; dire('pointermove', { x: a.x + ((b.x - a.x) * k) / 8, y: a.y + ((b.y - a.y) * k) / 8 }); await c.attendre(25); }
+  dire('pointerup', ecran.at(-1)!);
+  await c.attendre(400);
+}
+/** Le plancher en main, à l'étage de la voisine, qui n'a pas de balcon ; puis, si on le veut, ce que le doigt y peint. */
+const balconNeuf = (...trait: P[]): Situation => ({
   montrer: async (c) => {
-    await autour(c, { x: VOISINE.x, y: VOISINE.y + 2 }, 4.6);
-    if (neuf()) await toucher(c, '.etages.maison [data-niveau="1"]');
-    if (!neuf() || !(await caseDe(c, 'k-sol'))) return;
-    const l = [...document.querySelectorAll<HTMLElement>('.ligne-k')].find((x) => x.textContent!.replace(/\u00a0/g, ' ').includes('Plancher de bois'));
-    l?.click();
+    await autour(c, { x: VOISINE.x + 0.5, y: VOISINE.y + 1.6 }, 5);
+    if (!neuf()) return;
+    await toucher(c, '.etages.maison [data-niveau="1"]');
+    if (!(await caseDe(c, 'k-sol'))) return;
+    [...document.querySelectorAll<HTMLElement>('.ligne-k')].find((x) => x.textContent!.replace(/\u00a0/g, ' ').includes('Plancher de bois'))?.click();
     await c.attendre(250);
     await toucher(c, '.fort-k');
+    if (trait.length) { await c.attendre(500); await glisser(c, trait.map((p) => ({ x: VOISINE.x + p.x, y: VOISINE.y + p.y }))); }
+  },
+});
+/** Un étage commencé chez le joueur, et le doigt qui dépasse en peignant son sol. */
+const zone: Situation = {
+  montrer: async (c) => {
+    await escalier('etage', true).montrer(c);
+    if (!neuf()) return;
+    [...document.querySelectorAll<HTMLElement>('.modif-k button')].find((x) => x.textContent!.trim() === 'Sol')?.click();
+    await c.attendre(600);
+    // Le menu s'en va, et la maison reste loin des bords : près d'un bord, la carte suivrait le doigt.
+    await autour(c, CHEZ, 5.6);
+    await glisser(c, [{ x: CHEZ.x - 2, y: CHEZ.y - 1.5 }, { x: CHEZ.x + 4, y: CHEZ.y - 1.5 }, { x: CHEZ.x + 4, y: CHEZ.y - 0.5 }, { x: CHEZ.x - 2, y: CHEZ.y - 0.5 }, { x: CHEZ.x - 2, y: CHEZ.y + 0.5 }, { x: CHEZ.x + 4, y: CHEZ.y + 0.5 }]);
   },
 };
 /** La maison à balcon, finie, avec ce modèle de balustrade ; le jeu d'aujourd'hui n'a pas d'étage et n'y change rien. */
@@ -72,7 +95,9 @@ export const SITUATIONS: Record<string, Situation> = {
   escalier: escalier('etage', false),
   vide: escalier('etage', true),
   combles: escalier('grenier', true),
-  balconneuf: balconNeuf,
+  libre: balconNeuf({ x: -3.6, y: 3.1 }, { x: 3.7, y: 3.1 }, { x: 3.7, y: 0 }, { x: 4.2, y: 0 }, { x: 4.2, y: 3.6 }, { x: 0.5, y: 3.6 }, { x: 0.5, y: 4.6 }, { x: -1.5, y: 4.6 }, { x: -1.5, y: 3.7 }, { x: -3.2, y: 3.7 }),
+  toi: balconNeuf(),
+  zone,
   poteaux: { montrer: async (c) => {
     await autour(c, { x: 105.5, y: 109 }, 5);
     if (!neuf()) return;
