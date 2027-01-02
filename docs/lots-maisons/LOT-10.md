@@ -4,11 +4,11 @@ Consigne pour une séance neuve. À lire avant : `CLAUDE.md`, `docs/METHODE-MAQU
 
 ## Ce que tu bâtis
 
-1. Réunir les dix autres lots, un à la fois, la suite entière entre deux.
-2. Allumer : `MAISONS_BRANCHEES` devient `reste('maisons')`, comme les autres morceaux, et `#eteins=maisons` l’éteint pour un essai. Dans le MÊME envoi, `VERSION_DEMEURES` (`src/jeu/contrat.ts`) passe de `VERSION_ETAT` à 7 : le créateur a dit oui. `VERSION_ETAT` reste 6.
+1. Une réunion par PARTIE (`docs/PLAN-MAISONS.md`) : réunir ses lots, et eux seuls, avec la tête en ligne du moment, un à la fois, la suite entière entre deux.
+2. Allumer : `MAISONS_BRANCHEES` devient `reste('maisons')`, comme les autres morceaux, et `#eteins=maisons` l’éteint pour un essai. Dans le MÊME envoi, `VERSION_DEMEURES` (`src/jeu/contrat.ts`) passe de `VERSION_ETAT` à 7 à la première partie (le créateur a dit oui), puis monte d’un à chaque partie. Attention : la lecture (`src/modele/sauvegarde.ts`) n’accepte aujourd’hui que le numéro EXACT ; à la deuxième partie, elle doit accepter aussi les précédents. `VERSION_ETAT` reste 6.
 3. L’Aide, les notices, les dessins de l’Aide ; `docs/CHAPITRES.md`, les `GUIDE.md`, le numéro de version et les nouveautés (dont : les lanternes usent maintenant des bougies, et se portent par la place « Lumière » d’Équipement).
 4. Mesurer sur un téléphone modeste : la nuit au village, et un mur que l’on tire jusqu’au bord de l’étage (16 ms par geste sur la machine d’essai ; `couvert` dans `etages-maison.ts`). Relire l’ensemble avec les yeux du créateur : prix, durées, mots, avertissements trop nombreux.
-5. Une seule mise en ligne, avec son « oui » donné dans la séance principale.
+5. La tête va à la séance principale, qui met en ligne avec le « oui » du créateur donné chez elle, pour chaque partie.
 
 ## Les décisions qui comptent, à relire mot à mot
 
@@ -42,8 +42,8 @@ GitHub est entièrement vert, des vérificateurs indépendants ont joué chaque 
 
 ## Règles communes à tous les lots
 
-- Ta branche part du socle. Jamais de pull request, jamais d’envoi sur `claude/admiring-turing-w5sqaq` : rien ne part en ligne avant la réunion de tous les lots.
-- Interrupteur : `MAISONS_BRANCHEES` (`src/jeu/interface/ajouts.ts`), ÉTEINT ; il n’est allumé qu’à la réunion. Éteint, le jeu est le même au bit près : aucune empreinte ne bouge. Si une seule bouge, prouve pourquoi AVANT de la refaire.
+- Ta branche part du socle. Jamais de pull request, jamais d’envoi sur `claude/admiring-turing-w5sqaq` : c’est la séance principale qui met en ligne, PAR PARTIES : une partie réunit les lots acceptés et vérifiés, et eux seuls (`docs/PLAN-MAISONS.md`).
+- Interrupteur : `MAISONS_BRANCHEES` (`src/jeu/interface/ajouts.ts`), ÉTEINT chez toi ; il n’est allumé qu’à la réunion de ta partie. Éteint, le jeu est le même au bit près : aucune empreinte ne bouge. Si une seule bouge, prouve pourquoi AVANT de la refaire.
 - `VERSION_ETAT` reste 6, `VERSION_GENERATEUR` reste 3. Tout champ nouveau est facultatif, lu par une fonction `relire…` qui ne lève jamais d’erreur, et son absence veut dire « comme avant ».
 - Un manque ralentit, ne tue jamais. Rien ne se perd sans avoir été annoncé ; seule exception voulue : les vivres d’une maison abandonnée.
 - Tout se dessine VU D’EN HAUT, avec les pinceaux du jeu (`src/rendu`). Aucun nom ni apparence pris à un autre jeu, nulle part ; aucune image du créateur dans le dépôt ; aucune adresse de courriel.

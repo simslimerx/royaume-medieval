@@ -2,7 +2,7 @@
 
 Les décisions du créateur, mot à mot : `docs/DECISIONS-MAISONS.md` (la ligne la plus récente l’emporte). Ce qu’on doit voir : la maquette, `docs/maquettes/maisons-etages/`. Ici, seulement l’ordre et le découpage.
 
-**Il a choisi : tout d’un coup en ligne, après le chapitre 6 du jeu.** Les lots se bâtissent et se vérifient séparément, puis se réunissent sur une branche d’essai ; une seule mise en ligne.
+**Il a choisi, le 2 janvier : en ligne PAR PARTIES**, chaque partie une fois acceptée et vérifiée (voir la fin). Cela remplace la mise en ligne unique.
 
 ## Ce qui vaut pour tous les lots
 
@@ -27,6 +27,7 @@ Les décisions du créateur, mot à mot : `docs/DECISIONS-MAISONS.md` (la ligne 
 | 8. Lingot | Recettes au four de fondeur : 1 000 pièces ou 8 pépites, avec 2 paniers de charbon ; pour en ravoir l’argent, vente à un marchand | 6 |
 | 9. Fiche | « Gérer » dans Royaume, Domaine, Maisons, avec `royaume/standard.ts` : toit à réparer, étages, plan qui se grossit, chaleur cachée ou montrée, habitants, rangé ici, agrandir, nom par la pancarte, entretien, voir sur la carte | 1, 4, 5, 6 |
 | 11. Familles à l’étage | Louer un étage qui a son entrée ; les familles qui s’enrichissent bâtissent le leur | 1 |
+| 12. Ce qui se déplace | Une fois bâti : porte, mur, sol et escalier se rebâtissent, l’ancien démoli après ; meubles lourds démontés, légers portés ; clôtures, ponts, chemins et murs seuls coûtent | 1, 7 |
 | 10. Réunion | Aide et phrases, équilibre des prix, ancienne partie, téléphone modeste (images par seconde la nuit et pendant que l’or monte), contre-vérification | tous |
 
 ## L’ordre
@@ -48,8 +49,8 @@ Une incompatibilité entre une décision et le jeu se pose AU CRÉATEUR, en ques
 
 Ordre proposé : étages et réserves ; puis lumière et meubles neufs ; puis le reste, lot par lot. Conditions de la séance principale :
 
-1. Un interrupteur PAR LOT : jamais un morceau pas fini allumé ; éteint, identique à l'octet.
-2. Dès la première partie, `VERSION_DEMEURES` = 7, et un champ ajouté par un lot ULTÉRIEUR doit survivre à une page restée sur la première partie (garder tel quel ce qu'on ne connaît pas, ou un numéro qui monte à chaque partie). Le vérificateur de la réunion l'attaque.
+1. Jamais un morceau pas fini allumé : la tête d'une partie ne contient QUE le code des lots prêts, et `MAISONS_BRANCHEES` les allume tous. Éteint, identique à l'octet.
+2. Dès la première partie, `VERSION_DEMEURES` = 7, et un champ ajouté par un lot ULTÉRIEUR doit survivre à une page restée sur la première partie : `VERSION_DEMEURES` monte d'un à CHAQUE partie (7, puis 8…), et une page plus vieille refuse d'ouvrir au lieu d'effacer. Le vérificateur de la réunion l'attaque.
 3. Chaque partie est une tête réunie avec celle en ligne ; GitHub entièrement vert ; un vérificateur indépendant de la réunion, et ceux des lots d'accord.
 4. Avant la première : les trois défauts ouverts du lot 6, et l'or lu sur la vue d'un seul étage (600 au lieu de 100). Avant d'allumer la lumière : sa vitesse de nuit.
 5. Le « oui » du créateur pour chaque mise en ligne se donne dans la conversation principale.
