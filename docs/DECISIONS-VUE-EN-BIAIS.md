@@ -14,8 +14,11 @@ Puis : « peut tu rajouter une certaine prondeur aussi sous les objet comme la t
 ## Deuxième tour : ses choix, mot à mot
 « J’accepte : Les arbres et les buissons ; La table et les autres meubles ; Le muret, la haie, la clôture, les lampadaires. On change : La cuisinière (fais en sorte que le feu bouge) ; Les fenêtres et les portes (les volet sont dans le mur). Encore à revoir : rien. Des volets verts aux fenêtres ? Oui. Les gens et les bêtes, à redessiner pour cette vue : Tu m’en montres d’abord deux ou trois ici »
 
-## Troisième tour : proposé, pas encore accepté
-Feu qui bouge (et lumière qui vacille la nuit), volets sur leurs gonds devant le mur, paysan, paysanne, vache et poule.
+## Troisième tour : ses choix, mot à mot
+« J’accepte : La cuisinière ; Les fenêtres et les portes ; Le paysan et la paysanne ; La vache et la poule. On change : rien. Encore à revoir : rien. Des volets verts aux fenêtres ? Oui. Si tu acceptes tout, la suite : Un plan par étapes, avant de toucher au jeu »
+
+La maquette est donc acceptée en entier. Le plan : `docs/PLAN-VUE-EN-BIAIS.md`.
 
 ## Pas décidé
-- Construire pour de vrai, ou non. « difficile de tout construire dans le jeux ? » : il a demandé, rien n'est décidé.
+- Le plan lui-même, et quand commencer. Rien n'est construit dans le jeu.
+- Est-ce fluide sur son téléphone ? Il ne l'a pas encore dit.
