@@ -116,6 +116,15 @@ describe('au sous-sol', () => {
     expect(lanternesEteintes(rendu).size).toBe(0);
     expect(rendu.meubles).toHaveLength(e.meubles.length);
   });
+  it('le porteur meurt ou part : sa lanterne revient à sa place ; celle posée au sous-sol ne s’emprunte jamais', () => {
+    const e = passer(descendre(pays([{}])), 1);
+    expect(lanternesEteintes(e).has(ID(0))).toBe(true);
+    const seul = { ...e, simulation: { ...e.simulation!, personnes: e.simulation!.personnes.slice(1) } };
+    expect(lanternesEteintes(seul).size).toBe(0);
+    expect(seul.meubles.some((m) => m.id === ID(0))).toBe(true);
+    const pose = passer(descendre(pays([{ auNiveau: -1, richesse: 3 }, { type: 'torche' }])), 1);
+    expect(moi(pose).lumiere).toBe(ID(1));
+  });
   it('avec de la paille, la torche repart ; avec des bougies, la lanterne aussi', () => {
     expect(moi(passer(descendre(pays([{ type: 'torche' }], 0, 3)), 12)).lumiere).toBe(ID(0));
     const e = passer(descendre(pays([{}], 2)), 12);
