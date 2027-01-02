@@ -220,10 +220,10 @@ it('la balustrade choisie se paie au mètre, 10 % de plus à l’étage ; l’an
 it('temps arrêté, un étage fini que l’on change reste bâti : le chantier ne naît qu’à la minute suivante', () => {
   // Une partie que l'on vient de rouvrir : rien n'y dit plus quel plan était debout.
   const bati = fini(ajouter(logis({ mur: 'pierre' }), 1));
-  const relu = M.deserialiser(M.serialiser(bati.e));
+  const s = bati.e.simulation!;
+  const relu = M.deserialiser(M.serialiser({ ...bati.e, simulation: { ...s, batis: s.batis!.map(({ debout: _d, ...b }) => b) } }));
   if (!relu.ok) throw new Error('illisible');
-  const s = relu.etat.simulation!;
-  const L = { ...bati, e: { ...relu.etat, simulation: { ...s, batis: s.batis!.map(({ debout: _d, ...b }) => b) } } };
+  const L = { ...bati, e: relu.etat };
   const change = aNiveau(L.e, 1, (v) => M.poserMur(v, { x: L.o.x + 4, y: L.o.y }, { x: L.o.x + 4, y: L.o.y + 6 }));
   expect(niveauPret(change, maison({ ...L, e: change }), 1)).toBe(true);
   expect(niveauPret(S.avancer(change, 0.1), maison({ ...L, e: change }), 1)).toBe(true);

@@ -1,3 +1,4 @@
+import { avecNiveaux } from './etages-maisons';
 import type { EtatJeu } from '../jeu/contrat';
 import { type PlanMaison, type PlanMurs, estEnMurs } from '../modele/plan';
 import { boiteMaison } from '../modele/etat';
@@ -143,7 +144,7 @@ export function apercuPourDessin(apercu: EtatJeu, etat: EtatJeu): EtatJeu {
 export function retenirDebout(etat: EtatJeu): EtatJeu {
   const s = etat.simulation;
   if (!s?.batis?.length) return etat;
-  const plans = new Map(etat.maisons.map((h) => [h.id, h]));
+  const plans = new Map(avecNiveaux(etat.maisons).map((h) => [h.id, h]));
   const batis = s.batis.map((b) => { const h = plans.get(b.id); return h && !b.debout && estAchevee(h, b) ? { ...b, debout: h } : b; });
   return batis.some((b, i) => b !== s.batis![i]) ? { ...etat, simulation: { ...s, batis } } : etat;
 }
