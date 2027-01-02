@@ -13,7 +13,7 @@ import { provision } from './objets';
 import { metal } from './ornements';
 import { type Ctx, type Plan, boule, ferrure, filet, latte, objetMeuble, plateau, rivet } from './outils';
 import { fromage, poisson, rouleau, sac } from './reserves';
-import { ETOFFES, type Stock, poser, stockDe, uneParUne, unites, vivre } from './reserves-pleines';
+import { ETOFFES, type Stock, poser, uneParUne, vivre } from './reserves-pleines';
 import { bouteille, lingePlie, pot } from './vaisselle';
 
 /** Les quatre présentoirs, vus d'en haut : ce qu'ils montrent est ce qu'ils gardent, une chose par place. Les armes et les armures de la maquette attendent les commerçants. */
@@ -177,8 +177,15 @@ const EXEMPLES = {
   table: { fromage: 2, tissu: 2, fruits: 1, pain: 1, miel: 1, viande: 1, bijoux_collier_lapis: 1, bijoux_couronne: 1 },
   armurier: { habits_cour: 1, habits_metier: 1, beaux_habits: 1, manteaux: 2, chapeaux: 1, chaperons: 1, capuchons: 1, bijoux_collier_argent: 2, bijoux: 1, bijoux_collier_lapis: 1 },
 } as const satisfies Readonly<Record<string, Stock>>;
+/** Le vrai contenu ; sinon l'exemple, plus ou moins garni (`plein`), une chose après l'autre. */
+const montres = (p: Plan, exemple: Stock): Stock => {
+  if (p.stock || p.plein === undefined) return p.stock ?? exemple;
+  const tout = uneParUne(exemple, 99); const r: Record<string, number> = {};
+  for (const k of tout.slice(0, Math.ceil(tout.length * p.plein - 1e-6))) r[k] = (r[k] ?? 0) + 1;
+  return r;
+};
 const enPlace = (p: Plan, k: number, dy: number, dessiner: (c: Ctx, env: Env) => void): ObjetScene[] => [objetMeuble(p, rectangle(0, 0, p.l, p.h), (c, env) => poser(c, 0, dy, 0, k, () => dessiner(c, env)))];
-export const presentoirOutils = (p: Plan): ObjetScene[] => enPlace(p, 1, 0, (c, env) => comptoir(c, env, auComptoir(outilsVus(stockDe(p, EXEMPLES.outils), 12))));
-export const presentoirRatelier = (p: Plan): ObjetScene[] => enPlace(p, 1, 0, (c) => ratelier(c, outilsVus(stockDe(p, EXEMPLES.ratelier), 16)));
-export const presentoirTable = (p: Plan): ObjetScene[] => enPlace(p, 1, 0, (c) => { plateauDeTable(c); placesTable(stockDe(p, EXEMPLES.table)).forEach((q, i) => poser(c, q.x, q.y, (hacher(i, 31) - 0.5) * 0.16, 1, () => posee(c, q.quoi, i))); });
-export const presentoirArmurier = (p: Plan): ObjetScene[] => enPlace(p, 1, -0.06, (c) => estrade(c, placesArmurier(stockDe(p, EXEMPLES.armurier))));
+export const presentoirOutils = (p: Plan): ObjetScene[] => enPlace(p, 1, 0, (c, env) => comptoir(c, env, auComptoir(outilsVus(montres(p, EXEMPLES.outils), 12))));
+export const presentoirRatelier = (p: Plan): ObjetScene[] => enPlace(p, 1, 0, (c) => ratelier(c, outilsVus(montres(p, EXEMPLES.ratelier), 16)));
+export const presentoirTable = (p: Plan): ObjetScene[] => enPlace(p, 1, 0, (c) => { plateauDeTable(c); placesTable(montres(p, EXEMPLES.table)).forEach((q, i) => poser(c, q.x, q.y, (hacher(i, 31) - 0.5) * 0.16, 1, () => posee(c, q.quoi, i))); });
+export const presentoirArmurier = (p: Plan): ObjetScene[] => enPlace(p, 1, -0.06, (c) => estrade(c, placesArmurier(montres(p, EXEMPLES.armurier))));
