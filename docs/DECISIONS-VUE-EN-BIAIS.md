@@ -17,7 +17,12 @@ Puis : « peut tu rajouter une certaine prondeur aussi sous les objet comme la t
 ## Troisième tour : ses choix, mot à mot
 « J’accepte : La cuisinière ; Les fenêtres et les portes ; Le paysan et la paysanne ; La vache et la poule. On change : rien. Encore à revoir : rien. Des volets verts aux fenêtres ? Oui. Si tu acceptes tout, la suite : Un plan par étapes, avant de toucher au jeu »
 
-La maquette est donc acceptée en entier. Le plan : `docs/PLAN-VUE-EN-BIAIS.md`.
+Puis : « sinon est tu capable de mettre plus de detail sur les personnage, plus de courbe ? »
+
+## Quatrième tour : proposé, pas encore accepté
+Le paysan et la paysanne refaits tout en courbes (visage, mèches, mains, plis, boutons, panier tressé).
+
+Le reste de la maquette est accepté. Le plan : `docs/PLAN-VUE-EN-BIAIS.md`.
 
 ## Pas décidé
 - Le plan lui-même, et quand commencer. Rien n'est construit dans le jeu.

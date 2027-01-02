@@ -10,22 +10,21 @@ const gauche = $<HTMLCanvasElement>('#gauche'), droite = $<HTMLCanvasElement>('#
 const VUE = { pente: 0.93, tour: -0.5, perspective: true };
 /** Ce qui est refait, à revoir un par un ; « Voir » y mène la caméra. */
 const REFAITS = [
-  { cle: 'cuisiniere', nom: 'La cuisinière', dit: 'Ta demande : que le feu bouge. Il danse, et la nuit la lumière vacille avec lui. Le feu de camp et la bougie aussi.', cx: 11.4, cy: 4.1, echelle: 95 },
-  { cle: 'fenetres', nom: 'Les fenêtres et les portes', dit: 'Ta remarque : les volets étaient dans le mur. Ils tournent maintenant sur leurs gonds, devant le mur.', cx: 10.7, cy: 11.2, echelle: 88 },
-  { cle: 'gens', nom: 'Le paysan et la paysanne', dit: 'Les mêmes que dans ton jeu, avec leurs habits, la fourche et le panier. Il marche.', cx: 13.9, cy: 11, echelle: 80 },
-  { cle: 'betes', nom: 'La vache et la poule', dit: 'La vache broute et relève la tête, la poule picore.', cx: 16.2, cy: 11.3, echelle: 92 },
+  { cle: 'paysan', nom: 'Le paysan', dit: 'Ta demande : plus de détails, plus de courbes. Un visage, des mèches, des mains avec des doigts, un gilet à boutons, des bottes lacées.', cx: 13.9, cy: 11.8, echelle: 120, tour: Math.PI / 2 },
+  { cle: 'paysanne', nom: 'La paysanne', dit: 'Une jupe à plis, un corsage lacé, un tablier noué dans le dos, un bonnet à volant et un panier tressé.', cx: 14.2, cy: 8.5, echelle: 190, tour: 0 },
 ];
 const QUESTIONS = [
   { cle: 'volets', texte: 'Des volets verts aux fenêtres ?', reponses: ['Oui', 'Non, la vitre seule'] },
-  { cle: 'taille', texte: 'Si tu acceptes tout, la suite :', reponses: ['Un plan par étapes, avant de toucher au jeu', 'Encore d’autres gens et d’autres bêtes ici', 'On s’arrête là pour l’instant'] },
+  { cle: 'betes', texte: 'Les bêtes, avec autant de détails ?', reponses: ['Oui, comme les gens', 'Non, elles sont bien comme ça'] },
+  { cle: 'loin', texte: 'De loin, quand on ne voit plus les détails :', reponses: ['Des gens plus simples, pour garder le jeu fluide', 'Toujours tous les détails'] },
 ];
-let choix = { rep: [0, 0], avis: {} as Record<string, string>, notes: {} as Record<string, string>, note: '' };
-try { choix = { ...choix, ...JSON.parse(localStorage.getItem('vue-en-biais-3') ?? '{}') }; } catch { /* rien de gardé */ }
+let choix = { rep: [0, 0, 0], avis: {} as Record<string, string>, notes: {} as Record<string, string>, note: '' };
+try { choix = { ...choix, ...JSON.parse(localStorage.getItem('vue-en-biais-4') ?? '{}') }; } catch { /* rien de gardé */ }
 const camera: Camera = { cx: 11.4, cy: 8.2, echelle: 20 };
 let tourne = 0;
 let [toits, nuit] = [false, false];
 let sale = true;
-const garder = (): void => { try { localStorage.setItem('vue-en-biais-3', JSON.stringify(choix)); } catch { /* tant pis */ } };
+const garder = (): void => { try { localStorage.setItem('vue-en-biais-4', JSON.stringify(choix)); } catch { /* tant pis */ } };
 
 const moteur = creerMoteur(gauche, { memoireMo: 64 });
 let vue: ReturnType<typeof creerVue> | null = null;
@@ -63,12 +62,14 @@ function passants(t: number): void {
 }
 function image(t: number): void {
   requestAnimationFrame(image);
-  moteur.rendre(etats[+nuit]!, camera, affichages[+toits]!, t / 1000);
+  // Un téléphone agrandi cache l'autre : inutile de dessiner les deux.
+  const [voirG, voirD] = [!grand || grand.contains(gauche), !grand || grand.contains(droite)];
+  if (voirG) moteur.rendre(etats[+nuit]!, camera, affichages[+toits]!, t / 1000);
   // Trente images par seconde suffisent aux flammes et aux pas ; un geste du doigt est suivi tout de suite.
   if (!sale && t - derniere < 32) return;
   derniere = t;
-  passants(t / 1000);
-  if (!vue) return;
+  if (voirG) passants(t / 1000);
+  if (!vue || !voirD) return;
   sale = false;
   const m: Montre = { toits, nuit, murs: 1.35, style: 0, volets: choix.rep[0] === 0, temps: t / 1000 };
   vue.rendre({ ...camera, ...v() }, m);
@@ -83,7 +84,7 @@ for (const c of [gauche, droite]) {
     camera.cx = Math.max(0, Math.min(20, camera.cx - x * Math.cos(q.tour) + y * Math.sin(q.tour)));
     camera.cy = Math.max(0, Math.min(20, camera.cy - x * Math.sin(q.tour) - y * Math.cos(q.tour)));
   };
-  const zoomer = (k: number): void => { camera.echelle = Math.max(taille.l / 26, Math.min(130, camera.echelle * k)); sale = true; };
+  const zoomer = (k: number): void => { camera.echelle = Math.max(taille.l / 26, Math.min(320, camera.echelle * k)); sale = true; };
   c.addEventListener('pointerdown', (e) => { try { c.setPointerCapture(e.pointerId); } catch { /* doigt déjà levé */ } doigts.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
   for (const n of ['pointerup', 'pointercancel'] as const) c.addEventListener(n, (e) => doigts.delete(e.pointerId));
   c.addEventListener('pointermove', (e) => {
@@ -118,7 +119,7 @@ $('#refaits').append(...REFAITS.map((q) => {
   const bouton = (id: string, t: string, f: () => void): HTMLElement => e('button', { id: `${q.cle}-${id}`, textContent: t, onclick: f });
   const ligne = e('div', { className: 'rep' });
   ligne.append(
-    bouton('voir', 'Voir', () => { agrandir($('.n')); Object.assign(camera, { cx: q.cx, cy: q.cy, echelle: (q.echelle * taille.l) / 390 }); tourne = 0; toits = false; peindre(); }),
+    bouton('voir', 'Voir', () => { agrandir($('.n')); Object.assign(camera, { cx: q.cx, cy: q.cy, echelle: (q.echelle * taille.l) / 390 }); tourne = q.tour; toits = false; peindre(); }),
     bouton('oui', 'J’accepte', () => { choix.avis[q.cle] = 'oui'; peindre(); }),
     bouton('non', 'On change', () => { choix.avis[q.cle] = 'non'; peindre(); }),
   );
@@ -150,7 +151,7 @@ document.querySelectorAll<HTMLButtonElement>('.loupe').forEach((b) => { b.onclic
 $('#retour').onclick = () => agrandir(null);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && grand) agrandir(null); });
 $('#copier').onclick = async () => {
-  const t = ['Mes choix, la vue en biais, 3e tour', ...resume(), ...(choix.note.trim() ? [`Remarque : ${choix.note.trim()}`] : [])].join('\n'), b = $('#copier');
+  const t = ['Mes choix, la vue en biais, 4e tour', ...resume(), ...(choix.note.trim() ? [`Remarque : ${choix.note.trim()}`] : [])].join('\n'), b = $('#copier');
   try { await navigator.clipboard.writeText(t); b.textContent = 'Copié : colle-le dans la conversation'; } catch { const z = $<HTMLTextAreaElement>('#texte'); z.hidden = false; z.value = t; z.select(); b.textContent = 'Copie le texte ci-dessous'; }
   setTimeout(() => { b.textContent = 'Copier mes choix'; }, 4000);
 };
@@ -163,4 +164,4 @@ setTimeout(() => {
   try { vue = creerVue(droite, ETAT_ESSAI); mesurer(); } catch (e) { console.error(e); $('#voile').textContent = 'Ton téléphone n’arrive pas à ouvrir cette vue.'; return; }
   requestAnimationFrame(() => requestAnimationFrame(() => { $('#voile').hidden = true; }));
 }, 300);
-Object.assign(window, { maquette: { camera, redessiner: () => { sale = true; }, moteur } });
+Object.assign(window, { maquette: { camera, vue: () => vue, redessiner: () => { sale = true; }, moteur } });

@@ -1,20 +1,20 @@
 /**
- * Troisième tour : des gens et des bêtes en volume, aux couleurs et aux habits que le jeu leur donne déjà, avec le même trait d'encre.
+ * Troisième tour : des bêtes en volume, et la place de chacun, aux couleurs et aux habits que le jeu leur donne déjà, avec le même trait d'encre.
  * Tout est refait à chaque image : des boules, des membres et des corps, posés selon le temps.
  * Repère d'un sujet : x devant lui, y sur le côté, z vers le haut, en mètres.
  */
 import type { Env } from '../../../src/rendu/contrat';
 import { creerBeteDuTroupeau } from '../../../src/rendu/elevage/troupeaux';
 import { creerVolaille } from '../../../src/rendu/elevage/volailles';
-import { apparenceDe, creerPersonnage, type Personne } from '../../../src/rendu/personnages';
+import { creerPersonnage, type Personne } from '../../../src/rendu/personnages';
 import { lireCouleur } from '../../../src/rendu/palette';
 
 type V3 = [number, number, number];
 /** Place (3), normale (3), couleur (3), grain (2), trait d'encre (1). */
 export const FLOTTANTS_VIVANT = 12;
-const PAYSAN: Personne = { graine: 4, role: 'paysan' }, PAYSANNE: Personne = { graine: 7, role: 'paysanne' };
+export const PAYSAN: Personne = { graine: 4, role: 'paysan' }, PAYSANNE: Personne = { graine: 7, role: 'paysanne' };
 
-interface Place { x: number; y: number; angle: number; phase: number }
+export interface Place { x: number; y: number; angle: number; phase: number }
 const BOUCLE = { x: 13.5, y: 11.8, rx: 0.8, ry: 1, tour: 7.5 };
 /** Où est chacun à cet instant ; le même pour les deux téléphones. */
 export function places(t: number): { paysan: Place; paysanne: Place; vache: Place & { broute: number }; poule: Place & { broute: number } } {
@@ -45,12 +45,10 @@ export function peindreDuDessus(c: CanvasRenderingContext2D, env: Env, t: number
 const teinte = (c: string): V3 => lireCouleur(c).map((v) => v / 255) as unknown as V3;
 type Couleur = string | ((angle: number) => string);
 
-/** Refait les sommets de tout le monde à l'instant `t`. */
+/** Refait les sommets des bêtes à l'instant `t` ; les gens sont dans `gens.ts`. */
 export function animer(t: number): Float32Array {
   const s: number[] = [], q = places(t);
   const sujet = (p: Place, k: number): Sculpteur => sculpter(s, p, k);
-  homme(sujet(q.paysan, 1.02), q.paysan.phase);
-  femme(sujet(q.paysanne, 0.96), t);
   vache(sujet(q.vache, 1.05), t, q.vache.broute);
   poule(sujet(q.poule, 1.35), q.poule.phase, q.poule.broute);
   return new Float32Array(s);
@@ -97,51 +95,6 @@ function sculpter(s: number[], p: Place, k: number): Sculpteur {
       })), trait);
     },
   };
-}
-
-function tete(p: Sculpteur, peau: string, z: number, x = 0): void {
-  p.membre([x - 0.01, 0, z - 0.24], [x, 0, z - 0.1], 0.06, 0.06, peau);
-  p.boule([x + 0.01, 0, z], [0.15, 0.14, 0.17], peau);
-  p.boule([x + 0.16, 0, z - 0.03], [0.035, 0.028, 0.032], peau);
-  for (const a of [-1, 1]) { p.boule([x + 0.137, a * 0.056, z + 0.028], [0.018, 0.02, 0.026], '#2b1c1c', 0); p.boule([x + 0.12, a * 0.085, z - 0.045], [0.03, 0.03, 0.022], '#d9836a', 0); }
-}
-
-function homme(p: Sculpteur, phase: number): void {
-  const a = apparenceDe(PAYSAN), f = phase * 2 * Math.PI, rebond = Math.abs(Math.cos(f)) * 0.025, gilet = a.gilet?.m ?? a.second.m;
-  for (const c of [-1, 1]) {
-    const e = Math.sin(f) * c, x = e * 0.27, z = Math.max(0, Math.cos(f) * c) * 0.13;
-    p.membre([0, c * 0.085, 0.74 + rebond], [x * 0.45 + 0.05 + z * 0.5, c * 0.09, 0.42 + z * 0.5], 0.085, 0.07, a.bas.m); p.membre([x * 0.45 + 0.05 + z * 0.5, c * 0.09, 0.42 + z * 0.5], [x - 0.02, c * 0.09, 0.12 + z], 0.068, 0.055, a.bas.m);
-    p.boule([x + 0.04, c * 0.095, 0.06 + z], [0.13, 0.062, 0.062], a.souliers.m);
-  }
-  const h = rebond, devant = (g: number): string => (Math.abs(g) < 0.42 ? a.haut.m : gilet);
-  p.corps('z', [[0.66 + h, 0.13, 0.17, 0], [0.8 + h, 0.125, 0.165, 0]], a.haut.m);
-  p.corps('z', [[0.76 + h, 0.135, 0.175, 0], [0.95 + h, 0.135, 0.18, 0.005], [1.16 + h, 0.145, 0.21, 0], [1.28 + h, 0.1, 0.16, -0.01], [1.32 + h, 0.05, 0.08, -0.01]], devant);
-  p.corps('z', [[0.77 + h, 0.143, 0.182, 0], [0.83 + h, 0.143, 0.182, 0]], '#5f3a26');
-  // Le bras libre balance ; l'autre tient la fourche.
-  const g = -Math.sin(f) * 0.24;
-  p.membre([0, -0.2, 1.22 + h], [g * 0.4 - 0.02, -0.265, 0.99 + h], 0.065, 0.058, a.haut.m); p.membre([g * 0.4 - 0.02, -0.265, 0.99 + h], [g + 0.06, -0.26, 0.8 + h], 0.056, 0.05, a.haut.m); p.boule([g + 0.08, -0.26, 0.75 + h], [0.05, 0.045, 0.055], a.peau.m);
-  p.membre([0, 0.2, 1.22 + h], [0.04, 0.29, 1 + h], 0.065, 0.058, a.haut.m); p.membre([0.04, 0.29, 1 + h], [0.21, 0.27, 1.03 + h], 0.056, 0.05, a.haut.m); p.boule([0.25, 0.27, 1.04 + h], [0.05, 0.055, 0.055], a.peau.m);
-  const [x, y] = [0.26, 0.28];
-  p.membre([x - 0.04, y, 0.2 + h], [x + 0.03, y, 1.68 + h], 0.019, 0.019, '#b98a55'); p.membre([x + 0.03, y - 0.1, 1.7 + h], [x + 0.03, y + 0.1, 1.7 + h], 0.016, 0.016, '#b98a55');
-  for (const d of [-0.1, 0, 0.1]) p.membre([x + 0.03, y + d, 1.7 + h], [x + 0.07, y + d, 1.98 + h], 0.014, 0.008, '#b98a55');
-  tete(p, a.peau.m, 1.5 + h);
-  p.boule([-0.045, 0, 1.55 + h], [0.155, 0.163, 0.155], a.cheveux.m); p.boule([-0.085, 0, 1.45 + h], [0.11, 0.15, 0.14], a.cheveux.m); p.boule([0.07, 0, 1.655 + h], [0.07, 0.1, 0.035], a.cheveux.m);
-}
-
-function femme(p: Sculpteur, t: number): void {
-  const a = apparenceDe(PAYSANNE), h = Math.sin(t * 1.8) * 0.006, robe = a.haut.m, tablier = a.tablier?.m ?? '#e6d9b8';
-  for (const c of [-1, 1]) p.boule([0.1, c * 0.08, 0.05], [0.11, 0.06, 0.05], a.souliers.m);
-  const devant = (g: number): string => (Math.abs(g) < 0.75 ? tablier : robe);
-  p.corps('z', [[0.06, 0.25, 0.27, 0], [0.3, 0.225, 0.245, 0], [0.6, 0.17, 0.195, 0], [0.82 + h, 0.125, 0.15, 0]], devant);
-  p.corps('z', [[0.8 + h, 0.128, 0.15, 0], [1 + h, 0.135, 0.17, 0.01], [1.16 + h, 0.135, 0.19, 0], [1.27 + h, 0.09, 0.14, -0.01], [1.31 + h, 0.05, 0.07, -0.01]], robe);
-  p.corps('z', [[0.8 + h, 0.137, 0.162, 0], [0.85 + h, 0.137, 0.162, 0]], tablier);
-  for (const c of [-1, 1]) { p.membre([0, c * 0.18, 1.2 + h], [0.06, c * 0.25, 0.99 + h], 0.06, 0.055, robe); p.membre([0.06, c * 0.25, 0.99 + h], [0.25, c * 0.17, 0.96 + h], 0.053, 0.047, robe); p.boule([0.3, c * 0.155, 0.965 + h], [0.05, 0.045, 0.045], a.peau.m); }
-  p.corps('z', [[0.82 + h, 0.1, 0.13, 0.33], [0.96 + h, 0.135, 0.175, 0.33]], '#a8713c'); p.corps('z', [[0.94 + h, 0.145, 0.185, 0.33], [0.975 + h, 0.145, 0.185, 0.33]], '#c8924f');
-  for (const [x, y, c] of [[0.27, -0.08, '#c8402f'], [0.28, 0.07, '#e0b03c'], [0.4, -0.06, '#e0b03c'], [0.4, 0.07, '#c8402f'], [0.34, 0, '#7ba03a']] as const) p.boule([x, y, 1 + h], [0.058, 0.058, 0.052], c);
-  tete(p, a.peau.m, 1.47 + h);
-  // Le bonnet blanc et son volant.
-  p.boule([-0.045, 0, 1.52 + h], [0.165, 0.17, 0.17], '#f2ead6'); p.boule([-0.1, 0, 1.42 + h], [0.1, 0.14, 0.12], '#e8dcc0');
-  for (let i = 0; i < 9; i++) { const g = ((i / 8) * 2 - 1) * 2.0; p.boule([0.075 - Math.abs(g) * 0.02, Math.sin(g) * 0.155, 1.53 + h + Math.cos(g) * 0.125], [0.035, 0.036, 0.036], '#fbf6e8', 0.6); }
 }
 
 function vache(p: Sculpteur, t: number, broute: number): void {
