@@ -11,7 +11,7 @@ import type { Boite } from '../../rendu/formes';
 
 import { PALEUR_LUEUR } from '../../rendu/pipeline';
 import { BLOC, UTILE } from './mesures';
-import { FLAMMES_MAX, PART_VIVE } from './lumieres-gl';
+import { FLAMMES_MAX, FORMES, PART_VIVE } from './lumieres-gl';
 
 type GL = WebGL2RenderingContext;
 
@@ -233,7 +233,7 @@ export type Passe = keyof typeof PASSES;
 
 /**
  * Ce que les flammes qui dansent (`noir.ts`) ajoutent aux deux programmes des lumières. Ils n'existent qu'avec la mise à jour des maisons :
- * sans elle, les programmes sont ceux d'avant, mot pour mot. `vDanse` : de combien elle danse, et 1 si elle est franche ;
+ * sans elle, les programmes ne changent pas d'un calcul, et l'image est la même au pixel. `vDanse` : de combien elle danse, et 1 si elle est franche ;
  * `vOndes`, `vOnde` : où en est chacune de ses trois ondes, calculé par sommet. Le bord n'ondule que dans la carte de lumière : ailleurs, cela ne se verrait pas.
  */
 const DANSE = {
@@ -258,7 +258,9 @@ float danse(float d2) {
   /** Jaune au cœur, orange au bord. */
   teinte: 'vec3 c = vCouleur; if (vDanse.x > .01) c = mix(c, vec3(1., .44, .13), clamp(dot(vCentre, vCentre) / max(vForces.x * vForces.x, 1e-4) * 1.5, 0., 1.) * (.45 + .3 * vDanse.x + .1 * vDanse.y));',
 } as const;
-const VS_LUMIERE = (passe: Passe, d: typeof DANSE | null): string => `${ENTETE}
+/** Quelle forme d'une lampe arrêtée par un mur sert à ce passage (`FORMES`). */
+const FORME: Record<Passe, number> = { lumiere: FORMES.tout, paleurPlus: FORMES.tout, paleurMoins: FORMES.tout, voileRouge: FORMES.voile, voileVertBleu: FORMES.voile, coeur: FORMES.coeur };
+const VS_LUMIERE = (passe: Passe, d: typeof DANSE | null, murs: boolean): string => `${ENTETE}
 layout(location=0) in vec2 aPos;    // sommet (m), ou coin du carré (-1..1)
 layout(location=1) in vec2 aSens;   // de combien pousser le bord, par mètre
 layout(location=2) in vec2 aBord;   // distance au bord (m ; négatif : dedans, loin du bord), forme : 0 carré, 1 découpe
@@ -272,7 +274,7 @@ out float vBord; out vec2 vCentre; flat out vec4 vForces; flat out vec2 vPlein; 
 void main() {
   gl_Position = vec4(2., 2., 2., 1.); // hors champ : sommet écarté
   vBord = 0.; vCentre = vec2(0.); vForces = vec4(0.); vPlein = vec2(0.); vCouleur = aTeinte.rgb;${d?.rien ?? ''}
-  int n = int(aNature.z);
+${murs ? `  if (aBord.y > 1.5 && int(aBord.y + .5) != ${FORME[passe]}) return;\n` : ''}  int n = int(aNature.z);
   float v = n < 0 ? 1. : uFlammes[n / 4][n % 4];
   float rayon = aLampe.z * (.5 + .5 * v);
   float force = aLampe.w * uNuit * v * aTeinte.w;
@@ -388,8 +390,8 @@ function compiler(gl: GL, vs: string, fs: string): Programme {
   }
   return { p, u };
 }
-const lampes = (gl: GL, d: typeof DANSE | null): Record<Passe, Programme> =>
-  Object.fromEntries((Object.keys(PASSES) as Passe[]).map((passe) => [passe, compiler(gl, VS_LUMIERE(passe, d), FS_LUMIERE(passe, d))])) as Record<Passe, Programme>;
+const lampes = (gl: GL, d: typeof DANSE | null, murs: boolean): Record<Passe, Programme> =>
+  Object.fromEntries((Object.keys(PASSES) as Passe[]).map((passe) => [passe, compiler(gl, VS_LUMIERE(passe, d, murs), FS_LUMIERE(passe, d))])) as Record<Passe, Programme>;
 
 export interface Surface {
   fbo: WebGLFramebuffer;
@@ -485,7 +487,12 @@ export class Atelier3D {
   private vives: Record<Passe, Programme> | null = null;
   /** Les mêmes, avec les flammes qui dansent : compilés la première fois qu'on les demande. */
   get lumiereVive(): Record<Passe, Programme> {
-    return (this.vives ??= lampes(this.gl, DANSE));
+    return (this.vives ??= lampes(this.gl, DANSE, true));
+  }
+  private coupees: Record<Passe, Programme> | null = null;
+  /** Ceux d'avant, pour des lampes que les murs arrêtent. */
+  get lumiereCoupee(): Record<Passe, Programme> {
+    return (this.coupees ??= lampes(this.gl, null, true));
   }
   readonly guide: Programme;
   readonly grille: Programme;
@@ -505,7 +512,7 @@ export class Atelier3D {
     this.tampon = compiler(gl, VS_IMAGE, FS_TAMPON);
     this.silhouette = compiler(gl, VS_SILHOUETTE, FS_SILHOUETTE);
     this.voile = compiler(gl, VS_ECRAN, FS_VOILE);
-    this.lumiere = lampes(gl, null);
+    this.lumiere = lampes(gl, null, false);
     this.guide = compiler(gl, VS_GUIDE, FS_GUIDE);
     this.grille = compiler(gl, VS_GRILLE, FS_GRILLE);
     this.surfaces = { ombres: this.surface(true), lumiere: this.surface(false) };

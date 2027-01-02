@@ -74,6 +74,22 @@ describe('la place « Lumière »', () => {
     p.toucher(`allumer/${S.ID_JOUEUR}/l1`);
     expect(p.etat().simulation!.personnes.find((q) => q.id === S.ID_JOUEUR)!.lumiere).toBeUndefined();
   });
+  it('ses bougies : sur lui, et en réserve ; 0 en rouge, et la tuile dit où elles sont', () => {
+    const e = sousSols(garni);
+    const avec = (sur: number, n: number): EtatJeu => ({ ...e, simulation: {
+      ...e.simulation!, stocks: [...e.simulation!.stocks.map((s) => { const { bougies: _b, ...contenu } = s.contenu; return { ...s, contenu }; }), ...(n ? [{ id: 'stock-98', genre: 'sol' as const, x: 0, y: 0, contenu: { bougies: n } }] : [])],
+      personnes: e.simulation!.personnes.map((p) => (p.id === S.ID_JOUEUR ? { ...p, lumiere: 'l1', ...(sur && { bougies: sur }) } : p)),
+    } });
+    const voir = (x: EtatJeu): ReturnType<typeof ouvrir> => { const p = ouvrir(x, 'Équipement'); p.toucher(`place/${S.ID_JOUEUR}/lumiere`); return p; };
+    const plein = voir(avec(3, 12));
+    expect(plein.texte()).toMatch(/3 sur 5.*Sur toi.*En réserve.*12.*Bougies/s);
+    expect(plein.cle(`bougies/${S.ID_JOUEUR}`)!.className).not.toMatch(/mal-r/);
+    plein.toucher(`bougies/${S.ID_JOUEUR}`);
+    expect(plein.texte()).toMatch(/Un tas à terre.*12 bougies.*marchand en vend.*moule à chandelles/s);
+    const vide = voir(avec(0, 0));
+    expect(vide.texte()).toMatch(/0 sur 5/);
+    expect(vide.cle(`bougies/${S.ID_JOUEUR}`)!.className).toMatch(/mal-r/);
+  });
   it('ni habit, ni bijou, ni lanterne : la place dit comment en avoir une', () => {
     const e = sousSols(domaine().e);
     const sans = { ...e, meubles: e.meubles.filter((m) => m.type !== 'lanterne' && m.type !== 'torche'), simulation: { ...e.simulation!, ranges: [] } };

@@ -74,6 +74,20 @@ export function dehorsLaNuit(s: SceneNoire, porte: boolean): EtatJeu {
   const tient = (id: string) => (porte ? { lumiere: id, eclaire: true as const } : {});
   const ici = (x: number, y: number): P => ({ x: s.milieu.x + x, y: s.milieu.y + y });
   return aLHeure({ ...s.e, simulation: { ...sim, ranges: [...(sim.ranges ?? []), lampe('meuble-900010', 'lanterne'), lampe('meuble-900011', 'torche')], personnes: [
-    ...sim.personnes.map((q) => (q === moi ? { ...q, ...ici(1.5, 4.2), chemin: [], ...tient('meuble-900010') } : q)), { ...moi, id: 'personne-900', nom: 'Aubin', statut: 'solde' as const, ...ici(4.2, 5.4), chemin: [], ...tient('meuble-900011') },
+    ...sim.personnes.map((q) => (q === moi ? { ...q, ...ici(1.5, 4.2), chemin: [], ...tient('meuble-900010') } : q)), { ...moi, id: AUBIN, nom: 'Aubin', statut: 'solde' as const, ...ici(4.2, 5.4), chemin: [], ...tient('meuble-900011') },
   ] } }, 23);
+}
+export const AUBIN = 'personne-900';
+/** La place « Lumière » avec ses bougies : lui et Aubin ont chacun une lanterne et `sur` bougies ; `n` en réserve, en deux endroits. */
+export function bougiesEnReserve(s: SceneNoire, sur: number, n: number): EtatJeu {
+  const e = aLHeure(dehorsLaNuit(s, true), 12);
+  const sim = e.simulation!;
+  const tas = (id: string, x: number, q: number) => (q ? [{ id, genre: 'sol' as const, x: s.milieu.x + x, y: s.milieu.y + 5, contenu: { bougies: q } }] : []);
+  const lampe = (id: string, type: string, richesse?: number) => ({ id, type, modele: 0, graine: 6, finition: 'brut' as const, qualite: 1, maisonId: s.maison, depuis: 0, ...(richesse && { richesse }) });
+  const stocks = sim.stocks.map((x) => { const { bougies: _b, ...contenu } = x.contenu; return { ...x, contenu }; });
+  return { ...e, simulation: {
+    ...sim, demeures: { ...sim.demeures!, lanternes: [{ id: 'meuble-900010', reste: 4 }] }, stocks: [...stocks, ...tas('stock-900020', 6, n - Math.floor(n / 3)), ...tas('stock-900021', -6, Math.floor(n / 3))],
+    ranges: [...sim.ranges!.filter((r) => r.id !== 'meuble-900011'), lampe('meuble-900011', 'lanterne'), lampe('meuble-900012', 'lanterne', 1), lampe('meuble-900013', 'torche')],
+    personnes: sim.personnes.map(({ eclaire: _e, ...q }) => (q.lumiere === undefined ? q : { ...q, ...(sur && { bougies: sur }) })),
+  } };
 }

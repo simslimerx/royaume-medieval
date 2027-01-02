@@ -160,6 +160,7 @@ function phraseDe(m: Pick<Monde, 'etat' | 'sim'>, p: Personne, t: Travail | null
       return a.etape === 'livrer' ? 'Va cuire son repas' : enRoute ? 'Va manger' : a.cuit ? 'Mange un repas chaud' : 'Mange';
     case 'boire': return enRoute ? 'Va boire' : 'Boit';
     case 'se_chauffer': return enRoute ? 'Va se chauffer' : 'Se chauffe près du feu';
+    case 'garnir': return 'Va chercher des bougies';
     case 'se_laver': return enRoute ? 'Va se laver' : 'Prend son bain';
     case 'veiller': return `Porte à ${a.soin} à ${((q) => (!q ? 'quelqu’un' : q.id === ID_JOUEUR ? 'ton personnage' : q.nom))(m.sim.personnes.find((x) => x.id === a.vers))}`;
     case 'se_frayer': return a.par === 'fenetre' ? 'Sort par la fenêtre' : enRoute ? 'Est enfermé : va s’ouvrir un passage' : a.par === 'mur' ? 'Ouvre le mur pour sortir, et le refait' : 'Ouvre la clôture pour sortir, et la refait';
@@ -276,7 +277,7 @@ const gensDuPays = (etat: EtatJeu): readonly Gens[] => {
       ? 'marche'
       : a.etape !== 'faire' || face
         ? 'debout'
-        : ({ travailler: 'travaille', manger: 'mange', dormir: 'dort', se_chauffer: 'se_chauffe', souffler: 'se_repose', oisif: 'debout', porter: 'debout', se_deplacer: 'debout', vaquer: 'debout', conduire: 'debout', boire: 'debout', s_abriter: 'debout', se_laver: 'se_repose', se_frayer: 'travaille', veiller: 'debout' } as const)[a.genre];
+        : ({ travailler: 'travaille', manger: 'mange', dormir: 'dort', se_chauffer: 'se_chauffe', souffler: 'se_repose', oisif: 'debout', porter: 'debout', se_deplacer: 'debout', vaquer: 'debout', conduire: 'debout', boire: 'debout', s_abriter: 'debout', se_laver: 'se_repose', se_frayer: 'travaille', veiller: 'debout', garnir: 'debout' } as const)[a.genre];
     return {
       id: p.id, nom: p.nom, statut: p.statut, vocation: p.vocation, ordres: p.ordres, consignes: p.consignes, enAttente: enAttente(p), aPortee: p.statut !== 'libre' && entend(m, p, ID_JOUEUR), x: ou.x, y: ou.y, angle: monte?.angle ?? angle, pose, porte: p.porte, phrase: chantier && chantier.role !== 'base' ? majuscule(ROLES_CHANTIER[chantier.role]) : haut ? 'Redescend' : phraseAuBat(m, p) ?? phraseDeBete(m, p) ?? (rentreManger(m, p) && !p.voyage ? 'Rentre manger, de loin' : null) ?? phraseDe(m, p, t, !!m.sim.seulement, !v.reste.length, p.vie !== undefined && petitAide(m, p)),
       ...(chantier && { poste: { role: chantier.role, geste: geste ?? 'marcher', fait: ROLES_CHANTIER[chantier.role] } }), ...(equipe?.geste && { poste: { role: equipe.poste.role, geste: equipe.geste, fait: t ? TRAVAUX[t.genre].fait : '' } }), ...(haut && { perche: haut.t < 1 ? 'echelle' as const : haut.ou, hauteur: haut.h * haut.t }),

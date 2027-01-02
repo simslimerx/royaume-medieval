@@ -22,6 +22,11 @@
 .std-r .places-porte > .detail-porte { padding: 6px 8px; border: 1px solid var(--trait); border-radius: 12px; background: var(--fond); }
 .detail-porte p { margin: 0 0 6px; font-size: 12.5px; color: var(--encre-douce); }
 .detail-porte > div > p:last-child { margin: 0; }
+.detail-porte .choix-porte + p { margin-top: 8px; }
+.std-r .choix-porte > .detail-std { padding: 6px 8px; }
+.std-r .choix-porte > .compte-porte b { font-size: 17px; letter-spacing: 0; }
+.std-r .detail-porte .segments button { min-height: 44px; }
+.detail-porte .titre-porte { margin: 8px 0 5px; font-size: 13px; font-weight: 700; color: var(--encre); }
 .std-r .choix-porte { margin-inline: -5px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .choix-porte > .case-std { position: relative; height: 56px; gap: 5px; padding: 2px 3px 2px 5px; }
 .choix-porte > .case-std > canvas { width: 25px; height: 25px; }

@@ -195,7 +195,7 @@ export function sEnAller(m: Monde, p: Personne, motif: string): Personne {
   toutRendre(m, p.id, p);
   if (m.sim.avis) m.sim.avis = m.sim.avis.map((a) => (a.pris.includes(p.id) ? { ...a, pris: a.pris.filter((x) => x !== p.id) } : a));
   if (m.sim.intendants) m.sim.intendants = Object.fromEntries(Object.entries(m.sim.intendants).filter(([, id]) => id !== p.id));
-  const { contrat: _contrat, consignesEnAttente: _attente, refus: _refus, lit: _lit, litReserve: _litReserve, ...reste } = p;
+  const { contrat: _contrat, consignesEnAttente: _attente, refus: _refus, lit: _lit, litReserve: _litReserve, bougies: _bougies, ...reste } = p;
   const joueur = m.sim.personnes.find((q) => q.id === ID_JOUEUR) ?? p;
   return { ...reste, statut: 'libre', ordres: [], consignes: [], autonome: false, porte: {}, chemin: [], activite: { genre: 'oisif', etape: 'faire' }, venue: { etape: 'repartir', sortie: trouverEntree(m, joueur) ?? { x: p.x, y: p.y }, depuis: m.sim.pas, motif } };
 }

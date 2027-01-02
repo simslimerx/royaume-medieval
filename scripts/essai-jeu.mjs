@@ -11733,7 +11733,7 @@ async function preparerNoir() {
   const { e, ...d } = s;
   const nuit = N.aLHeure(e, 23);
   const caves = { rien: N.enBas(s, -1), torche: N.enBas(s, -1, { porte: 'torche' }), simple: N.enBas(s, -1, { porte: 'lanterne' }), superbe: N.enBas(s, -1, { porte: 'lanterne', richesse: 3 }), posees: N.enBas(s, -1, { posees: true }), ouverte: N.enBas(s, -1, { porte: 'lanterne', richesse: 3, ouverte: true }), fond: N.enBas(s, -2, { porte: 'torche' }) };
-  const lampes = { avec: N.dehorsLaNuit(s, true), sans: N.dehorsLaNuit(s, false) };
+  const lampes = { avec: N.dehorsLaNuit(s, true), sans: N.dehorsLaNuit(s, false), pleines: N.bougiesEnReserve(s, 3, 12), vides: N.bougiesEnReserve(s, 0, 0), aubin: N.AUBIN };
   sceneNoire = { d, lampes, texte: JSON.stringify({ nom: 'Clairval', partie: M.serialiser(nuit) }), nuit, portes: N.aLHeure(e, 23, [d.dedans, d.dehors]), jour: N.aLHeure(e, 12), caves };
   await v.close();
   return sceneNoire;
@@ -11806,6 +11806,23 @@ async function noir(vue) {
     await toucherCle(o, await lire(() => document.querySelector('.royaume [data-cle^="prendre/joueur/"]').dataset.cle));
     await photo('06-place-prise');
     verifier(await lire(() => { const { simulation: s, meubles } = window.jeu.session.partie.etat; const { lumiere: id } = s.personnes.find((p) => p.statut === 'joueur'); return !!id && s.ranges.some((r) => r.id === id) && !meubles.some((m) => m.id === id); }), 'un toucher la range et la lui met');
+    // Ses bougies : sur lui et en réserve, la même chose dans la fiche d'Aubin ; tout se lit en entier.
+    const tuiles = async (nom) => {
+      await lire(() => document.querySelector('.royaume .detail-porte').scrollIntoView({ block: 'center' })); await attendre(250); await photo(nom);
+      return lire(() => [...document.querySelectorAll('.royaume .detail-porte .case-std')].map((b) => ({ dit: b.innerText.replace(/\s+/g, ' ').trim(), mal: b.classList.contains('mal-r'), coupe: b.getBoundingClientRect().right > innerWidth + 0.5 || [...b.querySelectorAll('b, em')].some((x) => x.scrollWidth > x.clientWidth + 1) })));
+    };
+    const voitLesBougies = (x, sur, ou) => verifier(!x.some((b) => b.coupe) && x.some((b) => b.dit === `${sur[0]} sur 5 ${ou}`) && x.some((b) => b.dit === `${sur[1]} Bougies` && b.mal === !sur[1]), `ses bougies se lisent (${JSON.stringify(x)})`);
+    await mettre(lampes.pleines); await attendre(400);
+    voitLesBougies(await tuiles('15-bougies'), [3, 12], 'Sur toi');
+    await toucherCle(o, 'bougies/joueur');
+    verifier(/tas à terre.*8 bougies.*tas à terre.*4 bougies.*marchand.*moule à chandelles/s.test(await lire(() => document.querySelector('.royaume .detail-porte').innerText)), 'la tuile Bougies dit où elles sont et comment en avoir');
+    await tuiles('16-bougies-ou');
+    await mettre(lampes.vides); await attendre(400);
+    voitLesBougies(await tuiles('17-bougies-vide'), [0, 0], 'Sur toi');
+    await mettre(lampes.pleines);
+    await versPage(o, 'Gens', 'Mes gens');
+    await toucherCle(o, `gens-fiche/${lampes.aubin}`); await toucherCle(o, `equipement/${lampes.aubin}`); await toucherCle(o, `place/${lampes.aubin}/lumiere`);
+    voitLesBougies(await tuiles('18-bougies-aubin'), [3, 12], 'Sur lui');
     await page.keyboard.press('Escape'); await attendre(300);
     if (await page.locator('.royaume').isVisible()) { await page.keyboard.press('Escape'); await attendre(300); }
 
