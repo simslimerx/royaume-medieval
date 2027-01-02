@@ -225,6 +225,7 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - « pour les different visuel des coffres, tu peux le varier avec des diamant, des bijoux, etc, plus le coffre est riche et plus nous aurons une variete dans le visuel » : bagues et bourse dans le coffre à serrure ; colliers, calice et pierres dans le clouté ; diamants, lingots et couronne dans le coffre-fort.
 - « Tu peu aussi augmenter le nombre dactualisation dimage dans le coffre » : le contenu change à chaque ajout, sans paliers.
 - « si tu ne tiens pas compte de mon avis sur le casier a vin, comment tu le concevrais, propose moi 5 version » : croisillons (conseillé), mur de bouteilles, étages avec tonnelets, voûte de pierre, présentoir ; une place par bouteille dans chacun.
+- « ce nest pas tant vu de haut cela » : les cinq premiers casiers, dessinés de face, sont abandonnés. Refaits vus d'en haut : double rang (conseillé), goulots, caisses de paille, rond, de coin. Règle : tout meuble proposé se dessine vu d'en haut, comme dans le jeu.
 
 ## Pas décidé
 

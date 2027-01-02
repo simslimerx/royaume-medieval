@@ -152,8 +152,8 @@
      "id": "casier",
      "nom": "Cinq casiers à vin",
      "dit": "Touche un casier, puis prends ou range des bouteilles.",
-     "avant": "« Voir le casier se remplir ou se vider. » « Propose-moi cinq versions. »",
-     "fait": "Cinq casiers différents. Chaque bouteille a sa place : tu en prends une, il reste un trou."
+     "avant": "« Ce n’est pas tant vu de haut. »",
+     "fait": "Cinq casiers refaits, vus du dessus comme tous les meubles du jeu. Chaque bouteille a sa place : tu en prends une, il reste un trou."
     },
     {
      "id": "places",
@@ -696,14 +696,14 @@
   },
   {
    "chapitre": 5,
-   "cle": "casier-modele",
+   "cle": "casier-haut",
    "texte": "Quel casier à vin ?",
    "reponses": [
-    "1. Les croisillons",
-    "2. Le mur de bouteilles",
-    "3. Les étages, avec les tonnelets",
-    "4. La voûte de pierre",
-    "5. Le présentoir",
+    "1. Le double rang, ouvert sur le dessus",
+    "2. Les goulots qui dépassent",
+    "3. Les caisses de paille",
+    "4. Le rond, au milieu de la cave",
+    "5. Le casier de coin",
     "Les cinq, du plus simple au plus riche"
    ]
   },
