@@ -31,7 +31,7 @@ Les décisions du créateur, mot à mot : `docs/DECISIONS-MAISONS.md` (la ligne 
 
 ## L’ordre
 
-1. Le lot 0 seul, vérifié par un vérificateur indépendant. Il est bâti et éteint ; ses essais : `tests/modele/etages-maison.test.ts` et `tests/simulation/demeures-socle.test.ts`. La suite (425 fichiers) et la vue `village` ont passé sur la machine de travail avant l’envoi final.
+1. Le lot 0 seul, vérifié par un vérificateur indépendant. Il est bâti et éteint ; ses essais : `tests/modele/etages-maison.test.ts` et `tests/simulation/demeures-socle.test.ts`. La suite (425 fichiers) et la vue `village` ont passé sur la machine de travail avant l’envoi final. Relu par un vérificateur indépendant : dix points corrigés (`tests/modele/etages-tenue.test.ts`, `tests/simulation/demeures-defauts.test.ts`), puis OUI ; la suite entière (428 fichiers) repasse.
 2. En parallèle : 1, 3 et 6.
 3. En parallèle : 2, 4, 5, 7, 8 et 11.
 4. Le lot 9, puis le 10.
