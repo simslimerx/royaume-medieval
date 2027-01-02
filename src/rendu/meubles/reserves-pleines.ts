@@ -29,8 +29,8 @@ export function uneParUne(stock: Stock, places: number): string[] {
   const l = Object.keys(stock).sort().flatMap((r) => Array.from({ length: Math.min(places, unites(stock[r]!)) }, () => r));
   return l.slice(0, places);
 }
-/** Ce qu'une image du catalogue montre : il n'y a pas de vraie réserve derrière. */
-export const stockDe = (p: Plan, exemple: Stock): Stock => p.stock ?? exemple;
+/** Ce qu'une image du catalogue montre, plus ou moins garnie (`plein`) : il n'y a pas de vraie réserve derrière. */
+export const stockDe = (p: Plan, exemple: Stock): Stock => p.stock ?? (p.plein === undefined ? exemple : Object.fromEntries(Object.entries(exemple).map(([r, q]) => [r, Math.round(q * p.plein!)])));
 export interface PlaceVue { x: number; y: number; a: number; quoi: string; couche: number }
 
 // ───────────── Le casier à vin : les goulots dépassent, sur deux étages ─────────────
