@@ -112,7 +112,7 @@ export class Vie {
   /** Matériaux apportés, établi. */
   abords: readonly Placee[] = [];
   /** Feux éteints. Un feu qui n'y est pas brûle, comme dans l'Atelier. */
-  eteints: ReadonlyMap<string, 'garni' | 'vide'> = new Map();
+  eteints: ReadonlyMap<string, 'garni' | 'vide' | 'tenu'> = new Map();
   cleEteints = '';
   /** Feuilles clouées sur chaque babillard qui en porte. */
   feuilles: ReadonlyMap<string, readonly FeuilletAffiche[]> = new Map();
@@ -269,7 +269,7 @@ export class Vie {
       const e = parIdentifiant(etat.exterieurs).get(id);
       if (e) places.set(`w:${id}`, { cle: cleOuvrage(o), zone: carre(e, 5) });
     }
-    const eteints = new Map<string, 'garni' | 'vide'>();
+    const eteints = new Map<string, 'garni' | 'vide' | 'tenu'>();
     if (besoinsActifs(etat)) for (const f of feux(etat)) {
       if (f.etat !== 'allume') eteints.set(f.objetId, f.etat);
       const m = parIdentifiant(etat.meubles).get(f.objetId);
@@ -279,8 +279,8 @@ export class Vie {
     }
     // Une lanterne vide, ou que quelqu'un tient à la main.
     for (const id of lanternesEteintes(etat)) {
-      eteints.set(id, 'vide');
       const m = parIdentifiant(etat.meubles).get(id);
+      eteints.set(id, m?.type === 'lanterne' ? 'vide' : 'tenu');
       const h = m && m.maisonId !== null ? parIdentifiant(etat.maisons).get(m.maisonId) : undefined;
       if (m) places.set(`f:${id}`, { cle: 'vide', zone: carre(h ?? m, h ? 12 : 3) });
     }

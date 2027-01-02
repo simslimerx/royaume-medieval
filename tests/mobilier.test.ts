@@ -242,4 +242,8 @@ describe('feux garnis ou vides', () => {
     for (const id of ['torche', 'bougie', 'torchere']) expect(eclaire(creerMeuble(id, 0, 0, 0, { feu: 'vide' })), id).toBe(true);
     expect(eclaire(creerMobilier('torche_jardin', 0, 0, 0, { feu: 'vide' }))).toBe(true);
   });
+
+  it('une lanterne vide, ou une torche que quelqu’un tient, n’éclaire pas', () => {
+    for (const modele of [0, 1]) expect([eclaire(creerMeuble('lanterne', 0, 0, 0, { modele })), eclaire(creerMeuble('lanterne', 0, 0, 0, { modele, feu: 'vide' })), eclaire(creerMeuble('torche', 0, 0, 0, { modele, feu: 'tenu' }))]).toEqual([true, false, false]);
+  });
 });
