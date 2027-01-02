@@ -4,7 +4,7 @@ Consigne pour une séance neuve. À lire avant : `CLAUDE.md`, `docs/METHODE-MAQU
 
 ## Ce que tu bâtis
 
-1. Réunir les neuf lots, un à la fois, la suite entière entre deux.
+1. Réunir les dix autres lots, un à la fois, la suite entière entre deux.
 2. Allumer : `MAISONS_BRANCHEES` devient `reste('maisons')`, comme les autres morceaux, et `#eteins=maisons` l’éteint pour un essai.
 3. L’Aide, les notices, les dessins de l’Aide ; `docs/CHAPITRES.md`, les `GUIDE.md`, le numéro de version et les nouveautés.
 4. Relire l’ensemble avec les yeux du créateur : prix, durées, mots, avertissements trop nombreux.
@@ -16,7 +16,7 @@ Toutes. Refais la liste de ce qu’il a ACCEPTÉ, page par page, et coche ce que
 
 ## Ce que tu reçois du socle
 
-- Les rapports des neuf lots, et ce qu’ils disent ne pas avoir vérifié : c’est ta première liste de travail.
+- Les rapports des dix autres lots, et ce qu’ils disent ne pas avoir vérifié : c’est ta première liste de travail.
 
 ## Tes fichiers
 

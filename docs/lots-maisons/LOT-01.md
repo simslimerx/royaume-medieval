@@ -9,7 +9,7 @@ Consigne pour une séance neuve. À lire avant : `CLAUDE.md`, `docs/METHODE-MAQU
 3. À l’écran : des boutons d’étage paraissent en douceur quand on zoome sur une maison qui a des étages ; G, 2, 1, 0 (et −1, −2), grisés si la maison regardée n’a pas ce niveau, absents si aucune n’en a. Tout le terrain montre le même niveau ; une maison plus basse montre son toit. Reculer referme tout.
 4. Dehors : lucarnes (mises par le jeu si le joueur n’en pose pas), étage plus petit qui dépasse avec son ombre, balcon (poteaux, puis sol ; balustrade toute seule sur les bords ouverts ; ombre dessous).
 5. Les gens montent et descendent, dorment, rangent et travaillent à tous les niveaux. Échelles (niveaux 1 à 4) et escaliers (3 à 9), droits, tournants, ronds ; le double, dès le niveau 5, laisse deux personnes se croiser. Sur un simple : celle qui est dessus finit ; ensemble, celle qui porte une charge passe d’abord. Une échelle traverse tous les niveaux au même endroit ; deux escaliers ne se superposent jamais. Escalier du dehors jusqu’à un balcon ou une porte.
-6. L’écran suit le personnage du joueur quand il change de niveau. L’étage se loue à une famille s’il a son entrée.
+6. L’écran suit le personnage du joueur quand il change de niveau. Louer l’étage à une famille : lot 11.
 
 ## Les décisions qui comptent, à relire mot à mot
 
