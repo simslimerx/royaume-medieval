@@ -97,7 +97,8 @@ export function horsDAtteinte(m: Monde, but: But, de: Passant): Ferme | null {
  * enfermé, elle n'en sait rien et le laisse essayer.
  */
 export function enfermeLoinDe(m: Monde, but: But, p: Personne): boolean {
-  if (but.etage !== undefined || p.etage !== undefined) return false;
+  // Là-haut, ce qui est au sol sous lui ne dit rien de sa route.
+  if (but.etage !== undefined || p.etage !== undefined || p.auNiveau) return false;
   const g = grille(m);
   const ici = departDe(g, p);
   if (ici === null || arrive(g, p, but)) return false;
