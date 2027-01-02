@@ -216,7 +216,7 @@ function choseDe(etat: EtatJeu, f: VueFour, o: OffreFour, r: Recette): ChoseVue 
   const empeche = f.mal ?? (pauvre && `Il te manque ${direMatieres('pieces', pauvre.faut - pauvre.a)}`);
   return {
     recette: o.recette, nom: o.nom, sort: o.sort, matieres, qui, mains, temps: dureeTotale(heures(l[0]), o.cuisson), detail: direDuree(heures(l[0]), o.cuisson), par: qui?.nom ?? un(r.metiers[0]!),
-    valeur: Math.round(matieres.reduce((n, m) => n + vautDe(m.ressource) * m.faut, 0)), ...(o.pieces && { pieces: o.pieces }), ...(rend && { rend, dit: `Un lingot ne paie rien tant qu’il n’est pas vendu. Le marchand t’en rend ${direMatieres('pieces', rend)}.` }), ...(empeche && { empeche }), ...((d) => d && { dabord: d })(!f.mal && (r.ensemble || matieres.filter((m) => m.a < m.faut).length === 1) && !assezPour({ matieres }, 1) ? dabordVu(etat, f.objetId, o.recette, 1) : null),
+    valeur: Math.round(matieres.reduce((n, m) => n + vautDe(m.ressource) * m.faut, 0)), ...(o.pieces && { pieces: o.pieces }), ...(rend && { rend, dit: `Un lingot ne paie rien tant qu’il n’est pas vendu. Le marchand t’en rend ${direMatieres('pieces', rend)}, et en prend un à chaque passage.` }), ...(empeche && { empeche }), ...((d) => d && { dabord: d })(!f.mal && (r.ensemble || matieres.filter((m) => m.a < m.faut).length === 1) && !assezPour({ matieres }, 1) ? dabordVu(etat, f.objetId, o.recette, 1) : null),
   };
 }
 const FEMININ = /^\d+ (barre|pièce|pelote|botte|pépite|peau|toison|monture|chaîne|pierre|émeraude)/;

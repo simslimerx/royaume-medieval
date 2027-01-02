@@ -8,7 +8,7 @@ import type { Monde } from './monde';
 
 /**
  * Le lingot d'or (mise à jour des maisons) : mille pièces, ou huit pépites, fondues au four de fondeur (`donnees/fours.ts`, `lingot_pieces` et `lingot_pepites`).
- * L'ARGENT NE SE CRÉE PAS : on sort mille pièces de la bourse, le marchand en rend mille, ni plus ni moins, quoi que l'on pense du joueur (`commerce.ts`). Le charbon et
+ * L'ARGENT NE SE CRÉE PAS : on sort mille pièces de la bourse, le marchand en rend mille, ni plus ni moins, pour UN lingot à chaque passage, quoi que l'on pense du joueur (`commerce.ts`). Le charbon et
  * l'ouvrage sont perdus. Les pièces quittent la bourse À LA COMMANDE : le prix dit est le prix pris, et l'ouvrage n'attend jamais après elles. Jusqu'au bout de la cuisson elles sont écrites
  * sur l'ouvrage (`pieces`, `fours-etat.ts`) : y renoncer, l'oublier ou perdre le four les rend, et elles comptent toujours dans l'avoir.
  * Un lingot est une vraie chose : il se porte, se pose en pile ou se range dans un coffre, et ne paie rien tant qu'il n'est pas vendu.

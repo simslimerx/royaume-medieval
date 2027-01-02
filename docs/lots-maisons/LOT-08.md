@@ -56,7 +56,7 @@ On fond 1 000 pièces, on pose le lingot, on le revend 1 000 pièces, et le livr
 
 - Les pièces quittent la bourse À LA COMMANDE, pour tous les tours demandés : le prix dit est le prix pris, et l’ouvrage n’attend jamais après elles. Elles restent écrites sur l’ouvrage (`pieces`, `fours-etat.ts`) jusqu’au bout de la cuisson. Y renoncer, l’oublier, garder « la dernière » ou perdre le four les rend. Four perdu pendant la cuisson : les pépites aussi reviennent ; seul le charbon brûlé est perdu.
 - Personne ne fond la bourse du joueur sans son ordre (`surOrdre`).
-- Le marchand rend 1 000 pièces par lingot, tout de suite, EN PLUS de sa bourse de 120 pièces, sans limite de nombre, et sans que la réputation y change rien : sinon fondre puis revendre ferait naître de l’argent. Le nombre ne s’écrit qu’à un endroit : `PIECES_DU_LINGOT` (`src/donnees/ressources.ts`).
+- Décidé par le créateur : « Un lingot par passage » (`MARCHAND.lingots`). Six passages par an au plus, donc 6 000 pièces ; moins pour qui est mal vu au loin. Il le paie 1 000 pièces, tout de suite, EN PLUS de sa bourse de 120 pièces, et sans que la réputation y change rien : sinon fondre puis revendre ferait naître de l’argent. Le nombre ne s’écrit qu’à un endroit : `PIECES_DU_LINGOT` (`src/donnees/ressources.ts`).
 - Une dette due, et la bourse n’y suffit pas : les pièces promises à des lingots pas encore au feu y reviennent d’abord (`reprendrePieces`). Commander n’est pas cacher son argent au prêteur.
 - L’avoir compte les pièces et les pépites qui fondent, puis le lingot en entier : fondre ne change pas le niveau.
 - Le lingot n’est dans aucune liste de `RESSOURCES` (comme le mithril) ; maisons allumées, `ressourcesDuPays` (`src/simulation/lingots.ts`) le donne.

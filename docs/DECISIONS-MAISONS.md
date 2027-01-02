@@ -332,6 +332,7 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - Où vont ses pièces, entre le coffre et le tas par terre ? « Le coffre d’abord » : les coffres se remplissent en premier ; le tas prend ce qui déborde, et baisse en premier quand on dépense.
 - Le casier à vin et la caisse, plus grands dans la maquette que dans le jeu : « La taille du jeu » ; même dessin, mêmes places, plus serré.
 - Le numéro des parties avec les maisons passe-t-il à 7 à l’allumage (une page restée sur l’ancienne version refuse alors de les ouvrir, au lieu d’effacer les étages) ? « Oui » (dans la conversation principale). `VERSION_DEMEURES` = 7 à la réunion ; `VERSION_ETAT` reste 6, et une ancienne partie s’ouvre toujours.
+- Combien de lingots le marchand reprend-il ? « Un lingot par passage » : un seul à chaque visite, 1 000 pièces tout rond, payées sur-le-champ et en dehors de sa bourse ; la réputation n’y change rien.
 
 Dans ce cahier, quand deux lignes se contredisent, la plus récente (la plus basse) l’emporte.
 

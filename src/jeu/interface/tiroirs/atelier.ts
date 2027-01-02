@@ -141,7 +141,7 @@ export function tiroirAtelier(s: Session, peintre: Peintre, { ranger, babillard 
     const valeur = c.valeur * n;
     const plein = encorePossible(vue!, c.recette) < n;
     // Avant de fondre, on sait ce que l'on retrouvera.
-    const rend = c.rend ? `Le marchand te ${n > 1 ? 'les' : 'le'} rachètera ${nombre(c.rend * n)} pièces` : '';
+    const rend = c.rend ? `Le marchand te ${n > 1 ? 'les' : 'le'} rachètera ${nombre(c.rend * n)} pièces, un à chaque passage` : '';
     const b: BoutonStandard = {
       texte: ouvert && n > 1 ? `Commander ${n}` : 'Commander', cle, dit: `Commander${n > 1 ? ` ${n} fois` : ''} : ${c.nom}${c.empeche ? `. ${c.empeche}` : ''}`, clair: !assezPour(c, n), inactif: !!c.empeche || plein, faire: () => lancer(c, n),
     };

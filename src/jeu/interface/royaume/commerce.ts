@@ -51,10 +51,12 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
   const vider = (): void => { panier.vendre = {}; panier.acheter = {}; panier.meubles.clear(); };
   const vide = (): boolean => !Object.keys(panier.vendre).length && !Object.keys(panier.acheter).length && !panier.meubles.size;
 
+  /** Combien on peut en mettre : ce que l'on a, ou ce qu'il en prend encore à ce passage. */
+  const preneur = (x: OffreMarchand | undefined): number => (x ? Math.floor(Math.min(x.quantite, x.auPlus ?? Infinity) + 1e-6) : 0);
   /** Rien de plus que ce qu'il y a : les réserves bougent pendant qu'on prépare. */
   const borner = (): void => {
     for (const s of ['vendre', 'acheter'] as const) for (const r of Object.keys(panier[s]) as IdRessource[]) {
-      const n = Math.min(panier[s][r]!, Math.floor(vue?.[s].find((x) => x.ressource === r)?.quantite ?? 0));
+      const n = Math.min(panier[s][r]!, preneur(vue?.[s].find((x) => x.ressource === r)));
       if (n > 0) panier[s][r] = n;
       else delete panier[s][r];
     }
@@ -67,13 +69,13 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
   const offre = (s: 'vendre' | 'acheter') => (x: OffreMarchand): CaseStandard => {
     const { nom, compte: [un] } = RESSOURCES[x.ressource];
     const n = panier[s][x.ressource] ?? 0;
-    const max = Math.floor(x.quantite + 1e-6);
+    const max = preneur(x);
     const regler = (v: number): void => { panier[s][x.ressource] = Math.max(0, Math.min(max, v)); borner(); o.peindre(); };
-    const combien = s === 'vendre' ? `Tu en as ${nombre(max)}` : `Il en a ${nombre(max)}`;
+    const combien = s === 'vendre' ? `Tu en as ${nombre(Math.floor(x.quantite + 1e-6))}${x.regle ? `. ${x.regle}${max ? '' : ' : c’est fait pour aujourd’hui'}` : ''}` : `Il en a ${nombre(max)}`;
     return {
-      cle: `offre/${s}/${x.ressource}`, dessin: o.dessinRes(`commerce-${s}`, x.ressource), gros: nom, petit: prix(x.prix), classe: 'vente-std', ...(n && { pastille: nombre(n) }),
+      cle: `offre/${s}/${x.ressource}`, dessin: o.dessinRes(`commerce-${s}`, x.ressource), gros: nom, petit: prix(x.prix), classe: 'vente-std', pale: !max, ...(n && { pastille: nombre(n) }),
       dit: `${nom}, ${prix(x.prix)} par ${un.split(' ')[0]}. ${combien}.${n ? ` Dans ton panier : ${nombre(n)}.` : ''}`,
-      detail: () => [std.ligne({ titre: `${prix(x.prix)} par ${un.split(' ')[0]}`, sous: combien, boutons: [o.compteur({ cle: `${s}/${x.ressource}`, nom, valeur: n, min: 0, max, regler }), std.bouton({ texte: '+ 10', cle: `${s}/${x.ressource}/dix`, dit: `${nom} : 10 de plus`, clair: true, inactif: n >= max, faire: () => regler(n + 10) })] })],
+      detail: () => [std.ligne({ titre: `${prix(x.prix)} par ${un.split(' ')[0]}`, sous: combien, boutons: [o.compteur({ cle: `${s}/${x.ressource}`, nom, valeur: n, min: 0, max, regler }), x.auPlus !== undefined ? null : std.bouton({ texte: '+ 10', cle: `${s}/${x.ressource}/dix`, dit: `${nom} : 10 de plus`, clair: true, inactif: n >= max, faire: () => regler(n + 10) })] })],
     };
   };
   /** Un mot trop long pour la case serait coupé en deux : « Horloge astronomique » s'y lit « Horloge ». La voix garde le nom entier. */
@@ -94,7 +96,7 @@ export function creerCommerce(o: Outils, source: SourceCommerce | undefined): Ru
     const offres = v[s];
     return [
       offres.length ? std.cases(s, offres.map(offre(s))) : o.vide(s === 'vendre' ? 'Tu n’as rien qu’il achète pour le moment.' : 'Il n’a plus rien à vendre.'),
-      s === 'vendre' && v.vendre.some((x) => x.ressource === 'lingot_or') ? note(`Un lingot : ${nombre(PIECES_DU_LINGOT)} pièces, payées en plus de sa bourse.`) : null,
+      s === 'vendre' && v.vendre.some((x) => x.ressource === 'lingot_or') ? note(`Un lingot : ${nombre(PIECES_DU_LINGOT)} pièces, payées en plus de sa bourse. Il en prend un à chaque passage.`) : null,
       ...(s === 'vendre' ? v.gardes ?? [] : []).map(note),
       note(s === 'vendre' ? `Plus de ${MARCHAND.abondance} de la même chose : moitié prix.` : 'Ce que tu achètes est posé à ses pieds : tes gens le rangent.'),
       s === 'vendre' && v.aVendre.length ? h('section', '', h('h2', '', 'Tes meubles'), std.cases('meubles', v.aVendre.map(meuble))) : null,

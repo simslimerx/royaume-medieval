@@ -11041,6 +11041,10 @@ async function lingots(vue) {
     await clic('conclure');
     await o.attendre(400);
     verifier((await bourse(o)) === avant + 1000, `vendu : mille pièces de plus, pas une de plus (${avant}, ${await bourse(o)})`);
+    // Le second : sa case est pâle, « + » est gris, et l'on sait pourquoi.
+    if (!(await o.page.locator('.royaume [data-cle="vendre/lingot_or/plus"]').count())) await clic('offre/vendre/lingot_or');
+    verifier(/Il en prend un à chaque passage : c’est fait pour aujourd’hui/.test(net(await o.lire(() => document.querySelector('.royaume').innerText))) && (await o.page.locator('.royaume [data-cle="vendre/lingot_or/plus"]').isDisabled()), 'un seul par passage : le second attend, et on le dit');
+    await tient(o, '.royaume .contenu', 'le second lingot');
     await photo(o, 'vendu');
     await o.contexte.close();
   }

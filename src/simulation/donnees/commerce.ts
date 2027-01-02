@@ -38,6 +38,8 @@ export const MARCHAND = {
   prix: ['livres', 'habits_metier', 'habits_noblesse', 'habits_cour', ...IDS_BIJOUX] as readonly IdRessource[],
   /** Combien de sortes de choses il apporte. */
   sortes: 6,
+  /** Lingots d'or qu'il reprend à chaque passage (décision du créateur : « Un lingot par passage »). Payés sur-le-champ, en dehors de sa bourse. */
+  lingots: 1,
   /** Jours de nourriture sous lesquels on prévient qu'une vente en prend trop. */
   vivres: 6,
 } as const;

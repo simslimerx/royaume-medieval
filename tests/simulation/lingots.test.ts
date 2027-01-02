@@ -133,7 +133,7 @@ describe('y renoncer', { timeout: 60000 }, () => {
 });
 
 describe('le revendre', { timeout: 120000 }, () => {
-  it('mille pièces, hors de sa bourse, quel que soit le nombre et la réputation', () => {
+  it('mille pièces chacun, hors de sa bourse, quelle que soit la réputation', () => {
     const faveur = { achat: 0.9, vente: 1.1 };
     for (const n of [1, 2, 25]) for (const f of [undefined, faveur]) {
       expect(S.compter({ lingot_or: n }, {}, {}, f).recu).toBe(1000 * n);
@@ -149,13 +149,27 @@ describe('le revendre', { timeout: 120000 }, () => {
     expect(sim(e).pieces).toBe(0);
     e = devantLeMarchand(e);
     const v = S.lireCommerce(e)!;
-    expect(v.vendre.find((x) => x.ressource === 'lingot_or')).toMatchObject({ prix: 1000, quantite: 2 });
+    expect(v.vendre.find((x) => x.ressource === 'lingot_or')).toMatchObject({ prix: 1000, quantite: 2, auPlus: 1, regle: 'Il en prend un à chaque passage' });
+    // Un seul à chaque passage : décision du créateur.
+    expect(S.echanger(e, { lingot_or: 2 }, {})).toEqual({ ok: false, raison: 'Il en prend un à chaque passage.' });
     const avant = sim(e).pieces;
-    const bourse = v.bourse;
+    const jour = sim(e).pas;
     e = ok(S.echanger(e, { lingot_or: 1 }, {})).etat;
-    expect([sim(e).pieces - avant, en(e, 'lingot_or'), S.lireCommerce(e)!.bourse]).toEqual([1000, 1, bourse]);
+    expect([sim(e).pieces - avant, en(e, 'lingot_or'), S.lireCommerce(e)!.bourse]).toEqual([1000, 1, v.bourse]);
+    // Enregistrée puis rouverte pendant qu'il est là : il n'en reprend pas un autre pour autant.
+    const r = M.deserialiser(M.serialiser(e));
+    if (!r.ok) throw new Error(r.raison);
+    for (const x of [e, r.etat]) {
+      expect(S.echanger(x, { lingot_or: 1 }, {})).toEqual({ ok: false, raison: 'Il en prend un à chaque passage.' });
+      expect(S.lireCommerce(x)!.vendre.find((y) => y.ressource === 'lingot_or')).toMatchObject({ quantite: 1, auPlus: 0 });
+    }
+    // Le second, à la visite suivante.
+    e = jusqua(r.etat, (x) => !sim(x).personnes.some((q) => q.etal), 48);
+    const reste = sim(e).pieces;
+    e = devantLeMarchand(e);
+    expect(sim(e).pas).toBeGreaterThan(jour + 1440);
     e = ok(S.echanger(e, { lingot_or: 1 }, {})).etat;
-    expect([sim(e).pieces - avant, en(e, 'lingot_or'), sim(e).bilan.vendu?.lingot_or]).toEqual([2000, 0, 2]);
+    expect([sim(e).pieces - reste, en(e, 'lingot_or'), sim(e).bilan.vendu?.lingot_or]).toEqual([1000, 0, 2]);
   });
   it('ce n’est pas une machine à argent : les pépites, le charbon et l’ouvrage valent au moins autant', () => {
     const r = RECETTES_FOUR.lingot_pepites;
@@ -212,7 +226,7 @@ describe('ce que l’on voit', () => {
     const v = lireAtelier(p.e, p.id)!;
     const [a, b] = v.sections.find((s) => s.titre === 'Lingots d’or')!.choses;
     expect(a).toMatchObject({ nom: 'Lingot de pièces', pieces: 1000, rend: 1000, matieres: [{ ressource: 'pieces', faut: 1000, a: 3200 }, { ressource: 'charbon_bois', faut: 2 }] });
-    expect(a!.dit).toBe('Un lingot ne paie rien tant qu’il n’est pas vendu. Le marchand t’en rend 1\u202f000 pièces.'.replace('\u202f', a!.dit!.match(/1(.)000/)![1]!));
+    expect(a!.dit).toBe('Un lingot ne paie rien tant qu’il n’est pas vendu. Le marchand t’en rend 1\u202f000 pièces, et en prend un à chaque passage.'.replace('\u202f', a!.dit!.match(/1(.)000/)![1]!));
     expect(b).toMatchObject({ nom: 'Lingot de pépites', rend: 1000, matieres: [{ ressource: 'or', faut: 8, a: 8 }, { ressource: 'charbon_bois', faut: 2 }] });
     expect(b!.pieces).toBeUndefined();
     const r = ok(commander(p.e, p.id)).etat;
