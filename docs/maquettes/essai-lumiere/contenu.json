@@ -1,63 +1,49 @@
 {
  "titre": "Essai de la lumière",
- "cle": "essai-lumiere-1",
- "recherche": "Page d'essai d'un jeu de village médiéval, la nuit : deux téléphones côte à côte, le jeu d'aujourd'hui et le même avec une lumière arrêtée par les murs, des flammes qui dansent et des sous-sols noirs. On regarde, puis on accepte ou on demande un changement.",
+ "cle": "essai-lumiere-2",
+ "recherche": "Page d'essai d'un jeu de village médiéval : deux téléphones côte à côte, le jeu d'aujourd'hui et le même avec une place pour porter une lanterne, qui s'allume toute seule la nuit dehors et au sous-sol. On essaie, puis on accepte ou on demande un changement.",
  "chapitres": [
   {
-   "nom": "La nuit",
+   "nom": "La place Lumière",
    "ecrans": [
     {
-     "id": "dehors",
-     "nom": "Le lampadaire contre le mur",
-     "dit": "Le lampadaire est à droite de la maison, le toit est fermé. Dans le nouveau, sa lumière s’arrête au mur au lieu de passer sur le toit."
+     "id": "place",
+     "nom": "Mettre une lanterne",
+     "dit": "Dans Royaume, Domaine, Équipement : une place « Lumière » de plus. Touche une lanterne ou une torche de ta réserve, ou une lanterne posée chez toi, pour la mettre."
     },
     {
-     "id": "dedans",
-     "nom": "La même maison, toit ouvert",
-     "dit": "À gauche, la lumière du lampadaire entre à travers le mur. À droite, plus rien ne traverse. Regarde aussi les flammes qui dansent."
-    },
-    {
-     "id": "portes",
-     "nom": "Les portes ouvertes",
-     "dit": "La lanterne passe un peu par les portes ouvertes, jamais à travers les murs. Regarde surtout les flammes : à droite, elles dansent."
+     "id": "mise",
+     "nom": "Ta lanterne est mise",
+     "dit": "Une barre montre ce qu’il lui reste à brûler. Tu choisis quand elle s’allume : la nuit et au sous-sol, ou au sous-sol seulement. Chacun de tes gens a la même place dans sa fiche."
     }
    ]
   },
   {
-   "nom": "Le sous-sol",
+   "nom": "La nuit dehors",
    "ecrans": [
     {
-     "id": "rien",
-     "nom": "Descendre sans lumière",
-     "dit": "On voit à peine ses pieds, et on avance deux fois plus lentement. Aujourd’hui, il n’y a pas de sous-sol : à gauche, c’est le rez-de-chaussée."
+     "id": "lampes",
+     "nom": "Avec vos lampes",
+     "dit": "Toi, une lanterne ; ton employé, une torche. Elles s’allument toutes seules dehors, la nuit."
     },
     {
-     "id": "torche",
-     "nom": "Avec une torche",
-     "dit": "Elle éclaire 2,4 mètres autour de toi, et elle bouge beaucoup."
-    },
-    {
-     "id": "simple",
-     "nom": "Avec une lanterne simple",
-     "dit": "2,8 mètres, une lumière plus calme."
-    },
-    {
-     "id": "superbe",
-     "nom": "Avec une lanterne superbe",
-     "dit": "5 mètres : on voit presque toute la pièce."
-    },
-    {
-     "id": "posees",
-     "nom": "Deux lanternes posées",
-     "dit": "Une par pièce : elles éclairent sans que personne ne les tienne."
-    },
-    {
-     "id": "fond",
-     "nom": "Le deuxième sous-sol",
-     "dit": "Noir noir : avec la même torche, plus rien autour."
+     "id": "sanslampe",
+     "nom": "Sans lampe",
+     "dit": "Rien ne change par rapport à aujourd’hui : ni plus noir, ni plus lent."
     }
    ]
   }
  ],
- "questions": []
+ "questions": [
+  {
+   "chapitre": 2,
+   "cle": "posees",
+   "texte": "Une lanterne posée brûle toute la nuit : une bougie par nuit, 48 par année pour chacune. Que veux-tu ?",
+   "reponses": [
+    "Elle brûle seulement quand quelqu’un est éveillé dans la pièce : bien moins de bougies",
+    "Elle brûle toute la nuit, 48 bougies par année",
+    "Les lanternes posées n’usent pas de bougies, seulement celles que l’on porte"
+   ]
+  }
+ ]
 }
