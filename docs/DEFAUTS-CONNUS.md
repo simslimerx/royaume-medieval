@@ -1,6 +1,6 @@
 # Les petits défauts connus
 
-Écrit le 1er janvier 2027, sur la v6.043. Repris le 2 janvier 2027, sur la v6.045 : chaque défaut encore ouvert a été rejoué sur la version en ligne, puis corrigé, ou laissé avec sa raison. Le numéro 15 était corrigé entre-temps, dans la v6.046.
+Écrit le 1er janvier 2027, sur la v6.043. Repris le 2 janvier 2027, sur la v6.045 : chaque défaut encore ouvert a été rejoué sur la version en ligne, puis corrigé, ou laissé avec sa raison. Le numéro 15 était corrigé entre-temps, dans la v6.046. Relu ensuite par un vérificateur indépendant : il a fait compléter les numéros 2, 7 et 9, et ajouter le 17.
 
 « Corrigé » : un essai le montrait, il passe maintenant. « Reporté » : il reste, et on dit pourquoi. Les essais sont dans `tests/simulation/defauts-connus.test.ts`, sauf mention.
 
