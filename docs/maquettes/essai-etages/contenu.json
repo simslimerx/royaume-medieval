@@ -1,30 +1,25 @@
 {
  "titre": "Essai des étages",
- "cle": "essai-etages-2",
- "recherche": "Page d'essai d'un jeu de village médiéval : deux téléphones côte à côte, le jeu d'aujourd'hui et le même avec un balcon à l'étage et ses quatre balustrades. On touche, on essaie, puis on accepte ou on demande un changement.",
+ "cle": "essai-etages-3",
+ "recherche": "Page d'essai d'un jeu de village médiéval : deux téléphones côte à côte, le jeu d'aujourd'hui et le même où l'on bâtit un étage à la main, l'escalier d'abord, puis le sol et les murs, et un balcon avec ses poteaux. On touche, on essaie, puis on accepte ou on demande un changement.",
  "chapitres": [
   {
-   "nom": "Les balustrades",
+   "nom": "Bâtir un étage",
    "ecrans": [
     {
-     "id": "simple",
-     "nom": "Bois simple",
-     "dit": "Celle qui se pose toute seule, comprise avec le plancher."
+     "id": "escalier",
+     "nom": "L’escalier : il mène où ?",
+     "dit": "Trois boutons : Étage, Grenier, Sous-sol (il viendra plus tard). La flèche montre le sens. Touche Bâtir pour monter."
     },
     {
-     "id": "sculpte",
-     "nom": "Bois sculpté",
-     "dit": "Niveau 5, par un menuisier : planches et clous."
+     "id": "vide",
+     "nom": "En haut, c’est vide",
+     "dit": "Les murs du bas se voient en pâle. Pose ton sol et tes murs à la main, ou touche « Comme en bas ». Quand les murs sont fermés, le toit se refait."
     },
     {
-     "id": "pierre",
-     "nom": "Pierre",
-     "dit": "Niveau 6, par un maçon : de la pierre."
-    },
-    {
-     "id": "fer",
-     "nom": "Fer forgé",
-     "dit": "Niveau 7, par un forgeron : du fer et du charbon."
+     "id": "combles",
+     "nom": "Un grenier",
+     "dit": "L’escalier mène au grenier : tu poses seulement le sol, et le toit ne bouge pas."
     }
    ]
   },
@@ -32,9 +27,14 @@
    "nom": "Le balcon",
    "ecrans": [
     {
-     "id": "balcon",
-     "nom": "Le sol et la balustrade",
-     "dit": "Ouvre Construire, puis Maison, Sol, et peins le balcon : ton doigt peut dépasser. Touche aussi la balustrade pour changer son modèle ou enlever un bout. Les poteaux qui se mettent tout seuls viendront dans la prochaine page."
+     "id": "balconneuf",
+     "nom": "Poser le sol, les poteaux suivent",
+     "dit": "Tu as le plancher en main. Glisse ton doigt contre la maison, devant ou à côté : les poteaux se mettent tout seuls dessous. Puis Bâtir : tes gens le montent avec le temps."
+    },
+    {
+     "id": "poteaux",
+     "nom": "Déplacer les poteaux",
+     "dit": "Touche la balustrade si elle n’est pas choisie, puis tire un rond : le balcon grandit ou rapetisse, le plancher suit. Le menu change aussi le modèle ou enlève un bout."
     }
    ]
   }
@@ -42,11 +42,20 @@
  "questions": [
   {
    "chapitre": 1,
-   "cle": "modeles",
-   "texte": "Gardons-nous les quatre modèles ?",
+   "cle": "facile2",
+   "texte": "Bâtir un étage, est-ce facile à comprendre maintenant ?",
    "reponses": [
-    "Oui, les quatre",
-    "Non, j’écris lequel enlever"
+    "Oui",
+    "Non, je me suis perdu"
+   ]
+  },
+  {
+   "chapitre": 1,
+   "cle": "sousgrenier",
+   "texte": "Ta maison a déjà un grenier et tu veux glisser un étage dessous. Que fait le jeu ?",
+   "reponses": [
+    "Il demande d’ôter le grenier d’abord : rien ne se perd",
+    "Le grenier monte avec le toit, mais on n’y a plus accès pendant les travaux"
    ]
   }
  ]
