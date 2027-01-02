@@ -13,6 +13,7 @@ import { envPourHeure } from '../../../src/rendu/env';
 import { creerExterieur, creerTrace } from '../../../src/rendu/exterieur';
 import { rectangle } from '../../../src/rendu/formes';
 import { dansPolygone } from '../../../src/modele/segments-graphe';
+import { type Coin, type Modele, type Sommet, creerModele, jour, monterExterieur, monterFenetre, monterMeuble, monterPorte, monterTrace, peindreMatieres } from './objets';
 import { creerMaison } from '../../../src/rendu/maison';
 import { calculerToit } from '../../../src/rendu/maison/geometrie-toit';
 import { emprisePoteau, poteaux, tracerMurs } from '../../../src/rendu/maison/murs';
@@ -23,7 +24,7 @@ import { blocsPierre, planches } from '../../../src/rendu/textures';
 import { placer } from '../../../src/rendu/volume';
 
 export interface Vue { cx: number; cy: number; echelle: number; /** Quart de tour de la caméra (rad). */ tour: number; /** Hauteur du regard : π/2 = du dessus. */ pente: number; perspective: boolean }
-export interface Montre { toits: boolean; nuit: boolean; murs: number; /** 0 comme aujourd'hui, 1 plus réaliste, 2 plus cartoon. */ style: number }
+export interface Montre { toits: boolean; nuit: boolean; murs: number; /** 0 comme aujourd'hui, 1 plus réaliste, 2 plus cartoon. */ style: number; volets: boolean }
 type B = { x0: number; y0: number; x1: number; y1: number };
 
 const M = 1.6;
@@ -37,6 +38,11 @@ const VS_MAILLE = `${TETE}${VS_CAM}
 layout(location=0) in vec3 aP; layout(location=1) in vec2 aUv; layout(location=2) in vec2 aClair; layout(location=3) in vec2 aOu;
 out vec2 vUv; out vec2 vClair; out vec2 vOu;
 void main(){ gl_Position=projeter(aP); vUv=aUv; vClair=aClair; vOu=aOu; }`;
+/** Une touffe ou une flamme : une image tournée vers l'œil. */
+const VS_TOUFFE = `${TETE}${VS_CAM}
+layout(location=0) in vec3 aP; layout(location=1) in vec2 aDec; layout(location=2) in vec2 aUv; layout(location=3) in vec2 aClair; layout(location=4) in vec2 aOu;
+out vec2 vUv; out vec2 vClair; out vec2 vOu;
+void main(){ gl_Position=projeter(aP+uAxes[0]*aDec.x+uAxes[1]*aDec.y); vUv=aUv; vClair=aClair; vOu=aOu; }`;
 const LUMIERE = `uniform float uStyle; uniform vec2 uEcran;
 const vec3 LUMI=vec3(.3,.59,.11);
 /** Style 1, plus réaliste : le trait d'encre se fond dans ce qui l'entoure. Style 2, plus cartoon : la matière s'aplatit, le trait noircit. */
@@ -59,8 +65,8 @@ uniform float uNuit;
 /** La nuit pâlit les couleurs du dehors, comme dans le jeu ; la lumière des flammes les rend. */
 vec3 palir(vec3 c,vec3 l){ return mix(c,vec3(dot(c,vec3(.3,.59,.11))),.5*uNuit*(1.-smoothstep(.45,.9,l.r))); }
 vec3 lueur(vec2 p){ return texture(uLum,(p+${M.toFixed(1)})/(uTerrain+${(2 * M).toFixed(1)})).rgb; }`;
-const FS_MAILLE = `${TETE}${LUMIERE} uniform sampler2D uT; uniform float uSol; in vec2 vUv; in vec2 vClair; in vec2 vOu; out vec4 s;
-void main(){ vec4 c=image(uT,vUv); if(uSol>.5){ s=c.a>.01?vec4(habiller(c.rgb/c.a)*c.a,c.a):c; return; } if(c.a<.05) discard; c.rgb/=c.a; vec3 l=mix(lueur(vOu),vec3(1.),vClair.y); c.rgb=palir(c.rgb,l)*vClair.x*l; s=vec4(habiller(c.rgb)*c.a,c.a); }`;
+const FS_MAILLE = `${TETE}${LUMIERE} uniform sampler2D uT; uniform float uSol; uniform float uCoupe; in vec2 vUv; in vec2 vClair; in vec2 vOu; out vec4 s;
+void main(){ vec4 c=image(uT,vUv); if(uSol>.5){ s=c.a>.01?vec4(habiller(c.rgb/c.a)*c.a,c.a):c; return; } if(c.a<uCoupe) discard; c.rgb/=c.a; vec3 l=mix(lueur(vOu),vec3(1.),vClair.y); c.rgb=palir(c.rgb,l)*vClair.x*l; s=vec4(habiller(c.rgb)*c.a,c.a); }`;
 /** Une tranche par exemplaire ; la couleur des côtés est prise un peu en dedans du trait d'encre. */
 const VS_PILE = `${TETE}${VS_CAM} uniform vec4 uBoite; uniform vec2 uZ; uniform float uNb; out vec2 vP; out float vH;
 void main(){ vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1); vP=mix(uBoite.xy,uBoite.zw,k); vH=(float(gl_InstanceID)+1.)/uNb; gl_Position=projeter(vec3(vP,mix(uZ.x,uZ.y,vH))); }`;
@@ -86,7 +92,7 @@ const muet = (o: ObjetScene): ObjetScene => ({ ...o, brille: false, dessiner: ()
 const sansOmbre = (o: ObjetScene): ObjetScene => { const r = muet(o); delete r.dessinerOmbre; return r; };
 
 interface Pile { tex: [WebGLTexture, WebGLTexture]; b: B; z: [number, number]; mil: Vec; rayon: number; rond: number; dos: [number, number, number, number]; pied: Vec | null }
-interface Maille { vao: WebGLVertexArrayObject; n: number; tex: () => WebGLTexture; toit?: boolean }
+interface Maille { vao: WebGLVertexArrayObject; n: number; tex: () => WebGLTexture; toit?: boolean; /** Seulement toit ouvert. */ dedans?: boolean; touffe?: boolean; coupe?: number }
 
 export function creerVue(canvas: HTMLCanvasElement, etat: EtatJeu): { rendre(v: Vue, m: Montre): void; tailler(l: number, h: number, k: number): void } {
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false })!;
@@ -105,6 +111,7 @@ export function creerVue(canvas: HTMLCanvasElement, etat: EtatJeu): { rendre(v: 
   };
   const maille = programme(VS_MAILLE, FS_MAILLE);
   const pile = programme(VS_PILE, FS_PILE);
+  const touffe = programme(VS_TOUFFE, FS_MAILLE);
   const fin = gl.getExtension('EXT_texture_filter_anisotropic');
   const texture = (c: CanvasRenderingContext2D, repete = false): WebGLTexture => {
     const t = gl.createTexture()!;
@@ -135,27 +142,39 @@ export function creerVue(canvas: HTMLCanvasElement, etat: EtatJeu): { rendre(v: 
     if (fondu) { const f = toile((TL + 2 * M) * 16, (TH + 2 * M) * 16); f.setTransform(16, 0, 0, 16, M * 16, M * 16); objets[0]!.dessiner(f, { ...env[0], pxParM: 16 }); c.globalCompositeOperation = 'destination-in'; c.drawImage(f.canvas, 0, 0, c.canvas.width, c.canvas.height); }
     return texture(c);
   };
-  const DEBOUT = new Set(['mur', 'toit', 'exterieurHaut']);
+  const DEBOUT = new Set(['mur', 'toit', 'exterieurHaut', 'meuble', 'exterieurBas']);
+  /** L'ombre douce sous chaque meuble : c'est elle qui creuse le vide entre les pieds. */
+  const dessous: ObjetScene = { couche: 'tapis', dessiner(c) {
+    for (const m of etat.meubles) {
+      const f = MEUBLES[m.type]!, q = etat.maisons.find((x) => x.id === m.maisonId);
+      if (m.type === 'tapis' || f.l < 0.4) continue;
+      c.save();
+      if (q) { c.translate(q.x, q.y); c.rotate(q.angle); }
+      c.translate(m.x, m.y); c.rotate(m.angle); c.fillStyle = '#1c0f1a';
+      for (let i = 0; i < 9; i++) { const g = 0.16 - i * 0.045; c.globalAlpha = 0.085; c.beginPath(); c.roundRect(-f.l / 2 - g, -f.h / 2 - g, f.l + 2 * g, f.h + 2 * g, 0.14); c.fill(); }
+      c.restore();
+    }
+  } };
   const faits = new Map<string, WebGLTexture>();
   const garder = (cle: string, f: () => WebGLTexture): WebGLTexture => { let t = faits.get(cle); if (!t) faits.set(cle, (t = f())); return t; };
-  const sol = (m: Montre): WebGLTexture => garder(`sol${m.toits}${m.nuit}`, () => cuire(scenes[+m.toits]!.map((o) => (DEBOUT.has(o.couche) ? muet(o) : o)), env[+m.nuit]!, FIN, m.nuit));
+  const sol = (m: Montre): WebGLTexture => garder(`sol${m.toits}${m.nuit}`, () => cuire(scenes[+m.toits]!.map((o) => (DEBOUT.has(o.couche) ? muet(o) : o)).concat(dessous), env[+m.nuit]!, FIN, m.nuit));
   const blanc = (() => { const c = toile(2, 2); c.fillStyle = '#fff'; c.fillRect(0, 0, 2, 2); return texture(c); })();
   const lumiere = (m: Montre): WebGLTexture => !m.nuit ? blanc : garder(`lum${m.toits}`, () => cuire([{ couche: 'sol', dessiner(c) { c.fillStyle = '#fff'; c.fillRect(-5, -5, TL + 10, TH + 10); } }, ...scenes[+m.toits]!.map(sansOmbre)], env[1], 16));
 
   // ------------------------------------------------ Mailles : x, y, z, u, v, clarté, éclat propre, où lire la lumière
-  type Sommet = [number, number, number, number, number, number, number, number, number];
-  const monter = (s: Sommet[], tex: () => WebGLTexture, toit = false): Maille => {
+  const monter = (s: (Sommet | Coin)[], tex: () => WebGLTexture, toit = false): Maille => {
+    const image = s[0]?.length === 11, forme = image ? [3, 2, 2, 2, 2] : [3, 2, 2, 2];
     const vao = gl.createVertexArray()!;
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(s.flat()), gl.STATIC_DRAW);
-    [3, 2, 2, 2].reduce((o, n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 36, o * 4); return o + n; }, 0);
-    return { vao, n: s.length, tex, toit };
+    forme.reduce((o, n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, image ? 44 : 36, o * 4); return o + n; }, 0);
+    return { vao, n: s.length, tex, toit, touffe: image };
   };
   const carre = (a: Sommet, b: Sommet, c: Sommet, d: Sommet): Sommet[] => [a, b, c, a, c, d];
   const sommetPlat = (b: B) => (x: number, y: number, z: number, k = 1): Sommet => [x, y, z, (x - b.x0) / (b.x1 - b.x0), (y - b.y0) / (b.y1 - b.y0), k, 0, x, y];
   const plat = (b: B, z: number): Sommet[] => { const s = sommetPlat(b); return carre(s(b.x0, b.y0, z), s(b.x1, b.y0, z), s(b.x1, b.y1, z), s(b.x0, b.y1, z)); };
-  let montre: Montre = { toits: false, nuit: false, murs: 1.5, style: 0 };
+  let montre: Montre = { toits: false, nuit: false, murs: 1.5, style: 0, volets: true };
   const leSol = monter(plat(grand, 0), () => sol(montre));
 
   /** Face d'un mur, peinte avec les textures du jeu : 8 m de long, 2,4 m de haut. */
@@ -183,6 +202,18 @@ export function creerVue(canvas: HTMLCanvasElement, etat: EtatJeu): { rendre(v: 
     return texture(c);
   });
 
+  const matieres = deux((e) => { const c = toile(2, 2); peindreMatieres(c, e); const t = texture(c); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LOD, 3); return t; });
+  /** Le dessus des meubles et du muret : les dessins du jeu, tous à leur place dans le monde. */
+  const duJeu = deux((e) => peindre([...etat.meubles.filter((m) => m.type !== 'tapis' && MEUBLES[m.type]!.l >= 0.4).flatMap((m) => { const q = etat.maisons.find((x) => x.id === m.maisonId), o = creerMeuble(m.type, m.x, m.y, m.angle, m); return q ? o.map((y) => placer(y, q.x, q.y, q.angle)) : o; }), ...etat.traces.flatMap((t) => creerTrace(t.type, t.trace, { graine: t.graine, modele: t.modele, ferme: t.ferme }))], grand, FIN * 1.2, e));
+  const finir = (m: Modele, dedans = false): Maille[] => {
+    const res: Maille[] = [];
+    const de = (s: (Sommet | Coin)[], t: [WebGLTexture, WebGLTexture], coupe: number): void => { if (s.length) res.push({ ...monter(s, () => t[+montre.nuit as 0 | 1]), dedans, coupe }); };
+    de(m.murs, matieres, 0.5);
+    de(m.dessus.map(([x, y, z, , , k, e, a, b]): Sommet => [x, y, z, (x + M) / (TL + 2 * M), (y + M) / (TH + 2 * M), k, e, a, b]), duJeu, 0.3);
+    de(m.coins, matieres, 0.5);
+    return res;
+  };
+
   const maisons = (H: number): Maille[] => etat.maisons.flatMap((plan: PlanMaison): Maille[] => {
     const [co, si] = [Math.cos(plan.angle), Math.sin(plan.angle)];
     const monde = (p: Vec): Vec => ({ x: plan.x + p.x * co - p.y * si, y: plan.y + p.x * si + p.y * co });
@@ -192,8 +223,7 @@ export function creerVue(canvas: HTMLCanvasElement, etat: EtatJeu): { rendre(v: 
     const b: B = { x0: Math.min(...coins.map((p) => p.x)) - 1.3, y0: Math.min(...coins.map((p) => p.y)) - 1.3, x1: Math.max(...coins.map((p) => p.x)) + 1.3, y1: Math.max(...coins.map((p) => p.y)) + 1.3 };
     const parTex = new Map<string, { s: Sommet[]; tex: () => WebGLTexture }>();
     const groupe = (cle: string, tex: () => WebGLTexture): Sommet[] => { let g = parTex.get(cle); if (!g) parTex.set(cle, (g = { s: [], tex })); return g.s; };
-    /** Clarté d'une face selon son côté : le soleil peint vient du haut à gauche. */
-    const jour = (nx: number, ny: number): number => 0.79 - 0.19 * (nx * 0.7 + ny * 0.7);
+    const neuf = creerModele();
     /** Une fenêtre ne luit la nuit que si quelque chose éclaire sa pièce. */
     const veille = (q: { piece: string; autre?: string }): boolean => plan.pieces.some((p) => (p.id === q.piece || p.id === q.autre) && etat.meubles.some((f) => f.maisonId === plan.id && !!MEUBLES[f.type]?.lumiere && dansPolygone(p.contour, f)));
     for (const m of murs) {
@@ -211,13 +241,10 @@ export function creerVue(canvas: HTMLCanvasElement, etat: EtatJeu): { rendre(v: 
       for (const [s0, s1] of m.pleins) for (const t of [e, -e]) pan(dans, s0, s1, t, 0, H, brique);
       for (const o of ouvertures.filter((q) => q.segment === m.segment)) {
         const s0 = o.s - o.largeur / 2, s1 = o.s + o.largeur / 2, porte = o.ouverture.type === 'porte';
-        const [bas, haut] = porte ? [0, H * 0.9] : [H * 0.36, H * 0.86];
-        const bois = groupe('battants', () => battants[+montre.nuit as 0 | 1]);
-        for (const t of [e, -e]) {
-          if (!porte) pan(dans, s0, s1, t, 0, bas, brique);
-          pan(dans, s0, s1, t, haut, H, brique);
-          pan(bois, s0, s1, t * 0.8, bas, haut, (s, z) => [((s - s0) / (s1 - s0) + (porte ? 0 : 1)) / 3 * 0.99 + 0.0015, 1 - (z - bas) / (haut - bas)], porte || !veille(m.segment) ? 0 : 0.9);
-        }
+        const [bas, haut] = porte ? [0, H * 0.9] : [H * 0.4, H * 0.86];
+        for (const t of [e, -e]) { if (!porte) pan(dans, s0, s1, t, 0, bas, brique); pan(dans, s0, s1, t, haut, H, brique); }
+        const c = pt(o.s, 0), vers = m.segment.normale.x * v.x + m.segment.normale.y * v.y < 0 ? Math.PI : 0, ici = neuf.poser({ x: c.x, y: c.y, angle: plan.angle + m.angle + vers });
+        if (porte) monterPorte(ici, o.largeur, e, haut); else monterFenetre(ici, o.largeur, e, bas, haut, montre.nuit && veille(m.segment), montre.volets && !cloison);
       }
     }
     // Les poteaux d'angle, par-dessus les bouts de mur.
@@ -231,8 +258,9 @@ export function creerVue(canvas: HTMLCanvasElement, etat: EtatJeu): { rendre(v: 
       });
     }
     const res = [...parTex.values()].map((g) => monter(g.s, g.tex));
+    res.push(...finir(neuf));
     // Le dessus des murs est le dessin du jeu lui-même.
-    const dessus = garderDeux(`dessus${plan.id}`, (e) => peindre(creerMaison(plan, { opaciteToit: 0, vantaux: false }).filter((o) => o.couche === 'mur'), b, FIN, e));
+    const dessus = garderDeux(`dessus${plan.id}`, (e) => peindre(creerMaison({ ...plan, ouvertures: [] }, { opaciteToit: 0, vantaux: false }).filter((o) => o.couche === 'mur'), b, FIN, e));
     res.push(monter(plat(b, H + 0.01), () => dessus[+montre.nuit as 0 | 1]));
     // Le toit du jeu, posé sur sa pente.
     const mat = TOITS[plan.toit]!, toit = calculerToit(plan.pieces, segments, mat.debord), sp = sommetPlat(b);
@@ -261,41 +289,46 @@ export function creerVue(canvas: HTMLCanvasElement, etat: EtatJeu): { rendre(v: 
   const HAUT = 2.2;
   const paires = new Map<string, [WebGLTexture, WebGLTexture]>();
   function garderDeux(cle: string, f: (e: Env) => WebGLTexture): [WebGLTexture, WebGLTexture] { let t = paires.get(cle); if (!t) paires.set(cle, (t = deux(f))); return t; }
-  const batis = new Map<number, Maille[]>();
+  const batis = new Map<string, Maille[]>();
 
   // ------------------------------------------------ Piles : meubles, arbres, clôtures
   const piles: (Pile & { dedans?: boolean })[] = [];
   const empiler = (objets: ObjetScene[], b: B, z: [number, number], mil: Vec, o: Partial<Pile> & { dedans?: boolean } = {}): void => void piles.push({ tex: deux((e) => peindre(objets, b, FIN * 1.25, e)), b, z, mil, rayon: 1, rond: 0, dos: [0, 0, 0, 0], pied: null, ...o });
-  const DOSSIER: Record<string, [bas: number, part: number, haut: number]> = { chaise: [0.5, 0.26, 0.95], lit_bois: [0.55, 0.44, 0.9], banc: [1, 0, 0.45] };
+  const neufs = creerModele();
   const poses = etat.meubles.filter((m) => m.type !== 'tapis').map((m) => {
     const plan = etat.maisons.find((p) => p.id === m.maisonId), f = MEUBLES[m.type]!, a = plan?.angle ?? 0;
     const ou = plan ? { x: plan.x + m.x * Math.cos(a) - m.y * Math.sin(a), y: plan.y + m.x * Math.sin(a) + m.y * Math.cos(a) } : { x: m.x, y: m.y };
     return { m, f, ou, angle: a + m.angle, r: Math.hypot(f.l, f.h) / 2 };
   });
+  const poserMeubles = (H: number): Maille[] => {
+    const dedans = creerModele();
+    for (const { m, f, ou, angle } of poses) {
+      const sous = f.l < 0.4 ? poses.find((q) => q.f.l > 0.6 && Math.hypot(q.ou.x - ou.x, q.ou.y - ou.y) < Math.min(q.f.l, q.f.h) * 0.75) : undefined;
+      if (m.maisonId) monterMeuble(dedans.poser({ ...ou, angle, base: sous ? sous.f.hauteur : 0 }), m.type, m.modele, H);
+    }
+    return finir(dedans, true);
+  };
   for (const { m, f, ou, angle, r } of poses) {
-    // Une bougie ou une lanterne posée sur un meuble en prend la hauteur.
-    const sous = f.l < 0.4 ? poses.find((q) => q.f.l > 0.6 && Math.hypot(q.ou.x - ou.x, q.ou.y - ou.y) < Math.min(q.f.l, q.f.h) * 0.75) : undefined;
-    const base = sous ? Math.min(1.1, sous.f.hauteur) : 0;
-    const [bas, part, haut] = DOSSIER[m.type] ?? [0, 0, Math.min(1.25, Math.max(0.12, f.hauteur))];
+    if (monterMeuble((m.maisonId ? creerModele() : neufs).poser({ ...ou, angle }), m.type, m.modele, 1)) continue;
+    const base = 0;
+    const haut = Math.min(1.25, Math.max(0.12, f.hauteur));
     const b = { x0: ou.x - r - 0.3, y0: ou.y - r - 0.3, x1: ou.x + r + 0.3, y1: ou.y + r + 0.3 };
-    const rond = m.type === 'plante_pot' ? 1 : 0;
-    empiler(creerMeuble(m.type, ou.x, ou.y, angle, m), b, [base, base + haut], ou, { dedans: !!m.maisonId, rond, rayon: r, dos: bas && part ? [Math.sin(angle), -Math.cos(angle), f.h * part, bas] : [0, 0, 0, 0] });
+    empiler(creerMeuble(m.type, ou.x, ou.y, angle, m), b, [base, base + haut], ou, { dedans: !!m.maisonId, rayon: r });
   }
-  const mats: Sommet[] = [];
   for (const x of etat.exterieurs) {
+    if (monterExterieur(neufs, x)) continue;
     const f = EXTERIEUR[x.type as keyof typeof EXTERIEUR] as { categorie: string; rayon: number; hauteur: number; rayonPied?: number; portee?: number }, k = x.echelle ?? 1, r = f.rayon * k;
     const c = Math.max(r, (f.portee ?? 0) * k) + 0.7, b = { x0: x.x - c, y0: x.y - c, x1: x.x + c, y1: x.y + c };
-    const objets = creerExterieur(x.type, x.x, x.y, x.angle, { graine: x.graine, modele: x.modele, echelle: x.echelle }), arbre = f.categorie === 'arbre';
-    const poteau = (rayon: number, haut: number): void => { for (let i = 0; i < 8; i++) { const so = (j: number, z: number): Sommet => { const a = (j / 8) * 2 * Math.PI, g = rayon * (1 + 0.5 * Math.max(0, 1 - z * 2)); return [x.x + Math.cos(a) * g, x.y + Math.sin(a) * g, z, (2.1 + (j % 2) * 0.3) / 3, 1 - (z / haut) * 0.9, 0.85 - 0.25 * Math.cos(a - Math.PI / 4), 0, x.x, x.y]; }; for (const [z0, z1] of [[0, 0.5], [0.5, haut]] as const) mats.push(...carre(so(i, z1), so(i + 1, z1), so(i + 1, z0), so(i, z0))); } };
-    if (arbre) { const H = f.hauteur * k * 0.8; poteau((f.rayonPied ?? 0.3) * k * 0.7, H * 0.55); empiler(objets.filter((o) => o.couche === 'exterieurHaut'), b, [H * 0.3, H], x, { rond: 2, rayon: r * 1.08, pied: x }); }
-    else if (x.type === 'lampadaire') { poteau(0.06, 2.3); empiler(objets, b, [2.15, 2.6], x, { rayon: r }); }
-    else empiler(objets, b, [0, f.hauteur * k], x, { rond: 1, rayon: r * 1.1 });
+    const objets = creerExterieur(x.type, x.x, x.y, x.angle, { graine: x.graine, modele: x.modele, echelle: x.echelle });
+    empiler(objets, b, [0, f.hauteur * k], x, { rond: 1, rayon: r * 1.1 });
   }
-  if (mats.length) batis.set(-1, [monter(mats, () => battants[0])]);
   for (const t of etat.traces) {
+    if (monterTrace(neufs, t)) continue;
     const f = EXTERIEUR[t.type as keyof typeof EXTERIEUR] as { hauteur: number }, b = { x0: Math.min(...t.trace.map((p) => p.x)) - 0.7, y0: Math.min(...t.trace.map((p) => p.y)) - 0.7, x1: Math.max(...t.trace.map((p) => p.x)) + 0.7, y1: Math.max(...t.trace.map((p) => p.y)) + 0.7 };
     empiler(creerTrace(t.type, t.trace, { graine: t.graine, modele: t.modele, ferme: t.ferme }), b, [0, f.hauteur], { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }, { rayon: -1 });
   }
+
+  const dehors = finir(neufs);
 
   // ------------------------------------------------ Dessin
   let [l, h, dpr] = [1, 1, 1];
@@ -305,7 +338,8 @@ export function creerVue(canvas: HTMLCanvasElement, etat: EtatJeu): { rendre(v: 
     rendre(v, m) {
       montre = m;
       const H = m.toits ? HAUT : m.murs;
-      if (!batis.has(H)) batis.set(H, maisons(H));
+      const cle = `${H}|${m.nuit}|${m.volets}`;
+      if (!batis.has(cle)) batis.set(cle, [...maisons(H), ...poserMeubles(H)]);
       gl.viewport(0, 0, canvas.width, canvas.height);
       const [r, g, b] = lireCouleur(m.nuit ? '#15141f' : '#2b2420') as unknown as number[];
       gl.clearColor((r ?? 30) / 255, (g ?? 28) / 255, (b ?? 30) / 255, 1);
@@ -322,14 +356,14 @@ export function creerVue(canvas: HTMLCanvasElement, etat: EtatJeu): { rendre(v: 
         const t = lumiere(m);
         gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t); gl.activeTexture(gl.TEXTURE0);
       };
-      const tracer = (q: Maille): void => { const t = q.tex(); gl.bindTexture(gl.TEXTURE_2D, t); gl.bindVertexArray(q.vao); gl.drawArrays(gl.TRIANGLES, 0, q.n); };
+      const tracer = (q: Maille): void => { const t = q.tex(); gl.uniform1f((q.touffe ? touffe : maille).u('uCoupe'), q.coupe ?? 0.05); gl.bindTexture(gl.TEXTURE_2D, t); gl.bindVertexArray(q.vao); gl.drawArrays(gl.TRIANGLES, 0, q.n); };
       // Les images manquantes se peignent avant : ce travail-là lie d'autres textures.
       for (const q of piles) void q.tex[+m.nuit as 0 | 1];
-      sol(m); lumiere(m);
+      sol(m); lumiere(m); void matieres[+m.nuit as 0 | 1]; void duJeu[+m.nuit as 0 | 1];
       camera(maille);
       gl.depthMask(false); gl.uniform1f(maille.u('uSol'), 1); tracer(leSol); gl.depthMask(true); gl.uniform1f(maille.u('uSol'), 0);
-      for (const q of batis.get(-1) ?? []) tracer(q);
-      for (const q of batis.get(H)!) if (!q.toit || m.toits) tracer(q);
+      const vus = [...batis.get(cle)!, ...dehors].filter((q) => (m.toits ? !q.dedans : !q.toit));
+      for (const q of vus) if (!q.touffe) tracer(q);
       camera(pile);
       gl.bindVertexArray(vide);
       for (const q of piles) {
@@ -339,6 +373,8 @@ export function creerVue(canvas: HTMLCanvasElement, etat: EtatJeu): { rendre(v: 
         gl.uniform4f(pile.u('uBoite'), q.b.x0, q.b.y0, q.b.x1, q.b.y1); gl.uniform2f(pile.u('uZ'), q.z[0], q.z[1]); gl.uniform2f(pile.u('uMil'), q.mil.x, q.mil.y); gl.uniform1f(pile.u('uNb'), nb); gl.uniform1f(pile.u('uRond'), q.rond); gl.uniform1f(pile.u('uRayon'), q.rayon); gl.uniform4f(pile.u('uDos'), ...q.dos); gl.uniform2f(pile.u('uPied'), q.pied?.x ?? -99, q.pied?.y ?? 0);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, nb);
       }
+      camera(touffe);
+      for (const q of vus) if (q.touffe) tracer(q);
     },
   };
 }

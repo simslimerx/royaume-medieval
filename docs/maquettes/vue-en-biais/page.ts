@@ -5,26 +5,26 @@ import { type Montre, creerVue } from './vue';
 
 const $ = <T extends HTMLElement>(s: string): T => document.querySelector<T>(s)!;
 const gauche = $<HTMLCanvasElement>('#gauche'), droite = $<HTMLCanvasElement>('#droite');
-const TOUR = -0.5;
-const VERSIONS = [
-  { nom: 'A. En biais, sans déformer', pente: 0.93, tour: TOUR, perspective: false },
-  { nom: 'B. En biais, avec profondeur', pente: 0.93, tour: TOUR, perspective: true },
-  { nom: 'C. Face à toi, sans tourner', pente: 0.93, tour: 0, perspective: false },
+const VUE = { pente: 0.93, tour: -0.5, perspective: true };
+/** Ce qui est refait, à revoir un par un ; « Voir » y mène la caméra. */
+const REFAITS = [
+  { cle: 'arbres', nom: 'Les arbres et les buissons', dit: 'Un tronc, des racines et des boules de feuilles.', cx: 4, cy: 4, echelle: 42, toits: true },
+  { cle: 'cuisiniere', nom: 'La cuisinière', dit: 'Un vrai foyer : piliers, poutre, hotte, feu et marmite.', cx: 11.4, cy: 4.1, echelle: 95 },
+  { cle: 'fenetres', nom: 'Les fenêtres et les portes', dit: 'Une vitre dans le mur, avec son cadre et son appui. Plus rien sur le dessus du mur.', cx: 10.6, cy: 10.6, echelle: 78 },
+  { cle: 'meubles', nom: 'La table et les autres meubles', dit: 'De vrais pieds, avec le plancher et l’ombre dessous.', cx: 11.3, cy: 5.5, echelle: 92 },
+  { cle: 'dehors', nom: 'Le muret, la haie, la clôture, les lampadaires', dit: 'De vrais côtés en pierre, en feuilles et en bois.', cx: 8.2, cy: 5.2, echelle: 50 },
 ];
 const QUESTIONS = [
-  { cle: 'murs', texte: 'Toit ouvert, les murs :', reponses: ['À mi-hauteur : on voit bien dedans', 'Hauts, comme dans ton image', 'Très bas'] },
-  { cle: 'tourner', texte: 'Le joueur peut-il tourner la vue ?', reponses: ['Oui, avec deux boutons', 'Non, toujours le même angle'] },
-  { cle: 'ancienne', texte: 'La vue du dessus d’aujourd’hui :', reponses: ['On garde les deux, le joueur choisit', 'On la remplace'] },
+  { cle: 'volets', texte: 'Des volets verts aux fenêtres ?', reponses: ['Oui', 'Non, la vitre seule'] },
+  { cle: 'suite', texte: 'Les gens et les bêtes, à redessiner pour cette vue :', reponses: ['Tu m’en montres d’abord deux ou trois ici', 'On attend, je veux d’abord finir les objets'] },
 ];
-const STYLES = ['Comme aujourd’hui', 'Plus réaliste', 'Plus cartoon'];
-const MURS = [1.35, 2.1, 0.7];
-let choix = { version: 0, style: 0, rep: [0, 0, 0], note: '' };
-try { choix = { ...choix, ...JSON.parse(localStorage.getItem('vue-en-biais-1') ?? '{}') }; } catch { /* rien de gardé */ }
+let choix = { rep: [0, 0], avis: {} as Record<string, string>, notes: {} as Record<string, string>, note: '' };
+try { choix = { ...choix, ...JSON.parse(localStorage.getItem('vue-en-biais-2') ?? '{}') }; } catch { /* rien de gardé */ }
 const camera: Camera = { cx: 11.4, cy: 8.2, echelle: 20 };
 let tourne = 0;
 let [toits, nuit] = [false, false];
 let sale = true;
-const garder = (): void => { try { localStorage.setItem('vue-en-biais-1', JSON.stringify(choix)); } catch { /* tant pis */ } };
+const garder = (): void => { try { localStorage.setItem('vue-en-biais-2', JSON.stringify(choix)); } catch { /* tant pis */ } };
 
 const moteur = creerMoteur(gauche, { memoireMo: 64 });
 let vue: ReturnType<typeof creerVue> | null = null;
@@ -44,13 +44,13 @@ function mesurer(): void {
   if (avant) camera.echelle *= taille.l / avant; else camera.echelle = taille.l / 13;
   sale = true;
 }
-const v = (): { tour: number; pente: number; perspective: boolean } => { const q = VERSIONS[choix.version]!; return { ...q, tour: q.tour + tourne }; };
+const v = (): typeof VUE => ({ ...VUE, tour: VUE.tour + tourne });
 function image(t: number): void {
   requestAnimationFrame(image);
   moteur.rendre(etats[+nuit]!, camera, affichages[+toits]!, t / 1000);
   if (!vue || !sale) return;
   sale = false;
-  const m: Montre = { toits, nuit, murs: MURS[choix.rep[0]!]!, style: choix.style };
+  const m: Montre = { toits, nuit, murs: 1.35, style: 0, volets: choix.rep[0] === 0 };
   vue.rendre({ ...camera, ...v() }, m);
   document.body.dataset.pret = 'oui';
 }
@@ -78,34 +78,40 @@ for (const c of [gauche, droite]) {
   c.addEventListener('wheel', (e) => { e.preventDefault(); zoomer(Math.exp(-e.deltaY * 0.0012)); }, { passive: false });
 }
 
+const resume = (): string[] => {
+  const de = (a: string | undefined): typeof REFAITS => REFAITS.filter((q) => choix.avis[q.cle] === a), noms = (l: typeof REFAITS, f = (q: (typeof REFAITS)[number]): string => q.nom): string => l.map(f).join(' ; ') || 'rien';
+  return [`J’accepte : ${noms(de('oui'))}`, `On change : ${noms(de('non'), (q) => q.nom + (choix.notes[q.cle]?.trim() ? ` (${choix.notes[q.cle]!.trim()})` : ''))}`, `Encore à revoir : ${noms(de(undefined))}`, ...QUESTIONS.map((q, i) => `${q.texte} ${q.reponses[choix.rep[i]!]}`)];
+};
 function peindre(): void {
-  document.querySelectorAll<HTMLButtonElement>('#versions button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === choix.version)));
-  document.querySelectorAll<HTMLButtonElement>('#styles button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === choix.style)));
+  for (const q of REFAITS) for (const a of ['oui', 'non']) $(`#${q.cle}-${a}`).setAttribute('aria-pressed', String(choix.avis[q.cle] === a));
+  for (const q of REFAITS) $(`#${q.cle}-note`).hidden = choix.avis[q.cle] !== 'non';
   $('#toits').textContent = toits ? 'Ouvrir les toits' : 'Fermer les toits';
   $('#nuit').textContent = nuit ? 'Voir le jour' : 'Voir la nuit';
-  const lignes = [`Vue : ${VERSIONS[choix.version]!.nom}`, `Style : ${STYLES[choix.style]}`, ...QUESTIONS.map((q, i) => `${q.texte} ${q.reponses[choix.rep[i]!]}`)];
+  const lignes = resume();
   $('#liste').replaceChildren(...lignes.map((t) => Object.assign(document.createElement('li'), { textContent: t })));
-  for (const b of document.querySelectorAll<HTMLElement>('.tourner')) b.hidden = choix.rep[1] === 1;
   sale = true;
   garder();
 }
-$('#versions').append(...VERSIONS.map((q, i) => {
-  const b = document.createElement('button');
-  b.append(q.nom);
-  if (!i) b.append(Object.assign(document.createElement('span'), { className: 'rec', textContent: 'Recommandé' }));
-  b.onclick = () => { choix.version = i; tourne = 0; peindre(); };
-  return b;
-}));
-$('#styles').append(...STYLES.map((nom, i) => {
-  const b = Object.assign(document.createElement('button'), { textContent: nom });
-  b.onclick = () => { choix.style = i; peindre(); };
-  return b;
+$('#refaits').append(...REFAITS.map((q) => {
+  const bloc = document.createElement('div'), e = (t: string, x: object): HTMLElement => Object.assign(document.createElement(t), x);
+  bloc.className = 'refait';
+  const bouton = (id: string, t: string, f: () => void): HTMLElement => e('button', { id: `${q.cle}-${id}`, textContent: t, onclick: f });
+  const ligne = e('div', { className: 'rep' });
+  ligne.append(
+    bouton('voir', 'Voir', () => { agrandir($('.n')); Object.assign(camera, { cx: q.cx, cy: q.cy, echelle: (q.echelle * taille.l) / 390 }); tourne = 0; toits = !!q.toits; peindre(); }),
+    bouton('oui', 'J’accepte', () => { choix.avis[q.cle] = 'oui'; peindre(); }),
+    bouton('non', 'On change', () => { choix.avis[q.cle] = 'non'; peindre(); }),
+  );
+  const n = e('textarea', { id: `${q.cle}-note`, value: choix.notes[q.cle] ?? '', placeholder: 'Ce qu’il faut changer', ariaLabel: `Ce qu’il faut changer : ${q.nom}` }) as HTMLTextAreaElement;
+  n.oninput = () => { choix.notes[q.cle] = n.value; peindre(); };
+  bloc.append(e('h3', { textContent: q.nom }), e('p', { textContent: q.dit }), ligne, n);
+  return bloc;
 }));
 $('#questions').append(...QUESTIONS.map((q, i) => {
   const f = document.createElement('fieldset');
   f.append(Object.assign(document.createElement('legend'), { textContent: q.texte }), ...q.reponses.map((r, j) => {
     const l = document.createElement('label'), c = Object.assign(document.createElement('input'), { type: 'radio', name: q.cle, checked: choix.rep[i] === j });
-    c.onchange = () => { choix.rep[i] = j; if (i === 1) tourne = 0; if (!i) toits = false; peindre(); };
+    c.onchange = () => { choix.rep[i] = j; peindre(); };
     const s = Object.assign(document.createElement('span'), { textContent: `${r} ` });
     if (!j) s.append(Object.assign(document.createElement('span'), { className: 'rec', textContent: 'Recommandé' }));
     l.append(c, s);
@@ -124,7 +130,7 @@ document.querySelectorAll<HTMLButtonElement>('.loupe').forEach((b) => { b.onclic
 $('#retour').onclick = () => agrandir(null);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && grand) agrandir(null); });
 $('#copier').onclick = async () => {
-  const t = ['Mes choix, la vue en biais', `Vue : ${VERSIONS[choix.version]!.nom}`, `Style : ${STYLES[choix.style]}`, ...QUESTIONS.map((q, i) => `${q.texte} ${q.reponses[choix.rep[i]!]}`), ...(choix.note.trim() ? [`Remarque : ${choix.note.trim()}`] : [])].join('\n'), b = $('#copier');
+  const t = ['Mes choix, la vue en biais, 2e tour', ...resume(), ...(choix.note.trim() ? [`Remarque : ${choix.note.trim()}`] : [])].join('\n'), b = $('#copier');
   try { await navigator.clipboard.writeText(t); b.textContent = 'Copié : colle-le dans la conversation'; } catch { const z = $<HTMLTextAreaElement>('#texte'); z.hidden = false; z.value = t; z.select(); b.textContent = 'Copie le texte ci-dessous'; }
   setTimeout(() => { b.textContent = 'Copier mes choix'; }, 4000);
 };

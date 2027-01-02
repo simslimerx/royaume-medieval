@@ -6,6 +6,14 @@
 - « possible de mettre un peu plus de realiste aussi dedans ou plus cartoon ? »
 - « propose moi les versions »
 
+## Premier tour : ses choix, mot à mot
+« Vue : B. En biais, avec profondeur. Style : Comme aujourd’hui. Toit ouvert, les murs : À mi-hauteur : on voit bien dedans. Le joueur peut-il tourner la vue ? Oui, avec deux boutons. La vue du dessus d’aujourd’hui : On garde les deux, le joueur choisit. Remarque : sera tu en mesure de refaire certains graphique pour que le toute epouse mieux notre vue 3d, tel que les arbre, ou la cuisiniere, les fenetre, car on voit le dessus des fenetre comme si on etait encore dans l'ancienne vue. »
+« ce sera le style b en biais et comme aujourd'hui »
+Puis : « peut tu rajouter une certaine prondeur aussi sous les objet comme la table ? »
+
+## Deuxième tour : proposé, pas encore accepté
+Arbres et buissons, cuisinière et feu, fenêtres et portes, table et autres meubles (vrais pieds, ombre dessous), muret, haie, clôture, lampadaires ; volets verts aux fenêtres.
+
 ## Pas décidé
-- La vue (A, B ou C), le style, la hauteur des murs, tourner ou non, garder ou non la vue du dessus : à choisir dans la maquette (`docs/maquettes/vue-en-biais/`).
+- Les gens et les bêtes, dessinés seulement du dessus.
 - Construire pour de vrai, ou non.
