@@ -11568,7 +11568,7 @@ async function noir(vue) {
     verifier(apres[0] > avant[0] + 4, `la porte ouverte laisse passer la lumière (${avant} puis ${apres})`);
     await mettre(jour, 0, undefined, [d.maison]); await poser(); await photo('04-jour');
 
-    const cave = async (quoi, n, nom) => { await mettre(caves[quoi].e, n, caves[quoi].vue, [d.maison]); await poser(); await photo(nom); return clartes([d.gauche, ici(-1.1, 1.2), ici(-3.5, -1.2), d.droite, ici(4.7, 0.3)].map((q) => ({ x: q.x + (q === d.gauche ? 0.75 : 0), y: q.y }))); };
+    const cave = async (quoi, n, nom) => { await mettre(caves[quoi].e, n, caves[quoi].vue, [d.maison]); await poser(); await photo(nom); return clartes([d.gauche, ici(-1.1, 1.2), ici(-3.5, -1.2), d.droite, ici(4.7, 0.3), ici(0.9, 0.1)].map((q) => ({ x: q.x + (q === d.gauche ? 0.75 : 0), y: q.y }))); };
     const rien = await cave('rien', -1, '05-sous-sol-rien');
     const torche = await cave('torche', -1, '06-sous-sol-torche');
     const simple = await cave('simple', -1, '07-sous-sol-lanterne');
@@ -11578,10 +11578,10 @@ async function noir(vue) {
     const fond = await cave('fond', -2, '11-deuxieme');
     const dit = JSON.stringify({ rien, torche, simple, superbe, ouverte, posees, fond });
     if (process.env.ESSAI_MESURES) console.log(vue, l, dit);
-    verifier(rien.slice(1).every((x) => x < 25) && rien[0] > rien[4], `sans lumière, on voit à peine ses pieds (${dit})`);
+    verifier(rien.slice(1, 5).every((x) => x < 25) && rien[0] > rien[4], `sans lumière, on voit à peine ses pieds (${dit})`);
     verifier(torche[0] > 60 && torche[3] < 25, `la torche éclaire sa pièce, pas l’autre (${dit})`);
     verifier(superbe[2] > simple[2] + 5, `la superbe éclaire plus loin que la simple (${dit})`);
-    verifier(ouverte[3] > superbe[3] + 8, `par la porte ouverte (${dit})`);
+    verifier(ouverte[5] > superbe[5] + 25, `par la porte ouverte (${dit})`);
     verifier(posees[1] > 40 && posees[3] > 40, `des lanternes posées éclairent leurs pièces (${dit})`);
     verifier(fond[4] <= 2 && fond[3] <= 4, `au deuxième, hors de la lumière, c’est tout noir (${dit})`);
   }
