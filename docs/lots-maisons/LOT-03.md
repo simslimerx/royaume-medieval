@@ -34,7 +34,7 @@ Tour 10, de « Rajoute aussi que au sous-sol il fait sombre » à « Avec les ma
 ## Tes essais
 
 - Rayons arrêtés par un mur, une cloison, un muret (qui n’arrête rien) ; porte ouverte, fermée ; fenêtre.
-- Lampadaire contre un mur : rien dans la pièce. La correction du dehors vaut AUSSI quand l’interrupteur est éteint : c’est un défaut du jeu en ligne. Dis-le dans ton rapport, avec les empreintes d’image qui changent.
+- Lampadaire contre un mur : rien dans la pièce. La correction du dehors est DERRIÈRE l’interrupteur, comme tout le reste : le créateur a répondu « Avec les maisons ». Éteint, rien ne bouge.
 - Durée des lanternes ; lanterne vide, puis regarnie.
 - Images par seconde, la nuit, dans un village : pas plus lentes qu’avant (`npm run mesure`).
 
