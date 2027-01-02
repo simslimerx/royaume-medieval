@@ -10923,6 +10923,13 @@ async function reservesPleines(vue) {
         }
         await o.lire(() => window.jeu.session.changerOutil('agir'));
         await o.attendre(300);
+        // Une place libre au coffre-fort : « Ranger 1 couronne », mots entiers, sans deux points qui traînent.
+        await o.autour(c[5].ou, 3);
+        await o.t.derouler(await o.m(c[5].ou.x, c[5].ou.y));
+        const noms = await o.lire(() => window.jeu.session.roulette.tous.map((x) => x.nom.replace(/[\u00a0\u202f]/g, ' ')));
+        verifier(noms.some((x) => /^Ranger 1 \S/.test(x)) && noms.every((x) => /^[A-ZÀ-Ý]/.test(x)), `le menu propose de ranger un bijou (${noms})`);
+        await photo(o, 'menu-bijou');
+        await o.t.aCote();
         for (const mot of ['Fermer le coffre', 'Ouvrir le coffre']) {
           await o.autour(cible.ou, 3);
           await o.t.derouler(await o.m(cible.ou.x, cible.ou.y));

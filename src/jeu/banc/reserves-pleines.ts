@@ -48,7 +48,8 @@ export function tresor(pieces: number, ouvert = true, melange = false): { e: Eta
   const d = domaine(); let e = allumer(d.e); let x = d.pre.x + 2;
   const contenus = new Map<string, Partial<Record<IdRessource, number>>>();
   const poser = (type: string, ou: P, quoi = {}): Rangee => { e = bon(M.poserMeuble(e, { type, point: ou, angle: 0 })).etat; const id = e.meubles.at(-1)!.id; contenus.set(id, quoi); return { type, quoi, id, ou }; };
-  const coffres = COFFRES.map((type) => { const f = MEUBLES[type]!; x += f.l / 2; const r = poser(type, { x, y: d.pre.y + 3 }, Object.fromEntries(BIJOUX.slice(0, CAPACITES_MAISONS[type]!.quantite).map((b) => [b, 1]))); x += f.l / 2 + 0.6; return r; });
+  // Pour les captures, une place reste libre au coffre-fort : son menu propose d'y ranger un bijou.
+  const coffres = COFFRES.map((type) => { const f = MEUBLES[type]!; const libre = melange && type === 'coffre_fort' ? 1 : 0; x += f.l / 2; const r = poser(type, { x, y: d.pre.y + 3 }, Object.fromEntries(BIJOUX.slice(0, CAPACITES_MAISONS[type]!.quantite - libre).map((b) => [b, 1]))); x += f.l / 2 + 0.6; return r; });
   // `melange`, pour les captures : une caisse de barres et un coffre où tout se mêle, chaque chose s'y reconnaît.
   if (melange) poser('caisse', { x: d.pre.x + 11, y: d.pre.y + 5 }, { fer: 8, cuivre: 8, bronze: 8 });
   if (melange) poser('coffre', { x: d.pre.x + 11, y: d.pre.y + 6.5 }, { tissu: 5, livres: 4, bougies: 4, diamant: 3, bijoux_couronne: 2, or: 3 });

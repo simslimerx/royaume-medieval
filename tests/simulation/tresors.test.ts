@@ -154,6 +154,14 @@ describe('les réserves', () => {
     expect([placePour(a, le(a), 'vin'), placePour(a, le(a), 'fruits')]).toEqual([2, 2]);
     expect(S.stocks(a).find((s) => s.objetId === id)!.capacite).toBe(18);
   });
+  it('allumé, la commode garde aussi les bougies ; éteint, elle les refuse comme avant', () => {
+    const d = domaine();
+    const e = S.avancer(batiTout(ok(M.poserMeuble(d.e, { type: 'commode', point: { x: d.pre.x + 4, y: d.pre.y + 4 }, angle: 0 })).etat), 0.02); const id = e.meubles.at(-1)!.id;
+    const place = (x: EtatJeu, r: IdRessource): number => placePour(x, x.simulation!.stocks.find((s) => s.objetId === id)!, r);
+    expect([place(e, 'bougies'), place(e, 'tissu')]).toEqual([0, 60]);
+    const a = allumer(e);
+    expect([place(a, 'bougies'), place(a, 'tissu'), place(a, 'pain')]).toEqual([60, 60, 0]);
+  });
   it('éteint, rien n’existe : ni places de plus, ni coffres qui s’ouvrent, ni meubles neufs proposés', () => {
     const { e, pre } = domaine();
     expect(e.simulation!.demeures).toBeUndefined();
