@@ -11570,15 +11570,13 @@ async function noir(vue) {
 
     // Sa place « Lumière » : vide, puis la lanterne posée dans la maison, prise d'un toucher.
     await mettre(jour); await poser();
-    const toucher = async (sel) => { const b = page.locator(sel).first(); await b.scrollIntoViewIfNeeded(); await attendre(150); await (o.ordi ? b.click() : b.tap()); await attendre(450); };
-    const lumiere = '.royaume [data-cle="place/joueur/lumiere"]';
     await o.t.bouton('Royaume', '.outils');
     await versPage(o, 'Domaine', 'Équipement');
-    await toucher(lumiere);
+    await toucherCle(o, 'place/joueur/lumiere');
     await photo('05-place-vide');
     const grand = await lire(() => [...document.querySelectorAll('.royaume .places-porte button')].filter((b) => b.offsetParent).map((b) => { const r = b.getBoundingClientRect(); return { h: Math.round(r.height), dehors: r.left < 0 || r.right > innerWidth + 0.5, coupe: [...b.querySelectorAll('b, em')].some((x) => x.scrollWidth > x.clientWidth + 1), dit: b.innerText.replace(/\s+/g, ' ') }; }));
     verifier(grand.length >= 2 && grand.every((b) => b.h >= 44 && !b.dehors && !b.coupe), `les places se lisent et se touchent (${JSON.stringify(grand)})`);
-    await toucher('.royaume [data-cle^="prendre/joueur/"]');
+    await toucherCle(o, await lire(() => document.querySelector('.royaume [data-cle^="prendre/joueur/"]').dataset.cle));
     await photo('06-place-prise');
     verifier(await lire(() => { const { simulation: s, meubles } = window.jeu.session.partie.etat; const { lumiere: id } = s.personnes.find((p) => p.statut === 'joueur'); return !!id && s.ranges.some((r) => r.id === id) && !meubles.some((m) => m.id === id); }), 'un toucher la range et la lui met');
     await page.keyboard.press('Escape'); await attendre(300);
