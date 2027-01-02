@@ -94,6 +94,9 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 
 - « enleve la section echelle et son trou, plus besoin » : l'écran et sa question sur la trappe sont ôtés de la maquette. L'échelle à deux montants reste ; la trappe n'est pas décidée, donc pas prévue.
 
+- « Sinon possible d'avoir 1 tuile dans construire pour etage sous sol et grenier ? » : une seule tuile « Étage », où l'on choisit Étage, Grenier ou Sous-sol. Quatre tuiles neuves : Étage, Lucarne, Échelle, Escalier.
+- « Peut ton mettre un grenier sans etage ? » : proposé oui, montré au chapitre 4 ; à confirmer.
+
 Proposé, à trancher dans la maquette : murs et planchers à +25 % au premier étage et au grenier, +50 % au deuxième étage ; au sous-sol, le prix du bas plus un quart de journée par mètre carré à creuser.
 
 ## Pas décidé

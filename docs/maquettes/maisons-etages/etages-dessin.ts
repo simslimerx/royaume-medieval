@@ -14,7 +14,7 @@ import { PALETTE, assombrir, eclaircir } from './rendu/palette';
 import { creerPersonnage } from './rendu/personnages';
 import { rendreScene } from './rendu/pipeline';
 import { type Forme, dessinerEchelle, dessinerEscalier, dessinerModeleEchelle } from './escaliers-dessin';
-import { ardoises, paille, planches, tuiles } from './rendu/textures';
+import { ardoises, chaume, paille, planches, tuiles } from './rendu/textures';
 import { biseau, bomber, eclairerPan, ombreContact, ombreInterne, ombreVolume } from './rendu/volume';
 
 /** MAQUETTE SEULEMENT. Les étages d'une maison, peints avec les pinceaux du jeu, chacun sur son image. Rien ici n'est une règle. */
@@ -24,8 +24,8 @@ const MARGE = 2;
 export const env = { ...envPourHeure(13), pxParM: PX };
 const [HAUT, GAUCHE, BAS] = [0, -Math.PI / 2, Math.PI];
 type Pose = [type: string, x: number, y: number, angle: number, plus?: { modele?: number; l?: number; h?: number }];
-export interface Gout { taille: 'petit' | 'grand' | 'sans'; mur: string; sol: string; monte: 'echelle' | 'escalier'; echelle: number; /** La trappe rabattue sur le trou du plancher. */ trappe: boolean; /** La grande salle vidée, avec un seul escalier au milieu. */ essai: boolean | 'echelles'; /** Celui des cinq modèles que l'on regarde de près ; -1 : les cinq. */ modele: number; forme: Forme; double: boolean; niveau: number; /** Ce que l'on met au grenier. */ usage: 'grain' | 'dormir' | 'foin'; tuiles: 'bon' | 'vieilli' | 'troue'; /** Le sous-sol : jusqu'où, ses murs, ce qu'on y met. */ fosse: 'maison' | 'chantier' | 'jardin' | 'terre'; fini: 'mixte' | 'terre' | 'bois' | 'pierre'; reserve: 'vin' | 'vivres' | 'tresor'; /** Posées par le joueur, le long du toit ; aucune : le jeu met les siennes. */ lucarnes: readonly { x: number; nord: boolean }[]; /** Hausse du premier étage et du grenier (%) ; le double au deuxième. */ hausse: number }
-export const GOUT: Gout = { taille: 'petit', mur: 'colombages', sol: 'bois', monte: 'echelle', echelle: 2, trappe: false, essai: false, modele: -1, forme: 'droit', double: false, niveau: 3, usage: 'grain', tuiles: 'bon', fosse: 'jardin', fini: 'mixte', reserve: 'vin', lucarnes: [], hausse: 25 };
+export interface Gout { taille: 'petit' | 'grand' | 'sans'; mur: string; sol: string; monte: 'echelle' | 'escalier'; echelle: number; /** La trappe rabattue sur le trou du plancher. */ trappe: boolean; /** La grande salle vidée, avec un seul escalier au milieu. */ essai: boolean | 'echelles'; /** Celui des cinq modèles que l'on regarde de près ; -1 : les cinq. */ modele: number; forme: Forme; double: boolean; niveau: number; /** Ce que l'on met au grenier. */ usage: 'grain' | 'dormir' | 'foin'; tuiles: 'bon' | 'vieilli' | 'troue'; /** Le sous-sol : jusqu'où, ses murs, ce qu'on y met. */ fosse: 'maison' | 'chantier' | 'jardin' | 'terre'; fini: 'mixte' | 'terre' | 'bois' | 'pierre'; reserve: 'vin' | 'vivres' | 'tresor'; /** Posées par le joueur, le long du toit ; aucune : le jeu met les siennes. */ lucarnes: readonly { x: number; nord: boolean }[]; /** Hausse du premier étage et du grenier (%) ; le double au deuxième. */ hausse: number; /** La chaumière a son grenier, sans étage. */ chaumiere: boolean }
+export const GOUT: Gout = { taille: 'petit', mur: 'colombages', sol: 'bois', monte: 'echelle', echelle: 2, trappe: false, essai: false, modele: -1, forme: 'droit', double: false, niveau: 3, usage: 'grain', tuiles: 'bon', fosse: 'jardin', fini: 'mixte', reserve: 'vin', lucarnes: [], hausse: 25, chaumiere: false };
 export const LUCARNES_DU_JEU: Gout['lucarnes'] = [{ x: 5.1, nord: false }, { x: 7.2, nord: false }, { x: 4.6, nord: true }];
 export interface Image { c: HTMLCanvasElement; x: number; y: number; l: number; h: number }
 export interface Batie { id: string; type: string; centre: Vec; /** Ce que l'on voit à chaque étage ; absent : elle n'a pas cet étage. */ vues: Map<number, Image>; /** Toit fermé : lucarnes, étage plus petit, balcon. */ ferme: Image; /** Le toit entier, pour qui n'a pas l'étage regardé. */ toit: Image }
@@ -87,7 +87,7 @@ function escalier(c: Ctx, x: number, y: number, angle: number, trou: boolean): v
 /** Une lucarne : deux petits pans de la même couverture que le toit, leur ombre, et sa fenêtre. */
 export function lucarne(c: Ctx, x: number, y: number, nord: boolean, toit: string, graine: number): void {
   const m = materiauToit(toit);
-  const pan = m.texture === 'ardoise' ? ardoises : tuiles;
+  const pan: typeof tuiles = m.texture === 'ardoise' ? ardoises : m.texture === 'chaume' ? chaume : tuiles;
   c.save(); c.translate(x, y);
   const s = nord ? -1 : 1;
   const q = (...p: [number, number][]): Vec[] => { const r = v(...p).map((a) => ({ x: a.x, y: a.y * s })); return nord ? r.reverse() : r; };
@@ -178,6 +178,8 @@ export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
     };
     niveaux.set(2, { grenier: true, pieces: pieces('bois', 'bois'), ouvertures: passages, meubles: affaires[g.usage] });
   }
+  const seul = type === 'chaumiere_simple' && g.chaumiere;
+  if (seul) niveaux.set(2, { grenier: true, pieces: plan.pieces.map(({ id, contour: q }) => ({ id, contour: q, sol: 'bois', mur: 'bois' })), ouvertures: [], meubles: [['sacs_grain', 0.9, 1.1, 0], ['sacs_grain', 1.8, 1.1, 0.2], ['paillasse', 1, 2.7, 0], ['panier', 2.6, 2.9, 0], ['sechoir_herbes', 2.8, 1.5, 0]] });
   if (tour) niveaux.set(1, { pieces: plan.pieces.map(({ id, contour: q }) => ({ id, contour: q, sol: 'bois', mur: 'pierre' })), ouvertures: plan.ouvertures.filter((x) => x.type === 'fenetre'), meubles: [['lit_bois', 1.5, 2.5, HAUT], ['tapis', 2.9, 3.4, 0, { l: 1.6, h: 1.1 }], ['coffre', 2.6, 4.55, BAS]] });
   if (artisan) {
     const rect = (x0: number, y0: number, x1: number, y1: number): Vec[] => v([x0, y0], [x1, y0], [x1, y1], [x0, y1]);
@@ -202,8 +204,8 @@ export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
 
   const monter = (c: Ctx, n: number): void => {
     if (artisan && g.essai) { if (n === 0 && g.essai === 'echelles') { for (const i of g.modele < 0 ? [0, 1, 2, 3, 4] : [g.modele]) dessinerModeleEchelle(c, o.x + (g.modele < 0 ? 0.72 + i * 1.02 : 2.75), o.y + 2.35, i, g.echelle, g.modele < 0 ? 0.92 : 1.7); } else if (n === 0) dessinerEscalier(c, o.x + 2.75, o.y + 2.35, { forme: g.forme, double: g.double, niveau: g.niveau }); return; }
-    const [dessus, dessous] = [niveaux.has(n + 1), niveaux.has(n - 1)];
-    const e = artisan ? ECHELLE : { x: 3.9, y: 2.1 };
+    const [dessus, dessous] = [[...niveaux.keys()].some((x) => x > n), [...niveaux.keys()].some((x) => x < n)];
+    const e = artisan ? ECHELLE : tour ? { x: 3.9, y: 2.1 } : { x: 4.15, y: 2.2 };
     if (!artisan || g.monte === 'echelle') {
       if (dessous || dessus) dessinerEchelle(c, o.x + e.x, o.y + e.y, { niveau: g.echelle, dessous, dessus, fermee: g.trappe });
       return;
@@ -249,7 +251,7 @@ export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
         // La pente du toit : on ne tient debout qu'au milieu. Les chevrons portent le toit que l'on a ôté.
         ombreInterne(c, tour2, 1.15, 0.75);
         const z = boite(tour2);
-        for (let x = z.x0 + 0.75, i = 0; x < z.x1; x += 1.3, i++) for (const y of [z.y0 + 0.45, o.y + 4.5 - 0.45]) { const s = rectangle(x, y, 0.16, 0.95); ombreContact(c, s, 0.06, 0.4); planches(c, s, { angle: Math.PI / 2, teinte: PALETTE.bois, largeur: 0.2, longueur: 3, graine: i }); biseau(c, s, 0.04, 0.8); contourEncre(c, s, { ep: TRAIT.fin, graine: i }); }
+        for (let x = z.x0 + 0.75, i = 0; x < z.x1; x += 1.3, i++) for (const y of [z.y0 + 0.45, z.y1 - 0.45]) { const s = rectangle(x, y, 0.16, 0.95); ombreContact(c, s, 0.06, 0.4); planches(c, s, { angle: Math.PI / 2, teinte: PALETTE.bois, largeur: 0.2, longueur: 3, graine: i }); biseau(c, s, 0.04, 0.8); contourEncre(c, s, { ep: TRAIT.fin, graine: i }); }
         c.restore();
       }
       if (niveau.cave) {
@@ -287,6 +289,7 @@ export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
       scene(c, objets, bord);
     }
     if (avecBalcon) (g.lucarnes.length ? g.lucarnes : LUCARNES_DU_JEU).forEach((q, k) => lucarne(c, o.x + q.x, o.y + (q.nord ? 0.95 : 3.55), q.nord, plan.toit, 3 + k * 5));
+    if (seul) lucarne(c, o.x + 2.5, o.y + 3.05, false, plan.toit, 7);
     if (tour) lucarne(c, o.x + 2.6, o.y + 4.15, false, plan.toit, 5);
   });
   return { id: plan.id, type, centre: { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }, vues, ferme, toit: image(b, MARGE, toitEntier) };

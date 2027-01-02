@@ -19,9 +19,9 @@
     {
      "id": "tuiles",
      "nom": "Les tuiles dans Construire",
-     "dit": "Dans Construire, Maison : glisse la rangée vers la gauche pour voir les six tuiles neuves. Touche « Lucarne », ou une autre.",
-     "avant": "Pourquoi une tuile Balustrade, et non la tuile Sol ?",
-     "fait": "Tu as raison, je l’ai ôtée. Le balcon se fait avec tes tuiles d’aujourd’hui : Mur, puis Poteaux, et Sol par-dessus."
+     "dit": "Dans Construire, Maison : glisse la rangée vers la gauche pour voir les quatre tuiles neuves. Touche « Étage » : tu choisis un étage, un grenier ou un sous-sol.",
+     "avant": "Une seule tuile pour l’étage, le sous-sol et le grenier ?",
+     "fait": "Oui. Quatre tuiles neuves au lieu de six : Étage, Lucarne, Échelle et Escalier. Le balcon se fait avec Mur, Poteaux, puis Sol."
     },
     {
      "id": "lucarnes",
@@ -88,6 +88,13 @@
      "dit": "Le grain au sec, des paillasses pour dormir. La tour n’a pas de grenier : on voit son toit.",
      "avant": "Garder au sec, y dormir, et tenir la maison plus chaude.",
      "fait": "Les bords sont bas et sombres, sous la pente du toit, avec ses chevrons."
+    },
+    {
+     "id": "grenier-seul",
+     "nom": "Un grenier sans étage",
+     "dit": "La petite chaumière a son grenier, mais pas d’étage. Touche 0 pour voir le bas, puis encore 0 pour fermer le toit et voir sa lucarne.",
+     "avant": "Peut-on mettre un grenier sans étage ?",
+     "fait": "Oui. L’échelle monte directement du bas au grenier."
     },
     {
      "id": "grenier-usage",
