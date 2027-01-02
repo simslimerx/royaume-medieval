@@ -1,3 +1,4 @@
+import { oublierSaZone } from './collecte';
 import { de } from '../economie/elision';
 import type { IdMetier } from '../donnees/metiers';
 import { BIJOUX, type IdBijou, estBijou } from '../donnees/recettes';
@@ -99,6 +100,7 @@ export function renommerIds(v: unknown, noms: ReadonlyMap<string, string>): unkn
 /** Lâche ce qu'il faisait : ordres, bête (confiée ou non), voyage, tâches réservées. Ce qu'il a dans les bras, il l'a encore. */
 function libererDeTout(m: Monde, p0: Personne): Personne {
   const p = detacher(m, p0);
+  oublierSaZone(m, p);
   for (const t of m.sim.taches.filter((x) => x.pour === p.id)) remplacer(m.sim.taches, reserver(t, undefined));
   if (m.sim.avis) m.sim.avis = m.sim.avis.map((a) => (a.pris.includes(p.id) ? { ...a, pris: a.pris.filter((x) => x !== p.id) } : a));
   const { consignesEnAttente: _a, refus: _r, voyage: _v, cheval: _c, monture: _m, entame: _e, cherche: _ch, contrat: _k, aDeux: _d, confie: _f, ...q } = p;

@@ -1,3 +1,4 @@
+import { oublierSaZone } from './collecte';
 import { lieuFerme } from './atteindre';
 import { interditParLAge } from './ages';
 import { estFemme } from './embauche';
@@ -396,6 +397,7 @@ export const donnerConsignes = (etat: EtatJeu, personneId: string, liste: readon
     }
     const { consignesEnAttente: _avant, ...reste } = p;
     const entendu = entend(m, p, ID_JOUEUR);
+    if (entendu) oublierSaZone(m, p);
     remplacer(m.sim.personnes, entendu ? { ...reste, consignes: liste } : { ...reste, consignesEnAttente: { donnePar: ID_JOUEUR, liste } });
     return entendu ? undefined : { avis: pasEntendu(p) };
   });
