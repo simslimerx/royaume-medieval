@@ -223,13 +223,15 @@ export function rendreNiveau(etat: EtatJeu, n: Niveau, vue: EtatJeu, maisonId?: 
     if (tombe !== undefined) return { ok: false, raison: tombe === n ? SANS_APPUI : DESSUS, zone: contoursMonde(planDuNiveau(suite, tombe)!).flat() };
     maisons.push(suite);
   }
-  for (const k of peints.keys()) {
-    const c = caseDe(k);
-    const p = centreCase(c.x, c.y);
-    // Le sol d'une pièce qu'on vient d'ôter, ou la lisière d'un balcon de travers : rien à dire. Un plancher peint dans le vide, si.
+  // Un trait qui dépasse un peu, la lisière d'un balcon de travers, le sol d'une pièce qu'on vient d'ôter : ce qui n'a pas de poteaux s'en va sans
+  // rien dire. Un trait tout entier dans le vide, lui, est refusé. On ne juge que ce qui vient d'être peint.
+  const deja: Carreaux = new Map(etat.maisons.flatMap((h) => [...transposer(lireCarreaux(etageDe(h, n)?.dalles), h, MONDE)]));
+  const neufsPeints = [...peints].flatMap(([k, sol]) => { const c = caseDe(k); return deja.get(k) === sol ? [] : [centreCase(c.x, c.y)]; });
+  const tient = (p: Vec): boolean => {
     const proche = (h: PlanMaison): boolean => { const q = versLocal(h, p); return surPoteaux(h, n, q) || !!(planDuNiveau(h, n) && lieuEn(planDuNiveau(h, n)!, q)); };
-    if (!maisons.some(proche) && !etat.maisons.some(proche)) return { ok: false, raison: 'Un balcon se pose sur des poteaux.', zone: [p] };
-  }
+    return maisons.some(proche) || etat.maisons.some(proche);
+  };
+  if (neufsPeints.length && !neufsPeints.some(tient)) return { ok: false, raison: 'Un balcon se pose sur des poteaux.', zone: [neufsPeints[0]!] };
   const touchees = new Set([...vues, ...hotes.values()]);
   const balconDe = (p: Vec): PlanMaison | undefined => maisons.find((h) => touchees.has(h.id) && surBalcon(h, n, versLocal(h, p)));
 

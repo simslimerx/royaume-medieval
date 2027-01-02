@@ -11622,12 +11622,22 @@ async function etagesMaison(vue) {
     await o.attendre(500);
     await niveau(o, 1);
     await o.t.main.laCase('maison', 'k-sol');
-    await o.t.main.clic('.ligne-k', 'Plancher de bois');
+    await o.t.main.clic('.ligne-k', 'Dalles de pierre');
     await o.t.main.clic('.fort-k');
     await o.lire(() => window.jeu.session.choisirTravailSol('remplir'));
     await o.autour({ x: d.balcon.x, y: d.balcon.y + 2.5 }, 4);
     await o.t.poser(await o.m(d.balcon.x, d.balcon.y + 3.4));
     await photo(o, 'balcon-trace');
+    await o.t.main.clic('.outils .revenir');
+    // Au pinceau, un trait qui dépasse des deux côtés : ce qui est sur les poteaux se garde, et « Bâtir » répond.
+    await o.t.main.laCase('maison', 'k-sol');
+    await o.t.main.clic('.ligne-k', 'Dalles de pierre');
+    await o.t.main.clic('.fort-k');
+    await o.lire(() => window.jeu.session.choisirTravailSol('peindre'));
+    await o.autour({ x: d.balcon.x, y: d.balcon.y + 2.5 }, 5);
+    await o.t.glisser([await o.m(d.balcon.x - 4.1, d.balcon.y + 3.6), await o.m(d.balcon.x + 2, d.balcon.y + 3.6), await o.m(d.balcon.x + 2, d.balcon.y + 2.2)]);
+    await o.attendre(300);
+    await photo(o, 'balcon-deborde');
     await batir(o);
     verifier(await o.lire((x) => !!window.jeu.session.partie.reel.maisons.find((h) => h.id === x).etages[0].dalles, d.ids.balcon), 'le plancher du balcon est à la maison');
     await o.lire(() => { window.jeu.session.quitterConstruire(); window.jeu.session.niveaux.montrer(null); });

@@ -2,7 +2,7 @@ import { COTE_DALLE, type Dallage, type EtatJeu, type MeublePose } from '../jeu/
 import type { Vec } from '../rendu/contrat';
 import { contoursMonde, maisonDe, numeros, pieceSous, poseMonde, rattacherA, remplacerMaison, tailleMeuble } from './etat';
 import { aire, contient, distance, intersection, projeter, rectangle, versLocal, versMonde } from './geometrie';
-import { GRENIER, NOMS_NIVEAU, appuiDe, avecEtage, copierHauts, enEtage, etageDe, niveauDuMeuble, niveauxDe, planDuNiveau, rendreNiveau, tientDessus, vueDuNiveau } from './etages-maison';
+import { GRENIER, NOMS_NIVEAU, appuiDe, avecEtage, copierHauts, enEtage, etageDe, niveauDuMeuble, niveauxDe, planDuNiveau, rendreNiveau, surPoteaux, tientDessus, vueDuNiveau } from './etages-maison';
 import { estHalle, hallesDe } from './halles';
 import { ajouterPlages, masqueVide, plagesDe } from './masque';
 import { type EtageMaison, type Liaison, type Lucarne, type Niveau, type PlanMaison, type PlanMurs, estEnMurs, placerOuvertures, segmentsMur } from './plan';
@@ -393,6 +393,8 @@ export function vueOutils(etat: EtatJeu, n: number): EtatJeu {
   const { enceintes: _e, dallages: _d, ponts: _p, ...reste } = etat;
   return { ...reste, maisons, meubles, exterieurs: r.exterieurs, traces: r.traces, ...(dallages && { dallages }) };
 }
+/** Là où un sol peint à ce niveau tiendra : au-dessus des poteaux d'une maison qui a ce niveau. Le reste d'un trait s'en va sans rien dire. */
+export const peutPorterUnSol = (etat: EtatJeu, n: number, p: Vec): boolean => etat.maisons.some((h) => etageDe(h, n) && surPoteaux(h, n, versLocal(h, p)));
 /** Tout le dessus de la galerie que l'on touche, à ce niveau : les cases d'un balcon entier. Vide : il n'y a pas de poteaux dessous. */
 export function casesDuBalcon(etat: EtatJeu, n: number, p: Vec): { x: number; y: number }[] {
   const h = n > 0 ? maisonDuBalcon(etat, n, p) : undefined;

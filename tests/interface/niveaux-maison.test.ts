@@ -5,6 +5,7 @@ import { contexte } from '../../src/jeu/interface/actions';
 import { lireLigne } from '../../src/jeu/interface/construire/ligne';
 import { detailDe, modelesDe, signeDe } from '../../src/jeu/interface/construire/modeles';
 import { caseDe, sectionsDe } from '../../src/jeu/interface/construire/sections';
+import { balconsDe } from '../../src/modele/chantier-etages';
 import { GRENIER, niveauDuMeuble, niveauxDe, peindreSol, pieceSous } from '../../src/modele';
 import * as S from '../../src/simulation';
 import { ID_JOUEUR } from '../../src/simulation/donnees/depart';
@@ -142,6 +143,24 @@ describe('bâtir au doigt', () => {
     expect(t.maison().etages![0]!.dehors?.map((x) => x.type)).toEqual(['banc_jardin']);
     t.s.annuler();
     expect(t.maison().etages![0]!.dehors ?? []).toEqual([]);
+  });
+  it('au balcon, un trait qui dépasse se garde là où il y a des poteaux ; tout dans le vide, il se refuse', () => {
+    const L = fini(ajouter(logis({ mur: 'pierre', galerie: true }), 1));
+    const t = devant(L);
+    t.centrer(9);
+    t.s.ouvrirConstruire('maison');
+    t.r.choisir(1);
+    t.s.prendreSol('pierre');
+    const sols = (): number => [...balconsDe(t.maison(), 1)].reduce((n, b) => n + b.cases.length * 0.25, 0);
+    t.glisser([[L.o.x + 1, L.o.y + 11.5], [L.o.x + 6, L.o.y + 11.5]]);
+    expect([sols(), t.s.message?.texte]).toEqual([0, 'Un balcon se pose sur des poteaux.']);
+    let vu = 0;
+    t.glisser([[L.o.x - 2, L.o.y + 7.5], [L.o.x + 10, L.o.y + 7.5], [L.o.x + 7, L.o.y + 11]], () => { t.s.brosse.suivre(); vu = t.s.brosse.devis!.surface; });
+    expect(sols()).toBeGreaterThanOrEqual(8);
+    expect(vu).toBe(sols());
+    expect(lireLigne(t.s)!.morceaux[0]!.texte).toBe(`${String(sols()).replace('.', ',')}\u00a0m²`);
+    expect(contexte(t.s).actions.at(-1)).toMatchObject({ libelle: 'Bâtir', inactif: false });
+    expect(t.s.message?.texte ?? '').not.toMatch(/poteaux/);
   });
   it('ôter un étage se demande ; meublé, il se refuse', () => {
     const t = devant(haute);

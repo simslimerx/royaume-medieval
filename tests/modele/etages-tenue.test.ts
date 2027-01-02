@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EtatJeu, ExterieurPose } from '../../src/jeu/contrat';
+import { balconsDe, vueOutils } from '../../src/modele/chantier-etages';
 import * as M from '../../src/modele';
 import type { PlanMaison } from '../../src/modele/plan';
 import { avecPieces, geler, ok, p } from './outils';
@@ -139,6 +140,26 @@ describe('le balcon', () => {
   it('peint dans le vide : refusé', () => {
     const e = maison();
     expect(raison(M.rendreNiveau(e, 1, ok(M.peindreSol(M.vueDuNiveau(e, 1), cases(13, 13, 14, 14), 'bois', { portails: false })).etat))).toBe('Un balcon se pose sur des poteaux.');
+  });
+  /** Le milieu, dans le repère de la maison, de chaque case de balcon gardée. */
+  const gardees = (e: EtatJeu): number => balconsDe(e.maisons[0]!, 1).reduce((s, b) => s + b.cases.length, 0);
+  it('un trait qui déborde des trois côtés et sur le mur : ce qui est sur les poteaux reste, le reste tombe', () => {
+    const e0 = avecPlancher();
+    // Dalles de pierre, par-dessus le plancher de bois : d'un mètre trop à gauche, à droite, en bas, et un peu sur la maison.
+    const v = ok(M.peindreSol(M.vueDuNiveau(e0, 1), cases(2, 7.5, 12, 12), 'pierre', { portails: false })).etat;
+    const e = rendre(e0, 1, { ...v, maisons: M.vueDuNiveau(e0, 1).maisons });
+    expect(gardees(e)).toBe(8 * 3 * 4);
+    expect([...balconsDe(e.maisons[0]!, 1)[0]!.sols.keys()]).toEqual(['pierre']);
+    expect(M.tientDessus(e.maisons[0]!, 1)).toBe(true);
+    // Un balcon déjà là n'excuse pas un trait tout entier dans le vide.
+    expect(raison(M.rendreNiveau(e, 1, ok(M.peindreSol(vueOutils(e, 1), cases(13, 13, 14, 14), 'bois', { portails: false })).etat))).toBe('Un balcon se pose sur des poteaux.');
+  });
+  it('un balcon de travers : pareil', () => {
+    const droit = avecPlancher();
+    const e0: EtatJeu = { ...droit, maisons: droit.maisons.map((m) => ({ ...m, x: 12, y: 8, angle: 0.5 })) };
+    const e = rendre(e0, 1, ok(M.peindreSol(M.vueDuNiveau(e0, 1), cases(1, 1, 30, 24), 'pierre', { portails: false })).etat);
+    expect(gardees(e)).toBeGreaterThan(8 * 3 * 4 * 0.85);
+    expect(M.tientDessus(e.maisons[0]!, 1)).toBe(true);
   });
   it('un meuble et un banc s’y posent, se relisent, et suivent la maison', () => {
     const e0 = avecPlancher();

@@ -1,4 +1,4 @@
-import { casesDuBalcon } from '../../../modele/chantier-etages';
+import { RAISONS_ETAGE, casesDuBalcon, peutPorterUnSol } from '../../../modele/chantier-etages';
 import { SOLS } from '../../../donnees/materiaux';
 import { type Case, type DevisSol, PINCEAUX_SOL, RAISONS_PONT, RAISONS_SOL, type ResultatDetaille, casesPinceauSol, devisSol, gommerSol, peindreSol, remplirSol, solPeintEn } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
@@ -63,8 +63,15 @@ export class Brosse {
     this.version++;
   }
 
-  commencer(base: EtatJeu): void {
+  /** À un étage : la case peut-elle porter un sol ? Ce qui dépasse n'est ni montré, ni compté. Null : en bas, tout se peint. */
+  private porte: ((p: Vec) => boolean) | null = null;
+  /** Rien du trait ne tient : il n'est que dans le vide. */
+  get dansLeVide(): boolean {
+    return !!this.porte && this.mode === 'peindre' && this.trait.length > 0 && !this.cases.size;
+  }
+  commencer(base: EtatJeu, porte: ((p: Vec) => boolean) | null = null): void {
     this.base = base;
+    this.porte = porte;
     this.trait = [];
     this.cases.clear();
     this.devis = null;
@@ -74,7 +81,7 @@ export class Brosse {
     if (!this.base) return;
     this.ici = b;
     this.trait.push(b);
-    for (const c of casesPinceauSol(this.base, [a, b], this.largeur)) this.cases.set(`${c.x},${c.y},${c.lieu ?? ''}`, c);
+    for (const c of casesPinceauSol(this.base, [a, b], this.largeur)) if (c.lieu || !this.porte || this.mode !== 'peindre' || this.porte({ x: (c.x + 0.5) * COTE_DALLE, y: (c.y + 0.5) * COTE_DALLE })) this.cases.set(`${c.x},${c.y},${c.lieu ?? ''}`, c);
     this.change = true;
     this.version++;
   }
@@ -172,9 +179,11 @@ export function direPris(s: Session): void {
   if (pris) s.avis(`${nombre(pris)}\u00a0m² de ton champ passent sous ce sol. Annuler les rend.`, 'limite', true);
 }
 
+/** À un étage, où un sol tiendrait. */
+const porteur = (s: Session): ((p: Vec) => boolean) | null => { const { niveau: n, reel } = s.partie; return n ? (p) => peutPorterUnSol(reel, n, p) : null; };
 /** Un trait complet : du début au pas d'annulation. */
 function peindreTrait(s: Session, passer: () => void): void {
-  s.brosse.commencer(s.partie.etat);
+  s.brosse.commencer(s.partie.etat, porteur(s));
   passer();
   conclure(s, s.partie.etat);
 }
@@ -182,7 +191,7 @@ function conclure(s: Session, base: EtatJeu): void {
   const { brosse: b } = s;
   b.suivre();
   const cases = b.devis?.acceptees ?? [];
-  const r = b.resultat();
+  const r: ResultatDetaille | null = b.dansLeVide ? { ok: false, raison: RAISONS_ETAGE.poteaux } : b.resultat();
   b.oublier();
   // Au doigt, le rond ne reste pas sur la carte.
   if (!s.souris) b.ici = null;
@@ -205,7 +214,7 @@ export function gesteSol(s: Session, depart: Vec): GesteOutil | null {
   const base = s.partie.etat;
   let dernier = s.camera.versMonde(depart);
   let parcouru = 0;
-  b.commencer(base);
+  b.commencer(base, porteur(s));
   b.passer(dernier, dernier);
   return {
     defile: true,

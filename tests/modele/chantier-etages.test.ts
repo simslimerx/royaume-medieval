@@ -112,9 +112,11 @@ describe('lucarnes et balcon', () => {
     const r = M.deserialiser(M.serialiser(b));
     expect(r.ok && r.etat.maisons).toEqual(b.maisons);
   });
-  it('hors des poteaux, on refuse ; un banc tient sur le balcon ; l’escalier du dehors y monte', () => {
+  it('tout entier hors des poteaux, on refuse ; un banc tient sur le balcon ; l’escalier du dehors y monte', () => {
     const e = etage(galerie());
-    expect(non(plancher(e, 3, 11, 13))).toBe(C.RAISONS_ETAGE.poteaux);
+    expect(non(plancher(e, 13, 15))).toBe(C.RAISONS_ETAGE.poteaux);
+    // Un trait qui dépasse garde ce qui est sur les poteaux.
+    expect(C.balconsDe(fait(plancher(e, 3, 11, 13)).maisons[0]!)[0]!.cases).toHaveLength(96);
     let b = fait(plancher(e));
     b = fait(C.rendreOutils(b, 1, ok(M.poserMeuble(C.vueOutils(b, 1), { type: 'tabouret', point: p(5, 10.5) })).etat));
     expect(b.meubles).toMatchObject([{ auNiveau: 1, maisonId: id(b) }]);
