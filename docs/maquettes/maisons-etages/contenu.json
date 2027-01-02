@@ -19,16 +19,14 @@
     {
      "id": "tuiles",
      "nom": "Les tuiles dans Construire",
-     "dit": "Dans Construire, Maison : glisse la rangée vers la gauche pour voir les quatre tuiles neuves. Touche « Étage » : tu choisis un étage, un grenier ou un sous-sol.",
-     "avant": "Une seule tuile pour l’étage, le sous-sol et le grenier ?",
-     "fait": "Oui. Quatre tuiles neuves au lieu de six : Étage, Lucarne, Échelle et Escalier. Le balcon se fait avec Mur, Poteaux, puis Sol."
+     "dit": "Dans Construire, Maison : glisse la rangée vers la gauche pour voir les quatre tuiles neuves. Touche « Étage » : tu choisis un étage, un grenier ou un sous-sol."
     },
     {
      "id": "lucarnes",
      "nom": "Poser tes lucarnes",
      "dit": "Ce qui arrive après avoir touché la tuile Lucarne : touche le toit pour en poser une, touche-la pour l’ôter.",
-     "avant": "Une tuile dans Construire ?",
-     "fait": "Oui, c’est la tuile Lucarne de l’écran d’avant."
+     "avant": "Nous aurons une tuile dans Construire ?",
+     "fait": "Oui : la tuile Lucarne, dans Construire, Maison. Tu l’as vue dans « Les tuiles dans Construire ». Cet écran montre ce qui arrive quand tu la touches."
     }
    ]
   },
@@ -38,9 +36,7 @@
     {
      "id": "echelles",
      "nom": "Les échelles",
-     "dit": "Ton échelle à deux montants, de près. Essaie les quatre richesses, puis G, 1, 0 et −1 pour la suivre d’un étage à l’autre.",
-     "avant": "Montre-moi une version des échelles.",
-     "fait": "Branches attachées, planches clouées, bois solide, puis bois solide avec une rampe."
+     "dit": "Ton échelle à deux montants, de près. Essaie les quatre richesses, puis G, 1, 0 et −1 pour la suivre d’un étage à l’autre."
     },
     {
      "id": "escaliers",
@@ -51,6 +47,13 @@
      "id": "places",
      "nom": "Chacun sa place",
      "dit": "Touche 1, 0 et −1. Chaque escalier arrive à un endroit, et le suivant part d’ailleurs."
+    },
+    {
+     "id": "dehors",
+     "nom": "L’escalier du dehors",
+     "dit": "Il part du jardin et monte au balcon. Essaie les deux formes et les richesses. Touche 0 pour le voir d’en bas.",
+     "avant": "Des escaliers à l’extérieur, pour aller à l’étage ?",
+     "fait": "Oui, avec la même tuile Escalier. La barrière du balcon s’ouvre toute seule là où il arrive."
     }
    ]
   },
@@ -80,9 +83,7 @@
     {
      "id": "cout",
      "nom": "Combien ça coûte",
-     "dit": "La même pièce, à chaque étage. Essaie les trois hausses.",
-     "avant": "Le bas ne change pas. L’étage et le grenier coûtent plus cher, et le sous-sol compte le travail de creuser.",
-     "fait": "Le deuxième étage monte deux fois plus que le premier. Au grenier, pas de murs à payer : c’est le toit qui ferme. Le toit neuf se paie à part."
+     "dit": "La même pièce, à chaque étage, avec la hausse que tu as choisie : 10 %."
     }
    ]
   },
@@ -242,6 +243,25 @@
     "Celle qui est déjà dessus finit. Si elles arrivent ensemble, celle qui porte une charge passe d’abord",
     "Celle qui descend passe toujours d’abord",
     "Toi d’abord, puis tes gens"
+   ],
+   "choisie": 0
+  },
+  {
+   "chapitre": 2,
+   "cle": "arrivee",
+   "texte": "Un escalier du dehors, où peut-il arriver ?",
+   "reponses": [
+    "À un balcon ou à une porte de l’étage",
+    "Seulement à un balcon"
+   ]
+  },
+  {
+   "chapitre": 2,
+   "cle": "loger",
+   "texte": "Avec son entrée à part, peut-on louer l’étage à une famille ?",
+   "reponses": [
+    "Oui : elle habite en haut, et toi en bas",
+    "Non, une maison, une seule famille"
    ]
   },
   {
@@ -313,7 +333,8 @@
     "25 % à l’étage et au grenier, 50 % au deuxième étage",
     "10 % à l’étage et au grenier, 20 % au deuxième étage",
     "50 % à l’étage et au grenier, le double au deuxième étage"
-   ]
+   ],
+   "choisie": 1
   },
   {
    "chapitre": 3,

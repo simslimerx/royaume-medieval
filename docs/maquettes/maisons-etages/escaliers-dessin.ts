@@ -60,10 +60,10 @@ function matiere(c: Ctx, q: readonly Vec[], angle: number, niveau: number, clair
 }
 
 /** Centré sur (x, y). */
-export function dessinerEscalier(c: Ctx, x: number, y: number, o: { forme: Forme; double: boolean; niveau: number }): void {
+export function dessinerEscalier(c: Ctx, x: number, y: number, o: { forme: Forme; double: boolean; niveau: number; /** L'escalier en coin tourne à gauche. */ miroir?: boolean }): void {
   const { marches, rampes } = tracerEscalier(o.forme, o.double);
   const N = o.niveau;
-  c.save(); c.translate(x, y); c.lineJoin = c.lineCap = 'round';
+  c.save(); c.translate(x, y); if (o.miroir) c.scale(-1, 1); c.lineJoin = c.lineCap = 'round';
   const poly = (m: Marche): Vec[] => [m.dedans[0], ...m.dehors, m.dedans[1]].filter((q, i, l) => i === 0 || Math.hypot(q.x - l[i - 1]!.x, q.y - l[i - 1]!.y) > 0.001).filter((q, i, l) => i < l.length - 1 || Math.hypot(q.x - l[0]!.x, q.y - l[0]!.y) > 0.001);
   // Plus on monte, plus l'ombre au sol est large.
   marches.forEach((m, i) => ombreContact(c, poly(m), 0.1 + (0.3 * i) / marches.length, 0.45));

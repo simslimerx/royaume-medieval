@@ -20,12 +20,12 @@ import { biseau, bomber, eclairerPan, ombreContact, ombreInterne, ombreVolume } 
 /** MAQUETTE SEULEMENT. Les étages d'une maison, peints avec les pinceaux du jeu, chacun sur son image. Rien ici n'est une règle. */
 type Ctx = CanvasRenderingContext2D;
 export const PX = 56;
-const MARGE = 2;
+const MARGE = 2.6;
 export const env = { ...envPourHeure(13), pxParM: PX };
 const [HAUT, GAUCHE, BAS] = [0, -Math.PI / 2, Math.PI];
 type Pose = [type: string, x: number, y: number, angle: number, plus?: { modele?: number; l?: number; h?: number }];
-export interface Gout { taille: 'petit' | 'grand' | 'sans'; mur: string; sol: string; monte: 'echelle' | 'escalier'; echelle: number; /** La trappe rabattue sur le trou du plancher. */ trappe: boolean; /** La grande salle vidée, avec un seul escalier au milieu. */ essai: boolean | 'echelles'; /** Celui des cinq modèles que l'on regarde de près ; -1 : les cinq. */ modele: number; forme: Forme; double: boolean; niveau: number; /** Ce que l'on met au grenier. */ usage: 'grain' | 'dormir' | 'foin'; tuiles: 'bon' | 'vieilli' | 'troue'; /** Le sous-sol : jusqu'où, ses murs, ce qu'on y met. */ fosse: 'maison' | 'chantier' | 'jardin' | 'terre'; fini: 'mixte' | 'terre' | 'bois' | 'pierre'; reserve: 'vin' | 'vivres' | 'tresor'; /** Posées par le joueur, le long du toit ; aucune : le jeu met les siennes. */ lucarnes: readonly { x: number; nord: boolean }[]; /** Hausse du premier étage et du grenier (%) ; le double au deuxième. */ hausse: number; /** La chaumière a son grenier, sans étage. */ chaumiere: boolean }
-export const GOUT: Gout = { taille: 'petit', mur: 'colombages', sol: 'bois', monte: 'echelle', echelle: 2, trappe: false, essai: false, modele: -1, forme: 'droit', double: false, niveau: 3, usage: 'grain', tuiles: 'bon', fosse: 'jardin', fini: 'mixte', reserve: 'vin', lucarnes: [], hausse: 25, chaumiere: false };
+export interface Gout { taille: 'petit' | 'grand' | 'sans'; mur: string; sol: string; monte: 'echelle' | 'escalier'; echelle: number; /** La trappe rabattue sur le trou du plancher. */ trappe: boolean; /** La grande salle vidée, avec un seul escalier au milieu. */ essai: boolean | 'echelles'; /** Celui des cinq modèles que l'on regarde de près ; -1 : les cinq. */ modele: number; forme: Forme; double: boolean; niveau: number; /** Ce que l'on met au grenier. */ usage: 'grain' | 'dormir' | 'foin'; tuiles: 'bon' | 'vieilli' | 'troue'; /** Le sous-sol : jusqu'où, ses murs, ce qu'on y met. */ fosse: 'maison' | 'chantier' | 'jardin' | 'terre'; fini: 'mixte' | 'terre' | 'bois' | 'pierre'; reserve: 'vin' | 'vivres' | 'tresor'; /** Posées par le joueur, le long du toit ; aucune : le jeu met les siennes. */ lucarnes: readonly { x: number; nord: boolean }[]; /** Hausse du premier étage et du grenier (%) ; le double au deuxième. */ hausse: number; /** La chaumière a son grenier, sans étage. */ chaumiere: boolean; /** L'escalier du jardin au balcon. */ dehors: 'non' | 'droit' | 'tournant' }
+export const GOUT: Gout = { taille: 'petit', mur: 'colombages', sol: 'bois', monte: 'echelle', echelle: 2, trappe: false, essai: false, modele: -1, forme: 'droit', double: false, niveau: 3, usage: 'grain', tuiles: 'bon', fosse: 'jardin', fini: 'mixte', reserve: 'vin', lucarnes: [], hausse: 10, chaumiere: false, dehors: 'non' };
 export const LUCARNES_DU_JEU: Gout['lucarnes'] = [{ x: 5.1, nord: false }, { x: 7.2, nord: false }, { x: 4.6, nord: true }];
 export interface Image { c: HTMLCanvasElement; x: number; y: number; l: number; h: number }
 export interface Batie { id: string; type: string; centre: Vec; /** Ce que l'on voit à chaque étage ; absent : elle n'a pas cet étage. */ vues: Map<number, Image>; /** Toit fermé : lucarnes, étage plus petit, balcon. */ ferme: Image; /** Le toit entier, pour qui n'a pas l'étage regardé. */ toit: Image }
@@ -122,14 +122,23 @@ export function balustrade(c: Ctx, a: Vec, b: Vec, graine: number): void {
   biseau(c, r, 0.04, 0.9); contourEncre(c, r, { ep: TRAIT.moyen, graine });
   c.restore();
 }
-function balcon(c: Ctx, o: Vec): void {
+/** L'escalier du dehors : droit, il arrive par le devant du balcon ; en coin, par le côté. La barrière s'ouvre là où il arrive. */
+function escalierDehors(c: Ctx, o: Vec, g: Gout): void {
+  if (g.dehors === 'non') return;
+  const droit = g.dehors === 'droit';
+  const [x, y] = droit ? [o.x + 8, o.y + BALCON.y1 + 1.42] : [o.x + BALCON.x1 + 1.08, o.y + 6.3];
+  ombre(c, droit ? rectangle(x, y - 0.5, 1, 1.9) : rectangle(x, y - 0.6, 2.1, 0.95), 1.1);
+  dessinerEscalier(c, x, y, { forme: g.dehors, double: false, niveau: g.niveau, miroir: !droit });
+}
+function balcon(c: Ctx, o: Vec, g: Gout): void {
   const { x0, y0, x1, y1 } = BALCON;
   const sol = v([x0, y0], [x1, y0], [x1, y1], [x0, y1]).map((p) => ({ x: p.x + o.x, y: p.y + o.y }));
   ombre(c, sol, 2.4);
   dessinerSol(c, { id: 'balcon', contour: sol, sol: 'bois', mur: '' } as Piece, sol, 77, env);
   contourEncre(c, sol, { ep: TRAIT.moyen, graine: 5 });
   const [e, f] = [{ x: sol[1]!.x, y: sol[1]!.y }, sol[2]!];
-  balustrade(c, e, f, 11); balustrade(c, f, sol[3]!, 21);
+  if (g.dehors === 'tournant') { balustrade(c, e, { x: e.x, y: o.y + 5.2 }, 11); balustrade(c, { x: e.x, y: o.y + 6.3 }, f, 12); } else balustrade(c, e, f, 11);
+  if (g.dehors === 'droit') { balustrade(c, f, { x: o.x + 8.55, y: f.y }, 21); balustrade(c, { x: o.x + 7.45, y: f.y }, sol[3]!, 22); } else balustrade(c, f, sol[3]!, 21);
   for (const p of [e, f, sol[3]!, { x: (f.x + sol[3]!.x) / 2, y: f.y }]) dessinerPoteau(c, p, 0, 0.3, PALETTE.bois, Math.round(p.x * 7 + p.y));
 }
 /** Vu d'en bas : on passe dessous, à l'ombre, entre les poteaux. */
@@ -228,7 +237,7 @@ export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
     vues.set(n, image(cadre, MARGE, (c) => {
       const [objets, tour2] = maison(niveau, 0, n * 31);
       // Plus bas que l'étage regardé : le toit de la partie plus basse, et le balcon.
-      if (n > 0) { if (petit) toitEntier(c); if (avecBalcon) balcon(c, o); ombre(c, tour2, n > 1 ? 2.6 : 1.3); }
+      if (n > 0) { if (petit) toitEntier(c); if (avecBalcon) { balcon(c, o, g); escalierDehors(c, o, g); } ombre(c, tour2, n > 1 ? 2.6 : 1.3); }
       if (niveau.cave) { const terre = decaler(tour2, 0.5); ombreContact(c, terre, 0.3, 0.8); polygoneEncre(c, terre, '#3d2a1c', { ep: TRAIT.fort, graine: 8 }); ombreInterne(c, terre, 0.4, 0.8); }
       const bord = decaler(tour2, 0.16);
       scene(c, objets, bord);
@@ -274,11 +283,11 @@ export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
         }
       }
       monter(c, n);
-      if (n === 0 && avecBalcon) sousBalcon(c, o);
+      if (n === 0 && avecBalcon) { sousBalcon(c, o); escalierDehors(c, o, g); }
     }));
   }
   const ferme = image(b, MARGE, (c) => {
-    if (avecBalcon) balcon(c, o);
+    if (avecBalcon) { balcon(c, o, g); escalierDehors(c, o, g); }
     if (petit || avecBalcon) toitEntier(c);
     if (petit) {
       const n = niveaux.get(1)!;

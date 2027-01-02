@@ -99,7 +99,16 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 
 - « montre moi une version des echelle dans la maquette ? » : un écran « Les échelles » revient au chapitre 2, sans trappe.
 
-Proposé, à trancher dans la maquette : murs et planchers à +25 % au premier étage et au grenier, +50 % au deuxième étage ; au sous-sol, le prix du bas plus un quart de journée par mètre carré à creuser.
+- « possible de mettre des escalier a lexterieur pour aller a letage superieur genre ? » : proposé oui, avec la même tuile Escalier, jusqu'à un balcon ou une porte de l'étage ; montré au chapitre 2, à confirmer.
+
+## Ses choix, tour 6, « pour le chapitre 1-2 », « et 3 » (mot à mot)
+
+- J’accepte : Les toits fermés ; Quand tu zoomes ; Les tuiles dans Construire ; Les échelles ; Combien ça coûte
+- On change : Poser tes lucarnes (nous aurons une tuile dans construire ?). Répondu oui : la tuile Lucarne.
+- Deux personnes sur une échelle ou un escalier simple, qui passe ? Celle qui est déjà dessus finit. Si elles arrivent ensemble, celle qui porte une charge passe d’abord.
+- De combien montent les prix en haut ? 10 % à l’étage et au grenier, 20 % au deuxième étage.
+- Le bas ne change pas ; au sous-sol, le prix du bas plus le temps de creuser (proposé : un quart de journée par mètre carré, à trancher au chapitre 5).
+- Les réponses collées en même temps sur le grenier (4) et le sous-sol (5) ne sont pas prises.
 
 ## Pas décidé
 
