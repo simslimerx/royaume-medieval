@@ -318,9 +318,12 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - « mettre les icones de chaleur et le + et - beaucoup plus petit » : 24 pixels à l'œil, la zone du doigt reste de 44 pixels de haut.
 - « Accepter la fiche » : J’accepte La fiche d’une maison. LE CHAPITRE 10 EST FINI. Encore à revoir : Sept meubles neufs ; Fondre un lingot d’or ; Quatre présentoirs.
 
-## Pas décidé
+## Ses choix, tour 16 : TOUT EST ACCEPTÉ
 
-Qui entretient, et avec quoi ; ce que changent les états ; comment il est prévenu ; ce qu'on fait d'une ruine ; le coût d'un étage ; combien d'étages au plus.
+- J’accepte : Sept meubles neufs ; Fondre un lingot d’or ; Quatre présentoirs. On change : rien. Encore à revoir : rien.
+- Avec la fiche d’une maison, acceptée juste avant, tous les chapitres de la maquette sont arrêtés. Le découpage de la construction : `docs/PLAN-MAISONS.md`.
+
+Dans ce cahier, quand deux lignes se contredisent, la plus récente (la plus basse) l’emporte.
 
 ## La maquette
 
