@@ -100,6 +100,8 @@ export interface Regard {
   trou?: Vec[];
 }
 
+const HUIT = Array.from({ length: 8 }, (_, i) => { const a = ((i + 0.5) * Math.PI) / 4; return [Math.cos(a) / Math.cos(Math.PI / 8), Math.sin(a) / Math.cos(Math.PI / 8)] as const; });
+
 type Trait = readonly [ax: number, ay: number, bx: number, by: number, porte: string | null];
 /** Le mur vu d'ici : sa face cachée. C'est elle qui arrête. */
 const faceCachee = ({ a, b, e, plus }: Obstacle, p: Vec): [Vec, Vec] => {
@@ -109,6 +111,14 @@ const faceCachee = ({ a, b, e, plus }: Obstacle, p: Vec): [Vec, Vec] => {
   const k = cote > 0 ? 0 : 1;
   const [pa, pb] = [(plus?.[0][k] ?? 0) / l, (plus?.[1][k] ?? 0) / l];
   return [{ x: a.x + nx * cote - (b.x - a.x) * pa, y: a.y + ny * cote - (b.y - a.y) * pa }, { x: b.x + nx * cote + (b.x - a.x) * pb, y: b.y + ny * cote + (b.y - a.y) * pb }];
+};
+
+/** Les deux bouts du mur, de part et d'autre d'une porte : la lumière qui passe la baie ne repart pas dans son épaisseur. */
+const jambages = ({ a, b, e }: Obstacle): Trait[] => {
+  if (!e) return [];
+  const l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+  const [nx, ny] = [(-(b.y - a.y) / l) * e, ((b.x - a.x) / l) * e];
+  return [a, b].map((c): Trait => [c.x - nx, c.y - ny, c.x + nx, c.y + ny, null]);
 };
 
 /**
@@ -121,13 +131,15 @@ export function regarder(p: Vec, portee: number, obstacles: readonly Obstacle[],
     const [a, b] = faceCachee(o, p);
     const k = !o.porte ? 0 : o.porte.libre ? 1 : Math.max(0, Math.min(1, ouverte(o.porte.maison, o.porte.id)));
     if (k <= 0.01) { traits.push([a.x, a.y, b.x, b.y, null]); continue; }
+    for (const q of jambages(o)) traits.push(q);
     // Entrouverte, elle ne laisse passer qu'un filet, au milieu.
     const en = (t: number): [number, number] => [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t];
     const j = (1 - k) / 2;
     if (j > 0.01) traits.push([a.x, a.y, ...en(j), null], [...en(1 - j), b.x, b.y, null]);
     traits.push([...en(j), ...en(1 - j), o.porte!.maison]);
   }
-  const bords = dans ?? [{ x: p.x - portee, y: p.y - portee }, { x: p.x + portee, y: p.y - portee }, { x: p.x + portee, y: p.y + portee }, { x: p.x - portee, y: p.y + portee }];
+  // Huit côtés autour de sa portée : un sixième de moins à peindre qu'un carré.
+  const bords = dans ?? HUIT.map(([x, y]) => ({ x: p.x + x * portee, y: p.y + y * portee }));
   // Un mur hors de portée ne compte pas : la plupart des lampes n'en ont aucun, et gardent leur rond entier.
   const pres = traits.filter(([ax, ay, bx, by]) => distanceAuTrait(p, ax, ay, bx, by) < portee);
   if (!pres.length) return null;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FLOTTANTS_LUMIERE } from '../../src/jeu/moteur/gl';
-import { type LumierePosee, ecrireLumiere } from '../../src/jeu/moteur/lumieres-gl';
+import { FORMES, type LumierePosee, ecrireLumiere } from '../../src/jeu/moteur/lumieres-gl';
 import { type Murs, couper, ecransDe, feuParOuvertures, obstaclesDe, regarder, voir } from '../../src/jeu/moteur/murs-lumiere';
 import { contient } from '../../src/jeu/moteur/placement';
 import { toitDe } from '../../src/jeu/moteur/moteur';
@@ -71,6 +71,22 @@ describe('ce qu’une lumière voit', () => {
     expect(aire(0.5)).toBeGreaterThan(0);
     expect(aire(0)).toBe(0);
   });
+  it.each([[10, 8.52], [10.03, 8.1], [9.2, 7.4], [11.5, 9.9], [8, 8.5]])('porte ouverte, lampe en (%f ; %f) : le bout du mur l’arrête aussi', (x, y) => {
+    const PIERRE: PlanMaison = { ...M, id: 'pierre', murs: M.murs!.map((m) => ({ ...m, materiau: 'pierre' as const })) };
+    const e = obstaclesDe(PIERRE).find((o) => o.porte?.id === 'maison-1-dedans')!.e;
+    expect(e).toBeGreaterThan(0.04);
+    const r = couper(flamme(x, y, 9), murs([PIERRE], ['maison-1-dedans']));
+    // La vérité, pas à pas : le rayon touche-t-il le mur, de part et d'autre de la baie (8 à 9) ?
+    const cache = (q: Vec, marge: number): boolean => Array.from({ length: 2000 }, (_, k) => k / 2000).some((t) => { const [u, v] = [x + (q.x - x) * t, y + (q.y - y) * t]; return Math.abs(u - 10) < e + marge && (v < 8 + marge || v > 9 - marge); });
+    const fins = [...dans(6.3, 6.3, 9.6, 10.7), ...dans(10.4, 6.3, 13.7, 10.7), ...dans(9.3, 6.3, 9.7, 10.7), ...dans(10.3, 6.3, 10.7, 10.7)];
+    let vus = 0;
+    for (const q of fins) {
+      if (cache(q, 0.01) !== cache(q, -0.01)) continue; // juste au bord
+      vus++;
+      expect([q, recue(r, q.x, q.y)]).toEqual([q, cache(q, 0) ? 0 : 1]);
+    }
+    expect(vus).toBeGreaterThan(200);
+  });
   it('sous un toit fermé, ce qui passe par la porte ne se voit pas ; à demi levé, à demi', () => {
     const torche = flamme(8, 11.8, 5);
     expect(recue(couper(torche, murs([M], ['maison-1-dehors'])), 8, 10)).toBe(1);
@@ -138,11 +154,27 @@ describe('ce que la carte graphique reçoit', () => {
     expect(v[0]).toHaveLength(FLOTTANTS_LUMIERE);
     expect(v.length % 3).toBe(0);
     for (const s of v) expect(s[11]).toBe(0);
-    const tours = Array.from({ length: v.length / 3 }, (_, i) => v.slice(i * 3, i * 3 + 3)).filter((t) => t[0]![5] === 1 && t[0]![0] === q!.l.x && t[0]![1] === q!.l.y).map((t) => t.map(([x, y]) => ({ x: x!, y: y! })));
+    const eventail = (forme: number): Vec[][] => Array.from({ length: v.length / 3 }, (_, i) => v.slice(i * 3, i * 3 + 3)).filter((t) => t[0]![5] === forme && t[0]![0] === q!.l.x && t[0]![1] === q!.l.y).map((t) => t.map(([x, y]) => ({ x: x!, y: y! })));
+    const tours = eventail(FORMES.tout);
     for (const p of [...DROITE, ...dans(14.3, 4, 20, 13)]) expect(tours.some((t) => contient(t, p))).toBe(contient(q!.l.decoupe!, p));
   });
 });
 
+it('le halo et le cœur d’une lampe contre un mur : la même découpe, près d’elle seulement', () => {
+  for (const [x, forme, r] of [[14.9, FORMES.voile, 0.6 * 6], [14.3, FORMES.voile, 0.6 * 6], [14.3, FORMES.coeur, 0.55]] as const) {
+    const [q] = couper(flamme(x, 8.5), murs());
+    const v: number[][] = [];
+    ecrireLumiere({ ajouter: (...n) => void v.push(n) }, q!, 0);
+    const pres = Array.from({ length: v.length / 3 }, (_, i) => v.slice(i * 3, i * 3 + 3)).filter((t) => t[0]![5] === forme);
+    const pleins = pres.filter((t) => t[0]![0] === x && t[0]![1] === 8.5).map((t) => t.map((s) => ({ x: s[0]!, y: s[1]! })));
+    for (const p of dans(x - r, 8.5 - r, x + r, 8.5 + r)) expect([x, forme, p, pleins.some((t) => contient(t, p))]).toEqual([x, forme, p, contient(q!.l.decoupe!, p)]);
+    for (const t of pres) for (const s of t) expect(Math.max(Math.abs(s[0]! - x), Math.abs(s[1]! - 8.5))).toBeLessThan(r * 1.3);
+  }
+  // Assez loin du mur, son cœur n'a rien à découper.
+  const v: number[][] = [];
+  ecrireLumiere({ ajouter: (...n) => void v.push(n) }, couper(flamme(14.9, 8.5), murs())[0]!, 0);
+  expect(v.some((s) => s[5] === FORMES.coeur)).toBe(false);
+});
 it('les murs d’une maison ne se recalculent pas', () => expect(obstaclesDe(M)).toBe(obstaclesDe(M)));
 it('un village de trente lampes se coupe en quelques millisecondes', () => {
   const plans = Array.from({ length: 25 }, (_, i) => maison(`v-${i}`, (i % 5) * 12, Math.floor(i / 5) * 9));

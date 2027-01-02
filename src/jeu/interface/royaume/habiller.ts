@@ -80,7 +80,7 @@ export function creerHabiller(o: Outils): (v: VuePlaces, q: QuiHabiller) => HTML
         ...(o.peutAgir && { faire: () => void o.agirSurPlace((s) => (la ? oterLumiere(s, l.id) : equiperLumiere(s, l.id, x.id))) }),
       };
     }), 'choix-porte'), ...(l.porte && o.peutAgir ? [h('p', '', insecables('Quand l’allumer ?')), quand(l)] : []), ...(l.posees.length ? [h('p', '', insecables(`Posées chez toi. Touche pour en prendre une : elle n’éclairera plus sa pièce.`)), std.cases(`${q.groupe}/posees`, l.posees.map((x) => ({
-      cle: `prendre/${l.id}/${x.id}`, gros: x.nom, petit: x.part <= 0 ? 'posée, vide' : `posée, ${metres(x.portee)} m`, dessin: dessinLumiere(`posee/${l.id}`, x), jauge: [x.part, tonDe(x.part, 0.2, 0.4)] as const,
+      cle: `prendre/${l.id}/${x.id}`, gros: x.nom, petit: x.part <= 0 ? 'posée, vide' : `posée, ${metres(x.portee)}\u00a0m`, dessin: dessinLumiere(`posee/${l.id}`, x), jauge: [x.part, tonDe(x.part, 0.2, 0.4)] as const,
       dit: `${x.nom} posée chez toi. ${direLumiere(x)}. La prendre et ${q.toi ? 'te' : 'lui'} la mettre`,
       ...(o.peutAgir && { faire: () => void o.agirSurPlace((s) => prendrePosee(s, l.id, x.id)) }),
     })), 'choix-porte')] : []));
