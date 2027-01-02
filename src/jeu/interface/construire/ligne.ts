@@ -18,7 +18,7 @@ import type { Session } from '../session';
 import { RIEN_A_PAYER } from './enReserve';
 import { nomCulture } from '../vivres';
 import { prixAuMetre, prixEnsemble } from './modeles';
-import { ligneHaute } from './hauts';
+import { ligneHaute, prixDIci } from './hauts';
 
 /** La ligne au-dessus de la barre, pendant qu'on place, peint, trace ou retouche : le nom, la mesure, le prix. Sans DOM. */
 export interface Ligne {
@@ -114,16 +114,18 @@ export function lireLigne(s: Session): Ligne | null {
     const d = prixEnsemble(etat, [[{ genre: 'pont', type: s.pont.sol, largeur: s.pont.largeur }, l], [{ genre: 'chemin', type: s.pont.sol }, peint(apercu, etat)]]);
     return { nom: `Pont, ${nom.toLowerCase()}`, morceaux: [{ texte: metres(l) }, ...(d.lignes.length ? enMorceaux(d.lignes) : [{ texte: 'Gratuit' }])] };
   }
+  const dIci = prixDIci(s);
   if (main?.genre === 'sol') {
     const { brosse: b } = s;
     const nom = b.mode === 'gommer' ? 'Gomme' : (SOLS[b.sol]?.nom ?? 'Sol');
     const fait = k.avant ? peint(etat, k.avant) : 0;
     const texte = b.devis ? mesuresSol(b.devis).join(', ') : fait ? carres(fait) : b.mode === 'remplir' ? 'Touche une pièce ou une cour' : b.mode === 'gommer' ? 'Glisse pour effacer' : 'Glisse, ou touche chaque point';
     const d = fait || b.devis ? prixAuMetre(etat, { genre: 'chemin', type: b.sol }, fait + (b.devis?.surface ?? 0)) : null;
-    return { nom, morceaux: [{ texte }, ...(b.champ ? [{ texte: `${carres(b.champ)} de champ`, ton: 'manque' as const }] : []), ...(d && b.mode !== 'gommer' ? (d.lignes.length ? enMorceaux(d.lignes) : [{ texte: 'Gratuit' }]) : [])] };
+    return { nom, morceaux: [{ texte }, ...(b.champ ? [{ texte: `${carres(b.champ)} de champ`, ton: 'manque' as const }] : []), ...(dIci && b.mode !== 'gommer' ? dIci : d && b.mode !== 'gommer' ? (d.lignes.length ? enMorceaux(d.lignes) : [{ texte: 'Gratuit' }]) : [])] };
   }
   if (main?.genre === 'mur') {
     const d = devisDuMoment(s);
+    if (dIci) return { nom: 'Mur', morceaux: dIci.length ? dIci : [{ texte: 'Rien à payer' }] };
     if (d) return { nom: d.nom, morceaux: prixDe(d, true), ...direPieces(d.nom, d) };
     return { nom: s.hauteur === 'muret' ? 'Muret' : s.hauteur === 'poteaux' ? 'Poteaux' : 'Mur', morceaux: [{ texte: s.trace.coins ? 'Touche le coin suivant' : 'Glisse, ou touche chaque coin' }] };
   }
@@ -159,6 +161,7 @@ export function lireLigne(s: Session): Ligne | null {
   if (!m || !id || !change) return { nom, morceaux: [{ texte: k.retouche === 'plier' ? 'Tire le coin neuf' : 'Tire un coin ou un mur' }] };
   const [s1, s0] = [surface(maintenant, id), k.avant ? surface(k.avant, id) : 0];
   // Les murs, le sol et le toit : la simulation compte tout ce qui change, sur une maison bâtie.
+  if (dIci) return { nom, morceaux: [{ texte: carres(s1) }, ...dIci] };
   const d = s.vit ? devisDeMaison(maintenant, m) : null;
   const neuve = d && !estCouverte(etat, m) ? 'En tout' : '';
   return { nom, morceaux: [{ texte: carres(s1) }, ...(s1 < s0 - 0.05 ? [{ texte: 'Plus petite' }] : []), ...(neuve && d?.lignes.length ? [{ texte: neuve }] : []), ...(d ? prixDe(d, true) : [])] };

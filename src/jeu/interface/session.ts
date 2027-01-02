@@ -612,9 +612,8 @@ export class Session implements EcouteurGestes {
   basculerToitDe(id: string): void {
     // Dans un pays où des maisons ont des étages, elles s'ouvrent toutes ensemble, au même niveau.
     if (this.niveaux.liste.length && this.partie.reel.maisons.some((m) => m.id === id) && this.camera.vue.echelle >= ECHELLE_NIVEAUX) {
-      const ouvre = this.niveaux.n === null;
-      this.niveaux.montrer(ouvre ? 0 : null);
-      this.toits.delete(id);
+      const ouvre = this.niveaux.n === null && !this.toits.has(id);
+      this.niveaux.ouvrirTout(ouvre);
       this.rebasculer = () => this.basculerToitDe(id);
       return this.toitsChanges(ouvre);
     }

@@ -93,6 +93,7 @@
 .prix-k.serre-k { grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); }
 .serre-k > .case-std > :is(canvas, .icone) { width: 24px; height: 24px; }
 .serre-k > .case-std b { font-size: 13.5px; }
+.prix-k.trois-k { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .gestes-k { display: flex; gap: 6px; }
 .gestes-k > button { height: 44px; border-radius: 10px; }
 .retour-k { flex: none; display: grid; place-items: center; width: 52px; border: 1px solid var(--trait); background: var(--carte); }

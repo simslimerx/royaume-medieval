@@ -288,6 +288,8 @@ export function creerTiroirConstruire(s: Session, peintre: Peintre, o: { tirer: 
     if (!d.lignes.length) return null;
     const e = std.cases('prix', d.lignes.map((l) => { const q = { a: l.manque ? l.la : l.voulu, ...(l.manque && { faut: l.voulu }) }; const { nom } = RESSOURCES[l.ressource]; return { cle: `prix/${l.ressource}`, dit: direQuantite(nom, { a: l.la, faut: l.voulu }), dessin: imageRessource(peintre, l.ressource), quantite: q, petit: nom }; }), 'prix-k');
     e.classList.toggle('serre-k', d.lignes.length > 4);
+    // Cinq ou six tiennent en deux rangées de trois : aucun nom n'y est coupé.
+    e.classList.toggle('trois-k', d.lignes.length === 5 || d.lignes.length === 6);
     return e;
   }
   const segments = (nom: string, l: readonly { nom: string; actif: boolean; choisir(): void }[], ...plus: (HTMLElement | null)[]): HTMLElement => {

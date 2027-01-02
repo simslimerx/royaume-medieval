@@ -53,7 +53,8 @@ export function hameau(): { e: EtatJeu; chez: P; voisine: P; balcon: P; basse: P
   let { e } = L;
   // La caravane du départ s'en va plus loin : on ne regarde que les maisons.
   const c = e.simulation!.caravane;
-  e = { ...e, exterieurs: e.exterieurs.filter((x) => x.id !== c?.objetId) };
+  const { caravane: _c, ...sansElle } = e.simulation!;
+  e = { ...e, simulation: sansElle, exterieurs: e.exterieurs.filter((x) => x.id !== c?.objetId) };
   const maison = (x: number, y: number, l: number, h: number, mur: string, toit: string): { id: string; o: P } => {
     const o = { x: L.o.x + x, y: L.o.y + y };
     e = batirPiece(e, o, { x: o.x + l, y: o.y + h });
@@ -74,7 +75,7 @@ export function hameau(): { e: EtatJeu; chez: P; voisine: P; balcon: P; basse: P
   e = aNiveau(e, 1, (v) => M.poserMeuble(v, { type: 'lit_planches', point: { x: V.o.x + 4.6, y: V.o.y + 1.6 }, angle: 0 }));
   e = aNiveau(e, M.GRENIER, (v) => M.poserMeuble(v, { type: 'coffre', point: { x: V.o.x + 4, y: V.o.y + 3.6 }, angle: 0 }));
   e = batiTout(e);
-  e = garnirChantier({ ...L, e, o: { x: L.o.x - 16, y: L.o.y } }).e;
+  e = garnirChantier({ ...L, e, o: { x: L.o.x - 26, y: L.o.y } }).e;
   const s = e.simulation!;
   e = { ...e, simulation: { ...s, ...(s.richesse && { richesse: { ...s.richesse, rang: 3, niveau: 12 } }), personnes: s.personnes.map((p) => (p.id === ID_JOUEUR ? { ...p, x: L.o.x + 8.5, y: L.o.y + 7.5, chemin: [] } : p)) } };
   const au = (o: P, l: number, h: number): P => ({ x: o.x + l / 2, y: o.y + h / 2 });

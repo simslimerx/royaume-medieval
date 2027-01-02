@@ -1,3 +1,4 @@
+import { casesDuBalcon } from '../../../modele/chantier-etages';
 import { SOLS } from '../../../donnees/materiaux';
 import { type Case, type DevisSol, PINCEAUX_SOL, RAISONS_PONT, RAISONS_SOL, type ResultatDetaille, casesPinceauSol, devisSol, gommerSol, peindreSol, remplirSol, solPeintEn } from '../../../modele';
 import type { Vec } from '../../../rendu/contrat';
@@ -158,6 +159,8 @@ export function toucherSol(s: Session, ecran: Vec): void {
   const p = s.camera.versMonde(ecran);
   const { etat } = s.partie;
   if (b.mode === 'peindre') return s.trace.toucher(ecran);
+  const balcon = b.mode === 'remplir' && s.partie.niveau ? casesDuBalcon(s.partie.reel, s.partie.niveau, p) : [];
+  if (balcon.length) return appliquer(s, peindreSol(etat, balcon, b.sol), etat);
   if (b.mode === 'remplir') return appliquer(s, remplirSol(etat, p, b.sol), etat);
   peindreTrait(s, () => b.passer(p, p));
 }

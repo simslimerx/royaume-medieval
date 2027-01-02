@@ -1,6 +1,6 @@
 import type { Peintre } from '../../../catalogue/peintre';
 import type { Recette } from '../../../donnees/recettes';
-import { GRENIER, type Niveau, PLANS, contoursMonde, etatInitial, niveauxDe, pieceSous, planDuNiveau, poserPlan, versMonde, vueDuNiveau } from '../../../modele';
+import { GRENIER, type Niveau, PLANS, contoursMonde, etageDe, etatInitial, niveauxDe, pieceSous, planDuNiveau, poserPlan, versMonde, vueDuNiveau } from '../../../modele';
 import {
   RICHESSES_LIAISON, ajouterNiveau, enrichirLiaison, fauteNiveau, niveauDuToit, niveauxDeLiaison, piecesFermees, poserLiaison, poserLucarne, prochainEtage, retirerLiaison,
   retirerLucarne, retirerNiveau, sommetDe,
@@ -29,6 +29,7 @@ import { niveauDuJoueur } from '../tiroirs/offre';
 import type { Detail, Modele } from './modeles';
 import { enLignes, enTemps } from './modeles';
 import type { Case } from './sections';
+import type { Morceau } from '../outils/pinceau';
 import type { Ligne } from './ligne';
 import { enMorceaux } from './ligne';
 
@@ -121,6 +122,16 @@ export function ligneHaute(s: Session, m: MainHaut): Ligne {
   const r = recetteLiaison(m);
   for (const n of neuve ? niveauxDeLiaison(ici, neuve).slice(1) : [1]) for (const [x, q] of Object.entries(r.materiaux)) total[x] = (total[x] ?? 0) + q! * (HAUSSE[n] ?? 1);
   return { nom, morceaux: enMorceaux(enLignes(apercu.etat, Object.fromEntries(Object.entries(total).map(([x, q]) => [x, Math.ceil(q - 1e-9)])))) };
+}
+/** À un étage : ce que demande ce que l'on vient d'y changer, matériaux du niveau compris ; null : on est en bas, ou rien n'a changé. */
+export function prixDIci(s: Session): Morceau[] | null {
+  const { partie, guides } = s;
+  const { niveau: n } = partie;
+  const e = n ? partie.entier(guides.apercu ?? partie.etat) : null;
+  if (!e?.ok || !s.vit) return null;
+  const avant = new Map(partie.monde.maisons.map((m) => [m.id, JSON.stringify(etageDe(m, n))]));
+  const l = e.etat.maisons.filter((m) => etageDe(m, n) && JSON.stringify(etageDe(m, n)) !== avant.get(m.id));
+  return l.length ? l.flatMap((m) => enMorceaux(devisDuNiveau(e.etat, m.id, n)?.lignes ?? [])) : null;
 }
 const nomDeMain = (m: MainHaut, s: Session): string => (m.quoi === 'niveau' ? (m.n === GRENIER ? 'Grenier' : 'Étage') : m.quoi === 'lucarne' ? 'Lucarne' : `${NOMS_FORMES[m.forme]}${m.double ? ', double' : ''}${s.bureau ? ` : ${(m.forme === 'echelle' ? NOMS_ECHELLES : NOMS_ESCALIERS)[m.richesse]!.toLowerCase()}` : ''}`);
 

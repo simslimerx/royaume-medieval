@@ -117,3 +117,41 @@ describe('un étage est un vrai chantier', () => {
     expect(poste(niveauxBatis(maison(L))[0]!, /\/sol\//).m['planches']! / sans).toBeCloseTo(72 / 48, 6);
   });
 });
+
+describe('bouger une maison dont l’étage est en chantier', () => {
+  /** Un étage commencé : on y a déjà travaillé trois jours. */
+  const commence = (): Logis => {
+    const L = garnirChantier(ajouter(logis({ mur: 'torchis', l: 5, h: 4 }), 1));
+    let { e } = L;
+    for (let j = 0; j < 12; j++) { for (const c of e.simulation!.chantiers) { const r = S.ordonner(e, ID_JOUEUR, { genre: 'chantier', chantierId: c.id }); if (r.ok) e = r.etat; } e = S.avancer(e, 6); }
+    expect(niveauPret(e, e.maisons.find((h) => h.id === L.id)!, 1)).toBe(false);
+    return { ...L, e };
+  };
+  const passer = (e: EtatJeu, ou: string): EtatJeu => { const s = S.avancer(e, 8); comparer(ecarts(e), s, ou); return s; };
+  it('copiée, c’est un chantier neuf ; l’autre continue ; rien ne naît ni ne se perd', { timeout: 60_000 }, () => {
+    const L = commence();
+    const r = ok(M.dupliquerMaison(L.e, L.id, { x: 0, y: 9 }));
+    expect(comparer(ecarts(L.e), r.etat, 'copier')).toBeDefined();
+    const e = passer(r.etat, 'après la copie');
+    const copie = e.maisons.find((h) => !L.e.maisons.some((x) => x.id === h.id))!;
+    expect(M.niveauxDe(copie)).toEqual([0, 1]);
+    expect(niveauPret(e, copie, 1)).toBe(false);
+  });
+  it('réunie à une voisine : l’étage suit, son chantier aussi, et les comptes restent justes', { timeout: 60_000 }, () => {
+    const L = commence();
+    const { o } = L;
+    let e = L.e;
+    for (const [a, b] of [[[5, 0], [9, 0]], [[9, 0], [9, 4]], [[9, 4], [5, 4]]] as const) e = ok(M.poserMur(e, { x: o.x + a[0], y: o.y + a[1] }, { x: o.x + b[0], y: o.y + b[1] })).etat;
+    expect(e.maisons).toHaveLength(L.e.maisons.length);
+    expect(maison({ ...L, e }).pieces.length).toBeGreaterThan(1);
+    e = passer(e, 'réunies');
+    expect(M.niveauxDe(maison({ ...L, e }))).toEqual([0, 1]);
+  });
+  it('démolie en plein chantier : ce qu’on y avait apporté revient', { timeout: 60_000 }, () => {
+    const L = commence();
+    let e = ok(M.supprimerMaison(L.e, L.id)).etat as EtatJeu;
+    for (let j = 0; j < 3; j++) e = passer(e, `démolie ${j}`);
+    expect(e.simulation!.chantiers.some((c) => c.id.startsWith(L.id))).toBe(false);
+    expect(e.simulation!.batis!.some((b) => b.id.startsWith(`${L.id}^`))).toBe(false);
+  });
+});

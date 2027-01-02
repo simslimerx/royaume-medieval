@@ -390,6 +390,22 @@ export function vueOutils(etat: EtatJeu, n: number): EtatJeu {
   const { enceintes: _e, dallages: _d, ponts: _p, ...reste } = etat;
   return { ...reste, maisons, meubles, exterieurs: r.exterieurs, traces: r.traces, ...(dallages && { dallages }) };
 }
+/** Tout le dessus de la galerie que l'on touche, à ce niveau : les cases d'un balcon entier. Vide : il n'y a pas de poteaux dessous. */
+export function casesDuBalcon(etat: EtatJeu, n: number, p: Vec): { x: number; y: number }[] {
+  const h = n > 0 ? maisonDuBalcon(etat, n, p) : undefined;
+  if (!h) return [];
+  const [d, ici] = [planDuNiveau(h, appuiDe(h, n))!, planDuNiveau(h, n)!];
+  const la = d.pieces.find((q) => estHalle(d, q.id) && contient(q.contour, versLocal(h, p), 0.05))!;
+  const coins = la.contour.map((q) => versMonde(h, q));
+  const [x0, x1] = [Math.min(...coins.map((q) => q.x)), Math.max(...coins.map((q) => q.x))];
+  const [y0, y1] = [Math.min(...coins.map((q) => q.y)), Math.max(...coins.map((q) => q.y))];
+  const res: { x: number; y: number }[] = [];
+  for (let y = Math.floor(y0 / COTE_DALLE); y < y1 / COTE_DALLE; y++) for (let x = Math.floor(x0 / COTE_DALLE); x < x1 / COTE_DALLE; x++) {
+    const q = versLocal(h, centreCase(x, y));
+    if (contient(la.contour, q, 0) && !lieuEn(ici, q)) res.push({ x, y });
+  }
+  return res;
+}
 /** Le balcon ou la pièce d'une maison, à cet endroit du monde et à ce niveau. */
 const maisonDuBalcon = (etat: EtatJeu, n: number, p: Vec): PlanMaison | undefined =>
   etat.maisons.find((h) => { const d = etageDe(h, n) && planDuNiveau(h, appuiDe(h, n)); return !!d && d.pieces.some((q) => estHalle(d, q.id) && contient(q.contour, versLocal(h, p), 0.05)); });

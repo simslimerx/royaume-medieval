@@ -55,6 +55,13 @@ export class RegardNiveaux {
     if (n === this.n) return;
     const { s } = this;
     s.changerNiveau(() => { this.n = n; this.accorder(); });
+    this.ouvrirTout(n === 0);
+  }
+  /** Le bas de toutes les maisons, ouvert ou fermé d'un seul geste. */
+  ouvrirTout(ouvre: boolean): void {
+    const { s } = this;
+    for (const m of s.partie.reel.maisons) if (ouvre) s.toits.add(m.id); else s.toits.delete(m.id);
+    if (ouvre !== (this.n === 0)) this.montrer(ouvre ? 0 : null);
   }
   /** Les outils de Construire suivent ; en visite, la partie se lit toujours entière. */
   accorder(): void {
