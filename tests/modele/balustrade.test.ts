@@ -19,7 +19,7 @@ const pans = B.balconDe(la(L, L.e), 1)!.pans;
 
 describe('la balustrade', () => {
   it('toute seule sur les trois bords ouverts, pan par pan ; rien de plus dans la partie', () => {
-    expect(pans.map((p) => Math.round(Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y) * 10) / 10).reduce((a, b) => a + b, 0)).toBeCloseTo(13, 0);
+    expect(pans.map((p) => Math.round(Math.hypot(p.b.x - p.a.x, p.b.y - p.a.y) * 10) / 10).reduce((a, b) => a + b, 0)).toBeCloseTo(14, 0);
     expect(new Set(pans.map((p) => p.bord)).size).toBe(3);
     expect(la(L, L.e).etages![0]).not.toHaveProperty('balustrade');
     expect(B.bordsGardes(la(L, L.e), 1)).toHaveLength(3);

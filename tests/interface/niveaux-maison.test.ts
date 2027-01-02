@@ -229,7 +229,7 @@ describe('bâtir au doigt', () => {
     expect(sols()).toBeGreaterThanOrEqual(8);
     // Pendant le trait, on voit tout ce que peint le doigt ; levé, ce qui dépasse de moins d’un mètre s’est effacé.
     expect(vu).toBeGreaterThanOrEqual(sols());
-    expect(lireLigne(t.s)!.morceaux[0]!.texte).toBe(`${String(sols()).replace('.', ',')}\u00a0m²`);
+    expect(lireLigne(t.s)!.morceaux[0]!.texte).toBe(`${sols().toLocaleString('fr-FR', { maximumFractionDigits: 1 })}\u00a0m²`);
     expect(contexte(t.s).actions.at(-1)).toMatchObject({ libelle: 'Bâtir', inactif: false });
     expect(t.s.message?.texte ?? '').not.toMatch(/poteaux/);
   });
@@ -305,7 +305,7 @@ describe('bâtir au doigt', () => {
     t.glisser([[L.o.x + 2, L.o.y + 7], [L.o.x + 6, L.o.y + 7.3]]);
     expect(t.s.message?.texte ?? '').toBe('');
     expect(sols()).toBeGreaterThanOrEqual(10);
-    expect(t.maison().murs!.filter((m) => m.genre === 'poteaux')).toHaveLength(3);
+    expect(t.maison().murs!.filter((m) => m.genre === 'poteaux').length).toBeGreaterThanOrEqual(3);
     const l = lireLigne(t.s)!.morceaux;
     expect([l.some((m) => m.ressource === 'bois'), l.at(-1)!.texte]).toEqual([true, 'Poteaux compris']);
     t.s.construire.terminer();

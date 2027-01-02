@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { EtatJeu } from '../../src/jeu/contrat';
 import * as M from '../../src/modele';
-import { RAISONS_BALCON, coinDeBalcon, rendreOutils, tirerCoinDroit } from '../../src/modele/balcon-pose';
+import { RAISONS_BALCON, rendreOutils } from '../../src/modele/balcon-pose';
 import { BALCON_OCCUPE } from '../../src/modele/balcon-suivi';
 import * as C from '../../src/modele/chantier-etages';
-import { longueurBalustrade } from '../../src/modele/balustrade';
+import { balconDe, longueurBalustrade } from '../../src/modele/balustrade';
 import type { ResultatDetaille } from '../../src/modele/resultat';
 import { avecPieces, geler, ok, p } from './outils';
 
@@ -24,6 +24,14 @@ const peindre = (e: EtatJeu, x0: number, y0: number, x1: number, y1: number, n: 
 };
 const poteaux = (e: EtatJeu, n = 0): number => M.segmentsMur(M.planDuNiveau(plan(e), n)!).filter((s) => s.genre === 'poteaux').reduce((t, s) => t + Math.hypot(s.a.x - s.b.x, s.a.y - s.b.y), 0);
 const surface = (e: EtatJeu, n = 1): number => C.balconsDe(plan(e), n).reduce((t, b) => t + b.cases.length / 4, 0);
+const cases = (x0: number, y0: number, x1: number, y1: number) => { const l = Math.round((x1 - x0) * 2); return Array.from({ length: l * Math.round((y1 - y0) * 2) }, (_, i) => ({ x: Math.round(x0 * 2) + (i % l), y: Math.round(y0 * 2) + Math.floor(i / l) })); };
+/** La balustrade court le long des poteaux, un à chaque angle et au plus tous les trois mètres. */
+const tour = (e: EtatJeu): void => {
+  const b = balconDe(plan(e), 1);
+  expect(b?.bords.reduce((t, [x, y]) => t + Math.hypot(x.x - y.x, x.y - y.y), 0) ?? 0).toBeCloseTo(poteaux(e), 1);
+  for (const q of b?.pans ?? []) expect(Math.hypot(q.a.x - q.b.x, q.a.y - q.b.y)).toBeLessThanOrEqual(3.07);
+  for (const [x, y] of b?.bords ?? []) for (const q of [x, y]) expect(b!.poteaux.some((z) => Math.hypot(z.x - q.x, z.y - q.y) < 0.05)).toBe(true);
+};
 const rendu = (e: EtatJeu): void => { const r = M.deserialiser(M.serialiser(e)); expect(r.ok && [r.etat.maisons, r.reparations]).toEqual([e.maisons, []]); };
 
 describe('le sol d’un balcon plante ses poteaux', () => {
@@ -36,24 +44,46 @@ describe('le sol d’un balcon plante ses poteaux', () => {
     const ids = M.tousLesIds(e);
     expect(new Set(ids).size).toBe(ids.length);
   });
-  it('un trait de travers est redressé, un mètre de profondeur au moins, et va jusqu’à l’angle tout proche', () => {
-    expect(surface(fait(peindre(maison(), 5, 9, 9, 9.5)))).toBe(4);
-    // Parti à un demi-mètre du mur, et fini à un demi-mètre de l'angle.
-    expect(surface(fait(peindre(maison(), 5, 9.5, 10.5, 11)))).toBe(12);
-    for (const [a, b, c, d] of [[5, 1, 9, 3], [1, 4, 3, 8], [11, 4, 13, 8]] as const) expect(surface(fait(peindre(maison(), a, b, c, d)))).toBe(8);
+  it('la forme peinte se garde, à la case : en L, en escalier, autour d’un coin, avec un creux', () => {
+    const plusieurs = (...l: [number, number, number, number][]): EtatJeu => { let v = C.vueOutils(maison(), 1); for (const [a, b, c, d] of l) v = ok(M.peindreSol(v, cases(a, b, c, d), 'bois')).etat; return fait(rendreOutils(maison(), 1, v)); };
+    const L = plusieurs([5, 9, 7, 13], [7, 11, 10, 13]);
+    expect([surface(L), poteaux(L), L.maisons.length]).toEqual([14, 16, 1]);
+    const marches = plusieurs([5, 9, 10, 10], [5, 10, 8, 11], [5, 11, 6.5, 12]);
+    expect(surface(marches)).toBe(9.5);
+    // Autour de l'angle sud-est : il longe deux murs, et rien ne se plante dans la maison.
+    const angle = plusieurs([8, 9, 13, 11], [11, 6, 13, 9]);
+    expect([surface(angle), poteaux(angle)]).toEqual([16, 14]);
+    const creux = plusieurs([4, 9, 6, 12], [6, 11, 9, 12], [9, 9, 11, 12]);
+    expect(surface(creux)).toBe(15);
+    for (const e of [L, marches, angle, creux]) { expect([M.tientDessus(plan(e), 1), e.maisons.length]).toEqual([true, 1]); rendu(e); tour(e); }
   });
-  it('sur un balcon déjà là : moins d’un mètre s’efface ; au-delà il grandit, ses poteaux avec lui', () => {
+  it('trop petit : une dent d’une case, un bras de moins d’un mètre s’en vont ; un trait parti tout près du mur va jusqu’à lui', () => {
+    const v = ok(M.peindreSol(C.vueOutils(maison(), 1), [...cases(5, 9, 9, 11), ...cases(6, 11, 6.5, 11.5), ...cases(8, 11, 8.5, 14)], 'bois')).etat;
+    expect(surface(fait(rendreOutils(maison(), 1, v)))).toBe(8);
+    expect(surface(fait(peindre(maison(), 5, 9.5, 9, 11)))).toBe(8);
+    expect(non(peindre(maison(), 5, 9, 5.5, 9.5))).toBe(RAISONS_BALCON.petit);
+  });
+  it('on ajoute un bout à un balcon, on en gomme un : poteaux et balustrade se refont ; tout gommé, il n’en reste rien', () => {
     const e = fait(peindre(maison(), 5, 9, 9, 11));
-    const meme = fait(peindre(e, 4.5, 9, 9.5, 11.5, 1, 'pierre'));
-    expect([surface(meme), poteaux(meme)]).toEqual([8, 8]);
-    const large = fait(peindre(e, 5, 9, 11, 11));
-    expect([surface(large), poteaux(large)]).toEqual([12, 10]);
-    const profond = fait(peindre(e, 5, 9, 9, 13));
-    expect([surface(profond), poteaux(profond)]).toEqual([16, 12]);
-    // Un trait étroit fait une avancée, sans tirer tout le balcon.
-    const avancee = fait(peindre(e, 6, 10, 8, 13));
-    expect(surface(avancee)).toBe(12);
-    for (const x of [large, profond, avancee]) { expect(M.tientDessus(plan(x), 1)).toBe(true); rendu(x); }
+    const plus = fait(peindre(e, 7, 11, 9, 13, 1, 'pierre'));
+    expect([surface(plus), poteaux(plus)]).toEqual([12, 12]);
+    expect([...C.balconsDe(plan(plus), 1)[0]!.sols]).toEqual([['bois', 8], ['pierre', 4]]);
+    const gomme = (x: EtatJeu, ...r: [number, number, number, number]): EtatJeu => fait(rendreOutils(x, 1, ok(M.gommerSol(C.vueOutils(x, 1), cases(...r))).etat));
+    const moins = gomme(plus, 5, 9, 7, 11);
+    expect([surface(moins), poteaux(moins)]).toEqual([8, 10]);
+    const rien = gomme(e, 5, 9, 9, 11);
+    expect([surface(rien), poteaux(rien), plan(rien).pieces.length, plan(rien).souvenirs, M.etageDe(plan(rien), 1)!.dalles]).toEqual([0, 0, 1, undefined, undefined]);
+    for (const x of [plus, moins, rien]) { rendu(x); tour(x); }
+  });
+  it('une maison de travers, ou à des mesures qui ne tombent pas juste : les poteaux vont jusqu’au mur', () => {
+    let e = fait(M.deplacerPan(maison(0), plan(maison(0)).id, plan(maison(0)).murs!.find((m) => { const c = plan(maison(0)).coins!; const [a, b] = [m.a, m.b].map((i) => c.find((x) => x.id === i)!); return a!.y === b!.y && a!.y > 3; })!.id, 0.2) as ResultatDetaille);
+    e = fait(C.ajouterNiveau(e, plan(e).id, 1));
+    for (const x of [fait(peindre(e, 5, 8, 9, 11)), ...[0.3, 1].map((a) => { const r = ok(M.tournerMaison(maison(0), plan(maison(0)).id, a)).etat; const y = fait(C.ajouterNiveau(r, plan(r).id, 1)); const c = M.versMonde(plan(y), { x: 4, y: 6.9 }); return fait(rendreOutils(y, 1, ok(M.peindreSol(C.vueOutils(y, 1), M.casesPinceauSol(C.vueOutils(y, 1), [c, M.versMonde(plan(y), { x: 6.5, y: 6.9 })], 2), 'bois')).etat)); })]) {
+      expect(surface(x)).toBeGreaterThan(3);
+      expect(x.maisons).toHaveLength(1);
+      rendu(x);
+      tour(x);
+    }
   });
   it('loin de la maison, sur son toit, ou avant d’avoir fermé l’étage : une phrase, la vraie raison', () => {
     expect(non(peindre(maison(), 5, 12, 9, 14))).toBe(C.RAISONS_ETAGE.poteaux);
@@ -98,15 +128,18 @@ describe('les poteaux se tirent, et le balcon suit', () => {
     // Le même geste, au doigt : il s'arrête avant le banc.
     for (const d of [1.5, -1.5]) { const r = M.deplacerPan(e, m.id, rangee(e), d); if (r.ok) expect(M.etageDe(plan(r.etat), 1)!.dehors).toHaveLength(1); }
   });
-  it('un coin emmène ses deux rangées : le balcon reste un rectangle', () => {
+  it('un angle tiré donne un biais : plancher, poteaux et balustrade le suivent ; le balcon garde ce biais quand on lui ajoute un bout', () => {
     const e = fait(peindre(maison(), 5, 9, 9, 11));
     const m = plan(e);
     const c = m.coins!.find((x) => { const q = M.versMonde(m, x); return Math.abs(q.x - 9) < 0.01 && Math.abs(q.y - 11) < 0.01; })!;
-    expect(coinDeBalcon(e, m.id, c.id)).toBe(true);
-    const grand = fait(tirerCoinDroit(e, m.id, c.id, p(10.1, 12.4), 0.5) as ResultatDetaille);
-    expect([surface(grand), poteaux(grand)]).toEqual([17.5, 12]);
-    const petit = fait(tirerCoinDroit(e, m.id, c.id, p(8, 10), 0.5) as ResultatDetaille);
-    expect(surface(petit)).toBe(3);
-    rendu(grand);
+    const b = fait(M.deplacerCoin(e, m.id, c.id, p(10.5, 12.5)) as ResultatDetaille);
+    const aire = (x: EtatJeu): number => C.balconsDe(plan(x), 1).reduce((t, q) => t + q.surface, 0);
+    expect(aire(b)).toBeCloseTo(12.5, 1);
+    expect(longueurBalustrade(plan(b), 1)).toBeCloseTo(poteaux(b), 1);
+    tour(b);
+    rendu(b);
+    const plus = fait(peindre(b, 3, 9, 5, 11));
+    expect(M.segmentsMur(plan(plus)).some((s) => s.genre === 'poteaux' && Math.abs(s.a.x - s.b.x) > 0.3 && Math.abs(s.a.y - s.b.y) > 0.3)).toBe(true);
+    tour(plus);
   });
 });

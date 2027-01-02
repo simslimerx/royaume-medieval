@@ -2,7 +2,6 @@ import {
   aimanterCoin, aimanterPan, batiDe, bordsOuverture, changerMeuble, contourCible, contourMur, deplacerCoin, deplacerMeuble, deplacerPan, distanceMur, estEnMurs, glisserPortail, memeTouche, mursSous, poignees, poigneesMurs, poseMonde,
   reglerLargeur, tailleMeuble,
 } from '../../../modele';
-import { coinDeBalcon, tirerCoinDroit } from '../../../modele/balcon-pose';
 import { distance, projeter } from '../../../modele/geometrie';
 import type { Vec } from '../../../rendu/contrat';
 import { boite, rectangle, tourner } from '../../../rendu/formes';
@@ -165,11 +164,9 @@ function cotes(etat: EtatJeu, maisonId: string, coins: readonly string[], sauf: 
 }
 
 /** Ce que donne un coin tiré en `voulu`. */
-export function essaiCoin(s: Session, base: EtatJeu, c: Extract<CibleMur, { genre: 'coin' }>, voulu: Vec, aimant = s.aimant, balcon = coinDeBalcon(base, c.maisonId, c.coinId)): Essai {
-  // Un coin de balcon emmène ses deux rangées : le balcon reste droit.
-  const droit = balcon ? tirerCoinDroit(base, c.maisonId, c.coinId, voulu, aimant ? 0.5 : 0) : null;
-  const a = droit ? { point: voulu, aimants: [] } : aimanterCoin(base, c.maisonId, c.coinId, voulu, { ...s.optionsAimant(), aimant, doigt: largeurDoigt(s) });
-  const r = droit ?? deplacerCoin(base, c.maisonId, c.coinId, a.point);
+export function essaiCoin(s: Session, base: EtatJeu, c: Extract<CibleMur, { genre: 'coin' }>, voulu: Vec, aimant = s.aimant): Essai {
+  const a = aimanterCoin(base, c.maisonId, c.coinId, voulu, { ...s.optionsAimant(), aimant, doigt: largeurDoigt(s) });
+  const r = deplacerCoin(base, c.maisonId, c.coinId, a.point);
   const id = r.ok ? (r.maisonId ?? c.maisonId) : c.maisonId;
   const ici = r.ok ? contourMur(r.etat, { ...c, maisonId: id })?.points[0] : null;
   return { r, aimants: a.aimants, marques: [...(r.ok ? cotes(r.etat, id, [c.coinId]) : []), { style: 'poigneeActive', points: [ici ?? a.point], texte: direAimants(a.aimants.map((x) => x.sens)).join(' · ') }] };

@@ -1,245 +1,195 @@
 import type { EtatJeu, Resultat } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
-import { casesDans, suivreBalcons } from './balcon-suivi';
-import { contoursMonde, maisonDe, numeros, remplacerMaison } from './etat';
-import { RAISONS_ETAGE, accorderLiaisons, arrive, avecGrenier, balconsDe, empriseLiaison, enDallages, moule, niveauxDeLiaison, vueOutils } from './chantier-etages';
+import { suivreBalcons } from './balcon-suivi';
+import { RAISONS_ETAGE, accorderLiaisons, arrive, avecGrenier, empriseLiaison, enDallages, moule, niveauxDeLiaison, piecesFermees, vueOutils } from './chantier-etages';
+import { blocs, nettoyer, rangees, touche } from './contour';
+import { maisonDe, numeros, remplacerMaison } from './etat';
 import { GRENIER, appuiDe, avecEtage, estCommence, etageDe, planDuNiveau, porteUnPlancher, rendreNiveau, surLeBas, surPoteaux } from './etages-maison';
-import { contient, distance, intersection, aire, rectangle, versLocal, versMonde } from './geometrie';
-import { estHalle } from './halles';
-import { type Mur, type Niveau, type PlanMaison, type PlanMurs, contoursExterieurs, segmentsMur } from './plan';
-import { type ResultatMur, poserMur, supprimerMur } from './murs';
-import { deplacerCoin, deplacerPan } from './retouches';
+import { casesDans, couvre, galeries } from './galeries';
+import { contient, distance, projeter, versLocal, versMonde } from './geometrie';
+import { hallesDe } from './halles';
+import { conclure, prendre } from './murs';
+import { type Niveau, type PlanMaison, type PlanMurs, contoursExterieurs, segmentsMur } from './plan';
 import { type ResultatDetaille, echec } from './resultat';
-import { type Carreaux, MONDE, caseDe, centreCase, cleCase, ecrireCarreaux, lieuEn, lireCarreaux, transposer } from './sols-dedans';
+import { type Carreaux, MONDE, caseDe, centreCase, ecrireCarreaux, lieuEn, lireCarreaux, transposer } from './sols-dedans';
 
 /**
  * Rendre à la partie ce que les outils ont fait à un étage (`rendreOutils`). Un sol peint hors des murs et contre la maison y devient un balcon :
- * le trait est redressé, un mètre de profondeur au moins, et ses poteaux se plantent tout seuls au niveau du dessous, AVANT que `rendreNiveau` ne
- * vérifie que rien n'est dans le vide. Un seul geste : Annuler reprend le sol et les poteaux.
+ * il garde la forme peinte, à la case, sans ce qui est trop petit (`contour.ts`), et ses poteaux se plantent tout seuls au niveau du dessous, le long
+ * de son bord, AVANT que `rendreNiveau` ne vérifie que rien n'est dans le vide. La gomme les refait de même. Un seul geste : Annuler reprend le sol et les poteaux.
  */
 export const RAISONS_BALCON = {
   sous: 'Au deuxième étage, il faut d’abord un balcon ou des poteaux juste dessous.',
+  petit: 'Un balcon fait au moins un mètre de large.',
   toit: 'Au-dessus d’une pièce, il faut des murs : trace-les d’abord.',
 } as const;
-/** Ce qui dépasse de moins (m) ne fait pas grandir un balcon, et un balcon n'est jamais plus étroit. */
-const PAS = 1;
-/** Plus loin du mur (m), un trait ne part pas de la maison. */
-const PRES = 1;
+/** Plus loin de la maison (m), un trait de sol ne peut plus en être le balcon. */
+const LOIN = 8;
 
-/** Un côté de la maison, au niveau qui porte : `u` le long du mur, `v` vers le dehors. */
-interface Facade { a: Vec; u: Vec; v: Vec; l: number }
-interface Cadre { s0: number; s1: number; d0: number; d1: number }
-const en = (f: Facade, s: number, d: number): Vec => ({ x: f.a.x + f.u.x * s + f.v.x * d, y: f.a.y + f.u.y * s + f.v.y * d });
-const sur = (f: Facade, p: Vec): { s: number; d: number } => { const [x, y] = [p.x - f.a.x, p.y - f.a.y]; return { s: x * f.u.x + y * f.u.y, d: x * f.v.x + y * f.v.y }; };
-function facades(bas: PlanMaison): Facade[] {
+/** Ses murs du dehors au niveau qui porte, sans les galeries : ce contre quoi un balcon s'appuie. */
+function mursDuDehors(bas: PlanMaison): (readonly [Vec, Vec])[] {
   const clos = moule(bas as PlanMurs, false);
-  if (!clos) return [];
-  // Un mur où s'appuient des poteaux est coupé : on le reprend d'un seul trait.
-  const droit = (c: readonly Vec[]): Vec[] => c.filter((p, i) => { const [a, b] = [c[(i + c.length - 1) % c.length]!, c[(i + 1) % c.length]!]; return Math.abs((p.x - a.x) * (b.y - p.y) - (p.y - a.y) * (b.x - p.x)) > 0.01 * Math.max(1, distance(a, b)); });
-  return contoursExterieurs(segmentsMur(clos)).map(droit).flatMap((c) => c.flatMap((a, i): Facade[] => {
-    const b = c[(i + 1) % c.length]!;
-    const l = distance(a, b);
-    if (l < PAS) return [];
-    const u = { x: (b.x - a.x) / l, y: (b.y - a.y) / l };
-    const m = { x: (a.x + b.x) / 2 - u.y * 0.15, y: (a.y + b.y) / 2 + u.x * 0.15 };
-    const k = clos.pieces.some((p) => contient(p.contour, m)) ? -1 : 1;
-    return [{ a, u, l, v: { x: -u.y * k, y: u.x * k } }];
-  }));
+  return clos ? contoursExterieurs(segmentsMur(clos)).flatMap((c) => c.map((a, i) => [a, c[(i + 1) % c.length]!] as const)) : [];
 }
-interface Projet { maison: PlanMaison; f: Facade; c: Cadre; sol: string; /** Les cases du trait, devant ce côté. */ q: readonly { s: number; d: number }[] }
-/** Le côté devant lequel est ce trait, et sa forme droite ; null : il ne touche pas cette maison. */
-function redresser(h: PlanMaison, bas: PlanMaison, cases: readonly Vec[], sol: string): (Projet & { touche: number }) | null {
-  let mieux: (Projet & { touche: number }) | null = null;
-  for (const f of facades(bas)) {
-    const la = cases.map((q) => sur(f, q)).filter((q) => q.d > 0 && q.s > -0.3 && q.s < f.l + 0.3 && q.d < 12);
-    // Contre le mur, ou contre le balcon qui y est déjà.
-    const bout = Math.max(0, ...bas.pieces.filter((p) => estHalle(bas, p.id)).map((p) => p.contour.map((q) => sur(f, q))).filter((l) => Math.min(...l.map((q) => q.d)) < 0.2 && la.some((q) => q.s > Math.min(...l.map((x) => x.s)) && q.s < Math.max(...l.map((x) => x.s)))).map((l) => Math.max(...l.map((q) => q.d))));
-    if (!la.length || Math.min(...la.map((q) => q.d)) - 0.25 > bout + PRES || (mieux && la.length <= mieux.touche)) continue;
-    let [s0, s1] = [Math.max(0, Math.min(...la.map((q) => q.s)) - 0.25), Math.min(f.l, Math.max(...la.map((q) => q.s)) + 0.25)];
-    let d1 = Math.max(...la.map((q) => q.d)) + 0.25;
-    while (d1 < PAS - 0.01) d1 += 0.5;
-    while (s1 - s0 < PAS - 0.01) { if (s1 + 0.5 <= f.l) s1 += 0.5; else s0 = Math.max(0, s0 - 0.5); }
-    // Pas de poteau à deux doigts d'un angle : le balcon va jusqu'au bout du mur.
-    if (s0 < 0.75) s0 = 0;
-    if (f.l - s1 < 0.75) s1 = f.l;
-    mieux = { maison: h, f, c: { s0, s1, d0: 0, d1 }, sol, q: la, touche: la.length };
-  }
-  return mieux;
-}
-const coinsDe = (f: Facade, c: Cadre): Vec[] => [en(f, c.s0, c.d0), en(f, c.s0, c.d1), en(f, c.s1, c.d1), en(f, c.s1, c.d0)];
+const dedansDe = (bas: PlanMaison) => { const l = piecesFermees(bas); const vus = new Map<number, boolean>(); return (k: number): boolean => { let r = vus.get(k); if (r === undefined) { const c = caseDe(k); const q = centreCase(c.x, c.y); vus.set(k, (r = l.some((p) => contient(p.contour, q, 0.02)))); } return r; }; };
 
-/** Plante les poteaux de ce cadre dans l'état où le niveau qui porte est le bas, ou tire ceux d'un balcon déjà là. `rien` : le trait n'en demande pas. */
-function planter(vue: EtatJeu, { maison, f, c, q }: Projet): { etat: EtatJeu; c: Cadre } | { raison: string; zone?: Vec[] } | 'rien' {
-  const bas = (e: EtatJeu): PlanMaison => maisonDe(e, maison.id)!;
-  const m = bas(vue);
-  // Les galeries déjà contre ce mur, à cet endroit.
-  const la = m.pieces.filter((p) => estHalle(m, p.id)).map((p) => { const l = p.contour.map((q) => sur(f, q)); return { s0: Math.min(...l.map((q) => q.s)), s1: Math.max(...l.map((q) => q.s)), d0: Math.min(...l.map((q) => q.d)), d1: Math.max(...l.map((q) => q.d)) }; })
-    .filter((g) => g.d0 < 0.2 && g.d1 > 0.5 && g.s1 > c.s0 - 0.3 && g.s0 < c.s1 + 0.3);
-  const monde = (s: number, d: number): Vec => versMonde(m, en(f, s, d));
-  const tracer = (e: EtatJeu, l: readonly Vec[]): EtatJeu | { raison: string; zone?: Vec[] } => {
-    for (let i = 1; i < l.length; i++) { 
-      const r = poserMur(e, l[i - 1]!, l[i]!, { genre: 'poteaux' });
-      if (!r.ok) return r;
-      // Un arbre, un rocher, une autre maison au milieu : ce serait une cour, et rien n'y porterait de plancher.
-      const quoi = / au milieu : c’est une cour/.test(r.avis ?? '') ? r.avis!.split(' au milieu')[0] : null;
-      if (quoi) return { raison: `${quoi} ici : un balcon n’y tient pas.`, zone: r.zone ?? [l[i]!] };
-      e = r.etat;
-    }
-    return e;
-  };
-  const rendu = (e: EtatJeu | { raison: string; zone?: Vec[] }, k: Cadre): { etat: EtatJeu; c: Cadre } | { raison: string; zone?: Vec[] } => ('raison' in e ? e : { etat: e, c: k });
-  if (!la.length) return rendu(tracer(vue, [[c.s0, 0], [c.s0, c.d1], [c.s1, c.d1], [c.s1, 0]].map(([s, d]) => monde(s!, d!))), c);
-  const g = { s0: Math.min(...la.map((x) => x.s0)), s1: Math.max(...la.map((x) => x.s1)), d0: 0, d1: Math.max(...la.map((x) => x.d1)) };
-  const [gauche, droite, loin] = [g.s0 - c.s0 >= PAS - 0.01, c.s1 - g.s1 >= PAS - 0.01, c.d1 - g.d1 >= PAS - 0.01];
-  if (!gauche && !droite && !loin) return 'rien';
-  // Un trait étroit qui sort du balcon fait une avancée ; un trait large le tire tout entier.
-  const bout = q.filter((x) => x.d > g.d1).map((x) => x.s);
-  let [b0, b1] = [Math.max(g.s0, Math.min(...bout) - 0.25), Math.min(g.s1, Math.max(...bout) + 0.25)];
-  while (bout.length && b1 - b0 < PAS - 0.01) { if (b1 + 0.5 <= g.s1) b1 += 0.5; else b0 -= 0.5; }
-  if (bout.length && loin && !gauche && !droite && b1 - b0 < (g.s1 - g.s0) * 0.6) {
-    const k: Cadre = { s0: b0 - g.s0 < 0.75 ? g.s0 : b0, s1: g.s1 - b1 < 0.75 ? g.s1 : b1, d0: g.d1, d1: c.d1 };
-    return rendu(tracer(vue, [[k.s0, k.d0], [k.s0, k.d1], [k.s1, k.d1], [k.s1, k.d0]].map(([s, d]) => monde(s!, d!))), k);
-  }
-  const k: Cadre = { s0: gauche ? c.s0 : g.s0, s1: droite ? c.s1 : g.s1, d0: 0, d1: loin ? c.d1 : g.d1 };
-  let e = vue;
-  for (const [bouge, s, d, vers] of [[gauche, g.s0, g.d1 / 2, 's0'], [droite, g.s1, g.d1 / 2, 's1'], [loin, (k.s0 + k.s1) / 2, g.d1, 'd1']] as const) {
-    if (!bouge) continue;
-    const r = tirerRangee(e, maison.id, versMonde(m, en(f, s, d)), versMonde(m, en(f, vers === 'd1' ? s : k[vers], vers === 'd1' ? k.d1 : d)));
-    if (r.ok) { e = r.etat; continue; }
-    // Elle ne glisse pas jusque-là (le bout du mur, un angle) : d'autres poteaux plus loin, et ceux-là s'en vont.
-    const fond = bouge && vers === 'd1' ? k.d1 : g.d1;
-    const x = tracer(e, (vers === 'd1' ? [[k.s0, g.d1], [k.s0, fond], [k.s1, fond], [k.s1, g.d1]] : [[k[vers], 0], [k[vers], fond], [g[vers], fond]]).map(([a, b]) => monde(a!, b!)));
-    if ('raison' in x) return x;
-    const vieux = rangeeA(maisonDe(x, maison.id)!, versLocal(m, versMonde(m, en(f, s, d))), vers === 'd1' ? f.u : f.v);
-    const o = vieux ? supprimerMur(x, maison.id, vieux) : null;
-    e = o?.ok ? o.etat : x;
-  }
-  return { etat: e, c: k };
-}
-/** Le mur de poteaux qui passe ici (repère de la maison) et court dans ce sens : pas celui qui le croise à son bout. */
-function rangeeA(m: PlanMaison, p: Vec, sens: Vec): string | undefined {
-  const s = segmentsMur(m).filter((x) => x.genre === 'poteaux').flatMap((x) => {
-    const l = distance(x.a, x.b);
-    const [ux, uy] = [(x.b.x - x.a.x) / l, (x.b.y - x.a.y) / l];
-    if (Math.abs(ux * sens.y - uy * sens.x) > 0.05) return [];
-    const t = Math.max(0, Math.min(l, (p.x - x.a.x) * ux + (p.y - x.a.y) * uy));
-    return [{ id: x.murId, d: Math.hypot(x.a.x + ux * t - p.x, x.a.y + uy * t - p.y) }];
-  }).sort((a, b) => a.d - b.d)[0];
-  return s && s.d < 0.3 ? s.id : undefined;
-}
-/** Tire la rangée de poteaux qui passe par `ou` jusqu'à `vers`, tout droit. Refuse plutôt que de s'arrêter en chemin. */
-function tirerRangee(etat: EtatJeu, maisonId: string, ou: Vec, vers: Vec): ResultatDetaille {
-  const m = maisonDe(etat, maisonId)!;
-  const [p, q] = [versLocal(m, ou), versLocal(m, vers)];
-  const long = distance(p, q);
-  const id = rangeeA(m, p, { x: -(q.y - p.y) / long, y: (q.x - p.x) / long });
-  const mur = m.murs?.find((x) => x.id === id);
-  if (!mur) return echec(RAISONS_ETAGE.poteaux, [ou]);
-  const [a, b] = [mur.a, mur.b].map((c) => m.coins!.find((x) => x.id === c)!) as unknown as [Vec, Vec];
-  const l = distance(a, b);
-  // `deplacerPan` compte du côté gauche du mur.
-  const d = ((q.x - p.x) * (b.y - a.y) - (q.y - p.y) * (b.x - a.x)) / l;
-  return deplacerPan(etat, maisonId, mur.id, d, { bloquer: false });
-}
-
-/** Un trait de sol peut-il donner un balcon ici ? Dehors, pas trop loin d'une maison qui a ce niveau. Le reste d'un trait s'en va. */
-export const pourraitPorter = (etat: EtatJeu, n: number, p: Vec): boolean => n > 0 && n !== GRENIER && etat.maisons.some((h) => {
-  if (!etageDe(h, n) || estCommence(h, n)) return false;
-  const q = versLocal(h, p);
-  return !surLeBas(h, n, q) && facades(planDuNiveau(h, appuiDe(h, n))!).some((f) => { const { s, d } = sur(f, q); return d > 0 && d < 8 && s > -0.3 && s < f.l + 0.3; });
-});
-
-/** Ce coin de poteaux porte-t-il un balcon ? On le tire alors avec ses deux rangées : le balcon reste droit. */
-export const coinDeBalcon = (etat: EtatJeu, maisonId: string, coinId: string): boolean => {
-  const m = maisonDe(etat, maisonId);
-  const c = m?.coins?.find((x) => x.id === coinId);
-  return !!m && !!c && rangeesDuCoin(m, coinId).length === 2 && !!m.etages?.some((e) => e.n > 0 && balconsDe(m, e.n).some((b) => b.pieces.some((p) => p.contour.some((q) => distance(q, c) < 0.05))));
-};
-const rangeesDuCoin = (m: PlanMaison, coinId: string): Mur[] => { const l = m.murs?.filter((x) => x.a === coinId || x.b === coinId) ?? []; return l.every((x) => x.genre === 'poteaux') ? l : []; };
-/** Tire un coin de balcon jusqu'à ce point du monde : ses deux rangées bougent, chacune tout droit. `pas` : le balcon garde des mesures rondes (m). */
-export function tirerCoinDroit(etat: EtatJeu, maisonId: string, coinId: string, vers: Vec, pas = 0): ResultatMur {
-  const m = maisonDe(etat, maisonId);
-  const c = m?.coins?.find((x) => x.id === coinId);
-  const [r1, r2] = m ? rangeesDuCoin(m, coinId) : [];
-  if (!m || !c || !r1 || !r2) return echec(RAISONS_ETAGE.poteaux);
-  const bout = (r: Mur): Vec => { const q = m.coins!.find((x) => x.id === (r.a === coinId ? r.b : r.a))!; const l = distance(c, q); return { x: (q.x - c.x) / l, y: (q.y - c.y) / l }; };
-  const [u1, u2] = [bout(r1), bout(r2)];
-  const det = u1.x * u2.y - u1.y * u2.x;
-  if (Math.abs(det) < 0.2) return deplacerCoin(etat, maisonId, coinId, vers);
-  const but = versLocal(m, vers);
-  const [dx, dy] = [but.x - c.x, but.y - c.y];
-  const rond = (v: number): number => (pas ? Math.round(v / pas) * pas : v);
-  const [k1, k2] = [rond((dx * u2.y - dy * u2.x) / det), rond((u1.x * dy - u1.y * dx) / det)];
-  let r: ResultatMur = { ok: true, etat, maisonId } as ResultatMur;
-  // La première rangée glisse le long de la seconde, puis l'inverse.
-  for (const [mur, u, k] of [[r1, u2, k2], [r2, u1, k1]] as const) {
-    if (!r.ok || Math.abs(k) < 1e-6) continue;
-    const ici = maisonDe(r.etat, maisonId)!;
-    const x = ici.murs!.find((y) => y.id === mur.id);
-    const [a, b] = x ? [x.a, x.b].map((id) => ici.coins!.find((y) => y.id === id)!) : [];
-    if (!a || !b) return echec(RAISONS_ETAGE.poteaux);
-    const s = deplacerPan(r.etat, maisonId, mur.id, (k * (u.x * (b.y - a.y) - u.y * (b.x - a.x))) / distance(a, b));
-    r = s;
-  }
+const bordsVus = new WeakMap<PlanMaison, Map<number, readonly (readonly [Vec, Vec])[]>>();
+/** Les mêmes, sous ce niveau d'une maison ; gardés en mémoire, on les lit à chaque case du trait. */
+function bordsSous(h: PlanMaison, n: number): readonly (readonly [Vec, Vec])[] {
+  let m = bordsVus.get(h);
+  if (!m) bordsVus.set(h, (m = new Map()));
+  let r = m.get(n);
+  if (!r) m.set(n, (r = mursDuDehors(planDuNiveau(h, appuiDe(h, n))!)));
   return r;
 }
+/** Un trait de sol peut-il donner un balcon ici ? Dehors, pas trop loin d'une maison qui a ce niveau. Le reste d'un trait s'en va. */
+export function pourraitPorter(etat: EtatJeu, n: number, p: Vec): boolean {
+  if (n <= 0 || n === GRENIER) return false;
+  let pres: PlanMaison | null = null;
+  let d = LOIN;
+  for (const h of etat.maisons) {
+    if (!etageDe(h, n)) continue;
+    const q = versLocal(h, p);
+    if (surLeBas(h, n, q)) return false;
+    for (const [a, b] of bordsSous(h, n)) { const e = projeter(q, a, b).d; if (e < d) [pres, d] = [h, e]; }
+  }
+  // Autour d'un étage que l'on commence, rien : ses murs d'abord.
+  return !!pres && !estCommence(pres, n);
+}
 
-/** Le même trait, avec ses poteaux ; ou pourquoi ils ne se plantent pas ; null : il n'en demande pas. */
-function avecPoteaux(etat: EtatJeu, n: Niveau, vue: EtatJeu): { etat: EtatJeu; vue: EtatJeu; poser?: (e: EtatJeu) => EtatJeu } | { raison: string; zone?: Vec[] } | null {
-  if (n <= 0 || n === GRENIER || !vue.dallages?.length) return null;
-  const peints: Carreaux = new Map(vue.dallages.flatMap((d) => [...lireCarreaux([{ sol: d.sol, x: 0, y: 0, cases: d.cases }])]));
-  const deja: Carreaux = new Map(etat.maisons.flatMap((h) => [...transposer(lireCarreaux(etageDe(h, n)?.dalles), h, MONDE)]));
-  const neuves = [...peints].filter(([k, sol]) => deja.get(k) !== sol).map(([k, sol]) => { const c = caseDe(k); return { k, sol, p: centreCase(c.x, c.y) }; });
-  if (!neuves.length) return null;
+interface Projet { maison: PlanMaison; a: Niveau | 0; /** Toute la forme voulue, et son sol. */ sols: Carreaux; /** Les galeries qui s'y fondent. */ fondues: ReadonlySet<string> }
+
+/** Plante d'un coup les poteaux d'une forme, dans l'état où le niveau qui porte est le bas. `etage` : l'étage, avec son plancher neuf. */
+function planter(vue: EtatJeu, { maison, sols, fondues }: Projet, etage: PlanMaison['etages'] | undefined): ResultatDetaille {
+  const ancien = maisonDe(vue, maison.id);
+  if (!ancien) return echec(RAISONS_ETAGE.poteaux);
+  const n = numeros(vue);
+  const avant = prendre(vue, n, ancien);
+  if ('ok' in avant) return avant;
+  const halles = hallesDe(avant);
+  // Les rangées des galeries que l'on refait ; celle qu'elles partagent avec une autre galerie reste.
+  const siennes = avant.salles.filter((s) => fondues.has(s.id));
+  const autres = new Set(avant.salles.filter((s) => halles.has(s.id) && !fondues.has(s.id)).flatMap((s) => s.murs));
+  const otes = new Set(siennes.flatMap((s) => s.murs).filter((id) => !autres.has(id) && avant.murs.find((m) => m.id === id)?.genre === 'poteaux'));
+  const coin = new Map(avant.coins.map((c) => [c.id, c]));
+  const anciens = [...otes].map((id) => { const m = avant.murs.find((x) => x.id === id)!; return [coin.get(m.a)!, coin.get(m.b)!] as const; });
+  const coins = [...avant.coins];
+  const murs = avant.murs.filter((m) => !otes.has(m.id));
+  for (const b of blocs(new Set(sols.keys()))) for (const l of rangees(b, dedansDe(ancien), mursDuDehors(ancien), anciens)) {
+    const ids = l.map((p, i) => { if (i && i === l.length - 1 && distance(p, l[0]!) < 1e-6) return ''; const id = n.id('coin'); coins.push({ id, x: p.x, y: p.y }); return id; });
+    for (let i = 1; i < l.length; i++) murs.push({ id: n.id('mur'), a: ids[i - 1]!, b: ids[i] || ids[0]!, materiau: 'bois', genre: 'poteaux' });
+  }
+  const servis = new Set(murs.flatMap((m) => [m.a, m.b]));
+  const voulu: PlanMurs = { ...avant, ...(etage && { etages: etage }), coins: coins.filter((c) => servis.has(c.id)), murs };
+  const r = conclure({ etat: vue, n, anciens: [ancien], avant, voulu });
+  // Un arbre, un rocher, une autre maison au milieu : ce serait une cour, et rien n'y porterait de plancher. Sans l'étage, le modèle dit lequel.
+  const { etages: _e, liaisons: _l, lucarnes: _u, ...nu } = voulu;
+  const lu = r.ok ? r : conclure({ etat: vue, n, anciens: [ancien], avant, voulu: nu });
+  const quoi = lu.ok && / au milieu : c’est une cour/.test(lu.avis ?? '') ? lu.avis!.split(' au milieu')[0] : null;
+  if (quoi && lu.ok) return echec(`${quoi} ici : un balcon n’y tient pas.`, lu.zone);
+  if (!r.ok) return r;
+  // Une galerie que l'on ôte n'est pas une pièce rouverte : rien n'attend à sa place.
+  const neuve = maisonDe(r.etat, maison.id);
+  if (!neuve?.souvenirs?.some((s) => fondues.has(s.id))) return r;
+  const { souvenirs, ...nue } = neuve;
+  const reste = souvenirs!.filter((s) => !fondues.has(s.id));
+  return { ...r, etat: { ...r.etat, maisons: remplacerMaison(r.etat, { ...nue, ...(reste.length && { souvenirs: reste }) }) } };
+}
+
+const peintsDe = (vue: EtatJeu): Carreaux => new Map((vue.dallages ?? []).flatMap((d) => [...lireCarreaux([{ sol: d.sol, x: 0, y: 0, cases: d.cases }])]));
+const plusDe = (l: Iterable<string>): string | undefined => { const m = new Map<string, number>(); for (const s of l) m.set(s, (m.get(s) ?? 0) + 1); return [...m].sort((a, b) => b[1] - a[1])[0]?.[0]; };
+
+/** Le même trait, ou le même coup de gomme, avec les poteaux qu'il faut ; ou pourquoi ils ne se plantent pas ; null : il n'en demande pas. */
+function avecPoteaux(etat: EtatJeu, n: Niveau, vue: EtatJeu): { etat: EtatJeu; vue: EtatJeu; poser: (e: EtatJeu) => EtatJeu } | { raison: string; zone?: Vec[] } | null {
+  if (n <= 0 || n === GRENIER) return null;
+  const peints = peintsDe(vue);
   const hauts = etat.maisons.filter((h) => etageDe(h, n));
-  const tenues = new Set(neuves.filter(({ p }) => hauts.some((h) => { const q = versLocal(h, p); return porteUnPlancher(h, n, q) || !!lieuEn(planDuNiveau(h, n)!, q); })));
-  const vides = neuves.filter((x) => !tenues.has(x));
-  if (!vides.length) return null;
-  const libres = vides.filter(({ p }) => !hauts.some((h) => surLeBas(h, n, versLocal(h, p))));
-  const dehors = [...libres, ...tenues];
-  const sol = [...libres.reduce((t, x) => t.set(x.sol, (t.get(x.sol) ?? 0) + 1), new Map<string, number>())].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'bois';
-  let projet: (Projet & { touche: number }) | null = null;
-  let commence = false;
+  const deja: Carreaux = new Map(hauts.flatMap((h) => { const p = planDuNiveau(h, n)!; return [...transposer(new Map([...lireCarreaux(etageDe(h, n)!.dalles)].filter(([k]) => { const c = caseDe(k); return !lieuEn(p, centreCase(c.x, c.y)); })), h, MONDE)]; }));
+  const point = (k: number): Vec => { const c = caseDe(k); return centreCase(c.x, c.y); };
+  const neuves = [...peints].filter(([k, sol]) => deja.get(k) !== sol);
+  const gommees = [...deja.keys()].filter((k) => !peints.has(k));
+  if (!neuves.length && !gommees.length) return null;
+  const chez = (h: PlanMaison, k: number): boolean => { const q = versLocal(h, point(k)); return porteUnPlancher(h, n, q) || !!lieuEn(planDuNiveau(h, n)!, q); };
+  const vides = neuves.filter(([k]) => !hauts.some((h) => chez(h, k)));
+  const libres = vides.filter(([k]) => !hauts.some((h) => surLeBas(h, n, versLocal(h, point(k)))));
+  if (!vides.length && !gommees.length) return null;
+  const zone = vides.length ? [point(vides[0]![0])] : undefined;
+  let projet: (Projet & { bouge: number }) | null = null;
+  let [commence, petit] = [false, false];
   for (const h of hauts) {
     if (estCommence(h, n)) { commence = true; continue; }
-    const r = redresser(h, planDuNiveau(h, appuiDe(h, n))!, dehors.filter((x) => libres.includes(x) || surPoteaux(h, n, versLocal(h, x.p))).map(({ p }) => versLocal(h, p)), sol);
-    if (r && r.touche > (projet?.touche ?? 0)) projet = r;
+    const a = appuiDe(h, n) as Niveau | 0;
+    const [bas, haut] = [planDuNiveau(h, a)!, planDuNiveau(h, n)!];
+    const maison = dedansDe(bas);
+    const la: Carreaux = new Map([...lireCarreaux(etageDe(h, n)!.dalles)].filter(([k]) => !lieuEn(haut, point(k))));
+    const ici = transposer(peints, MONDE, h);
+    const ajoutees = [...transposer(new Map(libres), MONDE, h)].filter(([k]) => !maison(k) && bordsSous(h, n).some(([p, q]) => projeter(point(k), p, q).d < LOIN));
+    const parties = new Set([...transposer(new Map(gommees.map((k) => [k, deja.get(k)!])), MONDE, h).keys()].filter((k) => la.has(k)));
+    if (!ajoutees.length && !parties.size) continue;
+    const G = galeries(bas);
+    const cases = new Map([...G].map(([id, f]) => [id, casesDans(f, haut)]));
+    // Un coup de gomme ne refait que les galeries que le balcon couvrait tout entières : des poteaux plantés d'abord restent.
+    const pleines = new Set([...G].filter(([id, f]) => couvre(f, haut, la) && cases.get(id)!.some((k) => parties.has(k))).map(([id]) => id));
+    if (!ajoutees.length && !pleines.size) continue;
+    const fixes = new Set([...cases].filter(([id]) => !pleines.has(id)).flatMap(([, l]) => l));
+    const restes = new Set([...pleines].flatMap((id) => cases.get(id)!.filter((k) => !parties.has(k))));
+    const forme = nettoyer(new Set([...ajoutees.map(([k]) => k), ...restes]), fixes, maison);
+    // Chaque bloc touche la maison, et s'il y en a plusieurs d'un même trait, seul le plus grand reste.
+    const neuf = (k: number): boolean => !fixes.has(k) && !restes.has(k);
+    const tous = blocs(forme).filter((b) => touche(b, maison));
+    const avecNeuf = tous.filter((b) => [...b].some(neuf));
+    petit ||= ajoutees.length > 0 && !avecNeuf.length;
+    const gardes = tous.filter((b) => b === avecNeuf[0] || ![...b].some(neuf) || [...b].some((k) => fixes.has(k) || restes.has(k)));
+    const S = new Set(gardes.flatMap((b) => [...b]));
+    const bouge = [...S].filter(neuf).length + parties.size;
+    if (!bouge || (projet && bouge <= projet.bouge)) continue;
+    if (!parties.size && !avecNeuf.length) continue;
+    const sien = plusDe(ajoutees.map(([, s]) => s)) ?? plusDe(la.values()) ?? 'bois';
+    const peinte = new Map(ajoutees);
+    const sols: Carreaux = new Map();
+    for (const k of S) sols.set(k, ici.get(k) ?? peinte.get(k) ?? la.get(k) ?? (fixes.has(k) ? '' : sien));
+    // Ne se refont que les galeries que le neuf touche, ou que la gomme a entamées.
+    const touchees = new Set([...G.keys()].filter((id) => pleines.has(id) || gardes.some((b) => [...b].some(neuf) && cases.get(id)!.some((k) => b.has(k)))));
+    const voisins = gardes.filter((b) => [...b].some((k) => neuf(k) || restes.has(k)));
+    projet = { maison: h, a, sols: new Map([...sols].filter(([k]) => voisins.some((b) => b.has(k)))), fondues: touchees, bouge };
   }
-  const zone = [vides[0]!.p];
   // Ce qui dépasse d'un trait qui tient s'en va sans rien dire.
-  if (!projet) return tenues.size ? null : { raison: !libres.length ? RAISONS_BALCON.toit : commence ? RAISONS_ETAGE.ferme : RAISONS_ETAGE.poteaux, zone };
-  const h = projet.maison;
-  const a = appuiDe(h, n) as Niveau;
-  if (a > 0) {
-    // Il ne pend pas au-dessus du vide : ses poteaux tiennent sur un plancher du premier.
-    const bas = planDuNiveau(h, appuiDe(h, a))!;
-    const cadre = coinsDe(projet.f, projet.c);
-    const porte = bas.pieces.reduce((t, p) => t + Math.abs(aire(intersection(cadre, p.contour))), 0);
-    const plancher = casesDans([cadre], planDuNiveau(h, a)!).every((k) => { const c = caseDe(k); const q = centreCase(c.x, c.y); return surLeBas(h, a, q) || surPoteaux(h, a, q); });
-    if (porte < Math.abs(aire(cadre)) - 0.1 || !plancher) return tenues.size ? null : { raison: RAISONS_BALCON.sous, zone };
-  }
-  const r = planter(a ? vueOutils(etat, a) : etat, projet);
-  if (r === 'rien') return null;
-  if ('raison' in r) return r;
-  let suite: EtatJeu = r.etat;
-  if (a) { const s = rendreNiveau(etat, a, r.etat); if (!s.ok) return s; suite = s.etat; }
-  const neuve = maisonDe(suite, h.id);
-  if (!neuve || !etageDe(neuve, n)) return { raison: RAISONS_ETAGE.poteaux, zone };
-  // Ce qui a été peint là se retrouve dans la forme droite ; le reste du trait s'en va.
-  const oter = new Set(vides.map((x) => x.k));
-  const garde = enDallages(etat, new Map([...peints].filter(([k]) => !oter.has(k))));
-  const { dallages: _d, ...nue } = vue;
-  const cadre = coinsDe(projet.f, r.c);
-  return {
-    etat: suite, vue: { ...nue, ...(garde.length && { dallages: garde }), compteur: Math.max(vue.compteur ?? 0, suite.compteur ?? 0) },
-    poser: (e) => {
-      const m = maisonDe(e, h.id)!;
-      const ici = etageDe(m, n)!;
-      const dalles: Carreaux = new Map(lireCarreaux(ici.dalles));
-      for (const k of casesDans([cadre], planDuNiveau(m, n)!)) { const c = caseDe(k); if (!dalles.has(k) && surPoteaux(m, n, centreCase(c.x, c.y))) dalles.set(k, sol); }
-      return { ...e, maisons: remplacerMaison(e, avecEtage(m, n, { ...ici, dalles: ecrireCarreaux(dalles) })) };
-    },
+  if (!projet) return !vides.length || vides.length < neuves.length ? null : { raison: !libres.length ? RAISONS_BALCON.toit : commence ? RAISONS_ETAGE.ferme : petit && libres.length < 4 ? RAISONS_BALCON.petit : RAISONS_ETAGE.poteaux, ...(zone && { zone }) };
+  const { maison: h, a, sols, fondues } = projet;
+  const haut = planDuNiveau(h, n)!;
+  // Il ne pend pas au-dessus du vide : au deuxième, ses poteaux tiennent sur un plancher du premier.
+  if (a > 0 && ![...sols.keys()].every((k) => surLeBas(h, a, point(k)) || surPoteaux(h, a, point(k)))) return vides.length < neuves.length ? null : { raison: RAISONS_BALCON.sous, ...(zone && { zone }) };
+  const fini: Carreaux = new Map(lireCarreaux(etageDe(h, n)!.dalles));
+  const refaites = new Set([...galeries(planDuNiveau(h, a)!)].filter(([id]) => fondues.has(id)).flatMap(([, f]) => casesDans(f, haut)));
+  for (const k of refaites) if (!sols.has(k)) fini.delete(k);
+  for (const [k, sol] of sols) if (sol) fini.set(k, sol);
+  // Les poteaux d'abord, sous un étage sans son balcon ; puis le plancher, là où ils portent.
+  const avecDalles = (m: PlanMaison, c: Carreaux): PlanMaison => { const d = ecrireCarreaux(c); const { dalles: _d, ...nu } = etageDe(m, n)!; return avecEtage(m, n, { ...nu, ...(d.length && { dalles: d }) }); };
+  const nue = avecDalles(h, new Map([...fini].filter(([k]) => !!lieuEn(haut, point(k)))));
+  const plus = plusDe(sols.values());
+  const garnir = (m: PlanMaison): PlanMaison => {
+    const plan = planDuNiveau(m, n)!;
+    const c: Carreaux = new Map([...lireCarreaux(etageDe(m, n)!.dalles)].filter(([k]) => !!lieuEn(plan, point(k))));
+    for (const [k, sol] of fini) if (!lieuEn(plan, point(k)) && surPoteaux(m, n, point(k))) c.set(k, sol);
+    // Au bord d'un biais, une case dont le milieu vient d'entrer.
+    for (const f of galeries(planDuNiveau(m, a)!).values()) { const l = casesDans(f, plan); if (l.some((k) => sols.get(k))) for (const k of l) if (!c.has(k) && sols.get(k) !== '') c.set(k, plus || 'bois'); }
+    return avecDalles(m, c);
   };
+  const r = planter(a ? vueOutils(etat, a) : etat, projet, a ? undefined : nue.etages);
+  if (!r.ok) return r;
+  let apres = r.etat;
+  if (a) { const s = rendreNiveau(etat, a, r.etat, undefined, (_x, y) => (y.id === h.id ? avecEtage(y, n, etageDe(nue, n)!) : y)); if (!s.ok) return s; apres = s.etat; }
+  const plantee = maisonDe(apres, h.id);
+  if (!plantee || !etageDe(plantee, n)) return { raison: RAISONS_ETAGE.poteaux, ...(zone && { zone }) };
+  // Ce que voient les outils : la forme nettoyée, à la place du trait.
+  const monde = new Map([...peints].filter(([k]) => hauts.some((x) => x.id !== h.id && chez(x, k)) || (!vides.some(([v]) => v === k) && !!lieuEn(haut, versLocal(h, point(k))))));
+  const neuve = garnir(plantee);
+  apres = { ...apres, maisons: remplacerMaison(apres, neuve) };
+  for (const [k, sol] of transposer(new Map([...lireCarreaux(etageDe(neuve, n)!.dalles)].filter(([k]) => !lieuEn(haut, point(k)))), h, MONDE)) monde.set(k, sol);
+  const garde = enDallages(etat, monde);
+  const { dallages: _v, ...sansSol } = vue;
+  const poser = (x: EtatJeu): EtatJeu => ({ ...x, maisons: remplacerMaison(x, garnir(maisonDe(x, h.id)!)) });
+  return { etat: apres, vue: { ...sansSol, ...(garde.length && { dallages: garde }), compteur: Math.max(vue.compteur ?? 0, apres.compteur ?? 0) }, poser };
 }
 
 /** Le premier trait de sol d'un grenier commencé le planchéie tout entier : on n'y laisse pas de trou, et le toit le ferme de partout. */

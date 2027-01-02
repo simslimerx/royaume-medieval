@@ -1,12 +1,13 @@
 import type { EtatJeu } from '../jeu/contrat';
 import type { Vec } from '../rendu/contrat';
-import { balconsDe, boutLiaison } from './chantier-etages';
+import { type Balcon, balconsDe, boutLiaison } from './chantier-etages';
 import { maisonDe, remplacerMaison } from './etat';
-import { avecEtage, etageDe, planDuNiveau } from './etages-maison';
-import { distance, projeter, versLocal } from './geometrie';
-import { type Balustrade, type ModeleBalustrade, type PlanMaison, estEnMurs, segmentsMur } from './plan';
+import { appuiDe, avecEtage, etageDe, planDuNiveau } from './etages-maison';
+import { casesDans, couvre } from './galeries';
+import { distance, intersection, projeter, versLocal } from './geometrie';
+import { type Balustrade, type ModeleBalustrade, type PlanMaison, type SegmentMur, estEnMurs, segmentsMur } from './plan';
 import { type ResultatDetaille, echec } from './resultat';
-import { caseDe, centreCase, lireCarreaux } from './sols-dedans';
+import { caseDe, caseEn, centreCase, cleCase, lireCarreaux } from './sols-dedans';
 
 /**
  * La balustrade d'un balcon : elle se pose toute seule sur les bords ouverts, et le joueur en choisit le modèle ou en ôte un pan, d'un poteau au
@@ -23,6 +24,18 @@ export interface FormeBalcon {
   readonly pans: readonly Pan[];
 }
 const DEMI = 0.25;
+/** Les poteaux le long des bords, et la balustrade pan par pan, de l'un au suivant. */
+function auxPoteaux(bords: readonly (readonly [Vec, Vec])[], combien: (l: number) => number): Pick<FormeBalcon, 'poteaux' | 'pans'> {
+  const poteaux = new Map<string, Vec>();
+  const pans: Pan[] = [];
+  bords.forEach(([a, b], bord) => {
+    const n = combien(distance(a, b));
+    const en = (i: number): Vec => ({ x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n });
+    for (let i = 0; i <= n; i++) { const p = en(i); poteaux.set(`${p.x.toFixed(2)},${p.y.toFixed(2)}`, p); }
+    for (let i = 0; i < n; i++) pans.push({ a: en(i), b: en(i + 1), milieu: en(i + 0.5), bord });
+  });
+  return { poteaux: [...poteaux.values()], pans };
+}
 /** Le contour d'un balcon, à partir de ses cases. `ferme` : contre un mur, pas de balustrade. `passages` : où l'on y monte. */
 export function formeDuBalcon(cases: readonly { readonly q: Vec; readonly sol: string }[], ferme: (milieu: Vec) => boolean, passages: readonly Vec[]): FormeBalcon {
   const k = (x: number, y: number): string => `${Math.round(x * 4)},${Math.round(y * 4)}`;
@@ -61,15 +74,47 @@ export function formeDuBalcon(cases: readonly { readonly q: Vec; readonly sol: s
       i = j + 1;
     }
   }
-  const poteaux = new Map<string, Vec>();
-  const pans: Pan[] = [];
-  bords.forEach(([a, b], bord) => {
-    const n = Math.max(1, Math.round(distance(a, b) / 2.6));
-    const en = (i: number): Vec => ({ x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n });
-    for (let i = 0; i <= n; i++) { const p = en(i); poteaux.set(`${p.x.toFixed(2)},${p.y.toFixed(2)}`, p); }
-    for (let i = 0; i < n; i++) pans.push({ a: en(i), b: en(i + 1), milieu: en(i + 0.5), bord });
-  });
-  return { planchers, bords, poteaux: [...poteaux.values()], pans };
+  return { planchers, bords, ...auxPoteaux(bords, (l) => Math.max(1, Math.round(l / 2.6))) };
+}
+/** Le plus long entre deux poteaux (m). */
+const PORTEE = 3;
+/** Un balcon qui couvre toute sa galerie en a exactement la forme, biais compris : ses poteaux à chaque angle, et la balustrade d'un poteau à l'autre. */
+function formeDesGaleries(bas: PlanMaison, balcons: readonly Balcon[], haut: PlanMaison, peints: ReadonlyMap<number, string>, murs: readonly SegmentMur[], passages: readonly Vec[]): FormeBalcon {
+  const siennes = new Set(balcons.flatMap((b) => b.pieces.map((p) => p.id)));
+  const planchers = balcons.flatMap((b) => b.pieces.flatMap((p) => {
+    const sols = new Map<string, number[]>();
+    for (const k of casesDans([p.contour], haut)) { const s = peints.get(k); if (s) sols.set(s, [...(sols.get(s) ?? []), k]); }
+    const [fond, ...autres] = [...sols].sort((x, y) => y[1].length - x[1].length);
+    if (!fond) return [];
+    const taches = autres.flatMap(([sol, l]) => formeDuBalcon(l.map((k) => { const c = caseDe(k); return { q: centreCase(c.x, c.y), sol }; }), () => true, []).planchers).flatMap((t) => { const c = intersection(p.contour, t.contour); return c.length > 2 ? [{ sol: t.sol, contour: c }] : []; });
+    return [{ sol: fond[0], contour: p.contour as readonly Vec[] }, ...taches];
+  }));
+  // Le tour : là où il n'y a ni pièce de l'étage, ni autre bout de ce balcon.
+  const traits: [Vec, Vec][] = [];
+  for (const s of segmentsMur(bas)) {
+    const [ici, la] = [siennes.has(s.piece), s.autre !== undefined && siennes.has(s.autre)];
+    if (ici === la) continue;
+    const l = distance(s.a, s.b);
+    const n = Math.max(1, Math.round(l / 0.25));
+    const en = (i: number): Vec => ({ x: s.a.x + ((s.b.x - s.a.x) * i) / n, y: s.a.y + ((s.b.y - s.a.y) * i) / n });
+    const longe = (q: Vec): boolean => murs.some((m) => { const o = projeter(q, m.a, m.b); return o.d < 0.35 && o.t > 0 && o.t < 1 && Math.abs(((s.b.x - s.a.x) * (m.b.y - m.a.y) - (s.b.y - s.a.y) * (m.b.x - m.a.x)) / (l * (distance(m.a, m.b) || 1))) < 0.3; });
+    const ouvert = (i: number): boolean => { const q = en(i + 0.5); return !longe(q) && !passages.some((p) => distance(p, q) < 0.62); };
+    for (let i = 0; i < n;) { if (!ouvert(i)) { i++; continue; } let j = i; while (j + 1 < n && ouvert(j + 1)) j++; traits.push([en(i), en(j + 1)]); i = j + 1; }
+  }
+  const bords: [Vec, Vec][] = [];
+  const pareil = (p: Vec, q: Vec): boolean => distance(p, q) < 0.02;
+  for (const [a0, b0] of traits) {
+    let [a, b] = [a0, b0];
+    for (;;) {
+      // Deux morceaux bout à bout, dans la même ligne, n'en font qu'un.
+      const i = bords.findIndex(([c, d]) => { const l = distance(a, b) * distance(c, d) || 1; return Math.abs((b.x - a.x) * (d.y - c.y) - (b.y - a.y) * (d.x - c.x)) / l < 0.01 && [[a, c], [a, d], [b, c], [b, d]].some(([p, q]) => pareil(p!, q!)); });
+      if (i < 0) break;
+      const [[c, d]] = bords.splice(i, 1) as [[Vec, Vec]];
+      [a, b] = pareil(a, c) ? [d, b] : pareil(a, d) ? [c, b] : pareil(b, c) ? [a, d] : [a, c];
+    }
+    bords.push([a, b]);
+  }
+  return { planchers, bords, ...auxPoteaux(bords, (l) => Math.max(1, Math.ceil(l / PORTEE - 0.02))) };
 }
 const formes = new WeakMap<PlanMaison, Map<number, FormeBalcon | null>>();
 /** Le balcon d'un niveau : ses planchers, ses poteaux et ses pans ; null : il n'y en a pas. Dans le repère de la maison. */
@@ -81,10 +126,21 @@ export function balconDe(plan: PlanMaison, n: number): FormeBalcon | null {
   const l = balconsDe(plan, n);
   r = null;
   if (l.length) {
-    const sols = new Map([...lireCarreaux(etageDe(plan, n)!.dalles)].map(([k, sol]) => { const c = caseDe(k); const q = centreCase(c.x, c.y); return [`${q.x},${q.y}`, sol] as const; }));
-    const murs = segmentsMur(planDuNiveau(plan, n)!).filter((s) => s.type === 'exterieur');
+    const peints = lireCarreaux(etageDe(plan, n)!.dalles);
+    const haut = planDuNiveau(plan, n)!;
+    const murs = segmentsMur(haut).filter((s) => s.type === 'exterieur' && s.genre !== 'poteaux');
     const arrivees = (plan.liaisons ?? []).flatMap((x) => (x.dehors && x.vers === n ? [boutLiaison(x, 'tete')] : []));
-    r = formeDuBalcon(l.flatMap((b) => b.cases.map((q) => ({ q, sol: sols.get(`${q.x},${q.y}`) ?? 'bois' }))), (p) => murs.some((s) => projeter(p, s.a, s.b).d < 0.35), arrivees);
+    const pleins = l.filter((b) => couvre(b.pieces.map((p) => p.contour), haut, peints));
+    const formes = [
+      ...(pleins.length ? [formeDesGaleries(planDuNiveau(plan, appuiDe(plan, n))!, pleins, haut, peints, murs, arrivees)] : []),
+      ...l.filter((b) => !pleins.includes(b)).map((b) => formeDuBalcon(b.cases.map((q) => { const c = caseEn(q); return { q, sol: peints.get(cleCase(c.x, c.y)) ?? 'bois' }; }), (p) => murs.some((s) => projeter(p, s.a, s.b).d < 0.35), arrivees)),
+    ];
+    let bord = 0;
+    r = { planchers: [], bords: [], poteaux: [], pans: [] } as { -readonly [K in keyof FormeBalcon]: FormeBalcon[K][number][] };
+    for (const f of formes) {
+      r = { planchers: [...r.planchers, ...f.planchers], bords: [...r.bords, ...f.bords], poteaux: [...r.poteaux, ...f.poteaux], pans: [...r.pans, ...f.pans.map((p) => ({ ...p, bord: p.bord + bord }))] };
+      bord += f.bords.length;
+    }
   }
   m.set(n, r);
   return r;

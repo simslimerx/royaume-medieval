@@ -3,11 +3,11 @@ import type { Vec } from '../rendu/contrat';
 import { arriveeDehors } from './chantier-etages';
 import { poseMonde } from './etat';
 import { GRENIER, appuiDe, avecEtage, estCommence, etageDe, niveauDuMeuble, planDuNiveau, surBalcon, surPoteaux } from './etages-maison';
-import { boite, contient, versLocal, versMonde } from './geometrie';
-import { hallesDe } from './halles';
-import { type PlanMaison, type PlanMurs, estEnMurs } from './plan';
+import { casesDans, couvre, galeries } from './galeries';
+import { contient, versLocal, versMonde } from './geometrie';
+import { type PlanMaison, estEnMurs } from './plan';
 import { type Faute } from './resultat';
-import { type Carreaux, caseDe, caseEn, centreCase, cleCase, ecrireCarreaux, lieuEn, lireCarreaux } from './sols-dedans';
+import { type Carreaux, caseDe, centreCase, ecrireCarreaux, lieuEn, lireCarreaux } from './sols-dedans';
 
 /**
  * Le balcon suit ses poteaux. On tire une rangée de poteaux : le plancher d'au-dessus s'agrandit ou se raccourcit avec elle, et sa balustrade avec lui.
@@ -15,24 +15,6 @@ import { type Carreaux, caseDe, caseEn, centreCase, cleCase, ecrireCarreaux, lie
  */
 export const BALCON_OCCUPE = 'Il y a quelque chose sur ce bout de balcon : ôte-le d’abord.';
 
-/** Les cases d'un lieu (ses morceaux, repère de la maison) qui ne sont pas dans une pièce de l'étage. */
-export function casesDans(formes: readonly (readonly Vec[])[], haut: PlanMaison): number[] {
-  const res = new Set<number>();
-  for (const f of formes) {
-    const b = boite(f);
-    const [p, q] = [caseEn({ x: b.x0, y: b.y0 }), caseEn({ x: b.x1, y: b.y1 })];
-    for (let y = p.y; y <= q.y; y++) for (let x = p.x; x <= q.x; x++) { const c = centreCase(x, y); if (contient(f, c, 0.02) && !lieuEn(haut, c)) res.add(cleCase(x, y)); }
-  }
-  return [...res];
-}
-/** Les galeries à poteaux d'un plan, morceaux réunis. */
-function galeries(p: PlanMaison): Map<string, Vec[][]> {
-  const res = new Map<string, Vec[][]>();
-  if (!estEnMurs(p)) return res;
-  const halles = hallesDe(p as PlanMurs);
-  for (const q of p.pieces) { const s = q.salle ?? q.id; if (halles.has(s)) res.set(s, [...(res.get(s) ?? []), q.contour]); }
-  return res;
-}
 /** La maison, une fois que ses balcons ont suivi les poteaux du dessous ; ou ce qui l'empêche. La même si rien n'a bougé. */
 export function suivreBalcons<T extends PlanMaison>(etat: EtatJeu, avant: PlanMaison | undefined, apres: T): T | Faute {
   let m = apres;
@@ -85,7 +67,7 @@ export function sansToitDeGalerie(plan: PlanMaison, n: number): PlanMaison {
   if (!r) {
     const la = lireCarreaux(haut.dalles);
     const p = planDuNiveau(plan, haut.n)!;
-    const couvertes = new Set([...galeries(ici)].filter(([, f]) => { const c = casesDans(f, p); return c.length > 0 && c.filter((k) => la.has(k)).length >= c.length * 0.95; }).map(([id]) => id));
+    const couvertes = new Set([...galeries(ici)].filter(([, f]) => couvre(f, p, la)).map(([id]) => id));
     m.set(n, (r = couvertes.size ? { ...ici, salles: ici.salles.map((s) => (couvertes.has(s.id) ? { ...s, cour: true as const } : s)), pieces: ici.pieces.filter((q) => !couvertes.has(q.salle ?? q.id)) } : ici));
   }
   return r;

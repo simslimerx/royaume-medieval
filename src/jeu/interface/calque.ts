@@ -1,6 +1,7 @@
 import { MURS, SOLS } from '../../donnees/materiaux';
 import { contourMaison, maisonDe } from '../../modele';
 import { aire } from '../../modele/geometrie';
+import { dansPolygone } from '../../modele/segments-graphe';
 import type { Vec } from '../../rendu/contrat';
 import { decaler } from '../../rendu/formes';
 import { type ObjetScene } from '../../rendu/contrat';
@@ -13,6 +14,7 @@ import { type ModeSol, mesuresSol, rondBrosse } from './outils/brosse';
 import { dessinerReperes, reperesVisibles } from './reperes';
 import type { PastilleDeLit } from './lits';
 import { direAimants, enMetres } from './outils/suivi';
+import { type ZoneDuNiveau, zoneDuNiveau } from './outils/zone';
 import type { Session } from './session';
 
 /**
@@ -108,11 +110,29 @@ export function creerCalque(s: Session, calme = false): Calque {
     g.globalAlpha = 1;
   };
 
+  const chemin = (l: ZoneDuNiveau['contours']): void => { for (const c of l) { c.forEach((p, i) => { const q = ecran(p); if (i) g.lineTo(q.x, q.y); else g.moveTo(q.x, q.y); }); g.closePath(); } };
+  const decouperZone = (z: ZoneDuNiveau, dedans: boolean): void => { g.beginPath(); if (!dedans) g.rect(-9999, -9999, 29999, 29999); chemin(z.contours); g.clip('evenodd'); };
+  /** La zone à peindre d'un étage, à peine marquée : on voit où le sol s'arrêtera. */
+  const montrerZone = (z: ZoneDuNiveau): void => {
+    g.beginPath();
+    chemin(z.contours);
+    g.fillStyle = 'rgba(240,192,74,0.13)';
+    g.fill();
+    for (const c of z.contours) ligne(c, 'rgba(240,192,74,0.8)', 1.5, { ferme: true, tirets: [7, 6] });
+  };
   /** Le trait de l'outil Sol : les cases qu'il changerait, celles qu'il laisse, et le rond du pinceau. */
-  const peindreTrait = (): void => {
+  const peindreTrait = (zone: ZoneDuNiveau | null): void => {
     const { brosse: b, camera } = s;
     const c = COTE_DALLE * camera.vue.echelle;
-    const cases = (liste: readonly { x: number; y: number }[], teinte: string, alpha: number): void => {
+    const cases = (liste: readonly { x: number; y: number; lieu?: string }[], teinte: string, alpha: number): void => {
+      if (zone) {
+        // À un étage : dedans, le trait s'arrête aux murs ; dehors, c'est un balcon, qui commence derrière eux.
+        const dedansDe = (k: { x: number; y: number; lieu?: string }): boolean => zone.fermee || !!k.lieu || zone.fermes.some((q) => dansPolygone(q, { x: (k.x + 0.5) * COTE_DALLE, y: (k.y + 0.5) * COTE_DALLE }));
+        const [dans, hors] = [liste.filter(dedansDe), liste.filter((k) => !dedansDe(k))];
+        for (const [l, dedans] of [[dans, true], [hors, false]] as const) if (l.length) { g.save(); decouperZone(zone, dedans); remplir(l, teinte, alpha); g.restore(); }
+      } else remplir(liste, teinte, alpha);
+    };
+    const remplir = (liste: readonly { x: number; y: number }[], teinte: string, alpha: number): void => {
       g.beginPath();
       for (const k of liste) { const q = ecran({ x: k.x * COTE_DALLE, y: k.y * COTE_DALLE }); g.rect(q.x, q.y, c + 0.5, c + 0.5); }
       g.globalAlpha = alpha;
@@ -178,7 +198,7 @@ export function creerCalque(s: Session, calme = false): Calque {
     g.setLineDash([]);
   };
 
-  const tracer = (): void => {
+  const tracer = (zone: ZoneDuNiveau | null): void => {
     const { trace: t, camera } = s;
     const { visee: v, chaine } = t;
     const mur = s.main?.genre === 'mur';
@@ -191,11 +211,14 @@ export function creerCalque(s: Session, calme = false): Calque {
       for (const a of v.r.ok ? aimants : []) if (a.points.length > 1) ligne(a.points, a.sens === 'equerre' || a.sens === 'biais' ? 'rgba(240,192,74,0.5)' : OR, 1.5, { tirets: [6, 5] });
       if (v.depuis) {
         const ep = sol ? s.brosse.largeur * camera.vue.echelle : mur ? Math.max(5, (s.hauteur === 'muret' ? EPAISSEUR_MURET : (MURS[s.materiaux.mur ?? 'bois']?.epaisseur ?? 0.3)) * camera.vue.echelle) : 5;
+        g.save();
+        if (sol && zone && (zone.fermee || zone.fermes.some((q) => dansPolygone(q, v.depuis!)))) decouperZone(zone, true);
         g.globalAlpha = 0.75;
         // Des poteaux : une file de ronds, pas un mur.
         if (!sol) ligne([v.depuis, point], SOMBRE, mur && s.hauteur === 'poteaux' ? 4 : ep + 3, { bout: 'round' });
         ligne([v.depuis, point], v.r.ok ? (sol ? (SOLS[s.brosse.sol]?.teinte ?? OR) : mur ? (MURS[s.materiaux.mur ?? 'bois']?.teinte ?? OR) : OR) : ROUGE, ep, { bout: 'round', ...(mur && s.hauteur === 'poteaux' && { tirets: [0.1, 1.2 * camera.vue.echelle] }) });
         g.globalAlpha = 1;
+        g.restore();
         ligne([v.depuis, point], v.r.ok ? CREME : '#ffd9cf', 1.5);
       }
       if (!v.r.ok && v.r.zone && v.r.zone.length > 1) ligne(v.r.zone, ROUGE, 3, { ferme: v.r.zone.length > 2 });
@@ -307,7 +330,7 @@ export function creerCalque(s: Session, calme = false): Calque {
       const aMontrer = reperesVisibles(s);
       // La même liste tant que ce sont les mêmes : sinon, le calque se repeindrait à chaque image.
       if (aMontrer.length !== reperes.length || aMontrer.some((c, i) => c !== reperes[i])) reperes = aMontrer;
-      const cle = [reperes, travaux, lits, seme && s.pinceau.version, garde?.x, garde?.y, s.partie.etat.simulation?.parcelles, but?.x, but?.y, s.trace.version, vue.cx, vue.cy, vue.echelle, largeur, hauteur, dpr, s.camera.zone.y0, pouls.length, s.brosse.version, s.hauteur, s.materiaux, s.main?.genre];
+      const cle = [s.partie.niveau, s.partie.niveau && s.partie.version, reperes, travaux, lits, seme && s.pinceau.version, garde?.x, garde?.y, s.partie.etat.simulation?.parcelles, but?.x, but?.y, s.trace.version, vue.cx, vue.cy, vue.echelle, largeur, hauteur, dpr, s.camera.zone.y0, pouls.length, s.brosse.version, s.hauteur, s.materiaux, s.main?.genre];
       if (!pouls.length && cle.length === vu.length && cle.every((x, i) => x === vu[i])) return;
       vu = cle;
       const [l, ht] = [Math.round(largeur * dpr), Math.round(hauteur * dpr)];
@@ -325,9 +348,11 @@ export function creerCalque(s: Session, calme = false): Calque {
       lits.forEach(marquerLit);
       travaux.forEach(marquerTravail);
       if (but) marquerBut(but);
-      peindreTrait();
+      const zone = zoneDuNiveau(s);
+      if (zone) montrerZone(zone);
+      peindreTrait(zone);
       pulser(pouls);
-      tracer();
+      tracer(zone);
     },
   };
 }

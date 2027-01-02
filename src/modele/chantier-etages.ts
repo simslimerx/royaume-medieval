@@ -6,6 +6,7 @@ import { GRENIER, NOMS_NIVEAU, appuiDe, avecEtage, copierHauts, enEtage, estComm
 import { estHalle, hallesDe } from './halles';
 import { ajouterPlages, masqueVide, plagesDe } from './masque';
 import { type EtageMaison, type Liaison, type Lucarne, type Niveau, type PlanMaison, type PlanMurs, type Salle, estEnMurs, placerOuvertures, segmentsMur } from './plan';
+import { couvre } from './galeries';
 import { deduireSalles, normaliserMurs } from './graphe';
 import { decouper } from './faces';
 import { deriver } from './pont';
@@ -399,7 +400,7 @@ export function lucarnesVues(plan: PlanMaison): readonly Lucarne[] {
 // ───────────── Le balcon ─────────────
 
 /** Un plancher à l'air libre, porté par les poteaux du dessous. `cases` : le milieu de chacune, dans le repère de la maison. */
-export interface Balcon { readonly n: number; readonly pieces: readonly PlanMaison['pieces'][number][]; readonly cases: readonly Vec[]; readonly sols: ReadonlyMap<string, number> }
+export interface Balcon { readonly n: number; readonly pieces: readonly PlanMaison['pieces'][number][]; readonly cases: readonly Vec[]; readonly sols: ReadonlyMap<string, number>; /** En m² : toute la galerie, biais compris, quand le plancher la couvre ; sinon ses cases. */ readonly surface: number }
 const balcons = new WeakMap<PlanMaison, Map<number, readonly Balcon[]>>();
 /** Ce qui est peint à ce niveau au-dessus des poteaux du bas, hors de toute pièce. */
 export function balconsDe(plan: PlanMaison, n = 1): readonly Balcon[] {
@@ -413,12 +414,15 @@ export function balconsDe(plan: PlanMaison, n = 1): readonly Balcon[] {
     const [haut, dessous] = [planDuNiveau(plan, n)!, planDuNiveau(plan, appuiDe(plan, n))!];
     const halles = new Map<string, PlanMaison['pieces'][number][]>();
     for (const p of dessous.pieces) if (estHalle(dessous, p.id)) halles.set(p.salle ?? p.id, [...(halles.get(p.salle ?? p.id) ?? []), p]);
-    const cases = [...lireCarreaux(e.dalles)].flatMap(([k, sol]) => { const c = caseDe(k); const q = centreCase(c.x, c.y); return lieuEn(haut, q) ? [] : [{ q, sol }]; });
+    const peints = lireCarreaux(e.dalles);
+    const cases = [...peints].flatMap(([k, sol]) => { const c = caseDe(k); const q = centreCase(c.x, c.y); return lieuEn(haut, q) ? [] : [{ q, sol }]; });
     r = [...halles.values()].flatMap((pieces): Balcon[] => {
       const la = cases.filter(({ q }) => pieces.some((p) => contient(p.contour, q, 0.05)));
       const sols = new Map<string, number>();
       for (const { sol } of la) sols.set(sol, (sols.get(sol) ?? 0) + 0.25);
-      return la.length ? [{ n, pieces, cases: la.map((x) => x.q), sols }] : [];
+      if (!la.length) return [];
+      const entiere = pieces.reduce((s, p) => s + Math.abs(aire(p.contour)), 0);
+      return [{ n, pieces, cases: la.map((x) => x.q), sols, surface: couvre(pieces.map((p) => p.contour), haut, peints) ? entiere : Math.min(entiere, la.length * 0.25) }];
     });
   }
   m.set(n, r);
@@ -431,7 +435,7 @@ export function partCouverte(plan: PlanMaison, n: number): number {
   if (!ici || n < 0 || au === undefined) return 0;
   const haut = piecesFermees(planDuNiveau(plan, au)!).map((p) => p.contour);
   const total = ici.pieces.reduce((s, p) => s + Math.abs(aire(p.contour)), 0);
-  const pris = ici.pieces.reduce((s, p) => s + haut.reduce((t, h) => t + Math.abs(aire(intersection(p.contour, h))), 0), 0) + balconsDe(plan, au).reduce((s, b) => s + b.cases.length * 0.25, 0);
+  const pris = ici.pieces.reduce((s, p) => s + haut.reduce((t, h) => t + Math.abs(aire(intersection(p.contour, h))), 0), 0) + balconsDe(plan, au).reduce((s, b) => s + b.surface, 0);
   return total > 0 ? Math.min(1, pris / total) : 0;
 }
 

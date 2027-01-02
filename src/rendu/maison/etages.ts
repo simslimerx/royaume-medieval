@@ -146,7 +146,13 @@ function enCommencant(plan: PlanMaison, n: number): ObjetScene[] {
       for (const q of bords) { q.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y))); c.closePath(); }
       c.fill();
       c.restore();
+      c.save();
+      c.beginPath();
+      // Le sol s'arrête au pied des murs, comme il s'arrêtera une fois l'étage fermé.
+      for (const b of contourDe(bas)) { decaler(b, -0.14).forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y))); c.closePath(); }
+      c.clip();
       sols.forEach((p, i) => { dessinerSol(c, { contour: [...p.contour], sol: p.sol }, p.contour, 77 + i, env); contourEncre(c, p.contour, { ep: TRAIT.moyen, graine: 5 + i }); });
+      c.restore();
     }),
     ...(ici.murs?.length ? creerMaison(nu({ ...ici, dalles: undefined }), { opaciteToit: 0 }).map((o): ObjetScene => ({ ...o, couche: 'toit' })) : []),
     ...arrivees.map((x) => objet('toit', (c) => dansLiaison(c, x, () => {

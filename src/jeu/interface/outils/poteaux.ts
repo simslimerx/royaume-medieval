@@ -58,7 +58,7 @@ export function tirerPoteau(s: Session, { cible, point }: PrisePoteau, depart: V
   return new Suivi(s, base, (doigt) => {
     const q = s.camera.versMonde(doigt);
     const vise = { x: q.x + point.x - p0.x, y: q.y + point.y - p0.y };
-    const e = cible.genre === 'coin' ? essaiCoin(s, d.etat, cible, vise, s.aimant, true) : cible.genre === 'pan' ? essaiPan(s, d.etat, cible, distanceMur(d.etat, cible.maisonId, cible.murId, vise)) : null;
+    const e = cible.genre === 'coin' ? essaiCoin(s, d.etat, cible, vise) : cible.genre === 'pan' ? essaiPan(s, d.etat, cible, distanceMur(d.etat, cible.maisonId, cible.murId, vise)) : null;
     if (!e) return null;
     const { r } = e;
     return { ...e, r: r.ok ? s.partie.surLeTout(() => { if (!d.a) return r; const x = rendreOutils(reel, d.a as Niveau, r.etat); return x.ok ? { ...r, etat: x.etat } : x; }, base) : r };
