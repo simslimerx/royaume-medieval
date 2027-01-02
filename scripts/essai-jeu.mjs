@@ -11798,6 +11798,9 @@ async function sousSols(vue) {
     await photo(o, 'zone-premier-trait');
     for (const y of [2.9, 4.8]) await trait([1, y], [5.9, y]);
     await photo(o, 'zone-et-prix');
+    // Le prix ne cache aucun bouton de la colonne.
+    const caches = await o.lire(() => { const p = document.querySelector('.ligne-prix-k').getBoundingClientRect(); const q = document.querySelector('.etages.maison').getBoundingClientRect(); return !document.documentElement.classList.contains('bureau') && p.right > q.left && p.left < q.right && p.bottom > q.top && p.top < q.bottom; });
+    verifier(!caches, 'le prix et la colonne des étages ne se recouvrent pas');
     verifier(/jours?/.test(await ligne(o)), `le prix et le temps (${await ligne(o)})`);
     // Vers le ruisseau : le pinceau s'arrête, et l'on dit pourquoi.
     await o.autour({ x: C.x - 0.5, y: d.chez.y }, 4.5);

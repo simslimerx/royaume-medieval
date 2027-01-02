@@ -7,14 +7,15 @@ import { casesDuSousSol } from '../../src/modele/sous-sol-terrain';
 import * as C from '../../src/modele/chantier-etages';
 import { dupliquerBati } from '../../src/modele/retouches';
 import * as S from '../../src/simulation';
-import { liaisonDebout, voleeFaite } from '../../src/simulation/etages-maisons';
+import { liaisonDebout, niveauxBatis, voleeFaite } from '../../src/simulation/etages-maisons';
 import type { Personne } from '../../src/simulation/contrat';
 import { relireCreusements } from '../../src/simulation/creusements-etat';
 import { heuresAuMetre } from '../../src/simulation/donnees/sous-sols';
 import { ID_JOUEUR } from '../../src/simulation/donnees/depart';
 import { batiMaisonDe } from '../../src/simulation/bati';
 import { nouvellePersonne } from '../../src/simulation/gens';
-import { gardeDeLaPlace, sortieDesCases, vinALaPlace } from '../../src/simulation/sous-sols';
+import { ouvrir } from '../../src/simulation/monde';
+import { gardeDeLaPlace, piocher, sortieDesCases, trouvailles, vinALaPlace } from '../../src/simulation/sous-sols';
 import { casesCreusees } from '../../src/simulation/trous';
 import { comparer, ecarts } from './comptes';
 import { brancher, ok } from './joueur';
@@ -158,6 +159,28 @@ describe('la pierre qui sort', () => {
     expect(Object.keys(grand).sort()).toEqual(['argile', 'charbon', 'minerai_fer', 'pierre', 'sable'].filter((r) => grand[r as 'pierre']));
     expect(grand.argile! + grand.sable!).toBeLessThan(1500);
     expect((grand.charbon ?? 0) + (grand.minerai_fer ?? 0)).toBeLessThan(250);
+  });
+});
+
+describe('ce que l’on trouve en creusant', () => {
+  it('l’argile, le sable… se disent une seule fois par sorte, une journée, et la pierre jamais', () => {
+    const L = zone(descendre(logis({ mur: 'bois' })), -1, 0, 0, 14, 12);
+    const m = ouvrir(S.avancer(L.e, 1 / 60));
+    const v = niveauxBatis(m.etat.maisons.find((h) => h.id === L.id)!)[0]!;
+    const sorti: Record<string, number> = {};
+    const dites: string[] = [];
+    for (let i = 0; i < 200; i++) {
+      piocher(m, v, heuresAuMetre(-1), (r, q) => { sorti[r] = (sorti[r] ?? 0) + q; });
+      for (const t of m.sim.demeures!.creusements!.trouve ?? []) if (!dites.includes(`${t.ressource}/${t.x},${t.y}`)) dites.push(`${t.ressource}/${t.x},${t.y}`);
+    }
+    const autres = Object.keys(sorti).filter((r) => r !== 'pierre');
+    expect(sorti['argile'] ?? 0).toBeGreaterThan(1);
+    expect(dites.map((d) => d.split('/')[0]).sort()).toEqual(autres.sort());
+    const phrases = (): string[] => trouvailles(m).map((t) => t.phrase);
+    expect(phrases()).toContain('En creusant, tu as trouvé de l’argile.');
+    expect(relireCreusements(JSON.parse(JSON.stringify(m.sim.demeures!.creusements)))).toEqual(m.sim.demeures!.creusements);
+    m.sim.pas += 24 * 60 + 1;
+    expect(phrases()).toEqual([]);
   });
 });
 

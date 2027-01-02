@@ -27,6 +27,7 @@ import { reste as reste_ } from './caravane';
 import { boucheLaPorte } from '../modele/regles';
 import { bientotCoupe } from './autre-rive';
 import { trouvaille } from './montagne';
+import { trouvailles } from './sous-sols';
 import { alertesTerre } from './terrassement';
 import { creuseDe, logementDe } from './roche';
 import { OUTILS } from './donnees/chantiers';
@@ -256,6 +257,7 @@ export const alertes = parEtat((recu: EtatJeu): readonly Alerte[] => {
   const roche = trouvaille(m);
   for (const x of alertesTerre(m)) dit(x.id, 'info', x.phrase, { ou: x.ou });
   if (roche) dit('roche', 'info', roche.phrase, { ou: roche.ou });
+  for (const t of trouvailles(m)) dit(`trouve-${t.ressource}`, 'info', t.phrase, { ou: t.ou });
   if (vit && m.sim.visiteurs && prochainPassage(m.jour, m.sim.familles?.village?.reputation).dans === 1) dit('marchand', 'info', 'Le marchand passe demain : prépare ce que tu veux vendre.');
 
   // Les gens.

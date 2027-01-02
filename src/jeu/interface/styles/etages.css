@@ -29,3 +29,6 @@
 @media (prefers-reduced-motion: reduce) { .etages.maison, .etages.maison .niveau { transition: none; } }
 /* En paysage, Annuler et Refaire sont au-dessus : la colonne commence sous eux. */
 @media (orientation: landscape) { .etages.maison { top: calc(104px + env(safe-area-inset-top)); max-height: calc(100% - 112px - env(safe-area-inset-top)); } }
+/* Pendant que l'on bâtit à un étage, le prix et la colonne se montrent ensemble : chacun sa place, tous les boutons se touchent. */
+@media (orientation: portrait) { #jeu:has(.ligne-prix-k:not([hidden])) .etages.maison { bottom: calc(var(--bas, 68px) + 98px); } }
+@media (orientation: landscape) { :root:not(.bureau) #jeu:has(.etages.maison.la) .ligne-prix-k { right: calc(100% + 66px); } }

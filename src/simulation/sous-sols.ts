@@ -1,5 +1,5 @@
 import type { EtatJeu } from '../jeu/contrat';
-import type { IdRessource } from '../donnees/ressources';
+import { RESSOURCES, type IdRessource } from '../donnees/ressources';
 import { boutLiaison, niveauxDeLiaison } from '../modele/chantier-etages';
 import { GRENIER, etageDe, estCommence, planDuNiveau } from '../modele/etages-maison';
 import { centreDeGravite, versMonde } from '../modele/geometrie';
@@ -39,8 +39,8 @@ function ecrire(m: Monde, creusements: Creusements): void {
 }
 function ouvrir(m: Monde, n: number, cases: Iterable<number>): void {
   const la = new Set([...casesCreusees(m.etat, n), ...cases]);
-  const trous = creusementsDe(m.etat)?.trous ?? [];
-  ecrire(m, { trous: [...trous.filter((t) => t.n !== n), { n, plages: enPlages(la) }].sort((a, b) => b.n - a.n) });
+  const { trous = [], ...reste } = creusementsDe(m.etat) ?? {};
+  ecrire(m, { ...reste, trous: [...trous.filter((t) => t.n !== n), { n, plages: enPlages(la) }].sort((a, b) => b.n - a.n) });
 }
 
 // ───────────── Le poste « creuser » ─────────────
@@ -201,6 +201,21 @@ export function sortieDesCases(etat: EtatJeu, cases: Iterable<number>, n: number
   }
   return res;
 }
+/** Une journée (en minutes de jeu) : le temps que la phrase reste. */
+const DIRE = 24 * 60;
+/** De l'argile, du sable, du charbon, du fer : on le dit, une seule fois par sorte sous une même maison. Pour s'en passer : ôter cet appel et `trouvailles`. */
+function annoncer(m: Monde, v: PlanMaison, n: number, sort: Contenu, ou: Vec): void {
+  const neuves = entrees(sort).map(([r]) => r).filter((r) => r !== 'pierre');
+  if (!neuves.length) return;
+  const la = casesCreusees(m.etat, n);
+  const deja = sortieDesCases(m.etat, [...casesDuPlan(v)].filter((k) => la.has(k)), n);
+  const dites = neuves.filter((r) => !deja[r]).map((ressource) => ({ pas: m.sim.pas, ressource, x: ou.x + 0.5, y: ou.y + 0.5 }));
+  if (dites.length) { const c = creusementsDe(m.etat); ecrire(m, { trous: c?.trous ?? [], trouve: [...(c?.trouve ?? []).filter((t) => m.sim.pas - t.pas <= DIRE), ...dites] }); }
+}
+/** Ce que l'on vient de trouver en creusant. */
+export const trouvailles = (m: Pick<Monde, 'etat' | 'sim'>): { ressource: IdRessource; phrase: string; ou: Vec }[] =>
+  (m.sim.demeures?.creusements?.trouve ?? []).filter((t) => m.sim.pas - t.pas <= DIRE).map(({ ressource, x, y }) => ({ ressource, phrase: `En creusant, tu as trouvé ${TROUVE[ressource] ?? RESSOURCES[ressource].nom.toLowerCase()}.`, ou: { x, y } }));
+const TROUVE: Partial<Record<IdRessource, string>> = { argile: 'de l’argile', sable: 'du sable', charbon: 'du charbon', minerai_fer: 'du minerai de fer' };
 /**
  * Des heures de pioche. Chaque carré fini s'ouvre, et ce qu'il contenait est à terre, en bas. Rend les heures qui restent sur le carré entamé.
  * `poser` : `poserASol` (`stocks.ts`).
@@ -212,6 +227,7 @@ export function piocher(m: Monde, v: PlanMaison, heures: number, poser: (r: IdRe
     if (heures < faut - 1e-9) return heures;
     heures -= faut;
     const sort = sortieDesCases(m.etat, q.cases, n);
+    annoncer(m, v, n, sort, q.ou);
     ouvrir(m, n, q.cases);
     for (const [r, k] of entrees(sort)) { noter(m, 'recolte', r, k); poser(r, k, { x: q.ou.x + 0.5, y: q.ou.y + 0.5 }, solDuNiveau(n)!); }
   }
