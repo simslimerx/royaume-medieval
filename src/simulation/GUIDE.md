@@ -1308,3 +1308,15 @@ Réglage `simulation.demeures`, posé par `activerDemeures` ; ÉTEINT (`MAISONS_
 - **À l'écran** : `Affichage.niveau` (moteur : `moteur/niveaux.ts`) ; dans Construire, `Partie.niveau` donne aux outils une partie où chaque maison n'a que ce niveau (`Partie.entier` et `surLeTout` font le chemin inverse) ; la colonne est dans `interface/niveaux-maison.ts`, les quatre tuiles dans `interface/construire/hauts.ts`.
 - **Le balcon** : géométrie et pans de la balustrade dans `src/modele/balustrade.ts` ; `EtageMaison.balustrade` garde le modèle et les pans ôtés (absent : bois simple, tout autour). Les trois autres modèles se paient au mètre (`BALUSTRADES`, `donnees/etages-maisons.ts`) ; `balustradeDebout` dit laquelle est là en attendant. Ce qui est posé dessus (`EtageMaison.dehors`) se bâtit par `exterieursPartout`.
 - **Simplifications voulues** : ce qu'on laisse tomber là-haut rejoint un tas du bas, au même endroit ; on n'ajoute pas un étage pendant que l'on agrandit le bas.
+
+### Les maisons qui vieillissent (lot 5)
+
+- **L'état** : `demeures.soins` (l'âge, socle), `demeures.ruines`, et `demeures.incidents` (`incidents-etat.ts` : visites commencées, petits ennuis, débris). Son absence veut dire « ce pays n'a jamais vu ce lot » : toutes les maisons sont neuves au premier minuit, même si `demeures` est là depuis des années.
+- **L'horloge** : `maisons-temps.ts` (`tenirMaisons`), une fois par jour à minuit. `vieillir.ts` : `passerUnJour`. `SoinMaison.attend` égal à `soin` : jamais entretenue, elle vieillit dès le premier jour (torchis, six ans au jour près). Après une visite : un an couvert, puis un an d'attente, puis elle vieillit.
+- **Qui entretient** (`gardienDe`) : le joueur pour les siennes et celles qu'il loue ; une famille pour celle qu'elle a bâtie ou achetée (elle ne vieillit pas) ; personne pour une maison laissée.
+- **Le travail** `entretenir_maison` (clés `d:maison/visite/…`, `d:maison/incident/…`, `d:maison/ruine/…`) : `sEnCharge` dit qui s'y met. Une réparation garde la tâche `reparer` (`toit:<maison>`) ; `Travail.ouvrage` la range avec l'entretien. Ses gens entretiennent toutes les maisons du joueur, même dans une zone personnelle : ils restent dehors.
+- **Réparer** : un seul bouton, un seul prix. `mursAReparer` s'ajoute au toit dans `cible` (`usure.ts`) ; finie, `remettreANeuf`.
+- **Les pertes** : `PERTES` (`donnees/vieillir.ts`), lues par `gens.ts` (froid, sommeil), `avoir.ts` (valeur), `TerreFamille.rabais` (loyer), `village.ts` (estime des ruines).
+- **Tomber** (`ruines.ts`) : les comptes restent justes, `Ruine.reste` et `Debris.perdu` disent où tout est passé. Les sous-sols restent dans `Ruine.plan.etages`. On ne bâtit pas sur une ruine (`ruineSous`).
+- **Dessin** : `rendu/maison/decrepit.ts` (murs et sols), `ruine.ts`, `ennuis.ts`, `rendu/meubles/usure.ts`. L'âge voyage dans `EtatDuToit.murs` ; une ruine est une pose `recolte` (`quoi: 'ruine'`).
+- **Vue** : `npm run essai -- --vue=vieillir` ; village d'essai : `src/jeu/banc/vieillir.ts`.

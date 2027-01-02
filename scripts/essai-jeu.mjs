@@ -11551,7 +11551,7 @@ async function maisonsVieilles(vue) {
       }
       const f = await fiche(o, { maisonId: d.ids.torchis }, d.ou.torchis);
       const murs = f.lignes.find((l) => l.id === 'etat-maison');
-      verifier(murs?.court === ['Comme neuve', 'Patinée', 'Usée', 'Délabrée'][age], `${taille} : la fiche dit « ${mot} » (${JSON.stringify(murs)})`);
+      verifier(murs?.court === ['Comme neufs', 'Patinés', 'Usés', 'Délabrés'][age], `${taille} : la fiche dit « ${mot} » (${JSON.stringify(murs)})`);
       verifier(f.lignes.filter((l) => l.id === 'reparer').length === (age ? 1 : 0), `${taille} : un seul bouton Réparer (${JSON.stringify(f.lignes.map((l) => l.nom))})`);
       if (age) verifier(/Réparer la maison/.test(f.lignes.find((l) => l.id === 'reparer').nom), 'il répare la maison, toit et murs');
       await photo(o, `fiche-${mot}`);

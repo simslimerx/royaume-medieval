@@ -8,7 +8,7 @@ import { type Fiche, type LigneFiche, proposer } from './fiches';
 import { ID_JOUEUR, type VueRuine, demanderRuine, entretenirMoiMeme, lireIncidents, lireRuines, lireVieillir, ordonner } from './lectures';
 
 /** Une maison qui vieillit : son état, sa visite de l'année et ses petits ennuis ; et la fiche d'une ruine. Sans DOM. */
-const ETATS = { neuve: 'Comme neuve', patinee: 'Patinée', usee: 'Usée', delabree: 'Délabrée', ruine: 'En ruine' } as const;
+const ETATS = { neuve: 'Comme neufs', patinee: 'Patinés', usee: 'Usés', delabree: 'Délabrés', ruine: 'En ruine' } as const;
 const aDesGens = (etat: EtatJeu): boolean => !!etat.simulation?.personnes.some((p) => p.statut === 'solde');
 const jours = (n: number): string => { const j = Math.max(1, Math.ceil(n)); return `${j} jour${j > 1 ? 's' : ''}`; };
 const lui = (e: EtatJeu, cle: string) => ordonner(e, ID_JOUEUR, { genre: 'reprendre', cle });
@@ -65,7 +65,7 @@ export function ficheRuine(etat: EtatJeu, id: string): Fiche | null {
         question: { titre: 'Déblayer cette ruine ?', texte: `Il n’en restera rien. ${rend ? `Tu reprends ${rend}. ` : ''}Pour rebâtir, passe par Construire.` },
       }),
       ...(r.demande && gens ? [proposer(etat, { id: 'aider', nom: 'Les aider', bouton: 'Aider', detail: 'À plusieurs, cela va plus vite.' }, { genre: 'reprendre', cle }, cle)] : []),
-      ...(!r.laissee && !r.demande ? [{ id: 'laisser', nom: 'La laisser à la nature', bouton: 'Laisser', detail: 'Le jeu n’en parlera plus. Elle ne disparaît jamais seule.', sorte: 'proposee' as const, ordre: (e: EtatJeu) => demanderRuine(e, id, 'laisser'), dit: () => 'L’herbe et le lierre la prendront.' }] : []),
+      ...(!r.laissee && !r.demande ? [{ id: 'laisser', nom: 'La laisser', bouton: 'Laisser', detail: 'La nature la prendra. Elle ne disparaît jamais seule.', sorte: 'proposee' as const, ordre: (e: EtatJeu) => demanderRuine(e, id, 'laisser'), dit: () => 'L’herbe et le lierre la prendront.' }] : []),
     ],
   };
 }
