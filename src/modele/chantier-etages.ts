@@ -2,7 +2,7 @@ import { COTE_DALLE, type Dallage, type EtatJeu, type MeublePose } from '../jeu/
 import type { Vec } from '../rendu/contrat';
 import { contoursMonde, maisonDe, numeros, pieceSous, poseMonde, rattacherA, remplacerMaison, tailleMeuble } from './etat';
 import { aire, contient, distance, intersection, projeter, rectangle, versLocal, versMonde } from './geometrie';
-import { GRENIER, NOMS_NIVEAU, appuiDe, avecEtage, copierHauts, enEtage, estCommence, etageCommence, etageDe, niveauDuMeuble, niveauxDe, neTientPlus, niveauxFaits, planDuNiveau, porteUnPlancher, rendreNiveau, tientDessus, vueDuNiveau } from './etages-maison';
+import { GRENIER, NOMS_NIVEAU, appuiDe, avecEtage, copierHauts, enEtage, estCommence, etageCommence, etageDe, niveauDuMeuble, niveauxDe, neTientPlus, niveauxFaits, planDuNiveau, porteUnPlancher, rendreNiveau, surBalcon, surPoteaux, tientDessus, vueDuNiveau } from './etages-maison';
 import { estHalle, hallesDe } from './halles';
 import { ajouterPlages, masqueVide, plagesDe } from './masque';
 import { type EtageMaison, type Liaison, type Lucarne, type Niveau, type PlanMaison, type PlanMurs, type Salle, estEnMurs, placerOuvertures, segmentsMur } from './plan';
@@ -38,6 +38,7 @@ export const RAISONS_ETAGE = {
   deux: 'Une maison porte deux étages au plus, et un grenier.',
   dessous: 'Ferme d’abord les murs de l’étage.',
   plusHaut: 'Le grenier est plus haut : pose l’escalier à l’étage.',
+  objet: 'Un objet du balcon gêne un mur : pousse-le d’abord.',
   terrasse: 'Le grenier a un balcon que cet étage ne porterait pas : ôte-le d’abord.',
   arrivee: 'L’escalier arrive ici : trace d’abord la pièce où il mène.',
   place: 'Il n’y a pas la place ici.',
@@ -125,7 +126,7 @@ function grenierNu(dessous: PlanMurs, sol: string, id: (genre: string) => string
   const creuse = (s: Salle): boolean => { const q = contourSalle(g, s).map(({ x, y }) => ({ x, y })); return !dessous.pieces.some((p) => decouper(q).some((c) => Math.abs(aire(intersection(c, p.contour))) > 0.1)); };
   const salles = deduireSalles(g, null, num, sol).map((s) => (creuse(s) ? { ...s, cour: true as const } : s));
   const { dalles: _d, souvenirs: _s, ...nu } = dessous;
-  return enEtage(GRENIER, deriver(nu, g, salles));
+  return enEtage(GRENIER, daplomb(deriver(nu, g, salles), num));
 }
 export type Destination = 'etage' | 'grenier';
 /** « Il mène où ? » : pourquoi un escalier parti du niveau `n` ne peut pas mener là ; null : il le peut, que ce niveau existe déjà ou soit à bâtir. */
@@ -156,9 +157,14 @@ export function commeEnBas(etat: EtatJeu, maisonId: string, n: Niveau): Resultat
   const neuf = maisonDe(r.etat, maisonId)!;
   const suite = avecEtage({ ...neuf, ...(m.liaisons && { liaisons: m.liaisons }) }, n, { ...etageDe(neuf, n)!, ...(e.dalles && { dalles: e.dalles }) });
   const la = planDuNiveau(suite, n)!;
-  const dalles = ecrireCarreaux(new Map([...lireCarreaux(e.dalles)].filter(([k, sol]) => { const c = caseDe(k); const l = lieuEn(la, centreCase(c.x, c.y)); return !!l && l.sol !== sol; })));
+  // Dans une pièce, le sol peint est le sien ; sur des poteaux, c'est un balcon, avec sa balustrade et ce qu'on y a posé.
+  const dalles = ecrireCarreaux(new Map([...lireCarreaux(e.dalles)].filter(([k, sol]) => { const c = caseDe(k); const q = centreCase(c.x, c.y); const l = lieuEn(la, q); return l ? l.sol !== sol : surPoteaux(suite, n, q); })));
   const { dalles: _d, ...nu } = etageDe(suite, n)!;
-  return { ...r, etat: { ...r.etat, maisons: remplacerMaison(r.etat, accorderLiaisons(avecEtage(suite, n, { ...nu, ...(dalles.length && { dalles }) }))) } };
+  const finie = accorderLiaisons(avecEtage(suite, n, { ...nu, ...(dalles.length && { dalles }), ...(e.balustrade && { balustrade: e.balustrade }), ...(e.dehors && { dehors: e.dehors }) }));
+  // Posé tout au bord, il serait maintenant dans un mur ou dans une pièce : on le dit, comme pour des murs tracés à la main.
+  const gene = [...(e.dehors ?? []).filter((x) => !surBalcon(finie, n, x)), ...etat.meubles.filter((x) => x.maisonId === maisonId && niveauDuMeuble(x) === n && !surBalcon(finie, n, x) && !lieuEn(la, x))][0];
+  if (gene) return echec(RAISONS_ETAGE.objet, [versMonde(m, gene)]);
+  return { ...r, etat: { ...r.etat, maisons: remplacerMaison(r.etat, finie) } };
 }
 /** Ôte un niveau vide, et les escaliers qui n'y mènent plus. */
 export function retirerNiveau(etat: EtatJeu, maisonId: string, n: Niveau): ResultatDetaille {

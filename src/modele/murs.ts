@@ -12,7 +12,7 @@ import { ecrireCarreaux, lireCarreaux, partager, transposer } from './sols-dedan
 import { aire, boite, contient, distance, estPoint, fois, intersection, largeurMin, milieu, moins, penetration, plus, projeter, rectangle, scalaire, segmentDans, versLocal, versMonde } from './geometrie';
 import { type Graphe, type Numeroteur, composantes, deduireSalles, normaliserMurs, panDe } from './graphe';
 import { batisAutour, boitePoint, elargir, meublesDehorsAutour, meublesDuBas, objetsAutour, tracesAutour } from './index-spatial';
-import { aDesHauts, copierHauts, fondreHauts, hautsDaplomb, neTientPlus, partagerHauts, planDuNiveau, suivreEnHaut } from './etages-maison';
+import { aDesHauts, copierHauts, enLAir, fondreHauts, hautsDaplomb, neTientPlus, partagerHauts, planDuNiveau, suivreEnHaut } from './etages-maison';
 import { LIEU_PROTEGE, PHRASES_SAUVAGES, chezSoi, maisonsPres } from './monde';
 import { direPassages, passagesDuMuret } from './portails-chemin';
 import { hallesDe } from './halles';
@@ -77,6 +77,7 @@ export const RAISONS_MUR = {
   relie: 'Sans ce mur, une pièce resterait toute seule au milieu d’une autre.',
   depasse: 'Ce mur passerait de l’autre côté d’un autre.',
   etage: 'Cette maison a un étage ou un sous-sol : enlève-le d’abord.',
+  enLAir: 'Ce qui est posé à l’étage serait dans le vide : pousse-le d’abord.',
   dessus: 'L’étage du dessus ne tiendrait plus : change-le d’abord.',
 } as const;
 const ROUVERTE = 'Cette maison n’est plus fermée.';
@@ -448,6 +449,9 @@ export function conclure({ etat, n, anciens, avant, voulu, trait, neufs = trait 
     if (lieu && m.maisonId === null && !enAttente(anciens, poseMonde(etat, m))) entres++;
     return rattacherA(m, lieu, pose);
   });
+
+  const vide = suivis.some(aDesHauts) && !enLAir(anciens, etat.meubles) ? enLAir(closes, meubles) : undefined;
+  if (vide) return echec(RAISONS_MUR.enLAir, [vide]);
 
   // Trophées et torches : ils suivent un mur qu'on tire ; sinon, sans mur, ils restent là, décrochés.
   const accroches = tire ? suivreMurs(etat, { ...suivant, meubles }, nouveaux, zone) : { ...suivant, meubles };

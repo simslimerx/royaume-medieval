@@ -352,9 +352,16 @@ export function fondreHauts(hote: PlanMurs, autres: readonly PlanMurs[]): Hauts 
     const otes = tous.flatMap((m) => (etageDe(m, n)?.balustrade?.otes ?? []).map((o) => (m === hote ? o : versLocal(hote, versMonde(m, o)))));
     const modele = tous.map((m) => etageDe(m, n)?.balustrade?.modele).find((x) => x);
     // Un étage commencé reste commencé tant qu'aucune des maisons n'y a de pièce ; sinon, son sol peint d'avance s'en va.
-    const clos = l.some((m) => m.pieces.length) && !tous.some((m) => etageDe(m, n)?.commence && etageDe(m, GRENIER));
+    const clos = l.some((m) => m.pieces.length) && !(n < GRENIER && tous.some((m) => etageDe(m, n)?.commence && etageDe(m, GRENIER)));
     const commence = clos ? undefined : tous.map((m) => etageDe(m, n)?.commence).find((x) => x);
-    const nets = clos ? l.map((m) => { if (m.pieces.length) return m; const { dalles: _d, ...nu } = m; return nu; }) : l;
+    const chez = tous.filter((m) => etageDe(m, n));
+    const nets = clos ? l.map((m, i) => {
+      if (m.pieces.length || !m.dalles) return m;
+      const { dalles, ...nu } = m;
+      // Son balcon, lui, a déjà ses poteaux : il reste.
+      const la = ecrireCarreaux(new Map([...lireCarreaux(dalles)].filter(([k]) => { const c = caseDe(k); return surPoteaux(chez[i]!, n, centreCase(c.x, c.y)); })));
+      return la.length ? { ...nu, dalles: la } : nu;
+    }) : l;
     return l.length ? [{ ...reunir(n, nets, hote), ...(commence && { commence }), ...(dehors.length && { dehors }), ...((modele || otes.length) && { balustrade: { ...(modele && { modele }), ...(otes.length && { otes }) } }) }] : [];
   });
   const [liaisons, lucarnes] = [tous.flatMap((m) => (m.liaisons ?? []).map(poser(m))) as Liaison[], tous.flatMap((m) => (m.lucarnes ?? []).map(poser(m))) as Lucarne[]];
@@ -363,7 +370,8 @@ export function fondreHauts(hote: PlanMurs, autres: readonly PlanMurs[]): Hauts 
 /** Des maisons que l'on vient de réunir : deux étages qui se touchent n'ont plus qu'un mur entre eux, comme en bas. */
 export function hautsDaplomb<T extends PlanMaison>(plan: T, id: Numeroteur): T {
   if (!plan.etages) return plan;
-  return { ...plan, etages: plan.etages.map((e) => (e.murs.length ? { ...e, ...enEtage(e.n, daplomb(planDuNiveau(plan, e.n) as PlanMurs, id)) } : e)) };
+  const net = { ...plan, etages: plan.etages.map((e) => (e.murs.length ? { ...e, ...enEtage(e.n, daplomb(planDuNiveau(plan, e.n) as PlanMurs, id)) } : e)) };
+  return { ...net, etages: net.etages.map((e) => (e.dehors ? { ...e, dehors: e.dehors.map((x) => recaler(net, e.n, x)) } : e)) };
 }
 /** La maison `plan` vient d'être coupée en `parts`, dans le même repère : chacune garde ce qui est au-dessus et au-dessous d'elle. */
 export function partagerHauts(plan: PlanMurs, parts: readonly PlanMurs[]): readonly PlanMurs[] {
@@ -393,13 +401,29 @@ export function partagerHauts(plan: PlanMurs, parts: readonly PlanMurs[]): reado
     return { ...sansHauts(m), ...(etages[i]!.length && { etages: etages[i]! }), ...(liaisons.length && { liaisons }), ...(lucarnes.length && { lucarnes }) };
   });
 }
+/** Un point d'un balcon que l'on vient de refaire à la case : le plus proche où il y a encore du plancher, à moins d'un mètre ; lui-même s'il n'y en a pas. */
+function recaler<T extends Vec>(h: PlanMaison, n: number, p: T): T {
+  if (surBalcon(h, n, p) || lieuEn(planDuNiveau(h, n)!, p)) return p;
+  for (const r of [0.1, 0.25, 0.5, 0.75]) for (let k = 0; k < 8; k++) { const q = { x: p.x + r * Math.cos((k * Math.PI) / 4), y: p.y + r * Math.sin((k * Math.PI) / 4) }; if (surBalcon(h, n, q)) return { ...p, ...q }; }
+  return p;
+}
+/** Ce qui est posé là-haut tient-il encore ? Le premier meuble, ou le premier objet de balcon, qui serait dans le vide. */
+export function enLAir(maisons: readonly PlanMaison[], meubles: readonly MeublePose[]): Vec | undefined {
+  for (const h of maisons) {
+    for (const e of h.etages ?? []) for (const x of e.dehors ?? []) if (!surBalcon(h, e.n, x)) return versMonde(h, x);
+    for (const m of meubles) if (m.auNiveau && m.maisonId === h.id && !(etageDe(h, m.auNiveau) && (surBalcon(h, m.auNiveau, m) || planDuNiveau(h, m.auNiveau)!.pieces.some((p) => contient(p.contour, m, 0.01))))) return versMonde(h, m);
+  }
+  return undefined;
+}
 /** La maison d'un meuble d'en haut a changé de nom ou de repère : il reste où il était, dans celle qui a gardé son plancher. */
 export function suivreEnHaut(etat: EtatJeu, m: MeublePose, maisons: readonly PlanMaison[]): MeublePose {
   const pose = poseMonde(etat, m);
   const n = niveauDuMeuble(m);
-  const la = (h: PlanMaison): boolean => !!planDuNiveau(h, n) && contoursMonde(planDuNiveau(h, n)!).some((c) => contient(c, pose));
+  const la = (h: PlanMaison): boolean => !!planDuNiveau(h, n) && (contoursMonde(planDuNiveau(h, n)!).some((c) => contient(c, pose)) || surBalcon(h, n, versLocal(h, pose)));
   const chez = maisons.find(la) ?? maisons.find((h) => h.id === m.maisonId) ?? maisons[0];
   const d = chez && versLocal(chez, pose);
+  const cale = chez && etageDe(chez, n) && recaler(chez, n, d!);
+  if (cale && cale !== d) return { ...rattacherA(m, chez, pose), x: cale.x, y: cale.y };
   if (!chez || (chez.id === m.maisonId && Math.hypot(d!.x - m.x, d!.y - m.y) < 1e-9 && Math.abs(pose.angle - chez.angle - m.angle) < 1e-9)) return m;
   return rattacherA(m, chez, pose);
 }
