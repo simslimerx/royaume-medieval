@@ -167,6 +167,7 @@ Le dernier grand morceau, en ligne lui aussi : **les employés, leurs listes de 
 - **Une liste par personne :** chacun suit la sienne dans l'ordre, et passe au travail suivant s'il est bloqué. On peut la copier sur quelqu'un d'autre ; si l'employé s'en va, sa liste reste.
 - **Une zone peinte pour chaque travail,** et la Carte des zones, avec une couleur par employé.
 - **Sans liste :** seulement les travaux simples, comme les champs, les branches, les pierres et le foin. Couper du bois et fabriquer se confient dans la liste.
+- **Ramasser :** dans une zone peinte, l'employé y ramasse branches, pierres et paille, et seulement là ; il s'arrête quand il y en a assez. Sans zone, il va au plus près, à 120 mètres au plus.
 - **Savoir où ça en est :** cinq couleurs, du vert au rouge, et la part du temps où un employé est libre.
 - **Leurs outils :** un outil donné est à lui. Il taille en bois celui qui lui manque, et un ordre attend son outil au lieu de se perdre.
 - **À qui sont les choses :** zone commune, zone personnelle, zone à louer, zone à vendre. Au départ, tout le terrain est commun ; la première maison devient celle du joueur.
