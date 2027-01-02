@@ -36,6 +36,13 @@
    "nom": "Échelles et escaliers",
    "ecrans": [
     {
+     "id": "echelles",
+     "nom": "Les échelles",
+     "dit": "Ton échelle à deux montants, de près. Essaie les quatre richesses, puis G, 1, 0 et −1 pour la suivre d’un étage à l’autre.",
+     "avant": "Montre-moi une version des échelles.",
+     "fait": "Branches attachées, planches clouées, bois solide, puis bois solide avec une rampe."
+    },
+    {
      "id": "escaliers",
      "nom": "Les escaliers",
      "dit": "Essaie les trois formes, simple ou double, et les sept niveaux de richesse."
