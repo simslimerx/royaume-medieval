@@ -309,6 +309,7 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 - Encore à revoir : Sept meubles neufs ; Fondre un lingot d’or ; Quatre présentoirs.
 - « me corriger ce que je demande si modification il y a mettre a voir » : la fiche est refaite dans la vraie page Maisons, version 2 (étage par étage), avec le plan coloré et les flammes du chapitre 6.
 - « s'assurer de prendre les standards du jeux regarde le tout » : la fiche est bâtie avec les vraies pièces des pages de Royaume (`royaume/standard.ts`) : « À faire », cases, lignes, jauges, petits boutons, rangées qui se replient. Les panneaux du bas des autres pages de la maquette servent seulement à essayer ; ils n'iront pas dans le jeu.
+- Avec quoi fait-on un lingot ? « Pièces et pépites » : les deux recettes, 1 000 pièces ou huit pépites de la mine, avec 2 paniers de charbon. Décidé.
 
 ## Pas décidé
 
