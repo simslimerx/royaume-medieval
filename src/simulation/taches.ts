@@ -33,7 +33,7 @@ import { recevoirCaravane } from './caravane';
 import { toutEstBati } from './ouvrages';
 import { fauteAmelioration, nouveauChantier, toutEstFait } from './chantiers';
 import { accorder } from './temps';
-import { type Designation, ajouterDemande, preparer, reserver } from './designation';
+import { type Designation, ajouterDemande, demandee, preparer, reserver } from './designation';
 import { entend } from './ordres';
 import { rappelerDeLAutreRive } from './autre-rive';
 import { lacherVoyage, sansEntame, sousLesYeux } from './promenade';
@@ -301,7 +301,7 @@ function traduire(m: Monde, p: Personne, d: Demande): Omit<Ordre, 'id' | 'donneP
     case 'tache': {
       const t = m.sim.taches.find((x) => x.id === d.tacheId);
       if (!t) return { raison: 'Cette tâche n’existe plus.' };
-      remplacer(m.sim.taches, reserver(t, p.id));
+      remplacer(m.sim.taches, reserver(demandee(t, 2), p.id));
       return { genre: 'travailler', cle: `t:${t.id}` };
     }
     default: {
@@ -325,6 +325,8 @@ export const retirerLeSac = (etat: EtatJeu, sacId: string): ResultatTache =>
   });
 /** Les tâches qu'un ordre oublié réservait redeviennent à tout le monde. */
 function liberer(m: Monde, p: Personne, garder: readonly Ordre[] = []): void {
+  // Ce qu'il s'était noté de lui-même dans sa zone n'est à personne d'autre.
+  oublierSaZone(m, p);
   for (const t of m.sim.taches.filter((x) => x.pour === p.id && !garder.some((o) => o.cle === `t:${x.id}`))) remplacer(m.sim.taches, reserver(t, undefined));
 }
 type Nomme = Pick<Personne, 'nom'>;

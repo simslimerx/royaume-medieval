@@ -16,9 +16,14 @@ concurrency:
 
 jobs:
   socle:
-    name: Construction et tests
+    # En quatre parts : sur une machine deux fois plus lente que d'habitude, la suite entière dépassait l'heure (2 janvier).
+    name: Construction et tests ${{ matrix.part }}/4
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -29,7 +34,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: npm test
+      - run: npm test -- --shard=${{ matrix.part }}/4
 
   bancs:
     name: Banc ${{ matrix.banc }}
