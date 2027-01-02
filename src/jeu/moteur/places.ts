@@ -670,6 +670,7 @@ export const FAMILLES: Readonly<Record<string, Famille>> = {
   'm|sac_pieces|1': {places: [[-0.43, -0.43, 0.43, 0.43]], habitudes: [[0, 1, 1]]},
   'm|sac_pieces|2': {places: [[-0.43, -0.43, 0.43, 0.43]], habitudes: [[0, 1, 1]]},
   'm|pile_lingots|0': {places: [[-1.56, -1.31, 1.56, 1.21]], habitudes: [[0, 1, 1]]},
+  'm|pile_lingots|1': {places: [[-1.56, -1.31, 1.56, 1.21]], habitudes: [[0, 1, 1]]},
   'm|enclume|0': {places: [[-0.48, -0.43, 0.48, 0.43]], habitudes: [[0, 1, 1]]},
   'm|enclume|1': {places: [[-0.48, -0.43, 0.48, 0.43]], habitudes: [[0, 1, 1]]},
   'm|soufflet_forge|0': {places: [[-0.54, -0.84, 0.54, 0.89]], habitudes: [[0, 1, 1]]},
