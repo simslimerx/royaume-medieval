@@ -19,8 +19,11 @@ Puis : « peut tu rajouter une certaine prondeur aussi sous les objet comme la t
 
 Puis : « sinon est tu capable de mettre plus de detail sur les personnage, plus de courbe ? »
 
-## Quatrième tour : proposé, pas encore accepté
-Le paysan et la paysanne refaits tout en courbes (visage, mèches, mains, plis, boutons, panier tressé).
+## Quatrième tour : ses choix, mot à mot
+Proposé : le paysan et la paysanne tout en courbes, très détaillés. Refusé.
+« On change : Le paysan (revient au modele davant) ; La paysanne (reivent au modele davant). Des volets verts aux fenêtres ? Oui. Les bêtes, avec autant de détails ? Non, elles sont bien comme ça. De loin, quand on ne voit plus les détails : Des gens plus simples, pour garder le jeu fluide »
+
+Donc : les gens du troisième tour font foi, les bêtes aussi. Le modèle détaillé reste dans l'historique (commit 286332b), au cas où.
 
 Le reste de la maquette est accepté. Le plan : `docs/PLAN-VUE-EN-BIAIS.md`.
 

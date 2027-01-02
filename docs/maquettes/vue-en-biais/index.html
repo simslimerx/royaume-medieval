@@ -14,7 +14,7 @@ main{max-width:1000px;margin:auto;padding:14px 12px 40px}h1{font-size:26px;line-
 figure{margin:0}figcaption{font-weight:700;text-align:center;padding:4px}.n figcaption{color:var(--rouge)}
 .tel{position:relative;overflow:hidden;border-radius:14px;border:3px solid var(--ink);background:#2b2420;aspect-ratio:9/17}.tel canvas{position:absolute;inset:0;touch-action:none;display:block}#calque{pointer-events:none}
 .loupe{position:absolute;bottom:8px;left:8px;right:8px;background:#171513d9;color:#fff;border:0;font-size:14px}
-#voile{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:#2b2420;color:#fff;padding:10px;font-weight:600}
+#voile,#ouvre{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:#2b2420;color:#fff;padding:10px;font-weight:600}
 #commandes{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0}#commandes button{flex:1 1 130px;max-width:220px}
 .plein{overflow:hidden}.grand{position:fixed;inset:0;z-index:20;background:var(--ink)}.grand .tel{position:absolute;inset:52px 0 0;border:0;border-radius:0;aspect-ratio:auto}.grand figcaption{color:#fff;text-align:left;padding:13px 14px}.grand .loupe{display:none}
 #retour{position:fixed;z-index:22;top:4px;right:8px;background:var(--rouge);border:0;color:#fff;font-weight:650}
@@ -27,16 +27,15 @@ textarea{width:100%;min-height:72px;border:1px solid var(--trait);border-radius:
 #copier{width:100%;background:var(--rouge);color:#fff;border:0;font-weight:700;font-size:18px;min-height:54px;margin-top:12px}
 </style></head><body><main>
 <h1>La vue en biais</h1>
-<p>Quatrième tour. Les gens sont refaits tout en courbes, avec plus de détails. Zoome avec deux doigts pour les voir de près. Promène un côté avec ton doigt : l’autre suit.</p>
-<p class="doux"><b>Déjà choisi :</b> en biais avec profondeur, couleurs d’aujourd’hui, murs à mi-hauteur, deux boutons pour tourner, et la vue du dessus reste au choix du joueur. Tout le reste est accepté.</p>
+<p>Cinquième tour. Le paysan et la paysanne sont revenus comme avant. Promène un côté avec ton doigt : l’autre suit.</p>
+<p class="doux"><b>Déjà choisi :</b> en biais avec profondeur, couleurs d’aujourd’hui, murs à mi-hauteur, deux boutons pour tourner, et la vue du dessus reste au choix du joueur. Volets verts, bêtes et tous les objets : acceptés. De loin, des gens plus simples.</p>
 <div id="deux">
-<figure class="a"><figcaption>Aujourd’hui</figcaption><div class="tel"><canvas id="gauche" aria-label="Le jeu d’aujourd’hui, vu du dessus"></canvas><canvas id="calque" aria-hidden="true"></canvas><button class="loupe">Agrandir</button></div></figure>
+<figure class="a"><figcaption>Aujourd’hui</figcaption><div class="tel"><canvas id="gauche" aria-label="Le jeu d’aujourd’hui, vu du dessus"></canvas><canvas id="calque" aria-hidden="true"></canvas><div id="ouvre">Le jeu s’ouvre…</div><button class="loupe">Agrandir</button></div></figure>
 <figure class="n"><figcaption>Nouveau</figcaption><div class="tel"><canvas id="droite" aria-label="Le jeu vu en biais"></canvas><button class="loupe">Agrandir</button><div id="voile">Je monte les murs…</div></div></figure>
 </div>
 <div id="commandes"><button id="toits">Fermer les toits</button><button id="nuit">Voir la nuit</button><button class="tourner" data-sens="-1">Tourner à gauche</button><button class="tourner" data-sens="1">Tourner à droite</button></div>
 <button id="retour" hidden>Revenir aux deux</button>
 <section class="carte" id="refaits"><h2>À revoir</h2></section>
-<section class="carte" id="questions"><h2>Mes questions</h2></section>
 <section class="carte"><h2>Mes choix</h2><ul id="liste"></ul><textarea id="note" aria-label="Une remarque" placeholder="Une remarque (facultatif)"></textarea><button id="copier">Copier mes choix</button><textarea id="texte" readonly hidden aria-label="Le texte à copier"></textarea></section>
 <p class="doux" style="margin-top:16px">C’est un essai, sur un terrain d’exemple. Il n’y a pas de menus. Ta partie n’est pas touchée.</p>
 </main><script type="module" src="./page.ts"></script></body></html>

@@ -14,7 +14,6 @@ import { creerExterieur, creerTrace } from '../../../src/rendu/exterieur';
 import { rectangle } from '../../../src/rendu/formes';
 import { dansPolygone } from '../../../src/modele/segments-graphe';
 import { type Coin, type Modele, type Sommet, creerModele, jour, monterExterieur, monterFenetre, monterMeuble, monterPorte, monterTrace, peindreMatieres } from './objets';
-import { type Partie, modelerGens, poserGens } from './gens';
 import { FLOTTANTS_VIVANT, animer } from './vivants';
 import { creerMaison } from '../../../src/rendu/maison';
 import { calculerToit } from '../../../src/rendu/maison/geometrie-toit';
@@ -52,8 +51,8 @@ void main(){
 /** Gens et bêtes : leur volume, puis leur trait d'encre (la même forme, un peu gonflée, vue par l'arrière), et leur ombre couchée au sol. */
 const VS_VIVANT = `${TETE}${VS_CAM}
 layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec3 aC; layout(location=3) in vec2 aG; layout(location=4) in float aT;
-uniform float uTrait; uniform vec3 uSoleil; uniform mat4x3 uOu; out vec3 vN; out vec3 vC; out vec2 vG; out vec2 vOu;
-void main(){ vec3 q=uOu*vec4(aP,1.),n=normalize(mat3(uOu)*aN),p=q+n*uTrait*aT; if(uSoleil.z>0.) p=vec3(q.xy+uSoleil.xy*q.z,.02); gl_Position=projeter(p); vN=n; vC=aC; vG=aG; if(uTrait>0.&&aT<.01) gl_Position=vec4(2.,2.,2.,1.); vOu=uOu[3].xy+(uOu[3].x==0.?q.xy:vec2(0.)); }`;
+uniform float uTrait; uniform vec3 uSoleil; out vec3 vN; out vec3 vC; out vec2 vG; out vec2 vOu;
+void main(){ vec3 p=aP+aN*uTrait*aT; if(uSoleil.z>0.) p=vec3(aP.xy+uSoleil.xy*aP.z,.02); gl_Position=projeter(p); vN=aN; vC=aC; vG=aG; vOu=aP.xy; }`;
 const LUMIERE = `uniform float uStyle; uniform vec2 uEcran;
 const vec3 LUMI=vec3(.3,.59,.11);
 /** Style 1, plus réaliste : le trait d'encre se fond dans ce qui l'entoure. Style 2, plus cartoon : la matière s'aplatit, le trait noircit. */
@@ -139,17 +138,10 @@ export function creerVue(canvas: HTMLCanvasElement, etat: EtatJeu): { rendre(v: 
   const pile = programme(VS_PILE, FS_PILE);
   const touffe = programme(VS_TOUFFE, FS_MAILLE);
   const vivant = programme(VS_VIVANT, FS_VIVANT);
-  const paquet = (): { vao: WebGLVertexArrayObject; tampon: WebGLBuffer } => {
-    const c = { vao: gl.createVertexArray()!, tampon: gl.createBuffer()! };
-    gl.bindVertexArray(c.vao); gl.bindBuffer(gl.ARRAY_BUFFER, c.tampon);
-    [3, 3, 3, 2, 1].reduce((o, n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, FLOTTANTS_VIVANT * 4, o * 4); return o + n; }, 0);
-    gl.bindVertexArray(null);
-    return c;
-  };
-  const corps = paquet(), formes = paquet(), gens = modelerGens();
-  console.info(`gens : ${Math.round(gens.sommets.length / FLOTTANTS_VIVANT / 3)} triangles`);
-  gl.bindBuffer(gl.ARRAY_BUFFER, formes.tampon); gl.bufferData(gl.ARRAY_BUFFER, gens.sommets, gl.STATIC_DRAW);
-  const ICI = [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0];
+  const corps = { vao: gl.createVertexArray()!, tampon: gl.createBuffer()! };
+  gl.bindVertexArray(corps.vao); gl.bindBuffer(gl.ARRAY_BUFFER, corps.tampon);
+  [3, 3, 3, 2, 1].reduce((o, n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, FLOTTANTS_VIVANT * 4, o * 4); return o + n; }, 0);
+  gl.bindVertexArray(null);
   const fin = gl.getExtension('EXT_texture_filter_anisotropic');
   const texture = (c: CanvasRenderingContext2D, repete = false): WebGLTexture => {
     const t = gl.createTexture()!;
@@ -414,22 +406,16 @@ export function creerVue(canvas: HTMLCanvasElement, etat: EtatJeu): { rendre(v: 
       camera(touffe);
       for (const q of vus) if (q.touffe) tracer(q);
       // Gens et bêtes, par-dessus tout ce qui est immobile.
-      const s = animer(m.temps), o = env[+m.nuit]!.ombre, places: [Partie, readonly number[]][] = [];
-      poserGens(gens, m.temps, (p, ou) => places.push([p, ou]));
+      const s = animer(m.temps), nb = s.length / FLOTTANTS_VIVANT, o = env[+m.nuit]!.ombre;
       camera(vivant);
-      gl.bindBuffer(gl.ARRAY_BUFFER, corps.tampon); gl.bufferData(gl.ARRAY_BUFFER, s, gl.DYNAMIC_DRAW);
-      const tous = (): void => {
-        gl.bindVertexArray(corps.vao); gl.uniformMatrix4x3fv(vivant.u('uOu'), false, ICI); gl.drawArrays(gl.TRIANGLES, 0, s.length / FLOTTANTS_VIVANT);
-        gl.bindVertexArray(formes.vao);
-        for (const [p, ou] of places) { gl.uniformMatrix4x3fv(vivant.u('uOu'), false, ou as number[]); gl.drawArrays(gl.TRIANGLES, p.debut, p.nb); }
-      };
+      gl.bindVertexArray(corps.vao); gl.bindBuffer(gl.ARRAY_BUFFER, corps.tampon); gl.bufferData(gl.ARRAY_BUFFER, s, gl.DYNAMIC_DRAW);
       // L'ombre ne se pose qu'une fois par point, même là où deux membres se croisent.
       gl.enable(gl.STENCIL_TEST); gl.stencilFunc(gl.EQUAL, 0, 255); gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR); gl.depthMask(false);
-      gl.uniform3f(vivant.u('uSoleil'), o.dx, o.dy, o.force * 0.5); gl.uniform1f(vivant.u('uTrait'), 0); tous();
+      gl.uniform3f(vivant.u('uSoleil'), o.dx, o.dy, o.force * 0.5); gl.uniform1f(vivant.u('uTrait'), 0); gl.drawArrays(gl.TRIANGLES, 0, nb);
       gl.disable(gl.STENCIL_TEST); gl.depthMask(true);
       gl.uniform3f(vivant.u('uSoleil'), 0, 0, 0); gl.enable(gl.CULL_FACE); // Le monde a son y vers le bas : les faces tournent à l'envers.
-      gl.cullFace(gl.BACK); gl.uniform1f(vivant.u('uTrait'), Math.min(0.03, Math.max(0.006, 1 / v.echelle))); tous();
-      gl.cullFace(gl.FRONT); gl.uniform1f(vivant.u('uTrait'), 0); tous();
+      gl.cullFace(gl.BACK); gl.uniform1f(vivant.u('uTrait'), Math.min(0.03, Math.max(0.011, 1 / v.echelle))); gl.drawArrays(gl.TRIANGLES, 0, nb);
+      gl.cullFace(gl.FRONT); gl.uniform1f(vivant.u('uTrait'), 0); gl.drawArrays(gl.TRIANGLES, 0, nb);
       gl.disable(gl.CULL_FACE);
     },
   };

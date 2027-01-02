@@ -10,21 +10,15 @@ const gauche = $<HTMLCanvasElement>('#gauche'), droite = $<HTMLCanvasElement>('#
 const VUE = { pente: 0.93, tour: -0.5, perspective: true };
 /** Ce qui est refait, à revoir un par un ; « Voir » y mène la caméra. */
 const REFAITS = [
-  { cle: 'paysan', nom: 'Le paysan', dit: 'Ta demande : plus de détails, plus de courbes. Un visage, des mèches, des mains avec des doigts, un gilet à boutons, des bottes lacées.', cx: 13.9, cy: 11.8, echelle: 120, tour: Math.PI / 2 },
-  { cle: 'paysanne', nom: 'La paysanne', dit: 'Une jupe à plis, un corsage lacé, un tablier noué dans le dos, un bonnet à volant et un panier tressé.', cx: 14.2, cy: 8.5, echelle: 190, tour: 0 },
+  { cle: 'gens', nom: 'Le paysan et la paysanne', dit: 'Ta demande : revenir au modèle d’avant. C’est fait, ce sont exactement ceux du troisième tour.', cx: 13.9, cy: 11, echelle: 80, tour: 0 },
 ];
-const QUESTIONS = [
-  { cle: 'volets', texte: 'Des volets verts aux fenêtres ?', reponses: ['Oui', 'Non, la vitre seule'] },
-  { cle: 'betes', texte: 'Les bêtes, avec autant de détails ?', reponses: ['Oui, comme les gens', 'Non, elles sont bien comme ça'] },
-  { cle: 'loin', texte: 'De loin, quand on ne voit plus les détails :', reponses: ['Des gens plus simples, pour garder le jeu fluide', 'Toujours tous les détails'] },
-];
-let choix = { rep: [0, 0, 0], avis: {} as Record<string, string>, notes: {} as Record<string, string>, note: '' };
-try { choix = { ...choix, ...JSON.parse(localStorage.getItem('vue-en-biais-4') ?? '{}') }; } catch { /* rien de gardé */ }
+let choix = { avis: {} as Record<string, string>, notes: {} as Record<string, string>, note: '' };
+try { choix = { ...choix, ...JSON.parse(localStorage.getItem('vue-en-biais-5') ?? '{}') }; } catch { /* rien de gardé */ }
 const camera: Camera = { cx: 11.4, cy: 8.2, echelle: 20 };
 let tourne = 0;
 let [toits, nuit] = [false, false];
 let sale = true;
-const garder = (): void => { try { localStorage.setItem('vue-en-biais-4', JSON.stringify(choix)); } catch { /* tant pis */ } };
+const garder = (): void => { try { localStorage.setItem('vue-en-biais-5', JSON.stringify(choix)); } catch { /* tant pis */ } };
 
 const moteur = creerMoteur(gauche, { memoireMo: 64 });
 let vue: ReturnType<typeof creerVue> | null = null;
@@ -49,6 +43,8 @@ function mesurer(): void {
 }
 const v = (): typeof VUE => ({ ...VUE, tour: VUE.tour + tourne });
 let derniere = 0;
+/** Le jeu d'aujourd'hui a fini d'arriver : avant, on ne le met pas en pause. */
+let charge = false;
 /** À gauche, les mêmes gens et les mêmes bêtes, avec les dessins du jeu. La nuit, la couleur du soir se pose sur eux seuls. */
 function passants(t: number): void {
   const c = calque.getContext('2d')!, k = calque.width / (parseFloat(calque.style.width) || 1), e = camera.echelle * k, env = ENVS[+nuit]!;
@@ -63,15 +59,15 @@ function passants(t: number): void {
 function image(t: number): void {
   requestAnimationFrame(image);
   // Un téléphone agrandi cache l'autre : inutile de dessiner les deux.
-  const [voirG, voirD] = [!grand || grand.contains(gauche), !grand || grand.contains(droite)];
-  if (voirG) moteur.rendre(etats[+nuit]!, camera, affichages[+toits]!, t / 1000);
+  const [voirG, voirD] = [!grand || grand.contains(gauche) || !charge, !grand || grand.contains(droite)];
+  if (voirG) { moteur.rendre(etats[+nuit]!, camera, affichages[+toits]!, t / 1000); if (!charge && moteur.pret()) { charge = true; $('#ouvre').hidden = true; } }
   // Trente images par seconde suffisent aux flammes et aux pas ; un geste du doigt est suivi tout de suite.
   if (!sale && t - derniere < 32) return;
   derniere = t;
   if (voirG) passants(t / 1000);
   if (!vue || !voirD) return;
   sale = false;
-  const m: Montre = { toits, nuit, murs: 1.35, style: 0, volets: choix.rep[0] === 0, temps: t / 1000 };
+  const m: Montre = { toits, nuit, murs: 1.35, style: 0, volets: true, temps: t / 1000 };
   vue.rendre({ ...camera, ...v() }, m);
   document.body.dataset.pret = 'oui';
 }
@@ -84,7 +80,7 @@ for (const c of [gauche, droite]) {
     camera.cx = Math.max(0, Math.min(20, camera.cx - x * Math.cos(q.tour) + y * Math.sin(q.tour)));
     camera.cy = Math.max(0, Math.min(20, camera.cy - x * Math.sin(q.tour) - y * Math.cos(q.tour)));
   };
-  const zoomer = (k: number): void => { camera.echelle = Math.max(taille.l / 26, Math.min(320, camera.echelle * k)); sale = true; };
+  const zoomer = (k: number): void => { camera.echelle = Math.max(taille.l / 26, Math.min(160, camera.echelle * k)); sale = true; };
   c.addEventListener('pointerdown', (e) => { try { c.setPointerCapture(e.pointerId); } catch { /* doigt déjà levé */ } doigts.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
   for (const n of ['pointerup', 'pointercancel'] as const) c.addEventListener(n, (e) => doigts.delete(e.pointerId));
   c.addEventListener('pointermove', (e) => {
@@ -101,7 +97,7 @@ for (const c of [gauche, droite]) {
 
 const resume = (): string[] => {
   const de = (a: string | undefined): typeof REFAITS => REFAITS.filter((q) => choix.avis[q.cle] === a), noms = (l: typeof REFAITS, f = (q: (typeof REFAITS)[number]): string => q.nom): string => l.map(f).join(' ; ') || 'rien';
-  return [`J’accepte : ${noms(de('oui'))}`, `On change : ${noms(de('non'), (q) => q.nom + (choix.notes[q.cle]?.trim() ? ` (${choix.notes[q.cle]!.trim()})` : ''))}`, `Encore à revoir : ${noms(de(undefined))}`, ...QUESTIONS.map((q, i) => `${q.texte} ${q.reponses[choix.rep[i]!]}`)];
+  return [`J’accepte : ${noms(de('oui'))}`, `On change : ${noms(de('non'), (q) => q.nom + (choix.notes[q.cle]?.trim() ? ` (${choix.notes[q.cle]!.trim()})` : ''))}`, `Encore à revoir : ${noms(de(undefined))}`];
 };
 function peindre(): void {
   for (const q of REFAITS) for (const a of ['oui', 'non']) $(`#${q.cle}-${a}`).setAttribute('aria-pressed', String(choix.avis[q.cle] === a));
@@ -128,18 +124,6 @@ $('#refaits').append(...REFAITS.map((q) => {
   bloc.append(e('h3', { textContent: q.nom }), e('p', { textContent: q.dit }), ligne, n);
   return bloc;
 }));
-$('#questions').append(...QUESTIONS.map((q, i) => {
-  const f = document.createElement('fieldset');
-  f.append(Object.assign(document.createElement('legend'), { textContent: q.texte }), ...q.reponses.map((r, j) => {
-    const l = document.createElement('label'), c = Object.assign(document.createElement('input'), { type: 'radio', name: q.cle, checked: choix.rep[i] === j });
-    c.onchange = () => { choix.rep[i] = j; peindre(); };
-    const s = Object.assign(document.createElement('span'), { textContent: `${r} ` });
-    if (!j) s.append(Object.assign(document.createElement('span'), { className: 'rec', textContent: 'Recommandé' }));
-    l.append(c, s);
-    return l;
-  }));
-  return f;
-}));
 const note = $<HTMLTextAreaElement>('#note');
 note.value = choix.note;
 note.oninput = () => { choix.note = note.value; garder(); };
@@ -151,7 +135,7 @@ document.querySelectorAll<HTMLButtonElement>('.loupe').forEach((b) => { b.onclic
 $('#retour').onclick = () => agrandir(null);
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && grand) agrandir(null); });
 $('#copier').onclick = async () => {
-  const t = ['Mes choix, la vue en biais, 4e tour', ...resume(), ...(choix.note.trim() ? [`Remarque : ${choix.note.trim()}`] : [])].join('\n'), b = $('#copier');
+  const t = ['Mes choix, la vue en biais, 5e tour', ...resume(), ...(choix.note.trim() ? [`Remarque : ${choix.note.trim()}`] : [])].join('\n'), b = $('#copier');
   try { await navigator.clipboard.writeText(t); b.textContent = 'Copié : colle-le dans la conversation'; } catch { const z = $<HTMLTextAreaElement>('#texte'); z.hidden = false; z.value = t; z.select(); b.textContent = 'Copie le texte ci-dessous'; }
   setTimeout(() => { b.textContent = 'Copier mes choix'; }, 4000);
 };
@@ -164,4 +148,4 @@ setTimeout(() => {
   try { vue = creerVue(droite, ETAT_ESSAI); mesurer(); } catch (e) { console.error(e); $('#voile').textContent = 'Ton téléphone n’arrive pas à ouvrir cette vue.'; return; }
   requestAnimationFrame(() => requestAnimationFrame(() => { $('#voile').hidden = true; }));
 }, 300);
-Object.assign(window, { maquette: { camera, vue: () => vue, redessiner: () => { sale = true; }, moteur } });
+Object.assign(window, { maquette: { camera, redessiner: () => { sale = true; }, moteur } });
