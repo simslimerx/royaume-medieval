@@ -15,6 +15,7 @@ export function tenirMaisons(m: Monde): void {
   // La première fois que le pays voit ce lot : toutes ses maisons sont neuves aujourd'hui, et rien ne presse.
   if (!m.sim.demeures!.incidents) ecrireIncidents(m, incidentsDe(m));
   if (Math.floor(m.heure) !== 0) return;
+  gaterSousLesRuines(m);
   for (const h of passerUnJour(m)) {
     const l = m.sim.familles?.laissees?.find((x) => x.maison?.id === h.id || x.terre.maisonId === h.id);
     if (l) ecrire(m, { laissees: m.sim.familles!.laissees!.filter((x) => x !== l) });
@@ -24,7 +25,6 @@ export function tenirMaisons(m: Monde): void {
     if (!tomber(m, h)) tomberLaissee(m, h, l?.meubles.length ?? 0);
   }
   passerIncidents(m);
-  gaterSousLesRuines(m);
   gaterChezPersonne(m);
   accorderLoyers(m);
 }

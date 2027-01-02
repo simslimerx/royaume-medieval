@@ -44,6 +44,7 @@ import { closAupres, ficheBasseCour, ficheEnclos, ficheGarder, fichePre, ficheRa
 import { direCout, fautDemander } from './demander';
 import { type Materiau, abregerPhrase, direAttente, infosMateriaux, materiauxDe } from './materiaux';
 import { lignesReparation, lignesToit } from './entretien';
+import { ficheRuine, lignesVieillir } from './vieillir';
 import { ficheConfier, lignesConfier } from './confier';
 import { ficheAQui, ligneAQui, ligneSonLit } from './lits';
 import { ficheCarriere, ficheLecons, ficheMetiers, ficheOutil, ficheTrousse, ligneMetier, lignesLecon, lignesMetiersPanneau } from './outillage';
@@ -55,7 +56,7 @@ import { auFeminin, deLa, direRepas, ficheCruche, ficheCuisinier, fichePlat, fic
  */
 
 /** `dessous` : ce qu'il y a sous le tas, un champ par exemple. */
-export type CibleAgir = CibleRecolte | CibleSol | { tasId: string; dessous?: CibleAgir } | { meubleId: string } | { maisonId: string } | { parcelleId: string } | { personneId: string } | { caravane: true } | { gibierId: string } | { battantId: string } | { semer: string | null } | { lit: string } | { cuisine: 'plat' | 'qui' } | { trousse: string } | { soif: string } | { carriere: string } | { confier: string } | { lecons: string } | { metier: string | null; tous?: true } | { outil: IdOutil } | { scier: string | null } | { beteId: string } | { charretteId: string } | { sacId: string } | { roche: Vec } | { enclosId: string; /** Combien garder de cette sorte. */ garder?: EspeceElevage } | { preId: string } | { chose: Extract<Cible, { genre: 'exterieur' | 'trace' | 'maison' }> };
+export type CibleAgir = CibleRecolte | CibleSol | { tasId: string; dessous?: CibleAgir } | { meubleId: string } | { maisonId: string } | { ruineId: string } | { parcelleId: string } | { personneId: string } | { caravane: true } | { gibierId: string } | { battantId: string } | { semer: string | null } | { lit: string } | { cuisine: 'plat' | 'qui' } | { trousse: string } | { soif: string } | { carriere: string } | { confier: string } | { lecons: string } | { metier: string | null; tous?: true } | { outil: IdOutil } | { scier: string | null } | { beteId: string } | { charretteId: string } | { sacId: string } | { roche: Vec } | { enclosId: string; /** Combien garder de cette sorte. */ garder?: EspeceElevage } | { preId: string } | { chose: Extract<Cible, { genre: 'exterieur' | 'trace' | 'maison' }> };
 /** Où le doigt s'est posé, et si le toit de la maison touchée est ouvert. */
 export interface Touche {
   ici?: Vec;
@@ -328,7 +329,7 @@ function ficheMaison(etat: EtatJeu, id: string, { ici, ouvert }: Touche): Fiche 
   const etable = infosEtable(etat, id);
   const h = etat.maisons.find((m) => m.id === id);
   const infos = [...(etable?.infos ?? []), ...infosVitres(etat, id)];
-  return { titre: etable?.titre ?? (h?.pieces.length && h.pieces.every((p) => estHalle(h, p.id)) ? 'Halle' : 'Maison'), details: null, ...(infos.length && { infos, resume: infos.map((i) => i.texte).join(' ') }), lignes: [...lignesToit(etat, id), ...(etable?.lignes ?? []), ...lignesQuantites(lieuTouche(etat, { maisonId: id }, lieuDuStockId)), TOIT(ouvert), ...(ici ? [{ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee' as const, ordre: (e: EtatJeu) => allerA(e, ici) }] : [])] };
+  return { titre: etable?.titre ?? (h?.pieces.length && h.pieces.every((p) => estHalle(h, p.id)) ? 'Halle' : 'Maison'), details: null, ...(infos.length && { infos, resume: infos.map((i) => i.texte).join(' ') }), lignes: [...lignesToit(etat, id), ...lignesVieillir(etat, id), ...(etable?.lignes ?? []), ...lignesQuantites(lieuTouche(etat, { maisonId: id }, lieuDuStockId)), TOIT(ouvert), ...(ici ? [{ id: 'ici', nom: 'Aller ici', bouton: 'Y aller', detail: 'Il s’y rend, puis reprend ce qu’il faisait.', sorte: 'proposee' as const, ordre: (e: EtatJeu) => allerA(e, ici) }] : [])] };
 }
 
 // ───────────────────────────── Un champ ─────────────────────────────
@@ -668,6 +669,7 @@ function composer(etat: EtatJeu, cible: CibleAgir, touche: Touche): Fiche | null
   if ('cuisine' in cible) return cible.cuisine === 'plat' ? fichePlat(etat) : ficheCuisinier(etat);
   if ('battantId' in cible) return ficheBattant(etat, cible.battantId);
   if ('chose' in cible) return ficheChose(etat, cible.chose, touche);
+  if ('ruineId' in cible) return ficheRuine(etat, cible.ruineId);
   if ('caravane' in cible) return ficheCaravane(etat);
   if ('personneId' in cible) return cible.personneId === ID_JOUEUR ? ficheJoueur(etat) : ficheAutre(etat, cible.personneId);
   if ('parcelleId' in cible) {

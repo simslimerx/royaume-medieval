@@ -1,3 +1,4 @@
+import { abimer } from './usure';
 import { FINITIONS, type IdFinition } from '../../donnees/finitions';
 import { type FicheMeuble, type IdMeuble, MEUBLES } from '../../donnees/meubles';
 import { hacher } from '../alea';
@@ -263,6 +264,8 @@ export interface OptionsMeuble {
   finition?: IdFinition;
   /** Garniture imposée, de 0 à 4, pour les fiches `amelioration: 'garniture'` ; à défaut, déduite de la finition offerte. */
   garniture?: number;
+  /** Sa maison est délabrée : il est abîmé (`usure.ts`). */
+  abime?: boolean;
 }
 
 function preparer(fiche: FicheMeuble, o: OptionsMeuble): Plan {
@@ -295,6 +298,7 @@ function preparer(fiche: FicheMeuble, o: OptionsMeuble): Plan {
   };
 }
 
+const VIVANTS: ReadonlySet<string> = new Set(['chat', 'chien']);
 /**
  * Dessine un meuble du catalogue, déjà placé. Origine au centre, `angle` en radians.
  * Le dos (tête de lit, dossier, fond d'âtre ou d'étagère) est le bord y négatif.
@@ -303,7 +307,8 @@ export function creerMeuble(type: string, x: number, y: number, angle: number, o
   const fiche = MEUBLES[type];
   if (!fiche) throw new Error(`Meuble inconnu : ${type}`);
   const p = preparer(fiche, options);
-  const objets = garnir(DESSINS[type as IdMeuble](p), p);
+  const nus = garnir(DESSINS[type as IdMeuble](p), p);
+  const objets = options.abime && !VIVANTS.has(type) ? abimer(nus, type, p.l, p.h, p.graine) : nus;
   if (p.feu) for (const o of objets) delete o.lumieres;
   return objets.map((o) => placer(o, x, y, angle));
 }

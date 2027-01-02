@@ -31,7 +31,7 @@ export const FERME: Etats[string] = { ouverture: 0, barree: false };
 /** Ce que laisse le travail (voir `recolte.ts`). `part` et `fin` : avancement, par crans (tas : quantité ; terre nue : ce qui en reste, et `echelle` son rayon ; à ramasser : nombre de pièces ; éboulis : reprise par l'herbe, et 1 pour son seul nuage) ; `vers` : où l'arbre tombe. */
 export interface SujetRecolte {
   genre: 'recolte';
-  quoi: 'entame' | 'couche' | 'souche' | 'rocher' | 'tas' | 'baluchon' | 'terre' | 'branches' | 'pierres' | 'baies' | 'hutte' | 'facon' | 'caravane' | 'pieces' | 'halte' | 'collet' | 'eboulis' | 'borne' | 'cordeau' | 'toile' | 'fanion' | 'planche' | 'commune' | 'lierre' | 'affut' | 'filet' | 'sel';
+  quoi: 'entame' | 'couche' | 'souche' | 'rocher' | 'tas' | 'baluchon' | 'terre' | 'branches' | 'pierres' | 'baies' | 'hutte' | 'facon' | 'ruine' | 'caravane' | 'pieces' | 'halte' | 'collet' | 'eboulis' | 'borne' | 'cordeau' | 'toile' | 'fanion' | 'planche' | 'commune' | 'lierre' | 'affut' | 'filet' | 'sel';
   /** Essence, rocher ou ressource ; chargement de la caravane ; ce que l'on fabrique : `façon/genre/type` ; couleur d'une famille ; « 12x10 », mesure d'une parcelle. */
   type: string;
   modele: number;
@@ -139,6 +139,8 @@ export interface Garde {
   outils?: readonly OutilRange[];
   /** Le palier suivant qui monte sur un rangement à cases. `avance` va par huitièmes. */
   travaux?: Travaux;
+  /** Sa maison est délabrée. */
+  abime?: true;
 }
 export interface Travaux { readonly vers: string; readonly avance: number }
 export function poseMeuble(p: PlaceMeuble, feu?: 'garni' | 'vide', garde?: Garde): Pose {
@@ -146,7 +148,7 @@ export function poseMeuble(p: PlaceMeuble, feu?: 'garni' | 'vide', garde?: Garde
   const angle = arrondirAngle(p.angle);
   const cleSansAngle = `m|${type}|${modele}|${graine}|${l === undefined ? '' : m3(l)}|${h === undefined ? '' : m3(h)}|${teinte ?? ''}${p.decroche ? '|terre' : ''}${feu ? `|${feu}` : ''}`;
   const cle = `${cleSansAngle}|${angle.toFixed(4)}`;
-  const suite = garde ? `|p${garde.plein ?? ''}${garde.outils ? `|${garde.outils.map((o) => `${o.type}${o.qualite}${o.usure ?? 0}`).join()}` : ''}${cleStock(garde.stock)}${garde.travaux ? `|T${garde.travaux.vers}${garde.travaux.avance}` : ''}` : '';
+  const suite = garde ? `|p${garde.plein ?? ''}${garde.outils ? `|${garde.outils.map((o) => `${o.type}${o.qualite}${o.usure ?? 0}`).join()}` : ''}${cleStock(garde.stock)}${garde.travaux ? `|T${garde.travaux.vers}${garde.travaux.avance}` : ''}${garde.abime ? '|W' : ''}` : '';
   return { id: `m:${p.meuble.id}`, cle: cle + suite, ...(garde && { fixe: cle }), cleSansAngle: cleSansAngle + suite, sujet: { genre: 'meuble', type, modele, graine, angle, l, h, teinte, ...(p.decroche && { decroche: true }), ...(feu && { feu }), ...garde }, x: p.x, y: p.y, angle: p.angle };
 }
 

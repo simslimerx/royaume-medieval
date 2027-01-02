@@ -255,7 +255,7 @@ function contenuMaison(plan: PlanMaison, puissances: readonly number[], climat?:
   return {
     groupes: [
       { cle: `${base}/plancher${usure}`, objets: [de(ouverte, 'plancher')], boite: agrandir(b, 1.55), nuit: [...plan.pieces, ...(plan.dalles ?? [])].some((p) => solBrillant(p.sol)) },
-      { cle: `${base}/mur`, objets: [de(ouverte, 'mur')], boite: agrandir(b, saillies ? 1 : 0.45), clarte: true, nuit: plan.ouvertures.some((o) => o.type === 'fenetre' || porteBrillante(PORTES[o.style ?? ''])) || [...plan.pieces.map((p) => p.mur), ...(plan.murs ?? []).map((m) => m.materiau)].some((m) => !!MURS[m]?.filet) },
+      { cle: `${base}/mur${toitUse?.murs ? `|w${toitUse.murs}` : ''}${toitUse?.ennuis?.includes('fumee') ? '|f' : ''}`, objets: [de(ouverte, 'mur')], boite: agrandir(b, saillies || toitUse?.murs ? 1.1 : 0.45), clarte: true, nuit: plan.ouvertures.some((o) => o.type === 'fenetre' || porteBrillante(PORTES[o.style ?? ''])) || [...plan.pieces.map((p) => p.mur), ...(plan.murs ?? []).map((m) => m.materiau)].some((m) => !!MURS[m]?.filet) },
       // De jour, sous un toit fermé, les murs ne montrent que les petits toits des avancées.
       ...(saillies || libres ? [{ cle: `${base}/saillies${cleClimat}`, objets: [de(fermee, 'mur')], boite: agrandir(b, 1), nuit: false, avecToit: true }] : []),
       { cle: `${base}/toit${usure}${cleClimat}`, objets: [de(fermee, 'toit')], boite: agrandir(toitures, debord + 0.35), nuit: toitBrillant(TOITS[plan.toit]!) },

@@ -235,10 +235,11 @@ export function ruineSous(m: Monde, maisonId: string): string | null {
   const h = m.etat.maisons.find((x) => x.id === maisonId);
   return h && ruineDessous(m, contoursMonde(h)) ? 'Il y a une ruine à cet endroit : déblaie-la d’abord.' : null;
 }
-/** Tant qu'il y a quelque chose à y prendre, et qu'on ne l'a pas laissée, le jeu en parle. */
+/** Tant qu'on ne l'a ni déblayée ni laissée, le jeu en parle. */
 export const alertesRuines = (m: Monde): Alerte[] => ruinesDe(m.sim).flatMap((r): Alerte[] => {
   const d = debrisDe(m.sim, r.id);
-  if (!d || d.laissee || d.demande || !resteA(r, d)) return [];
+  if (!d || d.laissee || d.demande) return [];
+  const plein = resteA(r, d);
   const c = centreDeGravite(contoursMonde(r.plan));
-  return [{ id: `ruine:${r.id}`, niveau: 'attention', phrase: 'Une maison est tombée en ruine. Personne n’est blessé. Une partie de tes affaires attend sous les débris : touche la ruine pour les ramasser.', cause: 'ruine', ou: { x: c.x, y: c.y } }];
+  return [{ id: `ruine:${r.id}`, niveau: plein ? 'attention' : 'info', phrase: `Une maison est tombée en ruine. ${plein ? 'Touche-la : tes affaires sont sous les débris.' : 'Touche-la pour la déblayer ou la laisser.'}`, cause: plein ? 'ruine' : 'vide', ou: { x: c.x, y: c.y } }];
 });

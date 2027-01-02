@@ -8,7 +8,7 @@ import {
   prolongerLaHalte,
   quitterLEtal,
   sArreterALEtal,
-  litADonner,
+  litADonner, lireRuines,
 } from './lectures';
 import { Ecartees } from './ecartees';
 import { lireFile } from './file';
@@ -29,6 +29,7 @@ import { SEUIL_GLISSER } from './gestes';
 import { type PastilleDeLit, contoursDesLits, pastillesDesLits } from './lits';
 import { creuseeSous, creusementSous } from './mine';
 import { offreReparer } from './entretien';
+import { ruineSous } from './vieillir';
 import { offreOutil } from './outillage';
 import { avecLieu, zoneSous } from './lieux';
 import { type CibleAgir, type Fiche, colletSous, ficheDe, fichePour, semerQuandMeme, tropTard } from './fiches';
@@ -349,6 +350,8 @@ export class Recolte {
     if (pre) return { preId: pre };
     const enclos = enclosA(etat, p);
     if (enclos) return { enclosId: enclos };
+    const ruine = ruineSous(etat, p);
+    if (ruine) return { ruineId: ruine.id };
     if (actionsRoche(etat, p).length || creusementSous(etat, p) || creuseeSous(etat, p)) return permis({ roche: p });
     if (creuxSous(etat, p)) return permis({ point: p });
     // La berge se touche ; un pré ou un sous-bois demande un appui long, car toucher le sol y envoie le personnage.
@@ -707,6 +710,7 @@ export class Recolte {
     if ('exterieurId' in c) return [contourCible(etat, { genre: 'exterieur', exterieurId: c.exterieurId })?.points ?? []].filter((k) => k.length);
     if ('meubleId' in c) return [contourCible(etat, { genre: 'meuble', meubleId: c.meubleId })?.points ?? []].filter((k) => k.length);
     if ('maisonId' in c) return etat.maisons.filter((m) => m.id === c.maisonId).flatMap((m) => contourMaison(m));
+    if ('ruineId' in c) return lireRuines(etat).filter((r) => r.id === c.ruineId).flatMap((r) => contourMaison(r.plan));
     if ('personneId' in c) {
       const p = this.ouEst(c.personneId);
       return p ? [rond(p.x, p.y, 0.6)] : [];

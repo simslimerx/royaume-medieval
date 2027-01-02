@@ -13,6 +13,8 @@ import { ombreContact, ombreVolume, placer } from '../volume';
 import { vacillement } from '../pipeline';
 import { type MursBatis, ouvrirChantier } from './au-metre';
 import { bordsDe, calculerToit, decalerCotes, retirer } from './geometrie-toit';
+import { type Ennui, peindreEclats, peindreFumee, peindreManteau, peindreSouris } from './ennuis';
+import { type PanUse, lierres, vieillirLeTour, vieillirMurs, vieillirSol } from './decrepit';
 import { type MurTrace, type Poteau, dessinerMur, dessinerPoteau, dessinerSabliere, emprisePoteau, emprisesMur, epaisseurDe, hauteurDe, materiauMur, poteaux, tracerMurs } from './murs';
 import { sansSeuil } from './en-hauteur';
 import { dessinerFenetre, dessinerLueurFenetre, dessinerPerron, dessinerPorte, dessinerVantaux, devant, lueurs } from './ouvertures';
@@ -27,6 +29,7 @@ import { type EtatDuToit, type FeuDeToit, feuSurLeToit, joncher, lireUsure } fro
 import { type EtatOuverture, emprisesBattants, ombreVantaux, passage } from './vantaux';
 
 export type { EtatOuverture } from './vantaux';
+export { type OptionsRuine, creerRuine } from './ruine';
 export { type EtatDuToit, type FeuDeToit, type PalierToit, PERIODE_FEU, cleDuToit } from './toit-use';
 export { type MorceauMur, type MursBatis, avecSolsDe, cleMurs, lireMursBatis } from './au-metre';
 
@@ -213,6 +216,12 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
   const usurer = (c: string, k: number): string => varierDe(c, hacher(g, k), hacher(g, k, 1), 0.08);
   for (const m of murs) m.materiau = { ...m.materiau, teinte: usurer(m.materiau.teinte, 1), teinteCloison: usurer(m.materiau.teinteCloison, 2) };
 
+  /** Une maison que le temps a marquée (`decrepit.ts`) : ses murs du dehors, et ce qu'ils portent. */
+  const age = options.etatToit?.murs;
+  const pans: PanUse[] = age ? segments.filter((s) => s.type === 'exterieur' && !s.genre).map((s) => ({ a: s.a, b: s.b, n: s.normale, mur: s.mur, epaisseur: epaisseurDe(s), ouvertures: ouvertures.filter((o) => o.segment === s).map((o) => ({ s: o.s, largeur: o.largeur })) })) : [];
+  const a = (q: Ennui): boolean => !!options.etatToit?.ennuis?.includes(q);
+  const fenetre = a('vitre') ? ouvertures.find((o) => o.ouverture.type === 'fenetre') : undefined;
+  const mursNus = (ctx: CanvasRenderingContext2D): void => murs.forEach((m, i) => dessinerMur(ctx, m, g + i * 5));
   const enCours = options.bati ? ouvrirChantier(options.bati, murs, ouvertures) : null;
   /** Emprises de ce qui est debout de ce mur. */
   const emprises = (m: MurTrace, avecOuvertures: boolean): Vec[][] => emprisesMur(m, avecOuvertures, enCours?.debout(murs.indexOf(m)));
@@ -260,13 +269,17 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
       ouvertures.forEach((o, i) => {
         if (o.ouverture.type === 'porte' && o.segment.type === 'exterieur' && !sansSeuil(plan)) dessinerPerron(ctx, murs[segments.indexOf(o.segment)]!, o, g + i * 3);
       });
+      if (age) vieillirLeTour(ctx, pans, age, g, 0.35);
       if (toitUse) joncher(ctx, toit!, toitUse, mat, env);
       if (cache) return;
       for (const h of halles) ombreDouce(ctx, h.contour, mat.debord);
       salles.forEach((s, i) => {
         if (!halles.includes(s) && s.sol !== SANS_SOL) dessinerSol(ctx, s, interieurs[i]!, g + i * 11, env, morceaux.get(s.id));
+        if (age && !halles.includes(s) && s.sol !== SANS_SOL) vieillirSol(ctx, s.sol, interieurs[i]!, age, g + i * 11, (c) => dessinerSol(c, s, interieurs[i]!, g + i * 11));
       });
       ombreAuPied(ctx, demiCloisons, 0.3, 0.4);
+      if (a('souris') && interieurs[0]) peindreSouris(ctx, interieurs[0], g);
+      if (fenetre) peindreEclats(ctx, fenetre.centre, fenetre.segment.normale);
     },
   };
 
@@ -292,6 +305,11 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
         piliers.forEach((p, i) => {
           if (p && (!cache || p.libre)) dessinerPoteau(ctx, p.p, p.angle, p.taille, p.teinte, g + i * 13, murDeNuit(p.materiau, env));
         });
+        if (age && !cache) {
+          vieillirMurs(ctx, pans, age, g, mursNus);
+          if (age > 1) lierres(ctx, pans, age, g, 0.17);
+        }
+        if (!cache && a('fumee') && interieurs[0]) peindreFumee(ctx, interieurs[0], g);
       }
       if (opacite > 0) {
         ctx.save();
@@ -394,6 +412,9 @@ export function creerMaison(plan: PlanMaison, options: OptionsMaison = {}): Obje
           dessinerCheminee(ctx, env, c, 0, g + i);
           if (c.fume) dessinerFumee(ctx, env, c, g + i);
         }
+        // Le lierre qui dépasse du bord du toit.
+        if (age && age > 1) lierres(ctx, pans, age, g, mat.debord + 0.06);
+        if (a('neige')) peindreManteau(ctx, toit, g);
       },
       dessinerOmbre: (ctx, env) => ombreToit(ctx, toit, e0.hauteur * 0.9, env),
     });

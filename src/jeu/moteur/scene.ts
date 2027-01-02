@@ -91,7 +91,7 @@ export function sceneReference(recu: EtatJeu, opaciteToit: (maisonId: string) =>
     const dedans = places.filter((p) => p.maison === plan && !vie.objets.has(p.meuble.id));
     const enTravaux = vie.maisons.get(plan.id);
     const meubles: Record<string, ObjetScene[]> = {};
-    for (const p of dedans) if (p.pieceId) (meubles[p.pieceId] ??= []).push(...creerMeuble(p.meuble.type, p.meuble.x, p.meuble.y, p.meuble.angle, { ...p.meuble, decroche: p.decroche, feu: vie.eteints.get(p.meuble.id), ...travail.gardes.get(p.meuble.id), travaux: vie.travaux.get(p.meuble.id) }), ...ratelier(travail, p.meuble));
+    for (const p of dedans) if (p.pieceId) (meubles[p.pieceId] ??= []).push(...creerMeuble(p.meuble.type, p.meuble.x, p.meuble.y, p.meuble.angle, { ...p.meuble, decroche: p.decroche, feu: vie.eteints.get(p.meuble.id), ...travail.gardes.get(p.meuble.id), travaux: vie.travaux.get(p.meuble.id), ...(vie.abimes.has(p.meuble.id) && { abime: true }) }), ...ratelier(travail, p.meuble));
     if (enTravaux) {
       objets.push(...creerMaisonEnChantier(plan, enTravaux.dessin, { tas: false, meubles, opaciteToit: enTravaux.couverte ? opaciteToit(plan.id) : 0.62 }));
       continue;

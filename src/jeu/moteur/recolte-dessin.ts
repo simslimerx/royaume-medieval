@@ -1,3 +1,5 @@
+import type { PlanMaison } from '../../modele/plan';
+import { creerRuine } from '../../rendu/maison';
 import { MEUBLES } from '../../donnees/meubles';
 import { ROCHERS } from '../../donnees/nature';
 import { ficheExterieur } from '../../donnees/exterieur';
@@ -59,6 +61,7 @@ export function boiteRecolte(s: SujetRecolte): Boite {
       const pts = [[-0.8, -0.75], [l + 0.8, -0.75], [l + 0.8, h + 1.25], [-0.8, h + 1.25]].map(([a, b]) => ({ x: a! * c - b! * sn, y: a! * sn + b! * c }));
       return { x0: Math.min(...pts.map((p) => p.x)), y0: Math.min(...pts.map((p) => p.y)), x1: Math.max(...pts.map((p) => p.x)), y1: Math.max(...pts.map((p) => p.y)) };
     }
+    case 'ruine': { const p = JSON.parse(s.type) as PlanMaison; return carre(Math.max(...p.pieces.flatMap((x) => x.contour.map((q) => Math.hypot(q.x, q.y)))) + 1.6); }
     case 'cordeau': { const [l, h] = mesure(s.type); return { x0: -l / 2 - 0.3, y0: -h / 2 - 0.3, x1: l / 2 + 0.3, y1: h / 2 + 0.3 }; }
     case 'baies': return carre(couronneDe(s.type) * 0.62 + 0.25);
   }
@@ -122,6 +125,7 @@ export function objetsRecolte(s: SujetRecolte): ObjetScene[] {
     case 'fanion': return creerFanion(s.type, s.graine);
     case 'planche': return poser(creerPlanche(s.type, s.graine), s.angle);
     case 'commune': return creerLimiteCommune(...mesure(s.type));
+    case 'ruine': return creerRuine({ ...(JSON.parse(s.type) as PlanMaison), id: 'ruine', angle: s.angle }, { friche: s.fin as 0 | 1 | 2 | 3, hauts: !!(s.modele & 1), vide: !!(s.modele & 2) });
     case 'lierre': return poser(creerLierre(...mesure(s.type), s.graine, s.part), s.angle, 1);
     case 'affut': return poser(creerAffut(s.graine, s.part), s.vers, 1);
     case 'filet': return poser(creerFilet(s.graine), s.vers, 1);

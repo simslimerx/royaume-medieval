@@ -3260,7 +3260,7 @@ async function recolte(vue) {
 
 /** Un petit pays tout neuf, sur l'un des trois écrans, et de quoi y jouer. */
 /** Le morceau que chaque essai allume, tant qu'il est éteint dans le jeu. */
-const ALLUME = { cultures: 'cultures', entretien: 'cultures,peche,outils,usure', terre: 'cultures,peche,outils,usure,terre,attelage,montagne', 'batir-niveaux': 'niveaux', rangs: 'niveaux,metiers', etages: 'etages,fours', etagesmaison: 'maisons,niveaux' };
+const ALLUME = { cultures: 'cultures', entretien: 'cultures,peche,outils,usure', terre: 'cultures,peche,outils,usure,terre,attelage,montagne', 'batir-niveaux': 'niveaux', rangs: 'niveaux,metiers', etages: 'etages,fours', etagesmaison: 'maisons,niveaux', vieillir: 'maisons,niveaux' };
 /** Place le joueur à ce niveau de richesse : l'essai porte sur autre chose que ce qu'il faut pour y monter. */
 const auNiveau = (lire, n) => lire((k) => { const { session: s } = window.jeu; const e = s.partie.etat; s.partie.vivre({ ...e, simulation: { ...e.simulation, richesse: { ...e.simulation.richesse, niveau: k, rang: Math.ceil(k / 5) } } }); s.version++; }, n);
 async function paysNeuf(vue, prefixe, recit, texte) {
@@ -11507,6 +11507,112 @@ async function reserve(vue) {
   console.log(`Un meuble en réserve : la pastille, « Rien à payer », posé, annulé, reposé ; « Voir » depuis la page Réserves (${vue}).`);
 }
 
+let ruePrete = null;
+/** La rue des maisons qui vieillissent (`src/jeu/banc/vieillir.ts`), à chaque âge, puis en ruine et en friche. */
+async function preparerRue() {
+  if (ruePrete) return ruePrete;
+  const v = await createServer({ logLevel: 'error', server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom', optimizeDeps: { noDiscovery: true } });
+  const [M, c, V] = await Promise.all(['/src/modele/index.ts', '/src/carte/index.ts', '/src/jeu/banc/vieillir.ts'].map((x) => v.ssrLoadModule(x)));
+  M.brancherCarte(c.generateur, c.climatPour);
+  const texte = (nom, e) => JSON.stringify({ nom, partie: M.serialiser(e) });
+  const { ou, ids } = V.rueNeuve();
+  const r = { ou, ids, ages: [0, 1, 2, 3].map((a) => texte(`Rue ${a}`, V.rueAgee(a))), gens: texte('Rue et gens', V.avecGens(V.rueAgee(2))), ennuis: texte('Rue et ennuis', V.avecEnnuis()), ruines: texte('Rue en ruine', V.avecGens(V.rueTombee())), friches: [2, 5, 10].map((a) => texte(`Friche ${a}`, V.friche(a))) };
+  await v.close();
+  return (ruePrete = r);
+}
+/** Les maisons qui vieillissent (lot 5) : les cinq états de chaque matière, une réparation, un petit ennui, une ruine en L et en tour, et les trois friches. */
+async function maisonsVieilles(vue) {
+  const d = await preparerRue();
+  const TAILLES = { portrait: [['390', 390, 844], ['320', 320, 568]], paysage: [['844', 844, 390], ['568', 568, 320]], ordinateur: [['1366', 1366, 768]] }[vue].filter(([x]) => !options.taille || x === options.taille);
+  for (const [taille, width, height] of TAILLES) {
+    const ouvrir = async (partie) => { const o = await paysNeuf(vue, 'vieillir', undefined, partie); await o.page.setViewportSize({ width, height }); await o.lire(() => window.jeu.session.partie.reglerVitesse(0)); await o.attendre(400); await o.lire(() => { const x = [...document.querySelectorAll('button[aria-label="Replier"]')].find((y) => y.offsetParent); x?.click(); }); return o; };
+    let n = 0;
+    const photo = async (o, nom) => {
+      await o.t.net(`vieillir ${taille}, ${nom}`);
+      await o.attendre(500);
+      erreurs.push(...(await controlerPlace(o.t, `vieillir ${taille}, ${nom}`)));
+      await o.page.screenshot({ path: join(sortie, `vieillir-${taille}-${String(++n).padStart(2, '0')}-${nom}.png`) });
+    };
+    /** Toucher une maison ou une ruine ouvre sa fiche ; ses lignes, d'un bloc. */
+    const fiche = async (o, c, p) => { await o.lire(([x, q]) => { const { session: s } = window.jeu; s.changerOutil('agir'); s.recolte.derouler(x, q, s.camera.versEcran(q), false); s.roulette.tenue = false; }, [c, p]); await o.attendre(600); return o.lire(() => { const f = window.jeu.session.recolte.lire(); return f && { titre: f.titre, infos: (f.infos ?? []).map((i) => i.texte).join(' '), lignes: f.lignes.map((l) => ({ id: l.id, nom: l.nom, sorte: l.sorte, detail: l.detail, court: l.court, bouton: l.bouton })) }; }); };
+    const agir = (o, id) => o.lire((x) => { const { session: s } = window.jeu; const l = s.recolte.lire().lignes.find((y) => y.id === x); const r = l.ordre(s.partie.etat); if (r.ok) { s.partie.h = { ...s.partie.h, present: r.etat }; s.version++; } return r.ok || r.raison; }, id);
+    const ouverts = (o, oui) => o.lire((x) => { const { session: s } = window.jeu; for (const m of s.partie.etat.maisons) { if (x) s.toits.add(m.id); else s.toits.delete(m.id); } s.version++; }, oui);
+    const rangee = async (o, qui) => o.autour({ x: (d.ou[qui[0]].x + d.ou[qui.at(-1)].x) / 2, y: (d.ou[qui[0]].y + d.ou[qui.at(-1)].y) / 2 }, qui.length > 1 ? 7 : 5);
+    /** Laisse passer le temps jusqu'à ce que ce soit vrai pour cette maison. */
+    const jusqua = (o, heures, qui, code) => o.passer(heures, { toString: () => `() => (${code})(${JSON.stringify(d.ids[qui])})` });
+    const MATIERES = [['torchis', 'bois'], ['colombages', 'brique'], ['pierre', 'pierre_taille'], ['marbre']];
+
+    for (const [age, mot] of [[0, 'neuve'], [1, 'patinee'], [2, 'usee'], [3, 'delabree']]) {
+      const o = await ouvrir(d.ages[age]);
+      for (const [i, qui] of MATIERES.entries()) {
+        // Toutes les matières en portrait ; ailleurs, les deux plus fragiles et le marbre.
+        if (taille !== '390' && i % 3) continue;
+        for (const oui of i % 3 && age ? [true] : [false, true]) { await rangee(o, qui); await ouverts(o, oui); await o.attendre(700); await photo(o, `${mot}-${qui.join('-')}-${oui ? 'ouverte' : 'fermee'}`); }
+      }
+      const f = await fiche(o, { maisonId: d.ids.torchis }, d.ou.torchis);
+      const murs = f.lignes.find((l) => l.id === 'etat-maison');
+      verifier(murs?.court === ['Comme neuve', 'Patinée', 'Usée', 'Délabrée'][age], `${taille} : la fiche dit « ${mot} » (${JSON.stringify(murs)})`);
+      verifier(f.lignes.filter((l) => l.id === 'reparer').length === (age ? 1 : 0), `${taille} : un seul bouton Réparer (${JSON.stringify(f.lignes.map((l) => l.nom))})`);
+      if (age) verifier(/Réparer la maison/.test(f.lignes.find((l) => l.id === 'reparer').nom), 'il répare la maison, toit et murs');
+      await photo(o, `fiche-${mot}`);
+      await o.contexte.close();
+    }
+
+    // Réparer : ses gens y vont, et l'on peut les aider.
+    let o = await ouvrir(d.gens);
+    await o.autour(d.ou.torchis, 5);
+    let f = await fiche(o, { maisonId: d.ids.torchis }, d.ou.torchis);
+    verifier(f.lignes.find((l) => l.id === 'reparer').sorte === 'proposee', `${taille} : on a de quoi réparer (${JSON.stringify(f.lignes.find((l) => l.id === 'reparer'))})`);
+    verifier((await agir(o, 'reparer')) === true, 'réparer est demandé');
+    await o.attendre(300);
+    f = await fiche(o, { maisonId: d.ids.torchis }, d.ou.torchis);
+    verifier(f.lignes.some((l) => l.id === 'aider') && f.lignes.find((l) => l.id === 'reparer').bouton === 'Arrêter', `${taille} : demandé, on peut les aider`);
+    await photo(o, 'reparer-demande');
+    verifier(await jusqua(o, 24 * 6, 'torchis', `(id) => !window.jeu.session.partie.etat.simulation.demeures.soins.find((s) => s.id === id)?.usure`), `${taille} : réparée par ses gens`);
+    await o.lire(() => window.jeu.session.partie.reglerVitesse(0));
+    await o.autour(d.ou.torchis, 5);
+    await photo(o, 'reparee');
+    // Le travail « Entretenir les maisons » se donne dans la fiche d'un employé.
+    await o.lire(() => window.jeu.session.recolte.fermer?.());
+    await o.contexte.close();
+
+    // Les petits ennuis, dans la fiche de la maison et sur la carte.
+    o = await ouvrir(d.ennuis);
+    await o.autour(d.ou.torchis, 5);
+    await ouverts(o, true);
+    f = await fiche(o, { maisonId: d.ids.torchis }, d.ou.torchis);
+    verifier(f.lignes.some((l) => l.nom === 'Souris'), `${taille} : les souris se disent (${JSON.stringify(f.lignes.map((l) => l.nom))})`);
+    await photo(o, 'ennuis');
+    await o.contexte.close();
+
+    // En ruine : chaque matière, le L, la tour ; ramasser, déblayer, laisser.
+    o = await ouvrir(d.ruines);
+    for (const [i, qui] of MATIERES.entries()) if (taille === '390' || !(i % 3)) { await rangee(o, qui); await o.attendre(900); await photo(o, `ruine-${qui.join('-')}`); }
+    for (const q of ['l', 'tour']) { await o.autour(d.ou[q], q === 'l' ? 6.5 : 5); await o.attendre(900); await photo(o, `ruine-${q}`); }
+    f = await fiche(o, { ruineId: d.ids.tour }, d.ou.tour);
+    verifier(f?.titre === 'Ruine' && /étages sont tombés/.test(f.infos) && ['ramasser', 'deblayer', 'laisser'].every((k) => f.lignes.some((l) => l.id === k)), `${taille} : la fiche d’une ruine (${JSON.stringify(f)})`);
+    await photo(o, 'fiche-ruine');
+    verifier((await agir(o, 'ramasser')) === true, 'ramasser est demandé');
+    verifier(await jusqua(o, 24 * 3, 'tour', `(id) => !window.jeu.session.partie.etat.simulation.demeures.incidents.debris.find((x) => x.id === id)?.meubles.length`), `${taille} : ses gens ont ramassé`);
+    await o.lire(() => window.jeu.session.partie.reglerVitesse(0));
+    await o.autour(d.ou.tour, 5);
+    await photo(o, 'ruine-ramassee');
+    await fiche(o, { ruineId: d.ids.tour }, d.ou.tour);
+    verifier((await agir(o, 'deblayer')) === true, 'déblayer est demandé');
+    verifier(await jusqua(o, 24 * 8, 'tour', `(id) => !window.jeu.session.partie.etat.simulation.demeures.ruines.some((x) => x.id === id)`), `${taille} : la place est nette`);
+    await o.lire(() => window.jeu.session.partie.reglerVitesse(0));
+    await o.autour(d.ou.tour, 5);
+    await photo(o, 'ruine-deblayee');
+    await o.contexte.close();
+    for (const [i, ans] of [2, 5, 10].entries()) {
+      o = await ouvrir(d.friches[i]);
+      for (const q of ['tour', 'l', ...(taille === '390' ? ['marbre', 'torchis'] : [])]) { await o.autour(d.ou[q], q === 'l' ? 6.5 : 5); await o.attendre(900); await photo(o, `friche-${ans}-ans-${q}`); }
+      await o.contexte.close();
+    }
+  }
+  console.log(`Les maisons qui vieillissent : cinq états par matière, réparer, ennuis, ruines et friches (${vue}).`);
+}
+
 let hameauPret = null;
 /** Le hameau des étages (`src/jeu/banc/etages.ts`), un matin de printemps, puis sous la neige. */
 async function preparerHameau() {
@@ -11725,7 +11831,7 @@ async function etagesMaison(vue) {
   }
 }
 
-const SPECIALES = ['etagesmaison', 'vendreterre', 'montures', 'espace', 'rebatir', 'barreordi', 'equipement', 'productions', 'vin', 'touches', 'vitesse', 'champsdujour', 'fichemoi', 'defilantes', 'doigtleve', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'pendant', 'glisser', 'sols', 'personnage', 'recolte', 'chantier', 'ouvertures', 'longe', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'atelier', 'reserve', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots', 'lieux'];
+const SPECIALES = ['vieillir', 'etagesmaison', 'vendreterre', 'montures', 'espace', 'rebatir', 'barreordi', 'equipement', 'productions', 'vin', 'touches', 'vitesse', 'champsdujour', 'fichemoi', 'defilantes', 'doigtleve', 'cartes', 'collets', 'mafamille', 'installer', 'impots', 'marche', 'prets', 'ordinateur', 'tailles', 'emporter', 'familles', 'carte', 'village', 'dispositions', 'murs', 'pendant', 'glisser', 'sols', 'personnage', 'recolte', 'chantier', 'ouvertures', 'longe', 'champ', 'lettre', 'gens', 'commerce', 'elevage', 'troupeaux', 'meteo', 'chasse', 'ateliers', 'atelier', 'reserve', 'secours', 'caravane', 'apparence', 'cultures', 'entretien', 'terre', 'chercher', 'batir', 'soif', 'rangs', 'alertes', 'etages', 'foyer', 'entrepots', 'lieux'];
 let echec = null;
 try {
   for (const vue of SPECIALES.includes(options.vue) ? [] : options.vue ? [options.vue] : ['portrait', 'paysage']) {
@@ -11750,7 +11856,7 @@ try {
   if (!options.vue || options.vue === 'sols') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await sols(v);
   if (!options.vue || options.vue === 'personnage') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) { await debutant(v); await personnage(v); }
   if (!options.vue || options.vue === 'recolte') for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur']) await recolte(v);
-  for (const [nom, jouer] of [['equipement', equipement], ['productions', productions], ['vin', vinAuChoix], ['mafamille', maFamille], ['pendant', pendant], ['barreordi', barreOrdi], ['touches', touchesOrdi], ['vitesse', vitesseTenue], ['champsdujour', champsDuJour], ['fichemoi', ficheMoi], ['defilantes', defilantes], ['doigtleve', doigtLeve], ['installer', installer], ['vendreterre', vendreTerre], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['longe', longe], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['atelier', atelier], ['atelier', gabarit], ['atelier', montures], ['reserve', reserve], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['rebatir', rebatir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['etagesmaison', etagesMaison], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo], ['lieux', lieux]]) if (!options.vue || options.vue === nom || (options.vue === 'montures' && jouer === montures) || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur', ...(nom === 'lieux' ? ['petit'] : [])]) await jouer(v);
+  for (const [nom, jouer] of [['equipement', equipement], ['productions', productions], ['vin', vinAuChoix], ['mafamille', maFamille], ['pendant', pendant], ['barreordi', barreOrdi], ['touches', touchesOrdi], ['vitesse', vitesseTenue], ['champsdujour', champsDuJour], ['fichemoi', ficheMoi], ['defilantes', defilantes], ['doigtleve', doigtLeve], ['installer', installer], ['vendreterre', vendreTerre], ['impots', impots], ['marche', marche], ['prets', prets], ['chantier', chantier], ['ouvertures', ouvertures], ['longe', longe], ['champ', champ], ['lettre', lettre], ['secours', secours], ['caravane', caravane], ['apparence', apparence], ['gens', gens], ['commerce', commerce], ['elevage', elevage], ['troupeaux', troupeaux], ['chasse', chasse], ['collets', collets], ['ateliers', ateliers], ['atelier', atelier], ['atelier', gabarit], ['atelier', montures], ['reserve', reserve], ['cultures', cultures], ['entretien', entretien], ['terre', terre], ['chercher', chercher], ['batir', batir], ['rebatir', rebatir], ['soif', soif], ['rangs', rangs], ['alertes', alertes], ['alertes', alertesGraves], ['etages', etages], ['etagesmaison', etagesMaison], ['vieillir', maisonsVieilles], ['foyer', foyer], ['entrepots', entrepots], ['meteo', meteo], ['lieux', lieux]]) if (!options.vue || options.vue === nom || (options.vue === 'montures' && jouer === montures) || (options.vue === 'chantier' && nom === 'ouvertures')) for (const v of options.ecran ? [options.ecran] : ['portrait', 'paysage', 'ordinateur', ...(nom === 'lieux' ? ['petit'] : [])]) await jouer(v);
   if (!options.vue || options.vue === 'espace') await espace();
   if (!options.vue || options.vue === 'cartes') await cartesGens();
   if (!options.vue || options.vue === 'tailles') await ecranDesTailles();

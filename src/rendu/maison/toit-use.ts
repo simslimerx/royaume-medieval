@@ -9,6 +9,7 @@ import { lumiereFlamme } from '../lumieres';
 import { PALETTE, alpha, assombrir, eclaircir, melanger, varierDe } from '../palette';
 import { bardeaux, chaume } from '../textures';
 import { ombreContact, versLumiere } from '../volume';
+import type { Ennui } from './ennuis';
 import type { Pan, Toit } from './geometrie-toit';
 
 /**
@@ -33,6 +34,10 @@ export interface EtatDuToit {
   reparation?: number;
   /** 0..1 : fraîcheur de la partie refaite (1 par défaut) ; à 0, elle s'est fondue dans le reste. */
   frais?: number;
+  /** L'âge des murs et des sols (`decrepit.ts`) : 1 patinés, 2 usés, 3 délabrés, 4 en ruine. Absent : neufs. */
+  murs?: 1 | 2 | 3 | 4;
+  /** Ses petits ennuis du moment (`ennuis.ts`). Absent : aucun. */
+  ennuis?: readonly Ennui[];
 }
 
 /** Paille et bardeaux s'usent pour de bon ; tuile et ardoise à peine ; pierre et métal jamais. */
@@ -171,7 +176,7 @@ export function lireUsure(etat: EtatDuToit | null | undefined, m: MateriauToit, 
 export function cleDuToit(e: EtatDuToit | null | undefined): string {
   if (!e) return '';
   const v = (x: Vec): string => `${x.x.toFixed(1)},${x.y.toFixed(1)}`;
-  return `u${e.palier}${e.trous ?? 0}${e.brule ? `b${e.brule === true ? '' : v(e.brule)}` : ''}${e.tempete === undefined ? '' : e.tempete ? 't' : 'n'}${e.reparation ? `r${e.reparation.toFixed(3)}` : ''}${e.frais === undefined ? '' : `f${e.frais.toFixed(2)}`}`;
+  return `u${e.palier}${e.trous ?? 0}${e.brule ? `b${e.brule === true ? '' : v(e.brule)}` : ''}${e.tempete === undefined ? '' : e.tempete ? 't' : 'n'}${e.reparation ? `r${e.reparation.toFixed(3)}` : ''}${e.frais === undefined ? '' : `f${e.frais.toFixed(2)}`}${e.murs ? `w${e.murs}` : ''}${e.ennuis?.length ? `i${e.ennuis.join()}` : ''}`;
 }
 
 // ───────────── La matière qui vieillit ─────────────

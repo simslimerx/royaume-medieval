@@ -87,7 +87,8 @@ export function passerUnJour(m: Monde): PlanMaison[] {
       if (s.usure > 0 || jour - s.soin >= JOURS_ANNEE) garder({ ...sansAttente(s), usure: Math.max(0, s.usure - 1 / 24), soin: jour });
       continue;
     }
-    if (joursDeRepit(s, jour) > 0) {
+    // La journée qui vient de passer compte-t-elle encore dans ce que la visite, puis l'attente, couvrent ?
+    if (joursDeRepit(s, jour - 1) > 0) {
       if (s.attend === undefined && visiteDue(s, jour)) garder({ ...s, attend: s.soin + JOURS_ANNEE });
       continue;
     }
@@ -192,7 +193,7 @@ export function vieillirDe(m: Monde, id: string): VueVieillir | null {
   return {
     etat, usure, suite, jours, vieillit: repit <= 0, visite: s ? Math.max(0, s.soin + JOURS_ANNEE - m.jour) : JOURS_ANNEE, ...(s?.attend !== undefined && s.attend > s.soin && { manque: m.jour - s.attend }), moi: !!s?.moi,
     gens: m.sim.personnes.some((p) => p.statut === 'solde'),
-    phrase: `${nomDuBatiment(m.etat, id)} est ${NOMS_ETAT[etat]} : sans soin, ${suite === 'ruine' ? 'elle tombera en ruine' : `elle sera ${NOMS_ETAT[suite]}`} dans ${enAnnees(jours)}.`,
+    phrase: `${nomDuBatiment(m.etat, id)} est ${NOMS_ETAT[etat]} : ${NOMS_ETAT[suite]} dans ${enAnnees(jours)} sans soin.`,
   };
 }
 

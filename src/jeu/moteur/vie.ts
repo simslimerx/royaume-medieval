@@ -1,3 +1,4 @@
+import type { Ennui } from '../../rendu/maison/ennuis';
 import { COULEURS as COULEURS_FAMILLES } from '../../simulation/donnees/familles';
 import { TEINTES } from '../../simulation/donnees/lignee';
 import { estCouverte } from '../../simulation/bati';
@@ -6,7 +7,7 @@ import { estDeFamille } from '../../simulation/familles-union';
 import { type PlanMaison, placerOuvertures, segmentsMur } from '../../modele/plan';
 import { boiteMaison } from '../../modele/etat';
 import { TOIT } from '../../simulation/donnees/village';
-import { lireRang, lireRangEnChantier, ateliersDesFamilles, planchesDeVente, ETAPES_CHANTIER, etatLaissee, occupants, etapeDeLeurMaison, foyersDesFamilles, tentesDesFamilles, ATELIERS, lireElevage, aReparer, appuisDuChantier, besoinsActifs, champs, chantiers, collets, degats, depotsDuChantier, etatCloture, etatToit, feuDeToit, etapeMaison, feuilles, feux, lireFours, pillages, recolteActive, scenesDeChasse } from '../../simulation';
+import { etatDeMaison, lireRuines, lireRang, lireRangEnChantier, ateliersDesFamilles, planchesDeVente, ETAPES_CHANTIER, etatLaissee, occupants, etapeDeLeurMaison, foyersDesFamilles, tentesDesFamilles, ATELIERS, lireElevage, aReparer, appuisDuChantier, besoinsActifs, champs, chantiers, collets, degats, depotsDuChantier, etatCloture, etatToit, feuDeToit, etapeMaison, feuilles, feux, lireFours, pillages, recolteActive, scenesDeChasse } from '../../simulation';
 import { type AvancementMaison, COTE_CARREAU, ETATS_COLLET, type FeuilletAffiche, carreauxDuChamp, etatDuChamp, paliersDeTas, quantiteDuPalier } from '../../rendu/chantiers';
 import { carreauxDuPre } from '../../rendu/elevage/pre';
 import { climatDe, poseMonde } from '../../modele';
@@ -103,6 +104,9 @@ const aDesMursNeufs = ({ plan, debout }: { plan: PlanMaison; debout: PlanMaison 
 const large = (b: Boite): Boite => ({ x0: b.x0 - 5, y0: b.y0 - 5, x1: b.x1 + 5, y1: b.y1 + 5 });
 const carre = (p: Vec, r: number): Boite => ({ x0: p.x - r, y0: p.y - r, x1: p.x + r, y1: p.y + r });
 
+/** Ses petits ennuis, et l'âge de ses murs, pour le dessin ; undefined : rien, comme neufs. */
+const ennuisDe = (etat: EtatJeu, id: string): readonly Ennui[] | undefined => { const l = (etat.simulation?.demeures?.incidents?.liste ?? []).flatMap((x) => (x.maisonId === id && x.quoi !== 'eau' ? [x.quoi] : [])); return l.length ? l : undefined; };
+const mursUses = (etat: EtatJeu, id: string): 1 | 2 | 3 | undefined => (etat.simulation?.demeures?.soins.length ? ({ neuve: undefined, patinee: 1, usee: 2, delabree: 3, ruine: 3 } as const)[etatDeMaison(etat, id)] : undefined);
 export class Vie {
   maisons: ReadonlyMap<string, MaisonEnChantier> = new Map();
   /** Ce qu'on ajoute à une maison qui tient debout : elle se dessine entière, et la rallonge à côté, en chantier. */
@@ -128,6 +132,8 @@ export class Vie {
   feu: { maisonId: string; force: number } | null = null;
   /** Toits qui ne sont plus neufs, par maison. */
   toits: ReadonlyMap<string, ToitUse> = new Map();
+  /** Les meubles abîmés : ceux d'une maison délabrée. */
+  abimes: ReadonlySet<string> = new Set();
   /** L'ombre des échelles des maisons qu'on bâtit. */
   appuis: readonly Figure[] = [];
   carreaux: readonly Placee[] = [];
@@ -292,6 +298,11 @@ export class Vie {
       const vers = Math.atan2(x.vers.y - x.y, x.vers.x - x.x);
       poser(poseRecolte(`r:filet/${x.id}`, { x: x.x + Math.cos(vers) * 3.2, y: x.y + Math.sin(vers) * 3.2 }, { ...base, quoi: 'filet', type: '', modele: 0, graine: graineTexte(x.id) % 7, vers }), 2);
     }
+    for (const r of lireRuines(etat)) {
+      const { x, y, angle, etages: _e, ...plan } = r.plan;
+      const pts = plan.pieces.flatMap((p) => p.contour.map((q) => Math.hypot(q.x, q.y)));
+      poser(poseRecolte(`ruine:${r.id}`, { x, y }, { ...base, quoi: 'ruine', type: JSON.stringify({ ...plan, x: 0, y: 0, angle: 0 }), graine: plan.graine, angle, modele: (r.hauts ? 1 : 0) + (r.meubles.length || Object.keys(r.reste).length ? 0 : 2), fin: r.friche }), Math.max(2, ...pts) + 2);
+    }
     const caravane = chargeDe(etat);
     if (caravane?.objetId !== undefined) places.set(`o:${caravane.objetId}`, { cle: caravane.charge, zone: carre(caravane, 4.5) });
     else if (caravane) poser(posePieces(caravane, caravane.charge), 3);
@@ -303,7 +314,9 @@ export class Vie {
       for (const m of etat.maisons) {
         const u = etatToit(etat, m.id);
         if (!u) continue;
-        const intact = u.palier === 'neuf' && !u.trous && !u.brule;
+        const murs = mursUses(etat, m.id);
+        const ennuis = ennuisDe(etat, m.id);
+        const intact = u.palier === 'neuf' && !u.trous && !u.brule && !murs && !ennuis;
         const avant = this.toits.get(m.id);
         if (intact && avant && avant.frais === undefined && (avant.trous || avant.brule)) this.refaits.set(m.id, { toit: { palier: 'neuf', trous: avant.trous, ...(avant.brule && { brule: avant.brule }), reparation: 1 }, jour });
         const refait = intact ? this.refaits.get(m.id) : undefined;
@@ -311,11 +324,13 @@ export class Vie {
         if (!intact || frais <= 0 || frais > 1) this.refaits.delete(m.id);
         if (intact && !this.refaits.has(m.id)) continue;
         const part = travaux.find((r) => r.maisonId === m.id)?.avancement ?? 0;
-        const toit: ToitUse = refait ? { ...refait.toit, frais } : { palier: u.palier, trous: Math.min(3, u.trous), ...(u.brule && { brule: true }), ...(part > 0 && { reparation: cranDe(part, 8) }) };
+        const toit: ToitUse = refait ? { ...refait.toit, frais } : { ...(murs && { murs }), ...(ennuis && { ennuis }), palier: u.palier, trous: Math.min(3, u.trous), ...(u.brule && { brule: true }), ...(part > 0 && { reparation: cranDe(part, 8) }) };
         toits.set(m.id, toit);
         places.set(`t:${m.id}`, { cle: cleDuToit(toit), zone: carre(m, Math.max(3, ...m.pieces.flatMap((p) => p.contour.map((q) => Math.hypot(q.x, q.y)))) + 2.5) });
       }
     }
+    const delabrees = new Set([...toits].flatMap(([id, t]) => (t.murs === 3 ? [id] : [])));
+    this.abimes = new Set(delabrees.size ? etat.meubles.flatMap((f) => (f.maisonId !== null && delabrees.has(f.maisonId) ? [f.id] : [])) : []);
     const clotures = new Map<string, TraceAbimee>();
     if (etat.simulation?.treilles) for (const { id, type, trace } of etat.traces) if (type === 'rang_vigne') {
       const vendange = !!lireRang(etat, id)?.vendange;
@@ -424,8 +439,9 @@ export class Vie {
     for (const l of s?.laissees ?? []) {
       const e = etatLaissee(l, etat.simulation!.pas);
       if (l.terre.facon === 'maison') continue;
+      const murs = mursUses(etat, l.maison.id);
       const use = e > 0.85 ? 0 : e > 0.6 ? 1 : e > 0.35 ? 2 : 3;
-      if (use) vieillir(l.maison, { palier: (['neuf', 'patine', 'vieilli', 'troue'] as const)[use]!, trous: use === 3 ? 3 : use === 2 ? 1 : 0 });
+      if (use || murs) vieillir(l.maison, { ...(murs && { murs }), palier: (['neuf', 'patine', 'vieilli', 'troue'] as const)[use]!, trous: use === 3 ? 3 : use === 2 ? 1 : 0 });
       for (const t of l.traces) if (use) { clotures.set(t.id, { usure: USURES[use]!, couche: [] }); places.set(`u:${t.id}`, { cle: `${use}`, zone: carre(l.maison, 20) }); }
       if (use < 2) continue;
       const pts = l.maison.pieces.flatMap((p) => p.contour);

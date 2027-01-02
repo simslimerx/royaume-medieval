@@ -2847,7 +2847,8 @@ export class MoteurGl implements MoteurJeu {
   /** Ce que garde un meuble, et le palier suivant qui monte sur lui si on l'améliore. */
   private gardeVue(id: string): Garde | undefined {
     const [garde, travaux] = [this.recolte.gardes.get(id), this.vie.travaux.get(id)];
-    return travaux ? { ...garde, travaux } : garde;
+    const abime = this.vie.abimes.has(id);
+    return travaux || abime ? { ...garde, ...(travaux && { travaux }), ...(abime && { abime: true as const }) } : garde;
   }
   private stockVu(etat: EtatJeu, e: EtatJeu['exterieurs'][number]): Stocke | undefined {
     if (e.type !== 'poulailler' || !this.poulaillersOuverts.has(e.id)) return this.recolte.sortes.get(e.id);

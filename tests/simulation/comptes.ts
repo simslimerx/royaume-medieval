@@ -16,6 +16,7 @@ export function ecarts(e: EtatJeu): Compte {
   for (const p of s.personnes) ajouter(n, p.porte);
   for (const c of s.chantiers) ajouter(n, c.apporte);
   for (const f of s.fours?.fournees ?? []) ajouter(n, f.apporte);
+  for (const r of s.demeures?.ruines ?? []) ajouter(n, r.reste ?? {});
   for (const p of s.parcelles) ajouter(n, { graines_plants: p.graines });
   for (const sorti of [s.bilan.mange, s.bilan.brule, s.bilan.utilise, s.bilan.use, s.bilan.perdu, s.bilan.vendu]) ajouter(n, sorti);
   for (const entre of [s.bilan.depart, s.bilan.recolte, s.bilan.fabrique, s.bilan.rendu, s.bilan.achete]) ajouter(n, entre, -1);

@@ -81,5 +81,5 @@ export const alertesIncidents = (m: Monde): Alerte[] => (m.sim.demeures?.inciden
   const t = travailIncident(m, x.id);
   if (!t) return [];
   const la = m.sim.personnes.find((p) => p.activite.cle === t.cle);
-  return [{ id: `maison:${x.id}`, niveau: la ? 'info' : 'attention', phrase: `${nomDuBatiment(m.etat, x.maisonId)}. ${MOTS_INCIDENT[x.quoi].mal}. ${la ? 'On s’en occupe.' : 'Tes gens y vont dès qu’ils sont libres ; sinon, touche la maison.'}`, cause: x.quoi, ou: { x: t.x, y: t.y } }];
+  return [{ id: `maison:${x.id}`, niveau: la ? 'info' : 'attention', phrase: `${nomDuBatiment(m.etat, x.maisonId)}. ${MOTS_INCIDENT[x.quoi].mal}. ${la ? 'On s’en occupe.' : m.sim.personnes.some((p) => p.statut === 'solde') ? 'Tes gens iront dès qu’ils le peuvent.' : 'Touche la maison pour t’en occuper.'}`, cause: x.quoi, ou: { x: t.x, y: t.y } }];
 });
