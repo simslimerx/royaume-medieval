@@ -17,11 +17,18 @@
      "dit": "Les boutons apparaissent tout seuls près des maisons. Touche G, 1, 0 ou −1. Recule : tout se referme."
     },
     {
+     "id": "tuiles",
+     "nom": "Les tuiles dans Construire",
+     "dit": "Dans Construire, Maison : glisse la rangée vers la gauche pour voir les sept tuiles neuves. Touche « Lucarne », ou une autre.",
+     "avant": "Nous aurons une tuile dans Construire ?",
+     "fait": "Oui. Une tuile Lucarne, et six autres : Étage, Grenier, Sous-sol, Échelle, Escalier et Balustrade."
+    },
+    {
      "id": "lucarnes",
      "nom": "Poser tes lucarnes",
-     "dit": "Agrandis le téléphone de droite et touche le toit : une lucarne se pose. Touche-la encore pour l’ôter. Essaie aussi la chaumière.",
-     "avant": "Pouvoir en ajouter moi-même, seulement sur une maison à étage ou à grenier. Sinon, le jeu en met.",
-     "fait": "Dès que tu en poses une, celles du jeu s’en vont. Si tu ôtes toutes les tiennes, les siennes reviennent. Dans le jeu, cela se fera dans Construire."
+     "dit": "Ce qui arrive après avoir touché la tuile Lucarne : touche le toit pour en poser une, touche-la pour l’ôter.",
+     "avant": "Une tuile dans Construire ?",
+     "fait": "Oui, c’est la tuile Lucarne de l’écran d’avant."
     }
    ]
   },
@@ -30,15 +37,10 @@
    "ecrans": [
     {
      "id": "echelles",
-     "nom": "Les échelles",
-     "dit": "Quatre niveaux de richesse. Touche 1, 0 ou −1 : l’échelle est toujours au même endroit, et on monte tout droit."
-    },
-    {
-     "id": "modeles",
-     "nom": "Cinq modèles d’échelle",
-     "dit": "1, marches plates. 2, un seul montant. 3, évasée. 4, croisillons. 5, tronc à encoches. Touche un numéro pour le voir de près.",
-     "avant": "Cinq modèles, parce que les miens se ressemblaient tous.",
-     "fait": "Cinq structures différentes, chacune en quatre richesses."
+     "nom": "L’échelle et son trou",
+     "dit": "Ton modèle 2, dans la maison. Touche G, 1, 0 et −1 : au grenier on ne voit que sa tête, au sous-sol que son pied. Essaie aussi la trappe.",
+     "avant": "Le modèle 2. Est-ce qu’il contient aussi le trou dans le plancher ?",
+     "fait": "Oui. Le plancher est ouvert à chaque étage, bordé de bois, et l’échelle passe au travers. Une trappe peut fermer le trou."
     },
     {
      "id": "escaliers",
@@ -74,6 +76,13 @@
      "id": "dessous",
      "nom": "Le balcon, d’en bas",
      "dit": "On marche dessous, à l’ombre, entre les poteaux."
+    },
+    {
+     "id": "cout",
+     "nom": "Combien ça coûte",
+     "dit": "La même pièce, à chaque étage. Essaie les trois hausses.",
+     "avant": "Le bas ne change pas. L’étage et le grenier coûtent plus cher, et le sous-sol compte le travail de creuser.",
+     "fait": "Le deuxième étage monte deux fois plus que le premier. Au grenier, pas de murs à payer : c’est le toit qui ferme. Le toit neuf se paie à part."
     }
    ]
   },
@@ -213,15 +222,21 @@
   },
   {
    "chapitre": 2,
-   "cle": "modele",
-   "texte": "Quel modèle d’échelle garder ?",
+   "cle": "trappe2",
+   "texte": "La trappe sur le trou de l’échelle ?",
    "reponses": [
-    "Les cinq : je choisis dans Construire",
-    "Le 1, marches plates",
-    "Le 2, un seul montant",
-    "Le 3, évasée",
-    "Le 4, croisillons",
-    "Le 5, tronc à encoches"
+    "Oui : fermée, elle garde la chaleur en bas, et les gens l’ouvrent seuls",
+    "Non, le trou reste toujours ouvert"
+   ]
+  },
+  {
+   "chapitre": 2,
+   "cle": "priorite",
+   "texte": "Deux personnes sur une échelle ou un escalier simple, qui passe ?",
+   "reponses": [
+    "Celle qui est déjà dessus finit. Si elles arrivent ensemble, celle qui porte une charge passe d’abord",
+    "Celle qui descend passe toujours d’abord",
+    "Toi d’abord, puis tes gens"
    ]
   },
   {
@@ -284,6 +299,25 @@
     "Rien, on y marche seulement"
    ],
    "choisie": 0
+  },
+  {
+   "chapitre": 3,
+   "cle": "hausse",
+   "texte": "De combien montent les prix en haut ?",
+   "reponses": [
+    "25 % à l’étage et au grenier, 50 % au deuxième étage",
+    "10 % à l’étage et au grenier, 20 % au deuxième étage",
+    "50 % à l’étage et au grenier, le double au deuxième étage"
+   ]
+  },
+  {
+   "chapitre": 3,
+   "cle": "fouille",
+   "texte": "Creuser le sous-sol, combien de temps ?",
+   "reponses": [
+    "Un quart de journée par mètre carré",
+    "Une demi-journée par mètre carré, plus long"
+   ]
   },
   {
    "chapitre": 4,

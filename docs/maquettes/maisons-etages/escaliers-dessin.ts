@@ -9,7 +9,7 @@ import { biseau, ombreContact, ombreInterne } from './rendu/volume';
 /** MAQUETTE SEULEMENT. Échelles (niveaux 1 à 4) et escaliers (niveaux 3 à 9), vus de dessus, avec les pinceaux du jeu. */
 type Ctx = CanvasRenderingContext2D;
 export type Forme = 'droit' | 'tournant' | 'rond';
-export const NOMS_ECHELLES: Record<number, string> = { 1: 'Branches attachées', 2: 'Planches clouées', 3: 'Bois solide', 4: 'Bois solide, avec une rampe' };
+export const NOMS_ECHELLES: Record<number, string> = { 1: 'Branches attachées', 2: 'Bois cloué', 3: 'Bois solide', 4: 'Bois foncé, chevilles d’or' };
 export const NOMS_ESCALIERS: Record<number, string> = { 3: 'Bois simple', 4: 'Bois, avec une rampe', 5: 'Bois sculpté', 6: 'Pierre', 7: 'Pierre de taille', 8: 'Marbre', 9: 'Marbre et or, tapis rouge' };
 
 /** Une marche : son bord du dedans et son bord du dehors, chacun du bas vers le haut. */
@@ -107,37 +107,37 @@ function rampe(c: Ctx, r: readonly Vec[], N: number): void {
   }
 }
 
-/** L'échelle, toujours au même endroit d'un étage à l'autre. `trou` : elle vient d'en dessous. */
-export function dessinerEchelle(c: Ctx, x: number, y: number, niveau: number, trou: boolean): void {
+/**
+ * L'échelle de la maison, à un seul montant, toujours au même endroit d'un étage à l'autre.
+ * `dessous` : un trou dans le plancher, d'où elle sort ; `dessus` : elle continue vers le haut ; `fermee` : la trappe est rabattue sur le trou.
+ */
+export function dessinerEchelle(c: Ctx, x: number, y: number, o: { niveau: number; dessous: boolean; dessus: boolean; fermee: boolean }): void {
   c.save(); c.translate(x, y); c.lineJoin = c.lineCap = 'round';
-  if (trou) {
-    const t = rectangle(0, 0.08, 0.86, 1.16);
-    ombreContact(c, rectangle(0, 0.08, 1.02, 1.32), 0.12, 0.5);
-    c.fillStyle = '#120b0a'; tracer(c, t); c.fill(); ombreInterne(c, t, 0.18, 0.9);
-    for (const [cx, cy, l, h, a] of [[0, -0.56, 1.06, 0.13, 0], [0, 0.72, 1.06, 0.13, 0], [-0.48, 0.08, 0.13, 1.4, Math.PI / 2], [0.48, 0.08, 0.13, 1.4, Math.PI / 2]] as const) { const q = rectangle(cx, cy, l, h); planches(c, q, { angle: a, teinte: PALETTE.boisClair, largeur: 0.14, longueur: 4, graine: 3 + cx * 9 }); biseau(c, q, 0.035, 0.9); contourEncre(c, q, { ep: TRAIT.moyen, graine: 2 }); }
+  const trou = rectangle(0, 0, 0.98, 1.5);
+  if (o.dessous) {
+    ombreContact(c, rectangle(0, 0, 1.16, 1.68), 0.12, 0.5);
+    c.fillStyle = '#120b0a'; tracer(c, trou); c.fill();
   }
-  const [b, h, e0, e1] = [0.62, -0.72, 0.19, 0.27];
-  const g = [0, PALETTE.bois, PALETTE.boisClair, '#a06c40', '#8f5a33'][niveau] as string;
-  const montant = (s: number): Vec[] => (niveau === 1 ? [p(s * e0, b), p(s * 0.27, 0.2), p(s * 0.19, -0.25), p(s * e1, h)] : [p(s * e0, b), p(s * e1, h)]);
-  const ep = [0, 0.085, 0.09, 0.13, 0.13][niveau]!;
-  const tirer = (q: readonly Vec[], t: string, l: number): void => { c.strokeStyle = t; c.lineWidth = l; c.beginPath(); q.forEach((a, i) => (i ? c.lineTo(a.x, a.y) : c.moveTo(a.x, a.y))); c.stroke(); };
-  if (!trou) { c.save(); c.translate(0.16, 0.12); for (const s of [-1, 1]) tirer(montant(s), alpha(PALETTE.fondOmbre, 0.45), ep); c.restore(); }
-  for (let i = 0; i < 6; i++) {
-    const t = (i + 0.5) / 6; const y0 = b + (h - b) * t; const w = e0 + (e1 - e0) * t + 0.04;
-    const biais = niveau === 1 ? Math.sin(i * 2.4) * 0.05 : 0;
-    const q = [p(-w, y0 + biais), p(w, y0 - biais)];
-    tirer(q, PALETTE.encre, ep * 0.85 + 0.035); tirer(q, eclaircir(g, 0.05 + 0.2 * t), ep * 0.85);
-    tirer(q.map((a) => p(a.x, a.y - 0.015)), alpha(PALETTE.jour, 0.35), 0.016);
+  const plein = (): void => dessinerModeleEchelle(c, 0, 0, 1, o.niveau, 0.78);
+  if (!o.dessous) plein();
+  else if (!o.dessus) {
+    // Elle s'arrête ici : on ne voit que sa tête, et le reste se perd dans le noir.
+    c.save(); tracer(c, trou); c.clip(); plein();
+    const noir = c.createLinearGradient(0, -0.75, 0, 0.75); noir.addColorStop(0, '#120b0a00'); noir.addColorStop(0.35, '#120b0a55'); noir.addColorStop(1, '#120b0af0');
+    c.fillStyle = noir; c.fillRect(-0.6, -0.8, 1.2, 1.6); c.restore();
   }
-  for (const s of [-1, 1]) {
-    tirer(montant(s), PALETTE.encre, ep + 0.04); tirer(montant(s), g, ep); tirer(montant(s).map((a) => p(a.x - 0.015, a.y)), alpha(PALETTE.jour, 0.4), 0.02);
-    for (let i = 0; i < 6; i++) {
-      const t = (i + 0.5) / 6; const q = p(s * (e0 + (e1 - e0) * t), b + (h - b) * t);
-      if (niveau === 1) { tirer([p(q.x - 0.06, q.y - 0.05), p(q.x + 0.06, q.y + 0.05)], PALETTE.encre, 0.055); tirer([p(q.x - 0.06, q.y - 0.05), p(q.x + 0.06, q.y + 0.05)], '#d9bd84', 0.03); tirer([p(q.x + 0.06, q.y - 0.05), p(q.x - 0.06, q.y + 0.05)], '#d9bd84', 0.03); }
-      else { c.fillStyle = PALETTE.fer; c.beginPath(); c.arc(q.x, q.y, niveau === 2 ? 0.02 : 0.028, 0, 7); c.fill(); }
+  if (o.dessous) {
+    ombreInterne(c, trou, 0.16, 0.9);
+    // Le plancher est coupé net, bordé de quatre madriers.
+    for (const [cx, cy, l, a] of [[0, -0.8, 1.2, 0], [0, 0.8, 1.2, 0], [-0.55, 0, 1.72, Math.PI / 2], [0.55, 0, 1.72, Math.PI / 2]] as const) { const q = a ? rectangle(cx, cy, 0.13, l) : rectangle(cx, cy, l, 0.13); planches(c, q, { angle: a, teinte: PALETTE.boisClair, largeur: 0.14, longueur: 4, graine: 3 + Math.round(cx * 9) }); biseau(c, q, 0.035, 0.9); contourEncre(c, q, { ep: TRAIT.moyen, graine: 2 }); }
+    if (o.dessus && !o.fermee) plein();
+    const volet = o.fermee ? rectangle(0, 0, 0.98, 1.5) : rectangle(-1.02, 0, 0.72, 1.5);
+    if (o.fermee) {
+      planches(c, volet, { angle: Math.PI / 2, teinte: PALETTE.bois, largeur: 0.24, longueur: 4, graine: 12 }); biseau(c, volet, 0.05, 0.9); contourEncre(c, volet, { ep: TRAIT.moyen, graine: 6 });
+      for (const yy of [-0.5, 0.5]) { const b = rectangle(0, yy, 0.94, 0.13); planches(c, b, { angle: 0, teinte: PALETTE.boisClair, largeur: 0.14, longueur: 3, graine: 8 }); biseau(c, b, 0.03, 0.8); contourEncre(c, b, { ep: TRAIT.fin, graine: 3 }); }
+      c.strokeStyle = PALETTE.encre; c.lineWidth = 0.085; c.beginPath(); c.arc(0.26, 0, 0.1, 0, 7); c.stroke(); c.strokeStyle = PALETTE.fer; c.lineWidth = 0.045; c.stroke();
     }
   }
-  if (niveau === 4) for (const s of [-1, 1]) { const q = [p(s * 0.4, 0.5), p(s * 0.47, -0.75)]; tirer(q, PALETTE.encre, 0.12); tirer(q, PALETTE.boisClair, 0.08); tirer(q.map((a) => p(a.x - 0.012, a.y)), alpha(PALETTE.jour, 0.5), 0.02); for (const a of q) dessinerPoteau(c, a, 0, 0.16, PALETTE.bois, 5); }
   c.restore();
 }
 

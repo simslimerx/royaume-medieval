@@ -74,6 +74,18 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 
 - « as-tu 5 idée comme modele pour les echelles ? », « dessine moi 5 modele pour lechelle normal, car toutes tes modele se ressemble en terme de structure » : cinq structures dessinées au chapitre 2 (marches plates, un seul montant, évasée, croisillons, tronc à encoches) ; à choisir.
 
+## Ses choix, tour 5, « Changement pour chapitre 1 et 2 » (mot à mot)
+
+- On change : Poser tes lucarnes (nous aurons une tuile dans construire ?) ; Cinq modèles d’échelle (est-ce que la version 2 contient aussi le trou par exemple dans le plancher pour monter et descendre ?)
+- Quel modèle d’échelle garder ? Le 2, un seul montant.
+- Les réponses collées en même temps sur le grenier et le sous-sol ne sont pas prises : il n'a annoncé que les chapitres 1 et 2.
+
+- Les coûts : « Pour le cout des pieces, genre mur et sol. Le rez de chaussée ne change pas, l'étage du haut, ses couts augement, et le grenier aussi et le sous sol en tenant compte de creuser. »
+
+- Se croiser : « La seul utilité que j'avais était plus si deux personne se croisent. Ceci sera pris en compte ? Si 2 personnes se croisent qui aura la priorité ? » : même vitesse pour tous ; seul le double laisse se croiser. La priorité est demandée au chapitre 2 (conseil : qui est déjà dessus finit ; en même temps, qui porte une charge passe).
+
+Proposé, à trancher dans la maquette : murs et planchers à +25 % au premier étage et au grenier, +50 % au deuxième étage ; au sous-sol, le prix du bas plus un quart de journée par mètre carré à creuser.
+
 ## Pas décidé
 
 Qui entretient, et avec quoi ; ce que changent les états ; comment il est prévenu ; ce qu'on fait d'une ruine ; le coût d'un étage ; combien d'étages au plus.

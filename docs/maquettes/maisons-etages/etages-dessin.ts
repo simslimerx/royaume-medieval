@@ -21,11 +21,11 @@ import { biseau, bomber, eclairerPan, ombreContact, ombreInterne, ombreVolume } 
 type Ctx = CanvasRenderingContext2D;
 export const PX = 56;
 const MARGE = 2;
-const env = { ...envPourHeure(13), pxParM: PX };
+export const env = { ...envPourHeure(13), pxParM: PX };
 const [HAUT, GAUCHE, BAS] = [0, -Math.PI / 2, Math.PI];
 type Pose = [type: string, x: number, y: number, angle: number, plus?: { modele?: number; l?: number; h?: number }];
-export interface Gout { taille: 'petit' | 'grand' | 'sans'; mur: string; sol: string; monte: 'echelle' | 'escalier'; echelle: number; /** La grande salle vidée, avec un seul escalier au milieu. */ essai: boolean | 'echelles'; /** Celui des cinq modèles que l'on regarde de près ; -1 : les cinq. */ modele: number; forme: Forme; double: boolean; niveau: number; /** Ce que l'on met au grenier. */ usage: 'grain' | 'dormir' | 'foin'; tuiles: 'bon' | 'vieilli' | 'troue'; /** Le sous-sol : jusqu'où, ses murs, ce qu'on y met. */ fosse: 'maison' | 'jardin' | 'terre'; fini: 'mixte' | 'terre' | 'bois' | 'pierre'; reserve: 'vin' | 'vivres' | 'tresor'; /** Posées par le joueur, le long du toit ; aucune : le jeu met les siennes. */ lucarnes: readonly { x: number; nord: boolean }[] }
-export const GOUT: Gout = { taille: 'petit', mur: 'colombages', sol: 'bois', monte: 'echelle', echelle: 2, essai: false, modele: -1, forme: 'droit', double: false, niveau: 3, usage: 'grain', tuiles: 'bon', fosse: 'jardin', fini: 'mixte', reserve: 'vin', lucarnes: [] };
+export interface Gout { taille: 'petit' | 'grand' | 'sans'; mur: string; sol: string; monte: 'echelle' | 'escalier'; echelle: number; /** La trappe rabattue sur le trou du plancher. */ trappe: boolean; /** La grande salle vidée, avec un seul escalier au milieu. */ essai: boolean | 'echelles'; /** Celui des cinq modèles que l'on regarde de près ; -1 : les cinq. */ modele: number; forme: Forme; double: boolean; niveau: number; /** Ce que l'on met au grenier. */ usage: 'grain' | 'dormir' | 'foin'; tuiles: 'bon' | 'vieilli' | 'troue'; /** Le sous-sol : jusqu'où, ses murs, ce qu'on y met. */ fosse: 'maison' | 'jardin' | 'terre'; fini: 'mixte' | 'terre' | 'bois' | 'pierre'; reserve: 'vin' | 'vivres' | 'tresor'; /** Posées par le joueur, le long du toit ; aucune : le jeu met les siennes. */ lucarnes: readonly { x: number; nord: boolean }[]; /** Hausse du premier étage et du grenier (%) ; le double au deuxième. */ hausse: number }
+export const GOUT: Gout = { taille: 'petit', mur: 'colombages', sol: 'bois', monte: 'echelle', echelle: 2, trappe: false, essai: false, modele: -1, forme: 'droit', double: false, niveau: 3, usage: 'grain', tuiles: 'bon', fosse: 'jardin', fini: 'mixte', reserve: 'vin', lucarnes: [], hausse: 25 };
 export const LUCARNES_DU_JEU: Gout['lucarnes'] = [{ x: 5.1, nord: false }, { x: 7.2, nord: false }, { x: 4.6, nord: true }];
 export interface Image { c: HTMLCanvasElement; x: number; y: number; l: number; h: number }
 export interface Batie { id: string; type: string; centre: Vec; /** Ce que l'on voit à chaque étage ; absent : elle n'a pas cet étage. */ vues: Map<number, Image>; /** Toit fermé : lucarnes, étage plus petit, balcon. */ ferme: Image; /** Le toit entier, pour qui n'a pas l'étage regardé. */ toit: Image }
@@ -85,7 +85,7 @@ function escalier(c: Ctx, x: number, y: number, angle: number, trou: boolean): v
 }
 
 /** Une lucarne : deux petits pans de la même couverture que le toit, leur ombre, et sa fenêtre. */
-function lucarne(c: Ctx, x: number, y: number, nord: boolean, toit: string, graine: number): void {
+export function lucarne(c: Ctx, x: number, y: number, nord: boolean, toit: string, graine: number): void {
   const m = materiauToit(toit);
   const pan = m.texture === 'ardoise' ? ardoises : tuiles;
   c.save(); c.translate(x, y);
@@ -112,7 +112,7 @@ function lucarne(c: Ctx, x: number, y: number, nord: boolean, toit: string, grai
 
 /** Le balcon : plancher, poteaux qui le portent, balustrade sur les côtés libres. */
 const BALCON = { x0: 4.15, y0: 4.6, x1: 8.9, y1: 6.9 };
-function balustrade(c: Ctx, a: Vec, b: Vec, graine: number): void {
+export function balustrade(c: Ctx, a: Vec, b: Vec, graine: number): void {
   const [L, angle] = [Math.hypot(b.x - a.x, b.y - a.y), Math.atan2(b.y - a.y, b.x - a.x)];
   c.save(); c.translate((a.x + b.x) / 2, (a.y + b.y) / 2); c.rotate(angle);
   const r = rectangle(0, 0, L, 0.13);
@@ -204,7 +204,7 @@ export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
     const [dessus, dessous] = [niveaux.has(n + 1), niveaux.has(n - 1)];
     const e = artisan ? ECHELLE : { x: 3.9, y: 2.1 };
     if (!artisan || g.monte === 'echelle') {
-      if (dessous || dessus) dessinerEchelle(c, o.x + e.x, o.y + e.y, g.echelle, dessous);
+      if (dessous || dessus) dessinerEchelle(c, o.x + e.x, o.y + e.y, { niveau: g.echelle, dessous, dessus, fermee: g.trappe });
       return;
     }
     if (dessous) { const q = VOLEES[n - 1]!; escalier(c, o.x + q[0], o.y + q[1], q[2], true); }
