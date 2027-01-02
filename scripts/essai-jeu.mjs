@@ -11611,17 +11611,19 @@ async function noir(vue) {
       await lire(() => document.querySelector('.royaume .detail-porte').scrollIntoView({ block: 'center' })); await attendre(250); await photo(nom);
       return lire(() => [...document.querySelectorAll('.royaume .detail-porte .case-std')].map((b) => ({ dit: b.innerText.replace(/\s+/g, ' ').trim(), mal: b.classList.contains('mal-r'), coupe: b.getBoundingClientRect().right > innerWidth + 0.5 || [...b.querySelectorAll('b, em')].some((x) => x.scrollWidth > x.clientWidth + 1) })));
     };
+    // La page ne se relit qu'une fois par seconde : on attend le nombre voulu, pas un délai.
+    const jusquAuNombre = (cle, n) => page.waitForFunction(([c, v]) => document.querySelector(`.royaume [data-cle="${c}"]`)?.innerText.trim().startsWith(v), [cle, String(n)], { timeout: 8000 }).catch(() => remarques.add(`La tuile ${cle} ne dit jamais ${n} (${vue} ${l})`));
     const voitLesBougies = (x, sur, ou) => verifier(!x.some((b) => b.coupe) && x.some((b) => b.dit === `${sur[0]} ${ou}`) && x.some((b) => b.dit === `${sur[1]} Bougies` && b.mal === !sur[1]), `ses bougies se lisent (${JSON.stringify(x)})`);
-    await mettre(lampes.pleines); await attendre(400);
+    await mettre(lampes.pleines); await jusquAuNombre('bougies/joueur', 12);
     voitLesBougies(await tuiles('15-bougies'), [3, 12], 'Sur toi');
     await toucherCle(o, 'bougies/joueur');
     verifier(/tas à terre.*8 bougies.*tas à terre.*4 bougies.*marchand.*moule à chandelles/s.test(await lire(() => document.querySelector('.royaume .detail-porte').innerText)), 'la tuile Bougies dit où elles sont et comment en avoir');
     await tuiles('16-bougies-ou');
-    await mettre(lampes.vides); await attendre(400);
+    await mettre(lampes.vides); await jusquAuNombre('bougies/joueur', 0);
     voitLesBougies(await tuiles('17-bougies-vide'), [0, 0], 'Sur toi');
-    await mettre(lampes.pleines);
+    await mettre(lampes.pleines); await jusquAuNombre('bougies/joueur', 12);
     await versPage(o, 'Gens', 'Mes gens');
-    await toucherCle(o, `gens-fiche/${lampes.aubin}`); await toucherCle(o, `equipement/${lampes.aubin}`); await toucherCle(o, `place/${lampes.aubin}/lumiere`);
+    await toucherCle(o, `gens-fiche/${lampes.aubin}`); await toucherCle(o, `equipement/${lampes.aubin}`); await toucherCle(o, `place/${lampes.aubin}/lumiere`); await jusquAuNombre(`bougies/${lampes.aubin}`, 12);
     voitLesBougies(await tuiles('18-bougies-aubin'), [3, 12], 'Sur lui');
     await page.keyboard.press('Escape'); await attendre(300);
     if (await page.locator('.royaume').isVisible()) { await page.keyboard.press('Escape'); await attendre(300); }
