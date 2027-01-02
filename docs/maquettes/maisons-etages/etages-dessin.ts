@@ -30,8 +30,8 @@ const HIVER = { ...envPourHeure(13, { climat: climatPour(43) }), pxParM: PX };
 export let env: Env = ETE;
 const [HAUT, GAUCHE, BAS] = [0, -Math.PI / 2, Math.PI];
 type Pose = [type: string, x: number, y: number, angle: number, plus?: { modele?: number; l?: number; h?: number }];
-export interface Gout { taille: 'petit' | 'grand' | 'sans'; mur: string; sol: string; monte: 'echelle' | 'escalier'; echelle: number; /** La trappe rabattue sur le trou du plancher. */ trappe: boolean; /** La grande salle vidée, avec un seul escalier au milieu. */ essai: boolean | 'echelles' | 'neufs'; /** Celui des cinq modèles que l'on regarde de près ; -1 : les cinq. */ modele: number; forme: Forme; double: boolean; niveau: number; /** Ce que l'on met au grenier. */ usage: 'grain' | 'dormir' | 'foin'; tuiles: 'bon' | 'vieilli' | 'troue'; /** Le sous-sol : jusqu'où, ses murs, ce qu'on y met. */ fosse: 'maison' | 'chantier' | 'jardin' | 'terre'; fini: 'mixte' | 'terre' | 'bois' | 'pierre'; reserve: 'vin' | 'vivres' | 'tresor'; /** Posées par le joueur, le long du toit ; aucune : le jeu met les siennes. */ lucarnes: readonly { x: number; nord: boolean }[]; /** Hausse du premier étage et du grenier (%) ; le double au deuxième. */ hausse: number; /** La chaumière a son grenier, sans étage. */ /** Le pays est sous la neige. */ hiver: boolean; /** L'âtre du bas brûle. */ feu: boolean; chaumiere: boolean; /** L'escalier du jardin au balcon. */ dehors: 'non' | 'droit' | 'tournant' }
-export const GOUT: Gout = { taille: 'petit', mur: 'colombages', sol: 'bois', monte: 'echelle', echelle: 2, trappe: false, essai: false, modele: -1, forme: 'droit', double: false, niveau: 3, usage: 'grain', tuiles: 'bon', fosse: 'jardin', fini: 'mixte', reserve: 'vin', lucarnes: [], hausse: 10, hiver: false, feu: true, chaumiere: false, dehors: 'non' };
+export interface Gout { taille: 'petit' | 'grand' | 'sans'; mur: string; sol: string; monte: 'echelle' | 'escalier'; echelle: number; /** La trappe rabattue sur le trou du plancher. */ trappe: boolean; /** La grande salle vidée, avec un seul escalier au milieu. */ essai: boolean | 'echelles' | 'neufs'; /** Celui des cinq modèles que l'on regarde de près ; -1 : les cinq. */ modele: number; forme: Forme; double: boolean; niveau: number; /** Ce que l'on met au grenier. */ usage: 'grain' | 'dormir' | 'foin'; tuiles: 'bon' | 'vieilli' | 'troue'; /** Le sous-sol : jusqu'où, ses murs, ce qu'on y met. */ fosse: 'maison' | 'chantier' | 'jardin' | 'terre'; fini: 'mixte' | 'terre' | 'bois' | 'pierre'; reserve: 'vin' | 'vivres' | 'tresor'; /** Posées par le joueur, le long du toit ; aucune : le jeu met les siennes. */ lucarnes: readonly { x: number; nord: boolean }[]; /** Hausse du premier étage et du grenier (%) ; le double au deuxième. */ hausse: number; /** La chaumière a son grenier, sans étage. */ /** Le pays est sous la neige. */ hiver: boolean; /** L'âtre du bas brûle. */ feu: boolean; chaumiere: boolean; /** Un deuxième sous-sol. */ profond: boolean; /** Le sous-sol peint sans ses lanternes : le noir se pose par-dessus, à chaque instant. */ noir: boolean; /** L'escalier du jardin au balcon. */ dehors: 'non' | 'droit' | 'tournant' }
+export const GOUT: Gout = { taille: 'petit', mur: 'colombages', sol: 'bois', monte: 'echelle', echelle: 2, trappe: false, essai: false, modele: -1, forme: 'droit', double: false, niveau: 3, usage: 'grain', tuiles: 'bon', fosse: 'jardin', fini: 'mixte', reserve: 'vin', lucarnes: [], hausse: 10, hiver: false, feu: true, chaumiere: false, profond: false, noir: false, dehors: 'non' };
 export const LUCARNES_DU_JEU: Gout['lucarnes'] = [{ x: 5.1, nord: false }, { x: 7.2, nord: false }, { x: 4.6, nord: true }];
 export interface Image { c: HTMLCanvasElement; x: number; y: number; l: number; h: number }
 export interface Batie { id: string; type: string; centre: Vec; /** Ce que l'on voit à chaque étage ; absent : elle n'a pas cet étage. */ vues: Map<number, Image>; /** Toit fermé : lucarnes, étage plus petit, balcon. */ ferme: Image; /** Le toit entier, pour qui n'a pas l'étage regardé. */ toit: Image }
@@ -181,7 +181,7 @@ const fen = (id: string, pieceId: string, cote: number, position: number): Ouver
 const porte = (id: string, pieceId: string, cote: number, position: number): Ouverture => ({ id, type: 'porte', pieceId, cote, position, largeur: 0.9, style: 'porte_planches' });
 /** L'échelle garde sa place d'un étage à l'autre ; chaque escalier a la sienne. */
 const ECHELLE = { x: 4.75, y: 1.15 };
-const VOLEES: Record<number, [x: number, y: number, angle: number]> = { [-1]: [3.2, 3.85, 0], 0: [4.85, 1.55, -Math.PI / 2], 1: [1.5, 3.85, Math.PI] };
+const VOLEES: Record<number, [x: number, y: number, angle: number]> = { [-2]: [1.5, 1.2, 0], [-1]: [3.2, 3.85, 0], 0: [4.85, 1.55, -Math.PI / 2], 1: [1.5, 3.85, Math.PI] };
 
 /** Une image à part, avec le moyen d'y peindre des objets du jeu découpés à un bord. */
 export const batirImage = (b: Cadre, marge: number, peindre: (c: Ctx, scene: (objets: readonly ObjetScene[], bord: readonly Vec[]) => void) => void): Image => { env = ETE; return image(b, marge, (c) => peindre(c, (objets, bord) => scene(c, objets, bord))); };
@@ -239,6 +239,8 @@ export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
       meubles: [...coin[g.reserve], ['tonneau', 0.8, 5.4, 0], ['tonneau', 0.8, 6.3, 0], ['lanterne', 2.4, 6.4, 0], ...(seule ? [] : [['sacs_grain', 4.9, 8.7, 0], ['sacs_grain', 5.9, 8.7, 0.2], ['caisse', 8.3, 8.6, 0]] as Pose[]), ['lanterne', 6.5, 6.9, 0], ['jarre', 4.7, 13.3, 0], ['jarre', 5.3, 13.3, 0], ['lanterne', 6.5, 11.6, 0], ['coffre', 8.5, 12, -GAUCHE], ['lanterne', 11.5, 7, 0], ['lanterne', 11.5, 11.7, 0], ['lanterne', 1.5, 11.7, 0], ['caisse', 13, 5.3, 0], ['tonneau', 13.1, 13.2, 0]], gens: [[3.4, 2.6, -2.6, 'boulanger']],
     });
   }
+
+  if (artisan && g.profond) niveaux.set(-2, { cave: true, pieces: [{ id: 'd0', contour: salle, sol: 'pierre', mur: 'pierre' }, { id: 'd1', contour: chambre, sol: 'pierre', mur: 'pierre' }], ouvertures: [porte('a', 'd1', 4, 0.3)], meubles: [['tonneau', 0.8, 0.9, 0], ['tonneau', 1.65, 0.9, 0, { modele: 1 }], ['tonneau', 2.5, 0.9, 0], ['coffre_fort', 1, 3.9, BAS], ['coffre_cloute', 2.5, 3.95, BAS], ['lanterne', 2.1, 2.5, 0], ['caisse', 6.4, 0.9, 0], ['caisse', 7.2, 0.9, 0], ['jarre', 8.3, 2, 0], ['jarre', 8.3, 2.7, 0], ['lanterne', 7, 2.9, 0]] });
 
   const monter = (c: Ctx, n: number): void => {
     if (artisan && g.essai === 'neufs') { if (n === 0) { if (g.modele < 0) for (let i = 0; i < 8; i++) dessinerNeuf(c, i, o.x + 0.85 + (i % 4) * 1.25, o.y + (i < 4 ? 1.25 : 3.35), [0.72, 0.68, 0.62, 0.56, 0.72, 0.5, 0.8, 0.66][i]!); else dessinerNeuf(c, g.modele, o.x + 2.75, o.y + 2.3, 1.45); } return; }
@@ -298,6 +300,7 @@ export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
         // Les étais : des poteaux qui tiennent le plafond de chaque grande pièce creusée hors de la maison.
         for (const q of niveau.pieces.slice(3)) { if (g.fosse === 'chantier') break; const z = boite(q.contour); for (const [x, y] of [[z.x0 + 1.5, z.y0 + 1.4], [z.x1 - 1.5, z.y0 + 1.4], [z.x0 + 1.5, z.y1 - 1.4], [z.x1 - 1.5, z.y1 - 1.4]] as const) { const e = { x: o.x + x, y: o.y + y }; ombreContact(c, rectangle(e.x, e.y, 0.3, 0.3), 0.18, 0.6); dessinerPoteau(c, e, 0, 0.3, g.fini === 'pierre' ? PALETTE.pierre : PALETTE.bois, Math.round(x * 9 + y)); } }
         // La nuit de sous terre, percée par les lanternes.
+        if (!g.noir) {
         const nuit = document.createElement('canvas'); nuit.width = c.canvas.width; nuit.height = c.canvas.height;
         const k = nuit.getContext('2d')!; k.fillStyle = '#0d0814'; k.globalAlpha = 0.62; k.fillRect(0, 0, nuit.width, nuit.height); k.globalAlpha = 1; k.setTransform(c.getTransform());
         const feux = niveau.meubles.filter((m) => m[0] === 'lanterne' && niveau.pieces.some((q) => dansContour(q.contour, m[1], m[2])));
@@ -306,6 +309,7 @@ export function batir(plan: PlanMaison, type: string, g: Gout = GOUT): Batie {
         c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(nuit, 0, 0); c.restore();
         c.globalCompositeOperation = 'soft-light';
         for (const [, x, y] of feux) { const l = c.createRadialGradient(o.x + x, o.y + y, 0, o.x + x, o.y + y, 2.4); l.addColorStop(0, PALETTE.lumiereChaude); l.addColorStop(1, '#ffc67e00'); c.fillStyle = l; c.fillRect(o.x + x - 2.5, o.y + y - 2.5, 5, 5); }
+        }
         c.restore();
         if (g.fosse === 'terre') {
           // La borne : au-delà, c'est la terre d'une famille.

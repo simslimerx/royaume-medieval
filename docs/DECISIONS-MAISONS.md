@@ -164,6 +164,37 @@ Proposé, à trancher dans la maquette : trois formes (droit, tournant à 90 deg
 
 - « juste s'assurer que nous ne pouvons pas mettre des fenetre dans le sous-sol » : aucune fenêtre au sous-sol ; Construire refuse et dit pourquoi.
 
+## Ses choix, tour 10 (toutes ses réponses comptent, aucune limite de chapitre dite)
+
+- J’accepte, en plus d'avant : Le sous-sol ; Le chantier du sous-sol
+- « Petit note pour la page le chantier du sous-sol. Les personnages vont devoir transport la terre et pierre dehors ou dans les entrepot requis »
+- Combien de sous-sols, l’un sous l’autre ? Deux. (il avait répondu « Un seul » avant)
+- Le vin au sous-sol ? Il se bonifie deux fois plus vite qu’en haut.
+- Creuser, qu’est-ce que ça donne ? Des jours de travail, et de la terre et de la pierre à garder. REMPLACÉ ensuite par : « La pierre est une ressources, mais la terre ? » puis « Lorsque le joueur creuse, seul de la pierre en ressort » : la terre n'existe pas comme ressource, rien à garder ni à transporter.
+- « Nous pourrions avoir dautres ressources autre que la pierre ? » : mis en question au chapitre 5 (argile, sable, charbon, minerai de fer, qui existent déjà dans le jeu).
+- Creuser le sous-sol, combien de temps ? Un quart de journée par mètre carré.
+- À plusieurs, on creuse plus vite ? Oui, quatre personnes au plus en même temps.
+- Les grandes pièces ont-elles besoin de poteaux ? Oui, et le jeu les place tout seul.
+- Une trappe dehors, pour descendre les tonneaux sans passer par la maison ? Oui, si je veux en bâtir une.
+- Creuser tout près d’une rivière ou d’un lac ? Non, il faut rester à trois mètres de l’eau.
+- Une réserve au mauvais endroit ? Elle fonctionne quand même, mais se garde moins longtemps.
+- La chaleur, dite comment ? Des mots : Glacial, Froid, Frais, Bon, Trop chaud.
+- Les couleurs sur le plancher, quand ? Seulement quand je touche la flamme.
+- Trop chaud l’été sous le toit, ça gêne ? Un peu : on dort moins bien au grenier.
+- Combien de temps avant la ruine, sans aucun soin ? Torchis 6 ans, bois 10, colombage 14, pierre 30, marbre 60.
+- Qui entretient les maisons ? Moi et mes gens pour les miennes et celles que je loue, chaque famille pour la sienne.
+- Que perd-on dans une maison usée ou délabrée ? De la chaleur, du confort, du loyer et de la valeur.
+- Un toit troué fait-il vieillir les murs plus vite ? Oui, deux fois plus vite.
+- Quand le jeu t’avertit ? À chaque état, avec le temps qu’il reste.
+- Combien de matériaux rend une ruine ? Environ un tiers.
+- Rebâtir au même endroit ? Un tiers de moins à payer, car les fondations ont servi.
+- Que pensent les gens d’une ruine au village ? Elle baisse un peu ton estime tant qu’elle est là.
+- Quels meubles neufs garder ? Les huit.
+- Quelle version de la fiche ? La 2, étage par étage.
+- Comment ouvrir cette fiche ? En touchant la maison, puis « Gérer ».
+- « Rajoute aussi que au sous-sol il fait sombre, dont difficile a voir, le seul eclairage que nous pouvons est notre source de lumiere » : au sous-sol il fait noir ; on ne voit que ce qu'éclaire la lumière que l'on porte. À trancher au chapitre 5 : les lanternes posées, descendre sans lumière, ses gens.
+- Pages encore à revoir : Le noir du sous-sol ; Le chantier (la pierre qui sort) ; Deux sous-sols ; Le toit troué et les autres incidents (souris refaites) ; Creuser plus loin ; La cave à vin ; Chaque réserve à sa place ; La température ; Chaque matériau à sa façon ; Les années passent ; Ce qu’on fait d’une ruine ; Huit meubles neufs ; La fiche d’une maison.
+
 ## Pas décidé
 
 Qui entretient, et avec quoi ; ce que changent les états ; comment il est prévenu ; ce qu'on fait d'une ruine ; le coût d'un étage ; combien d'étages au plus.

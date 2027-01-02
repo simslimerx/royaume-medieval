@@ -1,4 +1,5 @@
 import { type Batie, type Image, PX, env } from './etages-dessin';
+import { hacher } from './rendu/alea';
 import type { Vec } from './rendu/contrat';
 import { contourEncre, polygoneEncre, TRAIT } from './rendu/encre';
 import { ovale, rectangle } from './rendu/formes';
@@ -16,7 +17,7 @@ const DUREES = { creuser: 20, murs: 5, sol: 4 };
 export const TOTAL = DUREES.creuser + DUREES.murs + DUREES.sol;
 export function etapeDe(s: number | null): { nom: 'zone' | 'creuser' | 'murs' | 'sol' | 'fini'; part: number; mot: string } {
   if (s === null) return { nom: 'zone', part: 0, mot: 'La zone est choisie : 20 m², cinq jours à creuser.' };
-  if (s < DUREES.creuser) { const p = s / DUREES.creuser; return { nom: 'creuser', part: p, mot: `Jour ${Math.min(JOURS, 1 + Math.floor(p * JOURS))} sur ${JOURS} : il creuse, ${Math.floor(p * 20)} m² sur 20.` }; }
+  if (s < DUREES.creuser) { const p = s / DUREES.creuser; return { nom: 'creuser', part: p, mot: `Jour ${Math.min(JOURS, 1 + Math.floor(p * JOURS))} sur ${JOURS} : ${Math.floor(p * 20)} m² sur 20. Sorties : ${Math.floor(p * 12)} pierres.` }; }
   if (s < DUREES.creuser + DUREES.murs) return { nom: 'murs', part: (s - DUREES.creuser) / DUREES.murs, mot: 'Le trou est fini : il monte les murs.' };
   if (s < TOTAL) return { nom: 'sol', part: (s - DUREES.creuser - DUREES.murs) / DUREES.sol, mot: 'Les murs sont finis : il pose le plancher.' };
   return { nom: 'fini', part: 1, mot: 'La pièce est prête : tu peux la meubler.' };
@@ -77,6 +78,32 @@ function creuser(c: Ctx, fait: number, temps: number): void {
   }
 }
 
+/** Celui qui sort la pierre : chargé à l'aller, les mains vides au retour. */
+function porteur(c: Ctx, chemin: readonly Vec[], temps: number): void {
+  const pas = chemin.slice(1).map((b, i) => Math.hypot(b.x - chemin[i]!.x, b.y - chemin[i]!.y));
+  const long = pas.reduce((a, b) => a + b, 0);
+  const duree = long / 1.5;
+  const u = (temps / duree) % 2;
+  const aller = u < 1;
+  let d = (aller ? u : 2 - u) * long;
+  let i = 0; while (i < pas.length - 1 && d > pas[i]!) d -= pas[i++]!;
+  const [a, b] = [chemin[i]!, chemin[i + 1]!]; const k = Math.min(1, d / (pas[i] || 1));
+  const [x, y] = [a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k];
+  const angle = Math.atan2(b.y - a.y, b.x - a.x) + (aller ? 0 : Math.PI);
+  c.save(); c.fillStyle = alpha('#1a1030', 0.35); c.beginPath(); c.ellipse(x + 0.1, y + 0.12, 0.34, 0.3, 0, 0, 7); c.fill();
+  creerPersonnage({ graine: 23, role: 'paysan' }, { x, y, angle, pose: aller ? 'porter' : 'marcher', phase: (temps / 1.2) % 1, ...(aller && { objetPorte: 'pierre' }) }, 'meuble').dessiner(c, env); c.restore();
+}
+/** Le même chantier, vu d'en haut : ce qui sort par l'échelle se range dehors. */
+export function dessinerDehors(c: Ctx, o: Vec, s: number | null, temps: number): void {
+  const e = etapeDe(s);
+  const p = e.nom === 'creuser' ? e.part : s === null ? 0 : 1;
+  c.save(); c.translate(o.x, o.y);
+  // Le tas de pierre grossit à chaque voyage.
+  for (const [x, y, teinte, n] of [[7.3, 8.3, '#9a9186', 12]] as const) for (let i = 0; i < Math.ceil(p * n); i++) { const [a, d] = [hacher(i, 3) * 6.28, 0.62 * Math.sqrt(hacher(i, 4))]; const q = ovale(x + Math.cos(a) * d, y + Math.sin(a) * d * 0.75, 0.24, 0.19, i + 2, 0.22, 0, 14); c.fillStyle = alpha('#1a1030', 0.28); c.beginPath(); c.ellipse(x + Math.cos(a) * d + 0.07, y + Math.sin(a) * d * 0.75 + 0.1, 0.26, 0.2, 0, 0, 7); c.fill(); polygoneEncre(c, q, teinte, { ep: TRAIT.moyen, graine: i }); }
+  if (e.nom === 'creuser' && p > 0.06) porteur(c, [{ x: 4.75, y: 2 }, { x: 4.8, y: 4.3 }, { x: 4.9, y: 5.9 }, { x: 7.4, y: 7.5 }], temps);
+  c.restore();
+}
+
 /** `c` est en mètres, dans le repère de la maison ; `s` : secondes depuis le départ, null tant qu'on n'a pas lancé. */
 export function dessinerChantier(c: Ctx, o: Vec, s: number | null, finie: Batie, temps: number): void {
   preparer();
@@ -109,7 +136,7 @@ export function dessinerChantier(c: Ctx, o: Vec, s: number | null, finie: Batie,
       c.clip(); poser(fin); c.restore();
     }
   }
-  // Lui, et la terre qu'il sort.
+  // Celui qui pioche.
   if (e.nom !== 'fini') {
     let ou = { x: z.x + z.l - 0.9, y: z.y - 1.1, a: Math.PI / 2 };
     if (e.nom === 'creuser') { const k = Math.min(CASES.length - 1, Math.floor(e.part * CASES.length)); const q = CASES[k]!; const sens = q.y % 2 ? -1 : 1; ou = { x: z.x + q.x + 0.5 + sens * 0.62, y: z.y + q.y + 0.5, a: sens > 0 ? Math.PI : 0 };
@@ -117,7 +144,7 @@ export function dessinerChantier(c: Ctx, o: Vec, s: number | null, finie: Batie,
       if (k % z.l === 0) ou = { x: z.x + q.x + 0.5, y: z.y + q.y - 0.12, a: Math.PI / 2 }; }
     else if (e.nom === 'murs') { const t = e.part * 3; ou = t < 1 ? { x: z.x + z.l - 1, y: z.y + t * z.h, a: 0 } : t < 2 ? { x: z.x + z.l - 0.5 - (t - 1) * (z.l - 1), y: z.y + z.h - 1, a: Math.PI / 2 } : { x: z.x + 0.9, y: z.y + z.h - 0.5 - (t - 2) * (z.h - 1), a: Math.PI }; }
     else if (e.nom === 'sol') ou = { x: Math.min(z.x + z.l - 0.6, z.x + 0.9 + e.part * (z.l - 1)), y: z.y + 2, a: Math.PI };
-    if (e.nom === 'creuser') for (let i = 0; i < 3; i++) { const r = 0.16 + 0.24 * Math.min(1, Math.max(0, e.part * 3 - i * 0.7)); if (r < 0.18) continue; const tas = ovale(1 + i * 0.85, 7.35 - (i % 2) * 0.25, r * 1.25, r, i + 2, 0.18, 0, 20); c.fillStyle = alpha('#1a1030', 0.35); c.beginPath(); c.ellipse(1.1 + i * 0.85, 7.45 - (i % 2) * 0.25, r * 1.3, r, 0, 0, 7); c.fill(); polygoneEncre(c, tas, i === 2 ? '#9a9186' : '#7b5636', { ep: TRAIT.moyen, graine: i }); contourEncre(c, tas, { ep: TRAIT.fin, graine: i }); }
+if (e.nom === 'creuser' && e.part > 0.06) porteur(c, [{ x: ou.x, y: ou.y }, { x: 7.75, y: 4.9 }, { x: 7.5, y: 3.6 }, { x: 5.9, y: 3.15 }, { x: 4.8, y: 2.6 }, { x: 4.75, y: 1.95 }], temps);
     const g = creerPersonnage({ graine: 4, role: 'paysan' }, { x: ou.x, y: ou.y, angle: ou.a, pose: e.nom === 'creuser' ? 'piocher' : e.nom === 'zone' ? 'attendre' : 'marteler', phase: (temps / (e.nom === 'creuser' ? COUP : 0.8)) % 1 }, 'meuble');
     c.save(); c.fillStyle = alpha('#1a1030', 0.35); c.beginPath(); c.ellipse(ou.x + 0.1, ou.y + 0.12, 0.34, 0.3, 0, 0, 7); c.fill(); g.dessiner(c, env); c.restore();
     const l = c.createRadialGradient(ou.x, ou.y, 0, ou.x, ou.y, 2); l.addColorStop(0, alpha(PALETTE.lumiereChaude, 0.28)); l.addColorStop(1, alpha(PALETTE.lumiereChaude, 0)); c.fillStyle = l; c.fillRect(ou.x - 2, ou.y - 2, 4, 4);

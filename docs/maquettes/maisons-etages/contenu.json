@@ -1,6 +1,6 @@
 {
  "titre": "La mise à jour des maisons",
- "cle": "maquette-maisons-4",
+ "cle": "maquette-maisons-10",
  "recherche": "Maquette interactive d’un jeu de village médiéval vu de dessus : deux téléphones côte à côte, le jeu d’aujourd’hui et la proposition. On y essaie les étages, le grenier, le sous-sol et le balcon des maisons, puis on copie ses choix.",
  "chapitres": [
   {
@@ -121,16 +121,28 @@
     {
      "id": "cave",
      "nom": "Le sous-sol",
-     "dit": "Il passe sous le balcon et la rue. La trappe d’aujourd’hui devient son entrée, et garde ce qu’elle contient.",
-     "avant": "Aussi grand qu’on veut, dans sa zone. Et pas de fenêtre au sous-sol.",
-     "fait": "Deux grandes pièces creusées plus loin que la maison. Aucune fenêtre : dans le jeu, Construire refusera d’en poser une au sous-sol et dira pourquoi."
+     "dit": "Il passe sous le balcon et la rue. La trappe d’aujourd’hui devient son entrée, et garde ce qu’elle contient."
+    },
+    {
+     "id": "sombre",
+     "nom": "Le noir du sous-sol",
+     "dit": "Change ce que tu tiens dans ta main, et regarde jusqu’où tu vois.",
+     "avant": "« Au sous-sol il fait sombre, donc difficile à voir. »",
+     "fait": "Tout est noir, sauf autour de ta lumière. Sur les autres pages du chapitre, je laisse la pièce éclairée pour que tu voies bien les meubles."
     },
     {
      "id": "chantier",
      "nom": "Le chantier du sous-sol",
-     "dit": "Agrandis le téléphone de droite et touche « Lancer le chantier ». Cinq jours passent en quelques secondes.",
-     "avant": "Le voir piocher, et voir le trou se former.",
-     "fait": "Il pioche. La terre se fendille, des mottes sautent à chaque coup, et le trou s’agrandit peu à peu. Ensuite il monte les murs, puis pose le plancher."
+     "dit": "Lance le chantier, puis touche 0 : on voit la pierre arriver dehors.",
+     "avant": "Accepté, avec ta note : les personnages transportent ce qu’ils sortent dehors, ou dans l’entrepôt. Et seule la pierre en ressort.",
+     "fait": "Un porteur monte la pierre par l’échelle, voyage après voyage, et la range. La terre ne compte pas : rien à garder, rien à transporter."
+    },
+    {
+     "id": "deux-soussols",
+     "nom": "Deux sous-sols",
+     "dit": "Touche −1, puis −2. Le deuxième est sous le premier, encore plus frais.",
+     "avant": "Deux sous-sols, l’un sous l’autre.",
+     "fait": "Un bouton −2 s’ajoute, seulement pour une maison qui en a un. L’échelle descend tout droit jusqu’en bas."
     },
     {
      "id": "creuser",
@@ -474,16 +486,18 @@
    "reponses": [
     "Il se bonifie deux fois plus vite qu’en haut",
     "Il se bonifie comme ailleurs"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 5,
    "cle": "creuser",
    "texte": "Creuser, qu’est-ce que ça donne ?",
    "reponses": [
-    "Des jours de travail, et de la terre et de la pierre à garder",
+    "Des jours de travail, et de la pierre à garder",
     "Seulement des jours de travail"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 5,
@@ -492,7 +506,8 @@
    "reponses": [
     "Un quart de journée par mètre carré",
     "Une demi-journée par mètre carré, plus long"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 5,
@@ -501,7 +516,8 @@
    "reponses": [
     "Oui, quatre personnes au plus en même temps",
     "Non, une seule personne à la fois"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 5,
@@ -510,7 +526,8 @@
    "reponses": [
     "Oui, et le jeu les place tout seul",
     "Non, aucun poteau"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 5,
@@ -519,7 +536,8 @@
    "reponses": [
     "Oui, si je veux en bâtir une",
     "Non, on passe toujours par la maison"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 5,
@@ -528,7 +546,8 @@
    "reponses": [
     "Non, il faut rester à trois mètres de l’eau",
     "Oui, partout"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 5,
@@ -537,7 +556,8 @@
    "reponses": [
     "Un seul",
     "Deux"
-   ]
+   ],
+   "choisie": 1
   },
   {
    "chapitre": 5,
@@ -557,6 +577,71 @@
    "reponses": [
     "Elle fonctionne quand même, mais se garde moins longtemps",
     "Elle ne fonctionne pas : il faut la bonne place"
+   ],
+   "choisie": 0
+  },
+  {
+   "chapitre": 5,
+   "cle": "posees",
+   "texte": "Une lanterne posée dans une pièce du sous-sol l’éclaire-t-elle ?",
+   "reponses": [
+    "Non, seulement la lumière que je porte",
+    "Oui, tant qu’elle est allumée"
+   ]
+  },
+  {
+   "chapitre": 5,
+   "cle": "sanslumiere",
+   "texte": "Descendre sans lumière ?",
+   "reponses": [
+    "Oui, mais on voit à peine et on avance lentement",
+    "Non, il faut une torche ou une lanterne"
+   ]
+  },
+  {
+   "chapitre": 5,
+   "cle": "genssombre",
+   "texte": "Et tes gens, quand ils descendent ?",
+   "reponses": [
+    "Ils prennent une lumière tout seuls s’il y en a une ; sinon, ils y travaillent plus lentement",
+    "Ils voient toujours bien, seul toi as besoin de lumière"
+   ]
+  },
+  {
+   "chapitre": 5,
+   "cle": "trouvailles",
+   "texte": "En creusant, trouver autre chose que de la pierre ?",
+   "reponses": [
+    "De la pierre à coup sûr, parfois un peu d’argile ou de sable, très rarement un peu de charbon ou de minerai de fer",
+    "De la pierre, et parfois un peu d’argile ou de sable",
+    "Seulement de la pierre"
+   ]
+  },
+  {
+   "chapitre": 5,
+   "cle": "depot",
+   "texte": "Où va la pierre qu’on sort ?",
+   "reponses": [
+    "Dans l’entrepôt le plus proche qui l’accepte ; s’il n’y en a pas, en tas dehors",
+    "Toujours en tas dehors, et je m’en occupe"
+   ]
+  },
+  {
+   "chapitre": 5,
+   "cle": "plein",
+   "texte": "S’il n’y a plus de place pour la pierre ?",
+   "reponses": [
+    "Le chantier continue, le tas dehors grossit",
+    "Le chantier s’arrête jusqu’à ce qu’il y ait de la place"
+   ]
+  },
+  {
+   "chapitre": 5,
+   "cle": "profond",
+   "texte": "Creuser le deuxième sous-sol ?",
+   "reponses": [
+    "Deux fois plus long, parce qu’on remonte tout de plus loin",
+    "Aussi vite que le premier"
    ]
   },
   {
@@ -567,7 +652,8 @@
     "Des mots : Glacial, Froid, Frais, Bon, Trop chaud",
     "Des degrés : 17°",
     "Les deux ensemble"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 6,
@@ -576,7 +662,8 @@
    "reponses": [
     "Seulement quand je touche la flamme",
     "Toujours, l’hiver"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 6,
@@ -585,7 +672,8 @@
    "reponses": [
     "Un peu : on dort moins bien au grenier",
     "Non, seul le froid compte"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 4,
@@ -627,7 +715,8 @@
     "Torchis 6 ans, bois 10, colombage 14, pierre 30, marbre 60",
     "Deux fois plus longtemps",
     "Deux fois moins longtemps"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 7,
@@ -636,7 +725,8 @@
    "reponses": [
     "Moi et mes gens pour les miennes et celles que je loue, chaque famille pour la sienne",
     "Seulement mes gens, partout"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 7,
@@ -645,7 +735,8 @@
    "reponses": [
     "De la chaleur, du confort, du loyer et de la valeur",
     "Seulement l’apparence et la valeur"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 7,
@@ -654,7 +745,8 @@
    "reponses": [
     "Oui, deux fois plus vite",
     "Non, chacun son rythme"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 7,
@@ -663,7 +755,8 @@
    "reponses": [
     "À chaque état, avec le temps qu’il reste",
     "Seulement avant la ruine"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 8,
@@ -673,7 +766,8 @@
     "Environ un tiers",
     "La moitié",
     "Rien"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 8,
@@ -682,7 +776,8 @@
    "reponses": [
     "Un tiers de moins à payer, car les fondations ont servi",
     "Le plein prix"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 8,
@@ -691,7 +786,8 @@
    "reponses": [
     "Elle baisse un peu ton estime tant qu’elle est là",
     "Rien du tout"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 9,
@@ -701,7 +797,8 @@
     "Les huit",
     "Seulement les lits et la malle",
     "J’écris lesquels dans la case du haut"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 10,
@@ -711,7 +808,8 @@
     "La 2, étage par étage",
     "La 1, une seule fiche",
     "La 3, la maison en tranches"
-   ]
+   ],
+   "choisie": 0
   },
   {
    "chapitre": 10,
@@ -721,7 +819,8 @@
     "En touchant la maison, puis « Gérer »",
     "Dans Royaume, Domaine, comme aujourd’hui",
     "Les deux"
-   ]
+   ],
+   "choisie": 0
   }
  ]
 }
